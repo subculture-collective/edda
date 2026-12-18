@@ -819,13 +819,14 @@ type CohortCastReceipt struct {
 
 // CohortResult is the cast's outcome for one target.
 type CohortResult struct {
-	TargetID   string `json:"target_id,omitempty"`
-	Target     string `json:"target"`
-	Outcome    string `json:"outcome"`
-	HPBefore   *int   `json:"hp_before,omitempty"`
-	HPAfter    *int   `json:"hp_after,omitempty"`
-	Heightened bool   `json:"heightened,omitempty"`
-	DamageDice []int  `json:"damage_dice,omitempty"`
+	TargetID      string               `json:"target_id,omitempty"`
+	Target        string               `json:"target"`
+	Outcome       string               `json:"outcome"`
+	HPBefore      *int                 `json:"hp_before,omitempty"`
+	HPAfter       *int                 `json:"hp_after,omitempty"`
+	Heightened    bool                 `json:"heightened,omitempty"`
+	DamageDice    []int                `json:"damage_dice,omitempty"`
+	PrayerHitDice *PrayerHitDiceResult `json:"prayer_hit_dice,omitempty"`
 }
 
 // BeginCohortCast validates the caster, spends the slot, advances casting time

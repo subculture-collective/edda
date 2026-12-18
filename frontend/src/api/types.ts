@@ -853,7 +853,7 @@ export interface ActionPreview {
   available: boolean;
   reason?: string;
   modifier?: DerivedValue;
-  targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string }[];
+  targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string; prayer_hit_dice?: number }[];
   // Set when a cast takes several of the offered targets.
   max_targets?: number;
   options: string[];

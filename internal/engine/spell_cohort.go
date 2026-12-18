@@ -122,7 +122,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// priorCasts is how many times an Augury or Divination was cast since the
 	// caster's last Long Rest, before this casting.
 	priorCasts := 0
-	prayerRest := ""
 	// Moving Hunter's Mark keeps its cast, duration and concentration.
 	if plan.Choice == srd521.CohortMove {
 		casting.Concentration.RecipientIDs = []string{first.ID.String()}
@@ -195,15 +194,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 					seconds = srd521.ExtendedPrestidigitationSeconds(plan.Choice)
 				}
 				fixture.Prestidigitation = srd521.AddPrestidigitation(fixture.Prestidigitation, srd521.PrestidigitationEffect{Extended: extended, CastID: request.ActionID.String(), Kind: plan.Choice, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + seconds}, r.TimeAfter)
-			}
-		case srd521.PrayerOfHealingSpell:
-			// The caster, when it is one of its own recipients, gets the Short
-			// Rest benefit in the build saved below.
-			if slices.ContainsFunc(targets, func(t game.CohortTarget) bool { return t.ID == pc.ID }) {
-				if benefit, ok := srd521.ApplyPrayerRestBenefit(&envelope.Build, sheet, request.ActionID.String(), r.TimeAfter); ok {
-					prayerRest = benefit.Text
-					r.SourceIDs = append(r.SourceIDs, benefit.SourceIDs...)
-				}
 			}
 		case srd521.LocateCreatureSpell:
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
@@ -676,6 +666,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.PrayerOfHealingSpell:
+		for id, count := range request.PrayerHitDice {
+			if count <= 0 || count > 20 || !slices.ContainsFunc(targets, func(t game.CohortTarget) bool {
+				return t.ID == id && (t.Kind == "character" || t.Kind == "self") && count <= srd521.PrayerHitDiceAvailable(t.Raw)
+			}) {
+				return nil, ErrActionRefresh
+			}
+		}
 		if r.Dice, r.Total, err = srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.HealingDice(sheet, dice)); err != nil {
 			return nil, err
 		}
@@ -688,20 +685,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return err
 			}
 			entry.Outcome += "; it can't benefit from Prayer of Healing again until its own Long Rest completes"
-			// The Short Rest benefit (#926). The caster's own is already in the
-			// saved build above.
-			if t.ID == pc.ID {
-				if prayerRest != "" {
-					entry.Outcome += "; " + prayerRest
-				}
-				return nil
-			}
-			text, err := prayerRestBenefit(ctx, tx, campaignID, t.ID, request.ActionID.String(), r.TimeAfter)
+			benefit, err := prayerRestBenefit(ctx, tx, campaignID, t.ID, request.ActionID.String(), r.TimeAfter, request.PrayerHitDice[t.ID], dice)
 			if err != nil {
 				return err
 			}
-			if text != "" {
-				entry.Outcome += "; " + text
+			if benefit != nil {
+				entry.Outcome += "; " + benefit.Text
+				r.SourceIDs = append(r.SourceIDs, benefit.SourceIDs...)
+				if hitDice := benefit.HitDice; hitDice != nil {
+					entry.HPAfter = &hitDice.HPAfter
+					entry.PrayerHitDice = hitDice
+				}
 			}
 			return nil
 		}); err != nil {
@@ -1021,33 +1015,46 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 	return entry, nil
 }
 
-// prayerRestBenefit gives one of the caster's other characters Prayer of
+// prayerRestBenefit gives one of the caster's characters Prayer of
 // Healing's Short Rest benefit and saves its ledger with its current Hit
-// Points. The row is locked. It returns "" when the character gets none.
-func prayerRestBenefit(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, castID string, now int) (string, error) {
+// Points. The row is locked.
+func prayerRestBenefit(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, castID string, now, spend int, dice srd521.Dice) (*srd521.PrayerRestBenefit, error) {
 	var stats []byte
 	var level, hp, maxHP, xp int
 	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, id, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
-		return "", err
+		return nil, err
 	}
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
 	if err := json.Unmarshal(stats, &envelope); err != nil {
-		return "", nil
+		if spend != 0 {
+			return nil, ErrActionRefresh
+		}
+		return nil, nil
 	}
 	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
 	if err != nil {
-		return "", nil
+		if spend != 0 {
+			return nil, ErrActionRefresh
+		}
+		return nil, nil
 	}
-	benefit, ok := srd521.ApplyPrayerRestBenefit(&envelope.Build, sheet, castID, now)
-	if !ok {
-		return "", nil
+	benefit, err := srd521.ApplyPrayerRestBenefitWithDice(&envelope.Build, sheet, castID, now, spend, dice)
+	if err != nil {
+		return nil, ErrActionRefresh
 	}
-	if err := saveCaster(ctx, tx, campaignID, id, &envelope.Build, hp); err != nil {
-		return "", err
+	if benefit == nil {
+		return nil, nil
 	}
-	return benefit.Text, nil
+	hpAfter := hp
+	if benefit.HitDice != nil {
+		hpAfter = benefit.HitDice.HPAfter
+	}
+	if err := saveCaster(ctx, tx, campaignID, id, &envelope.Build, hpAfter); err != nil {
+		return nil, err
+	}
+	return benefit, nil
 }
 
 // healSpellRecipients restores a healing spell's one roll to each target. A

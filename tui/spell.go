@@ -31,9 +31,10 @@ type spellEngine interface {
 // spellPreparedMsg answers /spell; picks holds the 1-based target numbers, or
 // none to list the offered targets.
 type spellPreparedMsg struct {
-	preview *game.ActionPreview
-	picks   []int
-	err     error
+	preview    *game.ActionPreview
+	picks      []int
+	prayerDice map[int]int
+	err        error
 }
 
 type spellConfirmedMsg struct {
@@ -151,6 +152,7 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	}
 	entry, slot, picks := args[0], 0, []int{}
 	var protected []int
+	prayerDice := map[int]int{}
 	heighten := 0
 	bareOptions := strings.ReplaceAll(entry, "+free-", "+")
 	pair := strings.HasSuffix(bareOptions, "+careful-spell+heightened-spell")
@@ -186,6 +188,19 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 		}
 
 		value, isSlot := strings.CutPrefix(arg, "slot=")
+		if !isSlot && entry == srd521.PrayerOfHealingSpell {
+			if index, raw, chosen := strings.Cut(value, ":"); chosen {
+				n, nErr := strconv.Atoi(index)
+				d, dErr := strconv.Atoi(raw)
+				if nErr != nil || dErr != nil || n < 1 || d < 1 || d > 20 || slices.Contains(picks, n) {
+					a.systemSay("Use target:dice for a positive Hit Dice choice, for example 2:1.")
+					return nil
+				}
+				prayerDice[n] = d
+				picks = append(picks, n)
+				continue
+			}
+		}
 		number, err := strconv.Atoi(value)
 		if err != nil || number < 1 || (isSlot && (slot != 0 || number > 9)) || (!isSlot && !strings.HasPrefix(entry, "wand:") && slices.Contains(picks, number)) {
 			a.systemSay(spellUsage)
@@ -207,12 +222,12 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 		if err == nil && preview != nil && len(protected) > 0 {
 			choices := preview.CarefulRecipients
 			if choices == nil || len(protected) > choices.Limit || (pair && (heighten < 1 || heighten > len(choices.Targets))) {
-				return spellPreparedMsg{preview, nil, nil}
+				return spellPreparedMsg{preview: preview}
 			}
 			ids := []string{}
 			for _, n := range protected {
 				if n > len(choices.Targets) {
-					return spellPreparedMsg{preview, nil, nil}
+					return spellPreparedMsg{preview: preview}
 				}
 				ids = append(ids, choices.Targets[n-1].ID.String())
 			}
@@ -234,7 +249,7 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 				preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+preview.Targets[heightened-1].ID.String(), slot)
 			}
 		}
-		return spellPreparedMsg{preview, picks, err}
+		return spellPreparedMsg{preview: preview, picks: picks, prayerDice: prayerDice, err: err}
 	}
 }
 
@@ -284,8 +299,15 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 	limit := max(1, preview.MaxTargets)
 	if len(msg.picks) == 0 {
 		lines := []string{fmt.Sprintf("Known targets (choose up to %d):", limit)}
+		if preview.Intent.EntryID == srd521.PrayerOfHealingSpell {
+			lines = append(lines, "Optionally use target:dice to spend that many of the target's Hit Dice, for example 2:1.")
+		}
 		for i, target := range preview.Targets {
-			lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
+			label := target.Label
+			if target.PrayerHitDice > 0 {
+				label += fmt.Sprintf(" (%d Hit Dice available)", target.PrayerHitDice)
+			}
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, label))
 		}
 		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent. " + spellUsage)
 		return
@@ -311,7 +333,19 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 		} else {
 			request.TargetID = target.ID
 		}
-		names = append(names, target.Label)
+		label := target.Label
+		if count := msg.prayerDice[number]; count > 0 {
+			if count > target.PrayerHitDice {
+				a.systemSay("That recipient cannot spend that many Hit Dice.")
+				return
+			}
+			if request.PrayerHitDice == nil {
+				request.PrayerHitDice = map[uuid.UUID]int{}
+			}
+			request.PrayerHitDice[target.ID] = count
+			label += fmt.Sprintf(" (up to %d Hit Dice)", count)
+		}
+		names = append(names, label)
 	}
 	a.spellRequest = &request
 	a.systemSay("Preview only: " + strings.Join(preview.Options, " ") + " Targets: " + strings.Join(names, ", ") + ". /confirm-spell to commit; /cancel-spell to dismiss.")

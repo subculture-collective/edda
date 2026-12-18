@@ -19,6 +19,7 @@ export interface PreparedAction {
   intent: import('./types').ActionIntent;
   target_id?: string;
   target_ids?: string[];
+  prayer_hit_dice?: Record<string, number>;
 }
 export function confirmCharacterAction(campaignId: string, request: PreparedAction): Promise<TurnResponse> {
   return apiFetch(buildCampaignPath(campaignId, 'action', 'confirm'), { method: 'POST', body: request });

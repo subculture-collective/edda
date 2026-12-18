@@ -1826,3 +1826,46 @@ func TestTUIClairvoyanceSwitchCancelConfirmAndRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+func TestTUIPrayerHitDiceCancelAndRetry(t *testing.T) {
+	ser := uuid.New()
+	m := &spellMock{max: 5, targets: []game.ActionTarget{
+		{ID: uuid.New(), Label: "Mira"},
+		{ID: ser, Label: "Ser", PrayerHitDice: 3},
+	}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell prayer-of-healing slot=2")
+	if !strings.Contains(a.narrativeView().View(), "3 Hit Dice available") {
+		t.Fatal("source choices not listed")
+	}
+	send("/spell prayer-of-healing slot=2 2:4")
+	if a.spellRequest != nil {
+		t.Fatal("excess spend offered")
+	}
+	send("/spell prayer-of-healing slot=2 1 2:2")
+	if a.spellRequest == nil || a.spellRequest.PrayerHitDice[ser] != 2 {
+		t.Fatal("exact choice not prepared")
+	}
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell prayer-of-healing slot=2 1 2:2")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
+		t.Fatalf("retry lost choices: %+v", m.requests)
+	}
+}

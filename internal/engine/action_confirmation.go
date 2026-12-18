@@ -26,6 +26,8 @@ type PreparedAction struct {
 	TargetID         uuid.UUID         `json:"target_id,omitempty"`
 	// TargetIDs are the explicit recipients of a spell that takes several.
 	TargetIDs []uuid.UUID `json:"target_ids,omitempty"`
+	// PrayerHitDice is an optional maximum spend per selected owned recipient.
+	PrayerHitDice map[uuid.UUID]int `json:"prayer_hit_dice,omitempty"`
 }
 
 // ErrActionRefresh requires a fresh preview before another confirmation.
@@ -114,6 +116,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var recipients []string
 	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
 	var designated []string
+	if len(request.PrayerHitDice) != 0 && (prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.PrayerOfHealingSpell) {
+		return nil, ErrActionRefresh
+	}
 	var cohortTargets []game.CohortTarget
 	if prepared.IsCohortCast() {
 		var ok bool

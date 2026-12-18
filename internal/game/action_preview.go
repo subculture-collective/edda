@@ -55,6 +55,7 @@ type ActionTarget struct {
 	DistanceFeet      *int      `json:"distance_feet,omitempty"`
 	ReachFeet         int       `json:"reach_feet,omitempty"`
 	UnavailableReason string    `json:"unavailable_reason,omitempty"`
+	PrayerHitDice     int       `json:"prayer_hit_dice,omitempty"`
 }
 
 // ActionCost describes a known resource cost. Contextual action/time costs need

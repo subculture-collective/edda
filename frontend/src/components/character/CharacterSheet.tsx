@@ -1,3 +1,4 @@
+import { PrayerHealing } from "./PrayerHealing";
 import { Druidic } from "./Druidic";
 import { BodyAge } from "./BodyAge";
 import { BeastSpeech } from "./BeastSpeech";
@@ -72,6 +73,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
 
   const character = characterQuery.data;
   if (character.rules_version === 'srd-5.2.1') {
+    const prayer = character.sheet?.spellcasting?.spells.find(spell => spell.id === "prayer-of-healing" && spell.playable);
     return <HudPanel title={character.name} accent="vitals" className={className}>
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
       {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={'ownerrulings:' + activeCampaignId + ':' + character.id} campaign={campaign.campaign} actor={character.id} />}
@@ -88,6 +90,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <OilDousePanel key={'oil-douse:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {prayer && <PrayerHealing key={"prayer:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} slots={prayer.slot_levels} />}
       {character.sheet?.spellcasting && character.sheet.capabilities.some(entry => entry.id === 'metamagic-options') &&
         <MetamagicCast key={'metamagic:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} casting={character.sheet.spellcasting} apotheosis={["arcane-apotheosis", "innate-sorcery-active"].every(id => character.sheet!.capabilities.some(entry => entry.id === id))} incarnate={["sorcery-incarnate", "innate-sorcery-active"].every(id => character.sheet!.capabilities.some(entry => entry.id === id))} />}
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'heroic-warrior' && c.playable) &&
