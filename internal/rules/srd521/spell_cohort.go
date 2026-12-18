@@ -793,6 +793,7 @@ type CohortCastReceipt struct {
 	SilentImage       *MajorImageCastReceipt    `json:"silent_image,omitempty"`
 	ArcaneSword       *ArcaneSwordMark          `json:"arcane_sword,omitempty"`
 	DisguiseSelf      *MajorImageCastReceipt    `json:"disguise_self,omitempty"`
+	Seeming       *SeemingCastReceipt       `json:"seeming,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`

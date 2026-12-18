@@ -486,3 +486,32 @@ func TestTUIDisguiseAudienceRuling(t *testing.T) {
 		t.Fatalf("ruling %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetSeemingRuling(_ context.Context, _, owner, actor uuid.UUID, d srd521.SeemingRuling) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "seeming")
+	}
+	return nil
+}
+func TestTUISeemingRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	d := srd521.SeemingRuling{Scene: m.from, Recipients: []srd521.SeemingRecipient{{Recipient: m.to, Disguise: srd521.DisguiseRuling{Scene: m.from, Actual: srd521.DisguiseBody{HeightInches: 66, Arrangement: "two-arms-two-legs"}, Apparent: srd521.DisguiseBody{HeightInches: 78, Arrangement: "two-arms-two-legs"}, Appearance: "Merchant", Build: "same"}}}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm seeming " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	u.send("/gm seeming " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "seeming" {
+		t.Fatalf("writes %+v", m.writes)
+	}
+}

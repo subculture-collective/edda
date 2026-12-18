@@ -512,6 +512,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = "Authorize or revoke observers of the exact still-live body disguise"
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetDisguiseAudience(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "seeming" && len(fields) >= 3 && s.Location != nil:
+			var d srd521.SeemingRuling
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm seeming"))
+			svc, ok := a.engine.(interface {
+				SetSeemingRuling(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.SeemingRuling) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || d.Scene != *s.Location || !d.Valid() {
+				break
+			}
+			summary = "Authorize per-recipient witnessed bodies; cast and select recipients separately"
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetSeemingRuling(ctx, campaign, owner, s.Actor, d)} }
 		case fields[1] == "disguise-self" && len(fields) >= 3 && s.Location != nil:
 			var d srd521.DisguiseRuling
 			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm disguise-self"))

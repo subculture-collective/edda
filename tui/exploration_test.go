@@ -701,3 +701,14 @@ func TestTUIDisguiseSelfStudyAndContact(t *testing.T) {
 		t.Fatal("retry identity")
 	}
 }
+
+func TestTUISeemingReadOnly(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/observe-seeming " + actor.String())
+	u.send("/confirm-observe-seeming")
+	if len(m.requests) != 0 || u.a.records.gm.disguiseStudyRequest != nil {
+		t.Fatal("read-only committed")
+	}
+}

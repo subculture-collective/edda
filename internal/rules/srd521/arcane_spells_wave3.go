@@ -85,6 +85,7 @@ const DivinationAnswerMax = 200
 
 // arcaneWave3Spells are the third wave's casting contracts.
 var arcaneWave3Spells = []CohortSpell{
+	{ID: SeemingSpell, Label: "Seeming", Level: 5, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaxTargets: SeemingMaxWitnesses},
 	{ID: DisguiseSelfSpell, Label: "Disguise Self", Level: 1, Casting: CastingAction, Somatic: true},
 	{ID: SilentImageSpell, Label: "Silent Image", Level: 1, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaterialText: "a bit of fleece", Concentration: MajorImageSeconds},
 	{ID: MajorImageSpell, Label: "Major Image", Level: 3, Casting: CastingAction, RangeFeet: 120, Somatic: true, MaterialText: "a bit of fleece", Concentration: MajorImageSeconds},
@@ -117,7 +118,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)

@@ -144,6 +144,7 @@ type CohortPlan struct {
 	EvokerPotentSave bool
 	MajorImageMove   *MajorImageMovePlan
 	DisguiseSelf     *srd521.DisguiseRuling
+	Seeming        []SeemingTargetPlan
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1396,6 +1397,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
+	if spell.ID == srd521.SeemingSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel < 5 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Seeming requires the isolated Sorcerer ordinary cast."
+		return result, nil
+	}
 	if spell.ID == srd521.DisguiseSelfSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel < 1 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Disguise Self requires the isolated Sorcerer ordinary cast."
 		return result, nil
@@ -2178,6 +2183,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if srd521.DepictionSpell(plan.Spell.ID) {
 		revision = append(revision, plan.MajorImage, plan.MajorImageMove)
+	}
+	if plan.Spell.ID == srd521.SeemingSpell {
+		revision = append(revision, plan.Seeming)
 	}
 	if plan.Spell.ID == srd521.DisguiseSelfSpell {
 		revision = append(revision, plan.DisguiseSelf)

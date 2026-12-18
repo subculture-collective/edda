@@ -2445,7 +2445,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if prepared.DisguiseObservation != nil || prepared.MajorObservation != nil || prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.DisguiseSelfSpell || prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || srd521.DepictionSpell(prepared.Cohort.Spell.ID))) {
+	if prepared.DisguiseObservation != nil || prepared.MajorObservation != nil || prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.SeemingSpell || prepared.Cohort.Spell.ID == srd521.DisguiseSelfSpell || prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || srd521.DepictionSpell(prepared.Cohort.Spell.ID))) {
 		historyNarrative = "A private sound action was confirmed."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
 		if err != nil {

@@ -40,6 +40,7 @@ func init() {
 		srd521.ClairvoyanceSpell:       "Confirm ten uninterrupted minutes and pay a slot while retaining the matching 100+ GP focus. A GM-validated familiar or obvious location within 1 mile receives one invisible, intangible, invulnerable, immobile sensor for your Concentration, up to 10 minutes. Your chosen sense relays only a current authorized observation; switch senses with a Bonus Action.",
 		srd521.ScryingSpell:            "Ten uninterrupted minutes and a slot, retaining a 1,000+ GP focus. A privately GM-authorized known creature on your plane makes a Wisdom save, modified by your knowledge and actual physical connection. A success blocks your recast on that creature for 24 hours. Failure admits only pending concentration; remote observation and sensor movement remain unavailable.",
 		srd521.ProgrammedIllusionSpell: "Place an imperceptible scripted object, creature or phenomenon in a known cube up to 30 feet wide. Retain the 25-GP jade dust. An authenticated visual or audible trigger within 30 feet of the area activates up to five minutes of performance, followed by ten minutes of dormancy.",
+		srd521.SeemingSpell:            "Choose known visible creatures within 30 feet. Each receives its selected visual body and gear appearance for eight hours; an unwilling creature can save with Charisma. No actual change to anatomy, weight or stats.",
 		srd521.DisguiseSelfSpell:       "Self: visual appearance of your body and current carried gear for one hour, without changing actual anatomy, height, weight or statistics.",
 		srd521.SilentImageSpell:        "A Magic action with V/S/M fleece, one clear-path point within 60 feet, a visual-only object, creature or phenomenon no larger than 15 feet in each dimension for ten minutes of concentration. The live illusion can move with a separate Magic action. No sound, smell, physical obstruction or damage.",
 		srd521.MajorImageSpell:         "A level 3 Magic action, V/S/M fleece, one visible clear-path point within 120 feet; 20-foot cube maximum. Concentration up to 10 minutes. Depicts a harmless appearance, sound, smell and temperature, without physical effects or conditions.",
@@ -167,6 +168,8 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		return "", err
 	}
 	switch spell.ID {
+	case srd521.SeemingSpell:
+		return prepareSeeming(ctx, database, campaign, pc, plan, rangeFeet, lock)
 	case srd521.DisguiseSelfSpell:
 		return prepareDisguiseSelf(ctx, database, campaign, pc, plan, lock)
 	case srd521.SilentImageSpell, srd521.MajorImageSpell:

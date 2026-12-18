@@ -1,6 +1,7 @@
 import {TravelMountControl} from './TravelMountControl';
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SeemingControl } from './SeemingControl';
 import { DisguiseSelfControl } from './DisguiseSelfControl';
 import { MajorImageControl } from './MajorImageControl';
 import { ScriptReadControl } from './ScriptReadControl';
@@ -76,6 +77,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
  <MajorImageControl key={"major:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
+ <SeemingControl key={"seeming:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <DisguiseSelfControl key={"disguise:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <MajorImageControl key={"silent:"+campaign.id+actor} campaignId={campaign.id} actorId={actor} source="silent"/>
  <IllusionSoundControl key={"sound:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>

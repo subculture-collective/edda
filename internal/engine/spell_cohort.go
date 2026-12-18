@@ -299,6 +299,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, err
 			}
 		}
+	case spell.ID == srd521.SeemingSpell:
+		if err := confirmSeeming(ctx, tx, campaignID, pc, plan, targets, request, sheet, r, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.DisguiseSelfSpell:
 		if err := confirmDisguiseSelf(ctx, tx, campaignID, pc, plan, request, sheet, r); err != nil {
 			return nil, err
