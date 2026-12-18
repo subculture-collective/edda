@@ -250,6 +250,11 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, "", err
 		}
 	}
+	if srd521.ReduceAppliesToHit(sheet, attack.Outcome) {
+		if err := srd521.ApplyReduceDamage(sheet, attack, dice); err != nil {
+			return nil, "", ErrActionRefresh
+		}
+	}
 	// An enlarged weapon deals an extra 1d4 on a hit (Enlarge).
 	if srd521.EnlargeAppliesToHit(sheet, attack.Outcome) {
 		if err := srd521.ApplyEnlargeDamage(sheet, attack, dice); err != nil {
@@ -414,6 +419,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if rs := attack.RadiantStrikes; rs != nil {
 		text += fmt.Sprintf(" Radiant Strikes adds %d (%s) Radiant damage; it takes %d.", rs.Damage, joinFaces(rs.Dice), rs.Taken)
+	}
+	if reduce := attack.Reduce; reduce != nil {
+		text += fmt.Sprintf(" Reduce: d4 %d, damage %d to %d before defenses.", reduce.Die, reduce.Before, reduce.After)
 	}
 	if en := attack.Enlarge; en != nil {
 		text += fmt.Sprintf(" Enlarge adds %d (%s) %s damage; it takes %d.", en.Damage, joinFaces(en.Dice), en.DamageType, en.Taken)

@@ -130,6 +130,11 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 					return nil, "", err
 				}
 			}
+			if srd521.ReduceAppliesToHit(sheet, attack.Outcome) {
+				if err := srd521.ApplyReduceDamage(sheet, attack, dice); err != nil {
+					return nil, "", err
+				}
+			}
 			// An Unarmed Strike of an enlarged creature deals an extra 1d4 on a hit.
 			if srd521.EnlargeAppliesToHit(sheet, attack.Outcome) {
 				if err := srd521.ApplyEnlargeDamage(sheet, attack, dice); err != nil {
@@ -153,6 +158,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 			}
 			text := fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
+			if reduce := attack.Reduce; reduce != nil {
+				text += fmt.Sprintf(" Reduce: d4 %d, damage %d to %d before defenses.", reduce.Die, reduce.Before, reduce.After)
+			}
 			// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
 			if mark, err := huntersMarkDamage(ctx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice); err != nil {
 				return nil, "", err

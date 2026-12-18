@@ -205,9 +205,13 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	case srd521.EnlargeReduceSpell:
 		for _, t := range targets {
-			grown, ok := srd521.EnlargedSize(srd521.CharacterSize(t.Raw))
-			if !ok || plan.Choice != srd521.EnlargeChoice {
+			grown, ok := srd521.ResizedCreature(srd521.CharacterSize(t.Raw), plan.Choice)
+			if !ok {
 				return ErrActionRefresh
+			}
+			if plan.Choice == srd521.ReduceChoice {
+				result(t, fmt.Sprintf("shrinks to %s for up to 1 minute while you concentrate: Disadvantage on Strength checks and Strength saving throws, and 1d4 less weapon and Unarmed Strike damage on a hit, minimum 1", grown))
+				continue
 			}
 			result(t, fmt.Sprintf("grows to %s for up to 1 minute while you concentrate: Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit", grown))
 		}

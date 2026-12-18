@@ -211,14 +211,14 @@ func TestEnlargeAddsOneD4OnlyToAHit(t *testing.T) {
 
 func TestEnlargeConcentrationNamesOneWillingRecipient(t *testing.T) {
 	spell, _ := CohortSpellByID(EnlargeReduceSpell)
-	if !spell.ChoiceRequired() || len(spell.Choices()) != 1 || spell.Choices()[0].ID != EnlargeChoice {
-		t.Fatalf("Enlarge needs its one option: %+v", spell.Choices())
+	if !spell.ChoiceRequired() || len(spell.Choices()) != 2 || spell.Choices()[0].ID != EnlargeChoice || spell.Choices()[1].ID != ReduceChoice {
+		t.Fatalf("Enlarge/Reduce needs both options: %+v", spell.Choices())
 	}
 	if _, choice, ok := ParseCohortEntry("enlarge-reduce:enlarge"); !ok || choice != EnlargeChoice {
 		t.Fatal("the Enlarge option is refused")
 	}
-	if _, _, ok := ParseCohortEntry("enlarge-reduce:reduce"); ok {
-		t.Fatal("Reduce is not played")
+	if _, choice, ok := ParseCohortEntry("enlarge-reduce:reduce"); !ok || choice != ReduceChoice {
+		t.Fatal("Reduce not offered")
 	}
 	good := &Concentration{ID: "c", Spell: EnlargeReduceSpell, StartedAt: 0, ExpiresAt: EnlargeSeconds, Choice: EnlargeChoice, RecipientIDs: []string{"a"}}
 	if !validCohortConcentration(good) {
@@ -227,7 +227,6 @@ func TestEnlargeConcentrationNamesOneWillingRecipient(t *testing.T) {
 	for name, c := range map[string]Concentration{
 		"no recipient":   {ID: "c", Spell: EnlargeReduceSpell, ExpiresAt: EnlargeSeconds, Choice: EnlargeChoice},
 		"two recipients": {ID: "c", Spell: EnlargeReduceSpell, ExpiresAt: EnlargeSeconds, Choice: EnlargeChoice, RecipientIDs: []string{"a", "b"}},
-		"Reduce":         {ID: "c", Spell: EnlargeReduceSpell, ExpiresAt: EnlargeSeconds, Choice: "reduce", RecipientIDs: []string{"a"}},
 		"no option":      {ID: "c", Spell: EnlargeReduceSpell, ExpiresAt: EnlargeSeconds, RecipientIDs: []string{"a"}},
 		"a long spell":   {ID: "c", Spell: EnlargeReduceSpell, ExpiresAt: 3600, Choice: EnlargeChoice, RecipientIDs: []string{"a"}},
 	} {

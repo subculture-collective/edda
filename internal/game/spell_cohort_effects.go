@@ -277,14 +277,26 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 		}
 	}
 	// An enlarged creature has Advantage on Strength checks and saving throws.
-	if (preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.SavingThrow) && (preview.Intent.Ability == "strength" || preview.Intent.EntryID == EasyAthleticsEntry) {
+	strengthTest := (preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.SavingThrow) &&
+		(preview.Intent.Ability == "strength" || preview.Intent.EntryID == EasyAthleticsEntry)
+	physical := preview.Intent.Kind == srd521.MartialAttack || preview.Intent.Kind == combat.EncounterUnarmed ||
+		preview.Intent.Kind == combat.EncounterBonusUnarmed || preview.Intent.Kind == combat.EncounterReact
+	if strengthTest || physical {
 		enlarged, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnlargeReduceSpell, now)
 		if err != nil {
 			return err
 		}
 		if len(enlarged) > 0 {
 			seen = append(seen, enlarged[0].Concentration.ID)
-			preview.Options = append(preview.Options, "Enlarge: Advantage on this Strength check or saving throw.")
+			if enlarged[0].Concentration.Choice == srd521.ReduceChoice {
+				if strengthTest {
+					preview.Options = append(preview.Options, "Reduce: Disadvantage on this Strength check or saving throw.")
+				} else {
+					preview.Options = append(preview.Options, "Reduce: a weapon or Unarmed Strike hit deals 1d4 less damage, minimum 1.")
+				}
+			} else if strengthTest {
+				preview.Options = append(preview.Options, "Enlarge: Advantage on this Strength check or saving throw.")
+			}
 		}
 	}
 	switch preview.Intent.Kind {

@@ -96,6 +96,17 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
 		t.Fatal("retry identity changed")
 	}
+	m.max = 1
+	send("/spell enlarge-reduce:reduce slot=2 1")
+	if a.spellRequest == nil || a.spellRequest.Intent.EntryID != "enlarge-reduce:reduce" ||
+		a.spellRequest.Intent.SlotLevel != 2 || a.spellRequest.TargetID != m.targets[0].ID {
+		t.Fatalf("Reduce request: %+v", a.spellRequest)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 2 {
+		t.Fatal("Reduce cancellation committed")
+	}
+	m.max = 3
 	wand := "/spell wand:" + uuid.NewString() + ":1"
 	send(wand + " 1 2")
 	if a.spellRequest != nil {

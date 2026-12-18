@@ -20,9 +20,9 @@ const (
 	CohortProbeThoughts     = "probe"
 	EnlargeReduceSpell      = "enlarge-reduce"
 
-	// EnlargeChoice is the one option of Enlarge/Reduce Edda plays. The Reduce
-	// option stays unavailable.
+	// Isolated size modifications for the supported willing creature.
 	EnlargeChoice = "enlarge"
+	ReduceChoice  = "reduce"
 	// EnlargeSeconds is the spell's duration, 1 minute of Concentration.
 	EnlargeSeconds = 60
 	// EnlargeSides is the die of the extra damage an enlarged weapon or Unarmed
@@ -67,7 +67,10 @@ func coverage5Choices(id string) []SpellChoice {
 	case DetectThoughtsSpell:
 		return []SpellChoice{{CohortSense, "Sense Thoughts again while concentrating (Magic action; no slot)", true}, {CohortReadThoughts, "Read a current surface thought as you cast", false}, {CohortReadThoughtsAgain, "Read a current surface thought while concentrating (Magic action; no slot)", true}, {CohortProbeThoughts, "Probe the same creature on your next turn (Magic action; no slot)", true}}
 	case EnlargeReduceSpell:
-		return []SpellChoice{{ID: EnlargeChoice, Label: "Enlarge: the creature grows one size category (Strength Advantage, +1d4 weapon and Unarmed Strike damage)"}}
+		return []SpellChoice{
+			{ID: EnlargeChoice, Label: "Enlarge: one size larger (Strength Advantage, +1d4 weapon and Unarmed Strike damage)"},
+			{ID: ReduceChoice, Label: "Reduce: one size smaller (Strength Disadvantage, −1d4 weapon and Unarmed Strike damage, minimum 1)"},
+		}
 	}
 	return nil
 }
@@ -117,6 +120,51 @@ func EnlargedSize(size string) (string, bool) {
 		return "", false
 	}
 	return creatureSizes[i+1], true
+}
+
+// ResizedCreature applies exactly one category to the verified size fact.
+func ResizedCreature(size, choice string) (string, bool) {
+	if choice == EnlargeChoice {
+		return EnlargedSize(size)
+	}
+	if i := slices.Index(creatureSizes, size); choice == ReduceChoice && i > 0 {
+		return creatureSizes[i-1], true
+	}
+	return "", false
+}
+
+const LiveReduce = "spell-reduce"
+
+type ReduceDamageReceipt struct {
+	Die    int `json:"die"`
+	Before int `json:"before"`
+	After  int `json:"after"`
+}
+
+func ReduceActive(sheet *CharacterSheet) bool {
+	return sheet != nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == LiveReduce && c.SourceID == EnlargeSource })
+}
+
+func ReduceAppliesToHit(sheet *CharacterSheet, outcome string) bool {
+	return ReduceActive(sheet) && (outcome == "hit" || outcome == "critical-hit")
+}
+
+// ApplyReduceDamage subtracts one d4 from the successful physical strike
+// before Resistance and separate damage riders. Critical Hits do not double
+// this subtraction; it isn't one of the attack's damage dice.
+func ApplyReduceDamage(sheet *CharacterSheet, r *AttackReceipt, dice Dice) error {
+	if r == nil || !ReduceAppliesToHit(sheet, r.Outcome) || dice == nil {
+		return fmt.Errorf("Reduce subtracts damage only from a physical hit")
+	}
+	die := dice.Intn(4)
+	if die < 0 || die >= 4 {
+		return fmt.Errorf("invalid Reduce d4")
+	}
+	after := max(1, r.Damage-die-1)
+	r.Reduce = &ReduceDamageReceipt{Die: die + 1, Before: r.Damage, After: after}
+	r.Damage = after
+	r.SourceIDs = append(r.SourceIDs, EnlargeSource)
+	return nil
 }
 
 // CharacterSize reads a character's trusted size fact (SizeKey). A missing,

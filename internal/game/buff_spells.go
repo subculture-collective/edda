@@ -23,7 +23,7 @@ func init() {
 		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
 		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Fixture restriction: yourself and your own characters.",
 		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Fixture restriction: yourself and your own characters.",
-		srd521.EnlargeReduceSpell:        "Enlarge: a willing creature you can see within 30 feet (a character whose size the server states) grows one size category for up to 1 minute of concentration, such as Medium to Large. It has Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit. Its ability scores don't change, a miss deals nothing extra, and a spell attack is not a weapon. Reduce and an unwilling creature's Constitution save are not played. Fixture restriction: yourself and your own characters.",
+		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible, willing character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). Unwilling and object targets are not supported. Fixture restriction: yourself and your own characters.",
 		srd521.AlterSelfSpell:            "Self only, V/S, concentration up to one hour. Choose one form: a cosmetic same-size, same-basic-shape appearance with unchanged statistics; underwater breathing and a Swim Speed equal to Speed; or claws, fangs, horns, or hooves that make Unarmed Strikes use the spellcasting ability, 1d6, and the stated damage type. Change form with a later Magic action without a slot.",
 	} {
 		cohortRules[id] = text
@@ -51,17 +51,12 @@ func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return "", err
 	}
 	for _, t := range append([]CohortTarget{self}, found...) {
-		if t.HP > 0 && (spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(t.Raw)) && (spell.ID != srd521.EnlargeReduceSpell || canGrow(t.Raw)) {
+		_, resizes := srd521.ResizedCreature(srd521.CharacterSize(t.Raw), plan.Choice)
+		if t.HP > 0 && (spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(t.Raw)) && (spell.ID != srd521.EnlargeReduceSpell || resizes) {
 			plan.Targets = append(plan.Targets, t)
 		}
 	}
 	return "", nil
-}
-
-// canGrow reports a character whose stated size can grow one category.
-func canGrow(stats []byte) bool {
-	_, ok := srd521.EnlargedSize(srd521.CharacterSize(stats))
-	return ok
 }
 
 // ReadTempHP reads a character's pool of Temporary Hit Points. A creature that
@@ -176,9 +171,14 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 		return err
 	}
 	if len(enlarged) > 0 {
-		sheet.EnlargedBy = enlarged[0].Concentration.ID
-		if grown, ok := srd521.EnlargedSize(sheet.Size); ok {
-			sheet.Size = grown
+		c := enlarged[0].Concentration
+		if size, ok := srd521.ResizedCreature(sheet.Size, c.Choice); ok {
+			sheet.Size = size
+			if c.Choice == srd521.ReduceChoice {
+				sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.LiveReduce, Label: "Reduced: Strength checks and saves have Disadvantage; physical hits deal 1d4 less damage", SourceID: srd521.EnlargeSource})
+			} else {
+				sheet.EnlargedBy = c.ID
+			}
 		}
 	}
 	var effects []byte
