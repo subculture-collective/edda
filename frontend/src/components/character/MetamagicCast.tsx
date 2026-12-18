@@ -82,7 +82,7 @@ export function MetamagicCast({ campaignId, actorId, casting }: { campaignId: st
           {spell.slot_levels.map(level => <option key={level} value={level}>Level {level}</option>)}
         </select></label>}
       <label className="block">Metamagic option <select value={mode} onChange={event => { setMode(event.target.value); setProtectedIDs([]); preview.reset(); }}>
-        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option>
+        <option value="subtle-spell">Subtle Spell</option><option value="distant-spell">Distant Spell</option><option value="careful-spell">Careful Spell</option><option value="quickened-spell">Quickened Spell</option>
       </select></label>
       <button type="submit" className={button} disabled={preview.isPending || !spell || (!!spell.choice_required && !variant)}>Preview Metamagic cast</button>
     </form>}
