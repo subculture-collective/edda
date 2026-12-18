@@ -318,10 +318,17 @@ func (s featState) choose(grants []FeatGrant, chosen SelectedFeat) (FeatGrant, f
 	return grants[gi], f, nil
 }
 
+// The source of the increase sets its cap. Feat choices have already been
+// checked against it. A class feature can grant a smaller increase at the cap.
+func increaseAbility(score, amount, limit int) int {
+	return max(score, min(score+amount, limit))
+}
+
 // apply records a validated selection on the state.
 func (s *featState) apply(chosen SelectedFeat) {
+	f, _ := featByID(chosen.Feat)
 	for a, n := range chosen.Increases {
-		s.scores[a] += n
+		s.scores[a] = increaseAbility(s.scores[a], n, f.cap)
 	}
 	for _, p := range chosen.Proficiencies {
 		s.proficient[p] = true

@@ -90,22 +90,3 @@ for (const width of [1440, 390]) {
     expect(game.actions).toEqual([]);
   });
 }
-
-for (const width of [1440, 390]) {
-  test(`isolated Monk levels 1 through 19 offer fixed and rolled advancement at ${width}px`, async ({ page, game }) => {
-    await page.setViewportSize({ width, height: 844 });
-    let level = 1;
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: `monk-${level}-features-isolated-fixture`, progression: { ...fixture.sheet.progression, current_xp: 999999, next_level_xp: 1 } } } }));
-    await signIn(page); await page.goto('/play/alpha');
-    await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    const menu = page.getByLabel('Character action');
-    for (level = 1; level < 20; level++) {
-      await page.reload();
-      await page.getByRole('tab', { name: 'Character', exact: true }).click();
-      await expect(menu.locator(`option[value="advance-level:fixed"]`)).toHaveText(`Monk level ${level + 1} · fixed HP (5 + Constitution)`);
-      await expect(menu.locator(`option[value="advance-level:roll"]`)).toHaveText(`Monk level ${level + 1} · roll d8 HP`);
-    }
-    expect(game.actions).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  });
-}

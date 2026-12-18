@@ -50,13 +50,56 @@ Constitution again each time, so a later Constitution change moves maximum HP
 by the modifier change once per level. Proficiency Bonus (+3), Fast Movement and
 the next XP threshold (14,000) are derived from the new level. Current HP does
 not change. No feature effect, class eligibility or production creation is
-granted. The web offers both choices on this fixture; the terminal has no
-advancement command for either class.
+granted. The web and terminal offer both choices on this Barbarian fixture.
 
 Rules tests cover both choices, the Constitution change, missing XP and
 choices, forged levels and invalid saved choices. Isolated PostgreSQL tests
 cover rollback at every write, replay, reload, stale and concurrent
 confirmations.
+
+## Barbarian admission and levels 1 through 20 (#461, #467–#486, #497)
+
+These isolated fixtures exercise one decision at a time. They grant no
+production class access. The source is SRD 5.2.1 pp. 23–30, adapted under
+[the project attribution](srd-5.2.1-conformance.md).
+
+**First class.** A level 1 creation fixture with `barbarian_admission` needs
+a completed origin, matching ability scores and skills, two different
+eligible melee masteries, one d12 Hit Die, full HP and zero XP. Review the
+starting equipment in the character menu or use `/choices` and `/choose a`
+or `/choose b`. Confirming the package saves the origin and masteries, adds
+the items and coins, and starts the Barbarian with 12 + Constitution modifier
+HP, Rage, Unarmored Defense and Weapon Mastery. A package on its own still
+only supplies equipment.
+
+**Advancing one level.** A feature fixture with `features.barbarian_choices`
+can take one adjacent step at the next XP threshold. Choose fixed or rolled
+HP in the character menu or use `/advance fixed` or `/advance roll`. Review
+the new grants and costs before `/confirm-advance`. Use `/cancel-advance` to
+discard the preview without rolling. Each fixture keeps current HP, spent
+Hit Dice and spent Rage uses. A level 5 Barbarian with one of three Rages
+spent has three of four left on reaching level 6.
+
+The fixture supplies its choices before the preview. At level 3 the player
+confirms Path of the Berserker and one new Primal Knowledge skill together
+with the HP decision. The subclass grants Frenzy at 3, Mindless Rage at 6,
+Retaliation at 10 and Intimidating Presence at 14. Levels 4 and 10 need one
+additional melee mastery each. The level 4, 8, 12 and 16 feat grants and
+level 19 Epic Boon grant appear on the sheet. Selecting those feats still
+uses the [feat selection fixture](feat-selection.md).
+
+**Primal Champion.** At level 20, Strength and Constitution each rise by 4
+to a maximum of 25. The sheet derives the increase from the saved base
+scores. For Constitution 14 the modifier rises from +2 to +4. Fixed HP adds
+11 for level 20 and 38 for the previous 19 levels. Reloading leaves that
+49 HP gain unchanged.
+
+**Later class.** Entering Barbarian uses the existing multiclass transaction.
+The player needs Strength 13, the other classes' prerequisites and two valid
+melee weapon choices in `multiclass.enter.masteries`. The sheet lists Rage,
+Unarmored Defense and Weapon Mastery at Barbarian level 1. The only new
+training is Martial weapons and Shields. The first class supplies the saving
+throws. The character gets no new starting package.
 
 ## Fighter, Bard, Cleric, Druid and Monk fixtures (#731, #507, #552, #633, #783)
 
@@ -73,8 +116,9 @@ gave, and the projection adds the current Constitution modifier once per level.
 Proficiency Bonus, Hit Dice, class resources, capacities and the level's
 features are derived from the new level. Current HP and spent feature uses do
 not change. No subclass, spell, Ability Score Improvement or other level choice
-is made, and the fixture still grants no class eligibility. A Barbarian or the
-Evasion Monk on the shared feature fixture does not advance.
+is made, and the fixture still grants no class eligibility. The older
+Barbarian fixtures without level choices and the Evasion Monk on the shared
+feature fixture cannot advance.
 
 These fixtures advance their first class. The web lists both HP choices once
 the character has earned enough XP. The terminal also supports the isolated

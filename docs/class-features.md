@@ -9,6 +9,10 @@ production eligibility, and no other Barbarian or Monk feature. The same
 fixture also holds a Fighter, Bard, Cleric or Druid of any level; see [class
 resources](class-resources.md); a Wizard or Sorcerer is in [Wizard and Sorcerer](wizard-and-sorcerer.md); a Ranger is in [Ranger](ranger.md); a Paladin is in [Paladin features](paladin-features.md); the Cleric's and Paladin's Channel Divinity is in [Channel Divinity](channel-divinity.md); a Druid's casting is in [Druid features](druid-features.md); a Cleric's casting is in [Cleric features](cleric-features.md); a Bard's casting is in [Bard features](bard-features.md); a Rogue is in [Rogue](rogue.md); a Warlock is in [Warlock features](warlock-features.md).
 
+The [Barbarian level fixtures](character-advancement.md)
+also carry `features.barbarian_choices`. The rules below describe the older
+fixtures without those choices.
+
 ## Entry and authority
 
 **No player can reach these characters.** Each is projected only from a stored

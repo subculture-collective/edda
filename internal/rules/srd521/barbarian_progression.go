@@ -1,0 +1,204 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// BarbarianChoices holds the authorized melee weapons in acquisition order.
+// Only the first BarbarianMasteryKinds(level) apply. The next choice, if any,
+// is reviewed with the HP decision. The subclass and extra skill take effect
+// together on reaching level 3.
+type BarbarianChoices struct {
+	Masteries   []string `json:"masteries"`
+	PrimalSkill string   `json:"primal_skill,omitempty"`
+	Berserker   bool     `json:"berserker,omitempty"`
+}
+
+const (
+	FeaturePrimalChampion  = "primal-champion"
+	barbarianFeatureSource = subclassCatalogue + "feature/barbarian/"
+)
+
+// Barbarian table and class features (SRD 5.2.1 pp. 28–30, adapted).
+var barbarianFeatures = []struct {
+	level int
+	fixtureFeature
+}{
+	{1, rage},
+	{1, fixtureFeature{FeatureUnarmoredDefense, "Unarmored Defense", "barbarian/unarmored-defense"}},
+	{1, fixtureFeature{"weapon-mastery", "Weapon Mastery", "barbarian/weapon-mastery"}},
+	{2, dangerSense}, {2, reckless},
+	{3, primal},
+	{5, extraAttack}, {5, fixtureFeature{"fast-movement", "Fast Movement", "barbarian/fast-movement"}},
+	{7, feralInstinct}, {7, pounce}, {9, brutal}, {11, relentless}, {13, improved}, {15, persistent}, {17, improved17}, {18, indomitable},
+	{20, fixtureFeature{FeaturePrimalChampion, "Primal Champion", "barbarian/primal-champion"}},
+}
+
+func barbarianLevelFeatures(level int) []fixtureFeature {
+	var out []fixtureFeature
+	for _, g := range barbarianFeatures {
+		if level >= g.level {
+			out = append(out, g.fixtureFeature)
+		}
+	}
+	return out
+}
+
+func barbarianLevelTable(level int) featureFixtureLevel {
+	next := 0
+	if level < 20 {
+		next = clericLevelXP[level+1]
+	}
+	return featureFixtureLevel{12, 7, ProficiencyBonus(level), clericLevelXP[level], next, barbarianClass.saves, barbarianLevelFeatures(level)}
+}
+
+func (c *BarbarianChoices) valid(b *Build, level int) bool {
+	if b.Class != "barbarian" || level < 1 || level > 20 || b.Barbarian != nil || b.Monk != nil || b.Bard != nil || b.FeatSelection != nil || b.CreationChoices != nil || b.Multiclass != nil {
+		return false
+	}
+	if a := b.Advancement; a != nil && (a.Entered != "" || a.Raised != "" || a.Level != level) {
+		return false
+	}
+	// Validate the whole list against the current row or the one additional
+	// selection allowed just before levels 4 and 10.
+	masteryLevel := level
+	if b.Advancement == nil && len(c.Masteries) > BarbarianMasteryKinds(level) {
+		masteryLevel++
+	}
+	if ValidateBarbarianMastery(masteryLevel, c.Masteries) != nil {
+		return false
+	}
+	switch {
+	case level == 2 && c.Berserker && b.Advancement == nil:
+		p := ClassProvenance{Class: b.Class}
+		for _, skill := range b.Skills {
+			p.Skills = append(p.Skills, SkillProvenance{Skill: skill})
+		}
+		_, err := PreviewPrimalKnowledgeSkill(&p, level+1, c.PrimalSkill)
+		return err == nil
+	case level < 3:
+		return !c.Berserker && c.PrimalSkill == ""
+	default:
+		return !c.Berserker && b.Features.Subclass == Berserker && slices.Contains(BarbarianClassSkills, c.PrimalSkill) && slices.Contains(b.Skills, c.PrimalSkill)
+	}
+}
+
+func primalChampion(name string, score int) int {
+	if name == "strength" || name == "constitution" {
+		return increaseAbility(score, 4, 25)
+	}
+	return score
+}
+
+func barbarianAdvance(t LevelTransition, b *Build) (LevelTransition, bool) {
+	if !t.Entry {
+		c := b.Features.BarbarianChoices
+		if c == nil || !c.valid(b, t.From) || !b.Features.Entitled || b.Features.Profile != FeatureFixtureProfile ||
+			(t.From == 2 && !c.Berserker) || ValidateBarbarianMastery(t.From+1, c.Masteries) != nil {
+			return LevelTransition{}, false
+		}
+		t.ClassLevel = t.From + 1
+	}
+	t.sources = append(t.sources, fmt.Sprintf("%slevel/barbarian/%d", subclassCatalogue, t.ClassLevel))
+	for _, g := range barbarianFeatures {
+		if g.level != t.ClassLevel {
+			continue
+		}
+		id := g.id
+		if id == FeatureImprovedBrutalStrike {
+			id += "-13"
+		}
+		t.sources = append(t.sources, barbarianFeatureSource+id)
+	}
+	if t.ClassLevel == 3 {
+		t.sources = append(t.sources, barbarianFeatureSource+"barbarian-subclass")
+	}
+	if slices.Contains(asiLevels("barbarian"), t.ClassLevel) {
+		t.sources = append(t.sources, barbarianFeatureSource+"ability-score-improvement")
+	}
+	if t.ClassLevel == 19 {
+		t.sources = append(t.sources, barbarianFeatureSource+"epic-boon")
+	}
+	path, _ := classSubclass("barbarian")
+	for _, grant := range path.Features {
+		if grant.Level == t.ClassLevel {
+			t.sources = append(t.sources, path.FeatureSourceID(grant.ID))
+		}
+	}
+	return t, true
+}
+
+func projectBarbarianProgression(sheet *CharacterSheet, c *BarbarianChoices, level, hp int) {
+	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
+	if level >= fastMovementLevel {
+		speed = append(speed, Term{"Fast Movement", fastMovementFeet, fastMovementSource})
+	}
+	if hp == 0 {
+		speed = append(speed, term("Unconscious: Speed is 0", -derived(speed...).Value, "rules-glossary/unconscious"))
+	}
+	value := derived(speed...)
+	sheet.Speed = &value
+	for i, f := range sheet.Capabilities {
+		if f.ID == "weapon-mastery" {
+			sheet.Capabilities[i].Label += " (" + strings.Join(c.Masteries[:BarbarianMasteryKinds(level)], ", ") + ")"
+		}
+	}
+	if level >= 3 {
+		skill := sheet.Skills[c.PrimalSkill]
+		for i, t := range skill.Derivation {
+			if t.SourceID == prefix+"character/skill-proficiencies" {
+				skill.Derivation[i].SourceID = prefix + "barbarian/primal-knowledge"
+				skill.Derivation[i].Label = "Primal Knowledge proficiency"
+			}
+		}
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"barbarian-subclass", "Path of the Berserker", barbarianFeatureSource + "barbarian-subclass", false})
+	}
+	for _, l := range asiLevels("barbarian") {
+		if level >= l {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (level %d)", l), barbarianFeatureSource + "ability-score-improvement", false})
+		}
+	}
+	if level >= 19 {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", barbarianFeatureSource + "epic-boon", false})
+	}
+}
+
+// BarbarianSummary describes only the destination row for the player to confirm.
+func (t LevelTransition) BarbarianSummary(b *Build) string {
+	l := t.ClassLevel
+	var labels []string
+	for _, g := range barbarianFeatures {
+		if g.level == l {
+			labels = append(labels, g.label)
+		}
+	}
+	path, _ := classSubclass("barbarian")
+	for _, g := range path.Features {
+		if g.Level == l {
+			labels = append(labels, g.Name)
+		}
+	}
+	s := fmt.Sprintf("Rage uses %d, Rage damage +%d, Weapon Mastery %d.", rageByLevel[l].uses, rageByLevel[l].damage, BarbarianMasteryKinds(l))
+	if len(labels) > 0 {
+		s += " Gain " + strings.Join(labels, ", ") + "."
+	}
+	switch {
+	case l == 3:
+		s += " Confirm Path of the Berserker and proficiency in " + b.Features.BarbarianChoices.PrimalSkill + "."
+	case l == 19:
+		s += " Gain an Epic Boon choice on the separate feat fixture."
+	case l == 20:
+		s += " Strength and Constitution each increase by 4, to a maximum of 25. Recalculate maximum HP for all 20 levels."
+	case slices.Contains(asiLevels("barbarian"), l):
+		s += " Gain an Ability Score Improvement choice on the separate feat fixture."
+	}
+	if t.Entry && len(b.Multiclass.Enter.Masteries) > 0 {
+		s += " Master " + strings.Join(b.Multiclass.Enter.Masteries, " and ") + "."
+	}
+	if !t.Entry && BarbarianMasteryKinds(l) > BarbarianMasteryKinds(l-1) {
+		s += " Add mastery of " + b.Features.BarbarianChoices.Masteries[BarbarianMasteryKinds(l)-1] + "."
+	}
+	return s
+}

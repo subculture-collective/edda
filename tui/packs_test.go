@@ -99,6 +99,9 @@ func TestTUIUtilize(t *testing.T) {
 }
 
 func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	if m.advancementClass == "barbarian" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "barbarian-advancement", Options: []string{"Barbarian 19 to 20", "Primal Champion raises Strength and Constitution by 4, to a maximum of 25.", map[string]string{"fixed": "Fixed HP: 7 + Constitution", "roll": "Roll d12 HP"}[choice]}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	if m.advancementClass == "rogue" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "rogue-advancement", Options: []string{"Raise Rogue from class level 4 to 5", "Roll d8 HP"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
@@ -111,6 +114,11 @@ func TestTUIMonkAdvancement(t *testing.T) {
 }
 func TestTUIRogueAdvancement(t *testing.T) {
 	testTUIAdvancement(t, "roll", "rogue-advancement", "rogue")
+}
+func TestTUIBarbarianPrimalChampionAdvancement(t *testing.T) {
+	for _, choice := range []string{"fixed", "roll"} {
+		t.Run(choice, func(t *testing.T) { testTUIAdvancement(t, choice, "barbarian-advancement", "barbarian") })
+	}
 }
 
 func testTUIAdvancement(t *testing.T, choice, revision, class string) {

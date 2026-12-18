@@ -193,6 +193,18 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
+	if intent.Kind == srd521.ChooseStartingEquipment && receipt.Class == "barbarian" {
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &envelope) != nil {
+			return result, nil
+		}
+		if f := envelope.Build.CreationChoices; f != nil && f.BarbarianAdmission != nil {
+			receipt.Reason += " Confirm Barbarian level 1 with a d12 Hit Die, two Rage uses, Unarmored Defense and Weapon Mastery for " + strings.Join(f.BarbarianAdmission.Masteries, " and ") + "."
+			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/barbarian/1")
+		}
+	}
 	if intent.Kind == srd521.ChooseOrigin {
 		if name := srd521.AlignmentChoice(intent.EntryID); name != "" && !srd521.AlignmentAllowed(name, false) {
 			query := `SELECT EXISTS(SELECT 1 FROM srd521_alignment_approval WHERE campaign_id=$1 AND actor_id=$2 AND alignment=$3`
