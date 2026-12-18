@@ -221,6 +221,9 @@ func CohortBuildComponentsFor(b *Build, spell CohortSpell, choice string) string
 // CohortEntitledFor is CohortEntitledAt for the chosen casting: Divine
 // Intervention casts a Cleric spell the Cleric did not prepare.
 func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bool {
+	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
+		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Class == "bard" || b.Class == "warlock" || b.Class == "wizard")
+	}
 	if choice == CohortIntervention {
 		_, cohort := CohortSpellByID(spell.ID)
 		return cohort && b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && divineInterventionSpell(b, level, spell)

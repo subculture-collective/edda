@@ -130,6 +130,7 @@ type CohortPlan struct {
 	WordsPair      *WordsPair
 	MagicAura      *MagicAuraPlan
 	Sending    *SendingState
+	Script     *ScriptPlan
 	// Material is the owned costly component the cast consumes.
 	Material       *CohortMaterial
 	Lore           *srd521.LegendLoreSubject
@@ -2073,6 +2074,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Spell.ID == srd521.SpeakDeadSpell {
 		revision = append(revision, plan.Dead)
 	}
+	if plan.Spell.ID == srd521.IllusoryScriptSpell {
+		revision = append(revision, plan.Script)
+	}
 	if plan.Spell.ID == srd521.ContactOtherPlaneSpell {
 		revision = append(revision, plan.Contact)
 	}
@@ -2172,6 +2176,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		default:
 			preview.Options = append(preview.Options, "Your previous Magic Aura on this target has expired.")
 		}
+	}
+	if spell.ID == srd521.IllusoryScriptSpell && plan.Script != nil && plan.Script.Declaration != nil {
+		preview.Options = append(preview.Options, "Confirm your declared original text: "+plan.Script.Declaration.Original, fmt.Sprintf("Reader designation fixed: %d; alternate mode: %s", len(plan.Script.Declaration.Readers), plan.Script.Declaration.Mode))
 	}
 	if spell.ID == srd521.ContactOtherPlaneSpell {
 		if plan.Contact != nil && plan.Contact.Dismiss {
@@ -2324,6 +2331,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.MagicMouthSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MagicMouthJadeID, Amount: 1})
+	case srd521.IllusoryScriptSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "ink", Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
 	case srd521.TrueSeeingSpell:

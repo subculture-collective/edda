@@ -186,6 +186,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == SpeakDeadSpell && b.Class != "wizard" && b.Class != "cleric" && b.Class != "bard" && !(isWarlockCaster(b) && level >= WhispersGraveLevel && hasInvocation(b, FeatureWhispersGrave)) {
 		return false
 	}
+	if id == IllusoryScriptSpell && !slices.Contains([]string{"bard", "warlock", "wizard"}, b.Class) {
+		return false
+	}
 	if id == ContactOtherPlaneSpell && b.Class != "wizard" && b.Class != "warlock" {
 		return false
 	}
@@ -254,6 +257,13 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 			return "Message needs the isolated Ranger Druidic Warrior source."
 		}
 	}
+	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
+		if slot != 0 || !CohortEntitledFor(b, level, spell, choice) {
+			return "Only the original caster can dismiss a live Illusory Script without a slot."
+		}
+		return ""
+	}
+
 	if !CohortEntitledFor(b, level, spell, choice) {
 		if choice == CohortIntervention {
 			return DivineInterventionReason(b, level, spell, slot)

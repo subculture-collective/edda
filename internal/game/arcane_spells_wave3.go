@@ -42,6 +42,7 @@ func init() {
 		srd521.InstantSummonsSpell:     "Touch a source-weighed object of at most 10 pounds and longest dimension 6 feet, and a distinct unused 1,000+ GP sapphire continuously for one minute or eleven as a Ritual. It leaves an invisible mark on the object and invisible name on the retained sapphire; no scheduled expiry. Recall/held-disclosure remain unqualified.",
 		srd521.GlibnessSpell:           "A Magic action, Verbal only, grants one hour of Glibness on yourself. After each own Charisma check, optionally replace the kept rolled number with 15, not the total. No truth-magic protocol is qualified.",
 		srd521.SpeakDeadSpell:          "A Magic action grants a corpse within 10 feet the semblance of life for ten minutes, not its soul. Ask up to five private GM-authorized questions in languages it knew in life; no new, post-death, or future knowledge. Mouth and death type required; targeting within ten days causes failure.",
+		srd521.IllusoryScriptSpell:     "Write on one actual suitable material in continuous touch over a minute or eleven as a Ritual, consuming 10+ GP ink. Your designated reader identities are fixed on casting. The original text or the chosen alternate known-language text appears to an authorized physical reader; otherwise an unintelligible script. Ten days or voluntary dismissal; no Truesight or Dispel deletion qualified.",
 		srd521.ContactOtherPlaneSpell:  "Spend one minute or eleven as a Ritual, then make a DC 15 Intelligence saving throw. On success, ask up to five GM-authorized questions within the next minute, no extra slot. On failure, take 6d6 Psychic damage and become Incapacitated until your completed Long Rest or Greater Restoration. Only the private receipt discloses an answer.",
 		srd521.IdentifySpell:           "Touch one known object continuously throughout a one-minute casting or eleven-minute Ritual. Retain a pearl worth 100+ GP. Only the confirmed private receipt gives source-owned magic properties, attunement, current charges and named live or creating spells.",
 		srd521.LegendLoreSpell:         "Name or describe one person, place or object from your GM-ruled choices. Ten uninterrupted minutes and one spell slot; consume incense worth 250+ GP, retain four separate ivory strips each worth 50+ GP. The GM alone gives accurate lore appropriate to your prior knowledge. Unfamous subjects give no lore.",
@@ -168,6 +169,8 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		return prepareGlibness(ctx, database, campaign, pc, plan, now)
 	case srd521.SpeakDeadSpell:
 		return prepareSpeakDead(ctx, database, campaign, pc, plan, now, lock)
+	case srd521.IllusoryScriptSpell:
+		return prepareScript(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.ContactOtherPlaneSpell:
 		return prepareContact(pc, plan, now)
 	case srd521.IdentifySpell:

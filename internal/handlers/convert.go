@@ -56,6 +56,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.LegendLoreKey)
 	delete(stats, srd521.IdentifyTouchKey)
 	delete(stats, srd521.ContactRulingKey)
+	delete(stats, srd521.ScriptRulingKey)
+	delete(stats, srd521.ScriptReadKey)
 	delete(stats, srd521.ContactWindowKey)
 	delete(stats, srd521.SpeakDeadRulingsKey)
 	delete(stats, srd521.SpeakDeadWindowsKey)
