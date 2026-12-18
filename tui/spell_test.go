@@ -1579,3 +1579,34 @@ func TestTUIMisleadCancelConfirmAndRetry(t *testing.T) {
 		}
 	}
 }
+
+func TestTUIThoughtProbeRetry(t *testing.T) {
+	ally := uuid.New()
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: ally, Label: "Known creature"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	const entry = "detect-thoughts:probe"
+	send("/spell " + entry + " 1")
+	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {
+		t.Fatalf("preview %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/spell " + entry + " 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry %+v", m.requests)
+	}
+}

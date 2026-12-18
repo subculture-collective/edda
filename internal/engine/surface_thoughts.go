@@ -61,5 +61,14 @@ func (e *Engine) SetSurfaceThought(ctx context.Context, campaign, owner, actor u
 	if _, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, actor, game.SurfaceThoughtKey, raw); err != nil {
 		return err
 	}
+	// The aware NPC may elect or withdraw its check before a later actual
+	// turn, using the same GM-authorized target; this never performs it.
+	attention := game.ReadThoughtAttention(pc.Stats)
+	if c := envelope.Build.Casting; c != nil && c.Concentration != nil && c.Concentration.Spell == srd521.DetectThoughtsSpell && c.Concentration.ID == attention.Cast && c.Concentration.ExpiresAt > now && attention.Aware && attention.Target == r.Target && attention.Scene == *pc.CurrentLocationID && r.DeepText != "" {
+		attention.TryArcana = r.AttemptArcana
+		if err := storeThoughtAttention(ctx, tx, campaign, actor, attention); err != nil {
+			return err
+		}
+	}
 	return tx.Commit(ctx)
 }

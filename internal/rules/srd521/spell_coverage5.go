@@ -17,6 +17,7 @@ const (
 	DetectThoughtsSpell     = "detect-thoughts"
 	CohortReadThoughts      = "read"
 	CohortReadThoughtsAgain = "read-again"
+	CohortProbeThoughts     = "probe"
 	EnlargeReduceSpell      = "enlarge-reduce"
 
 	// EnlargeChoice is the one option of Enlarge/Reduce Edda plays. The Reduce
@@ -64,7 +65,7 @@ func IsCoverage5Spell(id string) bool {
 func coverage5Choices(id string) []SpellChoice {
 	switch id {
 	case DetectThoughtsSpell:
-		return []SpellChoice{{CohortSense, "Sense Thoughts again while concentrating (Magic action; no slot)", true}, {CohortReadThoughts, "Read a current surface thought as you cast", false}, {CohortReadThoughtsAgain, "Read a current surface thought while concentrating (Magic action; no slot)", true}}
+		return []SpellChoice{{CohortSense, "Sense Thoughts again while concentrating (Magic action; no slot)", true}, {CohortReadThoughts, "Read a current surface thought as you cast", false}, {CohortReadThoughtsAgain, "Read a current surface thought while concentrating (Magic action; no slot)", true}, {CohortProbeThoughts, "Probe the same creature on your next turn (Magic action; no slot)", true}}
 	case EnlargeReduceSpell:
 		return []SpellChoice{{ID: EnlargeChoice, Label: "Enlarge: the creature grows one size category (Strength Advantage, +1d4 weapon and Unarmed Strike damage)"}}
 	}

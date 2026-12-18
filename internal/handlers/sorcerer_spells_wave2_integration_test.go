@@ -68,11 +68,11 @@ func TestIntegrationDetectThoughtsSensesPresenceOnly(t *testing.T) {
 	f := newCoverage5Table(t, "detect-thoughts")
 	cast := func(entry string, slot int) *game.ActionPreview { return f.cast(entry, slot) }
 
-	// No Copper Piece in the recorded coins, no cast. Reading a mind and probing
-	// it are unavailable, and the spell needs a slot of level 2 or more.
+	// No Copper Piece in the recorded coins, no cast. Reading needs a current
+	// ruling; probing is a slotless follow-up, never a slotted initial cast.
 	f.refused(castIntent("detect-thoughts", 2), "Copper Piece")
 	pouch := f.pouch(1)
-	for entry, want := range map[string]string{"detect-thoughts:read": "No current surface thought", "detect-thoughts:probe": "Choose one of the entitled spells"} {
+	for entry, want := range map[string]string{"detect-thoughts:read": "No current surface thought", "detect-thoughts:probe": "spends no slot"} {
 		f.refused(castIntent(entry, 2), want)
 	}
 	f.refused(castIntent("detect-thoughts", 1), "level 2")

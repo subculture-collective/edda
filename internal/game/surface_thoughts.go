@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -16,17 +17,20 @@ import (
 )
 
 const (
-	SurfaceThoughtKey  = "srd521_surface_thought"
-	ThoughtContactsKey = "srd521_thought_contacts"
+	SurfaceThoughtKey   = "srd521_surface_thought"
+	ThoughtContactsKey  = "srd521_thought_contacts"
+	ThoughtAttentionKey = "srd521_thought_attention"
 )
 
 type SurfaceThoughtRuling struct {
-	Target uuid.UUID `json:"target_id"`
-	Text   string    `json:"text"`
+	Target        uuid.UUID `json:"target_id"`
+	Text          string    `json:"text"`
+	DeepText      string    `json:"deep_text,omitempty"`
+	AttemptArcana bool      `json:"attempt_arcana,omitempty"`
 }
 
 func (r SurfaceThoughtRuling) Valid() bool {
-	return r.Target != uuid.Nil && r.Text == strings.TrimSpace(r.Text) && r.Text != "" && len([]rune(r.Text)) <= 500 && !strings.ContainsFunc(r.Text, unicode.IsControl)
+	return r.Target != uuid.Nil && r.Text == strings.TrimSpace(r.Text) && r.Text != "" && len([]rune(r.Text)) <= 500 && !strings.ContainsFunc(r.Text, unicode.IsControl) && (r.DeepText == "" || (r.DeepText == strings.TrimSpace(r.DeepText) && len([]rune(r.DeepText)) <= 500 && !strings.ContainsFunc(r.DeepText, unicode.IsControl))) && (!r.AttemptArcana || r.DeepText != "")
 }
 
 // A GM authorizes one current surface thought for one listener in a scene.
@@ -95,4 +99,70 @@ func ReadSurfaceThought(ctx context.Context, db statedb.DBTX, campaign domain.Ca
 		return &r, &t, nil
 	}
 	return nil, nil, nil
+}
+
+// ThoughtAttention is private, caster-owned current attention. The awareness
+// fact survives a successful Wisdom save; only a live matching concentration
+// enables the target's optional Arcana action.
+type ThoughtAttention struct {
+	Cast      string           `json:"cast"`
+	Target    uuid.UUID        `json:"target"`
+	Scene     uuid.UUID        `json:"scene"`
+	Encounter uuid.UUID        `json:"encounter"`
+	Round     int              `json:"round"`
+	Aware     bool             `json:"aware"`
+	TryArcana bool             `json:"try_arcana"`
+	Save      *srd521.SaveRoll `json:"save,omitempty"`
+	Arcana    *srd521.SaveRoll `json:"arcana,omitempty"`
+}
+
+func ReadThoughtAttention(raw []byte) ThoughtAttention {
+	var r struct {
+		Attention ThoughtAttention `json:"srd521_thought_attention"`
+	}
+	if json.Unmarshal(raw, &r) != nil {
+		return ThoughtAttention{}
+	}
+	return r.Attention
+}
+
+// ProbeAttention validates only a genuine next player turn of the same
+// encounter, same known creature and same live Detect Thoughts source.
+func ProbeAttention(e *combat.Encounter, actor uuid.UUID, a ThoughtAttention, r *SurfaceThought, c *srd521.Concentration) bool {
+	if e == nil || e.Status != "active" || e.Active().ID != actor || !e.Active().Player || !e.Budget.Action || r == nil || r.DeepText == "" || c == nil || c.Spell != srd521.DetectThoughtsSpell || a.Cast != c.ID || a.Target != r.Target || a.Scene != r.Scene || a.Encounter != e.ID || e.Round != a.Round+1 || !e.Living(a.Target) || e.Away(a.Target) {
+		return false
+	}
+	if r.AttemptArcana {
+		_, ok := ThoughtArcanaModifier(e, a.Target)
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+func ThoughtArcanaModifier(e *combat.Encounter, id uuid.UUID) (int, bool) {
+	f, ok := e.FactsOf(id)
+	if !ok {
+		return 0, false
+	}
+	var m srd521.Monster
+	var err error
+	switch {
+	case f.Foe != nil:
+		m, err = f.Foe.Record()
+	case f.Bandit != nil:
+		m, _, err = f.Bandit.Record()
+	case f.Beast != nil:
+		m, _, err = f.Beast.Record()
+	default:
+		return 0, false
+	}
+	if err != nil {
+		return 0, false
+	}
+	if skill, ok := m.Skills["arcana"]; ok {
+		return skill, true
+	}
+	a, ok := m.Abilities["int"]
+	return a.Modifier, ok
 }

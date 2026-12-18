@@ -136,6 +136,7 @@ type CohortPlan struct {
 	Script         *ScriptPlan
 	DispelLinks    map[uuid.UUID][]DispelLink
 	DispelHigher   bool
+	ThoughtAttention *ThoughtAttention
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1056,6 +1057,12 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
 		return
 	}
+	// Sensing again is the same Detect Thoughts concentration's Magic action
+	// and intentionally shifts attention. Its target is the caster, not a
+	// new creature, and it offers no identity or thought content.
+	if plan.Spell.ID == srd521.DetectThoughtsSpell && plan.Choice == srd521.CohortSense {
+		return
+	}
 	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
@@ -1624,9 +1631,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		plan.Targets = []CohortTarget{*target}
 	case spell.ID == srd521.DetectThoughtsSpell:
 		plan.Targets = []CohortTarget{self}
-		if choice == srd521.CohortReadThoughts || choice == srd521.CohortReadThoughtsAgain {
+		if choice == srd521.CohortReadThoughts || choice == srd521.CohortReadThoughtsAgain || choice == srd521.CohortProbeThoughts {
 			c := casting.Concentration
-			follow := choice == srd521.CohortReadThoughtsAgain
+			follow := choice == srd521.CohortReadThoughtsAgain || choice == srd521.CohortProbeThoughts
 			plan.Targets = nil
 			if follow && (c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now) {
 				blocked = "Detect Thoughts concentration is required."
@@ -1642,6 +1649,19 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				break
 			}
 			plan.Targets = []CohortTarget{*target}
+			if choice == srd521.CohortProbeThoughts {
+				a := ReadThoughtAttention(pc.Stats)
+				encounter, readErr := ReadEncounter(ctx, database, campaign.ID)
+				if readErr != nil {
+					err = readErr
+					break
+				}
+				if encounter == nil || !ProbeAttention(encounter, pc.ID, a, plan.SurfaceThought, c) {
+					blocked = "Probe the same known creature on the next turn after reading its surface thought."
+					break
+				}
+				plan.ThoughtAttention = &a
+			}
 			if follow {
 				break
 			}
@@ -1956,7 +1976,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked = metamagicBlocked(metamagic, plan, sheet, careful, heightened)
 	}
 
-	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell && choice != srd521.CohortReadThoughts && choice != srd521.CohortReadThoughtsAgain {
+	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell && choice != srd521.CohortReadThoughts && choice != srd521.CohortReadThoughtsAgain && choice != srd521.CohortProbeThoughts {
 		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
 			return nil, err
 		}
@@ -2171,7 +2191,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, light)
 	}
 	if plan.SurfaceThought != nil {
-		revision = append(revision, *plan.SurfaceThought, plan.SurfaceThought.Detected, casting.Concentration)
+		revision = append(revision, *plan.SurfaceThought, plan.SurfaceThought.Detected, casting.Concentration, plan.ThoughtAttention)
 	}
 	if plan.Sending != nil {
 		revision = append(revision, *plan.Sending)
@@ -2323,7 +2343,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
-		case srd521.CohortReadThoughtsAgain:
+		case srd521.CohortReadThoughtsAgain, srd521.CohortProbeThoughts:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortSense:
 			// Detect Thoughts senses again with a Magic action; the others are free.

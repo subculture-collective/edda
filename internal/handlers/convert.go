@@ -95,6 +95,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.ScryingAttemptsKey)
 	delete(stats, game.SurfaceThoughtKey)
 	delete(stats, game.ThoughtContactsKey)
+	delete(stats, game.ThoughtAttentionKey)
 	delete(stats, game.MessageStateKey)
 	delete(stats, game.WordsPairKey)
 	delete(stats, game.SendingStateKey)

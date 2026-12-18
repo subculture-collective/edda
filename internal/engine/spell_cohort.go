@@ -441,11 +441,24 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if len(targets) != 1 || first.ID != plan.SurfaceThought.Alias {
 				return nil, ErrActionRefresh
 			}
-			r.Results = append(r.Results, srd521.CohortResult{Target: "Surface thought", Outcome: plan.SurfaceThought.Text})
+			if plan.Choice == srd521.CohortProbeThoughts {
+				if err := finishThoughtProbe(ctx, tx, campaignID, pc, sheet, plan, encounter, &envelope.Build, r, dice); err != nil {
+					return nil, err
+				}
+			} else {
+				if err := rememberThought(ctx, tx, campaignID, pc, plan, encounter, r); err != nil {
+					return nil, err
+				}
+				r.Results = append(r.Results, srd521.CohortResult{Target: "Surface thought", Outcome: plan.SurfaceThought.Text})
+			}
 			break
 		}
 		if r.After == nil || r.After.Spell != spell.ID || pc.CurrentLocationID == nil {
 			return nil, ErrActionRefresh
+		}
+		// Sensing shifts attention away from any creature.
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-$3 WHERE campaign_id=$1 AND id=$2`, campaignID, pc.ID, game.ThoughtAttentionKey); err != nil {
+			return nil, err
 		}
 		contacts := game.ThoughtContacts{Cast: r.After.ID, Scene: *pc.CurrentLocationID}
 		for _, f := range plan.Findings {

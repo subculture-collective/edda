@@ -137,6 +137,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// A probed creature may use its actual action to resist the thought spell.
+	if resume == nil && !cast {
+		spent, err := thoughtArcana(ctx, tx, campaignID, encounter, emanation)
+		if err != nil {
+			return nil, nil, err
+		}
+		if spent {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	// A Priest Acolyte missing Hit Points casts Healing Word on itself first,
 	// and a Cultist Fanatic casts Hold Person on the player; the player may
 	// answer the casting with Counterspell.
