@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
 import { apiFetch } from '../../api/client';
+import { getCampaignCharacterInventory } from '../../api/characters';
 import { buildCampaignPath } from '../../api/routes';
 import { BurningHazardControl } from './BurningHazardControl';
 import type { CampaignResponse } from '../../api/types';
@@ -79,6 +80,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     queryFn: () => apiFetch<Scene>(path('rulings', 'scene') + '?actor_id=' + encodeURIComponent(actor)),
     retry: false, gcTime: 0,
   });
+  const gear=useQuery({queryKey:['campaign',campaign,'inventory'],queryFn:()=>getCampaignCharacterInventory(campaign),enabled:kind==='backpack-volume'});
   const save = useMutation({
     mutationFn: (d: Draft) => apiFetch<{kind?:string;reason?:string}|null>(d.path, { method: d.method, body: d.body }),
     retry: false,
@@ -115,7 +117,13 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       : check === 'navigation' ? 'Navigation at DC 15 (Survival).'
       : check === 'search-known-trail' ? 'Search a known trail at DC 15 (Perception).' : 'No route check.';
     save.reset();
-    if (kind === 'door' && location_id && door) {
+    if(kind==='backpack-volume'){
+      const item=gear.data?.find(i=>i.player_character_id===actor&&i.quantity>0&&i.id===value('measured_item'));
+      const v=Number(value('unit_volume'));
+      if(item&&Number.isInteger(v)&&v>0&&v<=1000000){
+        setDraft({method:'POST',path:path('rulings','backpack-volume'),body:{actor_id:actor,item_id:item.id,unit_volume_milli_cuft:v},summary:`Record actual occupied unit volume for ${item.name}: ${v} thousandths of one cubic foot.`});
+      }
+    } else if (kind === 'door' && location_id && door) {
       setDraft({ method: 'POST', path: path('rulings', 'doors'),
         body: { actor_id: actor, location_id, name: door, state, locked: false, hidden: false, distance_feet: feet },
         summary: `Declare ${door} for ${name}, ${state}, known and unlocked, ${feet} feet away.` });
@@ -193,11 +201,16 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     </> : <form onSubmit={review} className="space-y-2">
       <label className="block">Ruling for {name}
         <select className={field} value={kind} onChange={e => { setKind(e.target.value); setForest(false); setTracking(false); setScale(''); setPaceCheck(''); save.reset(); }}>
-          <option value="door">Ordinary door</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}
+          <option value="door">Ordinary door</option><option value="backpack-volume">Measure Backpack item volume</option><option value="route">Travel route</option><option value="fall">Declared fall</option><option value="party">Enrolled walking travel party</option>{movement_revision && <option value="movement">Next movement step</option>}{swim_revision && <option value="swim-hour">Declared swimming hour</option>}{altitude_revision && <option value="altitude">Current altitude residence</option>}{burning_revision && !burning_active && !!burning_objects?.length && <option value="burning-contact">Caught fire from known object</option>}{burning_revision && burning_active && burning_ground_available && <option value="burning-ground">Ground for extinguishing</option>}{air_revision&&(air_active_turn||air)&&<option value="air">Air and suffocation exposure</option>}{weather_revision&&<option value="scene-weather">Whole-scene precipitation</option>}{weather_revision&&!!weather_flames?.length&&<option value="flame-exposure">Known flame exposure</option>}{ice_revision&&<option value="ice-step">Slippery ice step</option>}
         </select>
       </label>
-      {kind !== 'fall' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
+      {kind !== 'fall' && kind !== 'backpack-volume' && !location_id ? <p>Current location required.</p> : kind === 'route' && !exits.length ? <p>No unambiguous known exits.</p> :
         <div key={kind} className="space-y-2">
+          {kind==='backpack-volume'&&<>
+            <label className="block">Owned item<select className={field} name="measured_item" required><option value="">Choose item</option>{gear.data?.filter(i=>i.player_character_id===actor&&i.quantity>0).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
+            <label className="block">Actual occupied unit volume (thousandths cu. ft.)<input name="unit_volume" className={field} type="number" required min={1} max={1000000} step={1}/></label>
+            <p>Measure one item's actual occupied volume. No default volume or inferred weight applies.</p>
+          </>}
           {kind === 'door' && <>
             <p>Declare a known, unlocked door at this location.</p>
             <label className="block">Door name<input className={field} required maxLength={80} pattern=".*\S.*" name="door" /></label>
@@ -297,7 +310,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             </label>)}
             <p>The current actor must travel. Other characters are not enrolled unless checked. Unknown or unsupported Speeds prevent enrollment.</p>
           </fieldset>}
-          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
+          {kind !== 'party' && kind !== 'movement' && kind !== 'swim-hour' && kind !== 'altitude' && kind !== 'backpack-volume' && kind !== 'burning-contact' && kind !== 'burning-ground' && kind !== 'air' && kind !== 'scene-weather' && kind !== 'flame-exposure' && kind !== 'ice-step' && <label className="block">{kind === 'fall' ? 'Height' : 'Distance'} in feet<input className={field} type="number" name="feet" required min={kind === 'route' ? 1 : 0} step={1} max={Number.MAX_SAFE_INTEGER} /></label>}
           <button className={button} type="submit">Review ruling</button>
         </div>}
     </form>}

@@ -76,6 +76,8 @@ func (f *coinFixture) bindCoinRoutes() {
 		router.Route("/campaigns/{id}", func(r chi.Router) {
 			campaignRoutes := owner.CampaignRoutes(r)
 			campaignRoutes.Get("/character", characters.GetCharacter)
+			campaignRoutes.Get("/character/backpacks", characters.ReadBackpacks)
+			campaignRoutes.Post("/rulings/backpack-volume", handlers.AnyRulesWrite, actions.DeclareBackpackVolume)
 			campaignRoutes.Get("/character/action-preview", characters.PreviewAction)
 			campaignRoutes.Post("/action/confirm", handlers.AnyRulesWrite, actions.ConfirmAction)
 			campaignRoutes.Post("/economy/charges", handlers.AnyRulesWrite, actions.OpenCharge)

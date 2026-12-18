@@ -13,6 +13,7 @@ import { BookOfShadows } from './BookOfShadows';
 import { MulticlassAdvancement } from './MulticlassAdvancement';
 import { OwnerRulings } from './OwnerRulings';
 import { EquipmentPacks } from './EquipmentPacks';
+import { BackpackPanel } from './BackpackPanel';
 import { MissileWand } from './MissileWand';
 import { useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -75,6 +76,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet && character.status === "active" && <Druidic key={activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === "archdruid" && entry.playable) && <BodyAge key={"body-age:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <BackpackPanel key={"backpack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === 'arcane-recovery' && entry.playable) &&
         <ArcaneRecovery key={'arcane-recovery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&

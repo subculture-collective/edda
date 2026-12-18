@@ -118,6 +118,20 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		return r, nil
 	}
 	key := props["srd521_id"]
+	if intent.Kind == srd521.EquipmentEquip {
+		gear, err := readGear(ctx, database, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		packed, err := packedOwner(gear, id)
+		if err != nil {
+			return nil, err
+		}
+		if packed != uuid.Nil {
+			p.Reason = "Remove the item from its Backpack before equipping it."
+			return r, nil
+		}
+	}
 	if intent.Kind == srd521.EquipmentEquip && ((key == "shield" && (hands >= 2 || e.Build.Shield)) || (key == "chain-mail" && e.Build.Armor != "none")) {
 		return r, nil
 	}

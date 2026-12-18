@@ -45,9 +45,9 @@ type loadConfirmedMsg struct {
 	err    error
 }
 
-const mountUsage = "Mounts: /mounts · /load ANIMAL [GEAR...] · /hitch VEHICLE [team ANIMAL... [cargo GEAR...]] · /repair VESSEL HITPOINTS COINS [change COINS]; name each by its /mounts number. A load or hitch with nothing named empties it; confirm with /confirm-load or /cancel-load, and a repair with /confirm-coins."
+const mountUsage = "Mounts: /mounts · /backpack BAG-ID [ITEM-ID...] · /load ANIMAL [GEAR...] · /hitch VEHICLE [team ANIMAL... [cargo GEAR...]] · /repair VESSEL HITPOINTS COINS [change COINS]; name each by its /mounts number. A load or hitch with nothing named empties it; confirm with /confirm-load or /cancel-load, and a repair with /confirm-coins."
 
-var mountCommands = []string{"/mounts", "/load", "/hitch", "/repair", "/confirm-load", "/cancel-load"}
+var mountCommands = []string{"/mounts", "/backpack", "/load", "/hitch", "/repair", "/confirm-load", "/cancel-load"}
 
 // updateMounts handles the mount commands and their results. It reports whether
 // the message belonged to them.
@@ -255,6 +255,35 @@ func (a *App) submitMounts(fields []string) tea.Cmd {
 		return func() tea.Msg {
 			result, err := se.ConfirmAction(ctx, campaign, request)
 			return loadConfirmedMsg{result, err}
+		}
+	}
+	if fields[0] == "/backpack" {
+		if a.loadRequest != nil {
+			a.systemSay("Confirm/retry or cancel the pending load first.")
+			return nil
+		}
+		if len(fields) < 2 {
+			a.systemSay(mountUsage)
+			return nil
+		}
+		bag, err := uuid.Parse(fields[1])
+		if err != nil || bag == uuid.Nil {
+			a.systemSay(mountUsage)
+			return nil
+		}
+		selection := &game.LoadSelection{Items: []uuid.UUID{}, Animals: []uuid.UUID{}}
+		for _, raw := range fields[2:] {
+			id, err := uuid.Parse(raw)
+			if err != nil || id == uuid.Nil {
+				a.systemSay(mountUsage)
+				return nil
+			}
+			selection.Items = append(selection.Items, id)
+		}
+		a.turnBusy = true
+		return func() tea.Msg {
+			preview, err := se.PreviewTransportAction(ctx, campaign, game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: selection})
+			return loadPreparedMsg{preview: preview, err: err}
 		}
 	}
 	command, err := parseMountCommand(fields)

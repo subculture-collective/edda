@@ -1,0 +1,347 @@
+package game
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+	"slices"
+)
+
+type BackpackPlan struct {
+	BagID      uuid.UUID
+	Properties []byte
+	Contents   []uuid.UUID
+	Receipt    srd521.BackpackReceipt
+}
+
+func (g gearRecord) backpack() bool {
+	facts := readItemIdentity(g.Properties)
+	return !facts.Unreadable && !facts.CoinRecord && facts.Base == "" && facts.Barding == "" && facts.Identity == srd521.BackpackIdentity && g.Quantity == 1
+}
+func (g gearRecord) packContents() ([]uuid.UUID, error) {
+	var p map[string]json.RawMessage
+	if err := json.Unmarshal(g.Properties, &p); err != nil {
+		return nil, err
+	}
+	raw := p[srd521.BackpackContentsKey]
+	if raw == nil {
+		return nil, nil
+	}
+	var ids []uuid.UUID
+	if !g.backpack() || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || json.Unmarshal(raw, &ids) != nil || hasRepeat(ids) || len(ids) > srd521.MaxLoadEntries {
+		return nil, fmt.Errorf("Invalid saved Backpack contents.")
+	}
+	return ids, nil
+}
+func packedOwner(gear []gearRecord, item uuid.UUID) (uuid.UUID, error) {
+	var owner uuid.UUID
+	for _, bag := range gear {
+		if !bag.backpack() && !bytes.Contains(bag.Properties, []byte(srd521.BackpackContentsKey)) {
+			continue
+		}
+		ids, err := bag.packContents()
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if slices.Contains(ids, item) {
+			if owner != uuid.Nil {
+				return uuid.Nil, fmt.Errorf("An item is packed twice.")
+			}
+			owner = bag.ID
+		}
+	}
+	return owner, nil
+}
+func (g gearRecord) backpackVolume() (int64, string) {
+	each := g.VolumeMilliCuFt
+	if each <= 0 || each > 1000000 || g.Quantity <= 0 || g.Quantity > 1000000 {
+		return 0, "Its occupied volume is unknown: the GM must declare the actual unit volume."
+	}
+	return each * int64(g.Quantity), ""
+}
+func backpackMeasures(gear []gearRecord, bag uuid.UUID, ids []uuid.UUID) (srd521.Pounds, int64, string, error) {
+	measures := []srd521.BackpackContentMeasure{}
+	for _, id := range ids {
+		if id == bag {
+			return srd521.Pounds{}, 0, "A Backpack cannot hold itself.", nil
+		}
+		i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == id })
+		if i < 0 {
+			return srd521.Pounds{}, 0, "Only currently owned items can be packed.", nil
+		}
+		g := gear[i]
+		if readItemIdentity(g.Properties).Identity == srd521.BackpackIdentity {
+			return srd521.Pounds{}, 0, "Nested Backpacks are unavailable.", nil
+		}
+		owner, err := packedOwner(gear, id)
+		if err != nil {
+			return srd521.Pounds{}, 0, "", err
+		}
+		if owner != uuid.Nil && owner != bag {
+			return srd521.Pounds{}, 0, "Unload the other Backpack first.", nil
+		}
+		weight, reason, err := g.weigh()
+		if err != nil {
+			return srd521.Pounds{}, 0, "", err
+		}
+		if reason != "" {
+			return srd521.Pounds{}, 0, g.Name + ": " + reason, nil
+		}
+		volume, reason := g.backpackVolume()
+		if reason != "" {
+			return srd521.Pounds{}, 0, g.Name + ": " + reason, nil
+		}
+		measures = append(measures, srd521.BackpackContentMeasure{Weight: weight, VolumeMilliCuFt: volume})
+	}
+	weight, volume, err := srd521.BackpackCapacity(measures)
+	if err != nil {
+		return weight, volume, err.Error(), nil
+	}
+	return weight, volume, "", nil
+}
+
+// LoadedGearWeight counts actual contained records plus the empty item's source
+// weight. The capacity itself is never the bag's contents weight.
+func loadedGearWeight(gear []gearRecord, g gearRecord) (srd521.Pounds, []uuid.UUID, string, error) {
+	weight, reason, err := g.weigh()
+	if err != nil || reason != "" {
+		return weight, nil, reason, err
+	}
+	if !g.backpack() {
+		if bytes.Contains(g.Properties, []byte(srd521.BackpackContentsKey)) {
+			return weight, nil, "Invalid saved Backpack contents.", nil
+		}
+		return weight, nil, "", nil
+	}
+	ids, err := g.packContents()
+	if err != nil {
+		return weight, nil, "", err
+	}
+	contents, _, reason, err := backpackMeasures(gear, g.ID, ids)
+	if err != nil || reason != "" {
+		return weight, nil, reason, err
+	}
+	return weight.Add(contents), ids, "", nil
+}
+func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	p := &ActionPreview{Intent: intent, RulesVersion: campaign.RulesVersion, CostStatus: "none", SourceIDs: []string{srd521.BackpackIdentity}, Costs: []ActionCost{}, Targets: []ActionTarget{}, Options: []string{}}
+	a := &StoredAction{Preview: p}
+	refuse := func(reason string) (*StoredAction, error) { p.Reason = reason; return a, nil }
+	if pc.ID == uuid.Nil || pc.ID != intent.ActorID || pc.CampaignID != campaign.ID || campaign.RulesVersion != domain.RulesVersionSRD521 || campaign.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.HP <= 0 {
+		return refuse("This character cannot pack a Backpack.")
+	}
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Craft != nil || intent.Load == nil || len(intent.Load.Animals) != 0 || len(intent.Load.Items) > srd521.MaxLoadEntries || hasRepeat(intent.Load.Items) {
+		return refuse("Choose the whole set of owned items once; empty selection unpacks the Backpack.")
+	}
+	bagID, err := uuid.Parse(intent.EntryID)
+	if err != nil || bagID == uuid.Nil {
+		return refuse("Choose one owned Backpack.")
+	}
+	enc, err := ReadEncounter(ctx, db, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if enc != nil && enc.Status == "active" {
+		return refuse("Packing during an encounter is unavailable.")
+	}
+	all, err := ReadTransports(ctx, db, campaign.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	if carrierOf(all, bagID) != nil {
+		return refuse("Unload the Backpack before changing its contents.")
+	}
+	gear, err := readGear(ctx, db, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == bagID })
+	if i < 0 || !gear[i].backpack() {
+		return refuse("Choose one actually owned Backpack, not a stack.")
+	}
+	bag := gear[i]
+	held, err := bag.packContents()
+	if err != nil {
+		return nil, err
+	}
+	ids := slices.Clone(intent.Load.Items)
+	slices.SortFunc(ids, compareUUID)
+	// The saved whole selection holds only directly owned records; carrier
+	// arrangements may name this bag, never a duplicate packed child.
+	for _, id := range ids {
+		if carrierOf(all, id) != nil {
+			return refuse("Unload the item from its animal or vehicle before packing.")
+		}
+	}
+	if slices.Equal(held, ids) {
+		return refuse("This changes nothing.")
+	}
+	weight, volume, reason, err := backpackMeasures(gear, bagID, ids)
+	if err != nil {
+		return nil, err
+	}
+	if reason != "" {
+		return refuse(reason)
+	}
+	p.Available, p.Reason = true, ""
+	p.Options = append(p.Options, fmt.Sprintf("Backpack contents: %d records, %s of 30 lb., %d of 1000 thousandths cubic feet. Empty Backpack weighs 5 lb.", len(ids), weight, volume))
+	r := srd521.BackpackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.BackpackStore, Reason: "Backpack contents updated within the actual weight and volume limits.", Count: len(ids), SourceIDs: p.SourceIDs}
+	if len(ids) == 0 {
+		r.Reason = "Backpack emptied."
+	}
+	a.Backpack = &BackpackPlan{BagID: bagID, Properties: bag.Properties, Contents: ids, Receipt: r}
+	raw, err := json.Marshal([]any{pc.UpdatedAt, intent, gear, all, weight, volume})
+	if err != nil {
+		return nil, err
+	}
+	p.ExpectedRevision = fmt.Sprintf("backpack-v1:%x", sha256.Sum256(raw))
+	return a, nil
+}
+
+// BackpackMeasureReason validates an actual known-weight owned item before
+// accepting a GM measurement. Contents and loaded gear must be unloaded first.
+func BackpackMeasureReason(ctx context.Context, db statedb.DBTX, campaign, actor, item uuid.UUID) (string, error) {
+	all, err := ReadTransports(ctx, db, campaign, true)
+	if err != nil {
+		return "", err
+	}
+	if carrierOf(all, item) != nil {
+		return "Unload the item before measuring it.", nil
+	}
+	gear, err := readGear(ctx, db, campaign, actor, true)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == item })
+	if i < 0 {
+		return "Only an owned qualifying item can be measured.", nil
+	}
+	if readItemIdentity(gear[i].Properties).Identity == srd521.BackpackIdentity {
+		return "Nested Backpacks are not supported.", nil
+	}
+	packed, err := packedOwner(gear, item)
+	if err != nil {
+		return "", err
+	}
+	if packed != uuid.Nil {
+		return "Remove the item from its Backpack before measuring it.", nil
+	}
+	_, reason, err := gear[i].weigh()
+	return reason, err
+}
+
+type BackpackSummary struct {
+	ID          uuid.UUID   `json:"id"`
+	Name        string      `json:"name"`
+	Contents    []uuid.UUID `json:"contents"`
+	Weight      string      `json:"weight,omitempty"`
+	Volume      int64       `json:"volume_milli_cuft"`
+	Unavailable string      `json:"unavailable,omitempty"`
+}
+type BackpackCandidate struct {
+	ID          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
+	Quantity    int        `json:"quantity"`
+	Weight      string     `json:"weight,omitempty"`
+	Volume      int64      `json:"volume_milli_cuft"`
+	PackedIn    *uuid.UUID `json:"packed_in,omitempty"`
+	Unavailable string     `json:"unavailable,omitempty"`
+}
+type BackpackState struct {
+	Bags []BackpackSummary   `json:"bags"`
+	Gear []BackpackCandidate `json:"gear"`
+}
+
+// ReadBackpackState is owner-only through the authenticated actor snapshot.
+// Committed contents are remeasured from the actual inventory on every read.
+func ReadBackpackState(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID) (*BackpackState, error) {
+	all, err := ReadTransports(ctx, db, campaign, false)
+	if err != nil {
+		return nil, err
+	}
+	gear, err := readGear(ctx, db, campaign, actor, false)
+	if err != nil {
+		return nil, err
+	}
+	out := &BackpackState{Bags: []BackpackSummary{}, Gear: []BackpackCandidate{}}
+	for _, g := range gear {
+		if g.backpack() {
+			ids, err := g.packContents()
+			if err != nil {
+				return nil, err
+			}
+			if ids == nil {
+				ids = []uuid.UUID{}
+			}
+			weight, vol, reason, err := backpackMeasures(gear, g.ID, ids)
+			if err != nil {
+				return nil, err
+			}
+			bag := BackpackSummary{ID: g.ID, Name: g.Name, Contents: ids, Volume: vol, Unavailable: reason}
+			if reason == "" {
+				bag.Weight = weight.String()
+			}
+			if carrierOf(all, g.ID) != nil {
+				bag.Unavailable = "Unload the Backpack from its animal or vehicle before changing contents."
+			}
+			out.Bags = append(out.Bags, bag)
+			continue
+		}
+		candidate := BackpackCandidate{ID: g.ID, Name: g.Name, Quantity: g.Quantity}
+		if readItemIdentity(g.Properties).Identity == srd521.BackpackIdentity {
+			candidate.Unavailable = "Nested Backpacks are unavailable."
+		} else {
+			weight, reason, err := g.weigh()
+			if err != nil {
+				return nil, err
+			}
+			if reason == "" {
+				candidate.Weight = weight.String()
+				candidate.Volume, reason = g.backpackVolume()
+			}
+			candidate.Unavailable = reason
+		}
+		if carrierOf(all, g.ID) != nil {
+			candidate.Unavailable = "Unload from its animal or vehicle first."
+		}
+		packed, err := packedOwner(gear, g.ID)
+		if err != nil {
+			return nil, err
+		}
+		if packed != uuid.Nil {
+			candidate.PackedIn = &packed
+		}
+		out.Gear = append(out.Gear, candidate)
+	}
+	return out, nil
+}
+
+// BackpackItemReason keeps inventory transfers from orphaning a committed
+// contents relation. An emptied bag or a removed item can move normally.
+func BackpackItemReason(gear []gearRecord, item uuid.UUID) (string, error) {
+	owner, err := packedOwner(gear, item)
+	if err != nil {
+		return "", err
+	}
+	if owner != uuid.Nil {
+		return "Remove it from its Backpack first.", nil
+	}
+	for _, g := range gear {
+		if g.ID == item && g.backpack() {
+			ids, err := g.packContents()
+			if err != nil {
+				return "", err
+			}
+			if len(ids) > 0 {
+				return "Empty the Backpack first.", nil
+			}
+		}
+	}
+	return "", nil
+}

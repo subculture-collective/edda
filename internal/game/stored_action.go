@@ -125,6 +125,7 @@ type StoredAction struct {
 	SelfName string
 	Economy  *EconomyPlan
 	Load     *LoadPlan
+	Backpack *BackpackPlan
 	Work     *CraftWorkPlan
 	// CreationChoice is the previewed starting equipment or subclass.
 	CreationChoice *srd521.CreationChoiceReceipt

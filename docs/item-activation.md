@@ -145,3 +145,26 @@ This is only the exposed Lamp-fuel branch of #1730.
 Candle, Lantern, Torch, other exposed fuel, and the separate one-minute
 other-fire operation remain unavailable until their actual source owners
 exist. This does not qualify all of #1730 or Warlock starting equipment #1480.
+
+### Backpack capacity (#1725, SRD 5.2.1 p. 96)
+Pack a single owned Backpack using the entire selected set of inventory
+records, or select nothing to empty it. Every content stack needs its actual
+known catalogue weight and an owner/GM-measured occupied unit volume in
+thousandths of one cubic foot. The GM measurement is recorded independently
+of item identity; it never infers volume from weight or a container's capacity.
+Both limits apply: contents at 30 lb. and 1 cubic foot fit; exceeding either
+fails. The five-pound empty bag is not contents weight. Nested Backpacks,
+duplicate contents, foreign, equipped, unknown-weight or unknown-size records
+are unavailable. Items in another Backpack must be removed first.
+
+An owned animal can carry the actual Backpack as a saddlebag through the
+existing cargo action. Its load counts five pounds for the bag plus the
+actual contents once; packed children cannot be separately loaded. Unload the
+bag before changing contents, and remove contents before selling or equipping
+them. A stale or missing inventory record is not counted as a known quantity.
+The owner-only sheet displays committed contents and the current exact total;
+public history does not include raw item IDs, names, or measured volumes.
+
+Use the Character > Backpack contents panel, and the GM “Measure Backpack item
+volume” ruling, or the TUI `/gm backpack-volume ITEM-ID MILLICUFT` and
+`/backpack BAG-ID [ITEM-ID ...]` (then `/confirm-load` or `/cancel-load`).

@@ -38,7 +38,7 @@ func confirmTransport(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, prep
 // PreviewTransportAction prepares one load, hitch or unload of the acting
 // character for the TUI. Preparation never writes.
 func (e *Engine) PreviewTransportAction(ctx context.Context, campaignID uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
-	if e.baseDB == nil || !srd521.IsTransport(intent.Kind) {
+	if e.baseDB == nil || (!srd521.IsTransport(intent.Kind) && intent.Kind != srd521.BackpackStore) {
 		return nil, ErrActionRefresh
 	}
 	c, pc, err := e.actingSnapshot(ctx, campaignID)
