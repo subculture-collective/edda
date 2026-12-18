@@ -80,7 +80,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs]"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water (ordinary fall only) · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs]"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -189,6 +189,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			for _, c := range g.scene.OilSquareChoices {
 				text += fmt.Sprintf("%s (%s). ", c.Name, c.ID)
 			}
+		}
+		if g.scene.SunburstOverlapRevision != "" {
+			text += fmt.Sprintf("Current known Darkness slot %d. /gm sunburst-overlap FEET declares actual center separation. ", g.scene.SunburstDarknessSlot)
 		}
 		if g.scene.IceRevision != "" {
 			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
@@ -331,6 +334,17 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			ruling := srd521.ScriptReadRuling{Profile: "illusory-script-read-v1", Location: *s.Location, Item: item, Readable: &readable, Distance: &feet, ClearPath: &clear, EffectKnown: &known}
 			summary = fmt.Sprintf("Record this writing's measured reading distance: %d feet; %s; %s path; %s. This does not cast a spell.", feet, fields[4], fields[5], fields[6])
 			g.pending = func() tea.Msg { return gmSavedMsg{reader.SetScriptRead(ctx, campaign, owner, s.Actor, ruling)} }
+		case fields[1] == "sunburst-overlap" && len(fields) == 3 && s.Location != nil && s.SunburstOverlapRevision != "":
+			reader, ok := a.engine.(interface {
+				DeclareSunburstOverlap(context.Context, uuid.UUID, uuid.UUID, game.SunburstOverlapDeclaration) error
+			})
+			feet, err := strconv.Atoi(fields[2])
+			if !ok || err != nil || feet < 0 {
+				break
+			}
+			d := game.SunburstOverlapDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.SunburstOverlapRevision, Centers: &feet}
+			summary = fmt.Sprintf("Record actual center separation %d feet: %s. This does not cast Sunburst.", feet, srd521.SunburstDarknessRelation(feet))
+			g.pending = func() tea.Msg { return gmSavedMsg{reader.DeclareSunburstOverlap(ctx, campaign, owner, d)} }
 		case fields[1] == "backpack-volume" && len(fields) == 4:
 			reader, ok := a.engine.(interface {
 				DeclareBackpackVolume(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, int64) error

@@ -68,6 +68,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.SpeakDeadRulingsKey)
 	delete(stats, srd521.SpeakDeadWindowsKey)
 	delete(stats, srd521.SpeakDeadTargetKey)
+	delete(stats, game.SunburstOverlapKey)
 	delete(stats, game.SwimHourKey)
 	delete(stats, game.SwimHistoryKey)
 	delete(stats, game.NutritionKey)

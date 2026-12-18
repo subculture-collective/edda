@@ -365,6 +365,11 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	if source, _, err := game.SunburstCurrentDarkness(ctx, e.baseDB, campaign, pc, encounter, now); err != nil {
+		return nil, err
+	} else if source != nil {
+		scene.SunburstOverlapRevision, scene.SunburstDarknessSlot = source.Revision, source.Slot
+	}
 	scene.SwimRevision = game.SwimHourRevision(pc, now, encounter)
 	scene.AltitudeRevision = game.AltitudeRevision(pc, now, encounter)
 	if r, err := game.ReadAltitudeResidence(pc.Stats); err == nil && r != nil && pc.CurrentLocationID != nil && r.Location == *pc.CurrentLocationID && r.Since <= now {

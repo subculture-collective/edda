@@ -288,3 +288,26 @@ func (h *ActionHandlers) DeclareOilSquare(w http.ResponseWriter, r *http.Request
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *ActionHandlers) DeclareSunburstOverlap(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		DeclareSunburstOverlap(context.Context, uuid.UUID, uuid.UUID, game.SunburstOverlapDeclaration) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.SunburstOverlapDeclaration
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	if err := service.DeclareSunburstOverlap(r.Context(), campaign, user, d); err != nil {
+		h.writeRulingError(w, err, "Sunburst scene not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

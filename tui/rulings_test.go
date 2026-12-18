@@ -22,6 +22,7 @@ type rulingMock struct {
 	burning                bool
 	air                    *game.SuffocationView
 	flameMode, weatherMode string
+	sunburstRevision       string
 }
 
 func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*game.RulingScene, error) {
@@ -29,7 +30,7 @@ func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*gam
 		return nil, engine.ErrRulingNotFound
 	}
 	m.reads++
-	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, MovementRevision: "current-step", BurningRevision: "current-fire", BurningObjects: []game.BurningObjectChoice{{ID: m.to, Name: "Known burning crate"}}, BurningActive: m.burning, BurningGroundAvailable: true, AirRevision: "current-air", AirActiveTurn: true, AirRecoveryAvailable: true, Air: m.air, IceRevision: "current-ice", WeatherRevision: "current-weather", WeatherMode: m.weatherMode, WeatherFlames: []game.FlameChoice{{ID: m.to, Name: "Known burning crate", Mode: m.flameMode}}, RainReady: m.flameMode != "", SwimRevision: "current-swim", AltitudeRevision: "current-altitude", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
+	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, SunburstOverlapRevision: m.sunburstRevision, SunburstDarknessSlot: 8, MovementRevision: "current-step", BurningRevision: "current-fire", BurningObjects: []game.BurningObjectChoice{{ID: m.to, Name: "Known burning crate"}}, BurningActive: m.burning, BurningGroundAvailable: true, AirRevision: "current-air", AirActiveTurn: true, AirRecoveryAvailable: true, Air: m.air, IceRevision: "current-ice", WeatherRevision: "current-weather", WeatherMode: m.weatherMode, WeatherFlames: []game.FlameChoice{{ID: m.to, Name: "Known burning crate", Mode: m.flameMode}}, RainReady: m.flameMode != "", SwimRevision: "current-swim", AltitudeRevision: "current-altitude", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
 }
 func (m *rulingMock) DeclareDoor(_ context.Context, _, owner uuid.UUID, d game.DoorDeclaration) (uuid.UUID, error) {
 	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Name == "Oak gate" && *d.Distance == 5 && !*d.Hidden && !*d.Locked {
@@ -513,5 +514,38 @@ func TestTUISeemingRuling(t *testing.T) {
 	u.send("/confirm-gm")
 	if len(m.writes) != 1 || m.writes[0] != "seeming" {
 		t.Fatalf("writes %+v", m.writes)
+	}
+}
+
+func (m *rulingMock) DeclareSunburstOverlap(_ context.Context, _, owner uuid.UUID, d game.SunburstOverlapDeclaration) error {
+	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == m.sunburstRevision && d.Valid() && *d.Centers == 45 {
+		m.writes = append(m.writes, "sunburst")
+	}
+	return nil
+}
+func TestTUISunburstOverlapCancelAndConfirm(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New(), sunburstRevision: "own-darkness8"}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	u.shows("Darkness slot 8")
+	u.send("/gm sunburst-overlap -1")
+	u.send("/confirm-gm")
+	u.send("/gm sunburst-overlap 45")
+	u.shows("contained")
+	u.send("/cancel-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("canceled ruling wrote")
+	}
+	u.send("/gm sunburst-overlap 45")
+	u.send("/confirm-gm")
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "sunburst" {
+		t.Fatal(m.writes)
 	}
 }

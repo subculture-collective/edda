@@ -5,6 +5,7 @@ import { SeemingControl } from './SeemingControl';
 import { DisguiseSelfControl } from './DisguiseSelfControl';
 import { MajorImageControl } from './MajorImageControl';
 import { ScriptReadControl } from './ScriptReadControl';
+import { SunburstOverlapControl } from './SunburstOverlapControl';
 import { IllusionSoundControl } from './IllusionSoundControl';
 import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
@@ -68,7 +69,8 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
-    {open && <ScriptReadControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
+    {open && <ScriptReadControl key={"script-read:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
+    {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}
     {open && <TravelMountControl campaignId={campaign.id} actorId={actor} />}
     <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />

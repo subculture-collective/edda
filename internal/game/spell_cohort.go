@@ -168,8 +168,9 @@ type CohortPlan struct {
 	Hallucinatory  *HallucinatoryPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
-	Area     *CohortArea
-	Teleport *Teleport
+	SunburstOverlap *SunburstOverlap
+	Area            *CohortArea
+	Teleport        *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
 	Traps []TrapFinding
 	// Weather is the ruled forecast Druidcraft's Weather Sensor shows, and
@@ -1273,7 +1274,7 @@ var cohortRules = map[string]string{
 	srd521.ScorchingRaySpell:              "Three rays of fire, each a ranged spell attack against a creature you can see within 120 feet: 2d6 Fire damage on a hit. +1 ray for each slot level above 2. Name one creature to send every ray at it, or one entry for each ray.",
 	srd521.ShatterSpell:                   "Each creature in a 10-foot-radius Sphere at a ruled point within 60 feet makes a Constitution saving throw, taking 3d8 Thunder damage, or half on a success; +1d8 for each slot level above 2.",
 	srd521.SorcerousBurstSpell:            "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
-	srd521.SunburstSpell:                  "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition.",
+	srd521.SunburstSpell:                  "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns. Encounter only for the Blinded condition. A fully contained, explicitly measured current spell-created Darkness sphere ends regardless of its spell level; disjoint darkness remains. Partial clipping is unavailable.",
 	srd521.VitriolicSphereSpell:           "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
 	srd521.ProtectionFromEvilAndGoodSpell: "A willing creature you touch, concentration up to 10 minutes: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. Consumes a flask of Holy Water you own recorded at 25 GP or more. Fixture restriction: yourself and your own characters. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
 	srd521.DispelEvilAndGoodSpell:         "Self, concentration up to 1 minute: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you. Its Magic actions that break an enchantment or dismiss a creature are not modelled. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
@@ -2004,6 +2005,19 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
+	if blocked == "" && spell.ID == srd521.SunburstSpell && plan.Area != nil {
+		enc, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		plan.SunburstOverlap, blocked, err = ReadSunburstOverlap(ctx, database, campaign.ID, pc, enc, now)
+		if err != nil {
+			return nil, err
+		}
+		if plan.SunburstOverlap != nil {
+			preview.Options = append(preview.Options, "Current GM source overlap: the exact own Darkness sphere is "+srd521.SunburstDarknessRelation(*plan.SunburstOverlap.Centers)+". Sunburst has no darkness spell-level limit.")
+		}
+	}
 	var careful, heightened *CarefulRecipients
 	if blocked == "" && (metamagic.Has("careful-spell") || metamagic.Has("heightened-spell") && plan.Area != nil) {
 		public, err := publicCarefulRecipients(ctx, database, campaign, pc, plan.Area, sheet, lock)
@@ -2180,7 +2194,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
 	if plan.FamiliarTouch != nil {
 		revision = append(revision, plan.FamiliarTouch)
 	}

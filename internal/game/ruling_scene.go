@@ -51,6 +51,8 @@ type RulingScene struct {
 	IceTracked             bool                      `json:"ice_tracked,omitempty"`
 	IceOccupied            bool                      `json:"ice_occupied,omitempty"`
 	Nutrition              *NutritionPlan            `json:"nutrition,omitempty"`
+	SunburstOverlapRevision string                    `json:"sunburst_overlap_revision,omitempty"`
+	SunburstDarknessSlot    int                       `json:"sunburst_darkness_slot,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`
