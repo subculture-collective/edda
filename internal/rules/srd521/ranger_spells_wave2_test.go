@@ -35,10 +35,15 @@ func TestWave2SpellsAreOnTheRangerList(t *testing.T) {
 	if len(sheet.Spellcasting.Spells) != 10 {
 		t.Fatalf("spells: %d", len(sheet.Spellcasting.Spells))
 	}
+	message, _ := wave2Sheet(t, `["message"]`, 13)
+	if spells := message.Spellcasting.Spells; len(spells) != 1 || spells[0].ID != MessageSpell {
+		t.Fatalf("Druidic Warrior: %+v", spells)
+	}
 	// A Druid cantrip needs Druidic Warrior; a spell off the Ranger list is refused.
 	for name, stats := range map[string][]byte{
 		"Druidcraft without the style": rangerCohortStats(`["druidcraft"]`, "[4,3,3,1,0,0,0,0,0]", false),
-		"Message is not wave 2":        rangerCohortStats(`["message"]`, "[4,3,3,1,0,0,0,0,0]", true),
+		"Message without the style":    rangerCohortStats(`["message"]`, "[4,3,3,1,0,0,0,0,0]", false),
+		"Off-list Fireball":            rangerCohortStats(`["fireball"]`, "[4,3,3,1,0,0,0,0,0]", true),
 	} {
 		if _, err := Project(stats, 13, 108, 108, 120000); err == nil {
 			t.Errorf("%s accepted", name)

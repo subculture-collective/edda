@@ -33,8 +33,13 @@ func TestMagicianExtraCantripAndIntelligenceCheckBonus(t *testing.T) {
 		t.Error("three cantrips as a Warden")
 	}
 	magician := order(PrimalOrderMagician, 16, three...)
-	if sheet := magician.sheet(); !HasFeature(sheet, PrimalOrderMagician) || len(sheet.Spellcasting.Spells) != 3 {
-		t.Fatalf("Magician: %+v", sheet.Capabilities)
+	sheet := magician.sheet()
+	var projected []string
+	for _, spell := range sheet.Spellcasting.Spells {
+		projected = append(projected, spell.ID)
+	}
+	if !HasFeature(sheet, PrimalOrderMagician) || !slices.Equal(projected, append(slices.Clone(three), SpeakWithAnimalsSpell)) {
+		t.Fatalf("Magician: %+v, spells %v", sheet.Capabilities, projected)
 	}
 	// Only one extra: a fourth cantrip is refused, and the limit is not table-bound.
 	if _, err := order(PrimalOrderMagician, 16, append(slices.Clone(three), "thorn-whip")...).project(); err == nil {

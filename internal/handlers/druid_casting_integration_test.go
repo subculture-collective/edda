@@ -143,7 +143,7 @@ func TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared(t *testing.T) {
 			prepared = append(prepared, s.ID)
 		}
 	}
-	if !slices.Equal(prepared, []string{"cure-wounds", "blur", "burning-hands", "fire-bolt", "fireball"}) {
+	if !slices.Equal(prepared, []string{"cure-wounds", "blur", "burning-hands", "fire-bolt", "fireball", "speak-with-animals"}) {
 		t.Fatalf("prepared: %v", prepared)
 	}
 	bolt := e.creature("Foe", 200, 120, "none")
