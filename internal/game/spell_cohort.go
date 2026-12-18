@@ -427,7 +427,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
-	if s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
+	if s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -1064,6 +1064,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			p.Available = false
 			p.Reason = "No qualified known corpse in encounter range."
 		}
+		return
+	}
+	if plan.Spell.ID == srd521.ClairvoyanceSpell && srd521.ClairvoyanceFollowUp(plan.Choice) {
 		return
 	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
@@ -2268,6 +2271,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
+	if plan.Clairvoyance != nil && plan.Clairvoyance.Sensor != nil {
+		mode := plan.Clairvoyance.Sensor.Mode
+		if choice == srd521.ClairvoyanceSwitch {
+			preview.Options = []string{fmt.Sprintf("Switch Clairvoyance from %s to %s as a Bonus Action. No new cast, slot, component or sensor.", mode, srd521.OtherClairvoyanceSense(mode))}
+		} else {
+			preview.Options = []string{fmt.Sprintf("Perceive through your sensor's selected %s sense. No action or slot; other sense stays unavailable until you switch.", mode)}
+		}
+	}
+
 	if plan.FamiliarTouch != nil {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
 		preview.Options = append(preview.Options, "Deliver this touch through your familiar. Spend its own Reaction, not yours, alongside the normal spell cast.")
@@ -2374,7 +2386,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke:
+		case srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}

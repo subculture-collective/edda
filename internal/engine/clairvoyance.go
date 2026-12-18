@@ -61,6 +61,32 @@ func (e *Engine) SetClairvoyanceRuling(ctx context.Context, campaign, owner, act
 }
 func confirmClairvoyance(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, request PreparedAction, r *srd521.CohortCastReceipt) error {
 	p := plan.Clairvoyance
+	if srd521.ClairvoyanceFollowUp(plan.Choice) {
+		if p == nil || p.Sensor == nil || r.After == nil || !p.Sensor.Live(pc.ID, r.After, r.TimeAfter) {
+			return ErrActionRefresh
+		}
+		sensor := *p.Sensor
+		if plan.Choice == srd521.ClairvoyanceSwitch {
+			sensor.Mode = srd521.OtherClairvoyanceSense(sensor.Mode)
+			raw, err := json.Marshal(sensor)
+			if err != nil {
+				return err
+			}
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, pc.ID, srd521.ClairvoyanceSensorKey, raw); err != nil {
+				return err
+			}
+		}
+		outcome := "No current authorized observation for this sense."
+		if p.Observation != "" {
+			outcome = p.Observation
+		}
+		prefix := "Through the selected " + sensor.Mode + " sense: "
+		if plan.Choice == srd521.ClairvoyanceSwitch {
+			prefix = "Bonus Action: switched to " + sensor.Mode + ". "
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Clairvoyance sensor", Outcome: prefix + outcome})
+		return nil
+	}
 	if p == nil || p.Focus == nil || r.After == nil || r.After.Spell != srd521.ClairvoyanceSpell || r.After.ID != request.ActionID.String() || r.TimeAfter-r.TimeBefore != 600 {
 		return ErrActionRefresh
 	}
@@ -77,6 +103,85 @@ func confirmClairvoyance(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc 
 	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, pc.ID, srd521.ClairvoyanceSensorKey, raw); err != nil {
 		return err
 	}
-	r.Results = append(r.Results, srd521.CohortResult{Target: "Authorized location", Outcome: "A fixed invisible, intangible, invulnerable sensor appears for your Concentration, up to 10 minutes. The focus is retained. No remote observations are disclosed."})
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Authorized location", Outcome: "A fixed invisible, intangible, invulnerable sensor appears for your Concentration, up to 10 minutes. The focus is retained. Use the selected sense only through a current authorized observation."})
 	return nil
+}
+
+func (e *Engine) SetClairvoyanceView(ctx context.Context, campaign, owner, actor uuid.UUID, r srd521.ClairvoyanceViewRuling) error {
+	if owner == uuid.Nil || actor == uuid.Nil {
+		return ErrRulingNotFound
+	}
+	tx, done, err := e.beginRuling(ctx, campaign, owner)
+	if err != nil {
+		return err
+	}
+	defer done()
+	_, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, actor, owner, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRulingNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if pc.Status != "active" || !r.Valid() {
+		return ErrRulingNotFound
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaign)
+	if err != nil {
+		return err
+	}
+	s, err := game.ReadLiveClairvoyance(ctx, tx, campaign, actor, now, true)
+	if err != nil {
+		return err
+	}
+	if s == nil || s.Cast != r.Cast || s.Destination != r.Location {
+		return ErrRulingNotFound
+	}
+	raw, err := json.Marshal(srd521.ClairvoyanceView{ClairvoyanceViewRuling: r, At: now})
+	if err != nil {
+		return err
+	}
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, actor, srd521.ClairvoyanceViewKey, raw); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+func (e *Engine) SetClairvoyanceOrb(ctx context.Context, campaign, owner, actor uuid.UUID, r srd521.ClairvoyanceOrbRuling) error {
+	if owner == uuid.Nil || actor == uuid.Nil {
+		return ErrRulingNotFound
+	}
+	tx, done, err := e.beginRuling(ctx, campaign, owner)
+	if err != nil {
+		return err
+	}
+	defer done()
+	_, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, actor, owner, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRulingNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if pc.Status != "active" || pc.CurrentLocationID == nil || !r.Valid(*pc.CurrentLocationID) {
+		return ErrRulingNotFound
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaign)
+	if err != nil {
+		return err
+	}
+	sensor, err := game.ReadLiveClairvoyance(ctx, tx, campaign, r.Caster, now, true)
+	if err != nil {
+		return err
+	}
+	if sensor == nil || sensor.Cast != r.Cast || sensor.Destination != r.Location {
+		return ErrRulingNotFound
+	}
+	raw, err := json.Marshal(srd521.ClairvoyanceOrbAccess{ClairvoyanceOrbRuling: r, At: now})
+	if err != nil {
+		return err
+	}
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, actor, srd521.ClairvoyanceOrbKey, raw); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

@@ -41,3 +41,19 @@ func TestClairvoyanceExactSensorSource(t *testing.T) {
 		}
 	}
 }
+
+func TestClairvoyancePerceptionSourceModes(t *testing.T) {
+	id, loc := uuid.New(), uuid.New()
+	s := ClairvoyanceSensor{Cast: id, Destination: loc, Mode: ClairvoyanceSeeing}
+	v := ClairvoyanceView{ClairvoyanceViewRuling: ClairvoyanceViewRuling{Cast: id, Location: loc, Seeing: "Seen", Hearing: "Heard"}, At: 600}
+	if v.For(s, ClairvoyanceSeeing, 600) != "Seen" || v.For(s, ClairvoyanceHearing, 600) != "Heard" || v.For(s, "both", 600) != "" || v.For(s, ClairvoyanceSeeing, 601) != "" {
+		t.Fatal("private modes")
+	}
+	if OtherClairvoyanceSense(ClairvoyanceSeeing) != ClairvoyanceHearing || OtherClairvoyanceSense(ClairvoyanceHearing) != ClairvoyanceSeeing {
+		t.Fatal("switch")
+	}
+	spell, _ := CohortSpellByID(ClairvoyanceSpell)
+	if spell.CastingFor(ClairvoyanceSwitch) != CastingBonusAction || !FollowUp(ClairvoyanceSwitch) || !FollowUp(ClairvoyancePerceive) {
+		t.Fatal("source action")
+	}
+}

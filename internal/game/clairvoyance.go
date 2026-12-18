@@ -18,6 +18,8 @@ type ClairvoyancePlan struct {
 	Path             uuid.UUID
 	DoorRaw          []byte
 	Focus            *CohortMaterial
+	Sensor           *srd521.ClairvoyanceSensor
+	Observation      string
 }
 
 // ReadClairvoyanceLocation consumes real same-campaign location records and
@@ -158,4 +160,134 @@ func prepareClairvoyance(ctx context.Context, db statedb.DBTX, campaign domain.C
 	plan.Clairvoyance = p
 	plan.Material = p.Focus
 	return "", nil
+}
+
+func prepareClairvoyancePerception(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild, now int, lock bool) (string, error) {
+	s, err := srd521.DecodeClairvoyanceSensor(pc.Stats, pc.ID, casting.Concentration, now)
+	if err != nil || s == nil {
+		return "No live Clairvoyance sensor is available.", nil
+	}
+	conditions, err := srd521.DecodeConditions(pc.Stats)
+	if err != nil || conditions.IsIncapacitated() {
+		return "No live Clairvoyance sensor is available.", nil
+	}
+	exists, err := clairvoyanceLocationExists(ctx, db, campaign.ID, s.Destination, lock)
+	if err != nil {
+		return "", err
+	}
+	if !exists {
+		return "No live Clairvoyance sensor is available.", nil
+	}
+	mode := s.Mode
+	if plan.Choice == srd521.ClairvoyanceSwitch {
+		mode = srd521.OtherClairvoyanceSense(mode)
+	}
+	var view srd521.ClairvoyanceView
+	text := ""
+	if readContact(pc.Stats, srd521.ClairvoyanceViewKey, &view) {
+		text = view.For(*s, mode, now)
+	}
+	if plan.Choice == srd521.ClairvoyancePerceive && text == "" {
+		return "No current GM-authorized observation for the selected sense.", nil
+	}
+	plan.Clairvoyance = &ClairvoyancePlan{Sensor: s, Observation: text}
+	return "", nil
+}
+
+func clairvoyanceLocationExists(ctx context.Context, db statedb.DBTX, campaign, location uuid.UUID, lock bool) (bool, error) {
+	suffix := ""
+	if lock {
+		suffix = " FOR UPDATE"
+	}
+	var id uuid.UUID
+	err := db.QueryRow(ctx, `SELECT id FROM locations WHERE id=$1 AND campaign_id=$2`+suffix, location, campaign).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+func ReadLiveClairvoyance(ctx context.Context, db statedb.DBTX, campaign, caster uuid.UUID, now int, lock bool) (*srd521.ClairvoyanceSensor, error) {
+	suffix := ""
+	if lock {
+		suffix = " FOR UPDATE"
+	}
+	var raw []byte
+	err := db.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 AND status='active' AND hp>0`+suffix, caster, campaign).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || envelope.Build.Casting == nil {
+		return nil, nil
+	}
+	conditions, err := srd521.DecodeConditions(raw)
+	if err != nil || conditions.IsIncapacitated() {
+		return nil, nil
+	}
+	s, err := srd521.DecodeClairvoyanceSensor(raw, caster, envelope.Build.Casting.Concentration, now)
+	if err != nil || s == nil {
+		return nil, nil
+	}
+	exists, err := clairvoyanceLocationExists(ctx, db, campaign, s.Destination, lock)
+	if err != nil || !exists {
+		return nil, err
+	}
+	return s, nil
+}
+
+// ProjectClairvoyanceOrb is receiver-scoped visual perception, not a magical
+// origin, location disclosure or targetable entity. The actual saved spell
+// effect must refer to a completed cast and current observer geometry.
+func ProjectClairvoyanceOrb(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, observer domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int) error {
+	if observer.CurrentLocationID == nil || observer.Status != "active" || observer.HP <= 0 {
+		return nil
+	}
+	conditions, err := srd521.DecodeConditions(observer.Stats)
+	if err != nil || conditions.IsUnconscious() || conditions.Has(srd521.ConditionBlinded) {
+		return nil
+	}
+	var access srd521.ClairvoyanceOrbAccess
+	if !readContact(observer.Stats, srd521.ClairvoyanceOrbKey, &access) || !access.Valid(*observer.CurrentLocationID) || access.At != now || !*access.ClearPath || access.Obscurement == "heavy" {
+		return nil
+	}
+	effects, err := srd521.DecodeRangerEffects(observer.Stats)
+	if err != nil {
+		return nil
+	}
+	see, trueSight := srd521.ClairvoyanceOrbSenses(effects, observer.ID.String(), *access.Distance, now)
+	observed := func(effect *srd521.RangerEffect) (bool, error) {
+		if effect == nil {
+			return false, nil
+		}
+		var yes bool
+		err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM turn_attempts WHERE campaign_id=$1 AND id::text=$2 AND status='completed')`, campaign, effect.CastID).Scan(&yes)
+		return yes, err
+	}
+	canSee, err := observed(trueSight)
+	if err != nil {
+		return err
+	}
+	if !canSee && access.Light != "dark" {
+		canSee, err = observed(see)
+		if err != nil {
+			return err
+		}
+	}
+	if !canSee {
+		return nil
+	}
+	sensor, err := ReadLiveClairvoyance(ctx, db, campaign, access.Caster, now, false)
+	if err != nil || sensor == nil {
+		return err
+	}
+	if sensor.Cast != access.Cast || sensor.Destination != access.Location {
+		return nil
+	}
+	sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "clairvoyance-visible-orb", Label: "You see a luminous orb about the size of the caster's fist.", SourceID: srd521.SourceID(srd521.ClairvoyanceSpell), Playable: false})
+	return nil
 }
