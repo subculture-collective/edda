@@ -187,7 +187,7 @@ func validateSorcererFeatures(level int, f *FeatureFixture) error {
 // sorcererFieldsEmpty reports a fixture of another class holding none of the
 // Sorcerer's saved state.
 func sorcererFieldsEmpty(f *FeatureFixture) bool {
-	return f.SorceryPointsSpent == 0 && f.InnateSorcerySpent == 0 && f.InnateSorceryUntil == nil && len(f.Metamagic) == 0 && f.RestorationSpent == 0 && f.ElementalAffinity == "" && f.DragonWingsSpent == 0 && f.DragonWingsUntil == nil && f.SorcererCantripReplacedAt == 0 && f.SorcererSpellReplacedAt == 0
+	return !f.SorcererTraining && !f.DraconicHP && f.SorceryPointsSpent == 0 && f.InnateSorcerySpent == 0 && f.InnateSorceryUntil == nil && len(f.Metamagic) == 0 && f.RestorationSpent == 0 && f.ElementalAffinity == "" && f.DragonWingsSpent == 0 && f.DragonWingsUntil == nil && f.SorcererCantripReplacedAt == 0 && f.SorcererSpellReplacedAt == 0
 }
 
 // sorcererLevel is the Sorcerer level the sheet's Hit Dice give.

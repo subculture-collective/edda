@@ -57,13 +57,19 @@ type ClassLevel struct {
 // one skill and one Musical Instrument (PDF p. 31); a Ranger or Rogue entry
 // names one class skill (PDF pp. 57 and 61).
 type MulticlassEntry struct {
-	Class          string          `json:"class"`
-	Skill          string          `json:"skill,omitempty"`
-	Instrument     string          `json:"instrument,omitempty"`
-	BardCantrips   []string        `json:"bard_cantrips,omitempty"`
-	BardSpells     []string        `json:"bard_spells,omitempty"`
-	FighterChoices *FighterChoices `json:"fighter_choices,omitempty"`
-	Masteries      []string        `json:"masteries,omitempty"`
+	Class        string   `json:"class"`
+	Skill        string   `json:"skill,omitempty"`
+	Instrument   string   `json:"instrument,omitempty"`
+	BardCantrips []string `json:"bard_cantrips,omitempty"`
+	BardSpells   []string `json:"bard_spells,omitempty"`
+	// SorcererCantrips and SorcererSpells are the complete choices held by
+	// the isolated later-class Sorcerer. Metamagic first appears at level 2.
+	// They remain a record of the class row, never an executable casting build.
+	SorcererCantrips []string        `json:"sorcerer_cantrips,omitempty"`
+	SorcererSpells   []string        `json:"sorcerer_spells,omitempty"`
+	Metamagic        []string        `json:"metamagic,omitempty"`
+	FighterChoices   *FighterChoices `json:"fighter_choices,omitempty"`
+	Masteries        []string        `json:"masteries,omitempty"`
 }
 
 // multiclassClass is what each admitted class contributes: Hit Die, fixed Hit
@@ -123,6 +129,49 @@ func validBardEntrySpells(entry MulticlassEntry) bool {
 		seen[id] = true
 	}
 	return true
+}
+
+// validSorcererEntryChoices keeps the later-class Sorcerer's selections
+// separate from its combined multiclass slots. The fixture records every
+// choice already due at its own class level and exposes no casting path.
+func validSorcererEntryChoices(entry MulticlassEntry, level int) bool {
+	if level < 1 || level > 2 || len(entry.SorcererCantrips) != sorcererCantrips(level) || len(entry.SorcererSpells) != SorcererPreparedCount(level) ||
+		len(entry.Metamagic) != MetamagicKnown(level) || validMetamagic(entry.Metamagic, level) != nil || entry.Skill != "" || entry.Instrument != "" {
+		return false
+	}
+	spells := slices.Concat(entry.SorcererCantrips, entry.SorcererSpells)
+	for i, id := range spells {
+		if sorcererChoosable(id, level, nil, i < len(entry.SorcererCantrips)) != nil || slices.Contains(spells[:i], id) {
+			return false
+		}
+	}
+	return true
+}
+
+func (e MulticlassEntry) hasSorcererChoices() bool {
+	return e.SorcererCantrips != nil || e.SorcererSpells != nil || e.Metamagic != nil
+}
+
+// SorcererMulticlassSummary records the selections in a player-safe
+// advancement receipt. It deliberately describes capacity only.
+func (t LevelTransition) SorcererMulticlassSummary(b *Build) string {
+	if b == nil || b.Multiclass == nil || t.Class != "sorcerer" || !validSorcererEntryChoices(b.Multiclass.Enter, t.ClassLevel) {
+		return ""
+	}
+	e := b.Multiclass.Enter
+	labels := func(ids []string) []string {
+		out := make([]string, 0, len(ids))
+		for _, id := range ids {
+			spell, _ := SorcererListSpell(id)
+			out = append(out, spell.Name)
+		}
+		return out
+	}
+	text := fmt.Sprintf("Sorcerer cantrips: %s. Prepared spells: %s. Sorcerer features are listed without enabling casting.", strings.Join(labels(e.SorcererCantrips), ", "), strings.Join(labels(e.SorcererSpells), ", "))
+	if len(e.Metamagic) > 0 {
+		text += " Metamagic: " + strings.Join(e.Metamagic, ", ") + "."
+	}
+	return text
 }
 
 // BardEntrySummary is the player-safe preparation record for a Bard added as
@@ -347,6 +396,15 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 			return nil, fmt.Errorf("invalid Bard entry spells")
 		}
 	}
+	if enter.hasSorcererChoices() {
+		classLevel := 1
+		if raising && enter.Class == "sorcerer" {
+			classLevel += m.Classes[slices.IndexFunc(m.Classes, func(l ClassLevel) bool { return l.Class == "sorcerer" })].Level
+		}
+		if enter.Class != "sorcerer" || !validSorcererEntryChoices(enter, classLevel) {
+			return nil, fmt.Errorf("invalid Sorcerer entry choices")
+		}
+	}
 	if len(enter.Masteries) > 0 && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
 		return nil, fmt.Errorf("invalid Barbarian entry mastery choices")
 	}
@@ -509,6 +567,18 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	// and Unarmored Defense come once, however many classes give them.
 	sheet.Capabilities = []Capability{}
 	for _, l := range levels {
+		if l.Class == "sorcerer" && b.Multiclass.Enter.hasSorcererChoices() {
+			entry := b.Multiclass.Enter
+			// Before a raise, only the first two spells belong to the old row.
+			sheet.Resources = append(sheet.Resources, Resource{FeatureInnateSorcery, "Innate Sorcery", InnateSorceryUses, InnateSorceryUses, innateSorcerySource})
+			if points := SorceryPoints(l.Level); points > 0 {
+				sheet.Resources = append(sheet.Resources, Resource{ResourceSorceryPoints, "Sorcery Points", points, points, fontOfMagicSource})
+			}
+			for _, id := range slices.Concat(entry.SorcererCantrips, entry.SorcererSpells[:SorcererPreparedCount(l.Level)]) {
+				spell, _ := SorcererListSpell(id)
+				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-sorcerer-" + id, "Sorcerer entry spell: " + spell.Name, prefix + "spells/" + id, false})
+			}
+		}
 		if l.Class == "bard" && b.Multiclass.Enter.Class == "bard" && b.Multiclass.Enter.BardCantrips != nil {
 			uses := BardicInspirationUses(sheet.Abilities["charisma"].Modifier.Value)
 			sheet.Resources = append(sheet.Resources, Resource{FeatureBardicInspiration, "Bardic Inspiration (d6)", uses, uses, bardicInspirationSource})
@@ -552,6 +622,9 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			}
 		}
 		for _, f := range multiclassFeatures(l.Class, l.Level) {
+			if f.id == FeatureMetamagic && len(b.Multiclass.Enter.Metamagic) > 0 {
+				f.label = "Metamagic (" + strings.Join(b.Multiclass.Enter.Metamagic, ", ") + ")"
+			}
 			if l.Class == "barbarian" && f.id == "weapon-mastery" && len(b.Multiclass.Enter.Masteries) > 0 {
 				f.label += " (" + strings.Join(b.Multiclass.Enter.Masteries, ", ") + ")"
 			}
@@ -650,6 +723,17 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 	sources := []string{prefix + "character/level-advancement", multiclassSource, prefix + class + "/core-traits"}
 	if !raising && class == "bard" {
 		sources = append(sources, bardRowSources(1)...)
+	}
+	// A single-class HP adapter may still exercise the die alone. A
+	// later-class Sorcerer must have complete choices before confirmation.
+	if class == "sorcerer" && (!raising || len(b.Multiclass.Classes) > 1 || b.Multiclass.Enter.hasSorcererChoices()) {
+		if !validSorcererEntryChoices(b.Multiclass.Enter, classLevel) {
+			return LevelTransition{}, fmt.Errorf("choose the cantrips, spells and Metamagic required for Sorcerer level %d", classLevel)
+		}
+		sources = append(sources, fmt.Sprintf("%slevel/sorcerer/%d", subclassCatalogue, classLevel), sorcererSpellcastingSource, innateSorcerySource)
+		if classLevel == 2 {
+			sources = append(sources, fontOfMagicSource, metamagicSource)
+		}
 	}
 	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, sources, false, !raising, raising, classLevel}, nil
 }

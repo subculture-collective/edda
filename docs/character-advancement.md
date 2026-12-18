@@ -240,6 +240,55 @@ The level and class rules are adapted from SRD 5.2.1 PDF pp. 23–26 and
 syntax and one-step fixtures are Edda conventions. These checks do not
 qualify a production Bard or enable higher-level character creation.
 
+## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1221, #1223–#1236, #1238–#1239)
+
+A [first-class Sorcerer](creation-choices.md) confirms starting equipment
+after the origin, class skills, four cantrips and two level 1 spells have
+been selected. An isolated Sorcerer can preview a single transition to
+level 2, 4–17 or 19–20. Each test character starts at the preceding level
+with its own choices and enough earned XP.
+
+The server checks the current spells and Metamagic before offering choices.
+Choose fixed HP (4) or roll a d6 on confirmation. Both add Constitution
+with a minimum gain of 1. Current HP, concentration, spent slots, Innate
+Sorcery uses and spent Sorcery Points carry over.
+
+For a level 1 Sorcerer who knows Burning Hands and Detect Magic, use
+`/advance fixed learn-sorcerer-spell/magic-missile learn-sorcerer-spell/shield learn-metamagic/careful-spell/extended-spell`
+to preview level 2. Use `/cancel-advance` to discard the proposal or
+`/confirm-advance` to save it. The web character menu uses the same choices.
+
+| When | Selections |
+| --- | --- |
+| Prepared spells increase | One `learn-sorcerer-spell/id` for each open place, including places freed by always-prepared spells |
+| Levels 4 and 10 | One `learn-sorcerer-cantrip/id` |
+| Levels 2, 10 and 17 | Two distinct new options together as `learn-metamagic/first/second` |
+| Level 6 | One `affinity/type` from acid, cold, fire, lightning or poison |
+
+At each eligible level, optionally replace one prior cantrip, one prior
+prepared spell and one prior Metamagic option using
+`swap-sorcerer-cantrip/old/new`, `swap-sorcerer-spell/old/new` and
+`swap-metamagic/old/new`. The separate [feat fixture](feat-selection.md)
+handles Ability Score Improvement and Epic Boon choices.
+
+Confirming Draconic Sorcery in the level 3 subclass fixture adds 3 maximum
+HP. Subsequent Sorcerer levels add 1 extra maximum HP each. Older fixtures
+without that recorded grant retain their original HP. The transition into
+level 3 awaits the Draconic Spells dependencies in #1202. The transition
+into level 18 awaits the Dragon Companion contracts in #1207 and #1208.
+A higher-level fixture exercises only its own transition.
+
+A Fighter 4 entering Sorcerer 1 needs 6,500 XP. Raising Sorcerer to 2
+requires 14,000 XP. Both use proficiency +3 and the later-level d6 or
+fixed 4 HP. The trusted multiclass entry lists the Sorcerer cantrips and
+prepared spells in order, with the two original spells first, plus the two
+Metamagic options at Sorcerer 2. Confirming the level reveals the new
+choices on the sheet. These fixtures grant no additional starting equipment,
+saving throws or general multiclass casting.
+
+Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23–26 and 64–70.
+The single-transition fixtures and command syntax are Edda conventions.
+
 ## Monk levels 3 through 20 (#825–#842)
 
 Each fixture can advance once. The preview shows the next Monk row's Martial

@@ -30,6 +30,10 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 		b.Multiclass.Enter.BardCantrips = []string{TrueStrikeSpell, ViciousMockerySpell}
 		b.Multiclass.Enter.BardSpells = []string{CharmPersonSpell, ComprehendLanguagesSpell, CureWoundsSpell, HealingWordSpell}
 	}
+	if enter == "sorcerer" && !b.Multiclass.raising() {
+		b.Multiclass.Enter.SorcererCantrips = []string{"fire-bolt", "chill-touch", "acid-splash", "ray-of-frost"}
+		b.Multiclass.Enter.SorcererSpells = []string{"burning-hands", "magic-missile"}
+	}
 	if enter == "ranger" || enter == "rogue" {
 		b.Multiclass.Enter.Skill = "perception"
 	}

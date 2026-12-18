@@ -28,14 +28,15 @@ type AdvancementReceipt struct {
 	Class        string `json:"class,omitempty"`
 	Advancement
 	// ClassLevel is the raised class's new level.
-	ClassLevel     int      `json:"class_level,omitempty"`
-	BardChoices    string   `json:"bard_choices,omitempty"`
-	FighterChoices string   `json:"fighter_choices,omitempty"`
-	LevelBefore    int      `json:"level_before"`
-	LevelAfter     int      `json:"level_after"`
-	MaxHPBefore    int      `json:"max_hp_before"`
-	MaxHPAfter     int      `json:"max_hp_after"`
-	SourceIDs      []string `json:"source_ids"`
+	ClassLevel      int      `json:"class_level,omitempty"`
+	SorcererChoices string   `json:"sorcerer_choices,omitempty"`
+	BardChoices     string   `json:"bard_choices,omitempty"`
+	FighterChoices  string   `json:"fighter_choices,omitempty"`
+	LevelBefore     int      `json:"level_before"`
+	LevelAfter      int      `json:"level_after"`
+	MaxHPBefore     int      `json:"max_hp_before"`
+	MaxHPAfter      int      `json:"max_hp_after"`
+	SourceIDs       []string `json:"source_ids"`
 }
 
 // Label names the level gained, such as "Fighter level 2".
@@ -79,7 +80,7 @@ var (
 
 // classHitDice gives each advancing class's Hit Die and fixed Hit Points
 // (SRD 5.2.1 pp. 28–74).
-var classHitDice = map[string][2]int{"barbarian": {12, 7}, "fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}, "warlock": {8, 5}, "rogue": {8, 5}}
+var classHitDice = map[string][2]int{"sorcerer": {6, 4}, "barbarian": {12, 7}, "fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}, "warlock": {8, 5}, "rogue": {8, 5}}
 
 // AdvancementHitDie is the Hit Die a feature fixture class advances with.
 func AdvancementHitDie(class string) int { return classHitDice[class][0] }
@@ -123,13 +124,16 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
 		t := LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}
-		if isBardCaster(b) {
-			if b.bardStep == nil || b.bardStep.from != level {
+		if isBardCaster(b) || isSorcererCaster(b) {
+			if b.casterStep == nil || b.casterStep.from != level || b.casterStep.after.Class != b.Class {
 				return LevelTransition{}, false
 			}
 			t.ClassLevel = level + 1
-			t.sources = append(t.sources, b.bardStep.sources...)
+			t.sources = append(t.sources, b.casterStep.sources...)
 			return t, true
+		}
+		if b.Class == "sorcerer" {
+			return LevelTransition{}, false
 		}
 		if b.Class == "fighter" && b.Features.FighterChoices != nil {
 			return fighterAdvance(t, b)
@@ -161,12 +165,24 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		}
 	}
 	a := &Advancement{Choice: choice, Die: die, HPGain: max(1, die+sheet.Abilities["constitution"].Modifier.Value)}
+	var sorcererChoices string
+	if t.Class == "sorcerer" {
+		if t.Entry || t.Raise {
+			sorcererChoices = t.SorcererMulticlassSummary(b)
+		} else {
+			sorcererChoices = b.CasterSummary()
+			*b = *b.casterStep.after
+			if b.Features.DraconicHP {
+				a.HPGain++
+			}
+		}
+	}
 	var bardChoices string
 	if t.Class == "bard" && t.Entry {
 		bardChoices = t.BardEntrySummary(b)
-	} else if t.Class == "bard" && b.bardStep != nil {
-		bardChoices = b.BardSummary()
-		*b = *b.bardStep.after
+	} else if t.Class == "bard" && b.casterStep != nil {
+		bardChoices = b.CasterSummary()
+		*b = *b.casterStep.after
 	}
 	var fighterChoices string
 	if t.Class == "fighter" && t.Entry {
@@ -216,7 +232,7 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 	}
 	b.Advancement = a
 	b.HitDice++
-	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, BardChoices: bardChoices, FighterChoices: fighterChoices, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
+	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, SorcererChoices: sorcererChoices, BardChoices: bardChoices, FighterChoices: fighterChoices, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
 }
 
 // AdvanceFighter applies the Fighter 1 to 2 transition.

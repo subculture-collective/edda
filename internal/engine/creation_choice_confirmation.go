@@ -170,7 +170,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	// Confirm the equipment and convert the isolated admission in one transaction.
 	// Keep the original choices alongside the active feature record.
-	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
+	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
 		tool := ""
 		if receipt.Choice == srd521.EquipmentPackageA && fixture.BardAdmission != nil {
 			tool = fixture.BardAdmission.Instrument
@@ -200,6 +200,10 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features, err = fixture.BarbarianFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Masteries = a.Origin, a.Masteries
 			receipt.Reason = "Barbarian level 1 admission confirmed with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery. " + receipt.Name + "."
+		} else if a := fixture.SorcererAdmission; a != nil {
+			features, casting, err = fixture.SorcererFeatureFixture(&envelope.Build, pc.Level)
+			record.Class, record.Spells = a.Origin, a.Spells
+			receipt.Reason = "Sorcerer level 1 admission confirmed with a d6 Hit Die, Innate Sorcery and Spellcasting. " + receipt.Name + "."
 		} else {
 			a := fixture.BardAdmission
 			features, casting, err = fixture.BardFeatureFixture(&envelope.Build, pc.Level)
@@ -272,6 +276,16 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		// Constitution delta once, in the same write as the source record.
 		maximum := pc.MaxHP + scores["constitution"]/2 - envelope.Build.Abilities["constitution"]/2
 		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,creation_choices}',$1::jsonb),'{srd521,abilities}',$2::jsonb),hp=$3,max_hp=$3,updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, saved, abilities, maximum, pc.ID, campaignID)
+		return receipt, err
+	}
+	if receipt.Kind == srd521.ChooseSubclass && fixture.DraconicHP {
+		if pc.Level != 3 || envelope.Build.Class != "sorcerer" {
+			return nil, ErrActionRefresh
+		}
+		// Keep current HP unchanged. The receipt and the subclass commit together.
+		err := guarded(ctx, tx, `UPDATE player_characters SET
+            stats=jsonb_set(stats,'{srd521,creation_choices}',(stats#>'{srd521,creation_choices}')||$1::jsonb),
+            max_hp=max_hp+3,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, saved, pc.ID, campaignID)
 		return receipt, err
 	}
 	// Only the choice entry changes, so unknown build metadata is preserved.

@@ -6,9 +6,9 @@ import (
 	"strings"
 )
 
-// BardLevelChoice describes one group of choices for the next Bard level.
+// CasterLevelChoice describes one group of choices for the next caster level.
 // Replacements are optional and may only remove a spell held before the step.
-type BardLevelChoice struct {
+type CasterLevelChoice struct {
 	Verb    string   `json:"verb"`
 	Label   string   `json:"label"`
 	Count   int      `json:"count"`
@@ -18,7 +18,7 @@ type BardLevelChoice struct {
 
 // A step is staged on the private build used for preview or confirmation.
 // It cannot be supplied by saved stats or grant eligibility to a later level.
-type bardStep struct {
+type casterStep struct {
 	from    int
 	after   *Build
 	summary string
@@ -100,8 +100,8 @@ func projectBardProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	}
 }
 
-func bardLevelChoices(b *Build, level int) []BardLevelChoice {
-	var groups []BardLevelChoice
+func bardLevelChoices(b *Build, level int) []CasterLevelChoice {
+	var groups []CasterLevelChoice
 	if level == bardExpertiseLevel || level == bardMoreExpertiseLevel || level == subclassLevel {
 		var skills []string
 		for skill := range skillAbilities {
@@ -111,9 +111,9 @@ func bardLevelChoices(b *Build, level int) []BardLevelChoice {
 		}
 		slices.Sort(skills)
 		if level == subclassLevel {
-			groups = append(groups, BardLevelChoice{CollegeOfLore, "College of Lore bonus skill", LoreBonusSkills, skills, nil})
+			groups = append(groups, CasterLevelChoice{CollegeOfLore, "College of Lore bonus skill", LoreBonusSkills, skills, nil})
 		} else {
-			groups = append(groups, BardLevelChoice{"expertise", "Expertise", bardExpertisePerFeature, skills, nil})
+			groups = append(groups, CasterLevelChoice{"expertise", "Expertise", bardExpertisePerFeature, skills, nil})
 		}
 	}
 	always := bardAlwaysPrepared(b, level)
@@ -151,7 +151,7 @@ func bardLevelChoices(b *Build, level int) []BardLevelChoice {
 			return
 		}
 		slices.Sort(options)
-		groups = append(groups, BardLevelChoice{verb, label, count, slices.Compact(options), replace})
+		groups = append(groups, CasterLevelChoice{verb, label, count, slices.Compact(options), replace})
 	}
 	add("learn-bard-cantrip", "New cantrip", BardCantrips(level)-len(oldCantrips), cantrips, nil)
 	add("learn-bard-spell", "New prepared spell", BardPreparedCount(level)-len(oldSpells), spells, nil)
@@ -169,7 +169,7 @@ func bardLevelChoices(b *Build, level int) []BardLevelChoice {
 // bindBardStep uses the existing skill and spell validators on a detached
 // build. The whole set must be legal before the HP die can be rolled.
 func bindBardStep(b *Build, from int, entries []string) error {
-	b.bardStep = nil
+	b.casterStep = nil
 	if b.Advancement != nil || from < 1 || from >= 20 || !completeBardRow(b, from) {
 		return fmt.Errorf("complete the current Bard level's skills, subclass and spells before advancing")
 	}
@@ -184,7 +184,7 @@ func bindBardStep(b *Build, from int, entries []string) error {
 	var choices []string
 	for _, entry := range entries {
 		verb, rest, ok := strings.Cut(entry, "/")
-		i := slices.IndexFunc(groups, func(g BardLevelChoice) bool { return g.Verb == verb })
+		i := slices.IndexFunc(groups, func(g CasterLevelChoice) bool { return g.Verb == verb })
 		if !ok || i < 0 {
 			return fmt.Errorf("choose only options offered for Bard level %d", level)
 		}
@@ -233,7 +233,7 @@ func bindBardStep(b *Build, from int, entries []string) error {
 	if !completeBardRow(next, level) {
 		return fmt.Errorf("complete all Bard level %d choices", level)
 	}
-	step := &bardStep{from: from, after: next, sources: bardRowSources(level)}
+	step := &casterStep{from: from, after: next, sources: bardRowSources(level)}
 	for _, id := range bardRowFeatures[level] {
 		choices = append(choices, strings.ReplaceAll(id, "-", " "))
 	}
@@ -263,7 +263,7 @@ func bindBardStep(b *Build, from int, entries []string) error {
 	if len(choices) > 0 {
 		step.summary += " " + strings.Join(choices, ". ") + "."
 	}
-	b.bardStep = step
+	b.casterStep = step
 	return nil
 }
 
@@ -275,10 +275,10 @@ func bardRowSources(level int) []string {
 	return ids
 }
 
-// BardSummary describes the choices already validated for this preview.
-func (b *Build) BardSummary() string {
-	if b.bardStep == nil {
+// CasterSummary describes the choices already validated for this preview.
+func (b *Build) CasterSummary() string {
+	if b.casterStep == nil {
 		return ""
 	}
-	return b.bardStep.summary
+	return b.casterStep.summary
 }

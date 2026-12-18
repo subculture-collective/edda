@@ -68,7 +68,7 @@ func TestWeaponTrainingByClass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if WeaponAttackerClass(fighter) != "fighter" || WeaponAttackerClass(cleric) != "" || WeaponAttackerClass(rogueBuild(t, 3).sheet()) != "rogue" || WeaponAttackerClass(resourceBuild(t, "bard", 3, 14).sheet()) != "" || WeaponAttackerClass(newFeatureBuild(t, "barbarian2").sheet()) != "barbarian" {
+	if WeaponAttackerClass(fighter) != "fighter" || WeaponAttackerClass(cleric) != "" || WeaponAttackerClass(rogueBuild(t, 3).sheet()) != "rogue" || WeaponAttackerClass(resourceBuild(t, "bard", 3, 14).sheet()) != "" || WeaponAttackerClass(arcaneCaster(resourceBuild(t, "sorcerer", 3, 14), FireBoltSpell).sheet()) != "" || WeaponAttackerClass(newFeatureBuild(t, "barbarian2").sheet()) != "barbarian" {
 		t.Fatal("attacker classes")
 	}
 	// The Cleric has no Longsword training: its Strength alone.

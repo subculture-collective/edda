@@ -1,15 +1,15 @@
-import type { BardLevelChoice } from '../../api/types';
+import type { CasterLevelChoice } from '../../api/types';
 
 type Picks = Record<string, string[]>;
 
-export function BardLevelChoices({ groups, picks, disabled, change }: {
-  groups: BardLevelChoice[];
+export function CasterLevelChoices({ groups, picks, disabled, change }: {
+  groups: CasterLevelChoice[];
   picks: Picks;
   disabled: boolean;
   change: (next: Picks) => void;
 }) {
   return <fieldset disabled={disabled} className="min-w-0 space-y-2 text-sm">
-    <legend>Bard level choices</legend>
+    <legend>Class level choices</legend>
     {groups.map(({ verb, label, count, replace, options }) => {
       const values = picks[verb] ?? [];
       const select = (index: number, name: string, items: string[], placeholder = 'Choose one') =>

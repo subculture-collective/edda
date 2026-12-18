@@ -124,14 +124,14 @@ func TestBardProgressionRejectsIncompleteAndRepeatedChoices(t *testing.T) {
 	}
 	valid := "fixed+expertise/arcana/history+learn-bard-spell/heroism"
 	for _, entry := range []string{"fixed", "roll+learn-bard-spell/heroism", "fixed+expertise/arcana/arcana+learn-bard-spell/heroism", valid + "+learn-discovery/bless", valid + "+swap-bard-spell/heroism/longstrider", valid + "+swap-bard-spell/sleep/longstrider+swap-bard-spell/detect-magic/heroism", valid + "+college-of-lore/nature/stealth/perception"} {
-		if _, err := BindAdvancementChoice(&f.build, 1, entry); err == nil || f.build.bardStep != nil {
+		if _, err := BindAdvancementChoice(&f.build, 1, entry); err == nil || f.build.casterStep != nil {
 			t.Fatal("accepted", entry)
 		}
 	}
 	if _, err := BindAdvancementChoice(&f.build, 1, valid); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := BindAdvancementChoice(&f.build, 1, "fixed"); err == nil || f.build.bardStep != nil {
+	if _, err := BindAdvancementChoice(&f.build, 1, "fixed"); err == nil || f.build.casterStep != nil {
 		t.Fatal("reused a stale staged choice")
 	}
 	hp, err := BindAdvancementChoice(&f.build, 1, valid+"+swap-bard-cantrip/mending/vicious-mockery+swap-bard-spell/sleep/longstrider")

@@ -22,7 +22,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, an isolated Barbarian with complete level choices, or an isolated Fighter, Bard, Cleric, Druid, Monk, Paladin, Warlock or Rogue fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
+	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, an isolated Barbarian with complete level choices, or an isolated Fighter, Bard, Cleric, Druid, Monk, Paladin, Sorcerer, Warlock or Rogue fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return result, nil
@@ -70,6 +70,8 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 			summary += " Feat selection requires the separate feat fixture."
 		}
 		p.Options = []string{summary}
+	} else if t.Class == "sorcerer" && (t.Entry || t.Raise) {
+		p.Options = []string{fmt.Sprintf("Sorcerer level %d (isolated multiclass fixture). Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.SorcererMulticlassSummary(&envelope.Build))}
 	} else if t.Entry {
 		grants := srd521.MulticlassEntryGrants(&envelope.Build)
 		p.Options = []string{fmt.Sprintf("Enter %s at class level 1 (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
@@ -86,8 +88,8 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		p.Options = []string{fmt.Sprintf("Raise %s from class level %d to %d (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. %s level %d features only; no new proficiency, subclass, spell, other choice or healing.", t.Label, t.ClassLevel-1, t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, t.Label, t.ClassLevel)}
 	} else if t.Legacy {
 		p.Options = []string{"Fighter 1 to 2; retain Defense and three weapon mastery choices. Gain one d10 Hit Die; keep current HP and spent Second Wind uses. Action Surge (one use; extra Action except Magic on your encounter turn) is available. Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture."}
-	} else if t.Class == "bard" && t.ClassLevel > 0 {
-		p.Options = []string{fmt.Sprintf("Bard %d to %d (isolated fixture). Proficiency Bonus +%d to +%d. Gain one d8 Hit Die. Keep current HP and spent uses and slots. %s", t.From, t.ClassLevel, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.ClassLevel), envelope.Build.BardSummary())}
+	} else if (t.Class == "bard" || t.Class == "sorcerer") && t.ClassLevel > 0 {
+		p.Options = []string{fmt.Sprintf("%s %d to %d (isolated fixture). Proficiency Bonus +%d to +%d. Gain one d%d Hit Die. Keep current HP and spent uses and slots. %s", t.Label, t.From, t.ClassLevel, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.ClassLevel), t.Die, envelope.Build.CasterSummary())}
 	} else if t.Class == "fighter" && t.ClassLevel > 0 {
 		p.Options = []string{fmt.Sprintf("Fighter %d to %d (isolated fixture). Proficiency Bonus +%d to +%d. Gain one d10 Hit Die. Keep current HP and spent feature uses. %s", t.From, t.ClassLevel, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.ClassLevel), t.FighterSummary(&envelope.Build))}
 	} else if t.Class == "barbarian" && t.ClassLevel > 0 {

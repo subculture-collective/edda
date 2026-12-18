@@ -1,4 +1,4 @@
-import type { BardLevelChoice, CharacterSheetProjection } from '../api/types';
+import type { CasterLevelChoice, CharacterSheetProjection } from '../api/types';
 
 // The Hit Die and fixed Hit Points each advancing class uses.
 const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5], sorcerer: [6, 4], paladin: [10, 6], warlock: [8, 5], rogue: [8, 5] };
@@ -12,21 +12,22 @@ export const className = (scope: string) => capitalized(scope.split('-')[0] || '
 export const advancementDie = (klass: string) => hitDice[klass]?.[0] ?? 10;
 
 /**
- * The isolated Fighter, Barbarian, Bard, Cleric, Druid, Monk, Paladin, Warlock or Rogue fixture below level 20
+ * The isolated class fixture below level 20
  * that has earned the next level. The server still decides availability.
  */
 export function advancingFixture(sheet: CharacterSheetProjection) {
-  const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|warlock|rogue)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
+  const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|sorcerer|warlock|rogue)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
   if (!match) return null;
   const level = Number(match[2]);
   const [die, fixed] = hitDice[match[1]];
   if (level >= 20 || sheet.progression.current_xp < sheet.progression.next_level_xp) return null;
+  if (match[1] === 'sorcerer' && !sheet.sorcerer_level_choices?.length) return null;
   return { label: capitalized(match[1]), level, die, fixed };
 }
 
 // Keep the player's selections separate from the sheet until confirmation.
 // Skill choices share one entry. Each spell has its own learn or swap entry.
-export function bardEntries(groups: BardLevelChoice[], picks: Record<string, string[]>): string[] | null {
+export function casterEntries(groups: CasterLevelChoice[], picks: Record<string, string[]>): string[] | null {
   const entries: string[] = [];
   const selected = new Set<string>();
   for (const { verb, count, replace, options } of groups) {
@@ -38,7 +39,7 @@ export function bardEntries(groups: BardLevelChoice[], picks: Record<string, str
       if (!options.includes(id) || selected.has(id)) return null;
       selected.add(id);
     }
-    if (verb.startsWith('learn-')) entries.push(...values.map(id => `${verb}/${id}`));
+    if (verb.startsWith('learn-') && verb !== 'learn-metamagic') entries.push(...values.map(id => `${verb}/${id}`));
     else entries.push([verb, ...values].join('/'));
   }
   return entries;

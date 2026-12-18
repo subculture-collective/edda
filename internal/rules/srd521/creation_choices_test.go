@@ -283,6 +283,9 @@ func TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel(t *testing.T) {
 			t.Fatalf("%s: %+v", subclass.ID, receipt)
 		}
 		receipt.Apply(b.CreationChoices)
+		if subclass.ID == DraconicSorcery {
+			v.hp += 3
+		}
 		after, err := projectCreation(b, v)
 		if err != nil {
 			t.Fatal(err)
@@ -520,5 +523,57 @@ func TestBardLevelOneAdmission(t *testing.T) {
 	a.Origin.ClassSkills[0] = "insight"
 	if f.validBardAdmission(&b, 1) {
 		t.Fatal("granted a species skill twice")
+	}
+}
+
+func TestSorcererLevelOneAdmission(t *testing.T) {
+	history := []LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}
+	languages, complete, err := CreationLanguages(history)
+	if err != nil || !complete {
+		t.Fatal(err, complete)
+	}
+	origin := OriginRecord{Version: "5.2.1", Background: "soldier", Alignment: "Neutral", Method: "standard", Assigned: []int{15, 14, 13, 12, 10, 8}, Adjustment: map[string]int{"strength": 2, "dexterity": 1}, History: history, Languages: languages}
+	b := creationBuild("sorcerer")
+	b.Abilities, err = origin.FinalScores()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &SorcererAdmission{Origin: ClassOrigin{Class: "sorcerer", Species: "human", Background: "soldier", SpeciesSkill: "insight", ClassSkills: []string{"arcana", "persuasion"}}, Spells: []string{FireBoltSpell, RayOfFrostSpell, ShockingGraspSpell, AcidSplashSpell, CharmPersonSpell, ShieldSpell}}
+	f := b.CreationChoices
+	f.Origin, f.SorcererAdmission = &origin, a
+	provenance, err := PreviewClassOrigin(a.Origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Skills = nil
+	for _, skill := range provenance.Skills {
+		b.Skills = append(b.Skills, skill.Skill)
+	}
+	v := creationVitals{level: 1, hp: 6 + abilityModifier(b.Abilities["constitution"])}
+	sheet, err := projectCreation(b, v)
+	if err != nil || len(sheet.CreationChoices) != 2 {
+		t.Fatalf("starting packages: %v", err)
+	}
+	features, casting, err := f.SorcererFeatureFixture(&b, 1)
+	if err != nil || !features.Entitled || !slices.Equal(casting.SpellCohort.Spells, a.Spells) {
+		t.Fatal("admission", err)
+	}
+	for _, field := range []*string{&a.Origin.ClassSkills[0], &a.Spells[0]} {
+		original := *field
+		*field = "unknown"
+		if f.validSorcererAdmission(&b, 1) {
+			t.Fatal("unknown selection accepted", original)
+		}
+		*field = original
+	}
+	for _, bad := range [][]string{
+		{FireBoltSpell, FireBoltSpell, ShockingGraspSpell, AcidSplashSpell, CharmPersonSpell, ShieldSpell},
+		{FireBoltSpell, RayOfFrostSpell, ShockingGraspSpell, AcidSplashSpell, FireballSpell, ShieldSpell},
+		{FireBoltSpell, RayOfFrostSpell, ShockingGraspSpell, AcidSplashSpell, CharmPersonSpell},
+	} {
+		a.Spells = bad
+		if f.validSorcererAdmission(&b, 1) {
+			t.Fatalf("invalid spells admitted: %v", bad)
+		}
 	}
 }
