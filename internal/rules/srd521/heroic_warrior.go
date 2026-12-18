@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 )
 
 const (
@@ -33,7 +32,7 @@ type HeroicWarriorReceipt struct {
 }
 
 func HasHeroicWarrior(sheet *CharacterSheet) bool {
-	return IsCreationChoiceFixture(sheet) && strings.HasPrefix(sheet.Scope, "fighter-") &&
+	return IsChampionFixture(sheet) &&
 		slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 			return c.ID == HeroicWarrior && c.Playable && c.SourceID == HeroicWarriorSource
 		})

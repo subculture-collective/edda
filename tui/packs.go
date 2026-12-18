@@ -53,6 +53,9 @@ func (r *packRequest) command() string {
 	if r.Intent.Kind == combat.EncounterUnarmed {
 		return "champion-unarmed"
 	}
+	if r.Intent.Kind == combat.EncounterChampionCriticalMove {
+		return "champion-critical-move"
+	}
 	if r.Intent.Kind == combat.EncounterStart {
 		return "champion-initiative"
 	}
@@ -127,6 +130,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
 			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
 		}
+		if m.p.Intent.Kind == combat.EncounterChampionCriticalMove {
+			command, what, usage = "champion-critical-move", "Champion critical movement", "/champion-critical-move toward|away FEET"
+		}
 		if m.p.Intent.Kind == combat.EncounterStart {
 			command, what, usage = "champion-initiative", "Champion Initiative", "/champion-initiative TARGET-ID"
 		}
@@ -197,7 +203,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -397,6 +403,31 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /champion-end-turn on your own qualified Champion turn.")
 			return nil, true
 		}
+		if f[0] == "/champion-critical-move" {
+			reader, supported := a.engine.(interface {
+				PreviewChampionCriticalMove(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
+			})
+			if len(f) == 2 && f[1] == "decline" && supported {
+				a.turnBusy = true
+				return func() tea.Msg {
+					p, err := reader.PreviewChampionCriticalMove(ctx, campaign, "")
+					return packPreparedMsg{campaign, p, err}
+				}, true
+			}
+			if len(f) == 3 {
+				feet, err := strconv.Atoi(f[2])
+				entry := srd521.ChampionCriticalMoveEntry(f[1], feet)
+				if supported && err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewChampionCriticalMove(ctx, campaign, entry)
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /champion-critical-move decline or /champion-critical-move toward|away FEET immediately after a qualified Champion Critical Hit.")
+			return nil, true
+		}
 		if f[0] == "/champion-initiative" || f[0] == "/champion-unarmed" {
 			reader, supported := a.engine.(interface {
 				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
@@ -458,14 +489,14 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if f[0] == "/advance" {
 			advance, supported := a.engine.(advancementEngine)
-			if supported && len(f) == 2 && (f[1] == "fixed" || f[1] == "roll") {
+			if supported && len(f) >= 2 && len(f) <= 4 && (f[1] == "fixed" || f[1] == "roll") {
 				a.turnBusy = true
 				return func() tea.Msg {
-					p, err := advance.PreviewAdvancement(ctx, campaign, f[1])
+					p, err := advance.PreviewAdvancement(ctx, campaign, strings.Join(f[1:], "+"))
 					return packPreparedMsg{campaign, p, err}
 				}, true
 			}
-			a.systemSay("Use /advance fixed or /advance roll.")
+			a.systemSay("Use /advance fixed or /advance roll. Fighters may add keep, archery, defense, great-weapon-fighting or two-weapon-fighting. Then add champion for level 3, a new mastery weapon for levels 4, 10 or 16 (use underscores for spaces), or a second style for level 7.")
 			return nil, true
 		}
 		if f[0] == "/utilize" && len(f) == 3 {

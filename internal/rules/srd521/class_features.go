@@ -35,10 +35,11 @@ const (
 )
 
 // FeatureFixture is the isolated entitlement. ArmorClass is bound by it for
-// every class but the Barbarian, whose Unarmored Defense is derived
+// every class but a progressing Fighter with equipped armor, the Barbarian, whose Unarmored Defense is derived
 // (BarbarianArmorClass), and the Warlock, whose unarmored 10 plus Dexterity
 // is; their stated value is never used.
 type FeatureFixture struct {
+	FighterChoices   *FighterChoices   `json:"fighter_choices,omitempty"`
 	BarbarianChoices *BarbarianChoices `json:"barbarian_choices,omitempty"`
 	Profile          string            `json:"profile"`
 	Entitled         bool              `json:"isolated_entitlement"`
@@ -383,6 +384,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 // clone copies f with its own slot ledger.
 func (f *FeatureFixture) clone() FeatureFixture {
 	c := *f
+	c.FighterChoices = cloneFighterChoices(f.FighterChoices)
 	if f.BarbarianChoices != nil {
 		choices := *f.BarbarianChoices
 		choices.Masteries = slices.Clone(choices.Masteries)
@@ -450,7 +452,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 		table, supported = barbarianLevelTable(level), true
 	}
-	validSubclass := f.Subclass == "" || level >= subclassLevel && (b.Class == "barbarian" && f.Subclass == Berserker ||
+	fighter := f.FighterChoices != nil
+	if fighter && !validFighterRow(b, level) {
+		return nil, fmt.Errorf("invalid Fighter choices for this level")
+	}
+	validSubclass := f.Subclass == "" || fighter && f.Subclass == "champion" || level >= subclassLevel && (b.Class == "barbarian" && f.Subclass == Berserker ||
 		b.Class == "bard" && f.Subclass == CollegeOfLore ||
 		b.Class == "sorcerer" && f.Subclass == DraconicSorcery ||
 		b.Class == "wizard" && f.Subclass == Evoker ||
@@ -460,11 +466,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		b.Class == "rogue" && f.Subclass == Thief ||
 		IsChannelSubclass(b.Class, f.Subclass))
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || !validSubclass ||
-		(b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
+		(!fighter && b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
 		(b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil ||
 		(b.Advancement != nil && f.BarbarianChoices == nil && !advancesAsFeatureFixture(b.Class)) ||
-		b.FightingStyle != "" || (b.Armor != "none" && (b.Armor != "leather-armor" || !trainedWarlockLeather(b))) ||
-		(b.Shield && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
+		b.FightingStyle != "" || (!fighter && b.Armor != "none" && (b.Armor != "leather-armor" || !trainedWarlockLeather(b))) ||
+		(b.Shield && !fighter && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
 		(b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
@@ -632,6 +638,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, prefix + feature.source, playable})
 	}
+	if fighter {
+		if err := projectFighterProgression(sheet, b, level, hp); err != nil {
+			return nil, err
+		}
+	}
 	if f.BarbarianChoices != nil {
 		projectBarbarianProgression(sheet, f.BarbarianChoices, level, hp)
 	}
@@ -700,7 +711,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if PaladinMasteryCount(sheet) > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two Paladin weapon kinds)", PaladinMasterySource, false})
 	}
-	if count := FighterMasteryCount(sheet); count > 0 {
+	if count := FighterMasteryCount(sheet); count > 0 && !fighter {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, fmt.Sprintf("Weapon Mastery (choose %d Fighter weapon kinds)", count), FighterMasterySource, false})
 	}
 	if b.Class == "ranger" {

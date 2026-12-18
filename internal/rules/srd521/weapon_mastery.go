@@ -71,12 +71,23 @@ type MasteryReceipt struct {
 func MasteryChoices(stats []byte) ([]string, error) {
 	var envelope struct {
 		Creation json.RawMessage `json:"srd521_creation"`
+		Build    struct {
+			Features    *FeatureFixture    `json:"features"`
+			Multiclass  *MulticlassFixture `json:"multiclass"`
+			Advancement *Advancement       `json:"advancement"`
+		} `json:"srd521"`
 	}
 	if len(stats) == 0 {
 		return nil, nil
 	}
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		return nil, fmt.Errorf("character stats are unreadable")
+	}
+	if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
+		return f.FighterChoices.Masteries, nil
+	}
+	if m := envelope.Build.Multiclass; m != nil && m.Enter.Class == "fighter" && envelope.Build.Advancement != nil && envelope.Build.Advancement.Entered == "fighter" && m.Enter.FighterChoices != nil {
+		return m.Enter.FighterChoices.Masteries, nil
 	}
 	if len(envelope.Creation) == 0 || string(envelope.Creation) == "null" {
 		return nil, nil

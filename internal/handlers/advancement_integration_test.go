@@ -268,6 +268,7 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 	}{
 		{"fighter", "monk", "fixed", 4, 36, nil, 7, "none"},
 		{"barbarian", "fighter", "roll", 4, 41, []int{10}, 12, "martial-weapons"},
+		{"druid", "fighter", "fixed", 3, 24, nil, 8, "martial-weapons"},
 		{"cleric", "druid", "fixed", 3, 24, nil, 7, "light-armor, shields"},
 		{"fighter", "bard", "roll", 2, 20, []int{3}, 5, "perception skill, lute"},
 		{"fighter", "sorcerer", "fixed", 4, 36, nil, 6, "none"},
@@ -278,6 +279,9 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 		t.Run(tc.first+"-"+tc.enter, func(t *testing.T) {
 			f := newResourceTable(t, "fighter", 1, 13)
 			enter := map[string]any{"class": tc.enter}
+			if tc.enter == "fighter" {
+				enter["fighter_choices"] = srd521.FighterChoices{Style: "archery", Masteries: []string{"Greatsword", "Flail", "Javelin"}}
+			}
 			if tc.enter == "bard" {
 				enter["skill"], enter["instrument"] = "perception", "lute"
 			}
@@ -316,6 +320,19 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 				t.Fatalf("receipt=%+v narrative=%q", receipt, result.Narrative)
 			}
 			sheet := f.sheet()
+			if tc.enter == "fighter" {
+				if !strings.Contains(receipt.FighterChoices, "Archery") || !strings.Contains(result.Narrative, receipt.FighterChoices) {
+					t.Fatal("Fighter entry lost the chosen style and masteries on reload")
+				}
+				if !srd521.HasFeat(sheet, "archery") || srd521.HasFeat(sheet, "defense") {
+					t.Fatal("Fighter entry must activate only the chosen style")
+				}
+				var stats []byte
+				f.must(testPool.QueryRow(t.Context(), `SELECT stats FROM player_characters WHERE id=$1`, f.actor).Scan(&stats))
+				if mastery, err := srd521.WeaponMastery(sheet, stats, "greatsword"); err != nil || mastery != srd521.MasteryGraze {
+					t.Fatalf("Fighter mastery=%q err=%v", mastery, err)
+				}
+			}
 			if f.hp() != 1 || sheet.MaxHP.Value != tc.hp+tc.gain || sheet.Proficiency.Value != srd521.ProficiencyBonus(tc.level+1) || !srd521.IsMulticlassFixture(sheet) || f.number(`SELECT level FROM player_characters WHERE id=$1`, f.actor) != tc.level+1 || f.number(`SELECT (stats->'custom'->>'keep')::int FROM player_characters WHERE id=$1`, f.actor) != 7 {
 				t.Fatalf("sheet=%+v", sheet)
 			}

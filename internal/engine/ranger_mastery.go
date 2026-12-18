@@ -29,7 +29,14 @@ func saveWeaponMastery(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 	if err != nil {
 		return weaponMasteryChange{}, err
 	}
-	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_creation}',COALESCE(NULLIF(stats->'srd521_creation','null'::jsonb),'{}'::jsonb)||jsonb_build_object('weapon_mastery',$3::jsonb)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, raw); err != nil {
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=CASE
+		WHEN jsonb_typeof(stats#>'{srd521,features,fighter_choices}') = 'object' THEN
+			jsonb_set(CASE WHEN $3::jsonb ? (stats#>>'{srd521,features,fighter_choices,next_mastery}')
+				THEN stats #- '{srd521,features,fighter_choices,next_mastery}' ELSE stats END,
+				'{srd521,features,fighter_choices,masteries}', $3::jsonb)
+		ELSE jsonb_set(stats,'{srd521_creation}',COALESCE(NULLIF(stats->'srd521_creation','null'::jsonb),'{}'::jsonb)
+			|| jsonb_build_object('weapon_mastery',$3::jsonb))
+		END, updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, raw); err != nil {
 		return weaponMasteryChange{}, err
 	}
 	return weaponMasteryChange{current, next, source}, nil

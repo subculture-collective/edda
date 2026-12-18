@@ -14,7 +14,12 @@ The shared [advancement](character-advancement.md) moves one up a level once.
 Fighter fields (`second_wind`, `action_surge_spent`, `last_fighter_long_rest`).
 Proficiency Bonus, maximum HP (first-level die plus Constitution, then the fixed
 value plus Constitution per level) and Experience Points must match the level.
-The Fighter uses a d10 and fixed 6; the others a d8 and fixed 5.
+The Fighter uses a d10 and fixed 6. The others use a d8 and fixed 5.
+
+The [Fighter progression fixture](character-advancement.md) with
+`features.fighter_choices` derives AC from `armor`, `shield` and the active
+styles. Omit the fixed `armor_class` on that fixture. Defense adds 1 only
+when armor is worn.
 
 Spent counters live under `features`, and a missing counter means none spent:
 

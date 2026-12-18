@@ -115,6 +115,40 @@ func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	shows("No starting equipment, subclass or feat choice is open")
 }
 
+func TestTUIFighterAdmissionEquipmentPreview(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{{
+		Kind:    srd521.ChooseStartingEquipment,
+		EntryID: "b",
+		Label:   "Package B: Studded Leather Armor. Confirm Fighter level 1 with a d10 Hit Die, Defense, Second Wind and Weapon Mastery for Greataxe, Handaxe and Longsword",
+	}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/choices")
+	shows("Confirm Fighter level 1")
+	send("/choose b")
+	shows("Second Wind and Weapon Mastery")
+	shows("/confirm-choice to save it")
+	if a.creationChoiceRequest == nil || a.creationChoiceRequest.Intent.EntryID != "b" {
+		t.Fatalf("request: %+v", a.creationChoiceRequest)
+	}
+}
+
 func TestTUIMonkOpenHandChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	m := &creationChoiceMock{choices: []srd521.CreationChoice{{Kind: srd521.ChooseSubclass, EntryID: "warrior-of-the-open-hand", Label: "Warrior of the Open Hand"}}}
 	m.fail = true

@@ -19,7 +19,10 @@ func FighterMasteryCount(sheet *CharacterSheet) int {
 	if !IsClassFeatureFixture(sheet) {
 		return 0
 	}
-	level := fixtureClassLevel(sheet, "fighter")
+	return fighterMasteryCount(fixtureClassLevel(sheet, "fighter"))
+}
+
+func fighterMasteryCount(level int) int {
 	switch {
 	case level >= 16:
 		return 6

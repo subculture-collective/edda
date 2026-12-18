@@ -476,6 +476,18 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if active && slices.Contains(options.Cunning, srd521.CunningStealth) && attack.SneakAttack == nil {
 		encounter.ReleaseHold()
 	}
+	// Cleave can itself score a Critical Hit against its second target.
+	critical := attack
+	criticalTarget := target.ID
+	if attack.Mastery != nil && attack.Mastery.Cleave != nil && attack.Mastery.Cleave.Outcome == "critical-hit" {
+		critical = attack.Mastery.Cleave
+		var err error
+		criticalTarget, err = uuid.Parse(critical.TargetID)
+		if err != nil {
+			return nil, "", ErrActionRefresh
+		}
+	}
+	text += offerChampionMove(encounter, sheet, request, criticalTarget, critical, &attack.SourceIDs)
 	return attack, text, nil
 }
 

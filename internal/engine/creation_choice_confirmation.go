@@ -168,42 +168,54 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if fixture == nil {
 		return nil, ErrActionRefresh
 	}
-	// A completed isolated Barbarian admission becomes the feature fixture only
-	// when its one starting-equipment choice is confirmed. Set just the two
-	// known fields in JSON so unrelated saved SRD metadata remains intact.
-	if fixture.BarbarianAdmission != nil && receipt.Kind == srd521.ChooseStartingEquipment {
-		if pc.Level != 1 || pc.Experience != 0 || pc.HP != pc.MaxHP || envelope.Build.HitDice != 1 || len(fixture.PendingGrants) != 0 || len(fixture.Grants) != 0 {
+	// Confirm the equipment and convert the isolated admission in one transaction.
+	// Keep the original choices alongside the active feature record.
+	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
+		pack, ok := srd521.StartingEquipmentFor(receipt.Class, receipt.Choice, "")
+		if !ok || receipt.Class != envelope.Build.Class || pc.Level != 1 || pc.Experience != 0 || pc.HP != pc.MaxHP {
 			return nil, ErrActionRefresh
 		}
-		features, err := fixture.BarbarianFeatureFixture(&envelope.Build, pc.Level)
+		record := struct {
+			Origin    *srd521.OriginRecord `json:"origin"`
+			Class     srd521.ClassOrigin   `json:"class"`
+			Style     string               `json:"style,omitempty"`
+			Masteries []string             `json:"masteries"`
+		}{Origin: fixture.Origin}
+		var features *srd521.FeatureFixture
+		var err error
+		if a := fixture.FighterAdmission; a != nil {
+			features, err = fixture.FighterFeatureFixture(&envelope.Build, pc.Level)
+			record.Class, record.Style, record.Masteries = a.Origin, a.Style, a.Masteries
+			receipt.Reason = "Fighter level 1 admission confirmed with a d10 Hit Die, " + a.Style + ", Second Wind and Weapon Mastery. " + receipt.Name + "."
+		} else {
+			a := fixture.BarbarianAdmission
+			features, err = fixture.BarbarianFeatureFixture(&envelope.Build, pc.Level)
+			record.Class, record.Masteries = a.Origin, a.Masteries
+			receipt.Reason = "Barbarian level 1 admission confirmed with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery. " + receipt.Name + "."
+		}
 		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		pack, ok := srd521.StartingEquipmentFor("barbarian", receipt.Choice, "")
-		if !ok || receipt.Class != "barbarian" {
 			return nil, ErrActionRefresh
 		}
 		encoded, err := json.Marshal(features)
 		if err != nil {
 			return nil, err
 		}
-		admission, err := json.Marshal(struct {
-			Origin    *srd521.OriginRecord   `json:"origin"`
-			Class     srd521.BarbarianOrigin `json:"class"`
-			Masteries []string               `json:"masteries"`
-		}{fixture.Origin, fixture.BarbarianAdmission.Origin, fixture.BarbarianAdmission.Masteries})
+		admission, err := json.Marshal(record)
 		if err != nil {
 			return nil, err
 		}
 		var updated []byte
-		if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=(jsonb_set(jsonb_set(stats,'{srd521,features}',$1::jsonb) #- '{srd521,creation_choices}','{srd521_barbarian_admission}',$2::jsonb)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 RETURNING stats`, encoded, admission, pc.ID, campaignID).Scan(&updated); err != nil {
+		key := "srd521_" + receipt.Class + "_admission"
+		if err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(
+			jsonb_set(stats,'{srd521,features}',$1::jsonb) #- '{srd521,creation_choices}',
+			ARRAY[$5::text],$2::jsonb),updated_at=clock_timestamp()
+			WHERE id=$3 AND campaign_id=$4 RETURNING stats`, encoded, admission, pc.ID, campaignID, key).Scan(&updated); err != nil {
 			return nil, err
 		}
 		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
 			return nil, ErrActionRefresh
 		}
 		receipt.Items, receipt.GoldPieces = pack.Items, pack.Gold
-		receipt.Reason = "Barbarian level 1 admission confirmed with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery. " + receipt.Name + "."
 		return receipt, grantCreationEquipment(ctx, tx, campaignID, pc, pack.Items, pack.Gold)
 	}
 	assigning := fixture.Origin != nil && len(fixture.Origin.Adjustment) == 0

@@ -7,6 +7,7 @@ import (
 
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -99,6 +100,9 @@ func TestTUIUtilize(t *testing.T) {
 }
 
 func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	if m.advancementClass == "fighter" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "fighter-advancement", Options: []string{"Fighter 6 to 7", "Replace defense with archery. Additional Fighting Style: two-weapon-fighting."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	if m.advancementClass == "barbarian" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "barbarian-advancement", Options: []string{"Barbarian 19 to 20", "Primal Champion raises Strength and Constitution by 4, to a maximum of 25.", map[string]string{"fixed": "Fixed HP: 7 + Constitution", "roll": "Roll d12 HP"}[choice]}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
@@ -106,6 +110,13 @@ func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice str
 		return &game.ActionPreview{Available: true, ExpectedRevision: "rogue-advancement", Options: []string{"Raise Rogue from class level 4 to 5", "Roll d8 HP"}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "monk-advancement", Options: []string{"Raise Monk from class level 8 to 9", map[string]string{"fixed": "Fixed HP: 5 + Constitution", "roll": "Roll d8 HP"}[choice]}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+}
+func TestTUIFighterStyles(t *testing.T) {
+	testTUIAdvancement(t, "fixed+keep+champion", "fighter-advancement", "fighter")
+	testTUIAdvancement(t, "roll+keep+light_crossbow", "fighter-advancement", "fighter")
+	for _, hp := range []string{"fixed", "roll"} {
+		testTUIAdvancement(t, hp+"+archery+two-weapon-fighting", "fighter-advancement", "fighter")
+	}
 }
 func TestTUIMonkAdvancement(t *testing.T) {
 	for _, choice := range []string{"fixed", "roll"} {
@@ -138,13 +149,13 @@ func testTUIAdvancement(t *testing.T, choice, revision, class string) {
 		}
 	}
 
-	send("/advance " + choice)
+	send("/advance " + strings.ReplaceAll(choice, "+", " "))
 	send("/cancel-advance")
 	send("/confirm-advance")
 	if len(m.requests) != 0 {
 		t.Fatal("cancel committed")
 	}
-	send("/advance " + choice)
+	send("/advance " + strings.ReplaceAll(choice, "+", " "))
 	send("/confirm-advance")
 	m.fail = false
 	send("/confirm-advance")
@@ -430,6 +441,41 @@ func TestTUIChampionUnarmed(t *testing.T) {
 }
 
 type championRallyMock struct{ packMock }
+
+type championCriticalMoveMock struct{ packMock }
+
+func (m *championCriticalMoveMock) PreviewChampionCriticalMove(_ context.Context, _ uuid.UUID, entry string) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "critical-move", Intent: game.ActionIntent{Kind: combat.EncounterChampionCriticalMove, EntryID: entry}, Options: []string{"Remarkable Athlete: immediately after your Critical Hit."}}, nil
+}
+
+func TestTUIChampionCriticalMove(t *testing.T) {
+	m := &championCriticalMoveMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 40})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/champion-critical-move away 10")
+	send("/confirm-champion-critical-move")
+	if len(m.requests) != 1 || m.requests[0].Intent.EntryID != "critical-move-away-10" {
+		t.Fatalf("request: %+v", m.requests)
+	}
+	send("/champion-critical-move decline")
+	send("/confirm-champion-critical-move")
+	if len(m.requests) != 2 || m.requests[1].Intent.EntryID != "" {
+		t.Fatalf("decline: %+v", m.requests)
+	}
+	send("/champion-critical-move sideways 10")
+	if len(m.requests) != 2 {
+		t.Fatalf("invalid command committed: %+v", m.requests)
+	}
+}
 
 func (m *championRallyMock) PreviewChampionEndTurn(context.Context, uuid.UUID) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "rally", Intent: game.ActionIntent{Kind: "combat-end-turn"}, Options: []string{"End your turn"}}, nil

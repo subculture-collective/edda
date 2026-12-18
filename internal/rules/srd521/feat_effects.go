@@ -36,9 +36,19 @@ const (
 // FeatEffectCapability is the sheet capability a saved feat leaves.
 func featCapabilityID(id string) string { return "feat-" + id }
 
-// HasFeat reports a feat saved on the feat selection fixture's sheet.
+// HasFeat recognizes the feat fixture and the styles of an admitted Fighter.
 func HasFeat(sheet *CharacterSheet, id string) bool {
-	return IsFeatSelectionFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == featCapabilityID(id) })
+	if IsFeatSelectionFixture(sheet) {
+		return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == featCapabilityID(id) })
+	}
+	_, isFighterStyle := fighterStyle(id)
+	fighter := IsClassFeatureFixture(sheet) && fixtureClassLevel(sheet, "fighter") > 0 ||
+		IsMulticlassFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+			return c.ID == "multiclass-proficiencies-fighter" && c.SourceID == multiclassSource
+		})
+	return isFighterStyle && fighter && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+		return c.ID == featCapabilityID(id) && c.SourceID == featCatalogue+id
+	})
 }
 
 var (

@@ -174,6 +174,44 @@ func TestBarbarianLevelOneAdmissionNeedsCompleteOriginAndMasteries(t *testing.T)
 	}
 }
 
+func TestFighterLevelOneAdmissionNeedsCompleteOriginStyleAndMasteries(t *testing.T) {
+	history := []LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}
+	languages, complete, err := CreationLanguages(history)
+	if err != nil || !complete {
+		t.Fatal(err, complete)
+	}
+	origin := OriginRecord{Version: "5.2.1", Background: "soldier", Alignment: "Neutral", Method: "standard", Assigned: []int{15, 14, 13, 12, 10, 8}, Adjustment: map[string]int{"strength": 2, "dexterity": 1}, History: history, Languages: languages}
+	scores, err := origin.FinalScores()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := creationBuild("fighter")
+	b.Abilities = scores
+	b.CreationChoices.Origin = &origin
+	b.CreationChoices.FighterAdmission = &FighterAdmission{Origin: ClassOrigin{Class: "fighter", Species: "human", Background: "soldier", SpeciesSkill: "insight", ClassSkills: []string{"acrobatics", "perception"}}, Style: "defense", Masteries: []string{"Greataxe", "Handaxe", "Longsword"}}
+	p, err := PreviewClassOrigin(b.CreationChoices.FighterAdmission.Origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Skills = nil
+	for _, skill := range p.Skills {
+		b.Skills = append(b.Skills, skill.Skill)
+	}
+	vitals := creationVitals{level: 1, hp: 10 + abilityModifier(scores["constitution"]), xp: 0}
+	sheet, err := projectCreation(b, vitals)
+	if err != nil || len(sheet.CreationChoices) != 3 {
+		t.Fatalf("available admission: %v %+v", err, sheet)
+	}
+	feature, err := b.CreationChoices.FighterFeatureFixture(&b, 1)
+	if err != nil || feature.Profile != FeatureFixtureProfile || !feature.Entitled || feature.FighterChoices.Style != "defense" || !slices.Equal(feature.FighterChoices.Masteries, []string{"Greataxe", "Handaxe", "Longsword"}) {
+		t.Fatalf("feature=%+v err=%v", feature, err)
+	}
+	b.CreationChoices.FighterAdmission.Masteries[2] = "Handaxe"
+	if sheet, err := projectCreation(b, vitals); err == nil || sheet != nil {
+		t.Fatalf("accepted repeated mastery: %+v", sheet)
+	}
+}
+
 func creationFixtureVitals(class string, level int) creationVitals {
 	c := creationChoiceClasses[class]
 	if level == 1 {

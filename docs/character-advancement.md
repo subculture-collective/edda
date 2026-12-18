@@ -8,8 +8,8 @@ history together. A replay after reload reads the saved result without another
 roll or increase. If the transaction fails, no result is committed or shown; a
 retry can roll again. Current HP and spent Second Wind uses do not reset.
 
-The transition retains Defense and the three recorded weapon mastery choices.
-Replacing them, multiclassing and later levels are unavailable. Proficiency
+The original #73 transition keeps Defense and the three recorded weapon
+mastery choices. The isolated Fighter fixtures below add other choices. Proficiency
 stays +2; the next XP threshold is 900. Action Surge has one use and supports explicit preview and confirmation on the
 Fighter’s owned active ordinary encounter turn; it grants one extra Action
 except Magic. Tactical Mind remains read only. Other level-one feature effects
@@ -101,6 +101,66 @@ Unarmored Defense and Weapon Mastery at Barbarian level 1. The only new
 training is Martial weapons and Shields. The first class supplies the saving
 throws. The character gets no new starting package.
 
+## Fighter and Champion levels 1 through 20 (#732, #733, #749, #750, #754–#773)
+
+Each isolated fixture supports one adjacent level increase. Together they
+cover the Fighter table in SRD 5.2.1 pp. 47–49, with advancement and
+multiclassing on pp. 22–25. See [attribution and adaptations](srd-5.2.1-conformance.md).
+Production admission and end-to-end qualification remain separate under #728.
+
+**Starting as a Fighter.** A level 1 creation fixture with `fighter_admission`
+requires a completed Human Soldier origin, matching scores and skills, one
+Fighting Style, three distinct weapon masteries, a d10 Hit Die, full HP and
+zero XP. Review the choices in the character menu or use `/choices` and
+`/choose a`, `/choose b` or `/choose c`. Confirming the package adds the
+items and coins once and saves the original choices in
+`srd521_fighter_admission`. Equipment starts unequipped. The active
+`features.fighter_choices` record holds the style and masteries. The Fighter
+starts with two Second Wind uses. Equipment alone grants no class features.
+
+**Gaining a Fighter level.** After earning the required XP, choose fixed HP
+(6) or a d10 roll. Add the Constitution modifier, with a minimum gain of 1.
+Current HP and the number of spent Hit Dice, Second Wind, Action Surge and
+Indomitable uses stay unchanged. The preview shows the new capacities.
+Keep the base Fighting Style or replace it with Archery, Defense, Great
+Weapon Fighting or Two-Weapon Fighting. Defense adds 1 to AC while wearing
+armor. Replacing the base style leaves the Champion's additional style intact.
+
+| Level gained | Choice in the character menu | Example terminal preview |
+| --- | --- | --- |
+| 2 and other levels without an extra choice | Keep or replace the base style | `/advance fixed archery` |
+| 3 | Choose Champion | `/advance fixed keep champion` |
+| 4, 10, 16 | Choose one more eligible weapon kind | `/advance roll keep light_crossbow` |
+| 7 | Choose a distinct additional style | `/advance roll archery two-weapon-fighting` |
+
+Use underscores for spaces in weapon names. With choices already supplied
+by a fixture, `/advance fixed` or `/advance roll` previews them together.
+Review the choices, then use `/confirm-advance` or `/cancel-advance`. A
+cancelled preview rolls no dice. The sheet lists the feat grants at 4, 6,
+8, 12, 14 and 16 and the Epic Boon grant at 19. Select feats in the
+[feat selection fixture](feat-selection.md).
+
+**Champion.** The sheet adds Improved Critical and Remarkable Athlete at
+3, Additional Fighting Style at 7, Heroic Warrior at 10, Superior Critical
+at 15 and Survivor at 18. After a Critical Hit in an active encounter,
+choose Remarkable Athlete movement or decline. For example, preview
+`/champion-critical-move away 10` or `/champion-critical-move decline`.
+The move allows up to half Speed in 5-foot steps, subject to terrain,
+without spending regular movement or provoking Opportunity Attacks. A
+different action on your turn closes that opportunity. If you scored the
+critical on an Opportunity Attack, the foe resumes withdrawing after your
+decision. Each critical has its own saved action ID.
+
+**Entering Fighter as a later class.** The multiclass fixture checks every
+current class prerequisite and requires Strength or Dexterity of at least 13
+for Fighter. The entry adds one d10 Hit Die, Martial weapons, Light and
+Medium armor, Shields and the level 1 features. The first class keeps its
+saving throws and skills. Entry grants no Heavy armor, starting equipment
+or background choices. Review the style and three masteries supplied in
+`multiclass.enter.fighter_choices` with the HP preview. Character level
+determines XP and Proficiency Bonus. This entry does not raise an existing
+Fighter level or add together multiple Extra Attack features.
+
 ## Fighter, Bard, Cleric, Druid and Monk fixtures (#731, #507, #552, #633, #783)
 
 The same transaction takes an isolated Fighter, Bard, Cleric or Druid [class
@@ -115,8 +175,8 @@ As for the Barbarian, the saved choice keeps the die value and the level it
 gave, and the projection adds the current Constitution modifier once per level.
 Proficiency Bonus, Hit Dice, class resources, capacities and the level's
 features are derived from the new level. Current HP and spent feature uses do
-not change. No subclass, spell, Ability Score Improvement or other level choice
-is made, and the fixture still grants no class eligibility. The older
+not change. Apart from the Fighter choices above, this step makes no subclass,
+spell or feat selections. The fixture grants no production class eligibility. The older
 Barbarian fixtures without level choices and the Evasion Monk on the shared
 feature fixture cannot advance.
 
@@ -214,11 +274,11 @@ first class's level 1 (#593) is row 1 of the Cleric table: Proficiency Bonus +2,
 two level 1 slots, three cantrips and four prepared spells, and no Channel
 Divinity or Life Domain feature, which come at levels 2 and 3.
 
-The fixture lists features, proficiencies, slots and preparation only. None is
-playable, slots cannot be spent, Hit Dice cannot be spent on a Short Rest, and
-the fixture must be unarmored. Nothing grants production class admission. The
-web shows the entry receipt, but neither the web action menu nor the terminal
-offers the entry; it is reached through the shared engine. Rules tests cover
+The fixture lists features, proficiencies, slots and preparation. Confirmed
+Fighter styles and masteries feed the shared weapon rules. The fixture
+remains unarmored and cannot spend slots or Short Rest Hit Dice. No entry
+grants production class admission. The web and trusted terminal use the
+shared advancement preview and confirmation. Rules tests cover
 each entry, both HP choices, ineligible scores, forged levels and unsupported
 classes. Isolated PostgreSQL tests cover rollback at every write, racing
 confirmations, replay and refusal to enter twice.

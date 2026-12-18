@@ -18,10 +18,19 @@ func championCriticalSource(minimum int) string {
 	return subclassCatalogue + "feature/fighter/champion/" + id
 }
 
+// IsChampionFixture accepts the subclass choice fixture and the progression
+// fixture. Each benefit still requires its own playable, sourced capability.
+func IsChampionFixture(sheet *CharacterSheet) bool {
+	return (IsCreationChoiceFixture(sheet) || IsClassFeatureFixture(sheet)) &&
+		strings.HasPrefix(sheet.Scope, "fighter-") && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+		return c.ID == "champion" && c.SourceID == subclassCatalogue+"subclass/fighter/champion"
+	})
+}
+
 // ChampionCriticalMinimum is resolved from an admitted Fighter subclass's
 // executable capabilities, not its name, total level, or occupied hand.
 func ChampionCriticalMinimum(sheet *CharacterSheet) int {
-	if !IsCreationChoiceFixture(sheet) || !strings.HasPrefix(sheet.Scope, "fighter-") {
+	if !IsChampionFixture(sheet) {
 		return 20
 	}
 	for _, t := range []struct {
