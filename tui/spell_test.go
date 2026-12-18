@@ -1609,3 +1609,45 @@ func TestTUIThoughtProbeRetry(t *testing.T) {
 		t.Fatalf("retry %+v", m.requests)
 	}
 }
+
+type potentSaveMock struct{ spellMock }
+
+func (m *potentSaveMock) PreviewSpellCohort(ctx context.Context, campaign uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
+	p, err := m.spellMock.PreviewSpellCohort(ctx, campaign, entry, slot)
+	if p != nil && entry == "acid-splash" {
+		p.Options = []string{"Potent Cantrip: successful Acid Splash saves take half damage and no rider."}
+	}
+	return p, err
+}
+func TestTUIPotentAcidSavePreviewCancelRetry(t *testing.T) {
+	m := &potentSaveMock{spellMock: spellMock{targets: []game.ActionTarget{{ID: uuid.New(), Label: "Known rival"}}}}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 240, Height: 60})
+	a = model.(App)
+	send := func(s string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: s})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell acid-splash 1")
+	if !strings.Contains(a.narrativeView().View(), "half damage and no rider") {
+		t.Fatal("source note missing")
+	}
+	send("/cancel-spell")
+	send("/confirm-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel wrote")
+	}
+	send("/spell acid-splash 1")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.targets[0].ID {
+		t.Fatalf("retry changed the cast: %+v", m.requests)
+	}
+}

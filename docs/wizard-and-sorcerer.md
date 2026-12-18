@@ -579,3 +579,10 @@ rider or object effect is applied. A hit still uses the ordinary damage and
 rider. The damage dice use the cantrip's total-level scaling and go through
 the same typed damage owner and receipt. The separate successful-save
 clause is outside this implementation.
+
+The separate successful-save fixture is Acid Splash. Its existing
+Dexterity save still rolls normally for each creature in the trusted
+sphere. An Evoker's successful save takes half of the Acid Splash damage,
+rounded down, with no extra effect. A failed save retains ordinary full
+damage, and a successful save against a non-Evoker's Acid Splash still
+takes none. No leveled spells or other saving-throw routes are changed.

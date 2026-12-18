@@ -887,8 +887,13 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 			}
 			var parts []srd521.DamagePart
+			potentSave := ok && !careful && plan.EvokerPotentSave && spell.ID == srd521.AcidSplashSpell && r.SlotLevel == 0
 			for _, roll := range rolls {
-				if amount := area.SaveDamage(roll.Total, ok); amount > 0 && !careful {
+				amount := area.SaveDamage(roll.Total, ok)
+				if potentSave {
+					amount = roll.Total / 2
+				}
+				if amount > 0 && !careful {
 					parts = append(parts, srd521.DamagePart{Type: roll.Type, Amount: amount})
 				}
 			}
@@ -921,6 +926,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				outcome += fmt.Sprintf(": takes %s damage", damageList(parts))
 			}
 			outcome += h.Note
+			if potentSave {
+				outcome += " (Potent Cantrip: half, rounded down, with no additional effect)"
+				if !slices.Contains(r.SourceIDs, srd521.EvokerPotentAttackSource) {
+					r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
+				}
+			}
 			outcome += later
 			if !ok && area.Effect == srd521.EffectWeird && !h.Killed {
 				outcome += applyWeird(ctx, tx, campaignID, pc, t, encounter, request, dc, dice)

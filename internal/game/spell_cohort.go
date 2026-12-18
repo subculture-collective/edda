@@ -137,6 +137,7 @@ type CohortPlan struct {
 	DispelLinks      map[uuid.UUID][]DispelLink
 	DispelHigher     bool
 	ThoughtAttention *ThoughtAttention
+	EvokerPotentSave bool
 	// Material is the owned costly component the cast consumes.
 	Material           *CohortMaterial
 	Lore               *srd521.LegendLoreSubject
@@ -1447,7 +1448,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
-	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
+	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
 	if !casting.Focus && arcaneOrbCanSupply(&envelope.Build, spell, choice) {
 		plan.ArcaneOrb, err = heldArcaneOrb(ctx, database, campaign.ID, pc, lock)
 		if err != nil {
@@ -2245,6 +2246,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.FamiliarTouch != nil {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
 		preview.Options = append(preview.Options, "Deliver this touch through your familiar. Spend its own Reaction, not yours, alongside the normal spell cast.")
+	}
+	if plan.EvokerPotentSave {
+		preview.Options = append(preview.Options, "Potent Cantrip: a creature that succeeds on its Acid Splash saving throw takes half damage, rounded down, with no additional effect.")
+		preview.SourceIDs = append(preview.SourceIDs, srd521.EvokerPotentAttackSource)
 	}
 	if srd521.EvokerPotentAttackEligible(sheet, spell) {
 		preview.Options = append(preview.Options, "Potent Cantrip: a missed attack against a creature deals half damage, rounded down, and no rider. Objects are unaffected on a miss.")

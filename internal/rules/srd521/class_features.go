@@ -648,6 +648,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		for _, feature := range granted {
 			if b.Class == "wizard" && feature.ID == "potent-cantrip" {
 				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentAttack, "Potent Cantrip (failed attack only)", EvokerPotentAttackSource, true})
+				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentSave, "Potent Cantrip (Acid Splash successful save)", EvokerPotentAttackSource, true})
 			}
 			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
 			// Strike option; the other subclass features have no activation.
