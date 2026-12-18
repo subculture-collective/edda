@@ -96,4 +96,3 @@ export function DaggerAttack({ campaignId, actorId }: { campaignId: string; acto
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same Dagger attack.' : 'Attack changed. Preview again.'}</p>}
   </section>;
 }
-
