@@ -1236,7 +1236,13 @@ func (e *Encounter) PlayerAttack() (srd521.IncomingAttack, []string, error) {
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return srd521.IncomingAttack{}, nil, fmt.Errorf("Clarify spatial facts before attacking.")
 	}
-	facts, err := srd521.ConditionAttack(e.seenBy(*e.player(), *e.npc()), e.seenBy(*e.npc(), *e.player()), *e.Space.DistanceFeet <= 5, e.Sees)
+	return e.PlayerAttackFrom(*e.Space.DistanceFeet)
+}
+
+// PlayerAttackFrom uses the attack origin solely for proximity-dependent
+// attack effects. Caster sight and every condition keep their original owner.
+func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []string, error) {
+	facts, err := srd521.ConditionAttack(e.seenBy(*e.player(), *e.npc()), e.seenBy(*e.npc(), *e.player()), distance <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}

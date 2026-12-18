@@ -318,10 +318,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.ArcaneSwordSpell:
-		if activeEncounter(encounter) {
-			return nil, ErrActionRefresh
-		}
-		if err := confirmArcaneSword(ctx, tx, campaignID, pc, sheet, plan, first, request, r, dice); err != nil {
+		if err := confirmArcaneSword(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsArcaneUtility(spell.ID):

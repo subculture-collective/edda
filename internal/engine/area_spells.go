@@ -467,7 +467,12 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	var sources []string
 	if encounterActor(encounter, t.ID) != nil {
 		var err error
-		if facts, sources, err = encounter.PlayerAttack(); err != nil {
+		if t.SwordOrigin {
+			facts, sources, err = encounter.PlayerAttackFrom(t.Distance)
+		} else {
+			facts, sources, err = encounter.PlayerAttack()
+		}
+		if err != nil {
 			return facts, nil, ErrActionRefresh
 		}
 		if ranged {
@@ -501,7 +506,9 @@ func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	case t.Kind == "creature" && t.Defense != nil:
 		ac, cover = t.Defense.ArmorClass, combat.Space{Cover: t.Cover}.CoverBonus()
 		if actor != nil {
-			cover = encounter.Space.CoverBonus()
+			if !t.SwordOrigin {
+				cover = encounter.Space.CoverBonus()
+			}
 			if encounter.Bandit != nil {
 				m, _, err := encounter.Bandit.Record()
 				if err != nil {
@@ -562,7 +569,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	preciseHunter(&facts, &sources, sheet, t.ID, now)
 	slot := r.SlotLevel
-	if plan.Choice == srd521.CohortRepeat {
+	if plan.Choice == srd521.CohortRepeat || plan.Choice == srd521.ArcaneSwordRepeat {
 		slot = plan.RepeatSlot
 	}
 	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac, facts, dice)

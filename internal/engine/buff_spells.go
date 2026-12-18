@@ -226,7 +226,7 @@ func endsInvisibility(intent game.ActionIntent) bool {
 		return true
 	case srd521.SpellCast:
 		_, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack
+		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack || choice == srd521.ArcaneSwordRepeat
 	}
 	return false
 }
