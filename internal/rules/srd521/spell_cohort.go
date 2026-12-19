@@ -598,6 +598,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return false
 	}
 	switch c.Spell {
+	case EnthrallSpell:
+		return validEnthrallRecipients(c)
 	case GuidanceSpell:
 		_, known := skillAbilities[c.Choice]
 		return known && len(c.RecipientIDs) == 1
@@ -831,6 +833,7 @@ type DispelCheck struct {
 }
 
 type CohortCastReceipt struct {
+	EnthrallSaves        []EnthrallSaveReceipt     `json:"enthrall_saves,omitempty"`
 	BefuddlementSave     *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
 	RulesVersion         string                    `json:"rules_version"`
 	Kind                 string                    `json:"kind"`
@@ -1057,7 +1060,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case choice == CohortWhispersGrave:
+	case choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1148,6 +1151,12 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
+	case choice == CohortMistyVisions:
+		cost += "; Misty Visions, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, MistyVisionsSource)
+	case choice == CohortMaskOfManyFaces:
+		cost += "; Mask of Many Faces, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, MaskOfManyFacesSource)
 	case choice == CohortWhispersGrave:
 		cost += "; Whispers of the Grave, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, WhispersGraveSource)

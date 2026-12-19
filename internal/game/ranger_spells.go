@@ -90,6 +90,9 @@ func ApplyRangerSpellEffects(ctx context.Context, database statedb.DBTX, campaig
 	if inside {
 		srd521.ApplyPassWithoutTrace(sheet)
 	}
+	if err := ApplyEnthrallEffect(ctx, database, campaign, actor, now, sheet); err != nil {
+		return err
+	}
 	return applyBuffState(ctx, database, campaign, actor, now, sheet)
 }
 

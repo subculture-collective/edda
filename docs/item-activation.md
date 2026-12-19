@@ -156,10 +156,13 @@ Web character sheet: **Lamp fuel**. TUI: `/lamp LAMP-ID ignite` or
 
 The owned, carried Lamp path executes #1727, including a Lamp, Oil and
 Tinderbox obtained from a Warlock’s confirmed starting Scholar’s Pack.
-This is only the exposed Lamp-fuel branch of #1730.
-Candle, Lantern, Torch, other exposed fuel, and the separate one-minute
-other-fire operation remain unavailable until their actual source owners
-exist. This does not qualify all of #1730 or Warlock starting equipment #1480.
+The other bounded Tinderbox sources are described below.
+
+The same Tinderbox route supports an owned, exposed single Candle or Torch.
+Both burn once for one hour without Oil. A Candle sheds Bright Light for
+5 feet and Dim Light for 5 feet farther; a Torch sheds Bright Light for 20
+feet and Dim Light for 20 feet farther. A spent item cannot be reignited,
+and these ignition commands do not add Torch attacks or snuffing.
 
 ### Backpack capacity (#1725, SRD 5.2.1 p. 96)
 Pack a single owned Backpack using the entire selected set of inventory
@@ -212,3 +215,9 @@ dousing (#1729) is separate.
 ### Ground Oil (bounded encounter fixture)
 
 A GM records one known level 5-foot square within 5 feet and its actual occupant set. Pouring an owned flask uses Utilize and consumes one flask; it does not light itself. A fresh current-square ruling and carried Tinderbox allow a separate Bonus Action ignition. Damage is fixed 5 Fire (normal damage handling) on actual entry or creature turn end, at most once per creature per actual turn. The source remains active through the igniter's end of turn two rounds later; the 12-second round-clock boundary at the start of that turn does not extinguish it early. Exposed flame extinguishes in heavy rain. A known stationary foe's own turn end is processed, and each ordinary paid PC step needs a new authoritative membership ruling. No coordinates, NPC repositioning, multi-actor geometry, or out-of-encounter occupancy are inferred. Unsupported movement and overlapping area owners fail closed.
+
+
+### Tinderbox ordinary fire
+A carried, source-identified Tinderbox lights actual exposed fuel as a Bonus Action. The raised Hooded Lantern consumes one owned Oil flask and emits Bright Light 30 feet plus Dim Light 30 feet farther, with the same six cumulative hours and retained unused fuel as a Lamp. Candle and Torch use their own one-hour fuel and source identities. The Bullseye Lantern uses that same fuel owner, but never contributes to the radial carried-light projection. Only an actual owner-confirmed cone illuminates its known current members: Bright Light through 60 feet and Dim Light 60 feet farther. Unknown direction, targets outside the cone, stale facts and spent fuel do not illuminate. Lowering a hood is separate.
+
+For a separate existing known, ordinary, nonmagical, unattended flammable object within reach, the GM must explicitly adjudicate that actual ready fuel is exposed or is a prepared other fire. The owner declaration is inert and names the exact object and current scene. Confirming ignition of exposed fuel spends the actual Bonus Action; confirming the other fire advances the persisted campaign clock by one uninterrupted minute outside active combat. The actual object becomes burning; the source-specific receipt is recognized by existing fire-contact and weather owners. No generic damage or supposed illumination radius is manufactured from an object fire, and no instant campfire, fuel-less object, arbitrary hidden object, or stale ruling is admitted. Heavy rain blocks new ordinary exposed fire. This qualifies the bounded ignition output #1730, not every broader I10 light interaction or all Warlock equipment.

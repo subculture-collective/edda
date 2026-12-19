@@ -680,7 +680,7 @@ func (m *explorationMock) PreviewMajorObservation(_ context.Context, _ uuid.UUID
 	} else if prefix, raw, ok := strings.Cut(mode, ":"); ok && (prefix == srd521.SeemingTouch || prefix == srd521.SeemingDismiss) {
 		intent.Kind = prefix
 		intent.EntryID = raw
-	} else if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
+	} else if mode == srd521.TerrainStudy || mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
 	}
@@ -866,5 +866,32 @@ func TestTUIProgrammedDiscovery(t *testing.T) {
 	u.send("/confirm-touch-programmed-illusion")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.programmedTouchRequest != nil {
 		t.Fatal("retry")
+	}
+}
+
+func TestTUITerrainDiscoveryStudyAndTouch(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/study-hallucinatory-terrain " + actor.String())
+	p := u.a.records.gm.terrainStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.TerrainStudy {
+		t.Fatalf("Study %+v", p)
+	}
+	u.send("/cancel-study-hallucinatory-terrain")
+	if len(m.requests) != 0 || u.a.records.gm.terrainStudyRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/touch-hallucinatory-terrain " + actor.String())
+	p = u.a.records.gm.terrainTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.TerrainTouch {
+		t.Fatalf("contact %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-hallucinatory-terrain")
+	m.fail = false
+	u.send("/confirm-touch-hallucinatory-terrain")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.terrainTouchRequest != nil {
+		t.Fatal("retry identity")
 	}
 }

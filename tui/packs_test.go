@@ -904,3 +904,37 @@ func TestTUITrueStrikeWeapon(t *testing.T) {
 		t.Fatal("True Strike retry changed")
 	}
 }
+
+func (m *packMock) PreviewTinderboxFire(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "fire", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + game.TinderboxFireSuffix}, Options: []string{"One uninterrupted minute"}}, nil
+}
+func TestTUITinderboxFire(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.NewString()
+	send("/tinderbox-fire " + id)
+	send("/cancel-tinderbox-fire")
+	send("/confirm-tinderbox-fire")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel")
+	}
+	send("/tinderbox-fire " + id)
+	send("/confirm-tinderbox-fire")
+	m.fail = false
+	send("/confirm-tinderbox-fire")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+game.TinderboxFireSuffix {
+		t.Fatal(m.requests)
+	}
+}

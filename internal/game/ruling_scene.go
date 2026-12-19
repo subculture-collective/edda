@@ -16,6 +16,11 @@ import (
 // RulingScene contains only the actor's scene and unambiguous known exits.
 // No undeclared route facts or hidden destination names are returned.
 type RulingScene struct {
+	BullseyeRevision        string                    `json:"bullseye_revision,omitempty"`
+	BullseyeLanterns        []RulingExit              `json:"bullseye_lanterns,omitempty"`
+	BullseyeTargets         []RulingExit              `json:"bullseye_targets,omitempty"`
+	TinderboxFireRevision   string                    `json:"tinderbox_fire_revision,omitempty"`
+	TinderboxFireChoices    []RulingExit              `json:"tinderbox_fire_choices,omitempty"`
 	TravelMount             *MountPlan                `json:"travel_mount,omitempty"`
 	OilSquareRevision       string                    `json:"oil_square_revision,omitempty"`
 	OilSquareID             *uuid.UUID                `json:"oil_square_id,omitempty"`

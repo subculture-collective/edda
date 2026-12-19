@@ -75,11 +75,12 @@ type DisguiseMark struct {
 	Start  int            `json:"start"`
 	DC     int            `json:"dc"`
 	Slot   int            `json:"slot"`
+	Choice string         `json:"choice,omitempty"`
 	Ruling DisguiseRuling `json:"ruling"`
 }
 
 func (m DisguiseMark) Live(now int) bool {
-	return m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && now >= m.Start && now-m.Start < DisguiseSeconds && m.DC >= 1 && m.DC <= 40 && m.Slot >= 1 && m.Slot <= 9 && m.Ruling.Valid()
+	return m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && now >= m.Start && now-m.Start < DisguiseSeconds && m.DC >= 1 && m.DC <= 40 && m.Slot >= 1 && m.Slot <= 9 && (m.Choice == "" || m.Choice == CohortMaskOfManyFaces && m.Slot == 1) && m.Ruling.Valid()
 }
 func (m DisguiseMark) Digest() string {
 	raw, _ := json.Marshal(m)

@@ -110,6 +110,13 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if dancing != nil {
 		identity = append(identity, dancing)
 	}
+	bullseye, err := ReadLiveBullseye(ctx, database, campaign.ID, pc, clock, lock)
+	if err != nil {
+		return nil, err
+	}
+	if bullseye != nil {
+		identity = append(identity, bullseye)
+	}
 	encoded, err := json.Marshal(identity)
 	if err != nil {
 		return nil, err
@@ -117,6 +124,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	p.ExpectedRevision = fmt.Sprintf("sight-v1:%x", sha256.Sum256(encoded))
 	p.Targets = []ActionTarget{{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet}}
 	space, lit := illuminate(target.Space, emitter)
+	space, bullseyeLit := BullseyeAt(bullseye, *target, space)
 	space, sphereLit := SphereLightAt(sphere, *target, space)
 	space, dancingLit := DancingLightsAt(dancing, *target, space)
 	w, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
@@ -147,7 +155,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if lit {
 		if emitter.Lamp {
 			darkvision += fmt.Sprintf(", lit by your carried %s", emitter.Item)
-			sight.SourceIDs = append(sight.SourceIDs, srd521.EquipmentIdentityForSlug("lamp"))
+			sight.SourceIDs = append(sight.SourceIDs, emitter.CarriedSources...)
 			if !strings.HasPrefix(emitter.EffectID, "lamp:") {
 				sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
 			}
@@ -163,6 +171,10 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if sphereLit {
 		darkvision += ", lit by the actual stationary Flaming Sphere"
 		sight.SourceIDs = append(sight.SourceIDs, srd521.FlamingSphereSource)
+	}
+	if bullseyeLit {
+		darkvision += ", lit inside your actual Bullseye Lantern cone"
+		sight.SourceIDs = append(sight.SourceIDs, srd521.EquipmentIdentityForSlug("bullseye-lantern"))
 	}
 	result.Sight = &sight
 	p.Available = true

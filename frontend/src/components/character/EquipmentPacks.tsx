@@ -20,10 +20,11 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="crush summons" />
     <InventoryAction {...props} mode="oil pour" />
     <InventoryAction {...props} mode="oil ignite" />
+    <InventoryAction {...props} mode="tinderbox fire" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' }) {
   const unpack = mode === 'unpack';
   const [storage, label, action] = {
     'berry eat':['berry-eat','Eat Goodberry','Eat Goodberry'],
@@ -31,6 +32,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     'berry give':['berry-give','Give Goodberry','Give Goodberry'],
     'oil pour':['oil-space-pour','Pour ground Oil','Pour ground Oil'],
     'oil ignite':['oil-space-ignite','Light ground Oil','Light ground Oil'],
+    'tinderbox fire':['tinderbox-fire','Light known fire','Light known fire'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -42,14 +44,17 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const choices = inventory.data?.filter(item => item.player_character_id === actorId).flatMap(item => {
     if (mode === 'crush summons') return item.can_crush_summons ? [{entry:item.id+':crush-summons',label:item.name}] : [];
+    if(mode==='tinderbox fire')return item.quantity>0&&(item.properties.srd521_id==='tinderbox'||item.properties.srd521_item==='srd-5.2.1:content/items/tinderbox/variant/standard')?[{entry:item.id+':tinderbox-fire',label:item.name}]:[];
     if(mode==='oil pour'||mode==='oil ignite'){
       const slug=mode==='oil pour'?'oil':'tinderbox';
       return item.quantity>0&&(item.properties.srd521_id===slug||item.properties.srd521_item==='srd-5.2.1:content/items/'+slug+'/variant/standard')?[{entry:item.id+(mode==='oil pour'?':oil-space-pour':':oil-space-ignite'),label:item.name}]:[];
     }
     if (mode === 'lamp') {
       const props = item.properties;
-      const lamp = item.quantity === 1 && (props.srd521_id === 'lamp' || props.srd521_item === 'srd-5.2.1:content/items/lamp/variant/standard');
-      return lamp ? ['ignite', 'extinguish'].map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name })) : [];
+      const fuel = ['lamp', 'hooded-lantern', 'bullseye-lantern', 'candle', 'torch'].find(id => props.srd521_id === id || props.srd521_item === 'srd-5.2.1:content/items/' + id + '/variant/standard');
+      if (!fuel || item.quantity !== 1) return [];
+      const ops = (fuel === 'lamp' || fuel === 'hooded-lantern' || fuel === 'bullseye-lantern') ? ['ignite', 'extinguish'] : ['ignite'];
+      return ops.map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name }));
     }
     if(mode==='berry eat'||mode==='berry give')return String(item.properties.srd521_id)==='goodberry'&&item.quantity===1?[{entry:item.id+(mode==='berry eat'?':eat':':give'),label:item.name+' ('+item.id.slice(0,8)+')'}]:[];
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({

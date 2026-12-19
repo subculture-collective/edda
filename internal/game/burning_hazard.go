@@ -158,6 +158,16 @@ func ValidIgnitionSource(ctx context.Context, db statedb.DBTX, campaign, object,
 	}
 	committed := false
 	for _, call := range applied {
+		var item struct {
+			Receipt *srd521.ItemReceipt `json:"receipt"`
+		}
+		if json.Unmarshal(call.Result, &item) == nil && item.Receipt != nil {
+			r := item.Receipt
+			f := r.TinderboxFire
+			if r.RulesVersion == "srd-5.2.1" && r.Kind == srd521.ItemUse && r.Item == "Tinderbox" && f != nil && f.Ignited && f.TargetID == object.String() && slices.Contains(r.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox")) && ((f.Fuel == "exposed" && f.Seconds == 0 && r.Action == "bonus" && r.TimeAfter == r.TimeBefore) || (f.Fuel == "prepared-unexposed" && f.Seconds == 60 && r.Action == "one-minute" && r.TimeAfter-r.TimeBefore == 60)) {
+				committed = true
+			}
+		}
 		var payload struct {
 			Receipt *srd521.CohortCastReceipt `json:"receipt"`
 		}

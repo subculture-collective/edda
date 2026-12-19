@@ -376,6 +376,35 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	bullseye, err := game.ReadBullseyeFacts(ctx, e.baseDB, c, pc, false)
+	if err != nil {
+		return nil, err
+	}
+	scene.BullseyeRevision = game.BullseyeRevision(pc, bullseye, encounter)
+	if scene.BullseyeRevision != "" {
+		scene.BullseyeLanterns = bullseye.Lanterns
+		for _, t := range bullseye.Targets {
+			scene.BullseyeTargets = append(scene.BullseyeTargets, game.RulingExit{ID: t.ID, Name: t.Name})
+		}
+	}
+	fireObjects, err := game.TinderboxFireObjects(ctx, e.baseDB, c, pc, false)
+	if err != nil {
+		return nil, err
+	}
+	fireClock, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
+	if err != nil {
+		return nil, err
+	}
+	fireWeather, err := game.ReadScenePrecipitation(ctx, e.baseDB, campaign, pc.CurrentLocationID)
+	if err != nil {
+		return nil, err
+	}
+	scene.TinderboxFireRevision = game.TinderboxFireRevision(pc, game.TinderboxFirePose(pc, encounter, fireObjects, fireClock, fireWeather))
+	if scene.TinderboxFireRevision != "" {
+		for _, o := range fireObjects {
+			scene.TinderboxFireChoices = append(scene.TinderboxFireChoices, game.RulingExit{ID: o.ID, Name: o.Name})
+		}
+	}
 	scene.OilSquareRevision = game.OilSquareRevision(pc, encounter)
 	if scene.OilSquareRevision != "" {
 		if encounter.OilSquare != nil {

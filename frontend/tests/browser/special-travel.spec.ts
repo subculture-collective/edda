@@ -41,7 +41,7 @@ for (const width of [390,1440]) {
     const form=page.getByRole('region',{name:'GM rulings'});
     await form.getByLabel('Ruling for Mira').selectOption('route');
     await form.getByLabel('Destination').selectOption('wood');
-    await form.getByLabel('Terrain').selectOption('grassland');
+    await form.getByRole('combobox', { name: 'Terrain', exact: true }).selectOption('grassland');
     await form.getByLabel('Good road').selectOption('yes');
     await form.getByLabel('Route scale').selectOption('special');
     await form.getByLabel('Special travel hours').fill('8');

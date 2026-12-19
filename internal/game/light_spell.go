@@ -87,12 +87,13 @@ func LightColor(entryID string) (string, bool) {
 
 // LightEmitter is the observer's active Light on an object they still carry.
 type LightEmitter struct {
-	Lamp       bool   `json:"lamp,omitempty"`
-	EffectID   string `json:"effect_id"`
-	ItemID     string `json:"item_id"`
-	Item       string `json:"item"`
-	BrightFeet int    `json:"bright_feet"`
-	DimFeet    int    `json:"dim_feet"`
+	CarriedSources []string `json:"carried_sources,omitempty"`
+	Lamp           bool     `json:"lamp,omitempty"`
+	EffectID       string   `json:"effect_id"`
+	ItemID         string   `json:"item_id"`
+	Item           string   `json:"item"`
+	BrightFeet     int      `json:"bright_feet"`
+	DimFeet        int      `json:"dim_feet"`
 }
 
 func readLightEffect(stats []byte) *srd521.LightEffect {

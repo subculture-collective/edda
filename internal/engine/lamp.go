@@ -28,16 +28,19 @@ func confirmLamp(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, p *g
 	if err := setItemProperties(ctx, tx, campaign, actor, p.Lamp, map[string]any{srd521.LampFuelKey: p.After}); err != nil {
 		return nil, err
 	}
-	r.Item = "Lamp"
+	r.Item = map[string]string{"lamp": "Lamp", "hooded-lantern": "Hooded Lantern", "bullseye-lantern": "Bullseye Lantern", "candle": "Candle", "torch": "Torch"}[p.Slug]
 	r.Lamp = &srd521.LampReceipt{Before: p.Before, After: p.After, OilFlaskUsed: p.Oil != uuid.Nil}
-	r.SourceIDs = []string{srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil")}
+	r.SourceIDs = []string{srd521.EquipmentIdentityForSlug(p.Slug)}
+	if p.Slug == "lamp" || p.Slug == "hooded-lantern" || p.Slug == "bullseye-lantern" {
+		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("oil"))
+	}
 	if p.Ignite {
 		r.Action = "bonus"
 		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))
-		r.Reason = "The Lamp is lit with the Tinderbox (Bonus Action), Bright Light 15 feet and Dim Light 30 further."
+		r.Reason = fmt.Sprintf("The %s is lit with the Tinderbox (Bonus Action).", r.Item)
 	} else {
 		r.Action = "utilize"
-		r.Reason = "The Lamp is extinguished (Utilize action); unused fuel is retained."
+		r.Reason = fmt.Sprintf("The %s is extinguished (Utilize action); unused fuel is retained.", r.Item)
 	}
 	return r, nil
 }

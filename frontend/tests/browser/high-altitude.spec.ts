@@ -56,7 +56,7 @@ for (const width of [390,1440]) {
     await expect(form).toContainText('29 complete residence days');
     await form.getByLabel('Ruling for Mira').selectOption('route');
     await form.getByLabel('Known whole-route elevation in feet (optional)').fill('10000');
-    await form.getByLabel('Destination').selectOption('wood');await form.getByLabel('Terrain').selectOption('grassland');
+    await form.getByLabel('Destination').selectOption('wood');await form.getByRole('combobox', { name: 'Terrain', exact: true }).selectOption('grassland');
     await form.getByLabel('Good road').selectOption('yes');await form.getByLabel('Distance in feet').fill('7920');
     await form.getByRole('button',{name:'Review ruling'}).click();
     await expect(form).toContainText('Entire route and both endpoints at 10000 feet altitude.');

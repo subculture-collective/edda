@@ -29,6 +29,25 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if receipt.Kind == srd521.ChoosePaladinStyle {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		again, style, err := srd521.ResolvePaladinStyle(&envelope.Build, sheet, receipt.Choice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		var updated []byte
+		err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,paladin_style}',to_jsonb($3::text)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, style).Scan(&updated)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		return again, nil
+	}
 	if receipt.Kind == srd521.ChooseRangerDeft {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 		if err != nil {
@@ -349,6 +368,13 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	campaign, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
+	}
+	if strings.HasPrefix(entry, "paladin-style/") {
+		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.ChoosePaladinStyle, EntryID: entry}, false)
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
 	}
 	if strings.HasPrefix(entry, "deft-explorer/") {
 		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.ChooseRangerDeft, EntryID: entry}, false)
