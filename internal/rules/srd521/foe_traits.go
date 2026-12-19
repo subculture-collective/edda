@@ -138,6 +138,28 @@ func ghoulClaw(m Monster) bool {
 	return false
 }
 
+// ghastShape independently checks the retained Stench and non-Undead Claw
+// source requirements; so a drift in unavailable traits cannot relabel the
+// known statistics/Bite profile. Those traits are intentionally not played.
+func ghastShape(m Monster) bool {
+	spec := ghastSpec
+	spec.deferred = foeImplemented[FoeGhast]
+	if spec.matches(m) != nil || m.XP != 450 || len(m.Actions) != 2 || len(m.Traits) != 1 {
+		return false
+	}
+	stench, bite, claw := m.Traits[0], m.Actions[0], m.Actions[1]
+	return stench.Save != nil && *stench.Save == (MonsterSave{Ability: "con", DC: 10}) &&
+		stench.Target != nil && stench.Target.Shape == "emanation" && stench.Target.Size == 5 &&
+		strings.Contains(stench.Text, "immune to this ghast’s Stench for 24 hours") &&
+		strings.Contains(stench.Text, "Poisoned condition until the start of its next turn") &&
+		bite.Save == nil && len(bite.Effects) == 2 &&
+		bite.Effects[0].Key == "effect/piercing-damage" && bite.Effects[0].Dice != nil && *bite.Effects[0].Dice == bite.Attack.Damage &&
+		claw.Save != nil && *claw.Save == (MonsterSave{Ability: "con", DC: 10}) &&
+		strings.Contains(claw.Text, "non-Undead creature") && strings.Contains(claw.Text, "Paralyzed condition until the end of its next turn") &&
+		slices.ContainsFunc(claw.Effects, func(e MonsterMechanic) bool { return e.Key == "requirement/target-non-undead" }) &&
+		slices.ContainsFunc(claw.Effects, func(e MonsterMechanic) bool { return e.Key == "condition/paralyzed" })
+}
+
 // cultistFanaticShape is the exact block of PDF p. 278: Medium or Small
 // Humanoid, Neutral, AC 13, HP 44 (8d8 + 8), Speed 30, Initiative +2, the
 // six scores and a Wisdom save of +4, Deception +3, Persuasion +3 and

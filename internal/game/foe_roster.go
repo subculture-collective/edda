@@ -38,6 +38,8 @@ func foeTraitOptions(slug string) []string {
 		return []string{"Undead Fortitude: damage that would reduce it to 0 Hit Points makes it roll a Constitution saving throw (DC 5 + the damage) to drop to 1 Hit Point instead, unless the damage is Radiant or from a Critical Hit."}
 	case srd521.FoeGhoul:
 		return []string{"It claws while you are not Paralyzed, and bites twice (Multiattack) once you are. A Claw that hits forces a Constitution saving throw."}
+	case srd521.FoeGhast:
+		return []string{"It has Necrotic Resistance and Poison Immunity. One Bite is played; Claw and Stench require separate adjudication."}
 	case srd521.FoeImp:
 		return []string{"Magic Resistance: it has Advantage on saving throws against spells."}
 	case srd521.FoeCultistFanatic:

@@ -12,6 +12,7 @@ spellcasting Humanoids.
 | `priest-acolyte` | Priest Acolyte (PDF p. 316) | Humanoid | Radiant Flame beyond 5 and within 60 feet; Divine Aid's Healing Word on itself |
 | `zombie` | Zombie (PDF pp. 343-344) | Undead | Slam within 5 feet; Undead Fortitude |
 | `ghoul` | Ghoul (PDF p. 288) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise two Bites (Piercing and Necrotic) |
+| `ghast` | Ghast (PDF p. 287) | Undead | One Bite (Piercing and Necrotic); Necrotic Resistance, Poison Immunity; Claw and Stench retained, not played |
 | `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance |
 | `cultist-fanatic` | Cultist Fanatic (PDF p. 278) | Humanoid | Hold Person on you as its Action; Pact Blade (Slashing and Necrotic) |
 | `animated-armor` | Animated Armor (PDF p. 259) | Construct | Two Slams |
@@ -62,7 +63,8 @@ slug or a stale revision is not offered as a target. The other target facts
 ## Traits
 
 - **Two damage types.** A hit's further damage parts, read from the record (the
-  Ghoul's Bite adds 1d6 Necrotic, the Imp's Sting 2d6 Poison, the Cultist's
+  Ghoul's Bite adds 1d6 Necrotic, the Ghast's Bite adds 2d8 Necrotic,
+  the Imp's Sting 2d6 Poison, the Cultist's
   Pact Blade 2d6 Necrotic), are rolled after the weapon part, with doubled dice
   on a Critical Hit. On you they are one damage instance: each type meets your
   Resistances, and the Concentration save and the 0 Hit Points event come once.
