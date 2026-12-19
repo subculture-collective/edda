@@ -45,6 +45,8 @@ func foeTraitOptions(slug string) []string {
 		return []string{"It claws while you are not Paralyzed, and bites twice (Multiattack) once you are. A Claw that hits forces a Constitution saving throw."}
 	case srd521.FoeGhast:
 		return []string{"It has Necrotic Resistance and Poison Immunity. One Bite is played; Claw and Stench require separate adjudication."}
+	case srd521.FoeQuasit:
+		return []string{"Magic Resistance: the Quasit has Advantage on saving throws against magic. A Rend hit poisons its target until the start of the Quasit’s next turn, without a saving throw."}
 	case srd521.FoeImp:
 		return []string{"Magic Resistance: it has Advantage on saving throws against spells."}
 	case srd521.FoeCultistFanatic:

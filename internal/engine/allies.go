@@ -175,6 +175,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 				attack.Damage += more
 			}
 			encounter.SetHP(target, hp)
+			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
+				return nil, err
+			}
 		} else {
 			attack.Damage = 0
 		}

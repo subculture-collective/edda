@@ -419,6 +419,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 				return nil, nil, err
 			}
 		}
+		if err := applyQuasitRend(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
+			return nil, nil, err
+		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
 		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || id == combat.MeleeAttack(encounter.Foe))); err != nil {
 			return nil, nil, err
@@ -471,6 +474,10 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + attack.Target + " is already Prone."
 		case "size-exempt":
 			narrative += " " + attack.Target + " is too large to be knocked Prone."
+		case srd521.QuasitRendPoisoned:
+			narrative += " " + attack.Target + " is Poisoned until the start of the Quasit's next turn."
+		case srd521.QuasitRendImmune:
+			narrative += " " + attack.Target + " is immune to Poisoned."
 		}
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
@@ -676,6 +683,9 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	attack.ZeroHP = damage.ZeroHP
 	if attack.Outcome != "miss" {
 		encounter.NoteHitYou(foe.ID)
+	}
+	if err := applyQuasitRend(ctx, tx, campaignID, encounter, foe.ID, player.ID, id, attack, dice); err != nil {
+		return nil, nil, err
 	}
 	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
 		return nil, nil, err
