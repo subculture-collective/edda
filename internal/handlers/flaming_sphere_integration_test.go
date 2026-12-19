@@ -179,4 +179,26 @@ func TestIntegrationFlamingSpherePlacement(t *testing.T) {
 	if b.sight(bright).Available || !cast.isBurning(touching) {
 		t.Fatal("expiry or independent real fire incorrect")
 	}
+
+	f.refused(game.ActionIntent{Kind: srd521.EndConcentration}, "No live owned")
+	f.exec(`UPDATE campaign_time SET day=$2,hour=$3,minute=$4,second=$5 WHERE campaign_id=$1`, f.campaign, 1+(end-1)/86400, (end-1)%86400/3600, (end-1)%3600/60, (end-1)%60)
+	f.conditions(`{"incapacitated":true}`)
+	f.refused(game.ActionIntent{Kind: srd521.EndConcentration}, "Incapacitated")
+	f.conditions(`{}`)
+	endPreview := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})
+	terminalEnd, err := en.PreviewFaithAction(ctx, f.campaign, f.actor, true)
+	f.must(err)
+	var webEnd game.ActionPreview
+	f.must(json.Unmarshal([]byte(call(testUserID, "GET", "/character/action-preview?actor_id="+f.actor.String()+"&kind=concentration-end", "", 200)), &webEnd))
+	if !endPreview.Available || len(endPreview.Costs) != 0 || !webEnd.Available || !terminalEnd.Available || webEnd.ExpectedRevision != terminalEnd.ExpectedRevision || !b.sight(bright).Available {
+		t.Fatal("dismissal preview", endPreview, webEnd, terminalEnd)
+	}
+	ending := f.request(endPreview, uuid.Nil)
+	f.rollsBack(ending, nil, actionStages...)
+	endWinner, done := f.races(ending)
+	f.replays(endWinner, done)
+	stopped := receiptAs[srd521.EffectReceipt](t, done)
+	if stopped.Before == nil || stopped.Before.ID != winner.ActionID.String() || stopped.After != nil || stopped.TimeBefore != stopped.TimeAfter || stopped.SlotsBefore != stopped.SlotsAfter || b.sight(bright).Available || !cast.isBurning(touching) {
+		t.Fatalf("dismissal %+v", stopped)
+	}
 }
