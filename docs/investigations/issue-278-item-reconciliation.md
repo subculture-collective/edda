@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 73 | 39 | 401 | 513 |
-| Mechanic keys | 113 | 201 | 1,021 | 1,335 |
+| Variants | 67 | 39 | 407 | 513 |
+| Mechanic keys | 93 | 200 | 1,042 | 1,335 |
 
 What runs today:
 
@@ -59,10 +59,6 @@ What runs today:
 - **Armor**: Chain Mail and the Shield have the equipment action for the Fighter
   and Cleric builds; Chain Shirt and Leather Armor give Armor Class only on
   fixture sheets. All four are partial. The other nine armors are unavailable.
-- **Light sources** (I10). The Tinderbox lights a Candle, Torch, Lamp or
-  lantern. The Bullseye Lantern uses a directional cone. Lowering the Hooded
-  Lantern's hood leaves 5 feet of dim light. The lit Torch uses the printed
-  Simple Melee attack for 1 Fire damage, including on a critical hit.
 - **Tools** (I07). All 37 variants use their printed Utilize tasks, ability and
   DC. The 20 with outstanding Craft entries remain partial under #2121.
 - **Gear**: the Signal Whistle, the three Holy Symbol variants (Bless's priced
@@ -82,15 +78,15 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first:
 
-- the Warlock shared gear items #1718–#1729 and #1731 (Leather Armor, Dagger, Orb focus,
-  Book, Scholar's Pack, Backpack, writing supplies, Oil,
+- the Warlock shared gear items #1718–#1731 (Leather Armor, Dagger, Orb focus,
+  Book, Scholar's Pack, Backpack, writing supplies, Lamp and Oil, Tinderbox,
   Glass Bottle), all under gate #1747;
 - Hat of Disguise #2051 and Wand of Magic Missiles #2069 and #2070 (tracker
   #2168);
 - the Light scroll #1134 (cantrip Spell Scroll), the Druidic Focus item #984,
   and #2121 for every tool's Craft entries.
 
-37 unsupported records have an existing owner. The rest, and the gaps the
+39 unsupported records have an existing owner. The rest, and the gaps the
 existing owners do not cover, are owned by 49 new one-PR items in tracker
 [#2357](https://github.com/subculture-collective/edda/issues/2357)
 (Tracker: SRD equipment and magic item follow-ups from #278):
@@ -125,7 +121,7 @@ array and in the tracker.
 
 ## Qualification gate
 
-`qualification_gate` in the JSON lists every owner as a blocker of #280: 17
+`qualification_gate` in the JSON lists every owner as a blocker of #280: 18
 tracker items, the follow-up items that still own a record (I01, I02, I04 and I05
 were removed once their records were supported) and tracker #2357. Read back on
 2026-12-02, #280 already has 100 native blocked-by relations, which is GitHub's

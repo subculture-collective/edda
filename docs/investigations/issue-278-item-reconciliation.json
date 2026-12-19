@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 401,
-   "supported": 73,
+   "unavailable": 407,
+   "supported": 67,
    "partial": 39
   },
   "mechanic_keys": {
-   "unavailable": 1021,
-   "partial": 201,
-   "supported": 113
+   "unavailable": 1042,
+   "partial": 200,
+   "supported": 93
   }
  },
  "deduplication": {
@@ -42,6 +42,7 @@
    1727,
    1728,
    1729,
+   1730,
    1731,
    2051,
    2069,
@@ -53,6 +54,7 @@
    "I06",
    "I08",
    "I09",
+   "I10",
    "I11",
    "I12",
    "I13",
@@ -282,6 +284,24 @@
     97,
     98,
     99,
+    100
+   ]
+  },
+  {
+   "item": "I10",
+   "title": "Light sources and fire",
+   "scope": "Candle, Torch, Lamp and both lanterns shed light by radius for their burn time; the Tinderbox lights them; the Torch can be used as an improvised fire attack.",
+   "records": [
+    "srd-5.2.1:content/items/candle/variant/standard",
+    "srd-5.2.1:content/items/lamp/variant/standard",
+    "srd-5.2.1:content/items/lantern-bullseye/variant/standard",
+    "srd-5.2.1:content/items/lantern-hooded/variant/standard",
+    "srd-5.2.1:content/items/tinderbox/variant/standard",
+    "srd-5.2.1:content/items/torch/variant/standard"
+   ],
+   "pages": [
+    96,
+    98,
     100
    ]
   },
@@ -13363,19 +13383,13 @@
     "measure.additional-dim-light-5-feet",
     "trait.sheds-light-while-lit"
    ],
-   "status": "supported",
-   "owners": [],
-   "resolver": "item-action",
-   "evidence": {
-    "code": [
-     "internal/game/lamp.go:prepareLamp",
-     "internal/engine/lamp.go:confirmLamp",
-     "internal/game/lamp.go:ReadCarriedIllumination"
-    ],
-    "integration": [
-     "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch"
-    ]
-   }
+   "status": "unavailable",
+   "owners": [
+    {
+     "item": "I10",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/case-crossbow-bolt/variant/standard",
@@ -14155,20 +14169,17 @@
     "measure.additional-dim-light-30-feet",
     "trait.burns-oil-as-fuel"
    ],
-   "status": "supported",
-   "owners": [],
-   "resolver": "item-action",
-   "evidence": {
-    "code": [
-     "internal/game/lamp.go:prepareLamp",
-     "internal/engine/lamp.go:confirmLamp",
-     "internal/game/lamp.go:ReadCarriedIllumination"
-    ],
-    "integration": [
-     "internal/handlers/lamp_integration_test.go:TestIntegrationLampFuel",
-     "internal/handlers/lamp_integration_test.go:TestIntegrationLampEncounterBudget"
-    ]
-   }
+   "status": "unavailable",
+   "owners": [
+    {
+     "issue": 1727,
+     "tracker": 2154
+    },
+    {
+     "item": "I10",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/lantern-bullseye/variant/standard",
@@ -14183,20 +14194,13 @@
     "measure.additional-dim-light-60-feet",
     "trait.burns-oil-as-fuel"
    ],
-   "status": "supported",
-   "owners": [],
-   "resolver": "item-action",
-   "evidence": {
-    "code": [
-     "internal/game/lamp.go:prepareLamp",
-     "internal/engine/lamp.go:confirmLamp",
-     "internal/game/lamp.go:ReadCarriedIllumination",
-     "internal/game/bullseye_lantern.go:ReadLiveBullseye"
-    ],
-    "integration": [
-     "internal/handlers/bullseye_lantern_integration_test.go:TestIntegrationBullseyeLantern"
-    ]
-   }
+   "status": "unavailable",
+   "owners": [
+    {
+     "item": "I10",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/lantern-hooded/variant/standard",
@@ -14214,20 +14218,13 @@
     "trait.burns-oil-as-fuel",
     "trait.hood-can-be-lowered-or-raised"
    ],
-   "status": "supported",
-   "owners": [],
-   "resolver": "item-action",
-   "evidence": {
-    "code": [
-     "internal/game/lamp.go:prepareLamp",
-     "internal/engine/lamp.go:confirmLamp",
-     "internal/game/lamp.go:ReadCarriedIllumination"
-    ],
-    "integration": [
-     "internal/handlers/lamp_integration_test.go:TestIntegrationHoodedLanternFuel",
-     "internal/handlers/light_gear_integration_test.go:TestIntegrationLightGearI10"
-    ]
-   }
+   "status": "unavailable",
+   "owners": [
+    {
+     "item": "I10",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/lock/variant/standard",
@@ -14938,21 +14935,17 @@
     "trait.small-container-of-flint-fire-steel-and-tinder",
     "trait.lights-candle-lamp-lantern-torch-or-exposed-fuel"
    ],
-   "status": "supported",
-   "owners": [],
-   "resolver": "item-action",
-   "evidence": {
-    "code": [
-     "internal/game/lamp.go:prepareLamp",
-     "internal/engine/lamp.go:confirmLamp",
-     "internal/game/lamp.go:ReadCarriedIllumination",
-     "internal/engine/tinderbox_fire.go:confirmTinderboxFire"
-    ],
-    "integration": [
-     "internal/handlers/tinderbox_fire_integration_test.go:TestIntegrationTinderboxFire",
-     "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch"
-    ]
-   }
+   "status": "unavailable",
+   "owners": [
+    {
+     "issue": 1730,
+     "tracker": 2154
+    },
+    {
+     "item": "I10",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/torch/variant/standard",
@@ -14970,21 +14963,13 @@
     "measure.additional-dim-light-20-feet",
     "trait.attack-with-torch-as-simple-melee-weapon"
    ],
-   "status": "supported",
-   "owners": [],
-   "resolver": "item-action",
-   "evidence": {
-    "code": [
-     "internal/game/lamp.go:prepareLamp",
-     "internal/engine/lamp.go:confirmLamp",
-     "internal/game/lamp.go:ReadCarriedIllumination",
-     "internal/rules/srd521/weapon_attack.go:LookupAttackWeapon"
-    ],
-    "integration": [
-     "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch",
-     "internal/handlers/light_gear_integration_test.go:TestIntegrationLightGearI10"
-    ]
-   }
+   "status": "unavailable",
+   "owners": [
+    {
+     "item": "I10",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/vial/variant/standard",
@@ -15517,11 +15502,13 @@
    ]
   },
   "action.attack-action": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "action.attack-replacement": {
    "status": "unavailable",
@@ -15551,7 +15538,7 @@
    ]
   },
   "action.bonus-action": {
-   "status": "partial",
+   "status": "unavailable",
    "records": [
     "animated-shield/variant/standard",
     "bag-of-tricks/variant/gray",
@@ -15576,7 +15563,9 @@
     "I17",
     "I11",
     "I09",
-    "I08"
+    "I10",
+    "I08",
+    1730
    ]
   },
   "action.bonus-action-dismiss": {
@@ -19449,11 +19438,13 @@
    ]
   },
   "damage.hit-1-fire": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "damage.ignore-slashing-resistance": {
    "status": "unavailable",
@@ -22449,12 +22440,14 @@
     "I12",
     1723,
     1731,
+    "I10",
     984,
     1726,
     1727,
     1728,
     1729,
-    1724
+    1724,
+    1730
    ]
   },
   "item.gem-destroyed-on-cast": {
@@ -23884,33 +23877,42 @@
    "owners": []
   },
   "measure.additional-dim-light-20-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.additional-dim-light-30-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lamp/variant/standard",
     "lantern-hooded/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    1727,
+    "I10"
+   ]
   },
   "measure.additional-dim-light-5-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "candle/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.additional-dim-light-60-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lantern-bullseye/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.area-burn-rounds-2-rounds": {
    "status": "unavailable",
@@ -23993,39 +23995,50 @@
    ]
   },
   "measure.bright-light-cone-60-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lantern-bullseye/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.bright-light-radius-15-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lamp/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    1727,
+    "I10"
+   ]
   },
   "measure.bright-light-radius-20-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.bright-light-radius-30-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lantern-hooded/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.bright-light-radius-5-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "candle/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.bundle-amount-10-pieces": {
    "status": "partial",
@@ -24066,12 +24079,14 @@
    ]
   },
   "measure.burn-duration-1-hour": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "candle/variant/standard",
     "torch/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.capacity-1-gallon": {
    "status": "unavailable",
@@ -24421,11 +24436,13 @@
    ]
   },
   "measure.lowered-hood-dim-light-radius-5-feet": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lantern-hooded/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "measure.magnification-2-times-size": {
    "status": "unavailable",
@@ -24473,11 +24490,14 @@
    ]
   },
   "measure.other-fire-lighting-time-1-minute": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "tinderbox/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    1730,
+    "I10"
+   ]
   },
   "measure.paper-capacity-10-sheets": {
    "status": "unavailable",
@@ -27668,11 +27688,13 @@
    ]
   },
   "trait.attack-with-torch-as-simple-melee-weapon": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "trait.automatic-success-on-saves-against-extreme-cold-while-inside": {
    "status": "unavailable",
@@ -27806,13 +27828,16 @@
    ]
   },
   "trait.burns-oil-as-fuel": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lamp/variant/standard",
     "lantern-bullseye/variant/standard",
     "lantern-hooded/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    1727,
+    "I10"
+   ]
   },
   "trait.can-be-knotted": {
    "status": "unavailable",
@@ -28096,11 +28121,13 @@
    ]
   },
   "trait.hood-can-be-lowered-or-raised": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "lantern-hooded/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "trait.huge-or-larger-target-succeeds-automatically": {
    "status": "unavailable",
@@ -28157,11 +28184,14 @@
    ]
   },
   "trait.lights-candle-lamp-lantern-torch-or-exposed-fuel": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "tinderbox/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    1730,
+    "I10"
+   ]
   },
   "trait.movement-limited-by-chain-until-free": {
    "status": "unavailable",
@@ -28309,18 +28339,23 @@
    ]
   },
   "trait.sheds-light-while-lit": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "candle/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I10"
+   ]
   },
   "trait.small-container-of-flint-fire-steel-and-tinder": {
-   "status": "supported",
+   "status": "unavailable",
    "records": [
     "tinderbox/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    1730,
+    "I10"
+   ]
   },
   "trait.speed-penalty-lasts-until-start-of-next-turn": {
    "status": "unavailable",

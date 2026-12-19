@@ -30,9 +30,7 @@ func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 		hands = "two hands"
 	}
 	damage, critical := fmt.Sprintf("%dd%d + %s", w.Damage.Dice, w.Damage.Sides, ability), fmt.Sprintf("%dd%d + %s", 2*w.Damage.Dice, w.Damage.Sides, ability)
-	if w.ID == "torch" {
-		damage, critical = "1", "1"
-	} else if w.Damage.Dice == 0 {
+	if w.Damage.Dice == 0 {
 		damage, critical = fmt.Sprintf("%d + %s", w.Damage.Flat, ability), fmt.Sprintf("%d + %s", w.Damage.Flat, ability)
 	}
 	text := fmt.Sprintf("%s, %s, %s: %s %s; critical hit: %s.", w.Name, hands, reach, damage, w.Damage.Type, critical)

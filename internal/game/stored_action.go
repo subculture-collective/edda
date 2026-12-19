@@ -254,14 +254,13 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	var updated time.Time
 	var stack int
 	var equipped bool
-	var kind, rarity string
-	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity,equipped,item_type,rarity FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND (item_type='weapon' OR (item_type='misc' AND (properties->>'srd521_id'='torch' OR properties->>'srd521_item'=$5))) AND quantity>0 AND (equipped OR ($4 AND properties->>'srd521_id'='dagger'))`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID), options.Throw, srd521.EquipmentIdentityForSlug("torch"))
+	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity,equipped FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND quantity>0 AND (equipped OR ($4 AND properties->>'srd521_id'='dagger'))`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID), options.Throw)
 	if err != nil {
 		return nil, err
 	}
 	found := rows.Next()
 	if found {
-		err = rows.Scan(&properties, &updated, &stack, &equipped, &kind, &rarity)
+		err = rows.Scan(&properties, &updated, &stack, &equipped)
 	}
 	rows.Close()
 	if err != nil {
@@ -276,33 +275,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if !found || json.Unmarshal(properties, &item) != nil {
 		return result, nil
 	}
-	if kind == "misc" {
-		identity, fuel, valid := lampIdentity(properties, kind, rarity)
-		if !valid || identity != srd521.EquipmentIdentityForSlug("torch") || stack != 1 || !equipped || intent.EntryID != itemID.String() {
-			return result, nil
-		}
-		now, err := ReadSpellClock(ctx, database, campaign.ID)
-		if err != nil {
-			return nil, err
-		}
-		_, burning, err := fuel.At(now)
-		if err != nil || !burning {
-			preview.Reason = "A Torch needs its actual lit fuel to attack for Fire damage."
-			return result, nil
-		}
-		transports, err := ReadTransports(ctx, database, campaign.ID, lock)
-		if err != nil {
-			return nil, err
-		}
-		if carrierOf(transports, itemID) != nil {
-			preview.Reason = "Unload and hold the Torch before attacking."
-			return result, nil
-		}
-		item.ID = "torch"
-	} else if item.ID == "torch" {
-		return result, nil
-	}
-	table, known := srd521.LookupAttackWeapon(item.ID)
+	table, known := srd521.LookupWeapon(item.ID)
 	if !known {
 		return result, nil
 	}
@@ -368,34 +341,6 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 	if err != nil {
 		return nil, err
-	}
-	if item.ID == "torch" {
-		// A real equipped source is not enough if the hand ledger no longer
-		// permits it. Remove only this Torch from the occupancy count, then
-		// re-use the existing known-free-hand adjudication.
-		if !slices.ContainsFunc(held.Drop, func(h HeldItem) bool { return h.ID == itemID && !h.Shield }) {
-			preview.Reason = "The lit Torch must be actually held."
-			return result, nil
-		}
-		other := held
-		other.Drop = slices.DeleteFunc(slices.Clone(held.Drop), func(h HeldItem) bool { return h.ID == itemID })
-		encounter, err := ReadEncounter(ctx, database, campaign.ID)
-		if err != nil {
-			return nil, err
-		}
-		var grappling []string
-		if encounter != nil && encounter.Status == "active" {
-			grappling = GrapplingHands(encounter, pc.ID)
-		}
-		if _, err := FreeHand(other, grappling); err != nil {
-			preview.Reason = "A held Torch must have a known hand available; put other held objects away first."
-			return result, nil
-		}
-		data, err := json.Marshal([]any{preview.ExpectedRevision, held, grappling})
-		if err != nil {
-			return nil, err
-		}
-		preview.ExpectedRevision = fmt.Sprintf("torch-held-v1:%x", sha256.Sum256(data))
 	}
 	if result.DrawnDagger {
 		encounter, err := ReadEncounter(ctx, database, campaign.ID)

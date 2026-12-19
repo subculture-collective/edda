@@ -702,54 +702,6 @@ func TestTUILamp(t *testing.T) {
 	}
 }
 
-func (m *packMock) PreviewLanternHood(_ context.Context, _, id uuid.UUID, lower bool) (*game.ActionPreview, error) {
-	mode := "raise"
-	if lower {
-		mode = "lower"
-	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "hood", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":lamp-" + mode}}, nil
-}
-func (m *packMock) PreviewTorchHold(_ context.Context, _, id uuid.UUID, hold bool) (*game.ActionPreview, error) {
-	mode := "stow"
-	if hold {
-		mode = "hold"
-	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "torch-hold", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":lamp-" + mode}}, nil
-}
-func TestTUILightGearI10(t *testing.T) {
-	for _, mode := range []string{"lower", "raise", "hold", "stow"} {
-		t.Run(mode, func(t *testing.T) {
-			m := &packMock{}
-			m.fail = true
-			a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
-			model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
-			a = model.(App)
-			send := func(input string) {
-				model, cmd := a.Update(narrative.SubmitMsg{Input: input})
-				a = model.(App)
-				if cmd != nil {
-					model, _ = a.Update(cmd())
-					a = model.(App)
-				}
-			}
-			id := uuid.New().String()
-			send("/lamp " + id + " " + mode)
-			send("/cancel-lamp")
-			send("/confirm-lamp")
-			if len(m.requests) != 0 {
-				t.Fatal("cancel committed")
-			}
-			send("/lamp " + id + " " + mode)
-			send("/confirm-lamp")
-			m.fail = false
-			send("/confirm-lamp")
-			if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+":lamp-"+mode || a.records.pack != nil {
-				t.Fatal("retry", m.requests)
-			}
-		})
-	}
-}
-
 type berryMock struct {
 	packMock
 	recipient uuid.UUID

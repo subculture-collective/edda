@@ -549,10 +549,6 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	p := result.Preview
-	if result.Weapon == "torch" && intent.Kind != srd521.MartialAttack && intent.Kind != combat.EncounterStart {
-		p.Intent, p.Available, p.Reason = intent, false, "Torch Fire damage is qualified only with the Attack action."
-		return result, nil
-	}
 	if intent.Kind == combat.EncounterStart {
 		if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && o.TacticalMaster != "" {
 			p.Intent, p.Available, p.Reason = intent, false, "Tactical Master replaces mastery on a weapon attack, not on Initiative."
@@ -650,16 +646,6 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	unavailable := func(reason string) (*StoredAction, error) { p.Available = false; p.Reason = reason; return result, nil }
 	active := encounter != nil && encounter.Status == "active"
-	if result.Weapon == "torch" && intent.Kind == srd521.MartialAttack {
-		if !active || encounter.Active().ID != pc.ID || encounter.Budget.PactExtra {
-			return unavailable("A held lit Torch attacks only with your actual Attack action.")
-		}
-		data, err := json.Marshal([]any{p.ExpectedRevision, result.Clock})
-		if err != nil {
-			return nil, err
-		}
-		p.ExpectedRevision = fmt.Sprintf("torch-clock-v1:%x", sha256.Sum256(data))
-	}
 	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && o.TrueStrike != "" &&
 		active && encounter.Slowed(pc.ID) {
 		p.Available = false

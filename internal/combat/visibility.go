@@ -100,9 +100,9 @@ func (s Space) Illuminated(brightFeet, dimFeet int) (Space, bool) {
 	}
 	distance := *s.DistanceFeet
 	switch {
-	case brightFeet > 0 && distance <= brightFeet && current > lightObscurement[LightBright]:
+	case distance <= brightFeet && current > lightObscurement[LightBright]:
 		s.Light = LightBright
-	case dimFeet > 0 && (brightFeet == 0 || distance > brightFeet) && distance <= brightFeet+dimFeet && current > lightObscurement[LightDim]:
+	case distance > brightFeet && distance <= brightFeet+dimFeet && current > lightObscurement[LightDim]:
 		s.Light = LightDim
 	default:
 		return s, false

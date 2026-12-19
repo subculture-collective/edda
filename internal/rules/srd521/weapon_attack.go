@@ -67,16 +67,6 @@ var (
 
 // LookupWeapon returns the pinned Weapons table row of an srd521_id. The
 // table is the reviewed source batches #247-#250.
-// LookupAttackWeapon also recognizes the Torch's source-specific use as a
-// Simple Melee weapon (SRD p.100). It is not a Weapons table entry, a mastery,
-// or a conjurable Pact weapon. Admission must prove a genuinely held lit Torch.
-func LookupAttackWeapon(id string) (Weapon, bool) {
-	if id == "torch" {
-		return Weapon{ID: "torch", Name: "Torch", SourceID: EquipmentIdentityForSlug("torch"), ItemWeapon: ItemWeapon{ProficiencyCategory: "simple", AttackKind: "melee", Damage: ItemWeaponDamage{Flat: 1, Type: "fire"}}}, true
-	}
-	return LookupWeapon(id)
-}
-
 func LookupWeapon(id string) (Weapon, bool) {
 	weaponsOnce.Do(func() {
 		weaponsTable = map[string]Weapon{}
@@ -481,11 +471,7 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	}
 	facts.championCriticalMinimum = ChampionCriticalMinimum(sheet)
 	// The Blowgun's printed damage is a flat 1, with no dice to double.
-	if w.ID == "torch" {
-		damage = 1
-	} else {
-		damage += w.Damage.Flat
-	}
+	damage += w.Damage.Flat
 	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err

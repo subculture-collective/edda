@@ -15,7 +15,6 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="consult" />
     <InventoryAction {...props} mode="armor" />
     <InventoryAction {...props} mode="lamp" />
-    <InventoryAction {...props} mode="torch attack" />
     <InventoryAction {...props} mode="berry eat" />
     <InventoryAction {...props} mode="berry give" />
     <InventoryAction {...props} mode="crush summons" />
@@ -25,9 +24,8 @@ export function EquipmentPacks(props: InventoryProps) {
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'torch attack' }) {
+function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' }) {
   const unpack = mode === 'unpack';
-  const targeted = mode === 'berry give' || mode === 'torch attack';
   const [storage, label, action] = {
     'berry eat':['berry-eat','Eat Goodberry','Eat Goodberry'],
     'crush summons':['crush-summons','Marked sapphires','Crush marked sapphire'],
@@ -35,7 +33,6 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     'oil pour':['oil-space-pour','Pour ground Oil','Pour ground Oil'],
     'oil ignite':['oil-space-ignite','Light ground Oil','Light ground Oil'],
     'tinderbox fire':['tinderbox-fire','Light known fire','Light known fire'],
-    'torch attack':['torch-attack','Torch attack','Torch attack'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -46,7 +43,6 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const choices = inventory.data?.filter(item => item.player_character_id === actorId).flatMap(item => {
-    if (mode === 'torch attack') return item.equipped && item.quantity===1 && item.item_type==='misc' && (item.properties.srd521_id==='torch'||item.properties.srd521_item==='srd-5.2.1:content/items/torch/variant/standard') ? [{entry:item.id,label:item.name}] : [];
     if (mode === 'crush summons') return item.can_crush_summons ? [{entry:item.id+':crush-summons',label:item.name}] : [];
     if(mode==='tinderbox fire')return item.quantity>0&&(item.properties.srd521_id==='tinderbox'||item.properties.srd521_item==='srd-5.2.1:content/items/tinderbox/variant/standard')?[{entry:item.id+':tinderbox-fire',label:item.name}]:[];
     if(mode==='oil pour'||mode==='oil ignite'){
@@ -57,7 +53,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
       const props = item.properties;
       const fuel = ['lamp', 'hooded-lantern', 'bullseye-lantern', 'candle', 'torch'].find(id => props.srd521_id === id || props.srd521_item === 'srd-5.2.1:content/items/' + id + '/variant/standard');
       if (!fuel || item.quantity !== 1) return [];
-      const ops = fuel === 'hooded-lantern' ? ['ignite', 'extinguish', 'lower', 'raise'] : (fuel === 'lamp' || fuel === 'bullseye-lantern') ? ['ignite', 'extinguish'] : fuel === 'torch' ? ['ignite', item.equipped ? 'stow' : 'hold'] : ['ignite'];
+      const ops = (fuel === 'lamp' || fuel === 'hooded-lantern' || fuel === 'bullseye-lantern') ? ['ignite', 'extinguish'] : ['ignite'];
       return ops.map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name }));
     }
     if(mode==='berry eat'||mode==='berry give')return String(item.properties.srd521_id)==='goodberry'&&item.quantity===1?[{entry:item.id+(mode==='berry eat'?':eat':':give'),label:item.name+' ('+item.id.slice(0,8)+')'}]:[];
@@ -76,7 +72,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const restored = useRef(pending?.action_id);
   const [selectedTarget,setSelectedTarget]=useState('');
   const [saved, setSaved] = useState<TurnResponse>();
-  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode==='torch attack' ? 'martial-attack' : mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
+  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
   const clear = useCallback(() => {
     setPending(null);
     restored.current = undefined;
@@ -116,16 +112,16 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     {p && !p.available && <p>{p.reason}</p>}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
-      {targeted&&<label>{mode==='torch attack'?'Torch attack target':'Co-located recipient'}<select aria-label={mode==='torch attack'?'Torch attack target':'Co-located recipient'} value={selectedTarget} onChange={e=>setSelectedTarget(e.target.value)}><option value="">{mode==='torch attack'?'Choose known target':'Choose actual recipient'}</option>{p.targets.filter(t=>!t.unavailable_reason).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
+      {mode==='berry give'&&<label>Co-located recipient<select aria-label="Co-located recipient" value={selectedTarget} onChange={e=>setSelectedTarget(e.target.value)}><option value="">Choose actual recipient</option>{p.targets.filter(t=>!t.unavailable_reason).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
       <button type="button" className={button} onClick={() => preview.reset()}>Cancel {mode}</button>
     </>}
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same action.' : 'Action changed. Preview again.'}</p>}
     {(pending || p?.available) && <button type="button" className={button}
-      disabled={confirm.isPending||(!pending&&targeted&&!selectedTarget)}
+      disabled={confirm.isPending||(!pending&&mode==='berry give'&&!selectedTarget)}
       onClick={() => {
         if (pending) { restored.current = undefined; confirm.mutate(pending); return; }
         if (!p) return;
-        const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent, ...(targeted&&{target_id:selectedTarget}) };
+        const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent, ...(mode==='berry give'&&{target_id:selectedTarget}) };
         setPending(request);
         try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry still works. */ }
         preview.reset();

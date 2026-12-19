@@ -47,17 +47,17 @@ func readHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,name,item_type,COALESCE(properties->>'srd521_id',''),quantity,properties,rarity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND COALESCE((properties->>'srd521_thrown')::int,0)<GREATEST(quantity,1) ORDER BY name,id`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID))
+	rows, err := database.Query(ctx, `SELECT id,name,item_type,COALESCE(properties->>'srd521_id',''),quantity,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND COALESCE((properties->>'srd521_thrown')::int,0)<GREATEST(quantity,1) ORDER BY name,id`+locking, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actorID))
 	if err != nil {
 		return h, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var item HeldItem
-		var kind, key, rarity string
+		var kind, key string
 		var quantity int
 		var properties []byte
-		if err := rows.Scan(&item.ID, &item.Name, &kind, &key, &quantity, &properties, &rarity); err != nil {
+		if err := rows.Scan(&item.ID, &item.Name, &kind, &key, &quantity, &properties); err != nil {
 			return h, err
 		}
 		item.Shield = kind == "armor" && (key == "shield" || key == "" && strings.Contains(strings.ToLower(item.Name), "shield"))
@@ -65,10 +65,6 @@ func readHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 		case kind == "weapon", item.Shield:
 			h.Drop = append(h.Drop, item)
 		case kind != "armor":
-			if identity, _, ok := lampIdentity(properties, kind, rarity); ok && quantity == 1 && identity == srd521.EquipmentIdentityForSlug("torch") {
-				h.Drop = append(h.Drop, item)
-				continue
-			}
 			// Never infer a position from a label, arbitrary flags or a stack.
 			if unconscious && kind == "misc" && quantity == 1 {
 				if record, ok := srd521.DecodeItemRecord(item.ID.String(), properties, true, true); ok && record.ID == key {

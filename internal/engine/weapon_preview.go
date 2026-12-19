@@ -35,9 +35,9 @@ func (e *Engine) PreviewWeaponAttack(ctx context.Context, campaign, item uuid.UU
 	// Other weapons are available only for the qualified elemental or tactical
 	// choice. The shared stored-action preview validates ownership, spell
 	// state, weapon ability, encounter budget and target availability.
-	if a.Preview.Available && options.Elemental == "" && options.TrueStrike == "" && !strings.Contains(mode, "tactical-") && a.Weapon != "dagger" && a.Weapon != "sickle" && a.Weapon != "torch" {
+	if a.Preview.Available && options.Elemental == "" && options.TrueStrike == "" && !strings.Contains(mode, "tactical-") && a.Weapon != "dagger" && a.Weapon != "sickle" {
 		a.Preview.Available, a.Preview.Targets, a.Preview.Options, a.Preview.Costs = false, nil, nil, nil
-		a.Preview.Reason = "This terminal command supports Daggers, Sickles, Torches and qualified Tactical Master or Minor Elementals weapon attacks."
+		a.Preview.Reason = "This terminal command supports Daggers, Sickles and qualified Tactical Master or Minor Elementals weapon attacks."
 	}
 	return a.Preview, nil
 }
