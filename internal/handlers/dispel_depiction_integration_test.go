@@ -129,6 +129,19 @@ func TestIntegrationDispelKnownMajorImageOnly(t *testing.T) {
 	req, res := f.races(req)
 	f.replays(req, res)
 	receipt := receiptAs[srd521.CohortCastReceipt](t, res)
+	var history, private string
+	f.must(testPool.QueryRow(ctx, `SELECT to_jsonb(s)::text FROM session_logs s WHERE campaign_id=$1 AND turn_number=$2`, f.campaign, res.TurnNumber).Scan(&history))
+	f.must(testPool.QueryRow(ctx, `SELECT final_result::text FROM turn_attempts WHERE campaign_id=$1 AND id=$2`, f.campaign, req.ActionID).Scan(&private))
+	for _, forbidden := range []string{cast.String(), src.String(), "Major Image", "Private golden image", "Known Major Image effect"} {
+		if strings.Contains(history, forbidden) {
+			t.Fatalf("public selected-image history exposed %q: %s", forbidden, history)
+		}
+	}
+	if !strings.Contains(history, "Dispel Magic confirmed") || !strings.Contains(private, cast.String()) || !strings.Contains(private, "Known Major Image effect") ||
+		len(receipt.Results) != 1 || receipt.Results[0].TargetID != cast.String() {
+		t.Fatal("private result or public generic outcome lost")
+	}
+
 	if f.hp() != healed || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity=1 AND properties->>'srd521_charges'='7'`, wand) != 1 || len(receipt.Dispelled) != 1 || receipt.Dispelled[0].CastID != cast.String() ||
 		f.number(`SELECT count(*) FROM player_characters WHERE id=$1 AND stats ? $2::text`, src, srd521.MajorImageMarkKey) != 0 ||
 		f.number(`SELECT count(*) FROM player_characters WHERE id=$1 AND stats#>>'{srd521,casting,concentration,id}'=$2`, other, sibling.String()) != 1 {
