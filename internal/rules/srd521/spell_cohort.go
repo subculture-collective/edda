@@ -342,7 +342,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 // component or new effect.
 func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
-	return choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -811,6 +811,8 @@ type CohortCastReceipt struct {
 	Seeming              *SeemingCastReceipt       `json:"seeming,omitempty"`
 	HallucinatoryTerrain *HallucinatoryMark        `json:"hallucinatory_terrain,omitempty"`
 	TerrainPresentation  *TerrainPresentation      `json:"terrain_presentation,omitempty"`
+	DancingLights        *DancingLightsReceipt     `json:"dancing_lights,omitempty"`
+	MageHand             *MageHandReceipt          `json:"mage_hand,omitempty"`
 	FlamingSphere        *FlamingSphereCastReceipt `json:"flaming_sphere,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
@@ -893,6 +895,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		}
 		if choice == CohortDisperse {
 			c.Concentration, f.Area = nil, nil
+		}
+		if choice == DancingLightsMove && (c.Concentration == nil || c.Concentration.Spell != DancingLightsSpell || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("live Dancing Lights concentration required")
 		}
 		if choice == CohortMove && (!IsMarkSpell(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now || len(c.Concentration.RecipientIDs) != 1) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
