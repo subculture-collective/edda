@@ -460,7 +460,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 	narrative := ""
 	saved := 0
 	for i, attack := range attacks {
-		narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage%s.", attack.Weapon, attack.Outcome, attack.Die, attack.Modifier.Value, attack.Total, attack.Damage, attack.DamageType, extraDamageNote(attack))
+		narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %s.", attack.Weapon, attack.Outcome, attack.Die, attack.Modifier.Value, attack.Total, npcDamageNote(attack))
 		if note := attack.RollNote(); note != "" {
 			narrative += " " + note
 		}

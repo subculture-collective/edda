@@ -55,6 +55,9 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		}
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = m.Speeds["walk"]
+		if t.Foe.Slug == srd521.FoeVenomousSnake {
+			foe.Size = m.Sizes[0]
+		}
 		// A roster foe that joins wounded keeps its stat block's Hit Point
 		// maximum, so healing can restore it.
 		foe.MaxHP = max(t.HP, m.HP.Average)

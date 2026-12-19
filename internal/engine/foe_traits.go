@@ -190,17 +190,19 @@ func holdPlayer(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 	return nil
 }
 
-// extraDamageNote lists a hit's further damage parts, as rolled.
-func extraDamageNote(attack *srd521.AttackReceipt) string {
+// npcDamageNote keeps the settled total distinct from typed rolls. The
+// primary damage type alone does not describe a mixed hit.
+func npcDamageNote(attack *srd521.AttackReceipt) string {
 	if len(attack.FoeExtra) == 0 {
-		return ""
+		return fmt.Sprintf("%d %s damage", attack.Damage, attack.DamageType)
 	}
-	note := " in all, with"
-	for i, p := range attack.FoeExtra {
-		if i > 0 {
-			note += " and"
-		}
-		note += fmt.Sprintf(" %d %s rolled", p.Damage, p.DamageType)
+	primary := attack.DamageModifier
+	for _, die := range attack.DamageDice {
+		primary += die
 	}
-	return note
+	parts := fmt.Sprintf("%d %s", max(0, primary), attack.DamageType)
+	for _, p := range attack.FoeExtra {
+		parts += fmt.Sprintf(" + %d %s", p.Damage, p.DamageType)
+	}
+	return fmt.Sprintf("%d damage total (%s rolled)", attack.Damage, parts)
 }

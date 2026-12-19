@@ -89,7 +89,7 @@ func TestIntegrationFoeHitsDealTwoDamageTypesAndMultiattack(t *testing.T) {
 	if len(turn.NPC) != 1 || turn.NPC[0].Weapon != "Sting" || turn.NPC[0].Damage != 15 || len(turn.NPC[0].FoeExtra) != 1 || turn.NPC[0].FoeExtra[0].DamageType != "poison" || turn.NPC[0].FoeExtra[0].Damage != 9 || e.playerHP() != hp-15 {
 		t.Fatalf("Sting: %+v hp %d; %s", turn.NPC, e.playerHP(), narrative)
 	}
-	if !strings.Contains(narrative, "15 piercing damage in all, with 9 poison rolled") {
+	if !strings.Contains(narrative, "15 damage total (6 piercing + 9 poison rolled)") {
 		t.Fatal(narrative)
 	}
 	_ = imp

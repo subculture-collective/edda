@@ -19,7 +19,7 @@ func foeProfile(t *testing.T, slug string) FoeStatBlock {
 }
 
 func TestFoeRosterRecordsArePinned(t *testing.T) {
-	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeGhast: "undead", FoeImp: "fiend", FoeQuasit: "fiend", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct", FoeMummy: "undead", FoeSprite: "fey"}
+	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeGhast: "undead", FoeImp: "fiend", FoeQuasit: "fiend", FoeVenomousSnake: "beast", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct", FoeMummy: "undead", FoeSprite: "fey"}
 	for _, slug := range FoeRosterSlugs() {
 		p := foeProfile(t, slug)
 		m, err := p.Record()
@@ -125,5 +125,19 @@ func TestFoeHealingWord(t *testing.T) {
 	r, err = ResolveFoeHealingWord(priest, "Acolyte", "id", 5, 11, 13, &attackDice{values: []int{11, 0, 0}})
 	if err != nil || r.Countered || !r.Save.Success || r.Healing != 4 {
 		t.Fatalf("saved = %+v, %v", r, err)
+	}
+}
+
+func TestVenomousSnakeBiteBounds(t *testing.T) {
+	p := foeProfile(t, FoeVenomousSnake)
+	if reach, err := p.FoeReach(); err != nil || reach != 5 {
+		t.Fatalf("Snake reach = %d, %v", reach, err)
+	}
+	if _, err := ResolveFoeAttack(p, "bite", 10, 6, IncomingAttack{}, &attackDice{values: []int{18, 3, 5}}); err == nil {
+		t.Fatal("Bite reached six feet")
+	}
+	r, err := ResolveFoeAttack(p, "bite", 30, 5, IncomingAttack{}, &attackDice{values: []int{1}})
+	if err != nil || r.Outcome != "miss" || r.Damage != 0 || len(r.FoeExtra) != 0 || r.SaveRider != nil {
+		t.Fatalf("miss rolled damage or a save: %+v, %v", r, err)
 	}
 }
