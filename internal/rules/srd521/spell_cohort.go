@@ -421,6 +421,9 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 	if sheet == nil {
 		return false
 	}
+	if IsMulticlassFixture(sheet) {
+		return sheet.Spellcasting != nil && sheet.Spellbook != nil
+	}
 	if IsFeatSelectionFixture(sheet) {
 		return sheet.Spellcasting != nil
 	}

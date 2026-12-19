@@ -87,6 +87,8 @@ var classTraitTable = map[string]classTraits{
 		skills: []string{"acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "persuasion", "sleight-of-hand", "stealth"}, skillChoices: 4},
 	"sorcerer": {hitDie: 6, saves: []string{"constitution", "charisma"}, weapons: []string{"simple"}, armor: []string{},
 		skills: []string{"arcana", "deception", "insight", "intimidation", "persuasion", "religion"}},
+	"wizard": {hitDie: 6, saves: []string{"intelligence", "wisdom"}, weapons: []string{"simple"}, armor: []string{},
+		skills: []string{"arcana", "history", "insight", "investigation", "medicine", "nature", "religion"}},
 }
 
 // monkTools are the Monk's tool options: one type of Artisan's Tools or one

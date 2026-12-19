@@ -127,6 +127,8 @@ func weaponFamilies[D any](families []ItemSourceFamily[D], weapon func(*D) *Item
 	return out
 }
 
+const wizardTraining = "wizard-first-class-training"
+
 // WeaponAttackerClass is the class whose weapon training covers the sheet's
 // attacks: the class of an isolated class feature, Barbarian or spell cohort
 // fixture, or the Fighter for the original Fighter fixture. It is "" when the
@@ -152,6 +154,8 @@ func WeaponAttackerClass(sheet *CharacterSheet) string {
 		training = bardTraining
 	case "sorcerer":
 		training = sorcererTraining
+	case "wizard":
+		training = wizardTraining
 	}
 	if training != "" && !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == training }) {
 		return ""

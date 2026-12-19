@@ -23,7 +23,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	p.Available = false
 	p.Modifier = nil
 	p.SourceIDs, p.Options = []string{}, []string{}
-	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, an isolated Barbarian with complete level choices, or an isolated Fighter, Bard, Cleric, Druid, Monk, Paladin, Sorcerer, Warlock or Rogue fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
+	p.Reason = "Advance only a level 1 Fighter with 300 earned XP, an isolated Barbarian with complete level choices, or an isolated Fighter, Bard, Cleric, Druid, Monk, Paladin, Sorcerer, Warlock, Wizard or Rogue fixture below level 20 with the next level's XP, once; choose fixed or rolled HP."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
 		return result, nil
@@ -71,11 +71,16 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 			summary += " Feat selection requires the separate feat fixture."
 		}
 		p.Options = []string{summary}
+	} else if t.Class == "wizard" && t.Raise {
+		p.Options = []string{fmt.Sprintf("Wizard level %d (isolated multiclass fixture). Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.WizardMulticlassSummary(&envelope.Build))}
 	} else if t.Class == "sorcerer" && t.Raise {
 		p.Options = []string{fmt.Sprintf("Sorcerer level %d (isolated multiclass fixture). Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.SorcererMulticlassSummary(&envelope.Build))}
 	} else if t.Entry {
 		grants := srd521.MulticlassEntryGrants(&envelope.Build)
 		p.Options = []string{fmt.Sprintf("Enter %s at class level 1 (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
+		if t.Class == "wizard" {
+			p.Options[0] += fmt.Sprintf(" %d total XP required. %s", t.XP(), t.WizardMulticlassSummary(&envelope.Build))
+		}
 		if t.Class == "sorcerer" {
 			p.Options[0] += fmt.Sprintf(" %d total XP required. %s", t.XP(), t.SorcererMulticlassSummary(&envelope.Build))
 		}

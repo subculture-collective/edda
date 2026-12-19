@@ -40,6 +40,12 @@ func TestIntegrationClassHPAdapters(t *testing.T) {
 				if tc.class == "sorcerer" {
 					b.Multiclass.Enter = sorcererMulticlassChoices(tc.level - 3)
 				}
+				if tc.class == "wizard" {
+					if tc.level-3 >= 2 {
+						b.Skills = append(b.Skills, "arcana")
+					}
+					b.Multiclass.Enter = wizardMulticlassChoices(tc.level - 3)
+				}
 				stats, err := json.Marshal(map[string]any{"srd521": b})
 				f.must(err)
 				f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), tc.hp, tc.level, tc.xp-1)
@@ -114,4 +120,27 @@ func TestIntegrationClassHPAdapters(t *testing.T) {
 			})
 		}
 	}
+}
+
+func wizardMulticlassChoices(level int) srd521.MulticlassEntry {
+	var cantrips, firstLevel []string
+	for _, spell := range srd521.WizardSpellList() {
+		switch spell.Level {
+		case 0:
+			cantrips = append(cantrips, spell.ID)
+		case 1:
+			firstLevel = append(firstLevel, spell.ID)
+		}
+	}
+	bookSize := 6 + 2*(level-1)
+	book := append([]string(nil), firstLevel[:bookSize]...)
+	entry := srd521.MulticlassEntry{Class: "wizard", WizardSpellbook: &srd521.WizardSpellbook{
+		Cantrips: append([]string(nil), cantrips[:srd521.WizardCantripCount(level)]...),
+		Book:     book,
+		Prepared: append([]string(nil), book[:srd521.WizardPreparedCount(level)]...),
+	}}
+	if level >= 2 {
+		entry.WizardScholar = "arcana"
+	}
+	return entry
 }

@@ -44,6 +44,7 @@ type MulticlassFixture struct {
 	Entitled         bool            `json:"isolated_entitlement"`
 	Classes          []ClassLevel    `json:"classes"`
 	Enter            MulticlassEntry `json:"enter"`
+	WizardSlotsSpent []int           `json:"wizard_slots_spent,omitempty"`
 	UnarmoredDefense string          `json:"unarmored_defense,omitempty"`
 }
 
@@ -65,11 +66,17 @@ type MulticlassEntry struct {
 	// SorcererCantrips and SorcererSpells are the complete choices held by
 	// the isolated later-class Sorcerer. Metamagic first appears at level 2.
 	// They remain a record of the class row, never an executable casting build.
-	SorcererCantrips []string        `json:"sorcerer_cantrips,omitempty"`
-	SorcererSpells   []string        `json:"sorcerer_spells,omitempty"`
-	Metamagic        []string        `json:"metamagic,omitempty"`
-	FighterChoices   *FighterChoices `json:"fighter_choices,omitempty"`
-	Masteries        []string        `json:"masteries,omitempty"`
+	SorcererCantrips []string `json:"sorcerer_cantrips,omitempty"`
+	SorcererSpells   []string `json:"sorcerer_spells,omitempty"`
+	Metamagic        []string `json:"metamagic,omitempty"`
+	// WizardSpellbook holds the complete own-level spellbook of a later-class
+	// Wizard. WizardSubclass is empty before the Wizard's subclass level, or
+	// Evoker when its level-three features and Savant choices are present.
+	WizardSpellbook *WizardSpellbook `json:"wizard_spellbook,omitempty"`
+	WizardSubclass  string           `json:"wizard_subclass,omitempty"`
+	WizardScholar   string           `json:"wizard_scholar,omitempty"`
+	FighterChoices  *FighterChoices  `json:"fighter_choices,omitempty"`
+	Masteries       []string         `json:"masteries,omitempty"`
 }
 
 // multiclassClass is what each admitted class contributes: Hit Die, fixed Hit
@@ -79,9 +86,9 @@ type multiclassClass struct {
 	saves      []string
 }
 
-// multiclassClasses are the classes the fixture admits. The Wizard enters as
-// levels and slots only, with no spellbook; the classes without fixtures are
-// unsupported and fail closed.
+// multiclassClasses are the classes the fixture admits. A Wizard entry keeps
+// its own spellbook and casting qualification separately; classes without
+// fixtures are unsupported and fail closed.
 var multiclassClasses = map[string]multiclassClass{
 	"barbarian": {12, 7, []string{"strength", "constitution"}},
 	"fighter":   {10, 6, []string{"strength", "constitution"}},
@@ -152,6 +159,10 @@ func (e MulticlassEntry) hasSorcererChoices() bool {
 	return e.SorcererCantrips != nil || e.SorcererSpells != nil || e.Metamagic != nil
 }
 
+func (e MulticlassEntry) hasWizardChoices() bool {
+	return e.WizardSpellbook != nil || e.WizardSubclass != "" || e.WizardScholar != ""
+}
+
 // SorcererMulticlassSummary records the selections in a player-safe
 // advancement receipt. It deliberately describes capacity only.
 func (t LevelTransition) SorcererMulticlassSummary(b *Build) string {
@@ -170,6 +181,24 @@ func (t LevelTransition) SorcererMulticlassSummary(b *Build) string {
 	text := fmt.Sprintf("Sorcerer cantrips: %s. Prepared spells: %s. Sorcerer features are listed without enabling casting.", strings.Join(labels(e.SorcererCantrips), ", "), strings.Join(labels(e.SorcererSpells), ", "))
 	if len(e.Metamagic) > 0 {
 		text += " Metamagic: " + strings.Join(e.Metamagic, ", ") + "."
+	}
+	return text
+}
+
+// WizardMulticlassSummary records the complete own-level spellbook of a
+// later-class Wizard. The summary is descriptive: casting is supplied only by
+// the separately qualified multiclass casting projection.
+func (t LevelTransition) WizardMulticlassSummary(b *Build) string {
+	if b == nil || b.Multiclass == nil || t.Class != "wizard" || !validWizardEntryChoices(b, t.ClassLevel) {
+		return ""
+	}
+	entry := b.Multiclass.Enter
+	text := fmt.Sprintf("Wizard choices include %d cantrips, %d spellbook spells and %d prepared spells.", len(entry.WizardSpellbook.Cantrips), len(entry.WizardSpellbook.Book), len(entry.WizardSpellbook.Prepared))
+	if entry.WizardScholar != "" {
+		text += " Scholar expertise selected."
+	}
+	if entry.WizardSubclass == Evoker {
+		text += fmt.Sprintf(" Evocation Savant adds %d spells.", len(entry.WizardSpellbook.Savant))
 	}
 	return text
 }
@@ -380,7 +409,7 @@ func classNames(levels []ClassLevel) []string {
 func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	m := b.Multiclass
 	invalid := fmt.Errorf("supported multiclass projection: the entitled isolated multiclass fixture only")
-	if m.Profile != MulticlassProfile || !m.Entitled || len(m.Classes) == 0 || m.Classes[0].Class != b.Class || b.Casting != nil || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Monk != nil || b.CreationChoices != nil || b.FeatSelection != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
+	if m.Profile != MulticlassProfile || !m.Entitled || len(m.Classes) == 0 || m.Classes[0].Class != b.Class || ((b.Casting != nil || len(m.WizardSlotsSpent) != 0) && !validWizardMulticlassCasting(b, level)) || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Monk != nil || b.CreationChoices != nil || b.FeatSelection != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil || len(b.Expertise) != 0 {
 		return nil, invalid
 	}
 	enter := m.Enter
@@ -403,6 +432,15 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 		}
 		if enter.Class != "sorcerer" || !validSorcererEntryChoices(enter, classLevel) {
 			return nil, fmt.Errorf("invalid Sorcerer entry choices")
+		}
+	}
+	if enter.hasWizardChoices() || (enter.Class == "wizard" && (!raising || len(m.Classes) > 1)) {
+		classLevel := 1
+		if raising && enter.Class == "wizard" {
+			classLevel += m.Classes[slices.IndexFunc(m.Classes, func(l ClassLevel) bool { return l.Class == "wizard" })].Level
+		}
+		if enter.Class != "wizard" || !validWizardEntryChoices(b, classLevel) {
+			return nil, fmt.Errorf("invalid Wizard entry choices")
 		}
 	}
 	if len(enter.Masteries) > 0 && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
@@ -579,6 +617,10 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-sorcerer-" + id, "Sorcerer entry spell: " + spell.Name, prefix + "spells/" + id, false})
 			}
 		}
+		if l.Class == "wizard" && b.Multiclass.Enter.hasWizardChoices() {
+			projectWizardMulticlassScholar(sheet, b.Multiclass.Enter, l.Level)
+			projectWizardMulticlassSubclass(sheet, b.Multiclass.Enter, l.Level)
+		}
 		if l.Class == "bard" && b.Multiclass.Enter.Class == "bard" && b.Multiclass.Enter.BardCantrips != nil {
 			uses := BardicInspirationUses(sheet.Abilities["charisma"].Modifier.Value)
 			sheet.Resources = append(sheet.Resources, Resource{FeatureBardicInspiration, "Bardic Inspiration (d6)", uses, uses, bardicInspirationSource})
@@ -663,6 +705,11 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	if level < 20 {
 		sheet.Progression.NextLevelXP = clericLevelXP[level+1]
 	}
+	if b.Casting != nil {
+		if err := projectWizardMulticlassCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
 	return sheet, nil
 }
 
@@ -733,6 +780,15 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 		sources = append(sources, fmt.Sprintf("%slevel/sorcerer/%d", subclassCatalogue, classLevel), sorcererSpellcastingSource, innateSorcerySource)
 		if classLevel == 2 {
 			sources = append(sources, fontOfMagicSource, metamagicSource)
+		}
+	}
+	if class == "wizard" && (!raising || len(b.Multiclass.Classes) > 1 || b.Multiclass.Enter.hasWizardChoices()) {
+		if !validWizardEntryChoices(b, classLevel) {
+			return LevelTransition{}, wizardEntryChoiceError(classLevel)
+		}
+		sources = append(sources, wizardRowSources(classLevel)...)
+		if b.Multiclass.Enter.WizardSubclass == Evoker && classLevel >= subclassLevel {
+			sources = append(sources, subclassCatalogue+"subclass/wizard/"+Evoker+"/identity", subclassCatalogue+"feature/wizard/"+Evoker+"/evocation-savant", EvokerPotentAttackSource)
 		}
 	}
 	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, sources, false, !raising, raising, classLevel}, nil

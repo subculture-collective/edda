@@ -224,6 +224,9 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const advancing = advancingFixture(sheet);
   const [casterPicks, setCasterPicks] = useState<Record<string, string[]>>({});
   const casterGroups = !selection.startsWith('advance-level:') ? []
+    : advancing?.label === 'Wizard' ? (sheet.wizard_level_choices ?? []).map(group => group.verb === 'prepare-wizard-spell'
+      ? { ...group, options: group.options.filter(id => sheet.spellbook?.book.includes(id) || casterPicks['learn-wizard-spell']?.includes(id) || casterPicks['learn-savant']?.includes(id)) }
+      : group)
     : advancing?.label === 'Sorcerer' ? sheet.sorcerer_level_choices ?? []
     : advancing?.label === 'Cleric' ? sheet.cleric_level_choices ?? []
     : advancing?.label === 'Bard' ? sheet.bard_level_choices ?? [] : [];

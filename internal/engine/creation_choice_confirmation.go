@@ -170,7 +170,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	// Confirm the equipment and convert the isolated admission in one transaction.
 	// Keep the original choices alongside the active feature record.
-	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
+	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil || fixture.WizardAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
 		tool := ""
 		if receipt.Choice == srd521.EquipmentPackageA && fixture.BardAdmission != nil {
 			tool = fixture.BardAdmission.Instrument
@@ -188,6 +188,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			Instruments []string             `json:"instruments,omitempty"`
 			Instrument  string               `json:"instrument,omitempty"`
 			Spells      []string             `json:"spells,omitempty"`
+			Cantrips    []string             `json:"cantrips,omitempty"`
+			Book        []string             `json:"book,omitempty"`
+			Prepared    []string             `json:"prepared,omitempty"`
 		}{Origin: fixture.Origin}
 		var features *srd521.FeatureFixture
 		var casting *srd521.CastingBuild
@@ -204,6 +207,10 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features, casting, err = fixture.SorcererFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells
 			receipt.Reason = "Sorcerer level 1 admission confirmed with a d6 Hit Die, Innate Sorcery and Spellcasting. " + receipt.Name + "."
+		} else if a := fixture.WizardAdmission; a != nil {
+			features, casting, err = fixture.WizardFeatureFixture(&envelope.Build, pc.Level)
+			record.Class, record.Cantrips, record.Book, record.Prepared = a.Origin, a.Cantrips, a.Book, a.Prepared
+			receipt.Reason = "Wizard level 1 admission confirmed with a d6 Hit Die, Intelligence Spellcasting, Ritual Adept and Arcane Recovery. " + receipt.Name + "."
 		} else {
 			a := fixture.BardAdmission
 			features, casting, err = fixture.BardFeatureFixture(&envelope.Build, pc.Level)
@@ -303,6 +310,9 @@ func grantCreationEquipment(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	records = append(records, srd521.EquipmentGrant{Name: fmt.Sprintf("Coin Pouch (%d GP)", gold), ItemType: "misc", Quantity: 1})
 	for i, record := range records {
 		properties := map[string]any{"srd521_id": record.ID}
+		if record.ID == "spellbook" {
+			properties["srd521_wizard_owner"] = pc.ID.String()
+		}
 		if i == len(items) {
 			properties = map[string]any{"srd521_gold": gold}
 		}

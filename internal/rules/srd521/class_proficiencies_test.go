@@ -201,7 +201,7 @@ func TestClassOriginRejectsInvalidChoices(t *testing.T) {
 		"Druid skill repeats Sage":           {"druid", func(o *ClassOrigin) { o.ClassSkills = []string{"arcana", "nature"} }},
 		"Druid three skills":                 {"druid", func(o *ClassOrigin) { o.ClassSkills = []string{"nature", "survival", "medicine"} }},
 		"Druid with a tool choice":           {"druid", func(o *ClassOrigin) { o.Tool = "flute" }},
-		"unsupported class":                  {"druid", func(o *ClassOrigin) { o.Class = "wizard" }},
+		"unsupported class":                  {"druid", func(o *ClassOrigin) { o.Class = "unknown" }},
 		"unsupported species":                {"cleric", func(o *ClassOrigin) { o.Species = "dwarf" }},
 		"species skill repeats a background": {"fighter", func(o *ClassOrigin) { o.SpeciesSkill = "athletics" }},
 	} {

@@ -34,6 +34,17 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 		b.Multiclass.Enter.SorcererCantrips = []string{"fire-bolt", "chill-touch", "acid-splash", "ray-of-frost"}
 		b.Multiclass.Enter.SorcererSpells = []string{"burning-hands", "magic-missile"}
 	}
+	if enter == "wizard" && (!b.Multiclass.raising() || len(classes) > 1) {
+		wizardLevel := 1
+		if b.Multiclass.raising() {
+			wizardLevel += classes[slices.IndexFunc(classes, func(c ClassLevel) bool { return c.Class == "wizard" })].Level
+		}
+		b.Multiclass.Enter.WizardSpellbook = wizardBook(wizardLevel)
+		if wizardLevel >= scholarLevelMin {
+			b.Skills = append(b.Skills, "arcana")
+			b.Multiclass.Enter.WizardScholar = "arcana"
+		}
+	}
 	if enter == "ranger" || enter == "rogue" {
 		b.Multiclass.Enter.Skill = "perception"
 	}

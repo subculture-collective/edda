@@ -104,6 +104,8 @@ type FeatureFixture struct {
 	// LuckSpent is 1 once the Rogue's Stroke of Luck was used since the last
 	// Short or Long Rest (rogue.go).
 	LuckSpent int `json:"luck_spent,omitempty"`
+	// WizardTraining marks a Wizard admitted with its first-class proficiencies.
+	WizardTraining bool `json:"wizard_training,omitempty"`
 	// Spellbook is the Wizard fixture's saved spells.
 	Spellbook *WizardSpellbook `json:"spellbook,omitempty"`
 	// CreatedSlots counts the Sorcerer's unexpended slots of levels 1 to 5
@@ -433,7 +435,7 @@ var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildSh
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
+	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
@@ -480,7 +482,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		(b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
-	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
+	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "wizard" && f.WizardTraining) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
 	if f.BlessedStrikes != "" && (b.Class != "cleric" || level < DivineStrikeLevel || (f.BlessedStrikes != BlessedStrikesDivine && f.BlessedStrikes != "potent-spellcasting")) {
@@ -551,6 +553,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if b.Class == "wizard" {
 		if err := validateWizardSpellbook(level, f.Subclass, f.Spellbook); err != nil {
 			return nil, err
+		}
+		if b.Advancement != nil && (level < 2 || level > 5 || !completeWizardRow(b, level) || b.Advancement.Entered != "" || b.Advancement.Raised != "") {
+			return nil, fmt.Errorf("invalid saved Wizard advancement")
 		}
 		if err := validateScholar(level, b); err != nil {
 			return nil, err
@@ -749,7 +754,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Resistances = append(sheet.Resistances, elementalAffinityResistance(f.ElementalAffinity))
 	}
 	if b.Class == "wizard" {
+		if f.WizardTraining {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{wizardTraining, "Simple weapons", prefix + "wizard/core-traits", false})
+		}
 		sheet.Spellbook = newSheetSpellbook(level, f.Spellbook)
+		projectWizardProgression(sheet, b, level, xp)
 	}
 	for i, n := range f.CreatedSlots {
 		if n > 0 {

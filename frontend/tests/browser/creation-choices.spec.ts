@@ -46,13 +46,17 @@ for (const width of [1440, 390]) {
     expect(builds[0].character_profile.rules_choices).toEqual({ origin: 'Human', class: 'Cleric', background: 'Acolyte', equipment: 'a' });
     expect(game.actions).toEqual([]);
   });
-  for (const caster of ['Bard', 'Sorcerer']) test(`shows the complete ${caster} admission before confirmation at ${width}px`, async ({ page, game }) => {
+  for (const caster of ['Bard', 'Sorcerer', 'Wizard']) test(`shows the complete ${caster} admission before confirmation at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     const klass = caster.toLowerCase();
     const sorcerer = caster === 'Sorcerer';
-    const features = sorcerer ? 'Innate Sorcery' : 'Bardic Inspiration';
-    const gold = sorcerer ? 28 : 19;
-    const choices = sorcerer ? [
+    const wizard = caster === 'Wizard';
+    const features = wizard ? 'Ritual Adept, Arcane Recovery' : sorcerer ? 'Innate Sorcery' : 'Bardic Inspiration';
+    const gold = wizard ? 5 : sorcerer ? 28 : 19;
+    const choices = wizard ? [
+      { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Daggers (2), Arcane Focus (Quarterstaff), Robe, Spellbook, Scholar's Pack, 5 GP. Wizard class skills: arcana, history; 3 cantrips; a six-spell initial book with 4 prepared spells" },
+      { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 55 GP. Wizard class skills: arcana, history; 3 cantrips; a six-spell initial book with 4 prepared spells' },
+    ] : sorcerer ? [
       { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Spear, Daggers (2), Arcane Focus (crystal), Dungeoneer's Pack, 28 GP. Sorcerer class skills: arcana, persuasion; spells: fire-bolt, ray-of-frost, shocking-grasp, acid-splash, charm-person, shield" },
       { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 50 GP. Sorcerer class skills: arcana, persuasion; spells: fire-bolt, ray-of-frost, shocking-grasp, acid-splash, charm-person, shield' },
     ] : [
@@ -62,7 +66,7 @@ for (const width of [1440, 390]) {
     const previews: Record<string, string>[] = [];
     let taken = false;
     const source_ids = [`srd-5.2.1:character/choice/${klass}/starting-equipment`];
-    const reason = `${caster} level 1 admission confirmed with a d${sorcerer ? 6 : 8} Hit Die, ${features} and Spellcasting.`;
+    const reason = `${caster} level 1 admission confirmed with a d${sorcerer || wizard ? 6 : 8} Hit Die, ${features} and Spellcasting.`;
     let confirmations = 0;
     let saved: unknown = null;
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: `${klass}-1-${taken ? 'features' : 'creation-choices'}-isolated-fixture`, class_label: caster, capabilities: [], ...(taken ? {} : { creation_choices: choices }) } } }));
@@ -82,7 +86,13 @@ for (const width of [1440, 390]) {
           details: { receipt: {
             rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: klass, class_level: 1, choice: 'a',
             name: `${caster} starting equipment package A`, reason, source_ids, gold_pieces: gold,
-            items: sorcerer ? [
+            items: wizard ? [
+              { id: 'dagger', name: 'Dagger', item_type: 'weapon', quantity: 2 },
+              { id: 'arcane-focus-quarterstaff', name: 'Arcane Focus (Quarterstaff)', item_type: 'weapon', quantity: 1 },
+              { id: 'robe', name: 'Robe', item_type: 'misc', quantity: 1 },
+              { id: 'spellbook', name: 'Spellbook', item_type: 'misc', quantity: 1 },
+              { id: 'scholars-pack', name: "Scholar's Pack", item_type: 'misc', quantity: 1 },
+            ] : sorcerer ? [
               { id: 'spear', name: 'Spear', item_type: 'weapon', quantity: 1 },
               { id: 'dagger', name: 'Dagger', item_type: 'weapon', quantity: 2 },
               { id: 'arcane-focus-crystal', name: 'Arcane Focus (crystal)', item_type: 'misc', quantity: 1 },
@@ -104,7 +114,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     await expect.poll(() => previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'starting-equipment', entry_id: 'a' });
     await expect(page.getByRole('status')).toContainText(`${caster} level 1 with ${features} and Spellcasting`);
-    await expect(page.getByRole('status')).toContainText(sorcerer ? 'charm-person, shield' : 'lute, lyre, viol');
+    await expect(page.getByRole('status')).toContainText(wizard ? '4 prepared spells' : sorcerer ? 'charm-person, shield' : 'lute, lyre, viol');
     await actions.selectOption('');
     await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
     await actions.selectOption('starting-equipment:a');

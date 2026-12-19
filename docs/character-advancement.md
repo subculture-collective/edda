@@ -327,6 +327,47 @@ saving throws or general multiclass casting.
 Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23–26 and 64–70.
 The single-transition fixtures and command syntax are Edda conventions.
 
+## Wizard levels 1 through 5 (#2153)
+
+A first-class Wizard confirms a [starting package](creation-choices.md) with
+three cantrips, six level 1 spells in the book and four prepared spells. A
+later Wizard level grants a d6 Hit Die and either 4 or a d6 roll plus the
+Constitution modifier, with a minimum gain of 1 HP. Current HP and spent
+slots stay unchanged. Each isolated fixture can advance once.
+
+Choose two new book spells with `learn-wizard-spell/id` and one
+`prepare-wizard-spell/id` per new preparation. A spell learned in this
+step can be prepared immediately. Its level must be available on the Wizard
+table even if another class gives the character higher slots.
+
+| Wizard level | Total XP as a single class | New preparations | Additional choices |
+| --- | ---: | ---: | --- |
+| 2 | 300 | 1 | `scholar/arcana` or another proficient Scholar skill |
+| 3 | 900 | 1 | `subclass/evoker` and two distinct `learn-savant/id` Evocation spells of level 1 or 2 |
+| 4 | 2,700 | 1 | `learn-wizard-cantrip/id` and a grant for the [separate feat fixture](feat-selection.md) |
+| 5 | 6,500 | 2 | One `learn-savant/id` Evocation spell of level 1, 2 or 3 |
+
+On the web, select fixed or rolled HP and fill in the level choices.
+In the terminal, a Wizard proficient in Arcana who has neither Identify
+nor Grease in the book can preview level 2 with
+`/advance fixed learn-wizard-spell/identify learn-wizard-spell/grease prepare-wizard-spell/grease scholar/arcana`.
+Check the preview before confirming. Each new slot level earned by the
+Wizard after level 3 gives one additional free Savant spell. The supported
+advancement sequence stops at 5 while Sculpt Spells remains unavailable.
+
+A Fighter 4 entering Wizard 1 needs 6,500 XP. Intelligence 16 gives a +3
+modifier, and character level 5 gives proficiency +3. Spell attacks use +6
+and the save DC is 14. Wizard 1 supplies two level 1 slots. At 14,000 XP,
+Wizard 2 supplies three level 1 slots, five preparations and Scholar.
+At 23,000 XP, Wizard 3 grants the Evoker features. Each mixed fixture
+records the previous book and preparations first, followed by the regular
+additions and then the Savant pair. The isolated Fighter/Wizard can cast
+after confirmation when it has the [arcane entitlement](wizard-and-sorcerer.md).
+The first class still supplies saving throws, equipment and weapon training.
+
+Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23–26, 77–82
+and 104–106. The command syntax and isolated fixtures are Edda conventions.
+
 ## Monk levels 3 through 20 (#825–#842)
 
 Each fixture can advance once. The preview shows the next Monk row's Martial
@@ -360,8 +401,8 @@ one new class it may enter. Entering it is the same `advance-level`
 transaction: the later class's level 1, at the next character level's XP. The
 supported classes are the Fighter, Barbarian, Bard, Cleric, Druid, Monk,
 Paladin, Ranger, Rogue, Sorcerer, Warlock and Wizard (#1485). The
-Wizard enters as levels, slots and its own Prepared Spells count only: the
-fixture has no spellbook and does not cast (#2005).
+Wizard entry requires a complete book and its own prepared spells. See
+[Wizard levels 1 through 5](#wizard-levels-1-through-5-2153) for the casting limits.
 
 - **Prerequisites** (PDF p. 24): a score of 13 in the primary ability of every
   current class and of the new one: Strength for the Barbarian, Strength and Charisma together for the Paladin, Charisma for the
@@ -401,7 +442,7 @@ fixture has no spellbook and does not cast (#2005).
   1: Magic Missile with the Pact slot uses Intelligence, Hex with a Wizard slot
   uses Charisma). Both features must be real class features: a Magic Initiate
   spell, a Mystic Arcanum spell, an unprepared spell, a cantrip and any other
-  resource are refused. The fixture casts nothing yet.
+  resource are refused. These cross-pool casts remain unavailable in play.
 
 A Cleric entered as a later class (#613) applies only its level 1: its
 Spellcasting, three cantrips and four prepared spells from the Cleric's own

@@ -32,6 +32,8 @@ export function CasterLevelChoices({ groups, picks, disabled, change }: {
         </> : Array.from({ length: count }, (_, i) => select(i, count > 1 ? `${label} ${i + 1}` : label, options))}
       </div>;
     })}
-    <p>Choose a different skill or spell in each field. Replacements are optional.</p>
+    <p>{groups.some(g => g.verb === 'prepare-wizard-spell')
+      ? 'Choose distinct spells for your book. You can prepare a spell you just added.'
+      : 'Choose a different skill or spell in each field. Replacements are optional.'}</p>
   </fieldset>;
 }

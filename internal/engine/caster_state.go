@@ -13,6 +13,22 @@ import (
 // saveCaster changes only the fixture's casting or Fighter recovery fields, keeping other
 // stored stats (including unknown metadata) intact. The caller owns the lock.
 func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *srd521.Build, hp int) error {
+	// A mixed Wizard casts from a temporary feature build. Persist just the
+	// shared casting state and slot ledger, never the temporary class.
+	if b.Multiclass != nil && b.Features != nil && b.Class == "wizard" {
+		casting, err := json.Marshal(b.Casting)
+		if err != nil {
+			return err
+		}
+		spent, err := json.Marshal(b.Features.SlotsSpent)
+		if err != nil {
+			return err
+		}
+		return guarded(ctx, tx, `UPDATE player_characters SET hp=$4,stats=jsonb_set(
+   jsonb_set(stats,'{srd521,casting}',$1::jsonb),
+   '{srd521,multiclass,wizard_slots_spent}',$5::jsonb),updated_at=clock_timestamp()
+   WHERE id=$2 AND campaign_id=$3`, casting, actor, campaign, hp, spent)
+	}
 	// A class feature fixture's or the isolated Monk's rest saves its Hit Dice
 	// and feature uses, and an entitled Sorcerer or Wizard its casting state.
 	if b.Features != nil || b.Monk != nil {
