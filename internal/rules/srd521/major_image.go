@@ -85,7 +85,7 @@ func DepictionDiscernedKey(id string) string {
 	return ""
 }
 func DepictionInitialSlot(id string, slot int) bool {
-	return (id == MajorImageSpell && slot == 3) || (id == SilentImageSpell && slot >= 1 && slot <= 9)
+	return (id == MajorImageSpell && slot >= 3 && slot <= 9) || (id == SilentImageSpell && slot >= 1 && slot <= 9)
 }
 func DepictionObserverSpell(kind, entry string) string {
 	if kind == SilentImageObserve || kind == SilentImageTouch || (kind == AbilityCheck && entry == SilentImageStudy) {
@@ -105,6 +105,9 @@ const MajorImageTouch = "interact-scene-depiction"
 const MajorImageMoveKey = "srd521_major_image_move"
 const MajorImageDiscernedKey = "srd521_major_image_discerned"
 const MajorImageRulingKey = "srd521_major_image_ruling"
+const MajorImagePermanentKey = "srd521_major_images_permanent"
+const MajorImagePermanentCapacity = 16
+
 const MajorImageMarkKey = "srd521_major_image_mark"
 const MajorImageSeconds = 600
 
@@ -202,13 +205,35 @@ type MajorImageMark struct {
 }
 
 func (m MajorImageMark) InitialSlot() int {
-	if m.Ruling.SpellID() == SilentImageSpell {
+	if m.Ruling.SpellID() == SilentImageSpell || m.Permanent() {
 		return m.Slot
 	}
 	return 3
 }
+func (m MajorImageMark) Permanent() bool {
+	return m.Ruling.SpellID() == MajorImageSpell && m.Slot >= 4 && m.Slot <= 9
+}
+func (m MajorImageMark) End() int {
+	if m.Permanent() {
+		return 0
+	}
+	return m.Start + MajorImageSeconds
+}
+
 func (m MajorImageMark) Live(c *Concentration, now int) bool {
-	return ((m.Latest == nil && m.OriginDigest == "") || (m.Latest != nil && *m.Latest != uuid.Nil && *m.Latest != m.Cast && len(m.OriginDigest) == 64)) && m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && m.DC >= 1 && m.DC <= 30 && ((m.Latest == nil && m.Ruling.Valid()) || (m.Latest != nil && m.Ruling.ValidMove())) && c != nil && c.ID == m.Cast.String() && DepictionInitialSlot(m.Ruling.SpellID(), m.InitialSlot()) && (m.Ruling.SpellID() != MajorImageSpell || m.Slot == 0) && (m.Choice == "" || m.Choice == CohortMistyVisions && m.Ruling.SpellID() == SilentImageSpell && m.Slot == 1) && c.Spell == m.Ruling.SpellID() && c.StartedAt == m.Start && c.ExpiresAt == m.Start+MajorImageSeconds && c.Choice == "" && len(c.RecipientIDs) == 0 && c.RecipientID == "" && !c.Extended && now >= m.Start && now < c.ExpiresAt
+	ancestry := (m.Latest == nil && m.OriginDigest == "") || (m.Latest != nil && *m.Latest != uuid.Nil && *m.Latest != m.Cast && len(m.OriginDigest) == 64)
+	if !ancestry || m.Cast == uuid.Nil || m.Caster == uuid.Nil || m.Start < 0 || now < m.Start || m.DC < 1 || m.DC > 30 ||
+		!(m.Latest == nil && m.Ruling.Valid() || m.Latest != nil && m.Ruling.ValidMove()) ||
+		!DepictionInitialSlot(m.Ruling.SpellID(), m.InitialSlot()) ||
+		(m.Choice != "" && !(m.Choice == CohortMistyVisions && m.Ruling.SpellID() == SilentImageSpell && m.Slot == 1)) {
+		return false
+	}
+	if m.Permanent() {
+		return true
+	}
+	return (m.Ruling.SpellID() != MajorImageSpell || m.Slot == 0) && c != nil && c.ID == m.Cast.String() && c.Spell == m.Ruling.SpellID() &&
+		c.StartedAt == m.Start && c.ExpiresAt == m.End() && c.Choice == "" && len(c.RecipientIDs) == 0 &&
+		c.RecipientID == "" && !c.Extended && now < c.ExpiresAt
 }
 func (m MajorImageMark) PerceivedBy(actor uuid.UUID) bool {
 	return actor != m.Caster && slices.Contains(m.Ruling.Observers, actor)
@@ -228,11 +253,12 @@ func (m MajorImageMark) Digest() string {
 }
 
 type MajorImageCastReceipt struct {
-	Cast         uuid.UUID  `json:"cast_id"`
-	End          int        `json:"expires_at"`
-	Digest       string     `json:"digest"`
-	Latest       *uuid.UUID `json:"latest_action_id,omitempty"`
-	OriginDigest string     `json:"origin_digest,omitempty"`
+	Cast           uuid.UUID  `json:"cast_id"`
+	End            int        `json:"expires_at"`
+	UntilDispelled bool       `json:"until_dispelled,omitempty"`
+	Digest         string     `json:"digest"`
+	Latest         *uuid.UUID `json:"latest_action_id,omitempty"`
+	OriginDigest   string     `json:"origin_digest,omitempty"`
 }
 
 func CanDismissMajorImage(b *Build, sheet *CharacterSheet, now int) bool {

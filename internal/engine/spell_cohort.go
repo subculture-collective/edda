@@ -55,7 +55,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// paying its costs. A failed Somatic cast leaves those earlier effects live.
 	priorArea := envelope.Build.Casting.SpellCohort.Area
 	priorLocate := envelope.Build.Casting.SpellCohort.Locate
-	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock)
+	var liveImage *srd521.MajorImageMark
+	if plan.MajorImageMove != nil {
+		liveImage = &plan.MajorImageMove.Before
+	}
+	r, err := srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, liveImage)
 	if usedFocus {
 		envelope.Build.Casting.Focus = false
 	}
@@ -324,7 +328,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case spell.ID == srd521.DispelMagicLow:
 		var dispelErr error
 		if first.DispelDepiction != nil {
-			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, r)
+			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, plan.DispelHigher, sheet, r, dice)
 		} else {
 			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.DispelHigher, sheet, r, dice)
 		}

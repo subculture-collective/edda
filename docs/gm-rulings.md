@@ -1067,3 +1067,10 @@ image moves or ends, refresh the ruling. Only this image ends; other spell
 effects, the scene and items remain. Existing creature-recipient and written
 Illusory Script object targeting are unchanged. Other object or effect sources
 need their own verified runtime owner.
+
+For the isolated Major Image cast, slot 3 lasts up to ten minutes with
+Concentration. Slots 4–9 last until dispelled and leave the caster's current
+Concentration alone. These images keep their own cast IDs, can move only
+through the existing measured Magic-action ruling, and do not gain physical
+effects or a larger cube. Use the initial cast ID for a subsequent movement
+or Dispel ruling, not its latest movement receipt.

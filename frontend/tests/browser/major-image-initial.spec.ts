@@ -21,13 +21,13 @@ for(const width of [1440,390]){
    const q=new URL(r.request().url()).searchParams;const observe=q.get('kind')==='observe-scene-image';
    if(observe){observes++;expect(q.get('actor_id')).toBe(observer);}
    const slot=q.get('slot_level')?Number(q.get('slot_level')):3;
-   return r.fulfill({json:{intent:observe?{actor_id:observer,kind:'observe-scene-image'}:{actor_id:'hero',kind:'spell-cast',entry_id:q.get('entry_id'),slot_level:slot},rules_version:'srd-5.2.1',expected_revision:observe?'observe':'cast',available:!observe&&slot===3,reason:observe?'Current sensory observation only; nothing is rolled or committed.':slot===4?'Only initial level 3 cast is qualified.':'',targets:observe?[]:[{id:'hero',label:'Known point (your spell)'}],options:observe?['At Archway you see Golden blaze.','You hear Crackling wood.','You smell Cedar smoke.','The apparent temperature is warm.']:['Ten-minute concentration; 20-foot cube maximum.'],costs:observe?[]:[{resource_id:'magic-action',amount:1}],cost_status:'requires-adjudication',source_ids:[]}});
+   return r.fulfill({json:{intent:observe?{actor_id:observer,kind:'observe-scene-image'}:{actor_id:'hero',kind:'spell-cast',entry_id:q.get('entry_id'),slot_level:slot},rules_version:'srd-5.2.1',expected_revision:observe?'observe':'cast',available:!observe&&(slot===3||slot===4),reason:observe?'Current sensory observation only; nothing is rolled or committed.':'',targets:observe?[]:[{id:'hero',label:'Known point (your spell)'}],options:observe?['At Archway you see Golden blaze.','You hear Crackling wood.','You smell Cedar smoke.','The apparent temperature is warm.']:slot===4?['This image lasts until dispelled, without Concentration. The 20-foot cube limit still applies.']:['Ten-minute concentration; 20-foot cube maximum.'],costs:observe?[]:[{resource_id:'magic-action',amount:1}],cost_status:'requires-adjudication',source_ids:[]}});
   });
   await page.route(root+'/action?*',r=>r.fulfill({json:saved?{result:saved}:null}));
   await page.route(root+'/action/confirm',r=>{
    const req=r.request().postDataJSON();casts++;
-   expect(req.intent).toEqual({actor_id:'hero',kind:'spell-cast',entry_id:'major-image',slot_level:3});expect(req.target_id).toBe('hero');
-   saved={action_id:req.action_id,turn_number:2,narrative:'Major Image appears for ten minutes while you concentrate.',combat_active:false,state_changes:[],resolution_events:[{type:'srd_spell_cohort',label:'Major Image',outcome:'Depiction appears.',details:{receipt:{rules_version:'srd-5.2.1',kind:'spell-cast',spell:'major-image',label:'Major Image',slot_level:3,slots_before:3,slots_after:2,time_before:0,time_after:0,results:[{target:'Depiction',outcome:'Ten-minute concentration; no physical damage.'}],reason:'Depiction appears.',source_ids:[]}}}]};
+   expect(req.intent).toEqual({actor_id:'hero',kind:'spell-cast',entry_id:'major-image',slot_level:4});expect(req.target_id).toBe('hero');
+   saved={action_id:req.action_id,turn_number:2,narrative:'Major Image appears until dispelled, without Concentration.',combat_active:false,state_changes:[],resolution_events:[{type:'srd_spell_cohort',label:'Major Image',outcome:'Depiction appears.',details:{receipt:{rules_version:'srd-5.2.1',kind:'spell-cast',spell:'major-image',label:'Major Image',slot_level:4,slots_before:3,slots_after:2,time_before:0,time_after:0,results:[{target:'Depiction',outcome:'Until dispelled, without Concentration; no physical damage.'}],reason:'Depiction appears.',source_ids:[]}}}]};
    return r.abort('failed');
   });
   await signIn(page);await page.goto('/play/alpha');await page.getByRole('tab',{name:'Character',exact:true}).click();
@@ -44,12 +44,12 @@ for(const width of [1440,390]){
   await region.getByRole('button',{name:'Review Major Image ruling'}).click();await region.getByRole('button',{name:'Cancel Major Image ruling'}).click();expect(rulings).toBe(0);
   await region.getByRole('button',{name:'Review Major Image ruling'}).click();await region.getByRole('button',{name:'Confirm Major Image ruling'}).click();await expect(region.getByText('Major Image ruling recorded.')).toBeVisible();
   await page.getByLabel('Character action').selectOption('spell-cast:major-image');
-  await page.getByLabel('Spell slot level').selectOption('4');await page.getByRole('button',{name:'Preview action',exact:true}).click();await expect(page.getByText('Only initial level 3 cast is qualified.')).toBeVisible();
-  await page.getByLabel('Spell slot level').selectOption('3');await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await page.getByLabel('Spell slot level').selectOption('3');await page.getByRole('button',{name:'Preview action',exact:true}).click();await expect(page.getByText('Ten-minute concentration; 20-foot cube maximum.')).toBeVisible();
+  await page.getByLabel('Spell slot level').selectOption('4');await page.getByRole('button',{name:'Preview action',exact:true}).click();await expect(page.getByText('This image lasts until dispelled, without Concentration. The 20-foot cube limit still applies.')).toBeVisible();
   await page.getByLabel('Spell target').selectOption('hero');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
   await page.reload();await page.getByRole('tab',{name:'Character',exact:true}).click();
-  await expect(page.getByLabel('Saved spell receipt').first()).toContainText('Ten-minute concentration; no physical damage.');
+  await expect(page.getByLabel('Saved spell receipt').first()).toContainText('Until dispelled, without Concentration; no physical damage.');
   await region.getByRole('button',{name:'Major Image rulings and observation'}).click();
   await region.getByLabel('Owned observer ID').fill(observer);
   await region.getByRole('button',{name:'Read scene depiction'}).click();await expect(region).toContainText('You smell Cedar smoke.');await expect(region).toContainText('temperature is warm');

@@ -120,6 +120,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.MinorIllusionMarkKey)
 	delete(stats, srd521.MajorImageRulingKey)
 	delete(stats, srd521.MajorImageMarkKey)
+	delete(stats, srd521.MajorImagePermanentKey)
 	delete(stats, srd521.MajorImageMoveKey)
 	delete(stats, srd521.MajorImageDiscernedKey)
 	delete(stats, srd521.SeemingRulingKey)

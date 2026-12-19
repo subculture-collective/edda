@@ -97,7 +97,7 @@ func TestIntegrationMajorImageInitialSensorySource(t *testing.T) {
 	if rec := author(client); rec.Code != 204 {
 		t.Fatalf("author %d %s", rec.Code, rec.Body)
 	}
-	f.refused(castIntent("major-image", 4), "initial level 3")
+	f.refused(castIntent("major-image", 2), "slot 3–9")
 	initial := castIntent("major-image", 3)
 	for _, field := range []string{"verbal", "somatic", "focus"} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2],'false')WHERE id=$1`, f.actor, field)

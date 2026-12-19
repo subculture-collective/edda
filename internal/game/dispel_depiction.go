@@ -57,7 +57,7 @@ func ReadKnownDispelDepiction(ctx context.Context, db statedb.DBTX, campaign dom
 			return nil, err
 		}
 	}
-	m := ReadLiveMajorImage(ctx, db, campaign.ID, source, now)
+	m := ReadLiveMajorImageCast(ctx, db, campaign.ID, source, now, r.Cast)
 	if m == nil || m.Cast != r.Cast || m.Ruling.Scene != r.Scene {
 		return nil, nil
 	}
@@ -81,13 +81,13 @@ type DispelDepiction struct {
 	Access DispelDepictionAccess
 }
 
-func readDispelDepiction(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, lock bool) (*CohortTarget, error) {
+func readDispelDepiction(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, higher, lock bool) (*CohortTarget, error) {
 	var a DispelDepictionAccess
 	if !readContact(pc.Stats, DispelDepictionKey, &a) || !pc.UpdatedAt.Equal(a.Revision) || len(a.Digest) != 64 {
 		return nil, nil
 	}
 	m, err := ReadKnownDispelDepiction(ctx, db, campaign, pc, a.Ruling, now, lock)
-	if err != nil || m == nil || m.Digest() != a.Digest {
+	if err != nil || m == nil || m.Digest() != a.Digest || m.InitialSlot() > 3 && !higher {
 		return nil, err
 	}
 	raw, err := json.Marshal(a)

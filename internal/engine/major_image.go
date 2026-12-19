@@ -35,10 +35,13 @@ func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 		if err := saveMajorMark(ctx, tx, campaign, pc.ID, m); err != nil {
 			return err
 		}
-		setDepictionReceipt(r, spell, &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.Start + srd521.MajorImageSeconds, Digest: m.Digest(), Latest: m.Latest, OriginDigest: m.OriginDigest})
+		setDepictionReceipt(r, spell, &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.End(), UntilDispelled: m.Permanent(), Digest: m.Digest(), Latest: m.Latest, OriginDigest: m.OriginDigest})
 		outcome := "The existing image moves to the newly authorized point and naturally changes its appearance. Your original concentration and slot remain unchanged."
 		if spell == srd521.MajorImageSpell {
 			outcome = "The existing image moves to the newly authorized point and naturally changes its appearance and sound. Your original concentration and slot remain unchanged."
+		}
+		if m.Permanent() {
+			outcome = "This existing image moves to the newly authorized point, changing its appearance and sound. It persists until dispelled. No slot or Concentration changes."
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: outcome})
 		return nil
@@ -47,7 +50,7 @@ func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 		return ErrActionRefresh
 	}
 	m := srd521.MajorImageMark{Cast: req.ActionID, Caster: pc.ID, Start: r.TimeAfter, DC: srd521.SpellSaveDC(sheet), Ruling: *p.MajorImage}
-	if spell == srd521.SilentImageSpell {
+	if spell == srd521.SilentImageSpell || r.SlotLevel >= 4 {
 		m.Slot = r.SlotLevel
 		m.Choice = p.Choice
 	}
@@ -57,10 +60,13 @@ func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 	if err := saveMajorMark(ctx, tx, campaign, pc.ID, m); err != nil {
 		return err
 	}
-	setDepictionReceipt(r, spell, &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.Start + srd521.MajorImageSeconds, Digest: m.Digest()})
+	setDepictionReceipt(r, spell, &srd521.MajorImageCastReceipt{Cast: m.Cast, End: m.End(), UntilDispelled: m.Permanent(), Digest: m.Digest()})
 	outcome := "The fixed-point sensory image appears for up to 10 minutes while you concentrate. It creates no physical creature, object, damage, condition or obstacle."
 	if spell == srd521.SilentImageSpell {
 		outcome = "The visual-only image appears at the chosen point for up to 10 minutes while you concentrate. No sound, smell, temperature, physical obstacle or damage is created."
+	}
+	if m.Permanent() {
+		outcome = "The fixed-point sensory image appears until dispelled, without Concentration. It creates no physical creature, object, damage, condition or obstacle."
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: outcome})
 	return nil
@@ -111,6 +117,11 @@ func saveMajorMark(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, m 
 	if err != nil {
 		return err
 	}
+	if m.Permanent() {
+		return guarded(ctx, tx, `UPDATE player_characters
+           SET stats=jsonb_set(stats,ARRAY[$3::text], COALESCE(stats->$3::text,'{}'::jsonb) || jsonb_build_object($4::text,$5::jsonb)),updated_at=clock_timestamp()
+           WHERE campaign_id=$1 AND id=$2`, campaign, actor, srd521.MajorImagePermanentKey, m.Cast.String(), raw)
+	}
 	return guarded(ctx, tx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2", campaign, actor, srd521.DepictionMarkKey(m.Ruling.SpellID()), raw)
 }
 func saveMajorDiscerned(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, m srd521.MajorImageMark, action uuid.UUID, now int) error {
@@ -120,11 +131,11 @@ func saveMajorDiscerned(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 	if json.Unmarshal(pc.Stats, &outer) != nil || (len(outer[key]) > 0 && json.Unmarshal(outer[key], &found) != nil) {
 		return ErrActionRefresh
 	}
-	found = slices.DeleteFunc(found, func(f srd521.MajorImageDiscerned) bool { return f.End <= now || f.Cast == m.Cast })
+	found = slices.DeleteFunc(found, func(f srd521.MajorImageDiscerned) bool { return f.End > 0 && f.End <= now || f.Cast == m.Cast })
 	if len(found) >= 16 {
 		return ErrActionRefresh
 	}
-	found = append(found, srd521.MajorImageDiscerned{Cast: m.Cast, Action: action, End: m.Start + srd521.MajorImageSeconds})
+	found = append(found, srd521.MajorImageDiscerned{Cast: m.Cast, Action: action, End: m.End()})
 	raw, err := json.Marshal(found)
 	if err != nil {
 		return err

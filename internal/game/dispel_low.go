@@ -76,7 +76,7 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	if script != nil {
 		plan.Targets = append(plan.Targets, *script)
 	}
-	depiction, err := readDispelDepiction(ctx, db, campaign, pc, now, lock)
+	depiction, err := readDispelDepiction(ctx, db, campaign, pc, now, plan.DispelHigher, lock)
 	if err != nil {
 		return "", err
 	}

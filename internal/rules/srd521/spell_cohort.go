@@ -912,6 +912,12 @@ type CohortResult struct {
 // minutes; it and a one-minute casting are confirmed uninterrupted, and a
 // longer casting takes the caster's concentration.
 func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int) (*CohortCastReceipt, error) {
+	return BeginCohortCastWithImage(b, sheet, entry, slot, actionID, now, nil)
+}
+
+// BeginCohortCastWithImage accepts only an already verified source snapshot for a
+// permanent Major Image movement. The engine retains transaction/geometry ownership.
+func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int, image *MajorImageMark) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b) && !isInitiateCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("spell cohort cast unavailable")
@@ -945,7 +951,8 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if spell.ID == EyebiteSpell && !f.Eyebite.Live(c.Concentration, now) {
 			return nil, fmt.Errorf("live Eyebite concentration required")
 		}
-		if (choice == SilentImageMove || choice == MajorImageMove) && (choice != DepictionMoveChoice(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+		permanentMove := spell.ID == MajorImageSpell && choice == MajorImageMove && image != nil && image.Permanent() && image.Live(nil, now)
+		if (choice == SilentImageMove || choice == MajorImageMove) && !permanentMove && (choice != DepictionMoveChoice(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("live Major Image concentration required")
 		}
 		if choice == CohortEnd {

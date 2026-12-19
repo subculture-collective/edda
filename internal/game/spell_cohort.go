@@ -1472,8 +1472,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Reason = "Enthrall requires the isolated Warlock ordinary cast."
 		return result, nil
 	}
-	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
+	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel)) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Major Image needs the isolated Sorcerer ordinary slot 3–9 cast or its own slotless Magic movement."
 		return result, nil
 	}
 	if (spell.ID == srd521.DancingLightsSpell || spell.ID == srd521.MageHandSpell) && (intent.SlotLevel != 0 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
@@ -1641,7 +1641,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.ID == srd521.FlamingSphereSpell:
 		blocked, err = prepareFlamingSphere(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
-		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
+		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, intent.SlotLevel, lock)
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case spell.ID == srd521.HellishRebukeSpell:
@@ -2188,6 +2188,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			if slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.ID == pc.ID }) {
 				heightened.Targets = append(heightened.Targets, CarefulRecipient{ID: pc.ID, Label: pc.Name + " (self)"})
 			}
+		}
+	}
+	if plan.MajorImage != nil && spell.ID == srd521.MajorImageSpell {
+		if intent.SlotLevel >= 4 {
+			preview.Options = append(preview.Options, "This image lasts until dispelled, without Concentration. The 20-foot cube limit still applies.")
+		} else {
+			preview.Options = append(preview.Options, "This image needs Concentration and lasts up to 10 minutes. The 20-foot cube limit still applies.")
 		}
 	}
 	if metamagic != nil && blocked == "" {

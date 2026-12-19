@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -61,32 +62,53 @@ func (e *Engine) DeclareDispelDepiction(ctx context.Context, campaign, owner uui
 	return tx.Commit(ctx)
 }
 
-func confirmDispelDepiction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, target game.CohortTarget, r *srd521.CohortCastReceipt) error {
+func confirmDispelDepiction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, target game.CohortTarget, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	p := target.DispelDepiction
-	if p == nil || target.Kind != "depiction-effect" || target.ID != p.Mark.Cast || !p.Access.Ruling.Valid() || p.Mark.InitialSlot() != 3 || r.SlotLevel < 3 {
+	if p == nil || target.Kind != "depiction-effect" || target.ID != p.Mark.Cast || !p.Access.Ruling.Valid() || p.Mark.InitialSlot() < 3 || !higher && p.Mark.InitialSlot() > 3 || r.SlotLevel < 3 {
 		return ErrActionRefresh
 	}
-	// BeginCohortCast saved the acting caster a moment ago. If this is their
-	// own concentration, also clear it on the in-memory receipt so no stale
-	// source is reported. Other spells and actor rows are not changed.
-	if p.Mark.Caster == actor {
-		if r.After == nil || r.After.ID != p.Mark.Cast.String() {
-			return ErrActionRefresh
+	if p.Mark.InitialSlot() > r.SlotLevel {
+		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + p.Mark.InitialSlot(), OutcomeKnown: true}, dice)
+		if err != nil {
+			return err
 		}
-		r.After = nil
+		saved := check.PlayerReceipt()
+		r.DispelChecks = append(r.DispelChecks, srd521.DispelCheck{CastID: p.Mark.Cast.String(), Spell: srd521.MajorImageSpell, Check: saved})
+		if !check.Success() {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: fmt.Sprintf("Dispel Magic check total %d failed; the image remains.", saved.Total)})
+			return nil
+		}
 	}
 	mark, err := json.Marshal(p.Mark)
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `UPDATE player_characters
-       SET stats=(stats #- '{srd521,casting,concentration}') - $4::text,updated_at=clock_timestamp()
-       WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3
-       AND stats->$4::text=$5::jsonb`, campaign, p.Mark.Caster, p.Mark.Cast.String(), srd521.MajorImageMarkKey, mark)
-	if err != nil {
-		return err
+	var tagRows int64
+	if p.Mark.Permanent() {
+		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- ARRAY[$3::text,$4::text],updated_at=clock_timestamp()
+            WHERE campaign_id=$1 AND id=$2 AND stats#>ARRAY[$3::text,$4::text]=$5::jsonb`, campaign, p.Mark.Caster, srd521.MajorImagePermanentKey, p.Mark.Cast.String(), mark)
+		if err != nil {
+			return err
+		}
+		tagRows = tag.RowsAffected()
+	} else {
+		// A caster's own transient image updates the in-memory receipt too.
+		if p.Mark.Caster == actor {
+			if r.After == nil || r.After.ID != p.Mark.Cast.String() {
+				return ErrActionRefresh
+			}
+			r.After = nil
+		}
+		tag, err := tx.Exec(ctx, `UPDATE player_characters
+            SET stats=(stats #- '{srd521,casting,concentration}') - $4::text,updated_at=clock_timestamp()
+            WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3
+              AND stats->$4::text=$5::jsonb`, campaign, p.Mark.Caster, p.Mark.Cast.String(), srd521.MajorImageMarkKey, mark)
+		if err != nil {
+			return err
+		}
+		tagRows = tag.RowsAffected()
 	}
-	if tag.RowsAffected() != 1 {
+	if tagRows != 1 {
 		return ErrActionRefresh
 	}
 	r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.MajorImageSpell))

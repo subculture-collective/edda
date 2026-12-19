@@ -410,6 +410,9 @@ func (s CohortSpell) Concentrates(slot int) bool { return s.ConcentrationFor(slo
 
 // ConcentrationFor is the spell's concentration duration when cast with slot.
 func (s CohortSpell) ConcentrationFor(slot int) int {
+	if s.ID == MajorImageSpell && slot >= 4 && slot <= 9 {
+		return 0
+	}
 	if s.ID == HuntersMarkSpell {
 		return HuntersMarkSeconds(slot)
 	}
