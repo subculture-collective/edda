@@ -43,6 +43,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /rulings/altitude":                   handlers.AnyRulesWrite,
 	"PUT /character/instant-summons":           handlers.AnyRulesWrite,
 	"PUT /character/magic-mouth":               handlers.AnyRulesWrite,
+	"PUT /character/teleportation-circle":      handlers.AnyRulesWrite,
 	"PUT /character/scrying":                   handlers.AnyRulesWrite,
 	"POST /character/druidic":                  handlers.AnyRulesWrite,
 	"POST /character/body-age":                 handlers.AnyRulesWrite,

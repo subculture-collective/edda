@@ -100,6 +100,7 @@ var arcaneWave3Spells = []CohortSpell{
 	{ID: ClairvoyanceSpell, Label: "Clairvoyance", Level: 3, Casting: CastingTenMinutes, RangeFeet: ClairvoyanceRangeFeet, Somatic: true, Costly: true, Concentration: ClairvoyanceSeconds, MaterialText: "a jeweled horn or glass eye worth 100+ GP, retained"},
 	{ID: ArcaneSwordSpell, Label: "Arcane Sword", Level: 7, Casting: CastingAction, RangeFeet: ArcaneSwordRange, Somatic: true, Costly: true, Concentration: 60, MaterialText: "a miniature sword worth 250+ GP, retained"},
 	{ID: HallucinatoryTerrainSpell, Label: "Hallucinatory Terrain", Level: 4, Casting: CastingTenMinutes, RangeFeet: HallucinatoryTerrainRange, Somatic: true, MaterialText: "a mushroom"},
+	{ID: TeleportCircleSpell, Label: "Teleportation Circle", Level: 5, Casting: CastingMinute, RangeFeet: 10, Costly: true, MaterialText: "rare inks worth 50+ GP, consumed"},
 	{ID: ScryingSpell, Label: "Scrying", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, Concentration: 600, MaterialText: "a focus worth 1,000+ GP, retained"},
 	{ID: PrivateSanctumSpell, Label: "Private Sanctum", Level: 4, Casting: CastingTenMinutes, RangeFeet: PrivateSanctumReach, Somatic: true, MaterialText: "a thin sheet of lead"},
 	{ID: ProgrammedIllusionSpell, Label: "Programmed Illusion", Level: 6, Casting: CastingAction, RangeFeet: ProgrammedIllusionRange, Somatic: true, Costly: true, MaterialText: "jade dust worth 25+ GP, retained"},
@@ -125,7 +126,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case DancingLightsSpell, MageHandSpell, SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case TeleportCircleSpell, DancingLightsSpell, MageHandSpell, SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)
@@ -167,6 +168,8 @@ func arcaneWave3Choices(id string) []SpellChoice {
 		return []SpellChoice{{ID: ArcaneSwordRepeat, Label: "Move and attack again (Bonus Action; no slot)", Slotless: true}}
 	case HallucinatoryTerrainSpell:
 		return []SpellChoice{{ID: HallucinatoryWitness, Label: "Read a known witness’s authorized terrain impressions (no action or slot)", Slotless: true}}
+	case TeleportCircleSpell:
+		return []SpellChoice{{ID: TeleportCircleStudy, Label: "Study a currently observed sigil for one minute (no slot)", Slotless: true}}
 	case MagicMouthSpell:
 		return []SpellChoice{{ID: MagicMouthTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}}
 	case IllusoryScriptSpell:
