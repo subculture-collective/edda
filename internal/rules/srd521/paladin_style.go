@@ -57,7 +57,6 @@ func projectPaladinStyle(sheet *CharacterSheet, level int, style string) {
 			}
 			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{Kind: ChoosePaladinStyle, EntryID: "paladin-style/" + id, Label: name})
 		}
-		sheet.Capabilities = append(sheet.Capabilities, Capability{ChoosePaladinStyle, "Choose a Paladin Fighting Style feat or Blessed Warrior", paladinStyleSource, true})
 	} else if style == blessedWarriorStyle {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{blessedWarriorStyle, "Blessed Warrior chosen (cantrips not granted here)", prefix + "mechanic/paladin/fighting-style/blessed-warrior", false})
 	} else if feat, ok := fighterStyle(style); ok {
