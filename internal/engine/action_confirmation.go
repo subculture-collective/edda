@@ -2449,6 +2449,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(emanation.stenchSaves) > 0 {
 			payload["ghast_stench_saves"] = emanation.stenchSaves
 		}
+		if len(emanation.mummyGlareSaves) > 0 {
+			payload["mummy_glare_saves"] = emanation.mummyGlareSaves
+		}
 		narrative += emanation.areaNarrative()
 		if len(emanation.saves) > 0 {
 			payload["emanation_saves"] = emanation.saves

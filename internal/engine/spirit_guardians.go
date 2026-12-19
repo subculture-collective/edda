@@ -201,6 +201,7 @@ type emanationRun struct {
 	speeds           []*srd521.SpeedReceipt
 	concentration    []*srd521.EffectReceipt
 	stenchSaves      []ghastStenchReceipt
+	mummyGlareSaves  []mummyGlareReceipt
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string

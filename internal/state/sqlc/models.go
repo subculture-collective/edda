@@ -546,6 +546,13 @@ type Srd521MagicMaterialCheck struct {
 	Disclosed   bool
 }
 
+type Srd521MummyGlareImmunity struct {
+	CampaignID  pgtype.UUID
+	SourceID    pgtype.UUID
+	RecipientID pgtype.UUID
+	ExpiresAt   int32
+}
+
 type Srd521PrivateEncounterSnapshot struct {
 	CampaignID pgtype.UUID
 	TurnNumber int32
