@@ -338,6 +338,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmMajorImage(ctx, tx, campaignID, pc, plan, request, sheet, r); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.DancingLightsSpell:
+		if err := confirmDancingLights(ctx, tx, campaignID, pc, plan, request, r); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.MageHandSpell:
+		if err := confirmMageHand(ctx, tx, campaignID, pc, plan, request, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.FlamingSphereSpell:
 		if err := confirmFlamingSphere(ctx, tx, campaignID, pc, plan, request, r); err != nil {
 			return nil, err

@@ -14,6 +14,10 @@ import (
 // list names one casts it through the spell cohort path with no other change.
 const (
 	AugurySpell           = "augury"
+	DancingLightsSpell    = "dancing-lights"
+	DancingLightsMove     = "move-lights"
+	MageHandSpell         = "mage-hand"
+	MageHandControl       = "control-hand"
 	ContinualFlameSpell   = "continual-flame"
 	DivinationSpell       = "divination"
 	FleshToStoneSpell     = "flesh-to-stone"
@@ -85,6 +89,8 @@ const DivinationAnswerMax = 200
 
 // arcaneWave3Spells are the third wave's casting contracts.
 var arcaneWave3Spells = []CohortSpell{
+	{ID: DancingLightsSpell, Label: "Dancing Lights", Casting: CastingAction, RangeFeet: DancingLightsRange, Concentration: DancingLightsSeconds, Somatic: true, MaterialText: "a bit of phosphorus"},
+	{ID: MageHandSpell, Label: "Mage Hand", Casting: CastingAction, RangeFeet: MageHandRange, Somatic: true},
 	{ID: SeemingSpell, Label: "Seeming", Level: 5, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaxTargets: SeemingMaxWitnesses},
 	{ID: DisguiseSelfSpell, Label: "Disguise Self", Level: 1, Casting: CastingAction, Somatic: true},
 	{ID: SilentImageSpell, Label: "Silent Image", Level: 1, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaterialText: "a bit of fleece", Concentration: MajorImageSeconds},
@@ -119,7 +125,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case DancingLightsSpell, MageHandSpell, SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)
@@ -145,6 +151,18 @@ func arcaneWave3Choices(id string) []SpellChoice {
 		return []SpellChoice{{ID: ScryingLocationChoice, Label: "Cast on a previously seen location (fixed sensor, no save)"}, {ID: ScryingObserve, Label: "See and hear through your live sensor (no action or slot)", Slotless: true}}
 	case ClairvoyanceSpell:
 		return []SpellChoice{{ID: ClairvoyanceSeeing, Label: "Seeing (retained 100+ GP glass eye)"}, {ID: ClairvoyanceHearing, Label: "Hearing (retained 100+ GP jeweled horn)"}, {ID: ClairvoyancePerceive, Label: "Perceive through the selected sense (no action or slot)", Slotless: true}, {ID: ClairvoyanceSwitch, Label: "Switch sense (Bonus Action; no slot)", Slotless: true}}
+	case DancingLightsSpell:
+		return []SpellChoice{
+			{ID: "lights", Label: "Cast up to four dim lights"},
+			{ID: "form", Label: "Combine four lights into one humanlike form"},
+			{ID: DancingLightsMove, Label: "Move the lights up to 60 feet (Bonus Action)", Slotless: true},
+		}
+	case MageHandSpell:
+		return []SpellChoice{
+			{ID: MageHandManifest, Label: "Create a spectral hand"},
+			{ID: MageHandUse, Label: "Create the hand and manipulate an object"},
+			{ID: MageHandControl, Label: "Control the existing hand (Magic action)", Slotless: true},
+		}
 	case ArcaneSwordSpell:
 		return []SpellChoice{{ID: ArcaneSwordRepeat, Label: "Move and attack again (Bonus Action; no slot)", Slotless: true}}
 	case HallucinatoryTerrainSpell:
@@ -182,7 +200,7 @@ func arcaneWave3Choices(id string) []SpellChoice {
 
 // arcaneWave3ChoiceRequired reports a spell that cannot be cast without a choice.
 func arcaneWave3ChoiceRequired(id string) bool {
-	return id == PrestidigitationSpell || id == MinorIllusionSpell || id == ClairvoyanceSpell
+	return id == DancingLightsSpell || id == MageHandSpell || id == PrestidigitationSpell || id == MinorIllusionSpell || id == ClairvoyanceSpell
 }
 
 type prestidigitationOption struct {

@@ -432,7 +432,7 @@ and the Cleric fixture can be entitled to them too.
 creature's attack rolls and ability checks (Phantasmal Killer, Bestow Curse) have
 no such effect to attach yet. Slow, Fear, Hypnotic Pattern and Confusion need
 the multi-creature area work, and Fly, Haste and Invisibility, Mage Armor and
-False Life need buff state. Knock, Mage Hand, Minor Illusion, Detect Thoughts and
+False Life need buff state. Knock, Minor Illusion, Detect Thoughts and
 Comprehend Languages need object, space or free-text facts Edda doesn't hold.
 
 ## Paladin tracker spells (wave 3)
@@ -537,8 +537,9 @@ the caster ruled inside dispels a Continual Flame on an object it carries.
 
 An encounter without the ruling reads no light, so stored encounters play as
 before. Between two NPCs Edda keeps no sight ruling, so light doesn't change
-their attacks. **Not played:** Dancing Lights (#1281), whose lights move
-between points Edda has no coordinates for; Sunburst dispelling Darkness
+their attacks. [Dancing Lights and Mage Hand](wizard-cantrips.md) use
+explicit scene positions on isolated Wizard and Sorcerer fixtures.
+**Not played:** Sunburst dispelling Darkness
 (#1413), which needs an overlap ruling between two areas; Blindsight in the
 dark. Truesight (True Seeing, or a stat block's) sees in Darkness and magical
 Darkness within its range, and See Invisibility and Truesight see Invisible
