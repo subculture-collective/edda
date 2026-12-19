@@ -41,6 +41,16 @@ func TestIntegrationLightGearI10(t *testing.T) {
 	}
 	f.refused(intent(torch, "lower"), "Hooded Lantern")
 	f.refused(attackIntent(torch), "equipped")
+	once(torch, "hold")
+	hands, err := game.ReadUnconsciousObjects(t.Context(), testPool, f.campaign, f.actor, false)
+	f.must(err)
+	if len(hands.Drop) != 1 || hands.Drop[0].ID != torch {
+		t.Fatal(hands)
+	}
+	once(torch, "stow")
+	if f.number(`SELECT count(*) FROM items WHERE id=$1 AND properties ? 'srd521_torch_hold'`, torch) != 0 {
+		t.Fatal("stow retained held position")
+	}
 	held := once(torch, "hold")
 	if held.Action != "interaction" || f.number(`SELECT equipped::int FROM items WHERE id=$1`, torch) != 1 {
 		t.Fatal(held)

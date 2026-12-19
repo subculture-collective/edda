@@ -34,18 +34,22 @@ objects on the ground.
   other armor counts as worn and stays equipped.
 - For a single equipped misc item, the server derives held or worn from
   the saved SRD identity and existing item rules. Wands of Magic Detection
-  and Magic Missiles drop. A Cloak of Protection, Gauntlets of Ogre Power,
+  and Magic Missiles drop. A single equipped common Torch with a valid
+  SRD identity also drops. A Cloak of Protection, Gauntlets of Ogre Power,
   Ring of Jumping or Ring of Protection stays worn. Attunement and charges
   are unchanged. Item names and free-form held or worn flags cannot supply
   this classification.
-- Any other equipped item (misc, consumable or quest, such as a torch or an
-  amulet) may be held or worn, and Edda cannot tell which. It stays equipped,
+- Any other equipped item (misc, consumable or quest, such as an unkeyed
+  torch or an amulet) may be held or worn, and Edda cannot tell which. It stays equipped,
   and the condition receipt lists it in `unclassified` with a `note` that the
   0 HP receipt's reason repeats. Damage and the repair still apply; an item's
   classification never blocks them.
 - An active Light keeps shining from a dropped object, as the SRD's Light
   does on any object. The emitter needs the object in the caster's inventory,
   not equipped, so a dropped lit weapon still lights the character's space.
+  A lit Torch also stays in inventory after it drops. Its light follows the
+  owner across location changes until its original fuel runs out. Dropping
+  it prevents further Torch attacks until the owner holds it again.
 - The repair preview names what drops and what stays unclassified. It
   mentions a Shield only when the character has one. It announces the end
   of Concentration only for the actor’s own active cast at campaign time.

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"slices"
 	"strings"
 	"testing"
@@ -43,20 +44,21 @@ func becomeUnconscious(t *testing.T, f *fallFixture, repair bool, preview func(o
 	return &r
 }
 
-// An equipped item that is neither a weapon, a Shield nor armor may be held
-// (a torch) or worn (an amulet). Edda cannot tell, so it stays equipped and
-// the receipt names it for the GM; dropping to 0 HP still makes the character
-// Unconscious. Before, the whole damage confirmation failed.
+// Older snapshots can contain more equipped items than free hands. Resolve
+// each saved identity independently. A label alone never proves a held Torch.
 func TestIntegrationUnconsciousKeepsUnclassifiedItems(t *testing.T) {
 	for _, repair := range []bool{false, true} {
 		t.Run(map[bool]string{false: "damage", true: "repair"}[repair], func(t *testing.T) {
 			f := newZeroFixture(t)
 			torch := equipItem(t, f.campaign, f.actor, "Torch", "misc", `{"srd521_id":"torch"}`)
 			charm := equipItem(t, f.campaign, f.actor, "Lucky Charm", "quest", `{}`)
-			want := []string{torch.String(), charm.String()}
+			unknown := equipItem(t, f.campaign, f.actor, "Torch", "misc", `{}`)
+			want := []string{unknown.String(), charm.String()}
+			dropped := []string{f.weapon.String(), torch.String()}
+			slices.Sort(dropped)
 			slices.Sort(want)
 			zero := becomeUnconscious(t, f, repair, func(options string) {
-				if !strings.Contains(options, "Lucky Charm and Torch stay equipped") {
+				if !strings.Contains(options, "drop Longsword, Torch and a Shield.") || !strings.Contains(options, "Lucky Charm and Torch stay equipped") {
 					t.Fatalf("repair preview: %s", options)
 				}
 			})
@@ -66,10 +68,10 @@ func TestIntegrationUnconsciousKeepsUnclassifiedItems(t *testing.T) {
 			if got := slices.Sorted(slices.Values(zero.Condition.Unclassified)); !slices.Equal(got, want) {
 				t.Fatalf("unclassified %v, want %v", got, want)
 			}
-			if !slices.Equal(zero.Condition.Dropped, []string{f.weapon.String()}) || !strings.Contains(zero.Reason, "Lucky Charm and Torch stay equipped") {
+			if !slices.Equal(slices.Sorted(slices.Values(zero.Condition.Dropped)), dropped) || !strings.Contains(zero.Reason, "Lucky Charm and Torch stay equipped") {
 				t.Fatalf("receipt: %+v", zero)
 			}
-			if itemEquipped(t, f.weapon) || !itemEquipped(t, torch) || !itemEquipped(t, charm) {
+			if itemEquipped(t, f.weapon) || itemEquipped(t, torch) || !itemEquipped(t, unknown) || !itemEquipped(t, charm) {
 				t.Fatal("the weapon stayed equipped, or an unclassified item was unequipped")
 			}
 		})
@@ -224,5 +226,52 @@ func TestIntegrationUnconsciousAmbiguousWands(t *testing.T) {
 	r := becomeUnconscious(t, f, false, nil)
 	if !slices.Equal(r.Condition.Unclassified, []string{bad.String(), stack.String()}) || !itemEquipped(t, bad) || !itemEquipped(t, stack) {
 		t.Fatal(r.Condition)
+	}
+}
+
+func TestIntegrationUnconsciousHeldTorchFuel(t *testing.T) {
+	f := newZeroFixture(t)
+	ctx := t.Context()
+	torch := equipItem(t, f.campaign, f.actor, "Torch", "misc", `{"srd521_id":"torch"}`)
+	equipItem(t, f.campaign, f.actor, "Tinderbox", "misc", `{"srd521_id":"tinderbox"}`)
+	_, err := testPool.Exec(ctx, `UPDATE items SET equipped=false WHERE player_character_id=$1`, f.actor)
+	f.must(err)
+	for _, mode := range []string{"hold", "ignite"} {
+		p := f.preview(srd521.ItemUse, torch.String()+":lamp-"+mode, "")
+		if !p.Available {
+			t.Fatal(p)
+		}
+		req, _, err := f.confirmWith(p)
+		f.must(err)
+		_, err = f.replayEngine().ConfirmAction(ctx, f.campaign, req)
+		f.must(err)
+	}
+	light := func(now int) *game.LightEmitter {
+		_, pc, err := game.ReadActionSnapshot(ctx, testPool, f.campaign, f.actor, testUserID, false)
+		f.must(err)
+		e, err := game.ReadCarriedIllumination(ctx, testPool, f.campaign, pc, now, false)
+		f.must(err)
+		return e
+	}
+	now := f.zero().clock
+	before := light(now)
+	if before == nil || before.ItemID != torch.String() || !itemEquipped(t, torch) {
+		t.Fatal(before)
+	}
+	r := fallReceipt(t, f.dropByFall("u1")).ZeroHP
+	if r == nil || r.Condition == nil || !slices.Equal(r.Condition.Dropped, []string{torch.String()}) || itemEquipped(t, torch) {
+		t.Fatal(r)
+	}
+	_, _, err = f.confirmWith(f.preview(srd521.DeathSave, "", ""), 20)
+	f.must(err)
+	if f.zero().hp != 1 {
+		t.Fatal("recovery failed")
+	}
+	// Edda retains dropped equipment in inventory. Move the recovered actor
+	// to a second fixture location without writing the item or its fuel.
+	_, err = testPool.Exec(ctx, `WITH dest AS (INSERT INTO locations(campaign_id,name) VALUES($1,'Road') RETURNING id) UPDATE player_characters SET current_location_id=dest.id FROM dest WHERE player_characters.id=$2`, f.campaign, f.actor)
+	f.must(err)
+	if after := light(now + 3599); after == nil || after.EffectID != before.EffectID || itemEquipped(t, torch) || light(now+3600) != nil {
+		t.Fatal(after)
 	}
 }
