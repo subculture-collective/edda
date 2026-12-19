@@ -199,6 +199,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/clairvoyance", handlers.AnyRulesWrite, actionH.SetClairvoyanceRuling)
 						campaign.Put("/character/clairvoyance-view", handlers.AnyRulesWrite, actionH.SetClairvoyanceView)
 						campaign.Put("/character/clairvoyance-orb", handlers.AnyRulesWrite, actionH.SetClairvoyanceOrb)
+						campaign.Put("/character/arcane-eye", handlers.AnyRulesWrite, actionH.SetArcaneEyeRuling)
+						campaign.Put("/character/alter-self", handlers.AnyRulesWrite, actionH.SetAlterSelfAppearanceRuling)
 						campaign.Get("/character/druidic", actionH.Druidic)
 						campaign.Post("/character/druidic", handlers.AnyRulesWrite, actionH.Druidic)
 						campaign.Get("/character/body-age", actionH.BodyAge)

@@ -404,7 +404,8 @@ Advantage, unless the other creature can see Invisible creatures. A live spell
 also gives Advantage on Initiative when the encounter starts. The sheet lists a
 live Invisibility as the `spell-invisible` capability.
 
-**Not modelled.** Fly's fall when it ends: Edda has no altitude. `srd521.ResolveFlyEnd` decides it from stated facts (see the [fifth wave](#fifth-wave-sorcerer-spell-items-2151)), but no cast calls it (#1336).
+[Fly endings](declared-fall.md#record-height-during-fly-1336) use the GM's
+recorded height and landing to open the Feather Fall reaction window.
 Creatures can't be targeted, and the invisible creature's gear is not tracked.
 Damage that a spell cast before the Invisibility deals later (Acid Arrow's
 second damage) is that earlier cast's, so it ends nothing: an Edda reading of
@@ -771,7 +772,7 @@ its earlier one. They end when their span runs out; they live in the encounter a
 are not tracked afterwards. Zone of Truth's lie is the GM's judgement, not an
 engine check. Flame Blade's free hand isn't tracked, so casting it with full
 hands isn't refused. Weird's and Meteor Swarm's targets come from rulings, not
-geometry. Flaming Sphere, Dragon's Breath, True Strike and
+geometry. Flaming Sphere, True Strike and
 Magic Circle stay open: they need movement, creature size, a granted action or a
 weapon attack made inside a cast.
 
@@ -806,14 +807,8 @@ dealt, the Concentration it would have replaced stays, and nothing is refunded; 
 receipt keeps the draw (`slow_cast`). A spell without a Somatic component, or one
 cast with Subtle Spell, draws nothing. Edda's old d20 next-turn delay is not the rule.
 
-### Rule functions with no caller (#1336, #1345)
+### Rule function with no caller (#1345)
 
-- **Fly's ending fall.** `srd521.ResolveFlyEnd` decides from stated facts: the creature
-  falls only when its height above the ground is stated and above 0, no other source
-  keeps it aloft and nothing stops the fall. An unknown height is an error that asks for a
-  ruling, never an inferred fall. No cast or ending calls it: Edda keeps no altitude, and the
-  ending (a lost Concentration, a new cast, the minute) has no single place to hang it.
-  A declared fall that Feather Fall stops already works, see [declared fall](declared-fall.md).
 - **Globe of Invulnerability.** `srd521.GlobeBlocks` says a spell of level 5 or less (one more
   for each slot level above 6) cast from outside the 10-foot Emanation does not affect a creature
   inside; a spell cast from inside, a higher spell, an attack that is not a spell and a target
@@ -858,15 +853,15 @@ production casting, and no player can reach the isolated fixtures.
 | Dominate Person (5, Bard, Sorcerer, Wizard), charm (#1299) | Action, V and S, 60 feet, **encounter only**. One Humanoid the caster sees (a type left unstated is not offered; a ruled non-Humanoid looks like a success, rolls nothing and the slot is spent) makes a Wisdom saving throw, with **Advantage** while the caster or its allies fight it, which an active encounter means (two d20). A failure gives a Charmed instance bound to the cast and to the caster (`Source` Dominate Person, `Creator` the caster), tied to the Concentration. The Concentration and the charm last the span the slot gives: 1 minute (level 5), 10 minutes (6), 1 hour (7), 8 hours (8 or 9). The charm ends with the Concentration, and the Charmed foe takes its turn without attacking its charmer. **Not played:** the telepathic command and the Reaction it may command (#1300) and the save it repeats whenever it takes damage (#1301), so the receipt says so and damage does not end the charm. |
 | Dominate Monster (8, Bard, Sorcerer, Warlock, Wizard), charm (#1296) | The same for any creature, at level 8: no type is needed. 1 hour with a level 8 slot and 8 hours with a level 9 slot; never the 1 minute of Dominate Person. Commands and the save after damage are #1297 and #1298 and are not played. |
 | Prismatic Spray (7, Bard, Sorcerer, Wizard), rays 1 to 5 (#1387) | Action, V and S, Self. Each creature in a ruled 60-foot Cone (`srd521_spell_areas`, distance 0) makes a Dexterity saving throw, and a d8 rolled **for each creature** picks its ray: 1 Fire, 2 Acid, 3 Lightning, 4 Poison, 5 Cold. Each deals 12d6 of its type, half on a success; a higher slot adds nothing. The caster chooses no ray, and the preview picks none. The d8, the 12d6 and the save are rolled in that order for each creature. Careful Spell and Heightened Spell apply as for other area spells; Empowered Spell is refused, since each creature rolls its own damage. **Not played:** rays 6 (Indigo, #1388), 7 (Violet, #1389) and 8 (roll twice, #1390): a creature that rolls one is unaffected and rolls no save. |
-| Dragon's Breath (2, Sorcerer, Wizard), grant (#1302) | Bonus Action, V, S and a hot pepper, Touch, Concentration up to 1 minute. The cast **requires a type**: `dragons-breath:acid`, `:cold`, `:fire`, `:lightning` or `:poison` (Thunder is refused). The willing creature touched is **the caster**; another recipient is not played. The type and the recipient are saved in the Concentration (`choice`, `recipient_ids`), so a forged or changed record reads as no breath. `dragons-breath:repeat` is the exhalation: a Magic action, no slot, a ruled 15-foot Cone (`srd521_spell_areas` for `dragons-breath`, distance 0). Each creature the ruling names, a character or not and friend or foe, makes a Dexterity saving throw and takes 3d6 of the chosen type on a failure and half on a success, 1d6 more for each slot level above 2 (the slot of the cast). The type is fixed at the cast; the breath is not free and needs the live Concentration. The Draconic Sorcerer's always-prepared Dragon's Breath casts the same way. |
+| Dragon's Breath (2, Sorcerer, Wizard), grant and breath (#1302, #1303) | Bonus Action, V, S and a hot pepper, Touch, Concentration up to 1 minute. The cast **requires a type**: `dragons-breath:acid`, `:cold`, `:fire`, `:lightning` or `:poison` (Thunder is refused). Choose yourself or a willing owned character in touch range. The recipient uses its own action and the caster's save DC. The type and the recipient are saved in the Concentration (`choice`, `recipient_ids`), so a forged or changed record reads as no breath. `dragons-breath:repeat` is the exhalation: a Magic action, no slot, a ruled 15-foot Cone (`srd521_spell_areas` for `dragons-breath`, distance 0). Each creature the ruling names, a character or not and friend or foe, makes a Dexterity saving throw and takes 3d6 of the chosen type on a failure and half on a success, 1d6 more for each slot level above 2 (the slot of the cast). The type is fixed at the cast; the breath is not free and needs the live Concentration. The Draconic Sorcerer's always-prepared Dragon's Breath casts the same way. |
 
 Levitate (#1364) is **rules-only, with no caller**: `ResolveLevitate`, `LevitateAltitudeChange` and
 `LevitateEnds` decide from stated facts. A creature or loose object of 500 pounds or less within
 60 feet rises up to 20 feet; an unwilling creature that succeeds on its Constitution save is
 unaffected; the caster changes altitude by up to 20 feet on its own turn, a creature's own as part
 of its move and another target's with a Magic action while within range; the ending floats gently
-to the ground with no fall. Edda keeps no altitude, no movement and no object weights, as for
-Fly (#1336), so nothing casts it, the record stays unavailable and #1364 keeps it.
+to the ground with no fall. Levitate needs its own movement, height and object weight
+rulings. The Fly landing ruling does not authorize it.
 
 Flame Blade's manifest (#1327) was already in main (the fourth wave, above): the blade, its Bright
 and Dim Light, `flame-blade:release` (no action, the spell goes on), `flame-blade:reinvoke` (a Bonus

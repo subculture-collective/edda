@@ -153,27 +153,32 @@ type CohortPlan struct {
 	DancingLights     *DancingLightsPlan
 	MageHand          *MageHandPlan
 	FlamingSphere     *FlamingSpherePlan
+	// The recipient spends its action, using the concentrating caster's DC.
+	DragonBreathDC     int
+	DragonBreathCastID string
 	// Material is the owned costly component the cast consumes.
-	Material           *CohortMaterial
-	Lore               *srd521.LegendLoreSubject
-	IvoryStrips        []CohortMaterial
-	Identify           []IdentifyFinding
-	Scrying            *ScryingPlan
-	SummonDragon       *DragonPlacementDraft
-	PrivateSanctum     *SanctumPlan
-	MagicMouth         *MagicMouthPlan
-	InstantSummons     *InstantSummonsPlan
-	Glibness           *GlibnessPlan
-	Dead               *DeadPlan
-	Contact            *ContactPlan
-	ProgrammedIllusion *ProgrammedPlan
-	MisleadRuling      *MisleadRuling
-	MisleadDouble      *srd521.MisleadDouble
-	MisleadOperation   *MisleadOperation
-	Clairvoyance       *ClairvoyancePlan
-	ArcaneSword        *ArcaneSwordRuling
-	ArcaneSwordMark    *srd521.ArcaneSwordMark
-	Hallucinatory      *HallucinatoryPlan
+	Material            *CohortMaterial
+	Lore                *srd521.LegendLoreSubject
+	IvoryStrips         []CohortMaterial
+	Identify            []IdentifyFinding
+	Scrying             *ScryingPlan
+	SummonDragon        *DragonPlacementDraft
+	PrivateSanctum      *SanctumPlan
+	MagicMouth          *MagicMouthPlan
+	InstantSummons      *InstantSummonsPlan
+	Glibness            *GlibnessPlan
+	Dead                *DeadPlan
+	Contact             *ContactPlan
+	ProgrammedIllusion  *ProgrammedPlan
+	MisleadRuling       *MisleadRuling
+	MisleadDouble       *srd521.MisleadDouble
+	MisleadOperation    *MisleadOperation
+	Clairvoyance        *ClairvoyancePlan
+	ArcaneEye           *ArcaneEyePlan
+	AlterSelfAppearance *srd521.AlterSelfAppearanceRuling
+	ArcaneSword         *ArcaneSwordRuling
+	ArcaneSwordMark     *srd521.ArcaneSwordMark
+	Hallucinatory       *HallucinatoryPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	SunburstOverlap *SunburstOverlap
@@ -981,7 +986,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1165,7 +1170,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell:
+		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell:
 			return t.ID != pc.ID
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
@@ -1563,6 +1568,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
 			blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 		}
+	case spell.ID == srd521.AlterSelfSpell:
+		blocked = prepareAlterSelf(pc, plan, now, self)
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 	case spell.ID == srd521.ArcaneSwordSpell:
@@ -1577,6 +1584,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.SummonDragonSpell:
 		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, now, lock)
+	case spell.ID == srd521.ArcaneEyeSpell:
+		blocked, err = prepareArcaneEye(ctx, database, campaign, pc, plan, casting, now)
 	case spell.ID == srd521.PrivateSanctumSpell:
 		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.DancingLightsSpell:
@@ -2240,6 +2249,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	if plan.AlterSelfAppearance != nil {
+		revision = append(revision, plan.AlterSelfAppearance)
+	}
+	if plan.ArcaneEye != nil {
+		revision = append(revision, plan.ArcaneEye)
+	}
 	if plan.DancingLights != nil || plan.MageHand != nil {
 		revision = append(revision, plan.DancingLights, plan.MageHand)
 	}
@@ -2404,6 +2419,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = []string{fmt.Sprintf("Perceive through your sensor's selected %s sense. No action or slot; other sense stays unavailable until you switch.", mode)}
 		}
 	}
+	if plan.ArcaneEye != nil {
+		switch choice {
+		case srd521.ArcaneEyeMove:
+			preview.Options = []string{fmt.Sprintf("Move your Arcane Eye %d feet through the authorized route as a Bonus Action.", *plan.ArcaneEye.Ruling.DistanceFeet)}
+		case srd521.ArcaneEyePerceive:
+			preview.Options = []string{"Receive only the current GM-authorized visual observation through your Arcane Eye. No hearing."}
+		default:
+			preview.Options = append(preview.Options, "Create an invisible, invulnerable Arcane Eye at the authorized visible point within 30 feet. It has Darkvision 30 feet.")
+		}
+	}
 
 	if plan.FamiliarTouch != nil {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
@@ -2513,6 +2538,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Reason = "This option spends no slot."
 			return result, nil
 		}
+		if _, changing := srd521.AlterSelfChange(choice); changing {
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+			preview.Options = []string{"Change your active Alter Self form as a Magic action. The concentration deadline stays the same."}
+		}
 		switch choice {
 		case srd521.MisleadMove:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
@@ -2523,7 +2552,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch:
+		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}

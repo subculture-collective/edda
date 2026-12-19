@@ -1519,6 +1519,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				}
 			case "sorcerer":
 				changes = map[string]any{
+					"subclass": f.Subclass, "draconic_hp": f.DraconicHP,
 					"metamagic": f.Metamagic, "elemental_affinity": f.ElementalAffinity,
 					"sorcerer_cantrip_replaced_at": f.SorcererCantripReplacedAt,
 					"sorcerer_spell_replaced_at":   f.SorcererSpellReplacedAt,
@@ -2612,13 +2613,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	// The spell receipt can identify a controlled object or a private scene.
-	privateCantrip := prepared.Cohort != nil && (prepared.Cohort.MageHand != nil || prepared.Cohort.DancingLights != nil)
-	if prepared.Cohort != nil && (privateCantrip || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
+	privateScene := prepared.Cohort != nil && (prepared.Cohort.MageHand != nil || prepared.Cohort.DancingLights != nil || prepared.Cohort.ArcaneEye != nil)
+	if prepared.Cohort != nil && (privateScene || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage
 		// The encounter is reloaded from session history. Keep its normal
 		// authoritative budget, not the private spell receipt.
-		if (privateCantrip || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Scrying != nil && prepared.Cohort.Scrying.Sensor != nil || prepared.Cohort.Clairvoyance != nil || prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
+		if (privateScene || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Scrying != nil && prepared.Cohort.Scrying.Sensor != nil || prepared.Cohort.Clairvoyance != nil || prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
 			state, err = json.Marshal(map[string]any{"encounter": encounter})
 			if err != nil {
 				return nil, err
@@ -2686,7 +2687,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if err := db.ExpireDraconicManifestations(ctx, tx, campaignID); err != nil {
+	if err := db.ExpireCastingEffects(ctx, tx, campaignID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) VALUES($1,$2,$3,'game_action',$4,$5)`, db.ToPgUUID(campaignID), turn, "Confirm "+label+" "+preview.Intent.Kind, historyNarrative, historyCalls); err != nil {

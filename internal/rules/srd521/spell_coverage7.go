@@ -184,7 +184,7 @@ func PrismaticRayDamage(total int, success bool) int {
 // cast with slot: 3, and 1 more for each slot level above 2.
 func DragonsBreathDiceFor(slot int) int { return DragonsBreathDice + max(0, slot-2) }
 
-// DragonsBreathLive is the chosen damage type of the caster's live Dragon's
+// DragonsBreathLive is the chosen damage type of a recipient's live Dragon's
 // Breath at campaign second now, or "". The type is saved in the
 // Concentration's Choice, so a changed or forged record reads as no spell.
 func DragonsBreathLive(c *Concentration, caster string, now int) string {

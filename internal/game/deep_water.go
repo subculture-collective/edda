@@ -228,6 +228,8 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 		p.Reason = "A current Speed of zero cannot sustain swimming."
 		return result, nil
 	}
+	fullEnd := result.Clock + srd521.SwimHourSeconds
+	aquatic := ActiveAlterSelf(pc.Stats, pc.ID, result.Clock)
 	if sheet.SwimSpeed > 0 {
 		if sheet.SwimSpeed != walk {
 			p.Reason = "Different Swim Speed budgets require adjudication."
@@ -240,13 +242,14 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 			return c.ID == srd521.FeatureGiftOfTheDepths && c.SourceID == "srd-5.2.1:content/warlock/invocations/gift-of-the-depths"
 		}):
 			prepared.Source = "srd-5.2.1:content/warlock/invocations/gift-of-the-depths"
+		case aquatic != nil && aquatic.Choice == srd521.AlterSelfAquatic && aquatic.ExpiresAt >= fullEnd:
+			prepared.Source, prepared.EffectID = srd521.SourceID(srd521.AlterSelfSpell), aquatic.ID
 		default:
 			p.Reason = "The Swim Speed has no qualified sustained owner."
 			return result, nil
 		}
 		prepared.SwimSpeed = current
 	}
-	fullEnd := result.Clock + srd521.SwimHourSeconds
 	effect, err := srd521.DecodeFreedomOfMovement(pc.Stats)
 	if err != nil {
 		p.Reason = "Freedom of Movement effect unreadable."

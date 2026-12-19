@@ -314,6 +314,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return ""
 	}
+	if spell.ID == ArcaneEyeSpell && (choice == ArcaneEyeMove || choice == ArcaneEyePerceive) {
+		if slot != 0 {
+			return "Using a live Arcane Eye spends no spell slot."
+		}
+		return ""
+	}
 	if spell.ID == HallucinatoryTerrainSpell && choice == HallucinatoryWitness {
 		if slot != 0 {
 			return "The terrain witness review needs no slot."

@@ -48,6 +48,9 @@ func (m *rulingMock) DeclareRoute(_ context.Context, _, owner, from, to uuid.UUI
 	return nil, err
 }
 func (m *rulingMock) DeclareFall(_ context.Context, _, owner, actor uuid.UUID, d game.DeclaredFall) (*game.DeclaredFall, error) {
+	if owner == m.owner && actor == m.actor && d.Flying != nil && *d.Flying && d.Landing == "water" && *d.HeightFeet == 20 && !*d.OntoCreature && !*d.FallPrevention {
+		m.writes = append(m.writes, "fly-height")
+	}
 	if owner == m.owner && actor == m.actor && d.Validate() == nil && d.Landing == "solid" && *d.HeightFeet == 30 {
 		m.writes = append(m.writes, "fall")
 	}
@@ -82,7 +85,7 @@ func TestTUIOwnerRulings(t *testing.T) {
 		u.send(bad)
 		u.send("/confirm-gm")
 	}
-	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm movement acrobatic-wall required-passed", "/gm movement acrobatic-liquid required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground", "/gm air airless-nonwater", "/gm air choking", "/gm air breathing", "/gm flame 1 open", "/gm weather heavy-snow whole-scene", "/gm weather heavy-rain whole-scene", "/gm ice enter step"} {
+	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm movement acrobatic-wall required-passed", "/gm movement acrobatic-liquid required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground", "/gm air airless-nonwater", "/gm air choking", "/gm air breathing", "/gm flame 1 open", "/gm weather heavy-snow whole-scene", "/gm weather heavy-rain whole-scene", "/gm ice enter step", "/gm fly-height 20 water"} {
 		u.send("/gm")
 		u.send(cmd)
 		u.shows("Tactical Mind")

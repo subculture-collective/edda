@@ -60,6 +60,26 @@ func GuidanceCastID(ctx context.Context, database statedb.DBTX, campaign, actor 
 	return "", nil
 }
 
+// ActiveAlterSelf reads only a form that the actor cast on itself. The same
+// clock and concentration ID govern movement, sheet effects and strikes.
+func ActiveAlterSelf(stats []byte, actor uuid.UUID, now int) *srd521.Concentration {
+	var saved struct {
+		Rules struct {
+			Casting struct {
+				Concentration *srd521.Concentration `json:"concentration"`
+			} `json:"casting"`
+		} `json:"srd521"`
+	}
+	if json.Unmarshal(stats, &saved) != nil {
+		return nil
+	}
+	c := saved.Rules.Casting.Concentration
+	if c == nil || c.Spell != srd521.AlterSelfSpell || c.StartedAt > now || c.ExpiresAt <= now || len(c.RecipientIDs) != 1 || c.RecipientIDs[0] != actor.String() || !srd521.AlterSelfChoice(c.Choice) {
+		return nil
+	}
+	return c
+}
+
 // WardingBond is one live bond on its target.
 type WardingBond struct {
 	CasterID uuid.UUID

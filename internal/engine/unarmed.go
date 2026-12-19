@@ -81,7 +81,12 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 				facts.Advantage = nil
 			}
-			attack, err := srd521.ResolveUnarmedStrike(sheet, ac, facts, entry, dice)
+			var attack *srd521.AttackReceipt
+			if active := game.ActiveAlterSelf(pc.Stats, pc.ID, prepared.Clock); active != nil && srd521.AlterSelfDamageType(active.Choice) != "" {
+				attack, err = srd521.ResolveAlterSelfUnarmed(sheet, ac, facts, active.Choice, dice)
+			} else {
+				attack, err = srd521.ResolveUnarmedStrike(sheet, ac, facts, entry, dice)
+			}
 			if err != nil {
 				return nil, "", err
 			}

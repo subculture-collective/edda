@@ -25,13 +25,30 @@ assigns. The server refuses a declaration that fails the checks below, an
 unknown field, a second declaration while one is unresolved, and a fall during
 an active encounter.
 
-These fail closed with a reason and no roll:
+### Record height during Fly (#1336)
+
+In GM rulings choose **Declared fall**, check **Record height while Fly is active**,
+and enter the height and landing. In the terminal use `/gm fly-height 30 solid`,
+then `/confirm-gm`. The same endpoint accepts `flying: true` for an active Fly
+recipient. Zero feet clears an earlier height. The other two flags must be false.
+
+A positive height saves a possible landing in `srd521_fly_landing`. Each
+recipient has their own height. When the last Fly ends through dismissal,
+replacement, concentration loss or expiry, the server creates a pending fall
+in the same transaction unless active Dragon Wings keep the character aloft.
+The player can react with Feather Fall before resolving the fall. The server
+never derives a height from Fly Speed or distance travelled. Without a height
+ruling the GM must adjudicate any fall separately.
+
+### Unsupported declarations
+
+The following cases require adjudication before any roll.
+
 
 - a missing or negative height, or a missing landing;
 - any other landing, such as acid or lava;
-- unknown flying, creature or magic facts, or any of them `true`: falls out of
-  flight, onto a creature and with Feather Fall, Slow Fall or similar magic
-  are excluded;
+- an unknown flight, creature or prevention fact, flight without an active Fly
+  spell, landing on a creature or a predeclared fall prevention effect
 - any field the slice does not know;
 - an active encounter, or an actor at 0 HP.
 

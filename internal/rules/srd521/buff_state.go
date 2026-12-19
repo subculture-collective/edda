@@ -50,6 +50,7 @@ var buffSpells = []CohortSpell{
 	{ID: InvisibilitySpell, Label: "Invisibility", Level: 2, Casting: CastingAction, Concentration: 3600, RangeFeet: 5, Somatic: true, MaterialText: "an eyelash in gum arabic"},
 	{ID: FlySpell, Label: "Fly", Level: 3, Casting: CastingAction, Concentration: 600, RangeFeet: 5, Somatic: true, MaterialText: "a feather"},
 	{ID: GreaterInvisibilitySpell, Label: "Greater Invisibility", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
+	{ID: AlterSelfSpell, Label: "Alter Self", Level: 2, Casting: CastingAction, Concentration: 3600, Somatic: true},
 }
 
 // IsBuffSpell reports a spell this file owns.

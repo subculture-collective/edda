@@ -49,7 +49,7 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 	if err = ExpireAid(ctx, database, campaignID); err != nil {
 		return day, hour, minute, err
 	}
-	return day, hour, minute, ExpireDraconicManifestations(ctx, database, campaignID)
+	return day, hour, minute, ExpireCastingEffects(ctx, database, campaignID)
 }
 
 // expireAidSQL ends every applying Aid the campaign clock has passed. Its bonus
@@ -122,5 +122,30 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
  n.properties#>'{srd521_draconic_spirit,expires_at}' <= to_jsonb(clock.seconds) OR NOT EXISTS (
  SELECT 1 FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.id::text=n.properties#>>'{srd521_draconic_spirit,caster_id}' AND p.hp>0 AND p.status='active'
  AND p.stats#>>'{srd521,casting,concentration,id}'=n.properties#>>'{srd521_draconic_spirit,cast_id}' AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon'))`, ToPgUUID(campaign))
+	return err
+}
+
+// ExpireCastingEffects runs in the same transaction as spell replacement,
+// dismissal, concentration loss or clock advancement. When the last Fly ends,
+// promote the ruled landing to the existing fall/Feather Fall reaction flow.
+// A second caster can sustain flight. Manifested Dragon Wings can stop a fall.
+func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
+	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
+		return err
+	}
+	_, err := database.Exec(ctx, `WITH clock AS (
+ SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
+ )
+ UPDATE player_characters p SET stats=(p.stats-'srd521_fly_landing') ||
+ CASE WHEN (p.stats#>>'{srd521,features,dragon_wings_until}')::bigint>clock.seconds
+ THEN '{}'::jsonb ELSE jsonb_build_object('srd521_fall',p.stats->'srd521_fly_landing') END,updated_at=clock_timestamp()
+ FROM clock
+ WHERE p.campaign_id=$1 AND p.stats ? 'srd521_fly_landing' AND NOT p.stats ? 'srd521_fall'
+ AND NOT EXISTS (
+ SELECT 1 FROM player_characters c WHERE c.campaign_id=p.campaign_id AND c.status='active' AND c.hp>0
+ AND c.stats#>>'{srd521,casting,concentration,spell}'='fly'
+ AND c.stats#>'{srd521,casting,concentration,recipient_ids}' ? p.id::text
+ AND (c.stats#>>'{srd521,casting,concentration,started_at}')::bigint<=clock.seconds
+ AND (c.stats#>>'{srd521,casting,concentration,expires_at}')::bigint>clock.seconds)`, ToPgUUID(campaign))
 	return err
 }

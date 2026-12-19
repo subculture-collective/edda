@@ -57,10 +57,25 @@ for (const width of [390, 1440]) {
     await review.click();
     await confirm.click();
     await expect(form).toContainText('Ruling recorded');
+    for (const cancel of [true, false]) {
+      await kind.selectOption('fall');
+      await form.getByLabel('Record height while Fly is active').check();
+      await form.getByLabel('Landing').selectOption('solid');
+      await form.getByLabel('Height in feet').fill('20');
+      await review.click();
+      await expect(form).toContainText('20 feet above solid ground while Fly lasts');
+      if (cancel) {
+        await form.getByRole('button', { name: 'Cancel ruling' }).click();
+        expect(writes).toHaveLength(3);
+      }
+    }
+    await confirm.click();
+    await expect(form).toContainText('Ruling recorded');
     expect(writes).toEqual([
       ['/rulings/doors', 'POST', { actor_id: 'hero', location_id: 'gate', name: 'Oak gate', state: 'closed', locked: false, hidden: false, distance_feet: 5 }],
       ['/locations/gate/routes/wood', 'PUT', { profile: 'travel-route-v1', distance_feet: 5280, terrain: 'forest', good_road: false, forest_check: 'track-known-trail', tracking_dc: 13 }],
       ['/character/fall', 'POST', { actor_id: 'hero', height_feet: 35, landing: 'water', flying: false, onto_creature: false, fall_prevention: false }],
+      ['/character/fall', 'POST', { actor_id: 'hero', height_feet: 20, landing: 'solid', flying: true, onto_creature: false, fall_prevention: false }],
     ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     current.created_by = 'someone-else';
@@ -68,7 +83,7 @@ for (const width of [390, 1440]) {
     await tab.click();
     await expect(page.getByLabel('Character action')).toBeVisible();
     await expect(open).toHaveCount(0);
-    expect(writes).toHaveLength(3);
+    expect(writes).toHaveLength(4);
     expect(game.actions).toEqual([]);
   });
 }

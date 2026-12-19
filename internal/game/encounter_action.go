@@ -1496,7 +1496,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/spells/jump")
 		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
-			ruled, matching, err := ApplyMovementRuling(pc, encounter, intent)
+			ruled, matching, err := ApplyMovementRuling(pc, encounter, intent, result.Clock)
 			if err != nil {
 				p.Encounter = nil
 				return unavailable(err.Error())

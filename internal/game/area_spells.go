@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -596,9 +597,13 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	switch {
 	case spell.ID == srd521.DragonsBreathSpell && choice != srd521.CohortRepeat:
-		// The willing creature touched is the caster; the exhalation is its own
-		// Magic action later.
-		plan.Targets = []CohortTarget{self}
+		// The recipient must be a willing character the caster can touch. It
+		// uses its own later Magic action while the caster concentrates.
+		allies, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: 0, willing: true}, lock)
+		if err != nil {
+			return "", err
+		}
+		plan.Targets = append([]CohortTarget{self}, living(allies)...)
 	case choice == srd521.CohortShake || choice == srd521.CohortDisperse:
 		plan.Targets = []CohortTarget{self}
 		c := casting.Concentration
@@ -875,6 +880,122 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 	}
 	return "", err
+}
+
+type dragonBreathGrant struct {
+	caster        uuid.UUID
+	slot, started int
+	breath        string
+	dc            int
+	castID        string
+}
+
+// readDragonBreathGrant finds the one live caster grant for a recipient. The
+// recipient never receives spellcasting or a slot; it receives only this
+// caster's repeat Magic action while that concentration remains live.
+func readDragonBreathGrant(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int, lock bool) (*dragonBreathGrant, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT id,stats,level,hp,max_hp,experience FROM player_characters WHERE campaign_id=$1 AND status='active' AND hp>0 AND stats#>>'{srd521,casting,concentration,spell}'=$2 AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3`+locking, campaign, srd521.DragonsBreathSpell, recipient.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var found *dragonBreathGrant
+	for rows.Next() {
+		var raw []byte
+		var level, hp, maxHP, xp int
+		var caster uuid.UUID
+		if err := rows.Scan(&caster, &raw, &level, &hp, &maxHP, &xp); err != nil {
+			return nil, err
+		}
+		var envelope struct {
+			Build srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(raw, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil {
+			continue
+		}
+		c := envelope.Build.Casting.Concentration
+		if c == nil || srd521.DragonsBreathLive(c, recipient.String(), now) == "" {
+			continue
+		}
+		a := envelope.Build.Casting.SpellCohort.Area
+		sheet, err := srd521.Project(raw, level, hp, maxHP, xp)
+		if err != nil || a == nil || a.CastID != c.ID || a.SlotLevel < 2 || srd521.SpellSaveDC(sheet) < 1 {
+			continue
+		}
+		candidate := &dragonBreathGrant{caster: caster, slot: a.SlotLevel, started: c.StartedAt, breath: srd521.DragonsBreathLive(c, recipient.String(), now), dc: srd521.SpellSaveDC(sheet), castID: c.ID}
+		// Two casters can grant the same recipient a breath. The stronger cast
+		// wins, then the most recent cast, then its stable UUID; this is both
+		// deterministic for projection and rechecked under confirmation lock.
+		if found == nil || candidate.slot > found.slot || candidate.slot == found.slot && (candidate.started > found.started || candidate.started == found.started && candidate.castID > found.castID) {
+			found = candidate
+		}
+	}
+	return found, rows.Err()
+}
+
+// A recipient need not have a casting build. Use the same actor, area and
+// encounter checks as a cast, with only the live grant as its entitlement.
+func prepareDragonBreathRecipient(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	preview, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
+	if err != nil {
+		return nil, err
+	}
+	preview.Intent, preview.Modifier = intent, nil
+	result := &StoredAction{Preview: preview, SelfName: pc.Name}
+	if !preview.Available {
+		return result, nil
+	}
+	preview.Available = false
+	if intent.SlotLevel != 0 || intent.Ability != "" || intent.Skill != "" || pc.UserID != campaign.CreatedBy {
+		preview.Reason = "Dragon's Breath repeat spends no slot and requires the recipient's own action."
+		return result, nil
+	}
+	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+	if !ok || spell.ID != srd521.DragonsBreathSpell || choice != srd521.CohortRepeat {
+		preview.Reason = "Choose the granted Dragon's Breath action."
+		return result, nil
+	}
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	grant, err := readDragonBreathGrant(ctx, database, campaign.ID, pc.ID, now, lock)
+	if err != nil {
+		return nil, err
+	}
+	if grant == nil {
+		preview.Reason = spell.Label + " concentration is required."
+		return result, nil
+	}
+	if grant.caster == pc.ID {
+		return prepareSpellCohort(ctx, database, campaign, pc, intent, lock)
+	}
+	area, blocked, err := readCohortArea(ctx, database, campaign, pc, spell, 0, false, lock)
+	if err != nil {
+		return nil, err
+	}
+	if blocked != "" || area == nil {
+		preview.Reason = blocked
+		return result, nil
+	}
+	plan := &CohortPlan{Spell: spell, Choice: choice, Level: pc.Level, Area: area, RepeatSlot: grant.slot, BreathType: grant.breath, DragonBreathCastID: grant.castID, DragonBreathDC: grant.dc,
+		Targets: []CohortTarget{{ID: pc.ID, Kind: "area", Name: "Ruled area: " + area.Names(), Raw: pc.Stats}}}
+	result.Cohort, result.Clock = plan, now
+	preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+	preview.SourceIDs = []string{srd521.SourceID(spell.ID)}
+	preview.Options = []string{fmt.Sprintf("Exhale %dd6 %s damage in a 15-foot Cone as a Magic action. Each creature makes a Dexterity save for half damage. No slot.", plan.RepeatSlot+1, plan.BreathType)}
+	preview.Targets = []ActionTarget{{ID: pc.ID, Label: plan.Targets[0].Name}}
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, intent, plan.DragonBreathCastID, plan.BreathType, plan.RepeatSlot, plan.DragonBreathDC, plan.Area, now})
+	if err != nil {
+		return nil, err
+	}
+	preview.ExpectedRevision = fmt.Sprintf("dragons-breath-v1:%x", sha256.Sum256(encoded))
+	preview.Available, preview.Reason = true, ""
+	return result, nil
 }
 
 // circleEncounterLimit names why a Circle spell can't be cast in the active
