@@ -376,6 +376,17 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	bullseye, err := game.ReadBullseyeFacts(ctx, e.baseDB, c, pc, false)
+	if err != nil {
+		return nil, err
+	}
+	scene.BullseyeRevision = game.BullseyeRevision(pc, bullseye, encounter)
+	if scene.BullseyeRevision != "" {
+		scene.BullseyeLanterns = bullseye.Lanterns
+		for _, t := range bullseye.Targets {
+			scene.BullseyeTargets = append(scene.BullseyeTargets, game.RulingExit{ID: t.ID, Name: t.Name})
+		}
+	}
 	fireObjects, err := game.TinderboxFireObjects(ctx, e.baseDB, c, pc, false)
 	if err != nil {
 		return nil, err

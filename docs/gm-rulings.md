@@ -979,3 +979,6 @@ The owner route `/rulings/flaming-sphere` and terminal `/gm flaming-sphere FEET 
 
 ### Ready Tinderbox fire fuel
 Use the GM “Known ready fire fuel” ruling or `/gm tinderbox-fire NUMBER exposed|prepared-unexposed`. Choose a known nearby ordinary flammable object only after confirming its actual ready fuel. Confirming the rule does not ignite it. The actor separately previews and confirms `/tinderbox-fire TINDERBOX-ID`; the server derives the action timing from the latest verified rule, never from a client-selected instant ignition. Hidden, distant, attended, magical, already burning, and unqualified objects remain unavailable.
+
+### Bullseye Lantern directional cone
+Use the GM “Bullseye Lantern directional cone” ruling or `/gm bullseye NUMBER [target NUMBER ...]`. Select the actual carried lantern and known targets inside its actual directional beam; the server checks current target distances and binds the rule to the lantern and scene. Outside and unknown direction remain dark unless another source illuminates them. The ruling does not light the lantern or spend fuel. Its separate ignition and extinguishing use the normal lamp item confirmation, and its light ends with the actual fuel.

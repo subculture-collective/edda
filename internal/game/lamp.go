@@ -35,11 +35,14 @@ type carriedFlame struct {
 var carriedFlames = []carriedFlame{
 	{"lamp", "Lamp", srd521.LampBrightFeet, srd521.LampDimFeet},
 	{"hooded-lantern", "Hooded Lantern", 30, 30},
+	{"bullseye-lantern", "Bullseye Lantern", 60, 60},
 	{"candle", "Candle", 5, 5},
 	{"torch", "Torch", 20, 20},
 }
 
-func oilFuel(slug string) bool { return slug == "lamp" || slug == "hooded-lantern" }
+func oilFuel(slug string) bool {
+	return slug == "lamp" || slug == "hooded-lantern" || slug == "bullseye-lantern"
+}
 
 func carriedFlameFor(identity string) (carriedFlame, bool) {
 	for _, source := range carriedFlames {
@@ -97,7 +100,7 @@ func readLampInventory(ctx context.Context, db statedb.DBTX, campaign, actor uui
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, `SELECT id,properties,item_type,rarity,quantity,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id' IN ('lamp','oil','tinderbox','candle','torch','hooded-lantern') OR properties->>'srd521_item' IN ($3,$4,$5,$6,$7,$8)) ORDER BY id`+suffix, campaign, actor, srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil"), srd521.EquipmentIdentityForSlug("tinderbox"), srd521.EquipmentIdentityForSlug("candle"), srd521.EquipmentIdentityForSlug("torch"), srd521.EquipmentIdentityForSlug("hooded-lantern"))
+	rows, err := db.Query(ctx, `SELECT id,properties,item_type,rarity,quantity,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id' IN ('lamp','oil','tinderbox','candle','torch','hooded-lantern','bullseye-lantern') OR properties->>'srd521_item' IN ($3,$4,$5,$6,$7,$8,$9)) ORDER BY id`+suffix, campaign, actor, srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil"), srd521.EquipmentIdentityForSlug("tinderbox"), srd521.EquipmentIdentityForSlug("candle"), srd521.EquipmentIdentityForSlug("torch"), srd521.EquipmentIdentityForSlug("hooded-lantern"), srd521.EquipmentIdentityForSlug("bullseye-lantern"))
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +149,7 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		return a, nil
 	}
 	p.Available, p.Modifier = false, nil
-	p.Reason = "Choose one source-identified carried Lamp, Hooded Lantern, Candle, or Torch and a supported fuel action."
+	p.Reason = "Choose one source-identified carried Lamp, Lantern, Candle, or Torch and a supported fuel action."
 	id, ignite, ok := lampEntry(intent.EntryID)
 	if !ok || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID}) {
 		return a, nil
@@ -222,6 +225,9 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		p.SourceIDs = append(p.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))
 		text = fmt.Sprintf("Light the exposed %s fuel with the Tinderbox as a Bonus Action. Bright %d feet, Dim %d more; %d seconds of fuel remain.", selected.Label, selected.Bright, selected.Dim, plan.After.Remaining)
 	}
+	if selected.Slug == "bullseye-lantern" && ignite {
+		text = "Light exposed Bullseye Lantern fuel with the Tinderbox as a Bonus Action. Bright 60-foot cone, Dim Light 60 feet farther in the cone; actual known cone membership requires a separate GM ruling."
+	}
 	p.Options = []string{text}
 	p.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
 	if needOil {
@@ -250,7 +256,7 @@ func ReadCarriedIllumination(ctx context.Context, db statedb.DBTX, campaign uuid
 	}
 	for _, item := range inv {
 		source, ok := carriedFlameFor(item.Identity)
-		if !ok || item.Quantity != 1 {
+		if !ok || item.Quantity != 1 || source.Slug == "bullseye-lantern" {
 			continue
 		}
 		_, burning, err := item.Fuel.At(now)

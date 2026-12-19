@@ -3,7 +3,7 @@ import { character } from '../fixtures/data';
 import { startingEquipmentPreview } from '../fixtures/actions';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
-for (const [slug, label] of [["lamp", "Lamp"], ["candle", "Candle"], ["torch", "Torch"], ["hooded-lantern","Hooded Lantern"]]) for (const width of [1440, 390]) {
+for (const [slug, label] of [["lamp", "Lamp"], ["candle", "Candle"], ["torch", "Torch"], ["hooded-lantern","Hooded Lantern"],["bullseye-lantern","Bullseye Lantern"]]) for (const width of [1440, 390]) {
   test(`${label} ignition cancel and reconnect at ${width}px`, async ({ page, game }) => {
     void game;
     await page.setViewportSize({ width, height: 844 });
