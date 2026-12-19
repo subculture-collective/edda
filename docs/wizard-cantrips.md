@@ -32,7 +32,7 @@ outputs on their own class fixtures. Test files are in `internal/handlers/`.
 ## Placing the lights and the hand
 
 On an entitled Wizard or Sorcerer fixture, the campaign owner records one
-placement with `PUT /campaigns/{id}/character/cantrip-ruling`. Send either
+placement with `PUT /api/v1/campaigns/{id}/character/cantrip-ruling`. Send either
 `dancing_lights` or `mage_hand` with the current `actor_id` and `location_id`.
 Set `clear_path` to true only when the path is clear. The server assigns revisions.
 Players select a spell option, review the cost and confirm using their
