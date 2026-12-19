@@ -20,7 +20,7 @@ import (
 // then the weapon's mastery property and the Cunning Strike effect. The caller
 // has spent the attack or Reaction. It returns the receipt and its narration.
 func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
-	table, known := srd521.LookupWeapon(prepared.Weapon)
+	table, known := srd521.LookupAttackWeapon(prepared.Weapon)
 	item, options, ok := srd521.ParseWeaponEntry(request.Intent.EntryID)
 	if !known || !ok {
 		return nil, "", ErrActionRefresh
@@ -796,7 +796,7 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if window == nil || request.TargetID != uuid.Nil {
 		return nil, "", ErrActionRefresh
 	}
-	weapon, known := srd521.LookupWeapon(window.Weapon)
+	weapon, known := srd521.LookupAttackWeapon(window.Weapon)
 	_, options, ok := srd521.ParseWeaponEntry(window.Entry)
 	weapon = srd521.AttackWeapon(weapon, options)
 	target := preparedTarget(prepared, window.TargetID)

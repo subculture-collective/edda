@@ -10,8 +10,9 @@ const LampDimFeet = 30
 const LampFuelKey = "srd521_lamp_fuel"
 
 type LampFuel struct {
-	Remaining int  `json:"remaining_seconds"`
-	LitAt     *int `json:"lit_at"`
+	Remaining   int  `json:"remaining_seconds"`
+	LitAt       *int `json:"lit_at"`
+	HoodLowered bool `json:"hood_lowered,omitempty"`
 }
 
 func (f LampFuel) At(now int) (remaining int, burning bool, err error) {
@@ -45,12 +46,12 @@ func ChangeLampFuel(f LampFuel, now int, ignite, newFlask bool) (LampFuel, error
 		if newFlask {
 			remaining = LampFuelSeconds
 		}
-		return LampFuel{Remaining: remaining, LitAt: &now}, nil
+		return LampFuel{Remaining: remaining, LitAt: &now, HoodLowered: f.HoodLowered}, nil
 	}
 	if !burning {
 		return f, fmt.Errorf("The lamp is not burning.")
 	}
-	return LampFuel{Remaining: remaining}, nil
+	return LampFuel{Remaining: remaining, HoodLowered: f.HoodLowered}, nil
 }
 
 type LampReceipt struct {

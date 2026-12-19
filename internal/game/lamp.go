@@ -18,13 +18,16 @@ type LampPlan struct {
 	OilQuantity          int
 	Slug                 string
 	Ignite               bool
+	Hood                 string
+	Hold                 string
+	Equipped             bool
 	Before, After        srd521.LampFuel
 }
 
-func lampEntry(entry string) (uuid.UUID, bool, bool) {
+func lampEntry(entry string) (uuid.UUID, string, bool) {
 	raw, mode, ok := strings.Cut(entry, ":lamp-")
 	id, err := uuid.Parse(raw)
-	return id, mode == "ignite", ok && err == nil && id != uuid.Nil && (mode == "ignite" || mode == "extinguish")
+	return id, mode, ok && err == nil && id != uuid.Nil && (mode == "ignite" || mode == "extinguish" || mode == "lower" || mode == "raise" || mode == "hold" || mode == "stow")
 }
 
 type carriedFlame struct {
@@ -68,7 +71,7 @@ func lampIdentity(props []byte, kind, rarity string) (string, srd521.LampFuel, b
 		case "srd521_id", "srd521_item", "srd521_acquisition":
 		case srd521.LampFuelKey:
 			flame, known := carriedFlameFor(id.Identity)
-			if !known || !decodeLampFuel(v, &fuel) || (!oilFuel(flame.Slug) && (fuel.Remaining != 3600 || fuel.LitAt == nil)) {
+			if !known || !decodeLampFuel(v, &fuel) || (fuel.HoodLowered && flame.Slug != "hooded-lantern") || (!oilFuel(flame.Slug) && (fuel.Remaining != 3600 || fuel.LitAt == nil)) {
 				return "", fuel, false
 			}
 		default:
@@ -80,7 +83,7 @@ func lampIdentity(props []byte, kind, rarity string) (string, srd521.LampFuel, b
 
 func decodeLampFuel(raw []byte, fuel *srd521.LampFuel) bool {
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || len(fields) != 2 || fields["remaining_seconds"] == nil || string(fields["remaining_seconds"]) == "null" || fields["lit_at"] == nil {
+	if json.Unmarshal(raw, &fields) != nil || (len(fields) != 2 && !(len(fields) == 3 && string(fields["hood_lowered"]) == "true")) || fields["remaining_seconds"] == nil || string(fields["remaining_seconds"]) == "null" || fields["lit_at"] == nil {
 		return false
 	}
 	return json.Unmarshal(raw, fuel) == nil
@@ -150,7 +153,10 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	}
 	p.Available, p.Modifier = false, nil
 	p.Reason = "Choose one source-identified carried Lamp, Lantern, Candle, or Torch and a supported fuel action."
-	id, ignite, ok := lampEntry(intent.EntryID)
+	id, mode, ok := lampEntry(intent.EntryID)
+	ignite := mode == "ignite"
+	hood := mode == "lower" || mode == "raise"
+	hold := mode == "hold" || mode == "stow"
 	if !ok || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID}) {
 		return a, nil
 	}
@@ -169,6 +175,7 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	for _, i := range inv {
 		if flame, ok := carriedFlameFor(i.Identity); ok && i.ID == id && i.Quantity == 1 {
 			selected, plan.Slug, plan.Before = flame, flame.Slug, i.Fuel
+			plan.Equipped = i.Equipped
 		}
 		switch i.Identity {
 		case srd521.EquipmentIdentityForSlug("oil"):
@@ -189,6 +196,50 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		p.Reason = err.Error()
 		return a, nil
 	}
+	if hold {
+		if selected.Slug != "torch" || plan.Equipped == (mode == "hold") {
+			p.Reason = "Choose an ordinary Torch in the opposite held state."
+			return a, nil
+		}
+		enc, err := ReadEncounter(ctx, db, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if enc != nil && enc.Status == "active" {
+			p.Reason = "Prepare your Torch in a free hand before starting the encounter."
+			return a, nil
+		}
+		hands, err := ReadHeldObjects(ctx, db, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if mode == "hold" {
+			if _, err := FreeHand(hands, nil); err != nil {
+				p.Reason = "Holding the Torch requires one known free hand."
+				return a, nil
+			}
+		}
+		plan.Hold, plan.After = mode, plan.Before
+		p.SourceIDs = []string{srd521.EquipmentIdentityForSlug("torch")}
+		p.Options = []string{mode + " the Torch outside active encounters; its fuel state is unchanged."}
+		p.Costs = nil
+		data, err := json.Marshal([]any{p.ExpectedRevision, now, inv, hands, plan})
+		if err != nil {
+			return nil, err
+		}
+		p.ExpectedRevision = fmt.Sprintf("torch-hold-v1:%x", sha256.Sum256(data))
+		p.Available, p.Reason, p.CostStatus, p.Targets = true, "", "fixture-only", nil
+		a.Item = &ItemPlan{ItemID: id, Lamp: plan}
+		return a, nil
+	}
+	if hood {
+		if selected.Slug != "hooded-lantern" || plan.Before.HoodLowered == (mode == "lower") {
+			p.Reason = "Choose a Hooded Lantern whose hood is in the opposite position."
+			return a, nil
+		}
+		plan.Hood, plan.After = mode, plan.Before
+		plan.After.HoodLowered = mode == "lower"
+	}
 	if ignite && plan.Tinderbox == uuid.Nil {
 		p.Reason = "Ignition needs a carried Tinderbox."
 		return a, nil
@@ -205,7 +256,9 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	if !needOil {
 		plan.Oil, plan.OilQuantity = uuid.Nil, 0
 	}
-	if oilFuel(selected.Slug) {
+	if hood {
+		// Moving the hood never pauses, consumes, or resets the saved fuel.
+	} else if oilFuel(selected.Slug) {
 		plan.After, err = srd521.ChangeLampFuel(plan.Before, now, ignite, needOil)
 	} else {
 		plan.After = srd521.LampFuel{Remaining: 3600, LitAt: &now}
@@ -225,6 +278,16 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		p.SourceIDs = append(p.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))
 		text = fmt.Sprintf("Light the exposed %s fuel with the Tinderbox as a Bonus Action. Bright %d feet, Dim %d more; %d seconds of fuel remain.", selected.Label, selected.Bright, selected.Dim, plan.After.Remaining)
 	}
+	if hood {
+		action = "bonus-action"
+		text = "Raise the Hooded Lantern hood as a Bonus Action: Bright 30 feet, Dim 30 feet farther while lit."
+		if plan.After.HoodLowered {
+			text = "Lower the Hooded Lantern hood as a Bonus Action: only Dim Light within 5 feet while lit."
+		}
+	}
+	if selected.Slug == "hooded-lantern" && ignite && plan.After.HoodLowered {
+		text = "Light the Hooded Lantern with the lowered hood as a Bonus Action: only Dim Light within 5 feet."
+	}
 	if selected.Slug == "bullseye-lantern" && ignite {
 		text = "Light exposed Bullseye Lantern fuel with the Tinderbox as a Bonus Action. Bright 60-foot cone, Dim Light 60 feet farther in the cone; actual known cone membership requires a separate GM ruling."
 	}
@@ -239,7 +302,7 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	}
 	p.ExpectedRevision = fmt.Sprintf("lamp-fuel-v1:%x", sha256.Sum256(encoded))
 	p.Available, p.Reason, p.CostStatus, p.Targets = true, "", "fixture-only", nil
-	a.Item = &ItemPlan{ItemID: id, Lamp: plan, Bonus: ignite, Encounter: true}
+	a.Item = &ItemPlan{ItemID: id, Lamp: plan, Bonus: ignite || hood, Encounter: true}
 	return a, nil
 }
 
@@ -262,6 +325,9 @@ func ReadCarriedIllumination(ctx context.Context, db statedb.DBTX, campaign uuid
 		_, burning, err := item.Fuel.At(now)
 		if err != nil || !burning {
 			continue
+		}
+		if item.Fuel.HoodLowered {
+			source.Bright, source.Dim = 0, 5
 		}
 		lamp := &LightEmitter{EffectID: fmt.Sprintf("lamp:%s:%d", item.ID, *item.Fuel.LitAt), ItemID: item.ID.String(), Item: source.Label, BrightFeet: source.Bright, DimFeet: source.Dim, Lamp: true, CarriedSources: []string{item.Identity}}
 		if emitter == nil {

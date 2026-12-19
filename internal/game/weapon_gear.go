@@ -85,7 +85,7 @@ func weaponGearNotes(w srd521.Weapon, ammo *AmmoPlan) []string {
 // attackWeapon is the weapon an attack entry rolls: the item's table row with
 // the entry's grip or throw applied. It is false for an unknown weapon.
 func attackWeapon(id, entry string) (srd521.Weapon, bool) {
-	weapon, ok := srd521.LookupWeapon(id)
+	weapon, ok := srd521.LookupAttackWeapon(id)
 	if !ok {
 		return weapon, false
 	}

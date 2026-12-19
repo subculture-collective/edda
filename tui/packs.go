@@ -281,6 +281,32 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		if f[0] == "/lamp" {
+			if len(f) == 3 && (f[2] == "hold" || f[2] == "stow") {
+				reader, ok := a.engine.(interface {
+					PreviewTorchHold(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
+				})
+				if id, err := uuid.Parse(f[1]); ok && err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewTorchHold(ctx, campaign, id, f[2] == "hold")
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+
+			if len(f) == 3 && (f[2] == "lower" || f[2] == "raise") {
+				reader, ok := a.engine.(interface {
+					PreviewLanternHood(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
+				})
+				if id, err := uuid.Parse(f[1]); ok && err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewLanternHood(ctx, campaign, id, f[2] == "lower")
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+
 			reader, supported := a.engine.(interface {
 				PreviewLamp(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
 			})
@@ -293,7 +319,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /lamp ITEM-ID ignite (Lamp, Hooded Lantern, Candle or Torch), or /lamp LAMP-OR-LANTERN-ID extinguish.")
+			a.systemSay("Use /lamp ITEM-ID ignite (Lamp, Hooded Lantern, Candle or Torch), or /lamp LAMP-OR-LANTERN-ID extinguish; /lamp HOODED-LANTERN-ID lower|raise; /lamp TORCH-ID hold|stow.")
 			return nil, true
 		}
 		if f[0] == "/berry-eat" || f[0] == "/berry-give" {

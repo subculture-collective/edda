@@ -65,7 +65,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	switch window.Action {
 	case combat.RollWeaponAttack:
 		var known, ok bool
-		weapon, known = srd521.LookupWeapon(window.Weapon)
+		weapon, known = srd521.LookupAttackWeapon(window.Weapon)
 		_, options, ok = srd521.ParseWeaponEntry(window.Entry)
 		creature = preparedTarget(prepared, window.TargetID)
 		if !known || !ok || creature == nil {
