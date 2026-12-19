@@ -61,9 +61,6 @@ func sorcererProgressionTable(t *testing.T, from int, hp string) (*featureTable,
 
 func TestIntegrationSorcererProgressionRows(t *testing.T) {
 	for from := 1; from < 20; from++ {
-		if from == 17 {
-			continue
-		}
 		for _, tc := range []struct {
 			choice string
 			faces  []int
@@ -72,6 +69,9 @@ func TestIntegrationSorcererProgressionRows(t *testing.T) {
 			t.Run(fmt.Sprintf("%d-%s", from, tc.choice), func(t *testing.T) {
 				f, entry := sorcererProgressionTable(t, from, tc.choice)
 				before := campaignSnapshot(t, f.campaign)
+				if from == 17 && slices.ContainsFunc(f.sheet().Resources, func(r srd521.Resource) bool { return r.ID == "dragon-companion" }) {
+					t.Fatal("Dragon Companion available before the advance")
+				}
 				p := f.previewIntent(game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: entry})
 				terminal, err := f.featureEngine().PreviewAdvancement(t.Context(), f.campaign, entry)
 				f.must(err)
@@ -93,6 +93,13 @@ func TestIntegrationSorcererProgressionRows(t *testing.T) {
 				if r.Class != "sorcerer" || r.ClassLevel != from+1 || r.HPGain != gain || f.hp() != 1 || sheet.MaxHP.Value != r.MaxHPBefore+gain || !slices.Equal(r.SourceIDs, p.SourceIDs) || r.SorcererChoices == "" || !strings.Contains(p.Options[0], r.SorcererChoices) || srd521.SorcererLevel(sheet) != from+1 {
 					t.Fatalf("bad saved row: %+v", r)
 				}
+				if from == 17 {
+					if !strings.Contains(r.SorcererChoices, "Dragon Companion") || !slices.ContainsFunc(sheet.Resources, func(r srd521.Resource) bool {
+						return r.ID == "dragon-companion" && r.Current == 1 && r.Maximum == 1 && slices.Contains(p.SourceIDs, r.SourceID)
+					}) {
+						t.Fatalf("missing saved Dragon Companion grant: %+v", r)
+					}
+				}
 				saved := f.savedBuild()
 				if saved.Features.InnateSorcerySpent != 1 || !slices.Equal(saved.Features.SlotsSpent, []int{1}) || (from >= 2 && saved.Features.SorceryPointsSpent != 1) || f.number(`SELECT count(*) FROM player_characters WHERE id=$1 AND stats#>>'{srd521,features,other_metadata}'='kept'`, f.actor) != 1 {
 					t.Fatal("lost spent resources or metadata")
@@ -102,6 +109,29 @@ func TestIntegrationSorcererProgressionRows(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestIntegrationSorcererProgressionLevel18Rejections(t *testing.T) {
+	f, entry := sorcererProgressionTable(t, 17, "roll")
+	before := campaignSnapshot(t, f.campaign)
+	for _, bad := range []string{"roll", entry + "+dragon-companion/free"} {
+		p := f.previewIntent(game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: bad})
+		terminal, err := f.featureEngine().PreviewAdvancement(t.Context(), f.campaign, bad)
+		f.must(err)
+		if p.Available || terminal.Available || p.Reason == "" || terminal.Reason != p.Reason || campaignSnapshot(t, f.campaign) != before || f.faces.calls != 0 {
+			t.Fatalf("invalid choice preview for %q: %s / %s", bad, p.Reason, terminal.Reason)
+		}
+	}
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: entry})
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	req := f.request(p, uuid.Nil)
+	f.exec(`UPDATE player_characters SET experience=experience-1 WHERE id=$1`, f.actor)
+	before = campaignSnapshot(t, f.campaign)
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, req); !errors.Is(err, engine.ErrActionRefresh) || f.faces.calls != 0 || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("stale level 18 preview: %v", err)
 	}
 }
 

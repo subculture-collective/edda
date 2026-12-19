@@ -302,6 +302,19 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return spell.Label + " is not available to this caster."
 	}
+	if spell.ID == SummonDragonSpell {
+		dragon, valid := ParseDragonCast(choice)
+		switch {
+		case !valid:
+			return "Choose the resistance and breath damage types."
+		case (dragon.Free || dragon.Brief) && !HasDragonCompanion(b, level):
+			return "Dragon Companion requires Draconic Sorcery at Sorcerer level 18."
+		case dragon.Free && slot != 0:
+			return "The free Dragon Companion cast takes no spell slot."
+		case dragon.Free && b.Features.DragonCompanionSpent != 0:
+			return "You have used Dragon Companion’s free cast since your last Long Rest."
+		}
+	}
 	if spell.ID == MisleadSpell && MisleadFollowUp(choice) {
 		if slot != 0 {
 			return "Using your double takes no slot."
@@ -317,6 +330,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if spell.ID == ArcaneEyeSpell && (choice == ArcaneEyeMove || choice == ArcaneEyePerceive) {
 		if slot != 0 {
 			return "Using a live Arcane Eye spends no spell slot."
+		}
+		return ""
+	}
+	if _, retarget := EyebiteRetargetChoice(choice); spell.ID == EyebiteSpell && retarget {
+		if slot != 0 {
+			return "Retargeting Eyebite spends no spell slot."
 		}
 		return ""
 	}
@@ -502,6 +521,10 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 			}
 		}
 		choices := spell.Choices()
+		if id == SummonDragonSpell && HasDragonCompanion(b, level) {
+			spell.MaterialText, spell.Costly = "", false
+			choices = dragonCompanionChoices()
+		}
 		if b.Class == "wizard" && prepared && id == ProtectionFromEnergySpell {
 			for _, c := range spell.Choices() {
 				choices = append(choices, SpellChoice{ID: FamiliarTouchChoicePrefix + c.ID, Label: "Deliver through your familiar: " + c.Label})

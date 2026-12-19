@@ -2166,3 +2166,17 @@ func testSingleSpellChoice(t *testing.T, entry string, slot int) {
 		}
 	})
 }
+
+func TestTUIDragonCompanion(t *testing.T) {
+	testSingleSpellChoice(t, "summon-dragon:brief-cold-fire", 6)
+	testSingleSpellChoice(t, "summon-dragon:free-cold-fire", 0)
+	testSingleSpellChoice(t, "summon-dragon:free-brief-cold-fire", 0)
+}
+
+func TestTUIEyebite(t *testing.T) {
+	for _, mode := range []string{"asleep", "panicked", "sickened"} {
+		testSingleSpellChoice(t, "eyebite:"+mode, 6)
+		testSingleSpellChoice(t, "eyebite:retarget-"+mode, 0)
+	}
+	testSingleSpellChoice(t, "eyebite:shake", 0)
+}

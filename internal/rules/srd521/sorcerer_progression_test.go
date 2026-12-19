@@ -61,7 +61,7 @@ func TestSorcererProgressionRows(t *testing.T) {
 			f, entry := sorcererProgressionFixture(t, from)
 			level := from + 1
 			before := f.sheet()
-			if level == 18 || level > 20 {
+			if level > 20 {
 				if _, err := BindAdvancementChoice(&f.build, from, entry); err == nil || len(before.SorcererLevelChoices) != 0 {
 					t.Fatal("offered unsupported row")
 				}
@@ -125,6 +125,45 @@ func TestSorcererProgressionRows(t *testing.T) {
 				check("resource/sorcerer/"+slot, resourceMax(sheet, slot))
 			}
 		})
+	}
+}
+
+func TestSorcererProgressionGrantsDragonCompanion(t *testing.T) {
+	f, entry := sorcererProgressionFixture(t, 17)
+	before := f.sheet()
+	if before.Progression.NextLevelXP != 265000 {
+		t.Fatalf("wrong XP for level 18: %+v", before.Progression)
+	}
+	if _, ok := capability(before, "dragon-companion"); ok {
+		t.Fatal("Dragon Companion before level 18")
+	}
+	for _, bad := range []string{
+		"fixed",
+		entry + "+learn-sorcerer-spell/misty-step",
+		entry + "+subclass/draconic-sorcery",
+		entry + "+dragon-companion/free",
+		entry + "+learn-metamagic/heightened-spell/seeking-spell",
+	} {
+		if _, err := BindAdvancementChoice(&f.build, 17, bad); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	hp, err := BindAdvancementChoice(&f.build, 17, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Advance(&f.build, before, 17, hp, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.level, f.hp = r.LevelAfter, r.MaxHPAfter
+	after := f.sheet()
+	companion, ok := capability(after, "dragon-companion")
+	if !ok || !slices.Contains(r.SourceIDs, companion.SourceID) || !strings.Contains(r.SorcererChoices, "Dragon Companion") {
+		t.Fatalf("missing Dragon Companion in saved row and receipt: %+v, %+v", companion, r)
+	}
+	if after.Progression.LevelXP != 265000 || after.Progression.NextLevelXP != 305000 || after.Proficiency.Value != 6 || resourceMax(after, "spell-slot-5") != 3 {
+		t.Fatalf("wrong Sorcerer level 18 projection: %+v", after.Progression)
 	}
 }
 

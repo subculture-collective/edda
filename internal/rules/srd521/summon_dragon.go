@@ -73,10 +73,18 @@ type DraconicManifest struct {
 	Breath      string `json:"breath"`
 	AttackBonus int    `json:"attack_bonus"`
 	SaveDC      int    `json:"save_dc"`
+	// NonConcentrating is the Draconic Sorcery level 18 choice made while
+	// beginning this one cast. It shortens only this manifestation to one
+	// minute and never changes the ordinary Summon Dragon duration.
+	NonConcentrating bool `json:"non_concentrating,omitempty"`
 }
 
 func (m DraconicManifest) Record() (Monster, error) {
-	if m.Cast == uuid.Nil || m.Caster == uuid.Nil || !m.Placement.Valid() || m.StartedAt < 0 || m.ExpiresAt-m.StartedAt != SummonDragonSeconds || m.Slot < 5 || m.Slot > 9 || m.PB < 4 || m.PB > 6 {
+	duration := SummonDragonSeconds
+	if m.NonConcentrating {
+		duration = DragonCompanionSeconds
+	}
+	if m.Cast == uuid.Nil || m.Caster == uuid.Nil || !m.Placement.Valid() || m.StartedAt < 0 || m.ExpiresAt-m.StartedAt != duration || m.Slot < 5 || m.Slot > 9 || m.PB < 4 || m.PB > 6 {
 		return Monster{}, fmt.Errorf("invalid Draconic Spirit manifestation")
 	}
 	selected := slices.Contains(DraconicSpiritDamageTypes, m.Resistance) && slices.Contains(DraconicSpiritDamageTypes, m.Breath) && m.AttackBonus > 0 && m.SaveDC >= 10
@@ -111,7 +119,10 @@ func (m DraconicManifest) Record() (Monster, error) {
 // live concentration time before recording this with the other resistance
 // facts. Legacy records without a selected caster resistance grant none.
 func (m DraconicManifest) CasterResistance(c *Concentration, now int) *ResistanceSource {
-	if c == nil || c.Spell != SummonDragonSpell || c.ID != m.Cast.String() || c.StartedAt != m.StartedAt || c.ExpiresAt != m.ExpiresAt || now < m.StartedAt || now >= m.ExpiresAt || !slices.Contains(DraconicSpiritDamageTypes, m.Resistance) {
+	if now < m.StartedAt || now >= m.ExpiresAt || !slices.Contains(DraconicSpiritDamageTypes, m.Resistance) {
+		return nil
+	}
+	if !m.NonConcentrating && (c == nil || c.Spell != SummonDragonSpell || c.ID != m.Cast.String() || c.StartedAt != m.StartedAt || c.ExpiresAt != m.ExpiresAt) {
 		return nil
 	}
 	return &ResistanceSource{ID: "summon-dragon:" + m.Cast.String(), DamageType: m.Resistance, Name: "Summon Dragon", Origin: SourceID(SummonDragonSpell), Ends: "when Summon Dragon ends"}

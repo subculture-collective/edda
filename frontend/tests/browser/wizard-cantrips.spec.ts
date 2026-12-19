@@ -7,6 +7,7 @@ const spells: {
   label: string;
   level?: number;
   optional?: boolean;
+  target?: { id: string; label: string };
   choices: { id: string; label: string; result: string; slotless?: boolean }[];
 }[] = [
   { id: 'dancing-lights', label: 'Dancing Lights', choices: [
@@ -29,6 +30,18 @@ const spells: {
     { id: 'move-eye', label: 'Move the eye', slotless: true, result: 'The eye moved 30 feet.' },
     { id: 'perceive', label: 'Look through the eye', slotless: true, result: 'A door is visible.' },
   ] },
+  { id: 'summon-dragon', label: 'Summon Dragon', level: 6, target: { id: 'space', label: 'Authorized Large space' }, choices: [
+    { id: 'brief-cold-fire', label: 'One minute without Concentration', result: 'The spirit appeared for one minute.' },
+    { id: 'free-cold-fire', slotless: true, label: 'Free cast with Concentration', result: 'A level 5 spirit appeared for up to one hour.' },
+    { id: 'free-brief-cold-fire', slotless: true, label: 'Free cast without Concentration', result: 'You keep concentrating on the prior spell.' },
+  ] },
+  { id: 'eyebite', label: 'Eyebite', level: 6, target: { id: 'rival', label: 'Rival' }, choices: [
+    { id: 'asleep', label: 'Asleep', result: 'The creature fell unconscious.' },
+    { id: 'panicked', label: 'Panicked', result: 'The creature is frightened.' },
+    { id: 'sickened', label: 'Sickened', result: 'The creature is poisoned.' },
+    { id: 'retarget-sickened', label: 'Target another creature with Sickened', slotless: true, result: 'The creature saved against Eyebite.' },
+    { id: 'shake', label: 'Shake a sleeper awake', slotless: true, result: 'You shook the creature awake.' },
+  ] },
   { id: 'dragons-breath', label: "Dragon's Breath", level: 2, choices: [
     { id: 'repeat', label: 'Exhale (Magic action; no slot)', slotless: true, result: 'Fire filled the Cone.' },
   ] },
@@ -40,14 +53,16 @@ for (const width of [1440, 390]) for (const spell of spells) for (const choice o
     const entry = choice.id ? `${spell.id}:${choice.id}` : spell.id;
     const slot = choice.slotless ? 0 : spell.level ?? 0;
     const intent = { actor_id: 'hero', kind: 'spell-cast', entry_id: entry, ...(slot ? { slot_level: slot } : {}) };
+    const target = spell.target ?? { id: 'hero', label: 'Self' };
+    const companion = spell.id === 'summon-dragon' && choice.slotless;
     const granted = spell.id === 'dragons-breath';
     const projection = {
       id: spell.id, label: spell.label, granted_action: granted, known: !granted, prepared: !granted, playable: true, choice_required: !spell.optional,
-      components: granted ? [] : spell.id === 'mage-hand' || spell.id === 'alter-self' ? ['verbal', 'somatic'] : ['verbal', 'somatic', 'material'],
+      components: granted ? [] : spell.target || spell.id === 'mage-hand' || spell.id === 'alter-self' ? ['verbal', 'somatic'] : ['verbal', 'somatic', 'material'],
       components_available: true, source_id: 'spell', slot_levels: !granted && spell.level ? [spell.level] : [],
       choices: spell.choices.filter(c => c.id).map(({ id, label, slotless }) => ({ id, label, slotless })),
     };
-    const sheet = { ...fixture.sheet, spellcasting: { ability: granted ? '' : 'intelligence', modifier: { value: granted ? 0 : 3, derivation: [] }, spells: [projection] }, resources: [], capabilities: [] };
+    const sheet = { ...fixture.sheet, spellcasting: { ability: granted ? '' : spell.target ? 'charisma' : 'intelligence', modifier: { value: granted ? 0 : 3, derivation: [] }, spells: [projection] }, resources: [], capabilities: [] };
     let saved: unknown = null;
     let posts = 0;
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet } }));
@@ -55,19 +70,20 @@ for (const width of [1440, 390]) for (const spell of spells) for (const choice o
       const query = new URL(route.request().url()).searchParams;
       expect(query.get('entry_id')).toBe(entry);
       expect(Number(query.get('slot_level') ?? 0)).toBe(slot);
-      const cost = choice.id === 'move-lights' || choice.id === 'move-eye' ? 'bonus-action' : 'magic-action';
+      const cost = choice.id === 'shake' ? 'action' : choice.id === 'move-lights' || choice.id === 'move-eye' ? 'bonus-action' : 'magic-action';
       return route.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: 'scene-1', available: true,
-        targets: [{ id: 'hero', label: 'Self' }], options: [choice.label], costs: choice.id === 'perceive' ? [] : [{ resource_id: cost, amount: 1 }], cost_status: 'fixture-only', source_ids: [] } });
+        targets: [target], options: [choice.label], costs: choice.id === 'perceive' ? [] : [{ resource_id: cost, amount: 1 },
+          ...(companion || slot ? [{ resource_id: companion ? 'dragon-companion' : 'spell-slot-' + slot, amount: 1 }] : [])], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
       const req = route.request().postDataJSON();
       expect(req.intent).toMatchObject(intent);
-      expect(req.target_id).toBe('hero');
+      expect(req.target_id).toBe(target.id);
       expect(req.intent.slot_level ?? 0).toBe(slot);
       posts++;
       const receipt = { rules_version: 'srd-5.2.1', kind: 'spell-cast', spell: spell.id, label: spell.label, choice: choice.id,
-        slot_level: slot, slots_before: 2, slots_after: slot ? 1 : 2, time_before: 0, time_after: 0, results: [], source_ids: [], reason: choice.result };
+        slot_level: companion ? 5 : slot, slots_before: 2, slots_after: slot ? 1 : 2, time_before: 0, time_after: 0, results: [], source_ids: [], reason: choice.result };
       saved = { action_id: req.action_id, turn_number: 4, narrative: choice.result, combat_active: false, state_changes: [],
         resolution_events: [{ type: 'srd_spell_cohort', label: spell.label, outcome: choice.result, details: { receipt } }] };
       return route.abort('failed');
@@ -84,7 +100,7 @@ for (const width of [1440, 390]) for (const spell of spells) for (const choice o
       await page.getByLabel('Spell option').selectOption(choice.id);
       await expect(page.getByLabel('Spell slot level')).toHaveCount(slot ? 1 : 0);
       await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-      await page.getByLabel('Spell target').selectOption('hero');
+      await page.getByLabel('Spell target').selectOption(target.id);
       await expect(confirm).toBeEnabled();
       if (cancel) {
         await menu.selectOption('');

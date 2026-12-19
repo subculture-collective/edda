@@ -117,6 +117,51 @@ func TestPrismaticSprayContract(t *testing.T) {
 	}
 }
 
+func TestEyebiteContract(t *testing.T) {
+	spell := mustCohort(t, EyebiteSpell)
+	if spell.Level != 6 || spell.Casting != CastingAction || spell.RangeFeet != 0 || spell.Concentration != EyebiteSeconds || !spell.Somatic || !spell.ChoiceRequired() {
+		t.Fatalf("record %+v", spell)
+	}
+	var choices []string
+	for _, choice := range spell.Choices() {
+		choices = append(choices, choice.ID)
+	}
+	if !slices.Equal(choices, []string{EyebiteAsleep, EyebitePanicked, EyebiteSickened, CohortShake, EyebiteRetarget + EyebiteAsleep, EyebiteRetarget + EyebitePanicked, EyebiteRetarget + EyebiteSickened}) {
+		t.Fatalf("choices %v", choices)
+	}
+	for _, entry := range []string{"eyebite:asleep", "eyebite:panicked", "eyebite:sickened", "eyebite:retarget-asleep", "eyebite:retarget-panicked", "eyebite:retarget-sickened"} {
+		if _, _, ok := ParseCohortEntry(entry); !ok {
+			t.Errorf("%s is refused", entry)
+		}
+	}
+	for _, entry := range []string{"eyebite:blinded", "eyebite:repeat"} {
+		if _, _, ok := ParseCohortEntry(entry); ok {
+			t.Errorf("%s is accepted", entry)
+		}
+	}
+	if !FollowUp(EyebiteRetarget+EyebiteAsleep) || FollowUp(EyebiteAsleep) {
+		t.Error("wrong Eyebite follow-up state")
+	}
+}
+
+func TestEyebiteLedgerAndConditionsAreCastScoped(t *testing.T) {
+	cast, target := "cast", "target"
+	c := &Concentration{ID: cast, Spell: EyebiteSpell, StartedAt: 20, ExpiresAt: 20 + EyebiteSeconds}
+	ledger := &EyebiteLedger{CastID: cast, StartedAt: 20, ExpiresAt: 20 + EyebiteSeconds}
+	if !ledger.Live(c, 20) || ledger.Live(c, 20+EyebiteSeconds) {
+		t.Fatal("wrong live window")
+	}
+	for choice, condition := range map[string]string{EyebiteAsleep: ConditionUnconscious, EyebitePanicked: ConditionFrightened, EyebiteSickened: ConditionPoisoned} {
+		got, ok := EyebiteCondition(cast, target, choice)
+		if !ok || got.Condition != condition || got.Source != SourceID(EyebiteSpell) || got.ID != "eyebite:cast:target:"+choice {
+			t.Errorf("%s condition %+v valid=%v", choice, got, ok)
+		}
+	}
+	if _, ok := EyebiteCondition(cast, target, "blind"); ok {
+		t.Fatal("unknown mode created a condition")
+	}
+}
+
 // Each creature rolls its own d8 and, for rays 1 to 5, 12d6 (not 10d6); a ray of
 // 6, 7 or 8 rolls no damage.
 func TestRollPrismaticRay(t *testing.T) {

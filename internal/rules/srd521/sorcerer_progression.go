@@ -23,9 +23,8 @@ var sorcererRowFeatures = [21][]string{
 	20: {"arcane-apotheosis"},
 }
 
-// Dragon Companion still has its own casting requirements. Later rows start with their own isolated prior state.
 func supportedSorcererLevel(level int) bool {
-	return level >= 2 && level <= 20 && level != 18
+	return level >= 2 && level <= 20
 }
 
 func completeSorcererRow(b *Build, level int) bool {

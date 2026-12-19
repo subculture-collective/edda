@@ -136,3 +136,43 @@ func TestChillTouchBlocksHealingUntilTheCastersNextTurnEnds(t *testing.T) {
 		t.Fatal("a finished encounter blocks healing")
 	}
 }
+
+func TestEyebiteSleepEndsOnlyForThisCreatureAndCast(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	npcActor(e).Prone = true
+	other := srd521.ConditionInstance{ID: "other", Condition: srd521.ConditionUnconscious, Source: srd521.SourceID(srd521.SleepSpell)}
+	addInstance(t, npcActor(e), other)
+	i, _ := srd521.EyebiteCondition("cast", n.String(), srd521.EyebiteAsleep)
+	afflict(t, e, p, n, i, Affliction{CastID: "cast:asleep", Spell: srd521.EyebiteSpell, Concentration: true, DamageEnds: true}, 10)
+	if e.EyebiteSleeper("cast", n) == nil || e.EyebiteSleeper("other", n) != nil || e.EyebiteSleeper("cast", p) != nil {
+		t.Fatal("incorrect shake target")
+	}
+	*e.Space.DistanceFeet = 10
+	if e.EyebiteSleeper("cast", n) != nil {
+		t.Fatal("shake outside reach")
+	}
+	if len(e.EndOnDamage(p)) != 0 || len(e.EndOnDamage(n)) != 1 || len(npcActor(e).Instances) != 1 || npcActor(e).Instances[0] != other {
+		t.Fatal("damage ended an unrelated Unconscious instance")
+	}
+}
+
+func TestEyebiteRouteRemainsPrivate(t *testing.T) {
+	e, _, _ := meleeEncounter(t, 30)
+	e.Space.EyebiteFlight = &EyebiteFlightRoute{Safest: true}
+	npcActor(e).Foe = &FoeFacts{Space: e.Space}
+	public := e.Public()
+	if public.Space.EyebiteFlight != nil || npcActor(public).Foe.Space.EyebiteFlight != nil || e.Space.EyebiteFlight == nil || npcActor(e).Foe.Space.EyebiteFlight == nil {
+		t.Fatal("private route exposed or erased")
+	}
+}
+
+func TestEyebiteEndingLeavesOtherPoison(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	other := srd521.ConditionInstance{ID: "other", Condition: srd521.ConditionPoisoned, Source: srd521.RayOfSicknessSource}
+	addInstance(t, npcActor(e), other)
+	i, _ := srd521.EyebiteCondition("cast", n.String(), srd521.EyebiteSickened)
+	afflict(t, e, p, n, i, Affliction{CastID: "cast:sickened", Spell: srd521.EyebiteSpell, Concentration: true}, 10)
+	if len(e.EndOnDamage(n)) != 0 || len(e.EndConcentrationAfflictions("cast")) != 0 || len(e.EndConcentrationAfflictions("")) != 1 || len(npcActor(e).Instances) != 1 || npcActor(e).Instances[0] != other {
+		t.Fatal("Sickened did not end with its own casting")
+	}
+}

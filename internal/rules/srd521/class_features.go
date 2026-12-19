@@ -94,13 +94,14 @@ type FeatureFixture struct {
 	// is the Draconic Sorcerer's chosen damage type, and DragonWingsSpent and
 	// DragonWingsUntil are the wings' spent use and the campaign second they end
 	// (sorcerer_features.go).
-	SorcererTraining  bool     `json:"sorcerer_training,omitempty"`
-	DraconicHP        bool     `json:"draconic_hp,omitempty"`
-	Metamagic         []string `json:"metamagic,omitempty"`
-	RestorationSpent  int      `json:"restoration_spent,omitempty"`
-	ElementalAffinity string   `json:"elemental_affinity,omitempty"`
-	DragonWingsSpent  int      `json:"dragon_wings_spent,omitempty"`
-	DragonWingsUntil  *int     `json:"dragon_wings_until,omitempty"`
+	SorcererTraining     bool     `json:"sorcerer_training,omitempty"`
+	DraconicHP           bool     `json:"draconic_hp,omitempty"`
+	Metamagic            []string `json:"metamagic,omitempty"`
+	RestorationSpent     int      `json:"restoration_spent,omitempty"`
+	ElementalAffinity    string   `json:"elemental_affinity,omitempty"`
+	DragonCompanionSpent int      `json:"dragon_companion_spent,omitempty"`
+	DragonWingsSpent     int      `json:"dragon_wings_spent,omitempty"`
+	DragonWingsUntil     *int     `json:"dragon_wings_until,omitempty"`
 	// LuckSpent is 1 once the Rogue's Stroke of Luck was used since the last
 	// Short or Long Rest (rogue.go).
 	LuckSpent int `json:"luck_spent,omitempty"`

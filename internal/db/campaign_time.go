@@ -109,8 +109,9 @@ func LockCampaignForClock(ctx context.Context, database DBTX, campaignID uuid.UU
 }
 
 // ExpireDraconicManifestations removes the exact source creature from play
-// when the authoritative clock or that cast's Concentration ends. It leaves
-// the action's NPC identity available for old receipts, not as a live target.
+// when the authoritative clock, that cast's Concentration, or a one-minute
+// Dragon Companion record ends. It leaves the action's NPC identity available
+// for old receipts, not as a live target.
 func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	_, err := database.Exec(ctx, `WITH clock AS (
  SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
@@ -121,7 +122,30 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
  n.hp<=0 OR
  n.properties#>'{srd521_draconic_spirit,expires_at}' <= to_jsonb(clock.seconds) OR NOT EXISTS (
  SELECT 1 FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.id::text=n.properties#>>'{srd521_draconic_spirit,caster_id}' AND p.hp>0 AND p.status='active'
- AND p.stats#>>'{srd521,casting,concentration,id}'=n.properties#>>'{srd521_draconic_spirit,cast_id}' AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon'))`, ToPgUUID(campaign))
+ AND (
+   (p.stats#>>'{srd521,casting,concentration,id}'=n.properties#>>'{srd521_draconic_spirit,cast_id}' AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon')
+   OR (n.properties#>>'{srd521_draconic_spirit,non_concentrating}'='true' AND p.stats->'srd521_dragon_companions'->(n.properties#>>'{srd521_draconic_spirit,cast_id}')=n.properties->'srd521_draconic_spirit')
+  )))`, ToPgUUID(campaign))
+	if err != nil {
+		return err
+	}
+	// Keep only live, non-concentrating companion records. Each object value
+	// is independently authenticated against the NPC and receipt before use.
+	_, err = database.Exec(ctx, `WITH clock AS (
+ SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
+ ), due AS (
+ SELECT p.id FROM player_characters p CROSS JOIN clock
+ WHERE p.campaign_id=$1 AND EXISTS (
+  SELECT 1 FROM jsonb_each(COALESCE(p.stats->'srd521_dragon_companions','{}'::jsonb)) entry
+  WHERE (entry.value->>'expires_at')::bigint<=clock.seconds
+ )
+ ), kept AS (
+ SELECT p.id, jsonb_object_agg(entry.key,entry.value) FILTER (WHERE (entry.value->>'expires_at')::bigint>clock.seconds) AS companions
+ FROM player_characters p JOIN due ON due.id=p.id CROSS JOIN clock CROSS JOIN LATERAL jsonb_each(COALESCE(p.stats->'srd521_dragon_companions','{}'::jsonb)) entry
+ GROUP BY p.id
+ )
+ UPDATE player_characters p SET stats=CASE WHEN kept.companions IS NULL THEN p.stats-'srd521_dragon_companions' ELSE jsonb_set(p.stats,'{srd521_dragon_companions}',kept.companions) END,updated_at=clock_timestamp()
+ FROM kept WHERE p.id=kept.id AND p.campaign_id=$1`, ToPgUUID(campaign))
 	return err
 }
 

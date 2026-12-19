@@ -123,4 +123,60 @@ for (const width of [1440, 390]) {
     await expect.poll(() => confirmations).toBe(1);
     expect(game.actions).toEqual([]);
   });
+
+  test(`Sorcerer gains Dragon Companion at level 18 and recovers the receipt at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const intent = { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed+learn-sorcerer-spell/misty-step' };
+    const summary = 'Sorcerer level 18 requires 265000 XP. 18 Sorcery Points, 6 cantrips, 20 prepared spells. New prepared spell — misty-step. Draconic Resilience adds 1 extra maximum HP. Dragon Companion. Level 5 spell slots 2 → 3.';
+    const source_ids = ['srd-5.2.1:character/level/sorcerer/18', 'srd-5.2.1:character/feature/sorcerer/draconic-sorcery/dragon-companion'];
+    let saved: unknown = null;
+    let confirmations = 0;
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
+      ...character(), level: saved ? 18 : 17, rules_version: 'srd-5.2.1',
+      sheet: {
+        ...fixture.sheet, scope: `sorcerer-${saved ? 18 : 17}-features-isolated-fixture`,
+        sorcerer_level_choices: saved ? [] : [{ verb: 'learn-sorcerer-spell', label: 'New prepared spell', count: 1, options: ['misty-step', 'haste'] }],
+        progression: { ...fixture.sheet.progression, current_xp: 265000, next_level_xp: saved ? 305000 : 265000 },
+      },
+    } }));
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      expect(new URL(route.request().url()).searchParams.get('entry_id')).toBe(intent.entry_id);
+      return route.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: 'sorcerer-17', available: true, targets: [], options: [summary, 'Fixed HP: 4 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      expect(request.intent).toEqual(intent);
+      expect(request.expected_revision).toBe('sorcerer-17');
+      confirmations++;
+      const receipt = { rules_version: 'srd-5.2.1', kind: 'advance-level', class: 'sorcerer', sorcerer_choices: summary, level: 18, choice: 'fixed', die: 4, hp_gain: 7, level_before: 17, level_after: 18, max_hp_before: 121, max_hp_after: 128, source_ids };
+      saved = { action_id: request.action_id, turn_number: 3, narrative: 'Sorcerer level 18 saved.', combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_advancement', label: 'Sorcerer level 18', outcome: 'advanced', details: { receipt } }] };
+      return route.abort('failed');
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const preview = page.getByRole('button', { name: 'Preview action', exact: true });
+    for (const cancel of [true, false]) {
+      await page.getByLabel('Character action').selectOption('advance-level:fixed');
+      await expect(preview).toBeDisabled();
+      await page.getByLabel('New prepared spell').selectOption('misty-step');
+      await preview.click();
+      await expect(page.getByText(summary)).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (cancel) {
+        await page.getByRole('button', { name: 'Cancel advancement' }).click();
+        expect(confirmations).toBe(0);
+      }
+    }
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
+    await page.reload();
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const receipt = page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved advancement receipt');
+    await expect(receipt).toContainText('Sorcerer level 17 → 18');
+    await expect(receipt).toContainText('Dragon Companion');
+    await expect.poll(() => confirmations).toBe(1);
+    expect(game.actions).toEqual([]);
+  });
 }

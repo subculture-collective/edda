@@ -104,6 +104,16 @@ func IsLifecycle(kind string) bool {
 	return kind == EndConcentration || kind == WaitMinute || kind == ShortRest || kind == LongRest
 }
 
+// CanEndFeatureConcentration lists the feature fixture spells with a
+// voluntary dismissal through the standard concentration action.
+func CanEndFeatureConcentration(spell string) bool {
+	switch spell {
+	case ScryingSpell, MisleadSpell, ClairvoyanceSpell, SummonDragonSpell, EyebiteSpell:
+		return true
+	}
+	return false
+}
+
 // Lifecycle mutates a detached build under the caller's transaction. Rest means
 // explicitly confirmed uninterrupted downtime; interruptions are not simulated.
 func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, now int, dice Dice) (*EffectReceipt, error) {
@@ -113,7 +123,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if kind == EndConcentration && entry == "" && (CanDismissMajorImage(b, sheet, now) || CanDismissSilentImage(b, sheet, now)) {
 		return DismissMajorImage(b, sheet, now), nil
 	}
-	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && (b.Casting.Concentration.Spell == ScryingSpell || b.Casting.Concentration.Spell == MisleadSpell || b.Casting.Concentration.Spell == ClairvoyanceSpell || b.Casting.Concentration.Spell == SummonDragonSpell) && kind == EndConcentration {
+	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && CanEndFeatureConcentration(b.Casting.Concentration.Spell) && kind == EndConcentration {
 		spell := b.Casting.Concentration.Spell
 		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
 			return nil, fmt.Errorf("no qualified %s concentration to end", ConcentrationLabel(spell))

@@ -106,6 +106,9 @@ func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice str
 	if m.advancementClass == "sorcerer" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "sorcerer-advancement", Options: []string{"Sorcerer 9 to 10. Metamagic."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
+	if m.advancementClass == "sorcerer-18" {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "sorcerer-18-advancement", Options: []string{"Sorcerer 17 to 18. New prepared spell — misty step. Dragon Companion."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	if m.advancementClass == "wizard" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "wizard-advancement", Options: []string{"Wizard 1 to 2. Scholar."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
@@ -137,6 +140,7 @@ func TestTUIBardAdvancement(t *testing.T) {
 func TestTUISorcererAdvancement(t *testing.T) {
 	testTUIAdvancement(t, "fixed+subclass/draconic-sorcery+learn-sorcerer-spell/blur+learn-sorcerer-spell/fog-cloud", "sorcerer-advancement", "sorcerer")
 	testTUIAdvancement(t, "roll+learn-sorcerer-cantrip/true-strike+learn-sorcerer-spell/shield+learn-metamagic/careful-spell/extended-spell+swap-sorcerer-cantrip/fire-bolt/ray-of-frost", "sorcerer-advancement", "sorcerer")
+	testTUIAdvancement(t, "fixed+learn-sorcerer-spell/misty-step", "sorcerer-18-advancement", "sorcerer-18")
 }
 
 func TestTUIClericAdvancement(t *testing.T) {

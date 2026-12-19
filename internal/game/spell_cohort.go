@@ -1484,6 +1484,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// Metamagic is priced against the spell as printed and the turn so far.
 	var metamagic *CohortMetamagic
 	picks := srd521.MetamagicPicks(intent.EntryID)
+	var dragon srd521.DragonCast
+	if spell.ID == srd521.SummonDragonSpell {
+		dragon, _ = srd521.ParseDragonCast(choice)
+		if srd521.HasDragonCompanion(&envelope.Build, srd521.SorcererLevel(sheet)) {
+			spell.Costly, spell.MaterialText = false, ""
+		}
+	}
 	if spell.ID == srd521.SummonDragonSpell && len(picks) > 0 {
 		preview.Reason = "Metamagic is not qualified for this Summon Dragon manifestation."
 		return result, nil
@@ -1926,6 +1933,53 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			if saves, decodeErr := srd521.DecodeDeathSaves(t.Raw); decodeErr == nil && !saves.Dead && !srd521.PrayerLocked(t.Raw) {
 				plan.Targets = append(plan.Targets, t)
 			}
+		}
+	case spell.ID == srd521.EyebiteSpell:
+		encounter, readErr := ReadEncounter(ctx, database, campaign.ID)
+		if readErr != nil {
+			err = readErr
+			break
+		}
+		if encounter == nil || encounter.Status != "active" {
+			blocked = "Eyebite needs an active encounter for its target's saving throw and duration."
+			break
+		}
+		if choice == srd521.CohortShake {
+			plan.MaxTargets = 1
+			if casting.SpellCohort.Eyebite.Live(casting.Concentration, now) {
+				for _, actor := range encounter.Actors {
+					if encounter.EyebiteSleeper(casting.Concentration.ID, actor.ID) != nil {
+						plan.Targets = append(plan.Targets, CohortTarget{ID: actor.ID, Name: actor.Name, Kind: "creature"})
+					}
+				}
+			}
+			if len(plan.Targets) == 0 {
+				blocked = "No creature asleep from this Eyebite is within 5 feet."
+			}
+			break
+		}
+		if _, retarget := srd521.EyebiteRetargetChoice(choice); retarget {
+			if encounter.Active() == nil || encounter.Active().ID != pc.ID || !casting.SpellCohort.Eyebite.Live(casting.Concentration, now) {
+				blocked = "Retargeting Eyebite requires your current turn and live concentration."
+				break
+			}
+		}
+		plan.MaxTargets = 1
+		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: srd521.EyebiteRange, visible: true}, lock)
+		if err != nil {
+			break
+		}
+		plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+			space := encounter.SpaceOf(t.ID)
+			return !encounter.IsFoe(t.ID) || !encounter.Living(t.ID) || space == nil || space.Validate() != nil || space.Cover == "total" || *space.DistanceFeet > srd521.EyebiteRange || !encounter.PlayerSees(t.ID)
+		})
+		plan.Targets, err = withDefense(ctx, database, campaign.ID, plan.Targets, lock)
+		if _, retarget := srd521.EyebiteRetargetChoice(choice); retarget {
+			ledger := casting.SpellCohort.Eyebite
+			plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool { return slices.Contains(ledger.Succeeded, t.ID.String()) })
+		}
+		if len(plan.Targets) == 0 && blocked == "" {
+			blocked = "No eligible visible hostile creature is available for Eyebite."
 		}
 	case spell.ID == srd521.PowerWordKillSpell:
 		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
@@ -2451,8 +2505,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
 	if plan.SummonDragon != nil {
-		resistance, breath, _ := srd521.SummonDragonChoice(plan.Choice)
-		preview.Options = append(preview.Options, fmt.Sprintf("Manifest one Large Draconic Spirit for up to one hour with Concentration. Retain your 500+ GP dragon-engraved object. You gain %s resistance. The spirit joins your next encounter and uses %s breath when commanded to attack.", resistance, breath))
+		duration := "up to one hour with Concentration"
+		if dragon.Brief {
+			duration = "one minute without Concentration"
+		}
+		material := "Retain your 500+ GP dragon-engraved object."
+		if !spell.Costly {
+			preview.SourceIDs = append(preview.SourceIDs, srd521.DragonCompanionSource())
+			material = "Dragon Companion waives the Material component."
+		}
+		preview.Options = append(preview.Options, fmt.Sprintf("Manifest one Large Draconic Spirit for %s. %s You gain %s resistance. The spirit joins your next encounter and uses %s breath when commanded to attack.", duration, material, dragon.Resistance, dragon.Breath))
 	}
 	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
 		if srd521.FollowUp(choice) {
@@ -2543,6 +2605,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = []string{"Change your active Alter Self form as a Magic action. The concentration deadline stays the same."}
 		}
 		switch choice {
+		case srd521.EyebiteRetarget + srd521.EyebiteAsleep, srd521.EyebiteRetarget + srd521.EyebitePanicked, srd521.EyebiteRetarget + srd521.EyebiteSickened:
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.MisleadMove:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
@@ -2551,6 +2615,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
+			if spell.ID == srd521.EyebiteSpell {
+				preview.Options = []string{"Use your action to shake the selected creature awake. Eyebite continues on other targets."}
+			}
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
@@ -2600,6 +2667,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
+	case dragon.Free:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
+		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
 	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:

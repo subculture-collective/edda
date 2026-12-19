@@ -1,10 +1,29 @@
 # Summon Dragon and the Draconic Spirit (#1437–#1443)
 
 The isolated Draconic Sorcerer casts Summon Dragon before combat through the
-Draconic Spells grant. The caster needs an ordinary spell slot of level 5 or
+Draconic Spells grant. Before level 18 the caster needs a spell slot of level 5 or
 higher and a dragon-engraved object worth at least 500 GP
-(`dragon-engraved-object`). The caster keeps the object. Dragon Companion
-and other casting variants remain unavailable.
+(`dragon-engraved-object`). The caster keeps the object. All casts require
+verbal and somatic components.
+
+## Dragon Companion (#1207, #1208)
+
+At Sorcerer level 18 a Draconic Sorcerer can omit the object on every cast.
+Once per Long Rest, the caster can also cast at level 5 without a slot.
+Choose the duration when starting each cast. The one-minute option leaves
+any existing Concentration in place. Neither choice requires Innate Sorcery.
+
+| Example TUI command | Cost | Duration |
+| --- | --- | --- |
+| `/spell summon-dragon:cold-fire slot=6 1` | Level 6 slot | Concentration, up to one hour |
+| `/spell summon-dragon:brief-cold-fire slot=6 1` | Level 6 slot | One minute |
+| `/spell summon-dragon:free-cold-fire 1` | Dragon Companion use | Concentration, up to one hour |
+| `/spell summon-dragon:free-brief-cold-fire 1` | Dragon Companion use | One minute |
+
+The web spell picker offers the same choices. Each spirit needs its own
+unoccupied space. The encounter supports one allied spirit. When spells
+overlap, the highest spell level takes priority for the ally and the caster’s
+resistance. Ties go to the latest cast, then the greatest cast UUID.
 
 ## Cast the spell
 
@@ -64,9 +83,9 @@ Dexterity save against the caster's spell save DC. A success halves the
 shared 2d6 damage, rounded down.
 
 At zero HP the spirit disappears. The caster keeps the chosen resistance
-until the spell ends. Concentration lasts at most an hour. The caster can
-end it without an action unless Incapacitated. Ending it removes both the
-remaining spirit and this spell's contribution to resistance.
+until the spell ends. The caster can end a concentrating cast without an
+action unless Incapacitated. A brief cast expires after 60 seconds. Each
+ending removes only that cast’s spirit and resistance.
 
-Adapted from SRD 5.2.1 p. 166 under CC BY 4.0. See the
+Adapted from SRD 5.2.1 pp. 70 and 166 under CC BY 4.0. See the
 [attribution and adaptation notice](../srd-5.2.1-conformance.md).

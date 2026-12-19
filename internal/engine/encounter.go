@@ -69,7 +69,7 @@ type npcResume struct {
 func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, effectsAfter *[]int, emanation *emanationRun, resume *npcResume) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	effects := []*srd521.EffectReceipt{}
-	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Ally || encounter.Reaction.Pending != nil {
+	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Ally || encounter.Reaction == nil || encounter.Reaction.Pending != nil {
 		return receipts, effects, nil
 	}
 	// A settled spell leaves the rest of the turn to run as usual.
@@ -101,6 +101,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// Stinking Cloud's poison leaves it no action to take; it holds position.
 	if encounter.Active().CantTakeActions() {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
+	if panicked, err := emanation.eyebiteFlight(ctx, encounter, false); err != nil || panicked {
+		if err != nil || (encounter.Reaction != nil && encounter.Reaction.Pending != nil) {
+			return receipts, effects, err
+		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// A creature that failed Command's save follows the word first.

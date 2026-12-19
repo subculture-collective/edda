@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The seventh spell-coverage wave (SRD 5.2.1 PDF pp. 125-126, 144-145 and
@@ -12,6 +13,15 @@ import (
 // rays are rolled for each creature, Dragon's Breath a grant the caster gives
 // itself, and Levitate a set of rule functions with no caller.
 const (
+	// EyebiteSpell is a level 6 Action, Self, V/S, Concentration spell. A
+	// choice names the one source effect applied after a failed Wisdom save.
+	EyebiteSpell    = "eyebite"
+	EyebiteAsleep   = "asleep"
+	EyebitePanicked = "panicked"
+	EyebiteSickened = "sickened"
+	EyebiteRetarget = "retarget-"
+	EyebiteSeconds  = 60
+	EyebiteRange    = 60
 	// DominatePersonSpell is a level 5 Action, Concentration, range 60 feet: a
 	// Humanoid the caster sees makes a Wisdom saving throw, with Advantage while
 	// the caster or its allies fight it. A failure leaves it Charmed by the
@@ -68,6 +78,11 @@ var DragonsBreathTypes = []string{"acid", "cold", "fire", "lightning", "poison"}
 // PrismaticRays are the damaging rays by the d8 face that picks them.
 var PrismaticRays = map[int]string{1: "fire", 2: "acid", 3: "lightning", 4: "poison", 5: "cold"}
 
+// Eyebite resolves its target directly, outside the area spell dispatch.
+var eyebiteSpells = []CohortSpell{
+	{ID: EyebiteSpell, Label: "Eyebite", Level: 6, Casting: CastingAction, Concentration: EyebiteSeconds, RangeFeet: 0, Somatic: true},
+}
+
 // coverage7AreaSpells are this wave's spells that save creatures.
 var coverage7AreaSpells = []CohortSpell{
 	{ID: DominatePersonSpell, Label: "Dominate Person", Level: 5, Casting: CastingAction, Concentration: 60, RangeFeet: DominateRangeFeet, Somatic: true},
@@ -89,6 +104,17 @@ func init() {
 }
 
 func coverage7Choices(id string) []SpellChoice {
+	if id == EyebiteSpell {
+		return []SpellChoice{
+			{ID: EyebiteAsleep, Label: "Asleep"},
+			{ID: EyebitePanicked, Label: "Panicked"},
+			{ID: EyebiteSickened, Label: "Sickened"},
+			{ID: CohortShake, Label: "Shake a sleeper awake (action)", Slotless: true},
+			{ID: EyebiteRetarget + EyebiteAsleep, Label: "Target another creature with Asleep (Magic action; no slot)", Slotless: true},
+			{ID: EyebiteRetarget + EyebitePanicked, Label: "Target another creature with Panicked (Magic action; no slot)", Slotless: true},
+			{ID: EyebiteRetarget + EyebiteSickened, Label: "Target another creature with Sickened (Magic action; no slot)", Slotless: true},
+		}
+	}
 	if id != DragonsBreathSpell {
 		return nil
 	}
@@ -97,6 +123,38 @@ func coverage7Choices(id string) []SpellChoice {
 		out = append(out, SpellChoice{ID: t, Label: damageLabel(t)})
 	}
 	return append(out, SpellChoice{ID: CohortRepeat, Label: "Exhale a 15-foot Cone of your chosen type (Magic action; no slot)", Slotless: true})
+}
+
+// EyebiteChoice accepts the three effects the spell prints. Retarget is a
+// follow-up operation and does not itself select an effect.
+func EyebiteChoice(choice string) bool {
+	return choice == EyebiteAsleep || choice == EyebitePanicked || choice == EyebiteSickened
+}
+
+func EyebiteRetargetChoice(choice string) (string, bool) {
+	mode, retarget := strings.CutPrefix(choice, EyebiteRetarget)
+	return mode, retarget && EyebiteChoice(mode)
+}
+
+// EyebiteCondition is the source-bound condition a failed target receives.
+// The stable cast and target IDs ensure an ending action removes only this
+// Eyebite instance and never a separate condition of the same kind.
+func EyebiteCondition(castID, targetID, choice string) (ConditionInstance, bool) {
+	if castID == "" || targetID == "" || !EyebiteChoice(choice) {
+		return ConditionInstance{}, false
+	}
+	condition := ConditionPoisoned
+	switch choice {
+	case EyebiteAsleep:
+		condition = ConditionUnconscious
+	case EyebitePanicked:
+		condition = ConditionFrightened
+	}
+	return ConditionInstance{
+		ID:        EyebiteSpell + ":" + castID + ":" + targetID + ":" + choice,
+		Condition: condition,
+		Source:    SourceID(EyebiteSpell),
+	}, true
 }
 
 // IsCoverage7Spell reports a seventh-wave spell.
