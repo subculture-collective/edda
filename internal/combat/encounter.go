@@ -284,6 +284,7 @@ type EncounterActor struct {
 func (e *Encounter) Public() *Encounter {
 	copy := *e
 	copy.NPCTactic = ""
+	copy.Space = publicSpace(e.Space)
 	if e.CriticalMove != nil && e.CriticalMove.Withdrawal && e.Reaction != nil {
 		// The Reaction is spent. Its trigger only survives to resume the
 		// foe's withdrawal once the Champion has moved or declined.
@@ -305,6 +306,7 @@ func (e *Encounter) Public() *Encounter {
 			parked.Horse = nil
 			parked.Dragon, parked.DragonOrder = nil, nil
 			parked.Tactic = ""
+			parked.Space = publicSpace(f.Space)
 			copy.Actors[i].Foe = &parked
 		}
 	}
@@ -866,6 +868,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		} else {
 			e.Budget.Moved += e.ruledMovementFeet()
 		}
+		if e.Active().Player {
+			e.clearEyebiteFlightRoutes()
+		}
 		e.ruledStepExtra = 0
 		e.ruledStepFeet = 0
 	case srd521.WildResurgenceUse:
@@ -1098,6 +1103,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	}
 	e.Space = &space
 	e.Budget.Moved += feet
+	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()
 	return nil
 }

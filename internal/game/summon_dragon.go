@@ -3,35 +3,70 @@ package game
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
-// DraconicCasterResistance follows the paid cast and its concentration, even
-// when the spirit has already disappeared at zero HP.
-func DraconicCasterResistance(ctx context.Context, db statedb.DBTX, campaign, caster uuid.UUID, now int) (*srd521.ResistanceSource, error) {
-	var raw, concentration []byte
-	err := db.QueryRow(ctx, `SELECT n.properties->'srd521_draconic_spirit',p.stats#>'{srd521,casting,concentration}' `+dragonCastJoin, campaign, caster).Scan(&raw, &concentration)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+// The encounter can represent one allied spirit. Resolve ties the same way
+// for the ally and the caster's resistance, regardless of map or row order.
+func preferDragon(next, current *srd521.DraconicManifest) bool {
+	if next.Slot != current.Slot {
+		return next.Slot > current.Slot
 	}
+	if next.StartedAt != current.StartedAt {
+		return next.StartedAt > current.StartedAt
+	}
+	return next.Cast.String() > current.Cast.String()
+}
+
+// DraconicCasterResistance follows the confirmed cast. A normal Summon Dragon
+// needs its matching concentration, while a Dragon Companion is backed by
+// its saved one-minute manifest. When more than one valid source exists, the
+// strongest slot wins, then the newest cast, then its stable UUID.
+func DraconicCasterResistance(ctx context.Context, db statedb.DBTX, campaign, caster uuid.UUID, now int) (*srd521.ResistanceSource, error) {
+	rows, err := db.Query(ctx, `SELECT n.properties->'srd521_draconic_spirit',p.stats#>'{srd521,casting,concentration}' `+dragonCastJoin, campaign, caster)
 	if err != nil {
 		return nil, err
 	}
-	var manifest srd521.DraconicManifest
-	var c srd521.Concentration
-	if err = json.Unmarshal(raw, &manifest); err != nil {
+	defer rows.Close()
+	var chosen *srd521.DraconicManifest
+	var source *srd521.ResistanceSource
+	for rows.Next() {
+		var raw, concentration []byte
+		if err := rows.Scan(&raw, &concentration); err != nil {
+			return nil, err
+		}
+		var manifest srd521.DraconicManifest
+		if err := json.Unmarshal(raw, &manifest); err != nil {
+			return nil, err
+		}
+		if _, err := manifest.Record(); err != nil {
+			return nil, err
+		}
+		var c *srd521.Concentration
+		if !manifest.NonConcentrating {
+			var parsed srd521.Concentration
+			if err := json.Unmarshal(concentration, &parsed); err != nil {
+				return nil, err
+			}
+			c = &parsed
+		}
+		candidate := manifest.CasterResistance(c, now)
+		if candidate == nil {
+			continue
+		}
+		if chosen == nil || preferDragon(&manifest, chosen) {
+			chosen = &manifest
+			source = candidate
+		}
+	}
+	if err := rows.Err(); err != nil || chosen == nil {
 		return nil, err
 	}
-	if err = json.Unmarshal(concentration, &c); err != nil {
-		return nil, err
-	}
-	return manifest.CasterResistance(&c, now), nil
+	return source, nil
 }
 
 // DragonRulingTurn is the current authoritative campaign turn.
@@ -67,12 +102,14 @@ func prepareSummonDragon(ctx context.Context, db statedb.DBTX, c domain.Campaign
 	if !ok {
 		return "That Large footprint is occupied.", nil
 	}
-	p.Material, err = readCostlyItem(ctx, db, c.ID, pc.ID, srd521.SummonDragonComponentID, 500, lock)
-	if err != nil {
-		return "", err
-	}
-	if p.Material == nil {
-		return "Summon Dragon needs your dragon-engraved object worth at least 500 GP.", nil
+	if p.Spell.Costly {
+		p.Material, err = readCostlyItem(ctx, db, c.ID, pc.ID, srd521.SummonDragonComponentID, 500, lock)
+		if err != nil {
+			return "", err
+		}
+		if p.Material == nil {
+			return "Summon Dragon needs your dragon-engraved object worth at least 500 GP.", nil
+		}
 	}
 	p.SummonDragon = &d
 	p.Targets = []CohortTarget{{ID: d.Placement.Point, Kind: "summon-dragon-space", Name: "Authorized unoccupied Large space"}}

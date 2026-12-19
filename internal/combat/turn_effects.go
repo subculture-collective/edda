@@ -87,6 +87,9 @@ const (
 	// spell on it. Choice is its Frightened instance. It ends with the caster's
 	// Concentration.
 	TurnEffectFear = "fear"
+	// TurnEffectEyebitePanicked forces flight while this cast's Frightened
+	// instance remains. A qualifying move ends it at that step.
+	TurnEffectEyebitePanicked = "eyebite-panicked"
 
 	// TurnEffectSlow is Slow on a creature that failed its Wisdom save: its
 	// Speed is halved (EncounterActor.SlowSpell), it takes a -2 penalty to
@@ -206,6 +209,11 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectFear {
 		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
 			return c.ID == t.Choice && c.Source == srd521.FearSource
+		})
+	}
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectEyebitePanicked {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+			return t.panickedCondition(c)
 		})
 	}
 	// Hideous Laughter's conditions go with it, and only its own.

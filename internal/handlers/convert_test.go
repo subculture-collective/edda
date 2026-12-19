@@ -304,3 +304,14 @@ func TestDraconicSpiritPublicEvents(t *testing.T) {
 		t.Fatalf("public events %+v", events)
 	}
 }
+
+func TestEyebiteAndCompanionPrivateRecords(t *testing.T) {
+	pc := playerCharacterToResponse(statedb.PlayerCharacter{Stats: []byte(`{"srd521_dragon_companions":{"cast":"private"},"srd521":{"casting":{"spell_cohort":{"eyebite":{"succeeded":["private"]},"profile":"known"}}}}`)})
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_target":{"eyebite_flight_route":{"steps":["private"]},"cover":"known"}}`)})
+	for _, raw := range []any{pc.Stats, npc.Properties} {
+		data := string(mustJSON(t, raw))
+		if strings.Contains(data, "private") || !strings.Contains(data, "known") {
+			t.Fatalf("wrong public record %s", data)
+		}
+	}
+}

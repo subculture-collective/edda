@@ -212,3 +212,23 @@ func (e *Encounter) EndFoeCasts(caster uuid.UUID) []Affliction {
 	}
 	return ended
 }
+
+// EyebiteSleeper returns the exact Unconscious instance the active player
+// can shake awake. Shake requires another creature within reach.
+func (e *Encounter) EyebiteSleeper(cast string, target uuid.UUID) *Affliction {
+	if e == nil || e.Status != "active" || cast == "" || e.Active().ID == target || !e.Active().Player {
+		return nil
+	}
+	actor := e.actor(target)
+	if actor == nil || actor.HP <= 0 || e.DistanceTo(target) < 0 || e.DistanceTo(target) > 5 {
+		return nil
+	}
+	instance, _ := srd521.EyebiteCondition(cast, target.String(), srd521.EyebiteAsleep)
+	for i, a := range e.Afflictions {
+		if a.TargetID == target && a.CasterID == e.Active().ID && a.Spell == srd521.EyebiteSpell && a.CastID == cast+":asleep" &&
+			a.InstanceID == instance.ID && a.Source == instance.Source && slices.Contains(actor.Instances, instance) {
+			return &e.Afflictions[i]
+		}
+	}
+	return nil
+}

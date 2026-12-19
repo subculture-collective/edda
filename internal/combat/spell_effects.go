@@ -496,6 +496,7 @@ func (e *Encounter) Teleport(feet int) error {
 		return err
 	}
 	e.Space = &space
+	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()
 	return nil
 }

@@ -15,6 +15,9 @@ type Space struct {
 	// GroundPath is an explicit ruling that the caster and moving foe share
 	// an unobstructed ground-level route. Distance alone is not one.
 	GroundPath *bool `json:"ground_path,omitempty"`
+	// EyebiteFlight is private encounter geometry declared for one foe's route
+	// away from the player. A normal movement invalidates these positions.
+	EyebiteFlight *EyebiteFlightRoute `json:"eyebite_flight_route,omitempty"`
 	// Light and Obscurement are optional declared rulings at the target's
 	// space (#145). Legacy facts omit them; Sight then fails closed.
 	Light       string `json:"light,omitempty"`
@@ -132,6 +135,7 @@ func (s *Space) Move(kind string) error {
 		return fmt.Errorf("Unsupported spatial movement.")
 	}
 	s.DistanceFeet = &distance
+	s.EyebiteFlight = nil
 	return nil
 }
 
@@ -140,4 +144,14 @@ func (s *Space) Move(kind string) error {
 // fails closed.
 func (s *Space) SeenWithin(feet int) bool {
 	return s != nil && s.DistanceFeet != nil && *s.DistanceFeet <= feet && s.LineOfSight != nil && *s.LineOfSight && s.Cover != "total"
+}
+
+// publicSpace omits future movement rulings from the current position.
+func publicSpace(s *Space) *Space {
+	if s == nil || s.EyebiteFlight == nil {
+		return s
+	}
+	visible := *s
+	visible.EyebiteFlight = nil
+	return &visible
 }

@@ -13,6 +13,12 @@ import (
 // saveCaster changes only the fixture's casting or Fighter recovery fields, keeping other
 // stored stats (including unknown metadata) intact. The caller owns the lock.
 func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *srd521.Build, hp int) error {
+	// A spell ending or being replaced also retires its saved target history.
+	if c := b.Casting; c != nil && c.SpellCohort != nil && c.SpellCohort.Eyebite != nil {
+		if c.Concentration == nil || c.Concentration.Spell != srd521.EyebiteSpell || c.Concentration.ID != c.SpellCohort.Eyebite.CastID {
+			c.SpellCohort.Eyebite = nil
+		}
+	}
 	// A mixed Wizard casts from a temporary feature build. Persist just the
 	// shared casting state and slot ledger, never the temporary class.
 	if b.Multiclass != nil && b.Features != nil && b.Class == "wizard" {

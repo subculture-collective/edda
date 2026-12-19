@@ -96,12 +96,15 @@ save DC is 1 higher and spell attacks have Advantage.
 
 **Draconic subclass (#1192).** `subclass: "draconic-sorcery"` needs Sorcerer
 level 3. It lists Draconic Resilience and Draconic Spells at 3, Elemental
-Affinity at 6, Dragon Wings at 14 and Dragon Companion at 18.
+Affinity at 6, Dragon Wings at 14 and [Dragon Companion](operations/summon-dragon.md) at 18.
 Choose the subclass during [advancement](character-advancement.md) or with
 the one-time `choose-subclass` action in the level 3 creation fixture.
 
 **Spell slots.** Both classes project the full caster slot table, and a Long
 Rest restores every slot.
+
+For the level 6 spell’s targeting, repeat actions and condition endings,
+see [Eyebite in an encounter](operations/eyebite.md).
 
 ## Proficiencies (#1176, #1760, #1761)
 

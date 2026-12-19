@@ -92,6 +92,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.HallucinatoryMarksKey)
 	delete(stats, srd521.HallucinatoryWitnessKey)
 	delete(stats, srd521.SummonDragonPlacementKey)
+	delete(stats, srd521.DragonCompanionsKey)
 	delete(stats, game.DragonSceneKey)
 	delete(stats, "srd521_fly_landing")
 	delete(stats, srd521.PrivateSanctumPlacementKey)
@@ -150,6 +151,11 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	// Origin rolls are private. Only the authenticated character read adds
 	// a validated summary, never the raw record or its approval state.
 	if build, ok := stats["srd521"].(map[string]any); ok {
+		if casting, ok := build["casting"].(map[string]any); ok {
+			if cohort, ok := casting["spell_cohort"].(map[string]any); ok {
+				delete(cohort, "eyebite")
+			}
+		}
 		if feat, ok := build["feat_selection"].(map[string]any); ok {
 			delete(feat, "human_choice")
 			delete(feat, "background_choice")
@@ -207,6 +213,9 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.OilCoatingKey)
 	delete(properties, game.GlassBottleKey)
 	delete(properties, srd521.SummonDragonNPCKey)
+	if target, ok := properties["srd521_target"].(map[string]any); ok {
+		delete(target, "eyebite_flight_route")
+	}
 	delete(properties, srd521.SpeakDeadTargetKey)
 	delete(properties, game.FlameExposureKey)
 	delete(properties, game.MagicAuraKey)

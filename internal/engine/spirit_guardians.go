@@ -362,6 +362,12 @@ func (r *emanationRun) finishWithdrawal(ctx context.Context, encounter *combat.E
 	if encounter.Status != "active" {
 		return nil
 	}
+	if flee && encounter.Budget.Commanded == combat.TurnEffectEyebitePanicked {
+		if _, err := r.eyebiteFlight(ctx, encounter, true); err != nil {
+			return err
+		}
+		return r.endTurn(ctx, encounter)
+	}
 	r.noteSpeed(encounter)
 	// Retaining position is safe when the step is refused.
 	for first := true; first || flee; first = false {

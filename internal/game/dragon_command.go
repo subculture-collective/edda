@@ -17,19 +17,31 @@ import (
 )
 
 // Match the saved spell choice and the original NPC ID. A copied NPC or
-// altered manifestation must never grant a new resistance or ally.
+// altered manifestation must never grant a new resistance or ally. A level
+// 18 Dragon Companion is authenticated by its exact top-level saved manifest
+// instead of a concentration record.
 const dragonCastJoin = `
  FROM player_characters p
- JOIN turn_attempts a ON a.campaign_id=p.campaign_id AND a.status='completed'
- AND a.id::text=p.stats#>>'{srd521,casting,concentration,id}'
  JOIN npcs n ON n.campaign_id=p.campaign_id
+ JOIN turn_attempts a ON a.campaign_id=p.campaign_id AND a.status='completed'
  AND n.id::text=a.final_result#>>'{AppliedToolCalls,0,Result,receipt,results,0,target_id}'
  WHERE p.campaign_id=$1 AND p.id=$2
- AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon'
+ AND (
+   (NOT (n.properties->'srd521_draconic_spirit' ? 'non_concentrating')
+    AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon'
+    AND p.stats#>>'{srd521,casting,concentration,id}'=a.id::text)
+   OR (
+    n.properties#>>'{srd521_draconic_spirit,non_concentrating}'='true'
+    AND p.stats->'` + srd521.DragonCompanionsKey + `'->(a.id::text)=n.properties->'srd521_draconic_spirit'
+   )
+ )
  AND n.properties#>>'{srd521_draconic_spirit,caster_id}'=p.id::text
  AND n.properties#>>'{srd521_draconic_spirit,cast_id}'=a.id::text
- AND a.final_result#>>'{AppliedToolCalls,0,Result,receipt,choice}'=
- (n.properties#>>'{srd521_draconic_spirit,resistance}') || '-' || (n.properties#>>'{srd521_draconic_spirit,breath}')
+ AND a.final_result#>>'{AppliedToolCalls,0,Result,receipt,spell}'='summon-dragon'
+ AND a.final_result#>>'{AppliedToolCalls,0,Result,receipt,time_after}'=n.properties#>>'{srd521_draconic_spirit,started_at}'
+ AND regexp_replace(a.final_result#>>'{AppliedToolCalls,0,Result,receipt,choice}','^free-','')=
+ (CASE WHEN n.properties#>>'{srd521_draconic_spirit,non_concentrating}'='true' THEN 'brief-' ELSE '' END)
+ || (n.properties#>>'{srd521_draconic_spirit,resistance}') || '-' || (n.properties#>>'{srd521_draconic_spirit,breath}')
  AND a.final_result#>>'{AppliedToolCalls,0,Result,receipt,slot_level}'=n.properties#>>'{srd521_draconic_spirit,slot_level}'`
 
 // Only a living manifestation of the caster's current spell joins combat.
@@ -71,7 +83,8 @@ func readDragonAlly(ctx context.Context, db statedb.DBTX, campaign, caster, cast
 
 func prepareDragonAlly(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, s *StoredAction, lock bool) error {
 	var saved struct {
-		Build struct {
+		Companions map[string]srd521.DraconicManifest `json:"srd521_dragon_companions"`
+		Build      struct {
 			Casting *srd521.CastingBuild `json:"casting"`
 		} `json:"srd521"`
 	}
@@ -79,17 +92,34 @@ func prepareDragonAlly(ctx context.Context, db statedb.DBTX, campaign uuid.UUID,
 		return nil
 	}
 	c := saved.Build.Casting
-	if c.Concentration == nil || c.Concentration.Spell != srd521.SummonDragonSpell {
+	candidates := map[uuid.UUID]bool{}
+	if c.Concentration != nil && c.Concentration.Spell == srd521.SummonDragonSpell {
+		cast, parseErr := uuid.Parse(c.Concentration.ID)
+		if parseErr != nil {
+			return parseErr
+		}
+		candidates[cast] = true
+	}
+	for _, manifest := range saved.Companions {
+		if manifest.NonConcentrating && manifest.Caster == pc.ID {
+			candidates[manifest.Cast] = true
+		}
+	}
+	var best *combat.EncounterActor
+	for cast := range candidates {
+		ally, err := readDragonAlly(ctx, db, campaign, pc.ID, cast, lock)
+		if err != nil {
+			return err
+		}
+		if ally == nil || (best != nil && !preferDragon(ally.Foe.Dragon, best.Foe.Dragon)) {
+			continue
+		}
+		best = ally
+	}
+	if best == nil {
 		return nil
 	}
-	cast, err := uuid.Parse(c.Concentration.ID)
-	if err != nil {
-		return err
-	}
-	s.Dragon, err = readDragonAlly(ctx, db, campaign, pc.ID, cast, lock)
-	if err != nil || s.Dragon == nil {
-		return err
-	}
+	s.Dragon = best
 	p := s.Preview
 	p.ExpectedRevision = cantripDigest([]any{p.ExpectedRevision, s.Dragon})
 	p.Options = append(p.Options, "Your Draconic Spirit acts immediately after you on your initiative. Without a verbal command it dodges and moves away from danger along a ruled safe path.")

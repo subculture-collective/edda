@@ -74,6 +74,29 @@ func TestDraconicManifestHasItsStatBlockDefenses(t *testing.T) {
 	}
 }
 
+func TestBriefDraconicManifestDoesNotNeedConcentration(t *testing.T) {
+	trueValue := true
+	manifest := DraconicManifest{
+		Cast: uuid.New(), Caster: uuid.New(),
+		Placement: DragonPlacement{SanctumCube: SanctumCube{Location: uuid.New(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 10}, Distance: dragonInt(30), Visible: &trueValue, ClearPath: &trueValue, Unoccupied: &trueValue},
+		Slot:      5, StartedAt: 100, ExpiresAt: 100 + DragonCompanionSeconds, PB: 4,
+		Resistance: "cold", Breath: "fire", AttackBonus: 7, SaveDC: 15, NonConcentrating: true,
+	}
+	if _, err := manifest.Record(); err != nil {
+		t.Fatalf("brief manifestation: %v", err)
+	}
+	if source := manifest.CasterResistance(nil, 101); source == nil || source.DamageType != "cold" {
+		t.Fatalf("brief resistance = %+v", source)
+	}
+	if manifest.CasterResistance(nil, manifest.ExpiresAt) != nil {
+		t.Fatal("expired brief manifestation granted resistance")
+	}
+	manifest.ExpiresAt++
+	if _, err := manifest.Record(); err == nil {
+		t.Fatal("brief manifestation accepted a duration other than one minute")
+	}
+}
+
 func TestDraconicSpiritSensesAndLanguages(t *testing.T) {
 	if !DraconicSpiritUnderstands("Elvish", []string{"Common", "Elvish"}) || DraconicSpiritSpeaks("Elvish") {
 		t.Fatal("spirit should understand, but not speak, the caster's Elvish")

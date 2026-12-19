@@ -244,6 +244,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	switch {
 	case slow != nil && slow.Failed:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
+	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
+		if r.After == nil || len(targets) != 1 {
+			return nil, ErrActionRefresh
+		}
+		sleep := encounter.EyebiteSleeper(r.After.ID, first.ID)
+		if sleep == nil || encounter.EndAffliction(first.ID, sleep.CastID) == nil {
+			return nil, ErrActionRefresh
+		}
+		result(first, "shaken awake, ending this Eyebite's Unconscious condition")
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
 	case spell.ID == srd521.DispelMagicLow:
@@ -367,6 +376,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
 		if err := confirmHallucinatoryTerrain(ctx, tx, campaignID, pc, plan, first, request, r); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.EyebiteSpell:
+		if err := confirmEyebite(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsArcaneUtility(spell.ID):
