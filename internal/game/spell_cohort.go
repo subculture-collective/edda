@@ -1160,6 +1160,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			space := encounter.SpaceOf(t.ID)
 			return !other || space == nil || space.Validate() != nil || *space.DistanceFeet != t.Distance || *space.DistanceFeet > 120 ||
 				(plan.Message.Path.Barrier == "open" && space.Cover == "total")
+		case srd521.EnthrallSpell:
+			s := encounter.SpaceOf(t.ID)
+			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > 60
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0)
@@ -1449,6 +1452,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Reason = "Silent Image requires the isolated Sorcerer slot or its actual slotless Magic movement."
 		return result, nil
 	}
+	if spell.ID == srd521.EnthrallSpell && (envelope.Build.Class != "warlock" || choice != "" || intent.SlotLevel < 2) {
+		preview.Reason = "Enthrall requires the isolated Warlock ordinary cast."
+		return result, nil
+	}
 	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
 		return result, nil
@@ -1554,6 +1561,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case spell.ID == srd521.EnthrallSpell:
+		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
 	case spell.ID == srd521.DispelMagicLow:
 		plan.DispelHigher = dispelHigher
 		if dispelHigher {

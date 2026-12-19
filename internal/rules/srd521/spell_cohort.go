@@ -598,6 +598,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return false
 	}
 	switch c.Spell {
+	case EnthrallSpell:
+		return validEnthrallRecipients(c)
 	case GuidanceSpell:
 		_, known := skillAbilities[c.Choice]
 		return known && len(c.RecipientIDs) == 1
@@ -831,6 +833,7 @@ type DispelCheck struct {
 }
 
 type CohortCastReceipt struct {
+	EnthrallSaves        []EnthrallSaveReceipt     `json:"enthrall_saves,omitempty"`
 	BefuddlementSave     *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
 	RulesVersion         string                    `json:"rules_version"`
 	Kind                 string                    `json:"kind"`

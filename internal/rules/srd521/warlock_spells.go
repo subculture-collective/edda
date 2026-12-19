@@ -24,6 +24,7 @@ const (
 	// concentrate and it is on your plane (PDF p. 149).
 	MindSpikeSpell    = "mind-spike"
 	BefuddlementSpell = "befuddlement"
+	EnthrallSpell     = "enthrall"
 )
 
 func init() {
@@ -33,6 +34,7 @@ func init() {
 
 // warlockCohortSpells are the Warlock tracker's cohort spells.
 var warlockCohortSpells = []CohortSpell{
+	{ID: EnthrallSpell, Label: "Enthrall", Level: 2, Casting: CastingAction, Concentration: 60, RangeFeet: 60, Somatic: true, MaxTargets: 16},
 	{ID: HexSpell, Label: "Hex", Level: 1, Casting: CastingBonusAction, Concentration: 3600, RangeFeet: 90, Somatic: true, MaterialText: "the petrified eye of a newt"},
 }
 

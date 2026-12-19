@@ -134,6 +134,42 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// These parts of a successful cast live in the caster's own saved state.
 	if !follow && (slow == nil || !slow.Failed) {
 		switch spell.ID {
+		case srd521.EnthrallSpell:
+			for _, t := range targets {
+				rec := srd521.EnthrallSaveReceipt{TargetID: t.ID.String()}
+				if t.Kind == "creature" {
+					a := encounterActor(encounter, t.ID)
+					if a == nil || a.Player || a.Ally {
+						return nil, ErrActionRefresh
+					}
+					rec.Success, rec.Automatic = true, true
+				} else if t.Kind == "character" {
+					saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", srd521.SpellSaveDC(sheet), encounter)
+					if err != nil {
+						return nil, err
+					}
+					if !saver.Character {
+						return nil, ErrActionRefresh
+					}
+					roll, err := saver.Save.Roll(dice)
+					if err != nil {
+						return nil, err
+					}
+					rec.Success, rec.Dice = roll.Success, roll.Dice
+				} else {
+					return nil, ErrActionRefresh
+				}
+				outcome := "Wisdom save succeeds; no effect."
+				if rec.Automatic {
+					outcome = "Automatically succeeds because it is fighting you or your companions."
+				}
+				if !rec.Success {
+					casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
+					outcome = "Wisdom save fails: -10 to Wisdom (Perception) checks and Passive Perception while you concentrate."
+				}
+				r.EnthrallSaves = append(r.EnthrallSaves, rec)
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+			}
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
@@ -242,6 +278,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return err
 	}
 	switch {
+	case spell.ID == srd521.EnthrallSpell: // admission and recipient links were committed above.
+
 	case slow != nil && slow.Failed:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:

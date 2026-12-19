@@ -234,6 +234,21 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 	if _, sight := SightPerceptionTarget(preview.Intent.EntryID); sight && preview.Intent.Kind == srd521.AbilityCheck {
 		skill = "perception"
 	}
+	if skill == "perception" && preview.Intent.Kind == srd521.AbilityCheck {
+		effects, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnthrallSpell, now)
+		if err != nil {
+			return err
+		}
+		if len(effects) > 0 {
+			seen = append(seen, effects[0].Concentration.ID)
+			if preview.Modifier != nil {
+				preview.Modifier.Value -= 10
+				preview.Modifier.Derivation = append(preview.Modifier.Derivation, srd521.EnthrallTerm())
+			}
+			preview.Options = append(preview.Options, "Enthrall: -10 to Wisdom (Perception) checks.")
+			preview.SourceIDs = append(preview.SourceIDs, srd521.EnthrallSource)
+		}
+	}
 	if preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.FallResolve {
 		cast, err := GuidanceCastID(ctx, database, campaign, actor, skill, now)
 		if err != nil {
