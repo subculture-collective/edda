@@ -42,7 +42,7 @@ for (const width of [390, 1440]) {
     await expect(form).toContainText('Ruling recorded');
     await kind.selectOption('route');
     await form.getByLabel('Destination').selectOption('wood');
-    await form.getByLabel('Terrain').selectOption('forest');
+    await form.getByRole('combobox', { name: 'Terrain', exact: true }).selectOption('forest');
     await form.getByLabel('Public forest check').selectOption('track-known-trail');
     await form.getByLabel('Public tracking DC').fill('13');
     await form.getByLabel('Good road').selectOption('no');
