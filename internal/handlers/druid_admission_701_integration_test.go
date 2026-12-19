@@ -14,6 +14,10 @@ import (
 )
 
 func admittedDruid(t *testing.T, order string) *classTable {
+	return admittedDruidWithDex(t, order, false)
+}
+
+func admittedDruidWithDex(t *testing.T, order string, lowDex bool) *classTable {
 	t.Helper()
 	history := []srd521.LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}
 	languages, complete, err := srd521.CreationLanguages(history)
@@ -21,6 +25,10 @@ func admittedDruid(t *testing.T, order string) *classTable {
 		t.Fatal(err, complete)
 	}
 	origin := srd521.OriginRecord{Version: "5.2.1", Background: "soldier", Alignment: "Neutral", Method: "standard", Assigned: []int{15, 14, 13, 12, 10, 8}, Adjustment: map[string]int{"strength": 2, "dexterity": 1}, History: history, Languages: languages}
+	if lowDex {
+		origin.Assigned = []int{15, 8, 12, 13, 14, 10}
+		origin.Adjustment = map[string]int{"strength": 2, "constitution": 1}
+	}
 	scores, err := origin.FinalScores()
 	if err != nil {
 		t.Fatal(err)
@@ -117,4 +125,24 @@ func TestIntegrationDruidLevelOneAdmissionStale701(t *testing.T) {
 	f := &featureTable{spatialFixture: &spatialFixture{t: t, campaign: d.campaign, actor: d.actor}, faces: &fallFaces{}}
 	win, saved := f.races(d.request(intent, uuid.Nil))
 	f.replays(win, saved)
+}
+
+func TestIntegrationDruidLevelOneAdmissionLowDex701(t *testing.T) {
+	for _, pack := range []string{"a", "b"} {
+		t.Run(pack, func(t *testing.T) {
+			c := admittedDruidWithDex(t, srd521.PrimalOrderWarden, true)
+			intent := game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: pack}
+			receipt := confirmChoiceOnce(t, c, intent, [2]string{"items", "INSERT"})
+			sheet := c.sheet()
+			ac := sheet.Defenses["armor-class"]
+			if sheet.Abilities["dexterity"].Score != 8 || ac.Value != 9 || len(ac.Derivation) != 2 || ac.Derivation[0].Value != 10 || ac.Derivation[1].Value != -1 {
+				t.Fatalf("unarmored AC %+v, DEX %+v", ac, sheet.Abilities["dexterity"])
+			}
+			var owned, equipped int
+			c.must(testPool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE equipped) FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_id' IN ('leather-armor','shield')`, c.campaign, c.actor).Scan(&owned, &equipped))
+			if equipped != 0 || pack == "a" && (owned != 2 || receipt.GoldPieces != 9) || pack == "b" && (owned != 0 || receipt.GoldPieces != 50) {
+				t.Fatalf("pack %s owned %d equipped %d; receipt %+v", pack, owned, equipped, receipt)
+			}
+		})
+	}
 }

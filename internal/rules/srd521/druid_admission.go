@@ -20,7 +20,7 @@ func (f *CreationChoiceFixture) validDruidAdmission(b *Build, level int) bool {
 		return false
 	}
 	a := f.DruidAdmission
-	if a.Origin.Class != "druid" || !f.validAdmissionOrigin(b, level, a.Origin) || abilityModifier(b.Abilities["dexterity"]) < 0 {
+	if a.Origin.Class != "druid" || !f.validAdmissionOrigin(b, level, a.Origin) {
 		return false
 	}
 	count := DruidCantrips(1)
@@ -52,6 +52,6 @@ func (f *CreationChoiceFixture) DruidFeatureFixture(b *Build, level int) (*Featu
 	}
 	a := f.DruidAdmission
 	// Starting items are owned, not held; the grant never infers focus in hand.
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"]), PrimalOrder: a.Origin.Order},
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, DruidUnarmored: true, PrimalOrder: a.Origin.Order},
 		&CastingBuild{Verbal: true, Somatic: true, SpellCohort: &SpellCohortFixture{Profile: DruidCastProfile, Entitled: true, Spells: slices.Clone(a.Spells)}}, nil
 }

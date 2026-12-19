@@ -45,6 +45,8 @@ type FeatureFixture struct {
 	Profile          string            `json:"profile"`
 	Entitled         bool              `json:"isolated_entitlement"`
 	ArmorClass       int               `json:"armor_class,omitempty"`
+	// DruidUnarmored derives ordinary armor class for an admitted Druid, rather than a hand-authored fixture AC.
+	DruidUnarmored bool `json:"druid_unarmored,omitempty"`
 	// RageSpent counts the Barbarian's expended Rage uses.
 	RageSpent int `json:"rage_spent,omitempty"`
 	// LastLongRest is the campaign second the last completed Long Rest
@@ -466,6 +468,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if fighter && !validFighterRow(b, level) {
 		return nil, fmt.Errorf("invalid Fighter choices for this level")
 	}
+	druidUnarmored := f.DruidUnarmored && isDruidCaster(b) && b.Armor == "none" && !b.Shield && f.ArmorClass == 0
+	if f.DruidUnarmored && !druidUnarmored {
+		return nil, fmt.Errorf("invalid admitted Druid unarmored state")
+	}
 	validSubclass := f.Subclass == "" || fighter && f.Subclass == "champion" || level >= subclassLevel && (b.Class == "barbarian" && f.Subclass == Berserker ||
 		b.Class == "bard" && f.Subclass == CollegeOfLore ||
 		b.Class == "sorcerer" && f.Subclass == DraconicSorcery ||
@@ -476,7 +482,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		b.Class == "rogue" && f.Subclass == Thief ||
 		IsChannelSubclass(b.Class, f.Subclass))
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || !validSubclass ||
-		(!fighter && b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
+		(!druidUnarmored && !fighter && b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
 		(b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil ||
 		(b.Advancement != nil && f.BarbarianChoices == nil && !advancesAsFeatureFixture(b.Class)) ||
 		b.FightingStyle != "" || (!fighter && b.Armor != "none" && (b.Armor != "leather-armor" || !trainedWarlockLeather(b))) ||
@@ -616,6 +622,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
+	if druidUnarmored {
+		sheet.Defenses["armor-class"] = derived(term("Unarmored", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers"))
+	}
 	if b.Class == "barbarian" {
 		sheet.Defenses["armor-class"] = BarbarianArmorClass(sheet, b.Shield)
 	}
