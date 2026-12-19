@@ -80,7 +80,7 @@ func saveHallucinatory(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID
 	return guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actor, campaign, key, raw)
 }
 
-func confirmHallucinatoryTerrain(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, t game.CohortTarget, req PreparedAction, r *srd521.CohortCastReceipt) error {
+func confirmHallucinatoryTerrain(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, t game.CohortTarget, req PreparedAction, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt) error {
 	a := p.Hallucinatory
 	if a == nil || pc.CurrentLocationID == nil {
 		return ErrActionRefresh
@@ -110,7 +110,7 @@ func confirmHallucinatoryTerrain(ctx context.Context, tx pgx.Tx, campaign uuid.U
 		t.Kind != "hallucinatory-terrain" || t.ID != d.Placement.Point || d.Placement.Location != *pc.CurrentLocationID {
 		return ErrActionRefresh
 	}
-	m := srd521.HallucinatoryMark{Cast: req.ActionID, Caster: pc.ID, Placement: d.Placement, StartedAt: r.TimeAfter}
+	m := srd521.HallucinatoryMark{Cast: req.ActionID, Caster: pc.ID, Placement: d.Placement, StartedAt: r.TimeAfter, DC: srd521.SpellSaveDC(sheet)}
 	if !m.Live(r.TimeAfter) {
 		return ErrActionRefresh
 	}

@@ -2067,6 +2067,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt = check
 		label = "Study observed appearance"
 		narrative = check.OutcomeText
+	} else if prepared.TerrainDiscovery != nil {
+		studied, err := confirmTerrainDiscovery(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt = studied
+		tool = "srd_illusion_interaction"
+		label = "Examine observed natural terrain"
+		narrative = studied.OutcomeText
 	} else if prepared.MajorObservation != nil && prepared.MajorObservation.Touch {
 		touched, err := confirmMajorImageTouch(ctx, tx, campaignID, pc, prepared, request)
 		if err != nil {
@@ -2680,7 +2689,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if prepared.ProgrammedDiscovery != nil || prepared.DisguiseObservation != nil || prepared.MajorObservation != nil || prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.SeemingSpell || prepared.Cohort.Spell.ID == srd521.DisguiseSelfSpell || prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || srd521.DepictionSpell(prepared.Cohort.Spell.ID))) {
+	if prepared.ProgrammedDiscovery != nil || prepared.TerrainDiscovery != nil || prepared.DisguiseObservation != nil || prepared.MajorObservation != nil || prepared.IllusionStudy != nil || (prepared.Cohort != nil && (prepared.Cohort.Spell.ID == srd521.SeemingSpell || prepared.Cohort.Spell.ID == srd521.DisguiseSelfSpell || prepared.Cohort.Spell.ID == srd521.MinorIllusionSpell || srd521.DepictionSpell(prepared.Cohort.Spell.ID))) {
 		historyNarrative = "A private sound action was confirmed."
 		historyCalls, err = marshalAppliedToolCalls([]AppliedToolCall{{Tool: tool, Result: nil}})
 		if err != nil {

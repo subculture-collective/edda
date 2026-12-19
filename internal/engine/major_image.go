@@ -78,10 +78,10 @@ func (e *Engine) PreviewMajorObservation(ctx context.Context, campaign, actor uu
 		}
 		intent.Kind = prefix
 		intent.EntryID = raw
-	} else if mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
+	} else if mode == srd521.TerrainStudy || mode == srd521.MajorImageStudy || mode == srd521.SilentImageStudy || mode == srd521.DisguiseStudy {
 		intent.Kind = srd521.AbilityCheck
 		intent.EntryID = mode
-	} else if mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch && mode != srd521.SilentImageObserve && mode != srd521.SilentImageTouch && mode != srd521.DisguiseObserve && mode != srd521.DisguiseTouch && mode != srd521.SeemingObserve {
+	} else if mode != srd521.TerrainObserve && mode != srd521.TerrainTouch && mode != srd521.MajorImageObserve && mode != srd521.MajorImageTouch && mode != srd521.SilentImageObserve && mode != srd521.SilentImageTouch && mode != srd521.DisguiseObserve && mode != srd521.DisguiseTouch && mode != srd521.SeemingObserve {
 		return nil, ErrActionRefresh
 	}
 	if actor == uuid.Nil {

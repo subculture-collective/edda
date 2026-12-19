@@ -389,6 +389,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if _, ok, _ := srd521.SeemingObservationTarget(intent.Kind, intent.EntryID); intent.Kind == srd521.SeemingObserve || ok {
 		return prepareSeemingObservation(ctx, database, campaign, pc, intent, lock)
 	}
+	if srd521.IsTerrainDiscovery(intent.Kind, intent.EntryID) {
+		return prepareTerrainDiscovery(ctx, database, campaign, pc, intent, lock)
+	}
 	if srd521.IsDisguiseObservation(intent.Kind, intent.EntryID) {
 		return prepareDisguiseObservation(ctx, database, campaign, pc, intent, lock)
 	}

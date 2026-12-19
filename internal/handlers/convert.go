@@ -90,6 +90,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.InstantSummonsRulingKey)
 	delete(stats, srd521.ArcaneSwordDraftKey)
 	delete(stats, srd521.ArcaneSwordStateKey)
+	delete(stats, srd521.TerrainDiscoveryRulingKey)
+	delete(stats, srd521.TerrainDiscernedKey)
 	delete(stats, srd521.HallucinatoryPlacementKey)
 	delete(stats, srd521.HallucinatoryMarksKey)
 	delete(stats, srd521.HallucinatoryWitnessKey)

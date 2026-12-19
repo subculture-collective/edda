@@ -375,7 +375,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
-		if err := confirmHallucinatoryTerrain(ctx, tx, campaignID, pc, plan, first, request, r); err != nil {
+		if err := confirmHallucinatoryTerrain(ctx, tx, campaignID, pc, plan, first, request, sheet, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.EyebiteSpell:

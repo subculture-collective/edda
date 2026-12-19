@@ -48,6 +48,7 @@ type HallucinatoryMark struct {
 	Cast      uuid.UUID              `json:"cast_id"`
 	Caster    uuid.UUID              `json:"caster_id"`
 	Placement HallucinatoryPlacement `json:"placement"`
+	DC        int                    `json:"dc,omitempty"`
 	StartedAt int                    `json:"started_at"`
 }
 
