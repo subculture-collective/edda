@@ -39,6 +39,7 @@ const (
 // (BarbarianArmorClass), and the Warlock, whose unarmored 10 plus Dexterity
 // is; their stated value is never used.
 type FeatureFixture struct {
+	PaladinStyle     string            `json:"paladin_style,omitempty"`
 	FighterChoices   *FighterChoices   `json:"fighter_choices,omitempty"`
 	BarbarianChoices *BarbarianChoices `json:"barbarian_choices,omitempty"`
 	Profile          string            `json:"profile"`
@@ -486,6 +487,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "wizard" && f.WizardTraining) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
+	if err := validatePaladinStyle(b.Class, level, f.PaladinStyle); err != nil {
+		return nil, err
+	}
 	if f.BlessedStrikes != "" && (b.Class != "cleric" || level < DivineStrikeLevel || (f.BlessedStrikes != BlessedStrikesDivine && f.BlessedStrikes != "potent-spellcasting")) {
 		return nil, fmt.Errorf("Blessed Strikes is a Cleric's level 7 choice of Divine Strike or Potent Spellcasting")
 	}
@@ -722,6 +726,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	projectDefensiveTactics(sheet, b.Class, level, f.Subclass, f.DefensiveTactics)
 	if CanTacticalMaster(sheet) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{TacticalMaster, "Tactical Master (replace mastery for this attack)", TacticalMasterSource, true})
+	}
+	if b.Class == "paladin" {
+		projectPaladinStyle(sheet, level, f.PaladinStyle)
 	}
 	if PaladinMasteryCount(sheet) > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two Paladin weapon kinds)", PaladinMasterySource, false})

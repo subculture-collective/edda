@@ -56,6 +56,22 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.CostStatus = "fixture-only"
 		return result, nil
 	}
+	if intent.Kind == srd521.ChoosePaladinStyle {
+		var envelope struct {
+			Build *srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &envelope) != nil {
+			return result, nil
+		}
+		receipt, _, err := srd521.ResolvePaladinStyle(envelope.Build, sheet, intent.EntryID)
+		if err != nil {
+			p.Reason = err.Error()
+			return result, nil
+		}
+		result.CreationChoice = receipt
+		p.Available, p.Reason, p.Options, p.SourceIDs, p.CostStatus = true, "", []string{receipt.Reason}, receipt.SourceIDs, "fixture-only"
+		return result, nil
+	}
 	if intent.Kind == srd521.ChooseRangerDeft {
 		var envelope struct {
 			Build *srd521.Build `json:"srd521"`
