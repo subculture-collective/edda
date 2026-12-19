@@ -275,6 +275,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err != nil {
 		return fmt.Errorf("read spell clock: %w", err)
 	}
+	if err := projectCircleKnowledge(ctx, database, campaignID, actor, sheet, now); err != nil {
+		return err
+	}
 	projectContactChoices(pc.Stats, now, sheet)
 	projectDeadChoices(pc.Stats, now, sheet)
 	if err := projectGlibnessChoices(ctx, database, campaignID, pc.Stats, now, sheet); err != nil {

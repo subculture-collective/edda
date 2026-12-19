@@ -62,6 +62,7 @@ type StoredAction struct {
 	SeemingObservation   *SeemingObservationPlan  `json:"-"`
 	SeemingDismiss       *SeemingDismissPlan      `json:"-"`
 	DisguiseObservation  *DisguiseObservationPlan `json:"-"`
+	ProgrammedDiscovery  *ProgrammedDiscoveryPlan `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
 	CampaignBackground   *srd521.CampaignBackground `json:"-"`
@@ -175,7 +176,26 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return prepareResourceful(ctx, database, campaign, pc, intent, lock)
 	}
 	if srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(intent.Kind) {
-		return prepareLifecycle(ctx, campaign, pc, intent)
+		action, err := prepareLifecycle(ctx, campaign, pc, intent)
+		if err != nil || !action.Preview.Available || intent.Kind != srd521.EndConcentration {
+			return action, err
+		}
+		if !containsFlamingSphereSource(action.Preview.SourceIDs) {
+			return action, nil
+		}
+		now, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		mark, err := ReadFlamingSphereMark(ctx, database, campaign.ID, pc, now)
+		if err != nil {
+			return nil, err
+		}
+		if mark == nil {
+			action.Preview.Available = false
+			action.Preview.Reason = "No live owned Flaming Sphere to dismiss."
+		}
+		return action, nil
 	}
 	if intent.Kind == srd521.DetectMagicStudy {
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
@@ -727,4 +747,13 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	return result, nil
+}
+
+func containsFlamingSphereSource(ids []string) bool {
+	for _, id := range ids {
+		if id == srd521.SourceID(srd521.FlamingSphereSpell) {
+			return true
+		}
+	}
+	return false
 }

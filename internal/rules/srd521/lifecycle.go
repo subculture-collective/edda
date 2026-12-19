@@ -108,7 +108,7 @@ func IsLifecycle(kind string) bool {
 // voluntary dismissal through the standard concentration action.
 func CanEndFeatureConcentration(spell string) bool {
 	switch spell {
-	case ScryingSpell, MisleadSpell, ClairvoyanceSpell, SummonDragonSpell, EyebiteSpell:
+	case ScryingSpell, MisleadSpell, ClairvoyanceSpell, SummonDragonSpell, EyebiteSpell, FlamingSphereSpell:
 		return true
 	}
 	return false
@@ -131,6 +131,9 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		level := fmt.Sprint(max(5, b.Casting.Concentration.CastSlotLevel))
 		if spell == ClairvoyanceSpell {
 			level = "3"
+		}
+		if spell == FlamingSphereSpell {
+			level = fmt.Sprint(max(2, b.Casting.Concentration.CastSlotLevel))
 		}
 		left, _ := resourceUses(sheet, "spell-slot-"+level)
 		reason := ConcentrationLabel(spell) + " concentration ended voluntarily; no action or slot cost."

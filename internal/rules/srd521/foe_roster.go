@@ -54,6 +54,7 @@ const (
 	FoePriestAcolyte  = "priest-acolyte"
 	FoeZombie         = "zombie"
 	FoeGhoul          = "ghoul"
+	FoeGhast          = "ghast"
 	FoeImp            = "imp"
 	FoeCultistFanatic = "cultist-fanatic"
 	FoeAnimatedArmor  = "animated-armor"
@@ -71,7 +72,7 @@ type FoeStatBlock struct {
 
 // FoeRosterSlugs lists the roster.
 func FoeRosterSlugs() []string {
-	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeImp, FoeCultistFanatic, FoeAnimatedArmor}
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeCultistFanatic, FoeAnimatedArmor}
 }
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
@@ -85,6 +86,12 @@ var foeImplemented = map[string][]string{
 		"action/melee-attack", "effect/bludgeoning-damage", "action/spellcasting", "spellcasting/at-will", "spell/light", "spell/thaumaturgy", "spell/bless", "spell/sanctuary"},
 	FoeGhoul: {"monster/stat-block", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "action/multiattack", "action/melee-attack",
 		"effect/piercing-damage", "effect/necrotic-damage", "effect/slashing-damage", "requirement/target-not-undead-or-elf", "save/con", "condition/paralyzed"},
+	// Ghast's Stench and Claw are pinned but retained, not executed by this
+	// bounded statistics/Bite adapter. The only played attack is Bite.
+	FoeGhast: {"monster/stat-block", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision",
+		"action/melee-attack", "effect/piercing-damage", "effect/necrotic-damage",
+		"trait/stench", "save/con", "area/emanation", "target/creatures-starting-turn-in-area", "condition/poisoned", "save/success-immunity",
+		"effect/slashing-damage", "requirement/target-non-undead", "condition/paralyzed"},
 	FoeAnimatedArmor: {"monster/stat-block", "defense/damage-immunity", "defense/condition-immunity", "sense/blindsight", "action/multiattack", "action/melee-attack", "effect/bludgeoning-damage"},
 	FoeCultistFanatic: {"monster/stat-block", "monster/skills", "action/melee-attack", "effect/slashing-damage", "effect/necrotic-damage", "action/spellcasting", "spellcasting/spell-attack-bonus", "spellcasting/at-will", "limit/per-day",
 		"spell/hold-person",
@@ -103,6 +110,13 @@ var lemureSpec = creatureSpec{slug: FoeLemure, file: "166", typ: "fiend", size: 
 var ghoulSpec = creatureSpec{slug: FoeGhoul, file: "160", typ: "undead", size: "medium", align: "Chaotic Evil", cr: "1", ac: 12, initiative: 2, passive: 10, hp: "5d8", speeds: "walk 30", scores: "13 15 10 7 10 6",
 	senses: "darkvision 60", languages: []string{"Common"}, immune: []string{"poison"}, condImmune: []string{"charmed", "exhaustion", "poisoned"}, multiattack: true,
 	attacks: []creatureAttack{{"bite", "Bite", 4, "1d6+2", "piercing", "effect/necrotic-damage 1d6"}, {"claw", "Claw", 4, "1d4+2", "slashing", ""}}}
+
+// ghastSpec is the distinct Ghast source (PDF p. 287). It is not a Ghoul:
+// its Wisdom save is proficient, Necrotic is a resistance, and it has no
+// Multiattack. The exact retained Claw/Stench are not admitted actions.
+var ghastSpec = creatureSpec{slug: FoeGhast, file: "160", typ: "undead", size: "medium", align: "Chaotic Evil", cr: "2", ac: 13, initiative: 3, passive: 10, hp: "8d8", speeds: "walk 30", scores: "16 17 10 11 10 8", saves: "wis 2",
+	senses: "darkvision 60", languages: []string{"Common"}, resist: []string{"necrotic"}, immune: []string{"poison"}, condImmune: []string{"charmed", "exhaustion", "poisoned"}, traits: []string{"trait/stench"},
+	attacks: []creatureAttack{{"bite", "Bite", 5, "1d8+3", "piercing", "effect/necrotic-damage 2d8"}, {"claw", "Claw", 5, "2d6+3", "slashing", ""}}}
 
 var animatedArmorSpec = creatureSpec{slug: FoeAnimatedArmor, file: "153", typ: "construct", size: "medium", cr: "1", ac: 18, initiative: 2, passive: 6, hp: "6d8+6", speeds: "walk 25", scores: "14 11 13 1 3 1",
 	senses: "blindsight 60", immune: []string{"poison", "psychic"}, condImmune: []string{"charmed", "deafened", "exhaustion", "frightened", "paralyzed", "petrified", "poisoned"}, multiattack: true,
@@ -124,7 +138,7 @@ func FoeRecord(slug string) (Monster, string, error) {
 	case FoeImp:
 		c, err := SmallCreature(FoeImp)
 		return c.Record, c.Version, err
-	case FoeGhoul:
+	case FoeGhoul, FoeGhast:
 		data = monsters160JSON
 	case FoeCultistFanatic:
 		data = monsters157JSON
@@ -159,6 +173,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 			spec := ghoulSpec
 			spec.deferred = foeImplemented[FoeGhoul]
 			ok = ok && spec.matches(m) == nil && ghoulClaw(m)
+		case FoeGhast:
+			ok = ok && ghastShape(m)
 		case FoeAnimatedArmor:
 			spec := animatedArmorSpec
 			spec.deferred = foeImplemented[FoeAnimatedArmor]
@@ -225,6 +241,7 @@ var foeAttacks = map[string][]string{
 	FoePriestAcolyte:  {"radiant-flame"},
 	FoeZombie:         {"slam"},
 	FoeGhoul:          {"claw", "bite"},
+	FoeGhast:          {"bite"},
 	FoeImp:            {"sting"},
 	FoeCultistFanatic: {"pact-blade"},
 	FoeAnimatedArmor:  {"slam"},

@@ -27,24 +27,26 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner                 uuid.UUID
-	scene                 *game.RulingScene
-	pending               tea.Cmd
-	druidic               *engine.DruidicRequest
-	age                   *engine.BodyAgeRequest
-	beastSpeech           *engine.BeastSpeechRequest
-	illusionRequest       *engine.PreparedAction
-	imageStudyRequest     *engine.PreparedAction
-	imageTouchRequest     *engine.PreparedAction
-	majorStudyRequest     *engine.PreparedAction
-	majorTouchRequest     *engine.PreparedAction
-	silentStudyRequest    *engine.PreparedAction
-	silentTouchRequest    *engine.PreparedAction
-	disguiseStudyRequest  *engine.PreparedAction
-	disguiseTouchRequest  *engine.PreparedAction
-	seemingStudyRequest   *engine.PreparedAction
-	seemingTouchRequest   *engine.PreparedAction
-	seemingDismissRequest *engine.PreparedAction
+	owner                  uuid.UUID
+	scene                  *game.RulingScene
+	pending                tea.Cmd
+	druidic                *engine.DruidicRequest
+	age                    *engine.BodyAgeRequest
+	beastSpeech            *engine.BeastSpeechRequest
+	illusionRequest        *engine.PreparedAction
+	imageStudyRequest      *engine.PreparedAction
+	imageTouchRequest      *engine.PreparedAction
+	majorStudyRequest      *engine.PreparedAction
+	majorTouchRequest      *engine.PreparedAction
+	silentStudyRequest     *engine.PreparedAction
+	silentTouchRequest     *engine.PreparedAction
+	disguiseStudyRequest   *engine.PreparedAction
+	disguiseTouchRequest   *engine.PreparedAction
+	seemingStudyRequest    *engine.PreparedAction
+	seemingTouchRequest    *engine.PreparedAction
+	seemingDismissRequest  *engine.PreparedAction
+	programmedStudyRequest *engine.PreparedAction
+	programmedTouchRequest *engine.PreparedAction
 }
 type gmSceneMsg struct {
 	scene *game.RulingScene
@@ -616,6 +618,21 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = "Record the current sensory depiction declaration; the level 3 spell is confirmed separately"
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.SetMajorImageRuling(ctx, campaign, owner, s.Actor, d)} }
+		case fields[1] == "programmed-discovery" && len(fields) >= 3:
+			var d srd521.ProgrammedAudience
+			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm programmed-discovery"))
+			svc, ok := a.engine.(interface {
+				SetProgrammedDiscoveryAudience(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.ProgrammedAudience) error
+			})
+			decoder := json.NewDecoder(strings.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&d) != nil || decoder.Decode(new(any)) != io.EOF || !ok || !d.Valid() {
+				break
+			}
+			summary = "Authorize independent witnesses of this exact live programmed performance."
+			g.pending = func() tea.Msg {
+				return gmSavedMsg{svc.SetProgrammedDiscoveryAudience(ctx, campaign, owner, s.Actor, d)}
+			}
 		case fields[1] == "illusion" && len(fields) >= 3 && s.Location != nil:
 			var d srd521.MinorIllusionRuling
 			raw := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Input), "/gm illusion"))

@@ -176,6 +176,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == TeleportCircleSpell && !slices.Contains([]string{"bard", "sorcerer", "wizard"}, b.Class) {
+		return false
+	}
 	if id == MisleadSpell && !slices.Contains([]string{"bard", "warlock", "wizard"}, b.Class) {
 		return false
 	}
@@ -301,6 +304,12 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 			return DivineInterventionReason(b, level, spell, slot)
 		}
 		return spell.Label + " is not available to this caster."
+	}
+	if spell.ID == TeleportCircleSpell && choice == TeleportCircleStudy {
+		if slot != 0 {
+			return "Studying sigils spends no spell slot."
+		}
+		return ""
 	}
 	if spell.ID == SummonDragonSpell {
 		dragon, valid := ParseDragonCast(choice)

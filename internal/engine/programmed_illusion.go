@@ -105,7 +105,7 @@ func (e *Engine) SetProgrammedIllusionObservation(ctx context.Context, campaign,
 	return tx.Commit(ctx)
 }
 
-func confirmProgrammedIllusion(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
+func confirmProgrammedIllusion(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, sheet *srd521.CharacterSheet) error {
 	p := plan.ProgrammedIllusion
 	if p == nil || first.Kind != "programmed-illusion" || first.ID != p.Draft.Declaration.Site.Point || pc.CurrentLocationID == nil || p.Draft.Declaration.Site.Scene != *pc.CurrentLocationID {
 		return ErrActionRefresh
@@ -118,6 +118,13 @@ func confirmProgrammedIllusion(ctx context.Context, tx pgx.Tx, campaign uuid.UUI
 		}
 		next, playback, err := p.Mark.Playback(p.Event.Observation, r.TimeAfter)
 		if err != nil {
+			return ErrActionRefresh
+		}
+		if next.DiscoveryReady() {
+			next.LastAction = &request.ActionID
+			playback.PlaybackProof = next.DiscoveryDigest()
+		}
+		if !next.Valid() {
 			return ErrActionRefresh
 		}
 		p.Marks[first.ID] = next
@@ -146,7 +153,7 @@ func confirmProgrammedIllusion(ctx context.Context, tx pgx.Tx, campaign uuid.UUI
 		if !p.Draft.Declaration.Valid() || p.Draft.At != r.TimeBefore || plan.Material == nil || plan.Material.ValueGP < srd521.ProgrammedIllusionJadeGP {
 			return ErrActionRefresh
 		}
-		mark := srd521.ProgrammedMark{Cast: request.ActionID, Caster: pc.ID, Since: r.TimeAfter, Declaration: p.Draft.Declaration}
+		mark := srd521.ProgrammedMark{Cast: request.ActionID, Caster: pc.ID, Since: r.TimeAfter, Declaration: p.Draft.Declaration, DiscoveryDC: srd521.SpellSaveDC(sheet), DiscoverySlot: r.SlotLevel}
 		if !mark.Valid() {
 			return ErrActionRefresh
 		}
@@ -154,7 +161,7 @@ func confirmProgrammedIllusion(ctx context.Context, tx pgx.Tx, campaign uuid.UUI
 		if err := saveProgrammed(ctx, tx, campaign, pc.ID, srd521.ProgrammedIllusionMarksKey, p.Marks); err != nil {
 			return err
 		}
-		r.ProgrammedIllusion = &srd521.ProgrammedPlayback{Cast: mark.Cast, State: "armed"}
+		r.ProgrammedIllusion = &srd521.ProgrammedPlayback{Cast: mark.Cast, State: "armed", OriginProof: mark.OriginDigest()}
 		out = fmt.Sprintf("An imperceptible %d-foot %s illusion is armed until dispelled. It can perform for %d seconds. The valued jade dust is retained.", mark.Declaration.Site.Side, mark.Declaration.Phenomenon, mark.Declaration.Seconds)
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Authorized illusion area", Outcome: out})

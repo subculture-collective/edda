@@ -823,3 +823,48 @@ func TestTUISeemingInspectionAndDismissal(t *testing.T) {
 		t.Fatal("dismiss cancel")
 	}
 }
+
+func (m *explorationMock) PreviewProgrammedDiscovery(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
+	intent := game.ActionIntent{ActorID: actor, Kind: mode}
+	if prefix, raw, ok := strings.Cut(mode, ":"); ok {
+		if prefix == srd521.ProgrammedStudy {
+			intent.Kind = srd521.AbilityCheck
+			intent.EntryID = mode
+		} else {
+			intent.Kind = prefix
+			intent.EntryID = raw
+		}
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "programmed-private", Intent: intent, Options: []string{"Current performance."}}, nil
+}
+func TestTUIProgrammedDiscovery(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor, point := uuid.New(), uuid.New()
+	u.send("/observe-programmed-illusion " + actor.String())
+	u.send("/confirm-observe-programmed-illusion")
+	if len(m.requests) != 0 || u.a.records.gm.programmedStudyRequest != nil {
+		t.Fatal("read committed")
+	}
+	u.send("/study-programmed-illusion " + actor.String() + " " + point.String())
+	p := u.a.records.gm.programmedStudyRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != srd521.ProgrammedStudyEntry(point) {
+		t.Fatalf("study %+v", p)
+	}
+	u.send("/cancel-study-programmed-illusion")
+	if len(m.requests) != 0 || u.a.records.gm.programmedStudyRequest != nil {
+		t.Fatal("cancel")
+	}
+	u.send("/touch-programmed-illusion " + actor.String() + " " + point.String())
+	p = u.a.records.gm.programmedTouchRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.Kind != srd521.ProgrammedTouch || p.Intent.EntryID != point.String() {
+		t.Fatalf("touch %+v", p)
+	}
+	m.fail = true
+	u.send("/confirm-touch-programmed-illusion")
+	m.fail = false
+	u.send("/confirm-touch-programmed-illusion")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || u.a.records.gm.programmedTouchRequest != nil {
+		t.Fatal("retry")
+	}
+}

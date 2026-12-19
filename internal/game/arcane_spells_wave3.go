@@ -183,6 +183,8 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 			return prepareClairvoyancePerception(ctx, database, campaign, pc, plan, casting, now, lock)
 		}
 		return prepareClairvoyance(ctx, database, campaign, pc, plan, now, lock)
+	case srd521.TeleportCircleSpell:
+		return prepareCircleTeleport(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.ScryingSpell:
 		if choice == srd521.ScryingLocationChoice {
 			return prepareScryingLocation(ctx, database, campaign, pc, plan, now, lock)
