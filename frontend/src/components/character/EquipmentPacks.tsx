@@ -5,7 +5,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
 import type { ItemResponse, TurnResponse } from '../../api/types';
 
-type InventoryProps = { campaignId: string; actorId: string };
+type InventoryProps = { campaignId: string; actorId: string; dying?: boolean };
 
 export function EquipmentPacks(props: InventoryProps) {
   return <>
@@ -24,11 +24,14 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="tinderbox fire" />
     <InventoryAction {...props} mode="ammo store" />
     <InventoryAction {...props} mode="ammo recovery" />
+    <InventoryAction {...props} mode="healers kit" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'druid staff' }) {
+function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'druid staff' | 'healers kit' }) {
   const unpack = mode === 'unpack';
+  const targeted = mode === 'berry give' || mode === 'healers kit';
+  const targetLabel = mode === 'healers kit' ? 'Helping ally' : 'Co-located recipient';
   const [storage, label, action] = {
     'berry eat':['berry-eat','Eat Goodberry','Eat Goodberry'],
     'crush summons':['crush-summons','Marked sapphires','Crush marked sapphire'],
@@ -39,6 +42,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     'druid staff': ['druid-staff', 'Druidic Focus quarterstaff', 'Change held Druidic Focus'],
     'ammo store': ['ammo-store', 'Ammunition stores', 'Store ammunition'],
     'ammo recovery': ['ammo-recover', 'Battlefield ammunition', 'Recover ammunition'],
+    'healers kit':['healers-kit','Healer’s Kit','Use Healer’s Kit'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -60,6 +64,13 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     if (mode === 'druid staff') return item.item_type === 'weapon' && item.quantity === 1 && item.properties.srd521_id === 'druidic-focus-quarterstaff'
       ? [{ entry: item.id + (item.equipped ? ':stow-druid-staff' : ':hold-druid-staff'), label: (item.equipped ? 'Stow ' : 'Hold ') + item.name }]
       : [];
+    if (mode === 'healers kit') {
+      const p = item.properties;
+      const known = p.srd521_item === 'srd-5.2.1:content/items/healers-kit/variant/standard' && p.srd521_id === undefined ||
+        p.srd521_id === 'healers-kit' && p.srd521_item === undefined;
+      return dying && known && item.item_type === 'misc' && item.rarity === 'common' && item.quantity === 1 && p.srd521_healers_kit_uses !== 0
+        ? [{ entry: item.id + ':healers-kit', label: item.name }] : [];
+    }
     if (mode === 'crush summons') return item.can_crush_summons ? [{entry:item.id+':crush-summons',label:item.name}] : [];
     if(mode==='tinderbox fire')return item.quantity>0&&(item.properties.srd521_id==='tinderbox'||item.properties.srd521_item==='srd-5.2.1:content/items/tinderbox/variant/standard')?[{entry:item.id+':tinderbox-fire',label:item.name}]:[];
     if(mode==='oil pour'||mode==='oil ignite'){
@@ -89,7 +100,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const restored = useRef(pending?.action_id);
   const [selectedTarget,setSelectedTarget]=useState('');
   const [saved, setSaved] = useState<TurnResponse>();
-  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'ammo store' ? 'ammo-store' : mode === 'ammo recovery' ? 'ammo-recover' : mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
+  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'healers kit' ? 'ally-aid' : mode === 'ammo store' ? 'ammo-store' : mode === 'ammo recovery' ? 'ammo-recover' : mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
   const clear = useCallback(() => {
     setPending(null);
     restored.current = undefined;
@@ -129,16 +140,16 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     {p && !p.available && <p>{p.reason}</p>}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
-      {mode==='berry give'&&<label>Co-located recipient<select aria-label="Co-located recipient" value={selectedTarget} onChange={e=>setSelectedTarget(e.target.value)}><option value="">Choose actual recipient</option>{p.targets.filter(t=>!t.unavailable_reason).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
+      {targeted&&<label>{targetLabel}<select aria-label={targetLabel} value={selectedTarget} onChange={e=>setSelectedTarget(e.target.value)}><option value="">Choose actual recipient</option>{p.targets.filter(t=>!t.unavailable_reason).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
       <button type="button" className={button} onClick={() => preview.reset()}>Cancel {mode}</button>
     </>}
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same action.' : 'Action changed. Preview again.'}</p>}
     {(pending || p?.available) && <button type="button" className={button}
-      disabled={confirm.isPending||(!pending&&mode==='berry give'&&!selectedTarget)}
+      disabled={confirm.isPending||(!pending&&targeted&&!selectedTarget)}
       onClick={() => {
         if (pending) { restored.current = undefined; confirm.mutate(pending); return; }
         if (!p) return;
-        const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent, ...(mode==='berry give'&&{target_id:selectedTarget}) };
+        const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent, ...(targeted&&{target_id:selectedTarget}) };
         setPending(request);
         try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry still works. */ }
         preview.reset();

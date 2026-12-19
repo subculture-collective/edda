@@ -36,6 +36,9 @@ func (r *packRequest) command() string {
 		return "druid-staff"
 	}
 
+	if r.Intent.Kind == srd521.AllyAid && strings.HasSuffix(r.Intent.EntryID, game.HealersKitSuffix) {
+		return "healers-kit"
+	}
 	if strings.HasSuffix(r.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(r.Intent.EntryID, srd521.OilSquareIgnite) {
 		return "oil-space"
 	}
@@ -134,6 +137,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		if strings.HasSuffix(m.p.Intent.EntryID, ":give") {
 			command, what, usage = "berry", "Goodberry recipient", "/berry-give BERRY-ID TARGET-ID"
 		}
+		if m.p.Intent.Kind == srd521.AllyAid && strings.HasSuffix(m.p.Intent.EntryID, game.HealersKitSuffix) {
+			command, what, usage = "healers-kit", "helping ally", "/healers-kit KIT-ID ALLY-ID"
+		}
 		if m.p.Intent.Kind == srd521.OilDouse {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
 		}
@@ -213,7 +219,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/hold-druid-staff", "/stow-druid-staff", "/confirm-druid-staff", "/cancel-druid-staff", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/hold-druid-staff", "/stow-druid-staff", "/confirm-druid-staff", "/cancel-druid-staff", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -270,6 +276,27 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 			a.systemSay("Use /hold-druid-staff ITEM-ID or /stow-druid-staff ITEM-ID.")
+			return nil, true
+		}
+		if f[0] == "/healers-kit" {
+			reader, supported := a.engine.(interface {
+				PreviewHealersKitAid(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if supported && (len(f) == 2 || len(f) == 3) {
+				kit, err := uuid.Parse(f[1])
+				target := uuid.Nil
+				if err == nil && len(f) == 3 {
+					target, err = uuid.Parse(f[2])
+				}
+				if err == nil && kit != uuid.Nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewHealersKitAid(ctx, campaign, kit)
+						return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+					}, true
+				}
+			}
+			a.systemSay("Use /healers-kit KIT-ID [ALLY-ID]. Omit ally to list known helping allies.")
 			return nil, true
 		}
 		if f[0] == "/tinderbox-fire" {

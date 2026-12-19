@@ -82,7 +82,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet && character.status === "active" && <Druidic key={activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === "archdruid" && entry.playable) && <BodyAge key={"body-age:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && <BeastSpeech key={"beast-speech:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} active={character.sheet.capabilities.some(entry => entry.id === "speak-with-animals" && entry.playable)} />}
-      {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} dying={!!character.sheet.death_saves && !character.sheet.death_saves.dead && !character.sheet.death_saves.stable} />}
       {character.sheet && activeCampaignId && <BackpackPanel key={"backpack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === 'arcane-recovery' && entry.playable) &&
         <ArcaneRecovery key={'arcane-recovery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}

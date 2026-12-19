@@ -102,14 +102,15 @@ type ZeroHPReceipt struct {
 	// Help from another creature (ally-stabilize, ally-healing): who helped,
 	// the Wisdom (Medicine) check, the potion, and the Death Saving Throw that
 	// starts the player's next turn when the help leaves it dying.
-	Bless     *BlessRoll      `json:"bless,omitempty"`
-	HelperID  string          `json:"helper_id,omitempty"`
-	Helper    string          `json:"helper,omitempty"`
-	Modifier  *int            `json:"modifier,omitempty"`
-	Total     int             `json:"total,omitempty"`
-	DC        int             `json:"dc,omitempty"`
-	Healing   *HealingReceipt `json:"healing,omitempty"`
-	DeathSave *ZeroHPReceipt  `json:"death_save,omitempty"`
+	Bless      *BlessRoll       `json:"bless,omitempty"`
+	HelperID   string           `json:"helper_id,omitempty"`
+	Helper     string           `json:"helper,omitempty"`
+	Modifier   *int             `json:"modifier,omitempty"`
+	Total      int              `json:"total,omitempty"`
+	DC         int              `json:"dc,omitempty"`
+	Healing    *HealingReceipt  `json:"healing,omitempty"`
+	DeathSave  *ZeroHPReceipt   `json:"death_save,omitempty"`
+	HealersKit *HealersKitSpend `json:"healers_kit,omitempty"`
 	// Relentless is the Relentless Rage save a drop to 0 HP offered.
 	Relentless *RelentlessRageReceipt `json:"relentless_rage,omitempty"`
 }

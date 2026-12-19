@@ -29,7 +29,7 @@ const AidPlayerProfile = "aid-player-v1"
 func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	choices := intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0
 	result, saves, _, ok, err := prepareZeroHPAction(ctx, database, campaign, pc, intent, choices, zeroHPReasons{
-		Choices:     "Ally aid takes only the kind of help: medicine or one of your Potions of Healing.",
+		Choices:     "Ally aid takes only the kind of help: medicine, a Potion of Healing, or a Healer’s Kit.",
 		NotZero:     "An ally's aid at 0 HP is for a character at 0 HP.",
 		Encounter:   "The two-actor encounter has no ally who can act. End your turn.",
 		Unconscious: "This character has 0 HP without the Unconscious condition; that state requires adjudication.",
@@ -39,16 +39,32 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	p := result.Preview
 	var item []any
-	potion := intent.EntryID != srd521.AllyAidMedicine
+	kitID, kit := healersKitID(intent.EntryID)
+	potion := !kit && intent.EntryID != srd521.AllyAidMedicine
 	if !potion {
 		if saves.Stable {
 			p.Reason = "You are already Stable. A Potion of Healing can still bring you back."
 			return result, nil
 		}
+		if kit {
+			if intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.AllyAid, EntryID: intent.EntryID}) {
+				p.Reason = "Choose one kit and one authorized ally; no other operands apply."
+				return result, nil
+			}
+			result.HealersKit, err = readHealersKit(ctx, database, campaign.ID, pc.ID, kitID, lock)
+			if err != nil {
+				return nil, err
+			}
+			if result.HealersKit == nil {
+				p.Reason = "Choose an owned, accessible, single Healer’s Kit with uses remaining."
+				return result, nil
+			}
+			item = []any{result.HealersKit}
+		}
 	} else {
 		itemID, err := uuid.Parse(intent.EntryID)
 		if err != nil {
-			p.Reason = "Choose medicine or one of your Potions of Healing."
+			p.Reason = "Choose medicine, one of your Potions of Healing, or an owned Healer’s Kit."
 			return result, nil
 		}
 		locking := ""
@@ -96,9 +112,16 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		if potion {
 			label = ally.Name + " (administers the potion; within 5 feet)"
 		}
+		if kit {
+			label = ally.Name + " (uses your Healer’s Kit; within 5 feet)"
+		}
 		p.Targets = append(p.Targets, ActionTarget{ID: ally.ID, Label: label, DistanceFeet: ally.Space.DistanceFeet, ReachFeet: 5})
 	}
-	if potion {
+	if kit {
+		p.Options = []string{fmt.Sprintf("Authorize the chosen nearby ally to use your Healer’s Kit (one of %d uses) as a Utilize action. You become Stable at 0 HP and remain Unconscious; no Medicine check or Death Saving Throw is rolled. Campaign time advances one 6-second round.", result.HealersKit.Uses)}
+		p.Costs = []ActionCost{{ResourceID: "healers-kit-use:" + kitID.String(), Amount: 1}}
+		p.SourceIDs = []string{srd521.HealersKitSource, "srd-5.2.1:content/actions/utilize", "srd-5.2.1:content/rules-glossary/stable"}
+	} else if potion {
 		p.Options = []string{fmt.Sprintf("The chosen ally takes one of your Potions of Healing (quantity %d) and, as a Bonus Action, gives it to you: you regain 2d4 + 2 HP, capped at %d. Unconscious ends, Prone remains and the Death Saving Throw counts reset. %s", result.Quantity, pc.MaxHP, round)}
 		p.Costs = []ActionCost{{ResourceID: "item:" + intent.EntryID, Amount: 1}}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/potion-of-healing", "srd-5.2.1:content/damage/healing", "srd-5.2.1:content/damage/falling-unconscious"}
