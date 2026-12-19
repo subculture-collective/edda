@@ -276,6 +276,16 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			}
 		}
 	}
+	if preview.Intent.Kind == srd521.SavingThrow && preview.Intent.Ability == "strength" {
+		cast, err := PackStrengthCast(ctx, database, campaign, actor, now, nil)
+		if err != nil {
+			return err
+		}
+		if cast != "" {
+			seen = append(seen, cast)
+			preview.Options = append(preview.Options, "Conjure Animals: Advantage on this Strength saving throw.")
+		}
+	}
 	// An enlarged creature has Advantage on Strength checks and saving throws.
 	strengthTest := (preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.SavingThrow) &&
 		(preview.Intent.Ability == "strength" || preview.Intent.EntryID == EasyAthleticsEntry)

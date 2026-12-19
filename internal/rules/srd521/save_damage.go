@@ -36,14 +36,15 @@ type PendingSaveDamage struct {
 // SaveDamage is the trusted effect and the saver's facts at the moment of the
 // save. Nothing here comes from a client.
 type SaveDamage struct {
-	Ability    string
-	DC         int
-	DCKnown    bool
-	DamageType string
-	DiceCount  int
-	DieSides   int
-	Conditions Conditions
-	Bless      string
+	Ability      string
+	DC           int
+	DCKnown      bool
+	DamageType   string
+	DiceCount    int
+	DieSides     int
+	Conditions   Conditions
+	Bless        string
+	SpectralPack bool
 	// Survivor is the Monk's standing choice to reroll this save with
 	// Disciplined Survivor if it fails (monk_features.go).
 	Survivor bool
@@ -167,7 +168,7 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/"+strings.ToLower(name))
 	} else {
 		conditions := effect.Conditions
-		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
+		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, SpectralPack: effect.SpectralPack, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}

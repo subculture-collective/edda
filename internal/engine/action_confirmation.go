@@ -2173,7 +2173,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
+		pack := false
+		if preview.Intent.Kind == srd521.SavingThrow && preview.Intent.Ability == "strength" {
+			cast, err := game.PackStrengthCast(ctx, tx, campaignID, pc.ID, prepared.Clock, encounter)
+			if err != nil {
+				return nil, err
+			}
+			pack = cast != ""
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
 			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
 				return prepared.SceneWeather.CheckMode()
 			}

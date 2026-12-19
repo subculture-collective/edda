@@ -153,6 +153,7 @@ type CohortPlan struct {
 	Seeming           []SeemingTargetPlan
 	DancingLights     *DancingLightsPlan
 	MageHand          *MageHandPlan
+	Pack              *PackPlacement
 	FlamingSphere     *FlamingSpherePlan
 	// The recipient spends its action, using the concentrating caster's DC.
 	DragonBreathDC     int
@@ -1229,6 +1230,7 @@ var cohortRules = map[string]string{
 	srd521.HideousLaughterSpell:           "A creature you can see within 30 feet, one more for each slot level above 1, makes a Wisdom saving throw, Concentration up to 1 minute. Failure: the Prone and Incapacitated conditions for the duration, and it can't end Prone on itself. At the end of each of its turns and each time it takes damage it saves again, with Advantage after damage; a success ends the spell on it. Encounter only.",
 	srd521.DancingLightsSpell:             "Each light sheds Dim Light for 10 feet. Keep lights within 20 feet of another and within 120 feet of you. Concentration lasts up to 1 minute.",
 	srd521.MageHandSpell:                  "A spectral hand lasts up to 1 minute within 30 feet. It can carry up to 10 pounds. It cannot attack or activate magic items.",
+	srd521.ConjureAnimalsSpell:            "Magic action, 60 feet, V/S, Concentration up to 10 minutes. One Large intangible pack appears in a visible, unoccupied space. A verified distance of 5 feet or less gives the caster Advantage on Strength saving throws only. Pack movement and damage are not played.",
 	srd521.FlamingSphereSpell:             "Action, 60 feet, V/S/M wax, Concentration 1 minute. Stationary 5-foot-diameter sphere in actual unoccupied ground, Bright Light 20 feet and Dim Light 20 feet farther. Actual contact ignites known unattended flammable objects. Placement does not damage creatures. Movement and combat damage remain unavailable.",
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
@@ -1564,6 +1566,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.ConjureAnimalsSpell:
+		if envelope.Build.Class != "ranger" || choice != "" || intent.SlotLevel != 3 || len(srd521.MetamagicPicks(intent.EntryID)) != 0 {
+			blocked = "Conjure Animals needs the isolated Ranger level 3 placement cast."
+		} else {
+			blocked, err = prepareConjureAnimals(ctx, database, campaign, pc, plan)
+		}
 	case spell.ID == srd521.DispelMagicLow:
 		plan.DispelHigher = dispelHigher
 		if dispelHigher {
@@ -2323,6 +2331,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.DancingLights != nil || plan.MageHand != nil {
 		revision = append(revision, plan.DancingLights, plan.MageHand)
+	}
+	if plan.Pack != nil {
+		revision = append(revision, plan.Pack)
 	}
 	if plan.FlamingSphere != nil {
 		revision = append(revision, plan.FlamingSphere)

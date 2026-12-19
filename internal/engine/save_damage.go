@@ -36,6 +36,17 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 	if effect.Bless, err = game.BlessCastID(ctx, tx, campaignID, actorID, prepared.Clock); err != nil {
 		return nil, err
 	}
+	if effect.Ability == "strength" {
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		cast, err := game.PackStrengthCast(ctx, tx, campaignID, actorID, now, nil)
+		if err != nil {
+			return nil, err
+		}
+		effect.SpectralPack = cast != ""
+	}
 	effect.Survivor = strings.HasSuffix(entry, srd521.SurvivorEntry)
 	effect.StrokeOfLuck = strings.HasSuffix(entry, srd521.StrokeOfLuckEntry)
 	r, err := srd521.ResolveSaveDamage(sheet, effect, dice)

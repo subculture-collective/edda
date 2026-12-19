@@ -153,6 +153,14 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 				s.Notes = append(s.Notes, "Enlarge gives Advantage")
 			}
 		}
+		cast, err := game.PackStrengthCast(ctx, tx, campaignID, id, now, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if cast != "" {
+			s.Save.Advantage = true
+			s.Notes = append(s.Notes, srd521.ConjureAnimalsAdvantage)
+		}
 	}
 	// Holy Ward: Advantage on a save a Fiend or an Undead forces.
 	if forcer := foeType(encounter, caster); srd521.HolyWardForcer(forcer) {

@@ -985,3 +985,19 @@ Use the GM “Bullseye Lantern directional cone” ruling or `/gm bullseye NUMBE
 
 ### Otherworldly Leap
 An entitled Warlock of level 2 or higher who selected Otherworldly Leap may cast Jump on themself as a Bonus Action with its normal components and no spell slot. Use /spell jump:otherworldly-leap 1 and confirm. The existing Jump movement, expiry, and dismissal owners remain authoritative.
+
+### Conjure Animals: fixed spectral pack
+
+For the isolated Ranger's level 3 placement, use **Spectral pack ruling** or
+`/gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied` followed
+by `/confirm-gm`. The GM confirms a visible, clear, unoccupied space within
+60 feet and chooses the pack's appearance. Preview and confirm Conjure
+Animals separately. The single Large pack is intangible and lasts while the
+caster concentrates, up to ten minutes.
+
+The caster's Strength saves have Advantage with a current measured distance
+of five feet or less. If movement or another position change invalidates
+the measurement, use **Measure range to current pack** or
+`/gm pack-range FEET` followed by `/confirm-gm`. This records distance to the
+same pack, not movement of the pack. No other ability test, recipient, pack
+movement, attack, damage, or creature body is included.
