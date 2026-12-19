@@ -79,3 +79,8 @@ func ResolveAlterSelfUnarmed(sheet *CharacterSheet, armorClass int, facts Incomi
 	r.SourceIDs = []string{prefix + "d20-tests/attack-rolls", UnarmedSource, SourceID(AlterSelfSpell), prefix + "damage/critical-hits"}
 	return r, nil
 }
+
+// MyriadFormsCast identifies only new spellcasting, not a live mode change.
+func MyriadFormsCast(b *Build, level int, spell CohortSpell, choice string) bool {
+	return b != nil && isWarlockCaster(b) && level >= MyriadFormsLevel && hasInvocation(b, FeatureMyriadForms) && spell.ID == AlterSelfSpell && AlterSelfChoice(choice)
+}

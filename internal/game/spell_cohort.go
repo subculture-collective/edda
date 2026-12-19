@@ -2687,6 +2687,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
+	case srd521.MyriadFormsCast(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice):
+		preview.SourceIDs = append(preview.SourceIDs, srd521.MyriadFormsSource)
+		preview.Options = append(preview.Options, "Master of Myriad Forms: the selected Alter Self form uses its usual components and Magic action, no spell slot.")
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")

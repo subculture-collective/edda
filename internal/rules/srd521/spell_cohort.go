@@ -1010,7 +1010,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
-	case dragon.Free || FreeCast(choice):
+	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
 		// CohortAccessReason fixed the level and checked the free use.
 	default:
 		if slot < spell.Level || slot > 9 || CastSlotsLeft(sheet, slot) < 1 {
@@ -1060,7 +1060,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
+	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1151,6 +1151,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
+	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
+		cost += "; Master of Myriad Forms, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, MyriadFormsSource)
 	case choice == CohortMistyVisions:
 		cost += "; Misty Visions, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MistyVisionsSource)

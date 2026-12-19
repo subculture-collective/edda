@@ -25,6 +25,9 @@ const (
 	// FeatureAgonizingBlast prefixes the capability row of each cantrip
 	// Agonizing Blast chose: "agonizing-blast:chill-touch".
 	FeatureAgonizingBlast   = "agonizing-blast"
+	FeatureMyriadForms      = "master-of-myriad-forms"
+	MyriadFormsSource       = prefix + "warlock/invocations/master-of-myriad-forms"
+	MyriadFormsLevel        = 5
 	FeatureMistyVisions     = "misty-visions"
 	MistyVisionsSource      = prefix + "warlock/invocations/misty-visions"
 	MistyVisionsLevel       = 2
@@ -333,6 +336,11 @@ func invocationReason(b *Build, level int, invocation string) string {
 		if cantrip == "" {
 			return ""
 		}
+	case FeatureMyriadForms:
+		if invocation == FeatureMyriadForms && level >= MyriadFormsLevel && isWarlockCaster(b) {
+			return ""
+		}
+		return "Master of Myriad Forms requires Warlock level 5 and Pact Magic, with no subchoice."
 	case FeatureMistyVisions:
 		if invocation == FeatureMistyVisions && level >= MistyVisionsLevel && isWarlockCaster(b) {
 			return ""
@@ -414,6 +422,8 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 				label = listed.Name
 			}
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
+		case FeatureMyriadForms:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Master of Myriad Forms (cast Alter Self without a spell slot)", MyriadFormsSource, true})
 		case FeatureMistyVisions:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Misty Visions (cast Silent Image without a spell slot)", MistyVisionsSource, true})
 		case FeatureMaskOfManyFaces:
@@ -493,6 +503,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeaturePactOfTheChain) {
 		ids = append(ids, FindFamiliarSpell)
 	}
+	if level >= MyriadFormsLevel && hasInvocation(b, FeatureMyriadForms) {
+		ids = append(ids, AlterSelfSpell)
+	}
 	if level >= MistyVisionsLevel && hasInvocation(b, FeatureMistyVisions) {
 		ids = append(ids, SilentImageSpell)
 	}
@@ -530,6 +543,13 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 	prepared := warlockHasPrepared(b, level, spell.ID)
 	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
 	switch {
+	case spell.ID == AlterSelfSpell:
+		if level < MyriadFormsLevel || !hasInvocation(b, FeatureMyriadForms) || slot != 0 {
+			return "Master of Myriad Forms requires the selected own level 5 Warlock invocation and no spell slot."
+		}
+		if _, change := AlterSelfChange(choice); !AlterSelfChoice(choice) && !change {
+			return "Choose an actual Alter Self form."
+		}
 	case choice == CohortMistyVisions:
 		if spell.ID != SilentImageSpell || level < MistyVisionsLevel || !hasInvocation(b, FeatureMistyVisions) || slot != 0 {
 			return "Misty Visions requires Warlock level 2, the selected invocation, Silent Image and no spell slot."
@@ -649,6 +669,12 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
 	}
+	if spell.ID == AlterSelfSpell && hasInvocation(b, FeatureMyriadForms) {
+		for _, c := range AlterSelfSpellChoices() {
+			c.Slotless = true
+			out = append(out, c)
+		}
+	}
 	if spell.ID == SilentImageSpell && hasInvocation(b, FeatureMistyVisions) {
 		out = append(out, SpellChoice{ID: CohortMistyVisions, Label: "Misty Visions: cast Silent Image without a spell slot", Slotless: true})
 		out = append(out, spell.Choices()...)
@@ -692,7 +718,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		prepared := warlockHasPrepared(b, level, id)
 		levels := []int{}
 		switch {
-		case (id == SilentImageSpell || id == DisguiseSelfSpell) && !prepared:
+		case (id == AlterSelfSpell || id == SilentImageSpell || id == DisguiseSelfSpell) && !prepared:
 		case !prepared:
 			levels = append(levels, spell.Level)
 		case spell.Level > 0:
@@ -716,6 +742,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 			choices = append(spell.Choices(), choices...)
 		}
 		sourceID := prefix + "spells/" + id
+		if id == AlterSelfSpell && hasInvocation(b, FeatureMyriadForms) {
+			sourceID = MyriadFormsSource
+		}
 		if id == SilentImageSpell && hasInvocation(b, FeatureMistyVisions) {
 			sourceID = MistyVisionsSource
 		}
