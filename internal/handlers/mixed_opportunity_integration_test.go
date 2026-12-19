@@ -23,7 +23,10 @@ func TestIntegrationMixedGhastOpportunityIsOneHit(t *testing.T) {
 	// The spell is cast outside the encounter and remains active through
 	// real initiative, so it imposes no attack-roll modifiers.
 	e.cast(srd521.DetectMagicID, 1, e.mira)
-	foe := e.startRoster("Ghast", srd521.FoeGhast, 36, 5)
+	foe := e.placeStenchGhast("Ghast", 5, "")
+	e.dice.queue = []int{18, 1, 20}
+	start := e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, foe))
+	assertMixedGhastInitialStench(t, start)
 	if e.concentrating() != srd521.DetectMagicID {
 		t.Fatal("actual concentrating Detect Magic fixture missing")
 	}
@@ -109,7 +112,8 @@ func TestIntegrationMixedGhastOpportunityResistsOnlyPiercing(t *testing.T) {
 	f.openFoe()
 	f.rosterFoe(srd521.FoeGhast)
 	f.exec(`UPDATE npcs SET hp=36 WHERE id=$1`, f.target)
-	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	start := f.act(combat.EncounterStart, "", f.target, 18, 1, 20)
+	assertMixedGhastInitialStench(t, start)
 	f.act(combat.EncounterRage, "", uuid.Nil)
 	hp := f.hp()
 	turn := f.act(combat.EncounterRetreat, "", uuid.Nil, 18, 8, 8, 8)
@@ -120,5 +124,15 @@ func TestIntegrationMixedGhastOpportunityResistsOnlyPiercing(t *testing.T) {
 	parts := hits[0].Resistance.Applied
 	if len(parts) != 1 || parts[0].DamageType != "piercing" || parts[0].Before != 11 || parts[0].After != 5 {
 		t.Fatalf("wrong damage part resisted: %+v", parts)
+	}
+}
+
+// Keep the established adjacent, player-first scene: actual initiative also
+// runs the separate Stench save before either Bite fixture starts measuring.
+func assertMixedGhastInitialStench(t *testing.T, turn *engine.TurnResult) {
+	t.Helper()
+	saves := stenchOf(t, turn).Saves
+	if len(saves) != 1 || saves[0].Save.DC != 10 || !saves[0].Save.Success || saves[0].Outcome != "immune-to-this-ghast" {
+		t.Fatalf("expected exactly one initial Ghast Stench save, separate from the mixed hit: %+v", saves)
 	}
 }
