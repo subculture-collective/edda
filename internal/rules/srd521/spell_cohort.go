@@ -834,6 +834,7 @@ type DispelCheck struct {
 
 type CohortCastReceipt struct {
 	EnthrallSaves        []EnthrallSaveReceipt     `json:"enthrall_saves,omitempty"`
+	ReduceSave           *SaveRoll                 `json:"reduce_save,omitempty"`
 	BefuddlementSave     *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
 	RulesVersion         string                    `json:"rules_version"`
 	Kind                 string                    `json:"kind"`

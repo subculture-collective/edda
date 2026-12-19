@@ -38,8 +38,9 @@ const (
 
 // CohortTarget is one server-only offered target of a cohort cast.
 type CohortTarget struct {
-	SwordOrigin bool
-	ID          uuid.UUID
+	ResizeUnwilling bool
+	SwordOrigin     bool
+	ID              uuid.UUID
 	// HearingNPC is a server-only binding of the offered opaque token.
 	HearingNPC uuid.UUID `json:"-"`
 	// Kind is "self", "character", "creature", "remains", "item", "object" or

@@ -23,7 +23,7 @@ func init() {
 		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
 		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Fixture restriction: yourself and your own characters.",
 		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Fixture restriction: yourself and your own characters.",
-		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible, willing character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). Unwilling and object targets are not supported. Fixture restriction: yourself and your own characters.",
+		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). An explicitly unwilling co-owned character makes a Constitution save against Reduce; success has no effect. Willing creatures make no save. Unsupported NPC and object targets remain unavailable. Fixture restriction: yourself and your own characters.",
 		srd521.AlterSelfSpell:            "Self only, V/S, concentration up to one hour. Choose one form: a cosmetic same-size, same-basic-shape appearance with unchanged statistics; underwater breathing and a Swim Speed equal to Speed; or claws, fangs, horns, or hooves that make Unarmed Strikes use the spellcasting ability, 1d6, and the stated damage type. Change form with a later Magic action without a slot.",
 	} {
 		cohortRules[id] = text
@@ -45,12 +45,23 @@ func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 		return "", nil
 	}
-	willing := spell.ID == srd521.FlySpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell
+	willing := spell.ID == srd521.FlySpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell && plan.Choice != srd521.ReduceChoice
 	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: willing, visible: spell.ID == srd521.EnlargeReduceSpell}, lock)
 	if err != nil {
 		return "", err
 	}
 	for _, t := range append([]CohortTarget{self}, found...) {
+		if spell.ID == srd521.EnlargeReduceSpell && plan.Choice == srd521.ReduceChoice && t.Kind == "character" {
+			var stored map[string]json.RawMessage
+			if json.Unmarshal(t.Raw, &stored) != nil {
+				continue
+			}
+			facts, ok := parseSpellTarget(stored[spellTargetKey], pc.ID, pc.CurrentLocationID, false)
+			if !ok || facts.Willing == nil {
+				continue
+			}
+			t.ResizeUnwilling = !*facts.Willing
+		}
 		_, resizes := srd521.ResizedCreature(srd521.CharacterSize(t.Raw), plan.Choice)
 		if t.HP > 0 && (spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(t.Raw)) && (spell.ID != srd521.EnlargeReduceSpell || resizes) {
 			plan.Targets = append(plan.Targets, t)

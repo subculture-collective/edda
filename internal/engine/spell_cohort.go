@@ -125,6 +125,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// priorCasts is how many times an Augury or Divination was cast since the
 	// caster's last Long Rest, before this casting.
+	reduceResisted := false
 	priorCasts := 0
 	// Moving Hunter's Mark keeps its cast, duration and concentration.
 	if plan.Choice == srd521.CohortMove {
@@ -197,9 +198,36 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.EnlargeReduceSpell, srd521.AlterSelfSpell:
+		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
+			}
+		case srd521.EnlargeReduceSpell:
+			if len(targets) != 1 {
+				return nil, ErrActionRefresh
+			}
+			if plan.Choice == srd521.ReduceChoice && first.ResizeUnwilling {
+				if first.Kind != "character" || first.ID == pc.ID {
+					return nil, ErrActionRefresh
+				}
+				saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, first.ID, "constitution", first.Cover, srd521.SpellSaveDC(sheet), encounter)
+				if err != nil {
+					return nil, err
+				}
+				if !saver.Character {
+					return nil, ErrActionRefresh
+				}
+				saved, err := saver.Save.Roll(dice)
+				if err != nil {
+					return nil, err
+				}
+				r.ReduceSave = &saved
+				reduceResisted = saved.Success
+			}
+			if reduceResisted {
+				casting.Concentration = nil
+			} else {
+				casting.Concentration.RecipientIDs = []string{first.ID.String()}
 			}
 		case srd521.DragonsBreathSpell:
 			// The selected willing character owns the later Magic action.
@@ -349,6 +377,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.EnlargeReduceSpell && reduceResisted:
+		result(first, "succeeds on the Constitution saving throw; Reduce has no effect.")
 	case srd521.IsBuffSpell(spell.ID):
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
