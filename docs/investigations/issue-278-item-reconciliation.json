@@ -9026,7 +9026,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear",
      "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
@@ -9479,7 +9479,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear",
      "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
@@ -9682,7 +9682,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear",
      "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
@@ -9784,7 +9784,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -10003,7 +10003,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear",
      "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
@@ -10097,7 +10097,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear",
      "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
@@ -10277,7 +10277,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -10409,7 +10409,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -10703,7 +10703,7 @@
      "internal/rules/srd521/weapon_attack.go:HeavyDisadvantage",
      "internal/rules/srd521/weapon_attack.go:WeaponRangeAt",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear",
      "internal/rules/srd521/weapon_attack.go:LoadingShotReason"
@@ -12737,7 +12737,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -12779,7 +12779,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -12821,7 +12821,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -12863,7 +12863,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
@@ -12905,7 +12905,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
-     "internal/game/weapon_gear.go:readAmmunition",
+     "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
      "internal/engine/weapon_attack.go:recoverWeaponGear"
     ],
