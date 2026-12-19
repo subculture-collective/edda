@@ -62,6 +62,7 @@ type StoredAction struct {
 	OilMembership        *OilSquareRuling
 	SeemingObservation   *SeemingObservationPlan  `json:"-"`
 	SeemingDismiss       *SeemingDismissPlan      `json:"-"`
+	Gaze                 *GazePlan                `json:"-"`
 	DisguiseObservation  *DisguiseObservationPlan `json:"-"`
 	ProgrammedDiscovery  *ProgrammedDiscoveryPlan `json:"-"`
 	MissileClock         *MissileClock

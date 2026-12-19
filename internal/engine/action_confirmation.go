@@ -906,6 +906,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if innate.PointsSpent > 0 {
 			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
 		}
+	} else if prepared.Gaze != nil {
+		gaze, err := confirmGaze(ctx, tx, campaignID, pc, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = gaze, "srd_encounter", "Gaze of Two Minds"
+		narrative = gaze.Outcome
 	} else if request.Intent.Kind == combat.EncounterNaturesVeil {
 		veil, err := resolveNaturesVeil(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {
@@ -2675,7 +2682,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if prepared.SeemingObservation != nil || prepared.SeemingDismiss != nil {
+	if prepared.Gaze != nil || prepared.SeemingObservation != nil || prepared.SeemingDismiss != nil {
 		historyNarrative = "A private visual source action was confirmed."
 		var state json.RawMessage
 		if encounter != nil && len(privateSnapshot) == 0 {

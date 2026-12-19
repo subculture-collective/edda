@@ -25,6 +25,9 @@ const (
 	// FeatureAgonizingBlast prefixes the capability row of each cantrip
 	// Agonizing Blast chose: "agonizing-blast:chill-touch".
 	FeatureAgonizingBlast   = "agonizing-blast"
+	FeatureGazeTwoMinds     = "gaze-of-two-minds"
+	GazeTwoMindsLevel       = 5
+	GazeTwoMindsSource      = prefix + "warlock/invocations/gaze-of-two-minds"
 	FeatureDistantRealms    = "visions-of-distant-realms"
 	DistantRealmsSource     = prefix + "warlock/invocations/visions-of-distant-realms"
 	DistantRealmsLevel      = 9
@@ -340,6 +343,11 @@ func invocationReason(b *Build, level int, invocation string) string {
 		if cantrip == "" {
 			return ""
 		}
+	case FeatureGazeTwoMinds:
+		if invocation == FeatureGazeTwoMinds && level >= GazeTwoMindsLevel && isWarlockCaster(b) {
+			return ""
+		}
+		return "Gaze of Two Minds requires Warlock level 5 and Pact Magic, with no subchoice."
 	case FeatureDistantRealms:
 		if invocation == FeatureDistantRealms && level >= DistantRealmsLevel && isWarlockCaster(b) {
 			return ""
@@ -431,6 +439,8 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 				label = listed.Name
 			}
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
+		case FeatureGazeTwoMinds:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Gaze of Two Minds (connect and maintain with a Bonus Action; perceive through a willing creature)", GazeTwoMindsSource, true})
 		case FeatureDistantRealms:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Visions of Distant Realms (cast Arcane Eye without a spell slot)", DistantRealmsSource, true})
 		case FeatureMyriadForms:

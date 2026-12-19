@@ -1,4 +1,5 @@
 import { TerrainDiscoveryControl } from './TerrainDiscoveryControl';
+import { GazeControl } from './GazeControl';
 import {TravelMountControl} from './TravelMountControl';
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -89,6 +90,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
     <DeepWaterSwim key={campaign.id + actor + "swim"} campaignId={campaign.id} actorId={actor} />
  <TerrainDiscoveryControl key={"terrain:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
+ <GazeControl key={"gaze:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <MajorImageControl key={"major:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <SeemingControl key={"seeming:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <DisguiseSelfControl key={"disguise:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>

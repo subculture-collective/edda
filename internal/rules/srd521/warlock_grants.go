@@ -565,6 +565,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 		}
 	}
 	if len(b.Features.Invocations) < InvocationCount(level) {
+		try("invocation/"+FeatureGazeTwoMinds, "Eldritch Invocation: Gaze of Two Minds")
 		try("invocation/"+FeatureDistantRealms, "Eldritch Invocation: Visions of Distant Realms")
 		try("invocation/"+FeatureMyriadForms, "Eldritch Invocation: Master of Myriad Forms")
 		try("invocation/"+FeatureMistyVisions, "Eldritch Invocation: Misty Visions")
