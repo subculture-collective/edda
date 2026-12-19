@@ -89,12 +89,12 @@ func TestIntegrationTinderboxFire(t *testing.T) {
 	if receipt.TinderboxFire == nil || receipt.TinderboxFire.Seconds != 60 || receipt.Action != "one-minute" || f.clock() != now+60 || f.hp() != hp || !cast.isBurning(campfire) {
 		t.Fatal(receipt, f.clock(), f.hp())
 	}
-	valid, err := game.ValidIgnitionSource(ctx, testPool, f.campaign, campfire, req.ActionID)
+	valid, err := game.ValidIgnitionSource(ctx, testPool, f.campaign, campfire, winner.ActionID)
 	f.must(err)
 	if !valid {
 		t.Fatal("actual item ignition source unavailable")
 	}
-	valid, err = game.ValidIgnitionSource(ctx, testPool, f.campaign, exposed, req.ActionID)
+	valid, err = game.ValidIgnitionSource(ctx, testPool, f.campaign, exposed, winner.ActionID)
 	f.must(err)
 	if valid {
 		t.Fatal("receipt qualified wrong target")
