@@ -852,18 +852,28 @@ func readSenseFindings(ctx context.Context, database statedb.DBTX, campaign doma
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_sense' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_sense' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_sense',n.properties->'srd521_magic_aura' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_sense' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var f CohortFinding
-		var raw []byte
-		if err := rows.Scan(&f.ID, &f.Name, &raw); err != nil {
+		var raw, aura []byte
+		if err := rows.Scan(&f.ID, &f.Name, &raw, &aura); err != nil {
 			return nil, err
 		}
-		if !exactFields(raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "direction", "barrier", "sense", "kind") || json.Unmarshal(raw, &f.Facts) != nil || f.Facts.Profile != senseProfile || f.Facts.Hidden == nil || *f.Facts.Hidden || f.Facts.Location != *pc.CurrentLocationID || !slices.Contains(f.Facts.Actors, pc.ID) || !SenseAllows(spell, f.Facts) {
+		if !exactFields(raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "direction", "barrier", "sense", "kind") || json.Unmarshal(raw, &f.Facts) != nil || f.Facts.Profile != senseProfile || f.Facts.Hidden == nil || *f.Facts.Hidden || f.Facts.Location != *pc.CurrentLocationID || !slices.Contains(f.Facts.Actors, pc.ID) {
+			continue
+		}
+		if spell == srd521.DetectEvilGoodSpell && f.Facts.Sense == "creature-type" {
+			f.Facts.Subject = magicTypeFromMarks(aura, f.Facts.Subject, now)
+		}
+		if !SenseAllows(spell, f.Facts) {
 			continue
 		}
 		out = append(out, f)
@@ -1753,11 +1763,20 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			blocked = "No authorized touch for a willing creature or an unattended object."
 			break
 		}
-		if plan.MagicAura.Mode == "false-aura" && !srd521.ValidFalseAura(choice) || plan.MagicAura.Mode == "mask" && choice != "" {
-			blocked = "Choose how the touched object should appear (or no object option for a creature)."
-			break
+		if plan.MagicAura.Mode == "false-aura" {
+			if !srd521.ValidFalseAura(choice) {
+				blocked = "Choose how the touched object should appear."
+				break
+			}
+			plan.MagicAura.FalseAura = choice
+		} else if choice != "" {
+			kind, ok := srd521.MagicMaskChoice(choice)
+			if !ok || plan.MagicAura.ActualType == "" || kind == plan.MagicAura.ActualType {
+				blocked = "Choose a different creature type for the willing touched creature with a pinned actual type."
+				break
+			}
+			plan.MagicAura.MaskType = kind
 		}
-		plan.MagicAura.FalseAura = choice
 		plan.Targets = []CohortTarget{*target}
 	case spell.ID == srd521.DetectThoughtsSpell:
 		plan.Targets = []CohortTarget{self}
@@ -2849,14 +2868,16 @@ func isInitiateFree(choice string) bool {
 const HellishRebukeWindowReason = "Hellish Rebuke is a Reaction to taking damage from a creature you can see within 60 feet: cast it from the reaction window after the damaging hit."
 
 // DispelBreakTypeOf names a creator's creature type in the encounter, or "".
-func DispelBreakTypeOf(encounter *combat.Encounter) func(string) string {
-	return func(creator string) string {
-		id, err := uuid.Parse(creator)
+func DispelBreakTypeOf(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) (func(string) string, error) {
+	types := map[string]string{}
+	for _, a := range encounter.Actors {
+		kind, err := MagicCreatureType(ctx, db, campaign, a.ID, ChannelCreatureType(encounter, a.ID))
 		if err != nil {
-			return ""
+			return nil, err
 		}
-		return ChannelCreatureType(encounter, id)
+		types[a.ID.String()] = kind
 	}
+	return func(id string) string { return types[id] }, nil
 }
 
 // dispelBreakTargets offers each creature within reach, and the caster, that
@@ -2871,6 +2892,10 @@ func dispelBreakTargets(ctx context.Context, database statedb.DBTX, campaign dom
 	if encounter == nil || encounter.Status != "active" {
 		return nil, "Break Enchantment needs an active encounter: the types of the creatures behind a condition are known only there.", nil
 	}
+	types, err := DispelBreakTypeOf(ctx, database, campaign.ID, encounter)
+	if err != nil {
+		return nil, "", err
+	}
 	var out []CohortTarget
 	for _, h := range holders {
 		if h.HP <= 0 {
@@ -2880,7 +2905,7 @@ func dispelBreakTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		if i < 0 {
 			continue
 		}
-		if ended := srd521.DispelBreakInstances(encounter.Actors[i].Conditions, DispelBreakTypeOf(encounter)); len(ended) > 0 {
+		if ended := srd521.DispelBreakInstances(encounter.Actors[i].Conditions, types); len(ended) > 0 {
 			// The instances it would end are part of the revision; they are
 			// never shown.
 			ids := make([]string, 0, len(ended))

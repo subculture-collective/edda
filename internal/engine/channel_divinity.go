@@ -76,7 +76,7 @@ func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if len(selected) != 0 {
 			return nil, "", ErrActionRefresh
 		}
-		narrative = channelSense(encounter, r)
+		narrative, err = channelSense(ctx, tx, campaignID, encounter, r)
 	case srd521.ChannelAbjureFoes:
 		narrative, err = channelAbjure(ctx, tx, campaignID, pc, sheet, encounter, selected, request, r, dice)
 	case srd521.ChannelDivineSpark:
@@ -102,13 +102,16 @@ func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 
 // channelSense lists each Celestial, Fiend and Undead the encounter rules
 // within 60 feet and not behind Total Cover, with its type and distance.
-func channelSense(encounter *combat.Encounter, r *srd521.ChannelReceipt) string {
+func channelSense(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, r *srd521.ChannelReceipt) (string, error) {
 	var names []string
 	for _, a := range encounter.Actors {
 		if a.Player || a.HP <= 0 {
 			continue
 		}
-		creatureType := game.ChannelCreatureType(encounter, a.ID)
+		creatureType, err := game.MagicCreatureType(ctx, tx, campaignID, a.ID, game.ChannelCreatureType(encounter, a.ID))
+		if err != nil {
+			return "", err
+		}
 		if !srd521.IsDivineSenseType(creatureType) {
 			continue
 		}
@@ -121,9 +124,9 @@ func channelSense(encounter *combat.Encounter, r *srd521.ChannelReceipt) string 
 	}
 	r.Note = srd521.DivineSenseNote
 	if len(names) == 0 {
-		return "Divine Sense with a Bonus Action: no Celestial, Fiend or Undead is within 60 feet. " + srd521.DivineSenseNote
+		return "Divine Sense with a Bonus Action: no Celestial, Fiend or Undead is within 60 feet. " + srd521.DivineSenseNote, nil
 	}
-	return fmt.Sprintf("Divine Sense with a Bonus Action: you sense %s. %s", strings.Join(names, "; "), srd521.DivineSenseNote)
+	return fmt.Sprintf("Divine Sense with a Bonus Action: you sense %s. %s", strings.Join(names, "; "), srd521.DivineSenseNote), nil
 }
 
 // channelFear makes one creature save and, on a failure, gives it the
@@ -254,7 +257,11 @@ func channelTurnUndead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			return "", ErrActionRefresh
 		}
-		if !srd521.IsUndead(game.ChannelCreatureType(encounter, id)) {
+		kind, err := game.MagicCreatureType(ctx, tx, campaignID, id, game.ChannelCreatureType(encounter, id))
+		if err != nil {
+			return "", err
+		}
+		if !srd521.IsUndead(kind) {
 			result := srd521.ChannelResult{TargetID: id.String(), Target: a.Name, Outcome: "is not Undead: Turn Undead does not affect it"}
 			r.Results = append(r.Results, result)
 			lines = append(lines, result.Target+" "+result.Outcome)

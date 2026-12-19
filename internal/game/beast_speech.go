@@ -28,7 +28,11 @@ func ReadSpeechBeasts(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	}
 	var out []SpeechBeast
 	for _, t := range targets {
-		if t.Space.Validate() != nil || !*t.Space.LineOfSight || t.Space.Cover == "total" || t.CreatureType() != "beast" {
+		kind, err := MagicCreatureType(ctx, db, campaign.ID, t.ID, t.CreatureType())
+		if err != nil {
+			return nil, err
+		}
+		if t.Space.Validate() != nil || !*t.Space.LineOfSight || t.Space.Cover == "total" || kind != "beast" {
 			continue
 		}
 		stat, err := t.statBlock()

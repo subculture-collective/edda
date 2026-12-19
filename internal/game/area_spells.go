@@ -405,6 +405,13 @@ func attachDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if ok && withStatBlock(d, target) != nil {
 		d, ok = nil, false
 	}
+	if ok {
+		kind, err := MagicCreatureType(ctx, database, campaignID, t.ID, d.Type)
+		if err != nil {
+			return false, err
+		}
+		applyMagicalDefenseType(d, kind)
+	}
 	t.Defense = d
 	return ok, nil
 }
@@ -1113,6 +1120,11 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 	}
 	f.Dex = facts.DexSave
 	if d, ok := ParseSpellDefense(defense); ok && withStatBlock(d, target) == nil {
+		kind, err := MagicCreatureType(ctx, database, campaignID, id, d.Type)
+		if err != nil {
+			return nil, err
+		}
+		applyMagicalDefenseType(d, kind)
 		f.Defense = d
 	}
 	return f, nil

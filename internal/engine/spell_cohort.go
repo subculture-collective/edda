@@ -561,6 +561,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 		next.FalseAura, next.Order = plan.MagicAura.FalseAura, plan.MagicAura.Order
+		if plan.MagicAura.MaskType != "" {
+			next.MaskType, next.MaskOrder = plan.MagicAura.MaskType, plan.MagicAura.MaskOrder
+		}
 		raw, err := json.Marshal(next)
 		if err != nil {
 			return nil, err
@@ -916,7 +919,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if actor == nil {
 			return nil, ErrActionRefresh
 		}
-		instances := srd521.DispelBreakInstances(actor.Conditions, game.DispelBreakTypeOf(encounter))
+		types, err := game.DispelBreakTypeOf(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return nil, err
+		}
+		instances := srd521.DispelBreakInstances(actor.Conditions, types)
 		if len(instances) == 0 {
 			return nil, ErrActionRefresh
 		}
@@ -1292,7 +1299,10 @@ func confirmDivineSmite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ta
 	if window == nil || window.TargetID != target.ID || !srd521.SmiteTriggerKind(window.Kind) {
 		return ErrActionRefresh
 	}
-	creatureType := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}.CreatureType()
+	creatureType, err := game.MagicCreatureType(ctx, tx, campaignID, target.ID, game.ChannelCreatureType(encounter, target.ID))
+	if err != nil {
+		return err
+	}
 	smite, err := srd521.ResolveDivineSmite(r.SlotLevel, creatureType, dice)
 	if err != nil {
 		return ErrActionRefresh

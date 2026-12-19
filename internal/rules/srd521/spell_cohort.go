@@ -230,6 +230,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	switch s.ID {
 	case MagicAuraSpell:
 		out = append(out, FalseAuraChoices()...)
+		out = append(out, MagicMaskChoices()...)
 	case DetectEvilGoodSpell, DetectPoisonSpell:
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case LocateCreatureSpell:
