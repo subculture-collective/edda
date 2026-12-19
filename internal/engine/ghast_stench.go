@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -13,6 +14,7 @@ import (
 
 const (
 	ghastStenchSource          = "srd-5.2.1:content/monsters/ghast"
+	ghastStenchInstancePrefix  = "ghast-stench:"
 	ghastStenchDC              = 10
 	ghastStenchRadius          = 5
 	ghastStenchImmunitySeconds = 24 * 60 * 60
@@ -37,7 +39,7 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		return ErrActionRefresh
 	}
 	for _, old := range slices.Clone(actor.Instances) {
-		if old.Source == ghastStenchSource && old.Condition == srd521.ConditionPoisoned {
+		if ownsGhastStenchInstance(old) {
 			if _, err := ExpireConditionInstance(ctx, r.tx, r.campaignID, actor.ID, e, old.ID, old.Source); err != nil {
 				return err
 			}
@@ -103,7 +105,7 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 			line += " Success: immune to this Ghast's Stench for 24 hours."
 		} else {
 			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, actor.ID, e, srd521.ConditionInstance{
-				ID: "ghast-stench:" + uuid.NewString(), Condition: srd521.ConditionPoisoned, Source: ghastStenchSource,
+				ID: ghastStenchInstancePrefix + uuid.NewString(), Condition: srd521.ConditionPoisoned, Source: ghastStenchSource,
 			}, r.dice)
 			if err != nil {
 				return err
@@ -167,4 +169,22 @@ func (r *emanationRun) ghastStenchSaver(ctx context.Context, e *combat.Encounter
 	// through the normal save owner for Bless, Bane and condition modifiers.
 	return saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e,
 		&game.CreatureFacts{ID: actor.ID, Name: actor.Name, HP: actor.HP, Defense: &game.SpellDefense{Constitution: con.Save}})
+}
+
+// ownsGhastStenchInstance addresses only this action's Poisoned
+// contributions, not a different effect from the same monster stat block.
+func ownsGhastStenchInstance(i srd521.ConditionInstance) bool {
+	return i.Source == ghastStenchSource && i.Condition == srd521.ConditionPoisoned &&
+		strings.HasPrefix(i.ID, ghastStenchInstancePrefix)
+}
+
+// closeGhastStench is the encounter handoff: Stench has no free-standing
+// out-of-initiative duration. A defeated source does not end any instance
+// while initiative still runs. Campaign-clock immunity is a separate ledger
+// and is intentionally untouched by the handoff.
+func closeGhastStench(e *combat.Encounter) {
+	for n := range e.Actors {
+		actor := &e.Actors[n]
+		actor.Conditions, _ = actor.Without(ownsGhastStenchInstance)
+	}
 }
