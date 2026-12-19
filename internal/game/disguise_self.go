@@ -78,7 +78,12 @@ func VerifiedDisguise(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, 
 	}
 	var r srd521.MajorImageCastReceipt
 	code, ok := strings.CutPrefix(input, "Prepared action: ")
-	return ok && json.Unmarshal([]byte(code), &req) == nil && json.Unmarshal(raw, &r) == nil && req.ActionID == m.Cast && req.Intent.ActorID == m.Caster && req.Intent.Kind == srd521.SpellCast && req.Intent.EntryID == srd521.DisguiseSelfSpell && req.Intent.SlotLevel == m.Slot && r.Cast == m.Cast && r.End == m.Start+srd521.DisguiseSeconds && r.Digest == m.Digest()
+	entry, slot := srd521.DisguiseSelfSpell, m.Slot
+	if m.Choice == srd521.CohortMaskOfManyFaces {
+		entry += ":" + m.Choice
+		slot = 0
+	}
+	return ok && json.Unmarshal([]byte(code), &req) == nil && json.Unmarshal(raw, &r) == nil && req.ActionID == m.Cast && req.Intent.ActorID == m.Caster && req.Intent.Kind == srd521.SpellCast && req.Intent.EntryID == entry && req.Intent.SlotLevel == slot && r.Cast == m.Cast && r.End == m.Start+srd521.DisguiseSeconds && r.Digest == m.Digest()
 }
 
 type DisguiseObservationPlan struct {

@@ -1444,8 +1444,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Reason = "Seeming requires the isolated Sorcerer ordinary cast."
 		return result, nil
 	}
-	if spell.ID == srd521.DisguiseSelfSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel < 1 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Disguise Self requires the isolated Sorcerer ordinary cast."
+	if spell.ID == srd521.DisguiseSelfSpell && (!(envelope.Build.Class == "sorcerer" && choice == "" && intent.SlotLevel >= 1 || envelope.Build.Class == "warlock" && choice == srd521.CohortMaskOfManyFaces && intent.SlotLevel == 0) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Disguise Self requires the ordinary isolated Sorcerer cast or the selected Warlock Mask of Many Faces with no slot."
 		return result, nil
 	}
 	if spell.ID == srd521.SilentImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel)) || (choice == srd521.SilentImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
@@ -2690,7 +2690,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
-	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -2708,6 +2708,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.ChainCast(choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
 		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. Special familiar forms and attack exchanges are unavailable.")
+	case choice == srd521.CohortMaskOfManyFaces:
+		preview.SourceIDs = append(preview.SourceIDs, srd521.MaskOfManyFacesSource)
+		preview.Options = append(preview.Options, "Mask of Many Faces: cast Disguise Self with its usual components and Magic action, no spell slot.")
 	case choice == srd521.CohortWhispersGrave:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.WhispersGraveSource)
 		preview.Options = append(preview.Options, "Whispers of the Grave casts Speak with Dead without a spell slot. No separate undead control or action is created.")

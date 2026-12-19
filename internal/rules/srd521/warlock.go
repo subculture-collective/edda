@@ -25,6 +25,10 @@ const (
 	// FeatureAgonizingBlast prefixes the capability row of each cantrip
 	// Agonizing Blast chose: "agonizing-blast:chill-touch".
 	FeatureAgonizingBlast   = "agonizing-blast"
+	FeatureMaskOfManyFaces  = "mask-of-many-faces"
+	MaskOfManyFacesSource   = prefix + "warlock/invocations/mask-of-many-faces"
+	MaskOfManyFacesLevel    = 2
+	CohortMaskOfManyFaces   = "mask-of-many-faces"
 	FeatureArmorOfShadows   = "armor-of-shadows"
 	FeaturePactOfTheBlade   = "pact-of-the-blade"
 	FeatureDarkOnesBlessing = "dark-ones-blessing"
@@ -325,6 +329,11 @@ func invocationReason(b *Build, level int, invocation string) string {
 		if cantrip == "" {
 			return ""
 		}
+	case FeatureMaskOfManyFaces:
+		if invocation == FeatureMaskOfManyFaces && level >= MaskOfManyFacesLevel && isWarlockCaster(b) {
+			return ""
+		}
+		return "Mask of Many Faces requires Warlock level 2 and Pact Magic, with no subchoice."
 	case FeaturePactOfTheChain:
 		if invocation == FeaturePactOfTheChain && isWarlockCaster(b) {
 			return ""
@@ -396,6 +405,8 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 				label = listed.Name
 			}
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
+		case FeatureMaskOfManyFaces:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Mask of Many Faces (cast Disguise Self without a spell slot)", MaskOfManyFacesSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
 		case FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
@@ -471,6 +482,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeaturePactOfTheChain) {
 		ids = append(ids, FindFamiliarSpell)
 	}
+	if level >= MaskOfManyFacesLevel && hasInvocation(b, FeatureMaskOfManyFaces) {
+		ids = append(ids, DisguiseSelfSpell)
+	}
 	if hasInvocation(b, FeatureArmorOfShadows) {
 		ids = append(ids, MageArmorSpell)
 	}
@@ -502,6 +516,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 	prepared := warlockHasPrepared(b, level, spell.ID)
 	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
 	switch {
+	case choice == CohortMaskOfManyFaces:
+		if spell.ID != DisguiseSelfSpell || level < MaskOfManyFacesLevel || !hasInvocation(b, FeatureMaskOfManyFaces) || slot != 0 {
+			return "Mask of Many Faces requires Warlock level 2, the selected invocation, Disguise Self and no spell slot."
+		}
 	case ChainCast(choice):
 		if spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain) || slot != 0 {
 			return "Pact of the Chain casts only Find Familiar as a Magic action with no spell slot."
@@ -580,6 +598,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		}
 	case FreeCast(choice):
 		return spell.Label + " has no such free casting for this caster."
+	case !prepared && spell.ID == DisguiseSelfSpell:
+		return "Choose Mask of Many Faces to cast Disguise Self without a spell slot."
 	case !prepared && spell.ID == MageArmorSpell:
 		return "Armor of Shadows casts Mage Armor without a slot; choose that casting."
 	case !prepared && spell.ID == FalseLifeSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
@@ -604,6 +624,9 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	}
 	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
+	}
+	if spell.ID == DisguiseSelfSpell && hasInvocation(b, FeatureMaskOfManyFaces) {
+		out = append(out, SpellChoice{ID: CohortMaskOfManyFaces, Label: "Mask of Many Faces: cast Disguise Self without a spell slot", Slotless: true})
 	}
 	if spell.ID == MageArmorSpell && hasInvocation(b, FeatureArmorOfShadows) {
 		out = append(out, SpellChoice{ID: CohortShadows, Label: "Armor of Shadows: cast on yourself at level 1 without a slot"})
@@ -641,6 +664,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		prepared := warlockHasPrepared(b, level, id)
 		levels := []int{}
 		switch {
+		case id == DisguiseSelfSpell && !prepared:
 		case !prepared:
 			levels = append(levels, spell.Level)
 		case spell.Level > 0:
@@ -664,6 +688,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 			choices = append(spell.Choices(), choices...)
 		}
 		sourceID := prefix + "spells/" + id
+		if id == DisguiseSelfSpell && hasInvocation(b, FeatureMaskOfManyFaces) {
+			sourceID = MaskOfManyFacesSource
+		}
 		if id == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
 			sourceID = PactOfTheChainSource
 		}

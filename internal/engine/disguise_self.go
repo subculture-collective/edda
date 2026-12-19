@@ -12,10 +12,10 @@ import (
 )
 
 func confirmDisguiseSelf(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, req PreparedAction, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt) error {
-	if p.DisguiseSelf == nil || p.Choice != "" || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.DisguiseSelf.Scene != *pc.CurrentLocationID || !game.ValidateDisguiseRuling(ctx, tx, campaign, pc.UserID, pc.ID, *p.DisguiseSelf, true) {
+	if p.DisguiseSelf == nil || (p.Choice != "" && p.Choice != srd521.CohortMaskOfManyFaces) || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.DisguiseSelf.Scene != *pc.CurrentLocationID || !game.ValidateDisguiseRuling(ctx, tx, campaign, pc.UserID, pc.ID, *p.DisguiseSelf, true) {
 		return ErrActionRefresh
 	}
-	m := srd521.DisguiseMark{Cast: req.ActionID, Caster: pc.ID, Start: r.TimeAfter, DC: srd521.SpellSaveDC(sheet), Slot: r.SlotLevel, Ruling: *p.DisguiseSelf}
+	m := srd521.DisguiseMark{Cast: req.ActionID, Caster: pc.ID, Start: r.TimeAfter, DC: srd521.SpellSaveDC(sheet), Slot: r.SlotLevel, Choice: p.Choice, Ruling: *p.DisguiseSelf}
 	if !m.Live(r.TimeAfter) {
 		return ErrActionRefresh
 	}
