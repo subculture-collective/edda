@@ -2426,7 +2426,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
 	}
 	if plan.SummonDragon != nil {
-		preview.Options = append(preview.Options, "Manifest one Large Draconic Spirit for up to one hour with Concentration. Retain your 500+ GP dragon-engraved object. Combat and commands are unavailable.")
+		resistance, breath, _ := srd521.SummonDragonChoice(plan.Choice)
+		preview.Options = append(preview.Options, fmt.Sprintf("Manifest one Large Draconic Spirit for up to one hour with Concentration. Retain your 500+ GP dragon-engraved object. You gain %s resistance. The spirit joins your next encounter and uses %s breath when commanded to attack.", resistance, breath))
 	}
 	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
 		if srd521.FollowUp(choice) {

@@ -21,6 +21,9 @@ import (
 // creature has 10.
 func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 	switch {
+	case facts.Dragon != nil:
+		m, err := facts.Dragon.Record()
+		return m.AC, err
 	case facts.Horse != nil:
 		m, err := facts.Horse.Record()
 		return m.AC, err
@@ -190,6 +193,12 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	switch foe := encounter.EngagedFoe(ally.ID); {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
+	case ally.IsDragonSpirit():
+		var err error
+		receipts, note, err = resolveDragonTurn(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, "", err
+		}
 	case ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Command != srd521.SummonCommandAttack:
 		// An Animate Dead creature with no command, or told to, dodges.
 		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {

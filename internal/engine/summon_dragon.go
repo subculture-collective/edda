@@ -60,11 +60,12 @@ func saveSummonDragonDraft(ctx context.Context, tx pgx.Tx, campaign, actor uuid.
 
 func confirmSummonDragon(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, t game.CohortTarget, req PreparedAction, r *srd521.CohortCastReceipt, sheet *srd521.CharacterSheet) error {
 	d := p.SummonDragon
+	resistance, breath, choiceOK := srd521.SummonDragonChoice(r.Choice)
 	if d == nil || !d.Placement.Valid() || pc.CurrentLocationID == nil || d.Placement.Location != *pc.CurrentLocationID || t.ID != d.Placement.Point || t.Kind != "summon-dragon-space" ||
-		p.Material == nil || p.Material.ValueGP < 500 || p.Material.Quantity < 1 || d.At != r.TimeBefore || r.After == nil || r.After.ID != req.ActionID.String() || r.After.Spell != srd521.SummonDragonSpell || r.After.StartedAt != r.TimeAfter || r.After.CastSlotLevel != r.SlotLevel {
+		!choiceOK || p.Material == nil || p.Material.ValueGP < 500 || p.Material.Quantity < 1 || d.At != r.TimeBefore || r.After == nil || r.After.ID != req.ActionID.String() || r.After.Spell != srd521.SummonDragonSpell || r.After.StartedAt != r.TimeAfter || r.After.CastSlotLevel != r.SlotLevel {
 		return ErrActionRefresh
 	}
-	m := srd521.DraconicManifest{Cast: req.ActionID, Caster: pc.ID, Placement: d.Placement, Slot: r.SlotLevel, StartedAt: r.TimeAfter, ExpiresAt: r.After.ExpiresAt, PB: srd521.ProficiencyBonus(pc.Level)}
+	m := srd521.DraconicManifest{Cast: req.ActionID, Caster: pc.ID, Placement: d.Placement, Slot: r.SlotLevel, StartedAt: r.TimeAfter, ExpiresAt: r.After.ExpiresAt, PB: srd521.ProficiencyBonus(pc.Level), Resistance: resistance, Breath: breath, AttackBonus: sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value, SaveDC: srd521.SpellSaveDC(sheet)}
 	stat, err := m.Record()
 	if err != nil {
 		return ErrActionRefresh
@@ -78,6 +79,6 @@ func confirmSummonDragon(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc 
 		return err
 	}
 	hp := stat.HP.Average
-	r.Results = append(r.Results, srd521.CohortResult{TargetID: id.String(), Target: "Draconic Spirit", Outcome: fmt.Sprintf("manifests here: Large Dragon, AC %d, %d Hit Points, proficiency +%d, Speed 30 ft., Fly 60 ft., Swim 30 ft. STR 19, DEX 14, CON 17, INT 10, WIS 14, CHA 14. Command and combat are unavailable.", stat.AC, hp, stat.ProficiencyBonus), HPAfter: &hp})
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: id.String(), Target: "Draconic Spirit", Outcome: fmt.Sprintf("manifests here: Large Dragon, AC %d, %d Hit Points, proficiency +%d, Speed 30 ft., Fly 60 ft., Swim 30 ft. STR 19, DEX 14, CON 17, INT 10, WIS 14, CHA 14. It resists acid, cold, fire, lightning, and poison damage. You resist %s damage until the spell ends. Its Breath Weapon deals %s damage. It acts immediately after you on your initiative.", stat.AC, hp, stat.ProficiencyBonus, resistance, breath), HPAfter: &hp})
 	return nil
 }

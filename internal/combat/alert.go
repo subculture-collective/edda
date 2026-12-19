@@ -31,7 +31,7 @@ func (e *Encounter) AlertSwapAllies() []EncounterActor {
 	}
 	var out []EncounterActor
 	for _, a := range e.Actors {
-		if a.Ally && a.HP > 0 && !a.IsIncapacitated() {
+		if a.Ally && !a.IsDragonSpirit() && a.HP > 0 && !a.IsIncapacitated() {
 			out = append(out, a)
 		}
 	}
@@ -59,6 +59,11 @@ func (e *Encounter) SwapInitiative(ally uuid.UUID) error {
 		q := slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.ID == ally })
 		e.Actors[p].Initiative, e.Actors[q].Initiative = e.Actors[q].Initiative, e.Actors[p].Initiative
 		e.Actors[p], e.Actors[q] = e.Actors[q], e.Actors[p]
+		if dragon := e.DragonSpirit(); dragon != nil {
+			saved := *dragon
+			e.LeaveDragon()
+			e.JoinDragon(saved)
+		}
 	}
 	e.AlertSwap = false
 	e.ResetBudget()

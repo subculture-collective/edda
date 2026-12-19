@@ -1,9 +1,72 @@
-# Summon Dragon manifestation (#1437)
+# Summon Dragon and the Draconic Spirit (#1437–#1443)
 
-The isolated Draconic Sorcerer uses their existing Draconic Spells grant, a spell slot and their own 500+ GP dragon-engraved object (item identity dragon-engraved-object). The object is retained; Dragon Companion casting is not enabled.
+The isolated Draconic Sorcerer casts Summon Dragon before combat through the
+Draconic Spells grant. The caster needs an ordinary spell slot of level 5 or
+higher and a dragon-engraved object worth at least 500 GP
+(`dragon-engraved-object`). The caster keeps the object. Dragon Companion
+and other casting variants remain unavailable.
 
-The authenticated campaign owner records current occupancy with PUT /api/v1/campaigns/{id}/character/summon-dragon. Provide actor_id and a placement object with location_id, point_id, minimum_corner_feet (three scene coordinates), cube_side_feet=10, distance_feet=0–60, visible=true, clear_path=true, and unoccupied=true. The GM certifies the whole Large footprint, not just its center. Existing spirits in overlapping cubes block a cast. A change of clock or turn invalidates the ruling.
+## Cast the spell
 
-Cast with the web spell action or /spell summon-dragon slot=6 1, then /confirm-spell or /cancel-spell. Confirmation creates one real NPC linked to the exact Concentration. AC is 14 plus slot, HP is 50 plus 10 per slot above level 5, and proficiency is the caster's current bonus. Combat participation, commands, defenses, attacks and movement are not qualified by this leaf.
+The authenticated campaign owner records the space with
+`PUT /api/v1/campaigns/{id}/character/summon-dragon`. Send `actor_id` and
+a `placement` object with `location_id`, `point_id`, `minimum_corner_feet`
+(three scene coordinates), `cube_side_feet=10`, `distance_feet` from 0 to 60,
+`visible=true`, `clear_path=true` and `unoccupied=true`. Check the whole
+Large footprint. An overlapping spirit blocks the cast. A change of clock
+or turn invalidates the ruling.
 
-Adapted from SRD 5.2.1 p. 166 under CC BY 4.0; see the repository attribution.
+Choose the caster's resistance and the spirit's breath damage independently
+from acid, cold, fire, lightning and poison. Use the web spell action or
+`/spell summon-dragon:cold-fire slot=6 1` for cold resistance and fire breath
+at level 6. Review the preview and use `/confirm-spell` or `/cancel-spell`.
+Both choices last for the cast. Earlier saves without these choices can
+expire or be dismissed. Recast to choose the types and command a new spirit.
+
+Confirmation creates a Large Dragon with AC 14 plus the slot level, 50 HP
+plus 10 per slot level above 5, and the caster's proficiency bonus. The
+spirit resists all five damage types and is immune to Charmed, Frightened
+and Poisoned. It has Blindsight out to 30 feet, Darkvision out to 60 feet
+and Passive Perception 12. It speaks Draconic and understands the caster's
+languages. Its senses grant the caster no additional visibility.
+
+## Rule on the current turn
+
+The spirit joins combat at the caster's location and acts immediately after
+the caster on the same initiative. Use the `dragon_turn` details in the
+encounter result to identify the current `actor_id`, `spirit_id`,
+`encounter_id` and `round`. The campaign owner sends those fields to
+`PUT /api/v1/campaigns/{id}/character/dragon-scene` before the command.
+
+- For an attack, include `clear_path=true`, a living foe's `target_id`,
+  `rend_feet` from 0 to 10, `complete_cone=true` and a nonempty `cone` array.
+  Each member needs an `id` and its distance from the spirit in `feet` from
+  0 to 30. Include everyone in the cone, even allies and the caster.
+  Each NPC needs a current spell-target ruling for its Dexterity save.
+- For a safe retreat, include `clear_path=true` and `safe_retreat_feet` up
+  to the spirit's available walking movement. Omit attack fields when
+  recording only a retreat. Without a ruled route the spirit stays in place.
+
+## Give a command
+
+Choose **Draconic Spirit** in the web action menu or use
+`/dragon-command attack` or `/dragon-command dodge`. Check the targets before
+using `/confirm-dragon-command`. Use `/cancel-dragon-command` to discard the
+preview. After an uncertain response, repeat the confirmation to recover
+the original result.
+
+The caster can give one verbal command per turn without spending an action
+or Bonus Action. End the caster's turn to resolve the spirit's turn. An
+uncommanded spirit Dodges and follows any ruled safe retreat. An attack
+uses half the slot level rounded down in Rends against one foe, followed by
+a single Breath Weapon roll. Each creature in the cone makes its own
+Dexterity save against the caster's spell save DC. A success halves the
+shared 2d6 damage, rounded down.
+
+At zero HP the spirit disappears. The caster keeps the chosen resistance
+until the spell ends. Concentration lasts at most an hour. The caster can
+end it without an action unless Incapacitated. Ending it removes both the
+remaining spirit and this spell's contribution to resistance.
+
+Adapted from SRD 5.2.1 p. 166 under CC BY 4.0. See the
+[attribution and adaptation notice](../srd-5.2.1-conformance.md).

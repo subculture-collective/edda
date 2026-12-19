@@ -115,9 +115,10 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 	_, err := database.Exec(ctx, `WITH clock AS (
  SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
  )
- UPDATE npcs n SET alive=false,hp=0,location_id=NULL,updated_at=clock_timestamp()
+ UPDATE npcs n SET alive=false,hp=0,location_id=NULL,properties=n.properties-'srd521_death',updated_at=clock_timestamp()
  FROM clock
- WHERE n.campaign_id=$1 AND n.alive AND n.properties ? 'srd521_draconic_spirit' AND (
+ WHERE n.campaign_id=$1 AND (n.alive OR n.location_id IS NOT NULL) AND n.properties ? 'srd521_draconic_spirit' AND (
+ n.hp<=0 OR
  n.properties#>'{srd521_draconic_spirit,expires_at}' <= to_jsonb(clock.seconds) OR NOT EXISTS (
  SELECT 1 FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.id::text=n.properties#>>'{srd521_draconic_spirit,caster_id}' AND p.hp>0 AND p.status='active'
  AND p.stats#>>'{srd521,casting,concentration,id}'=n.properties#>>'{srd521_draconic_spirit,cast_id}' AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon'))`, ToPgUUID(campaign))

@@ -5,14 +5,14 @@ import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 for (const width of [1440, 390]) {
   test('Summon Dragon keeps the selected slot and recovers a lost receipt at '+width+'px', async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
-    const spells = [{id:'summon-dragon',label:'Summon Dragon',known:true,prepared:true,playable:true,components:['verbal','somatic','material'],components_available:true,source_id:'spell',slot_levels:[5,6]}];
+    const spells = [{id:'summon-dragon',label:'Summon Dragon',known:true,prepared:true,playable:true,components:['verbal','somatic','material'],components_available:true,source_id:'spell',slot_levels:[5,6],choice_required:true,choices:[{id:'cold-fire',label:'Cold resistance; Fire Breath'}]}];
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:{...fixture.sheet,spellcasting:{ability:'charisma',modifier:{value:3,derivation:[]},spells},resources:[],capabilities:[]}}}));
     let saved:unknown=null;
     let confirms=0;
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       const q=new URL(route.request().url()).searchParams;
-      expect(q.get('entry_id')).toBe('summon-dragon');
-      return route.fulfill({json:{intent:{actor_id:'hero',kind:'spell-cast',entry_id:'summon-dragon',slot_level:Number(q.get('slot_level'))},rules_version:'srd-5.2.1',expected_revision:'dragon-current-place',available:true,targets:[{id:'space',label:'Authorized unoccupied Large space'}],options:['Keep your 500+ GP dragon-engraved object.'],costs:[{resource_id:'spell-slot-'+q.get('slot_level'),amount:1}],cost_status:'fixture-only',source_ids:[]}});
+      expect(q.get('entry_id')).toBe('summon-dragon:cold-fire');
+      return route.fulfill({json:{intent:{actor_id:'hero',kind:'spell-cast',entry_id:'summon-dragon:cold-fire',slot_level:Number(q.get('slot_level'))},rules_version:'srd-5.2.1',expected_revision:'dragon-current-place',available:true,targets:[{id:'space',label:'Authorized unoccupied Large space'}],options:['Keep your 500+ GP dragon-engraved object.'],costs:[{resource_id:'spell-slot-'+q.get('slot_level'),amount:1}],cost_status:'fixture-only',source_ids:[]}});
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({json:saved?{result:saved}:null}));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
@@ -28,6 +28,7 @@ for (const width of [1440, 390]) {
     await page.goto('/play/alpha');
     await page.getByRole('tab',{name:'Character',exact:true}).click();
     await page.getByLabel('Character action').selectOption('spell-cast:summon-dragon');
+    await page.getByLabel('Spell option').selectOption('cold-fire');
     await page.getByLabel('Spell slot level').selectOption('6');
     await page.getByRole('button',{name:'Preview action',exact:true}).click();
     await page.getByLabel('Spell target').selectOption('space');

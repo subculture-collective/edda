@@ -2077,6 +2077,38 @@ func TestTUISummonDragonLevelSixCancelConfirmAndRetry(t *testing.T) {
 	}
 }
 
+func TestTUISummonDragonElementChoicesRemainInTheEntry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: self, Label: "Authorized Large space"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.SummonDragonSpell + ":cold-fire"
+	send("/spell " + entry + " slot=5 1")
+	if a.spellRequest == nil || m.entry != entry || m.slot != 5 {
+		t.Fatalf("preview %q slot %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send("/spell " + entry + " slot=5 1")
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != entry {
+		t.Fatalf("choice or retry changed %+v", m.requests)
+	}
+}
+
 func TestTUIWizardCantripChoices(t *testing.T) {
 	for _, entry := range []string{"dancing-lights:lights", "dancing-lights:form", "dancing-lights:move-lights", "mage-hand:manifest", "mage-hand:use", "mage-hand:control-hand"} {
 		t.Run(entry, func(t *testing.T) {
