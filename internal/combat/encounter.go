@@ -727,7 +727,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

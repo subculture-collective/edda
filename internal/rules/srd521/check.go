@@ -293,6 +293,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, "whole-scene "+check.Precipitation)
 		receipt.SourceIDs = append(receipt.SourceIDs, PrecipitationSource)
 	}
+	if ReduceActive(sheet) && check.Ability == "strength" && (check.Kind == AbilityCheck || check.Kind == SavingThrow) {
+		check.Disadvantage = true
+		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, "Reduce")
+		receipt.SourceIDs = append(receipt.SourceIDs, EnlargeSource)
+	}
 	count := 1
 	if check.Advantage || check.Disadvantage {
 		receipt.SourceIDs = append(receipt.SourceIDs, prefix+"d20-tests/advantage-disadvantage")

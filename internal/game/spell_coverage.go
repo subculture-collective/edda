@@ -33,7 +33,7 @@ func prepareCoverageEffect(ctx context.Context, database statedb.DBTX, campaign 
 	spell := plan.Spell
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	plan.Targets = []CohortTarget{self}
-	if spell.RangeFeet == 0 {
+	if spell.RangeFeet == 0 || (spell.ID == srd521.JumpSpell && plan.Choice == srd521.CohortOtherworldlyLeap) {
 		return "", nil
 	}
 	if spell.ID == srd521.JumpSpell {

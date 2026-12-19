@@ -608,7 +608,7 @@ func validCohortConcentration(c *Concentration) bool {
 	case EnhanceAbilitySpell:
 		return slices.Contains(EnhanceAbilities, c.Choice) && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= EnhanceAbilityTargets(9)
 	case EnlargeReduceSpell:
-		return c.Choice == EnlargeChoice && len(c.RecipientIDs) == 1
+		return (c.Choice == EnlargeChoice || c.Choice == ReduceChoice) && len(c.RecipientIDs) == 1
 	case DragonsBreathSpell:
 		return slices.Contains(DragonsBreathTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case AlterSelfSpell:
@@ -834,6 +834,7 @@ type DispelCheck struct {
 
 type CohortCastReceipt struct {
 	EnthrallSaves        []EnthrallSaveReceipt     `json:"enthrall_saves,omitempty"`
+	ReduceSave           *SaveRoll                 `json:"reduce_save,omitempty"`
 	BefuddlementSave     *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`
 	RulesVersion         string                    `json:"rules_version"`
 	Kind                 string                    `json:"kind"`
@@ -1010,7 +1011,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
-	case dragon.Free || FreeCast(choice):
+	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
 		// CohortAccessReason fixed the level and checked the free use.
 	default:
 		if slot < spell.Level || slot > 9 || CastSlotsLeft(sheet, slot) < 1 {
@@ -1060,7 +1061,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
+	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1139,6 +1140,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case choice == CohortArcanum:
 		cost += fmt.Sprintf("; Mystic Arcanum at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, mysticArcanumSource)
+	case choice == CohortOtherworldlyLeap:
+		cost += "; Otherworldly Leap, on yourself, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, OtherworldlyLeapSource)
 	case choice == CohortShadows:
 		cost += "; Armor of Shadows, on yourself, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, armorOfShadowsSource)
@@ -1151,6 +1155,12 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
+	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
+		cost += "; Master of Myriad Forms, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, MyriadFormsSource)
+	case choice == CohortDistantRealms:
+		cost += "; Visions of Distant Realms, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, DistantRealmsSource)
 	case choice == CohortMistyVisions:
 		cost += "; Misty Visions, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MistyVisionsSource)

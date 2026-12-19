@@ -138,6 +138,22 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
 	// Haste gives Advantage on Dexterity saving throws.
 	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
+	if ability == "strength" {
+		effects, err := game.ReadCohortEffects(ctx, tx, campaignID, id, srd521.EnlargeReduceSpell, now)
+		if err != nil {
+			return nil, err
+		}
+		if len(effects) > 0 {
+			switch effects[0].Concentration.Choice {
+			case srd521.ReduceChoice:
+				s.Save.Disadvantage = true
+				s.Notes = append(s.Notes, "Reduce gives Disadvantage")
+			case srd521.EnlargeChoice:
+				s.Save.Advantage = true
+				s.Notes = append(s.Notes, "Enlarge gives Advantage")
+			}
+		}
+	}
 	// Holy Ward: Advantage on a save a Fiend or an Undead forces.
 	if forcer := foeType(encounter, caster); srd521.HolyWardForcer(forcer) {
 		var envelope struct {

@@ -211,7 +211,7 @@ func TestEldritchInvocationChoices(t *testing.T) {
 		{2, []string{"agonizing-blast:poison-spray"}},                               // not known
 		{2, []string{"agonizing-blast:fire-bolt"}},                                  // not a Warlock cantrip
 		{2, []string{"armor-of-shadows", "armor-of-shadows"}},                       // repeated
-		{2, []string{"master-of-myriad-forms"}},                                     // not played yet
+		{2, []string{"lessons-of-the-first-ones"}},                                  // not played yet
 		{1, []string{"armor-of-shadows", "agonizing-blast:chill-touch"}},            // over the count
 		{2, []string{"agonizing-blast:chill-touch", "agonizing-blast:chill-touch"}}, // same cantrip twice
 	} {

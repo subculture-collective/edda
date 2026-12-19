@@ -25,6 +25,16 @@ const (
 	// FeatureAgonizingBlast prefixes the capability row of each cantrip
 	// Agonizing Blast chose: "agonizing-blast:chill-touch".
 	FeatureAgonizingBlast   = "agonizing-blast"
+	FeatureGazeTwoMinds     = "gaze-of-two-minds"
+	GazeTwoMindsLevel       = 5
+	GazeTwoMindsSource      = prefix + "warlock/invocations/gaze-of-two-minds"
+	FeatureDistantRealms    = "visions-of-distant-realms"
+	DistantRealmsSource     = prefix + "warlock/invocations/visions-of-distant-realms"
+	DistantRealmsLevel      = 9
+	CohortDistantRealms     = "visions-of-distant-realms"
+	FeatureMyriadForms      = "master-of-myriad-forms"
+	MyriadFormsSource       = prefix + "warlock/invocations/master-of-myriad-forms"
+	MyriadFormsLevel        = 5
 	FeatureMistyVisions     = "misty-visions"
 	MistyVisionsSource      = prefix + "warlock/invocations/misty-visions"
 	MistyVisionsLevel       = 2
@@ -333,6 +343,21 @@ func invocationReason(b *Build, level int, invocation string) string {
 		if cantrip == "" {
 			return ""
 		}
+	case FeatureGazeTwoMinds:
+		if invocation == FeatureGazeTwoMinds && level >= GazeTwoMindsLevel && isWarlockCaster(b) {
+			return ""
+		}
+		return "Gaze of Two Minds requires Warlock level 5 and Pact Magic, with no subchoice."
+	case FeatureDistantRealms:
+		if invocation == FeatureDistantRealms && level >= DistantRealmsLevel && isWarlockCaster(b) {
+			return ""
+		}
+		return "Visions of Distant Realms requires Warlock level 9 and Pact Magic, with no subchoice."
+	case FeatureMyriadForms:
+		if invocation == FeatureMyriadForms && level >= MyriadFormsLevel && isWarlockCaster(b) {
+			return ""
+		}
+		return "Master of Myriad Forms requires Warlock level 5 and Pact Magic, with no subchoice."
 	case FeatureMistyVisions:
 		if invocation == FeatureMistyVisions && level >= MistyVisionsLevel && isWarlockCaster(b) {
 			return ""
@@ -414,13 +439,19 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 				label = listed.Name
 			}
 			sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, "Agonizing Blast (" + label + ": add your Charisma modifier to its damage rolls)", agonizingBlastSource, true})
+		case FeatureGazeTwoMinds:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Gaze of Two Minds (connect and maintain with a Bonus Action; perceive through a willing creature)", GazeTwoMindsSource, true})
+		case FeatureDistantRealms:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Visions of Distant Realms (cast Arcane Eye without a spell slot)", DistantRealmsSource, true})
+		case FeatureMyriadForms:
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Master of Myriad Forms (cast Alter Self without a spell slot)", MyriadFormsSource, true})
 		case FeatureMistyVisions:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Misty Visions (cast Silent Image without a spell slot)", MistyVisionsSource, true})
 		case FeatureMaskOfManyFaces:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Mask of Many Faces (cast Disguise Self without a spell slot)", MaskOfManyFacesSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
+		case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
 			projectMoreInvocation(sheet, invocation)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
@@ -493,6 +524,12 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeaturePactOfTheChain) {
 		ids = append(ids, FindFamiliarSpell)
 	}
+	if level >= DistantRealmsLevel && hasInvocation(b, FeatureDistantRealms) {
+		ids = append(ids, ArcaneEyeSpell)
+	}
+	if level >= MyriadFormsLevel && hasInvocation(b, FeatureMyriadForms) {
+		ids = append(ids, AlterSelfSpell)
+	}
 	if level >= MistyVisionsLevel && hasInvocation(b, FeatureMistyVisions) {
 		ids = append(ids, SilentImageSpell)
 	}
@@ -510,6 +547,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	}
 	if hasInvocation(b, FeatureWhispersGrave) && level >= WhispersGraveLevel {
 		ids = append(ids, SpeakDeadSpell)
+	}
+	if hasInvocation(b, FeatureOtherworldlyLeap) {
+		ids = append(ids, JumpSpell)
 	}
 	if hasInvocation(b, FeatureGiftOfTheDepths) {
 		ids = append(ids, WaterBreathingSpell)
@@ -530,6 +570,17 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 	prepared := warlockHasPrepared(b, level, spell.ID)
 	arcanum := slices.Index(b.Features.MysticArcanum, spell.ID)
 	switch {
+	case choice == CohortDistantRealms:
+		if spell.ID != ArcaneEyeSpell || level < DistantRealmsLevel || !hasInvocation(b, FeatureDistantRealms) || slot != 0 {
+			return "Visions of Distant Realms requires Warlock level 9, the selected invocation, Arcane Eye and no spell slot."
+		}
+	case spell.ID == AlterSelfSpell:
+		if level < MyriadFormsLevel || !hasInvocation(b, FeatureMyriadForms) || slot != 0 {
+			return "Master of Myriad Forms requires the selected own level 5 Warlock invocation and no spell slot."
+		}
+		if _, change := AlterSelfChange(choice); !AlterSelfChoice(choice) && !change {
+			return "Choose an actual Alter Self form."
+		}
 	case choice == CohortMistyVisions:
 		if spell.ID != SilentImageSpell || level < MistyVisionsLevel || !hasInvocation(b, FeatureMistyVisions) || slot != 0 {
 			return "Misty Visions requires Warlock level 2, the selected invocation, Silent Image and no spell slot."
@@ -552,6 +603,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		}
 	case spell.ID == FindFamiliarSpell && !prepared:
 		return "Choose Pact of the Chain to cast Find Familiar without a spell slot."
+	case choice == CohortOtherworldlyLeap:
+		if spell.ID != JumpSpell || level < InvocationMinimumLevel || !hasInvocation(b, FeatureOtherworldlyLeap) || slot != 0 {
+			return "Otherworldly Leap casts only Jump for yourself with no slot."
+		}
 	case choice == CohortWhispersGrave:
 		if spell.ID != SpeakDeadSpell || level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) {
 			return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."
@@ -620,6 +675,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		}
 	case FreeCast(choice):
 		return spell.Label + " has no such free casting for this caster."
+	case !prepared && spell.ID == ArcaneEyeSpell:
+		return "Choose Visions of Distant Realms to cast Arcane Eye without a spell slot."
 	case !prepared && spell.ID == SilentImageSpell:
 		return "Choose Misty Visions to cast Silent Image without a spell slot."
 	case !prepared && spell.ID == DisguiseSelfSpell:
@@ -630,6 +687,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return "Fiendish Vigor casts False Life without a slot; choose that casting."
 	case !prepared && spell.ID == InvisibilitySpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
 		return "One with Shadows casts Invisibility without a slot; choose that casting."
+	case spell.ID == JumpSpell && !prepared:
+		return "Otherworldly Leap casts Jump without a slot; choose that casting."
 	case spell.ID == SpeakDeadSpell && !prepared:
 		return "Choose Whispers of the Grave to cast Speak with Dead, without a spell slot."
 	case !prepared && spell.ID == WaterBreathingSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
@@ -646,8 +705,21 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	if spell.ID == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
 		out = append(out, chainCastChoices()...)
 	}
+	if spell.ID == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
+		out = append(out, SpellChoice{ID: CohortOtherworldlyLeap, Label: "Otherworldly Leap: cast Jump on yourself without a slot", Slotless: true})
+	}
 	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
+	}
+	if spell.ID == ArcaneEyeSpell && hasInvocation(b, FeatureDistantRealms) {
+		out = append(out, SpellChoice{ID: CohortDistantRealms, Label: "Visions of Distant Realms: cast Arcane Eye without a spell slot", Slotless: true})
+		out = append(out, spell.Choices()...)
+	}
+	if spell.ID == AlterSelfSpell && hasInvocation(b, FeatureMyriadForms) {
+		for _, c := range AlterSelfSpellChoices() {
+			c.Slotless = true
+			out = append(out, c)
+		}
 	}
 	if spell.ID == SilentImageSpell && hasInvocation(b, FeatureMistyVisions) {
 		out = append(out, SpellChoice{ID: CohortMistyVisions, Label: "Misty Visions: cast Silent Image without a spell slot", Slotless: true})
@@ -692,7 +764,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		prepared := warlockHasPrepared(b, level, id)
 		levels := []int{}
 		switch {
-		case (id == SilentImageSpell || id == DisguiseSelfSpell) && !prepared:
+		case (id == ArcaneEyeSpell || id == AlterSelfSpell || id == SilentImageSpell || id == DisguiseSelfSpell) && !prepared:
 		case !prepared:
 			levels = append(levels, spell.Level)
 		case spell.Level > 0:
@@ -716,6 +788,12 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 			choices = append(spell.Choices(), choices...)
 		}
 		sourceID := prefix + "spells/" + id
+		if id == ArcaneEyeSpell && hasInvocation(b, FeatureDistantRealms) {
+			sourceID = DistantRealmsSource
+		}
+		if id == AlterSelfSpell && hasInvocation(b, FeatureMyriadForms) {
+			sourceID = MyriadFormsSource
+		}
 		if id == SilentImageSpell && hasInvocation(b, FeatureMistyVisions) {
 			sourceID = MistyVisionsSource
 		}
@@ -724,6 +802,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 		if id == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
 			sourceID = PactOfTheChainSource
+		}
+		if id == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
+			sourceID = OtherworldlyLeapSource
 		}
 		if id == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 			sourceID = WhispersGraveSource

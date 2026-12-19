@@ -895,3 +895,33 @@ func TestTUITerrainDiscoveryStudyAndTouch(t *testing.T) {
 		t.Fatal("retry identity")
 	}
 }
+
+func (m *explorationMock) PreviewGaze(_ context.Context, _ uuid.UUID, actor uuid.UUID, mode string) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: mode != game.GazePerceive, ExpectedRevision: "gaze", Intent: game.ActionIntent{ActorID: actor, Kind: srd521.FeatureGazeTwoMinds, EntryID: mode}, Options: []string{"Private borrowed sight."}}, nil
+}
+func TestTUIGazeControl(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	actor := uuid.New()
+	u.send("/perceive-gaze " + actor.String())
+	if len(m.requests) != 0 {
+		t.Fatal("read committed")
+	}
+	u.send("/connect-gaze " + actor.String())
+	p := u.a.records.gm.gazeRequest
+	if p == nil || p.Intent.ActorID != actor || p.Intent.EntryID != game.GazeConnect {
+		t.Fatalf("connect %+v", p)
+	}
+	u.send("/cancel-connect-gaze")
+	if len(m.requests) != 0 || u.a.records.gm.gazeRequest != nil {
+		t.Fatal("cancel committed")
+	}
+	u.send("/maintain-gaze " + actor.String())
+	m.fail = true
+	u.send("/confirm-maintain-gaze")
+	m.fail = false
+	u.send("/confirm-maintain-gaze")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != game.GazeMaintain {
+		t.Fatal("retry changed identity")
+	}
+}

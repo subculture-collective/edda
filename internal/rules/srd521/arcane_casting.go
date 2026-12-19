@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
+	return choice == CohortOtherworldlyLeap || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -280,11 +280,17 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if ChainCast(choice) && (!isWarlockCaster(b) || spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain)) {
 		return "Pact of the Chain requires the chosen invocation and casts only Find Familiar."
 	}
+	if choice == CohortDistantRealms && (!isWarlockCaster(b) || level < DistantRealmsLevel || spell.ID != ArcaneEyeSpell || !hasInvocation(b, FeatureDistantRealms)) {
+		return "Visions of Distant Realms requires Warlock level 9 and the selected invocation."
+	}
 	if choice == CohortMistyVisions && (!isWarlockCaster(b) || level < MistyVisionsLevel || spell.ID != SilentImageSpell || !hasInvocation(b, FeatureMistyVisions)) {
 		return "Misty Visions requires Warlock level 2 and the selected invocation."
 	}
 	if choice == CohortMaskOfManyFaces && (!isWarlockCaster(b) || level < MaskOfManyFacesLevel || spell.ID != DisguiseSelfSpell || !hasInvocation(b, FeatureMaskOfManyFaces)) {
 		return "Mask of Many Faces requires Warlock level 2 and the selected invocation."
+	}
+	if choice == CohortOtherworldlyLeap && (!isWarlockCaster(b) || level < InvocationMinimumLevel || spell.ID != JumpSpell || !hasInvocation(b, FeatureOtherworldlyLeap)) {
+		return "Otherworldly Leap is not available to this caster."
 	}
 	if choice == CohortWhispersGrave && (!isWarlockCaster(b) || level < WhispersGraveLevel || spell.ID != SpeakDeadSpell || !hasInvocation(b, FeatureWhispersGrave)) {
 		return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."

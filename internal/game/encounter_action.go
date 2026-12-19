@@ -392,6 +392,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if srd521.IsTerrainDiscovery(intent.Kind, intent.EntryID) {
 		return prepareTerrainDiscovery(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.Kind == srd521.FeatureGazeTwoMinds {
+		return prepareGaze(ctx, database, campaign, pc, intent, lock)
+	}
 	if srd521.IsDisguiseObservation(intent.Kind, intent.EntryID) {
 		return prepareDisguiseObservation(ctx, database, campaign, pc, intent, lock)
 	}

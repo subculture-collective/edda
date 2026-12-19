@@ -96,6 +96,17 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
 		t.Fatal("retry identity changed")
 	}
+	m.max = 1
+	send("/spell enlarge-reduce:reduce slot=2 1")
+	if a.spellRequest == nil || a.spellRequest.Intent.EntryID != "enlarge-reduce:reduce" ||
+		a.spellRequest.Intent.SlotLevel != 2 || a.spellRequest.TargetID != m.targets[0].ID {
+		t.Fatalf("Reduce request: %+v", a.spellRequest)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 2 {
+		t.Fatal("Reduce cancellation committed")
+	}
+	m.max = 3
 	wand := "/spell wand:" + uuid.NewString() + ":1"
 	send(wand + " 1 2")
 	if a.spellRequest != nil {
@@ -2322,5 +2333,116 @@ func TestTUIMistyVisionsCancelConfirmRetry(t *testing.T) {
 	}
 	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 0 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
 		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
+
+func TestTUIMyriadFormsCancelConfirmRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.AlterSelfSpell + ":" + srd521.AlterSelfAquatic
+	command := "/spell " + entry + " 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 0 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
+
+func TestTUIDistantRealmsCancelConfirmRetry(t *testing.T) {
+	self := uuid.New()
+	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	entry := srd521.ArcaneEyeSpell + ":" + srd521.CohortDistantRealms
+	command := "/spell " + entry + " 1"
+	send(command)
+	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {
+		t.Fatalf("preview: %s %d", m.entry, m.slot)
+	}
+	send("/cancel-spell")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel sent a cast")
+	}
+	send(command)
+	m.fail = true
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed intent or receipt identity: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent.EntryID != entry || got.Intent.SlotLevel != 0 || !reflect.DeepEqual(got.TargetIDs, []uuid.UUID{self}) {
+		t.Fatalf("source entry or targets changed: %+v", got)
+	}
+}
+
+func TestTUIOtherworldlyLeapCancelAndRetry(t *testing.T) {
+	m := &spellMock{max: 1}
+	for _, label := range []string{"Mira (self)"} {
+		m.targets = append(m.targets, game.ActionTarget{ID: uuid.New(), Label: label})
+	}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("missing %q:\n%s", want, a.narrativeView().View())
+		}
+	}
+	send("/spell jump:otherworldly-leap 1")
+	shows("Mira (self)")
+	send("/cancel-spell")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel spent an invocation")
+	}
+	send("/spell jump:otherworldly-leap 1")
+	send("/confirm-spell")
+	m.fail = false
+	send("/confirm-spell")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.entry != "jump:otherworldly-leap" || m.requests[0].TargetID != m.targets[0].ID {
+		t.Fatal(m.requests)
 	}
 }

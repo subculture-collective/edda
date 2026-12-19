@@ -906,6 +906,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if innate.PointsSpent > 0 {
 			narrative = fmt.Sprintf("Sorcery Incarnate: you spend %d Sorcery Points and a Bonus Action to activate Innate Sorcery. It lasts 1 minute, until campaign second %d. No concentration is needed.", innate.PointsSpent, innate.EndsAt)
 		}
+	} else if prepared.Gaze != nil {
+		gaze, err := confirmGaze(ctx, tx, campaignID, pc, prepared, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = gaze, "srd_encounter", "Gaze of Two Minds"
+		narrative = gaze.Outcome
 	} else if request.Intent.Kind == combat.EncounterNaturesVeil {
 		veil, err := resolveNaturesVeil(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {
@@ -2631,7 +2638,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	// The spell receipt can identify a controlled object or a private scene.
-	privateScene := prepared.Cohort != nil && (prepared.Cohort.MageHand != nil || prepared.Cohort.DancingLights != nil || prepared.Cohort.ArcaneEye != nil)
+	reduceReceipt, _ := receipt.(*srd521.CohortCastReceipt)
+	privateReduce := reduceReceipt != nil && reduceReceipt.ReduceSave != nil
+	privateScene := privateReduce || prepared.Cohort != nil && (prepared.Cohort.MageHand != nil || prepared.Cohort.DancingLights != nil || prepared.Cohort.ArcaneEye != nil)
 	if prepared.Cohort != nil && (privateScene || prepared.Cohort.Spell.ID == srd521.EnthrallSpell || prepared.Cohort.Spell.ID == srd521.TeleportCircleSpell || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage
@@ -2675,7 +2684,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
-	if prepared.SeemingObservation != nil || prepared.SeemingDismiss != nil {
+	if prepared.Gaze != nil || prepared.SeemingObservation != nil || prepared.SeemingDismiss != nil {
 		historyNarrative = "A private visual source action was confirmed."
 		var state json.RawMessage
 		if encounter != nil && len(privateSnapshot) == 0 {

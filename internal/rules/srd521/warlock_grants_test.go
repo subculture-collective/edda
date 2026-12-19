@@ -146,10 +146,10 @@ func TestWarlockChoiceRemovesOnlyItsSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range []string{
-		"invocation/" + FeatureArmorOfShadows,                                // over the count
-		"replace-invocation/master-of-myriad-forms/" + FeaturePactOfTheBlade, // not held
+		"invocation/" + FeatureArmorOfShadows,                                   // over the count
+		"replace-invocation/lessons-of-the-first-ones/" + FeaturePactOfTheBlade, // not held
 		"replace-invocation/" + FeatureArmorOfShadows + "/" + FeatureArmorOfShadows,
-		"replace-invocation/" + FeatureArmorOfShadows + "/master-of-myriad-forms",                  // not played
+		"replace-invocation/" + FeatureArmorOfShadows + "/lessons-of-the-first-ones",               // not played
 		"replace-invocation/" + FeatureArmorOfShadows + "/pact-of-the-tome:fire-bolt+detect-magic", // two cantrips short
 		"invocation", "replace-invocation/" + FeatureArmorOfShadows, "learn/armor-of-shadows",
 	} {

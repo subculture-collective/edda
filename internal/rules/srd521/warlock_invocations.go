@@ -14,20 +14,23 @@ import (
 // free False Life (Fiendish Vigor). Nothing here adds class creation or
 // production eligibility.
 const (
-	FeatureEldritchMind  = "eldritch-mind"
-	FeatureEldritchSpear = "eldritch-spear"
-	FeatureFiendishVigor = "fiendish-vigor"
-	FeatureDevilsSight   = "devils-sight"
-	FeatureRepelling     = "repelling-blast"
-	FeatureThirsting     = "thirsting-blade"
-	FeatureLifedrinker   = "lifedrinker"
-	FeatureDevouring     = "devouring-blade"
-	FeatureEldritchSmite = "eldritch-smite"
-	FeatureWitchSight    = "witch-sight"
-	FeatureWhispersGrave = "whispers-of-the-grave"
-	WhispersGraveLevel   = 7
-	CohortWhispersGrave  = "whispers"
-	WhispersGraveSource  = prefix + "warlock/invocations/whispers-of-the-grave"
+	FeatureEldritchMind     = "eldritch-mind"
+	FeatureEldritchSpear    = "eldritch-spear"
+	FeatureFiendishVigor    = "fiendish-vigor"
+	FeatureDevilsSight      = "devils-sight"
+	FeatureRepelling        = "repelling-blast"
+	FeatureThirsting        = "thirsting-blade"
+	FeatureLifedrinker      = "lifedrinker"
+	FeatureDevouring        = "devouring-blade"
+	FeatureEldritchSmite    = "eldritch-smite"
+	FeatureWitchSight       = "witch-sight"
+	FeatureOtherworldlyLeap = "otherworldly-leap"
+	CohortOtherworldlyLeap  = FeatureOtherworldlyLeap
+	OtherworldlyLeapSource  = "srd-5.2.1:character/feature/warlock/invocations/otherworldly-leap"
+	FeatureWhispersGrave    = "whispers-of-the-grave"
+	WhispersGraveLevel      = 7
+	CohortWhispersGrave     = "whispers"
+	WhispersGraveSource     = prefix + "warlock/invocations/whispers-of-the-grave"
 
 	// CohortVigor casts False Life on yourself without a slot (Fiendish Vigor).
 	CohortVigor = "vigor"
@@ -80,7 +83,8 @@ var LifedrinkerTypes = []string{"necrotic", "psychic", "radiant"}
 
 // invocationLevels is the Warlock level each simple invocation needs.
 var invocationLevels = map[string]int{
-	FeatureEldritchSpear: InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
+	FeatureOtherworldlyLeap: InvocationMinimumLevel,
+	FeatureEldritchSpear:    InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
 	FeatureRepelling: InvocationMinimumLevel, FeatureThirsting: ThirstingBladeLevel, FeatureLifedrinker: LifedrinkerLevel,
 	FeatureEldritchSmite: EldritchSmiteLevel, FeatureDevouring: DevouringBladeLevel, FeatureWitchSight: WitchSightLevel,
 	FeatureWhispersGrave: WhispersGraveLevel, FeatureOneWithShadows: OneWithShadowsLevel, FeatureGiftOfTheDepths: GiftOfTheDepthsLevel, FeatureGiftOfTheProtectors: GiftOfTheProtectorsLevel,
@@ -92,7 +96,7 @@ var invocationLevels = map[string]int{
 func moreInvocationReason(b *Build, level int, invocation string) (reason string, ok bool) {
 	id, choice, _ := strings.Cut(invocation, ":")
 	switch id {
-	case FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors:
+	case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors:
 		if choice != "" {
 			return fmt.Sprintf("Eldritch Invocation %q takes no choice.", invocation), true
 		}
@@ -113,6 +117,9 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 	if need := invocationLevels[id]; level < need {
 		return fmt.Sprintf("%s needs Warlock level %d.", invocationName(id), need), true
 	}
+	if id == FeatureOtherworldlyLeap && !isWarlockCaster(b) {
+		return "Otherworldly Leap needs Pact Magic: the Warlock’s cast entitlement.", true
+	}
 	if id == FeatureWhispersGrave && !isWarlockCaster(b) {
 		return "Whispers of the Grave needs Pact Magic and the qualified Speak with Dead effect.", true
 	}
@@ -130,7 +137,7 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 
 // invocationName is an invocation's name for a refusal.
 func invocationName(id string) string {
-	return map[string]string{FeatureWhispersGrave: "Whispers of the Grave", FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors"}[id]
+	return map[string]string{FeatureOtherworldlyLeap: "Otherworldly Leap", FeatureWhispersGrave: "Whispers of the Grave", FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors"}[id]
 }
 
 // projectMoreInvocation adds the capability row of one of these invocations.
@@ -162,6 +169,8 @@ func projectMoreInvocation(sheet *CharacterSheet, invocation string) {
 		add("Devouring Blade (Thirsting Blade's Extra Attack makes two extra attacks with your pact weapon: three in all)", devouringSource)
 	case FeatureEldritchSmite:
 		add("Eldritch Smite (once per turn on a pact weapon hit, expend a Pact Magic slot: 1d8 Force damage plus 1d8 per slot level, and you may knock a Huge or smaller target Prone)", eldritchSmiteSource)
+	case FeatureOtherworldlyLeap:
+		add("Otherworldly Leap (cast Jump on yourself without a slot)", OtherworldlyLeapSource)
 	case FeatureWhispersGrave:
 		add("Whispers of the Grave (cast Speak with Dead without a spell slot)", WhispersGraveSource)
 	case FeatureOneWithShadows:

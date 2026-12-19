@@ -176,6 +176,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/arcane-sword", handlers.AnyRulesWrite, actionH.SetArcaneSwordRuling)
 						campaign.Put("/character/cantrip-ruling", handlers.AnyRulesWrite, actionH.SetCantripRuling)
 						campaign.Put("/character/terrain-discovery", handlers.AnyRulesWrite, actionH.TerrainDiscoveryRuling)
+						campaign.Put("/character/gaze-two-minds", handlers.AnyRulesWrite, actionH.SetGazeRuling)
 						campaign.Put("/character/hallucinatory-terrain", handlers.AnyRulesWrite, actionH.HallucinatoryTerrainRuling)
 						campaign.Put("/rulings/sphere-object-size", handlers.AnyRulesWrite, actionH.SetSphereObjectSize)
 						campaign.Put("/character/magic-mouth", handlers.AnyRulesWrite, actionH.SetMagicMouthRuling)

@@ -178,11 +178,10 @@ func TestIntegrationEnlargeAdvantageAndDamage(t *testing.T) {
 	enlarge := castIntent("enlarge-reduce:enlarge", 2)
 
 	// A character with no stated size, or one that cannot grow, is not offered:
-	// size is never inferred. Reduce is unavailable.
+	// size is never inferred. Reduce uses a separate option.
 	f.refused(enlarge, "No eligible")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"gargantuan"') WHERE id=$1`, f.actor)
 	f.refused(enlarge, "No eligible")
-	f.refused(castIntent("enlarge-reduce:reduce", 2), "Choose one of the entitled spells")
 	f.refused(castIntent("enlarge-reduce", 2), "Choose one of the entitled spells")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"medium"') WHERE id=$1`, f.actor)
 	if s := f.sheet(); s.Size != "medium" || s.EnlargedBy != "" {
