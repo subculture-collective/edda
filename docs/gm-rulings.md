@@ -44,6 +44,8 @@ known exits, then enter one of these commands.
   for a good road. The [terrain list](travel-segments.md#route-facts) applies.
 - `/gm fall 30 solid` declares a 30-foot fall. Choose `solid` or `water`
   only when there is no flight, landing on a creature or fall prevention.
+- `/gm fly-height 30 solid` records the height of an active Fly recipient.
+  Use zero when grounded. See [Fly endings](declared-fall.md#record-height-during-fly-1336).
 - `/gm door closed 5 Oak gate` declares a known, unlocked door five feet
   away. Choose `closed` or `open` and a distinct name in this scene.
 

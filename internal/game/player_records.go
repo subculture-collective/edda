@@ -242,6 +242,32 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 	return sheet, nil
 }
 
+func projectDragonBreathRecipient(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, sheet *srd521.CharacterSheet, now int) error {
+	grant, err := readDragonBreathGrant(ctx, database, campaign, recipient, now, false)
+	if err != nil || grant == nil {
+		return err
+	}
+	if sheet.Spellcasting == nil {
+		sheet.Spellcasting = &srd521.Spellcasting{}
+	}
+	action := srd521.Spell{
+		ID: srd521.DragonsBreathSpell, Label: "Dragon's Breath", GrantedAction: true,
+		Playable: true, ComponentsAvailable: true, Components: []string{}, SlotLevels: []int{},
+		SourceID: srd521.SourceID(srd521.DragonsBreathSpell), ChoiceRequired: true,
+		Choices: []srd521.SpellChoice{{ID: srd521.CohortRepeat, Label: "Exhale (Magic action; no slot)", Slotless: true}},
+	}
+	for i, spell := range sheet.Spellcasting.Spells {
+		if spell.ID == action.ID {
+			if !spell.Playable || !spell.Prepared {
+				sheet.Spellcasting.Spells[i] = action
+			}
+			return nil
+		}
+	}
+	sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, action)
+	return nil
+}
+
 // applySavedEffects adds the effects and choices at the campaign's current time.
 func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.PlayerCharacter, sheet *srd521.CharacterSheet) error {
 	campaignID, actor := dbutil.FromPgtype(pc.CampaignID), playerCharacterToDomain(pc)
@@ -308,6 +334,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)
+	}
+	if err := projectDragonBreathRecipient(ctx, database, campaignID, actor.ID, sheet, now); err != nil {
+		return err
 	}
 	return nil
 }

@@ -61,7 +61,7 @@ func TestSorcererProgressionRows(t *testing.T) {
 			f, entry := sorcererProgressionFixture(t, from)
 			level := from + 1
 			before := f.sheet()
-			if level == 3 || level == 18 || level > 20 {
+			if level == 18 || level > 20 {
 				if _, err := BindAdvancementChoice(&f.build, from, entry); err == nil || len(before.SorcererLevelChoices) != 0 {
 					t.Fatal("offered unsupported row")
 				}
@@ -85,7 +85,9 @@ func TestSorcererProgressionRows(t *testing.T) {
 			r, err := Advance(&f.build, before, from, hp, nil)
 			row := records[fmt.Sprintf("%slevel/sorcerer/%d", subclassCatalogue, level)]
 			wantHP := 6
-			if level >= 4 {
+			if level == 3 {
+				wantHP += 3
+			} else if level >= 4 {
 				wantHP++
 			}
 			if err != nil || r.ClassLevel != level || r.HPGain != wantHP || !slices.Contains(r.SourceIDs, row.ID) || r.SorcererChoices == "" {
@@ -133,6 +135,12 @@ func TestSorcererProgressionRejectsInvalidChoices(t *testing.T) {
 			t.Errorf("accepted %s", bad)
 		}
 	}
+	prior, third := sorcererProgressionFixture(t, 2)
+	for _, bad := range []string{strings.Replace(third, "subclass/draconic-sorcery+", "", 1), strings.Replace(third, DraconicSorcery, "champion", 1), third + "+subclass/draconic-sorcery", strings.Replace(third, "blur", "chromatic-orb", 1)} {
+		if _, err := BindAdvancementChoice(&prior.build, 2, bad); err == nil || prior.build.Features.Subclass != "" {
+			t.Fatalf("accepted %s", bad)
+		}
+	}
 	g, next := sorcererProgressionFixture(t, 3)
 	g.build.Features.DraconicHP = false
 	if _, err := BindAdvancementChoice(&g.build, 3, next); err == nil {
@@ -145,5 +153,42 @@ func TestSorcererProgressionRejectsInvalidChoices(t *testing.T) {
 	f.build.Features.DraconicHP = true
 	if _, err := f.project(); err == nil {
 		t.Fatal("early Draconic HP")
+	}
+}
+
+func TestDraconicSpellsProjectAtTheirClassLevels(t *testing.T) {
+	grants := []string{"alter-self", "chromatic-orb", "command", "dragons-breath", "fear", "fly", "arcane-eye", "charm-monster", "legend-lore", "summon-dragon"}
+	for level, count := range map[int]int{2: 0, 3: 4, 4: 4, 5: 6, 6: 6, 7: 8, 8: 8, 9: 10, 20: 10} {
+		f, _ := sorcererProgressionFixture(t, level)
+		sheet := f.sheet()
+		if !slices.Equal(sorcererAlwaysPrepared(&f.build, level), grants[:count]) {
+			t.Fatalf("level %d grant list", level)
+		}
+		for _, id := range grants[:count] {
+			spell := spellNamed(sheet, id)
+			if spell == nil || !spell.Known || !spell.Prepared || !spell.Playable || !CohortEntitledAt(&f.build, level, id) {
+				t.Errorf("level %d missing playable %s", level, id)
+			}
+		}
+		if _, n := sorcererHeld(f.build.Casting.SpellCohort.Spells, grants[:count]); n != SorcererPreparedCount(level) {
+			t.Fatalf("level %d lost a preparation", level)
+		}
+	}
+}
+
+func TestDraconicSubclassFreesPriorPreparation(t *testing.T) {
+	f, entry := sorcererProgressionFixture(t, 2)
+	cohort := f.build.Casting.SpellCohort
+	cohort.Spells[len(cohort.Spells)-1] = ChromaticOrbSpell
+	before := f.sheet()
+	if len(before.SorcererLevelChoices) < 2 || before.SorcererLevelChoices[1].Count != 3 {
+		t.Fatalf("expected three open preparations: %+v", before.SorcererLevelChoices)
+	}
+	if _, err := BindAdvancementChoice(&f.build, 2, entry); err == nil {
+		t.Fatal("counted Chromatic Orb twice")
+	}
+	entry = strings.Replace(entry, "subclass/draconic-sorcery+", "", 1) + "+learn-sorcerer-spell/shield+subclass/draconic-sorcery"
+	if _, err := BindAdvancementChoice(&f.build, 2, entry); err != nil {
+		t.Fatal(err)
 	}
 }

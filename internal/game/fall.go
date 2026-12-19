@@ -288,3 +288,11 @@ func liveFeatherFall(ctx context.Context, database statedb.DBTX, campaign domain
 	}
 	return effect.Covers(*fall.HeightFeet, now), nil
 }
+
+// HasFlyLanding distinguishes a future landing from a fall already in progress.
+func HasFlyLanding(stats []byte) bool {
+	var saved struct {
+		Landing *DeclaredFall `json:"srd521_fly_landing"`
+	}
+	return json.Unmarshal(stats, &saved) == nil && saved.Landing != nil
+}

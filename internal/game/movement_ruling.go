@@ -121,7 +121,7 @@ func ReadMovementRuling(stats []byte) (*MovementRuling, error) {
 // equal walking and matching speeds, no matching speed, or Freedom of Movement
 // (which grants a Swim Speed equal to Speed). A different special-speed budget,
 // active flight, prone combinations and mounted movement fail closed.
-func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent ActionIntent) (*MovementRuling, bool, error) {
+func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent ActionIntent, now int) (*MovementRuling, bool, error) {
 	r, err := ReadMovementRuling(pc.Stats)
 	if err != nil {
 		return nil, false, errors.New("Movement ruling unreadable.")
@@ -197,7 +197,7 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		matching = speed
 	case "swim":
 		matching = sheet.SwimSpeed
-		if actor.FreeMovement {
+		if form := ActiveAlterSelf(pc.Stats, pc.ID, now); actor.FreeMovement || (form != nil && form.Choice == srd521.AlterSelfAquatic) {
 			matching = speed
 		}
 	}

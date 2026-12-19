@@ -11,7 +11,7 @@ import (
 // The fifth spell-coverage wave (SRD 5.2.1 PDF pp. 123, 127-128, 133-134, 136-137
 // and 163; adapted, see Attribution): the Sorcerer spell items of tracker #2151
 // that the existing models could carry. Detect Thoughts and Enlarge are cohort
-// spells; the Slow turn limits, Fly's ending fall and Globe of Invulnerability's
+// spells. The Slow turn limits and Globe of Invulnerability's
 // barrier are rule functions, named below, that no player action calls yet.
 const (
 	DetectThoughtsSpell     = "detect-thoughts"
@@ -246,7 +246,7 @@ func RollSlowCast(somatic bool, dice Dice) (SlowCastReceipt, error) {
 // ---- Fly's ending fall (#1336) ----
 
 // FlyEnd is the facts a ruling states when a Fly spell ends on a creature.
-// Edda keeps no altitude, so each is stated, never inferred.
+// The GM supplies the altitude. Movement alone never implies a height.
 type FlyEnd struct {
 	// AloftFeet is the stated height above the ground; nil means the height is
 	// unknown. 0 is grounded.

@@ -278,12 +278,12 @@ Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23 and 36–40.
 Edda limits these choices to its isolated fixtures and implemented spell
 contracts. Advancement grants no production access.
 
-## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1221, #1223–#1236, #1238–#1239)
+## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1236, #1238–#1239)
 
 A [first-class Sorcerer](creation-choices.md) confirms starting equipment
 after the origin, class skills, four cantrips and two level 1 spells have
 been selected. An isolated Sorcerer can preview a single transition to
-level 2, 4–17 or 19–20. Each test character starts at the preceding level
+levels 2–17 or 19–20. Each test character starts at the preceding level
 with its own choices and enough earned XP.
 
 The server checks the current spells and Metamagic before offering choices.
@@ -299,6 +299,7 @@ to preview level 2. Use `/cancel-advance` to discard the proposal or
 | When | Selections |
 | --- | --- |
 | Prepared spells increase | One `learn-sorcerer-spell/id` for each open place, including places freed by always-prepared spells |
+| Level 3 | Choose `subclass/draconic-sorcery` once |
 | Levels 4 and 10 | One `learn-sorcerer-cantrip/id` |
 | Levels 2, 10 and 17 | Two distinct new options together as `learn-metamagic/first/second` |
 | Level 6 | One `affinity/type` from acid, cold, fire, lightning or poison |
@@ -309,11 +310,15 @@ prepared spell and one prior Metamagic option using
 `swap-metamagic/old/new`. The separate [feat fixture](feat-selection.md)
 handles Ability Score Improvement and Epic Boon choices.
 
-Confirming Draconic Sorcery in the level 3 subclass fixture adds 3 maximum
-HP. Subsequent Sorcerer levels add 1 extra maximum HP each. Older fixtures
-without that recorded grant retain their original HP. The transition into
-level 3 awaits the Draconic Spells dependencies in #1202. The transition
-into level 18 awaits the Dragon Companion contracts in #1207 and #1208.
+For the level 2 progression fixture, preview level 3 with
+`/advance fixed subclass/draconic-sorcery learn-sorcerer-spell/blur learn-sorcerer-spell/fog-cloud`.
+Draconic Resilience adds 3 maximum HP on this transition and 1 per later
+Sorcerer level. Older fixtures without that recorded grant retain their original
+HP. [Draconic Spells](operations/draconic-spells.md) become available on the
+same confirmation. If the character had already prepared Chromatic Orb, choose
+one more ordinary spell to fill the place it frees.
+
+Level 18 awaits the Dragon Companion contracts in #1207 and #1208.
 A higher-level fixture exercises only its own transition.
 
 A Fighter 4 entering Sorcerer 1 needs 6,500 XP. Raising Sorcerer to 2

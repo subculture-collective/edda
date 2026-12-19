@@ -185,11 +185,11 @@ jobs:
           docker run --rm --network none --entrypoint nginx "$image" -t
 
   frontend-behavior:
-    name: Frontend behavior (${{ matrix.shard }}/2)
+    name: Frontend behavior (${{ matrix.shard }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
@@ -216,7 +216,7 @@ jobs:
         if: matrix.shard == 1
         run: pnpm test
       - name: Check browser behavior
-        run: pnpm test:browser --shard=${{ matrix.shard }}/2
+        run: pnpm test:browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Build the frontend
         if: matrix.shard == 1
         run: pnpm build

@@ -19,6 +19,9 @@ import (
 // the slot, casting time and concentration first, then each target's effect.
 func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.CohortCastReceipt, error) {
 	plan := prepared.Cohort
+	if plan.DragonBreathCastID != "" {
+		return confirmDragonBreathRecipient(ctx, tx, campaignID, pc, plan, encounter, request, prepared.Clock, dice)
+	}
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
@@ -158,14 +161,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.EnlargeReduceSpell:
+		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.EnlargeReduceSpell, srd521.AlterSelfSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
 		case srd521.DragonsBreathSpell:
-			// The grant is the caster's own; exhaling again keeps it.
+			// The selected willing character owns the later Magic action.
 			if plan.Choice != srd521.CohortRepeat {
-				casting.Concentration.RecipientIDs = []string{pc.ID.String()}
+				casting.Concentration.RecipientIDs = []string{first.ID.String()}
 			}
 		case srd521.WardingBondSpell:
 			// A new cast on either connected creature ends the earlier bond.
@@ -305,6 +308,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.ClairvoyanceSpell:
 		if err := confirmClairvoyance(ctx, tx, campaignID, pc, plan, request, r); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.ArcaneEyeSpell:
+		if err := confirmArcaneEye(ctx, tx, campaignID, pc.ID, plan, request, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.ScryingSpell && plan.Choice == srd521.ScryingLocationChoice:
@@ -1018,6 +1025,19 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	}
+	return r, nil
+}
+
+func confirmDragonBreathRecipient(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, encounter *combat.Encounter, request PreparedAction, clock int, dice srd521.Dice) (*srd521.CohortCastReceipt, error) {
+	area, ok := srd521.AreaSpellByID(srd521.DragonsBreathSpell)
+	if !ok || plan.Area == nil || plan.RepeatSlot < 2 || plan.BreathType == "" || plan.DragonBreathDC < 1 {
+		return nil, ErrActionRefresh
+	}
+	r := &srd521.CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.SpellCast, Spell: srd521.DragonsBreathSpell, Label: "Dragon's Breath", Choice: srd521.CohortRepeat, SlotLevel: 0, SlotsBefore: 0, SlotsAfter: 0, TimeBefore: clock, TimeAfter: clock, SourceIDs: []string{srd521.SourceID(srd521.DragonsBreathSpell)}}
+	if err := confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, plan.DragonBreathDC, 0, dice); err != nil {
+		return nil, err
+	}
+	r.Reason = "Dragon's Breath: the recipient exhales with a Magic action; no spell slot is spent."
 	return r, nil
 }
 

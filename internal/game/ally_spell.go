@@ -56,6 +56,9 @@ type allyFacts struct {
 }
 
 func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	if intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DragonsBreathSpell+":"+srd521.CohortRepeat {
+		return prepareDragonBreathRecipient(ctx, database, campaign, pc, intent, lock)
+	}
 	// The spell cohort fixture has its own spell list, and only it plays it.
 	if IsCohortBuild(pc.Stats) {
 		return prepareSpellCohort(ctx, database, campaign, pc, intent, lock)

@@ -355,6 +355,15 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	switch {
 	case damage:
 		modifier := srd521.UnarmedModifier(sheet, ability)
+		if active := ActiveAlterSelf(pc.Stats, pc.ID, result.Clock); active != nil && srd521.AlterSelfDamageType(active.Choice) != "" && sheet.Spellcasting != nil {
+			alterSelf, castID := active.Choice, active.ID
+			modifier = srd521.Value{Value: sheet.Spellcasting.Modifier.Value + sheet.Proficiency.Value}
+			kind := strings.ToUpper(srd521.AlterSelfDamageType(alterSelf)[:1]) + srd521.AlterSelfDamageType(alterSelf)[1:]
+			p.Modifier = &modifier
+			p.Options = []string{fmt.Sprintf("Alter Self %s: an attack roll; a hit deals 1d6 %+d (%s) %s damage, and a Critical Hit rolls the die twice.", alterSelf, sheet.Spellcasting.Modifier.Value, sheet.Spellcasting.Ability, kind)}
+			p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.AlterSelfSpell), castID)
+			break
+		}
 		p.Modifier = &modifier
 		kind := "Bludgeoning"
 		if force {

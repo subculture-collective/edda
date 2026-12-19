@@ -143,7 +143,7 @@ func (s CohortSpell) CastingFor(choice string) string {
 	if (s.ID == ProduceFlameSpell && choice == FlameAttack) || choice == CohortRepeat || choice == CohortFamiliarDismiss || choice == CohortFamiliarDismissForever || choice == CohortFamiliarReappear {
 		return CastingAction
 	}
-	if choice == CohortFamiliarSenses || choice == ArcaneSwordRepeat || choice == DancingLightsMove || choice == ClairvoyanceSwitch {
+	if choice == CohortFamiliarSenses || choice == ArcaneSwordRepeat || choice == DancingLightsMove || choice == ClairvoyanceSwitch || choice == ArcaneEyeMove {
 		return CastingBonusAction
 	}
 	return s.Casting

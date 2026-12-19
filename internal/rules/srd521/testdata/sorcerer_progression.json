@@ -1,7 +1,7 @@
 [
   "learn-sorcerer-cantrip/fire-bolt+learn-sorcerer-cantrip/ray-of-frost+learn-sorcerer-cantrip/shocking-grasp+learn-sorcerer-cantrip/acid-splash+learn-sorcerer-spell/burning-hands+learn-sorcerer-spell/detect-magic",
   "learn-sorcerer-spell/magic-missile+learn-sorcerer-spell/shield+learn-metamagic/careful-spell/extended-spell",
-  "learn-sorcerer-spell/blur+learn-sorcerer-spell/fog-cloud",
+  "subclass/draconic-sorcery+learn-sorcerer-spell/blur+learn-sorcerer-spell/fog-cloud",
   "learn-sorcerer-cantrip/chill-touch+learn-sorcerer-spell/sleep",
   "learn-sorcerer-spell/fireball+learn-sorcerer-spell/web",
   "learn-sorcerer-spell/hold-person+affinity/fire",

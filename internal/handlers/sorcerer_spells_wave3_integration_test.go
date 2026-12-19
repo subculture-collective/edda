@@ -4,14 +4,17 @@ package handlers_test
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 )
 
@@ -354,4 +357,85 @@ func TestIntegrationDragonsBreathGrantsABreath(t *testing.T) {
 	f.endTurnAnyway()
 	f.endConcentration()
 	f.refused(breathe, "concentration is required")
+}
+
+// #1303: the willing noncaster recipient, rather than the concentrating
+// Sorcerer, owns the later slotless Magic action. This stays outside an
+// encounter so the test isolates the durable grant and recipient actor path.
+func TestIntegrationDragonsBreathRecipientExhales(t *testing.T) {
+	f := newCoverage7Table(t, srd521.DragonsBreathSpell)
+	var bram uuid.UUID
+	f.must(testPool.QueryRow(t.Context(), `INSERT INTO player_characters(campaign_id,user_id,name,stats,hp,max_hp,level,experience,status,current_location_id,abilities)
+SELECT campaign_id,user_id,'Bram',jsonb_set(stats,'{srd521,casting}','null'::jsonb),hp,max_hp,level,experience,'active',current_location_id,abilities
+FROM player_characters WHERE id=$1 RETURNING id`, f.actor).Scan(&bram))
+	target := map[string]any{"profile": "spell-target-v1", "actor_ids": []uuid.UUID{f.actor}, "location_id": f.location(), "hidden": false, "distance_feet": 0, "line_of_sight": true, "cover": "none", "willing": true}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, bram, encodeJSON(t, target))
+
+	cast := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DragonsBreathSpell + ":fire", SlotLevel: 3}
+	p := f.previewIntent(cast)
+	if !p.Available || len(p.Targets) != 2 || !slices.ContainsFunc(p.Targets, func(target game.ActionTarget) bool { return target.ID == bram }) {
+		t.Fatalf("recipient cast preview: %+v", p)
+	}
+	grant := f.request(p, bram)
+	f.rollsBack(grant, nil, actionStages...)
+	grant, result := f.races(grant)
+	f.replays(grant, result)
+	var got string
+	f.must(testPool.QueryRow(t.Context(), `SELECT stats#>>'{srd521,casting,concentration,recipient_ids,0}' FROM player_characters WHERE id=$1`, f.actor).Scan(&got))
+	if got != bram.String() {
+		t.Fatalf("grant recipient %q, want %s", got, bram)
+	}
+	records, err := game.LoadPlayerRecords(t.Context(), statedb.New(testPool), testPool, f.campaign)
+	f.must(err)
+	if records.Character == nil || records.Character.ID != bram || records.Character.Sheet == nil || records.Character.Sheet.Spellcasting == nil || !slices.ContainsFunc(records.Character.Sheet.Spellcasting.Spells, func(spell srd521.Spell) bool {
+		return spell.ID == srd521.DragonsBreathSpell && spell.GrantedAction && !spell.Known && !spell.Prepared && spell.Components != nil && spell.SlotLevels != nil && spell.ChoiceRequired && len(spell.Choices) == 1 && spell.Choices[0].ID == srd521.CohortRepeat && spell.Choices[0].Slotless
+	}) {
+		t.Fatalf("recipient projection: %+v", records.Character)
+	}
+
+	// The recipient's projection exposes only the explicit slotless repeat.
+	preview := func(actor uuid.UUID, intent game.ActionIntent) *game.ActionPreview {
+		campaign, pc, err := game.ReadActionSnapshot(t.Context(), testPool, f.campaign, actor, testUserID, false)
+		f.must(err)
+		intent.ActorID = actor
+		action, err := game.PrepareStoredAction(t.Context(), testPool, campaign, pc, intent, false)
+		f.must(err)
+		return action.Preview
+	}
+	repeat := game.ActionIntent{ActorID: bram, Kind: srd521.SpellCast, EntryID: srd521.DragonsBreathSpell + ":repeat", SlotLevel: 0}
+	if p := preview(bram, game.ActionIntent{ActorID: bram, Kind: srd521.SpellCast, EntryID: srd521.DragonsBreathSpell + ":repeat", SlotLevel: 3}); p.Available || !strings.Contains(p.Reason, "no slot") {
+		t.Fatalf("slotful repeat: %+v", p)
+	}
+
+	// Areas are actor-local: rule Bram's 15-foot Cone and make the target's
+	// Dexterity fact address Bram instead of the Sorcerer.
+	area := map[string]any{"profile": "spell-area-v1", "location_id": f.location(), "hidden": false, "distance_feet": 0, "clear_path": true, "size_feet": 15, "creature_ids": []uuid.UUID{f.target}, "half_cover_ids": []uuid.UUID{}, "three_quarters_cover_ids": []uuid.UUID{}, "object_ids": []uuid.UUID{}}
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas}',jsonb_build_object('dragons-breath',$2::jsonb)) WHERE id=$1`, bram, encodeJSON(t, area))
+	foe := map[string]any{"profile": "spell-target-v1", "actor_ids": []uuid.UUID{bram}, "location_id": f.location(), "hidden": false, "distance_feet": 5, "line_of_sight": true, "cover": "none", "willing": false, "max_hp": 200, "dexterity_save_modifier": 1}
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, f.target, encodeJSON(t, foe))
+	p = preview(bram, repeat)
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "magic-action", Amount: 1}) {
+		t.Fatalf("recipient repeat preview: %+v", p)
+	}
+	req := engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent, TargetID: bram}
+	f.rollsBack(req, []int{5, 5, 5, 5, 3}, actionStages[1:]...)
+	req, result = f.races(req, 5, 5, 5, 5, 3)
+	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
+	f.replays(req, result)
+	if receipt.SlotLevel != 0 || len(receipt.Dice) != 4 || !strings.Contains(receipt.Results[0].Outcome, "20 fire damage") || f.hpOf(f.target) != 80 {
+		t.Fatalf("recipient breath: %+v hp=%d", receipt, f.hpOf(f.target))
+	}
+	// Use a fresh revision so only the loss of concentration invalidates it.
+	p = preview(bram, repeat)
+	if !p.Available || p.ExpectedRevision == "" {
+		t.Fatalf("second breath while grant is live: %+v", p)
+	}
+	stale := engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent, TargetID: bram}
+	f.exec(`UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}' WHERE id=$1`, f.actor)
+	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, stale); !errors.Is(err, engine.ErrActionRefresh) {
+		t.Fatalf("revoked grant confirmation returned %v, want refresh", err)
+	}
+	if preview(bram, repeat).Available || f.hpOf(f.target) != 80 {
+		t.Fatal("revoked breath remained available or dealt more damage")
+	}
 }

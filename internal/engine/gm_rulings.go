@@ -201,6 +201,24 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 	if fall.ID != "" {
 		return nil, RulingRefusal{Reason: "The server assigns the fall id."}
 	}
+	// A flying declaration records altitude while Fly is active. The
+	// ordinary fall belongs to the later instant when flight is lost.
+	aloft := fall.Flying != nil && *fall.Flying
+	if aloft {
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		sources, err := game.ReadCohortEffects(ctx, tx, campaignID, actorID, srd521.FlySpell, now)
+		if err != nil {
+			return nil, err
+		}
+		if len(sources) == 0 {
+			return nil, RulingRefusal{Reason: "Flight without an active Fly spell requires adjudication."}
+		}
+		grounded := false
+		fall.Flying = &grounded
+	}
 	if err := fall.Validate(); err != nil {
 		return nil, RulingRefusal{Reason: err.Error()}
 	}
@@ -221,6 +239,27 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 	encoded, err := json.Marshal(fall)
 	if err != nil {
 		return nil, err
+	}
+	if aloft {
+		// Compute the fall for loss of the final source. ExpireCastingEffects
+		// waits for that loss and Feather Fall can intervene before damage.
+		end, err := srd521.ResolveFlyEnd(srd521.FlyEnd{AloftFeet: fall.HeightFeet})
+		if err != nil {
+			return nil, RulingRefusal{Reason: end.Reason}
+		}
+		err = guarded(ctx, tx, `UPDATE player_characters SET stats=CASE WHEN NOT $1::boolean THEN stats-'srd521_fly_landing' ELSE jsonb_set(stats,'{srd521_fly_landing}',$2::jsonb) END,updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, end.Falls, encoded, actorID, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		fall.Flying = &aloft
+		text := fmt.Sprintf("%s is %d feet above the landing while Fly lasts.", pc.Name, *fall.HeightFeet)
+		if err := recordRuling(ctx, tx, campaignID, "gm_fly_height", fall, text); err != nil {
+			return nil, err
+		}
+		return &fall, nil
+	}
+	if game.HasFlyLanding(pc.Stats) {
+		return nil, RulingRefusal{Reason: "Resolve the active flight before declaring another fall.", Conflict: true}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_fall}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, db.ToPgUUID(actorID), db.ToPgUUID(campaignID)); err != nil {
 		return nil, err

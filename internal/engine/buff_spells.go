@@ -211,6 +211,39 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			result(t, fmt.Sprintf("grows to %s for up to 1 minute while you concentrate: Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit", grown))
 		}
+	case srd521.AlterSelfSpell:
+		choice := plan.Choice
+		if replacement, changing := srd521.AlterSelfChange(choice); changing {
+			choice = replacement
+		}
+		if !srd521.AlterSelfChoice(choice) || len(targets) != 1 || targets[0].ID != pc.ID {
+			return ErrActionRefresh
+		}
+		var outcome string
+		if choice == srd521.AlterSelfAquatic {
+			outcome = "grows gills and webbing, can breathe underwater, and has a Swim Speed equal to its Speed"
+		} else if choice == srd521.AlterSelfAppearance {
+			if plan.AlterSelfAppearance == nil || !plan.AlterSelfAppearance.Valid() || r.After == nil {
+				return ErrActionRefresh
+			}
+			castID, err := uuid.Parse(r.After.ID)
+			if err != nil {
+				return ErrActionRefresh
+			}
+			appearance := srd521.AlterSelfAppearanceState{Cast: castID, Description: plan.AlterSelfAppearance.Description}
+			raw, err := json.Marshal(appearance)
+			if err != nil {
+				return err
+			}
+			if err = guarded(ctx, tx, `UPDATE player_characters SET stats=(jsonb_set(stats,ARRAY[$3::text],$4::jsonb)-$5::text),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaignID, pc.ID, srd521.AlterSelfAppearanceStateKey, raw, srd521.AlterSelfAppearanceRulingKey); err != nil {
+				return err
+			}
+			r.AlterSelfAppearance = &appearance
+			outcome = "takes the GM-authorized appearance: " + appearance.Description + "; size, basic shape, and game statistics are unchanged"
+		} else if kind := srd521.AlterSelfDamageType(choice); kind != "" {
+			outcome = fmt.Sprintf("grows %s: its Unarmed Strike damage uses its spellcasting ability, 1d6, and %s damage", choice, kind)
+		}
+		result(targets[0], outcome+" while this concentration lasts")
 	default:
 		return ErrActionRefresh
 	}

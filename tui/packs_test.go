@@ -135,6 +135,7 @@ func TestTUIBardAdvancement(t *testing.T) {
 }
 
 func TestTUISorcererAdvancement(t *testing.T) {
+	testTUIAdvancement(t, "fixed+subclass/draconic-sorcery+learn-sorcerer-spell/blur+learn-sorcerer-spell/fog-cloud", "sorcerer-advancement", "sorcerer")
 	testTUIAdvancement(t, "roll+learn-sorcerer-cantrip/true-strike+learn-sorcerer-spell/shield+learn-metamagic/careful-spell/extended-spell+swap-sorcerer-cantrip/fire-bolt/ray-of-frost", "sorcerer-advancement", "sorcerer")
 }
 

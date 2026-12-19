@@ -218,9 +218,13 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         body: { actor_id: actor, location_id, revision: swim_revision, depth_feet: depth, air_access: true, continuous_swim: true, water_check: check },
         summary: `Declare for ${name} one continuous swimming hour at ${depth} feet of water depth, with breathing throughout; movement check ${check}. Resolve exposure separately.` });
     } else if (kind === 'fall') {
+      const flying = value('flying') === 'yes';
+      const surface = landing === 'water' ? 'water' : 'solid ground';
       setDraft({ method: 'POST', path: path('character', 'fall'),
-        body: { actor_id: actor, height_feet: feet, landing, flying: false, onto_creature: false, fall_prevention: false },
-        summary: `Declare a ${feet}-foot fall for ${name} onto ${landing === 'water' ? 'water' : 'solid ground'}. No flight, creature below or fall prevention. Damage is resolved separately.` });
+        body: { actor_id: actor, height_feet: feet, landing, flying, onto_creature: false, fall_prevention: false },
+        summary: flying
+          ? `Record ${name} at ${feet} feet above ${surface} while Fly lasts. Zero means grounded. Losing the last source of flight while aloft starts a fall.`
+          : `Declare a ${feet}-foot fall for ${name} onto ${surface}. No flight, creature below or fall prevention. Damage is resolved separately.` });
     }
   }
   return <div className="mt-3 space-y-3 text-sm">
@@ -356,6 +360,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block min-h-11"><input required type="checkbox" name="burning_contact" value="yes"/> Creature caught fire by contact, as adjudicated</label>
           </>}
           {(kind==='burning-contact'||kind==='burning-ground')&&burning_ground_available&&<label className="block min-h-11"><input type="checkbox" name="burning_ground" value="yes" required={kind==='burning-ground'}/> Safe ground for rolling is adjudicated at the current position</label>}
+          {kind === 'fall' && <label className="flex items-center min-h-11 gap-2"><input type="checkbox" name="flying" value="yes" />Record height while Fly is active</label>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
           {kind === 'party' && <fieldset>
             <legend>Explicit travellers at this location</legend>

@@ -61,7 +61,7 @@ func sorcererProgressionTable(t *testing.T, from int, hp string) (*featureTable,
 
 func TestIntegrationSorcererProgressionRows(t *testing.T) {
 	for from := 1; from < 20; from++ {
-		if from == 2 || from == 17 {
+		if from == 17 {
 			continue
 		}
 		for _, tc := range []struct {
@@ -85,7 +85,9 @@ func TestIntegrationSorcererProgressionRows(t *testing.T) {
 				r := receiptAs[srd521.AdvancementReceipt](t, result)
 				sheet := f.sheet()
 				gain := tc.gain
-				if from >= 3 {
+				if from == 2 {
+					gain += 3
+				} else if from >= 3 {
 					gain++
 				}
 				if r.Class != "sorcerer" || r.ClassLevel != from+1 || r.HPGain != gain || f.hp() != 1 || sheet.MaxHP.Value != r.MaxHPBefore+gain || !slices.Equal(r.SourceIDs, p.SourceIDs) || r.SorcererChoices == "" || !strings.Contains(p.Options[0], r.SorcererChoices) || srd521.SorcererLevel(sheet) != from+1 {
@@ -137,4 +139,32 @@ func sorcererMulticlassChoices(classLevel int) srd521.MulticlassEntry {
 		entry.Metamagic = []string{"subtle-spell", "extended-spell"}
 	}
 	return entry
+}
+
+// An earned spell must reach the confirmed cast path without adding it to
+// the player's ordinary selections or granting a second entitlement.
+func TestIntegrationDraconicSpellsOnAdvancement(t *testing.T) {
+	f, entry := sorcererProgressionTable(t, 2, "fixed")
+	cast := game.ActionIntent{Kind: srd521.SpellCast, EntryID: "alter-self:aquatic", SlotLevel: 2}
+	if f.previewIntent(cast).Available {
+		t.Fatal("premature subclass grant")
+	}
+	level := f.request(f.previewIntent(game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: entry}), uuid.Nil)
+	f.roll(level)
+	sheet := f.sheet()
+	for _, id := range []string{"alter-self", "chromatic-orb", "command", "dragons-breath"} {
+		s := sheetSpell(sheet, id)
+		if s == nil || !s.Playable || !s.Prepared || slices.Contains(f.savedBuild().Casting.SpellCohort.Spells, id) {
+			t.Fatalf("missing or counted %s", id)
+		}
+	}
+	p := f.previewIntent(cast)
+	req := f.request(p, f.actor)
+	f.rollsBack(req, nil, actionStages...)
+	req, result := f.races(req)
+	f.replays(req, result)
+	saved := f.savedBuild()
+	if c := saved.Casting.Concentration; c == nil || c.Spell != "alter-self" || c.Choice != "aquatic" || !slices.Equal(saved.Features.SlotsSpent, []int{1, 1}) {
+		t.Fatalf("bad grant cast %+v, slots %v", c, saved.Features.SlotsSpent)
+	}
 }

@@ -188,7 +188,9 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		} else {
 			sorcererChoices = b.CasterSummary()
 			*b = *b.casterStep.after
-			if b.Features.DraconicHP {
+			if b.Features.DraconicHP && t.ClassLevel == subclassLevel {
+				a.HPGain += subclassLevel
+			} else if b.Features.DraconicHP {
 				a.HPGain++
 			}
 		}

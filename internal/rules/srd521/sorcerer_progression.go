@@ -10,6 +10,7 @@ import (
 // features have their own source identities on the subclass.
 var sorcererRowFeatures = [21][]string{
 	2:  {"font-of-magic", "metamagic"},
+	3:  {"sorcerer-subclass"},
 	4:  {"ability-score-improvement"},
 	5:  {"sorcerous-restoration"},
 	7:  {"sorcery-incarnate"},
@@ -22,10 +23,9 @@ var sorcererRowFeatures = [21][]string{
 	20: {"arcane-apotheosis"},
 }
 
-// The subclass and Dragon Companion rows still depend on the Draconic
-// spell contracts. Later rows start with their own isolated prior state.
+// Dragon Companion still has its own casting requirements. Later rows start with their own isolated prior state.
 func supportedSorcererLevel(level int) bool {
-	return level >= 2 && level <= 20 && level != subclassLevel && level != 18
+	return level >= 2 && level <= 20 && level != 18
 }
 
 func completeSorcererRow(b *Build, level int) bool {
@@ -68,6 +68,11 @@ func sorcererLevelChoices(b *Build, level int) []CasterLevelChoice {
 		if count > 0 && (replace == nil || (len(replace) > 0 && len(options) > 0)) {
 			groups = append(groups, CasterLevelChoice{verb, label, count, options, replace})
 		}
+	}
+	if level == subclassLevel {
+		add("subclass", "Sorcerer subclass", 1, []string{DraconicSorcery}, nil)
+		b = cloneWarlockBuild(b)
+		b.Features.Subclass = DraconicSorcery
 	}
 	held := b.Casting.SpellCohort.Spells
 	always := sorcererAlwaysPrepared(b, level)
@@ -123,7 +128,12 @@ func bindSorcererStep(b *Build, from int, entries []string) error {
 	}
 	next := cloneWarlockBuild(b)
 	// A spell that becomes always prepared vacates its ordinary place.
-	always := sorcererAlwaysPrepared(b, level)
+	if level == subclassLevel {
+		// Bind the only supported subclass on the detached draft so the
+		// preparation budget is independent of the order of submitted choices.
+		next.Features.Subclass, next.Features.DraconicHP = DraconicSorcery, true
+	}
+	always := sorcererAlwaysPrepared(next, level)
 	cohort := next.Casting.SpellCohort
 	cohort.Spells = slices.DeleteFunc(cohort.Spells, func(id string) bool { return slices.Contains(always, id) })
 	groups := sorcererLevelChoices(b, level)
@@ -154,6 +164,7 @@ func bindSorcererStep(b *Build, from int, entries []string) error {
 			return fmt.Errorf("too many choices for %s", group.Label)
 		}
 		switch verb {
+		case "subclass": // Bound above and required exactly once below.
 		case "affinity":
 			next.Features.ElementalAffinity = rest
 		case "swap-metamagic":
@@ -184,8 +195,12 @@ func bindSorcererStep(b *Build, from int, entries []string) error {
 	}
 	if next.Features.DraconicHP {
 		sub, _ := classSubclass("sorcerer")
-		step.sources = append(step.sources, sub.FeatureSourceID("draconic-resilience"))
-		details = append(details, "Draconic Resilience adds 1 extra maximum HP")
+		if level == subclassLevel {
+			details = append(details, "Draconic Resilience adds 3 maximum HP")
+		} else {
+			step.sources = append(step.sources, sub.FeatureSourceID("draconic-resilience"))
+			details = append(details, "Draconic Resilience adds 1 extra maximum HP")
+		}
 		for _, feature := range sub.Features {
 			if feature.Level == level {
 				step.sources = append(step.sources, sub.FeatureSourceID(feature.ID))

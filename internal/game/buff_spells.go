@@ -22,8 +22,9 @@ func init() {
 		srd521.InvisibilitySpell:         "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Fixture restriction: yourself and your own characters.",
 		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
 		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Fixture restriction: yourself and your own characters.",
-		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. Falling when the spell ends is not played: Edda has no altitude. Fixture restriction: yourself and your own characters.",
+		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Fixture restriction: yourself and your own characters.",
 		srd521.EnlargeReduceSpell:        "Enlarge: a willing creature you can see within 30 feet (a character whose size the server states) grows one size category for up to 1 minute of concentration, such as Medium to Large. It has Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit. Its ability scores don't change, a miss deals nothing extra, and a spell attack is not a weapon. Reduce and an unwilling creature's Constitution save are not played. Fixture restriction: yourself and your own characters.",
+		srd521.AlterSelfSpell:            "Self only, V/S, concentration up to one hour. Choose one form: a cosmetic same-size, same-basic-shape appearance with unchanged statistics; underwater breathing and a Swim Speed equal to Speed; or claws, fangs, horns, or hooves that make Unarmed Strikes use the spellcasting ability, 1d6, and the stated damage type. Change form with a later Magic action without a slot.",
 	} {
 		cohortRules[id] = text
 	}
@@ -152,12 +153,23 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if len(fly) > 0 {
 		sheet.FlySpeed = srd521.FlySpeedFeet
 	}
-	// A live Enlarge: the size grows one category and Strength tests and weapon
-	// damage read the cast from the sheet.
 	var stored []byte
 	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stored); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
+	if active := ActiveAlterSelf(stored, actor, now); active != nil {
+		switch active.Choice {
+		case srd521.AlterSelfAquatic:
+			sheet.SwimSpeed = sheet.WalkingSpeed()
+			sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "alter-self-aquatic", Label: "Alter Self: breathe underwater", SourceID: srd521.SourceID(srd521.AlterSelfSpell)})
+		case srd521.AlterSelfAppearance:
+			var appearance srd521.AlterSelfAppearanceState
+			if readContact(stored, srd521.AlterSelfAppearanceStateKey, &appearance) && appearance.Cast.String() == active.ID && appearance.Description != "" {
+				sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "alter-self-appearance", Label: "Alter Self appearance: " + appearance.Description, SourceID: srd521.SourceID(srd521.AlterSelfSpell)})
+			}
+		}
+	}
+	// A live Enlarge increases size by one category.
 	sheet.Size = srd521.CharacterSize(stored)
 	enlarged, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnlargeReduceSpell, now)
 	if err != nil {

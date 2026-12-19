@@ -96,9 +96,9 @@ save DC is 1 higher and spell attacks have Advantage.
 
 **Draconic subclass (#1192).** `subclass: "draconic-sorcery"` needs Sorcerer
 level 3. It lists Draconic Resilience and Draconic Spells at 3, Elemental
-Affinity at 6, Dragon Wings at 14 and Dragon Companion at 18. Their effects are
-not played. The choice is also a one-time `choose-subclass` action on the level
-3 creation choice fixture.
+Affinity at 6, Dragon Wings at 14 and Dragon Companion at 18.
+Choose the subclass during [advancement](character-advancement.md) or with
+the one-time `choose-subclass` action in the level 3 creation fixture.
 
 **Spell slots.** Both classes project the full caster slot table, and a Long
 Rest restores every slot.
@@ -185,14 +185,13 @@ confirmation and receipt as the Bard's and Druid's (see
 
 A spell must be on the printed Sorcerer list and in the spell cohort; the old
 spell must be held and of the same kind. A Long Rest gives no replacement: only a
-Sorcerer level gained does. The fixture has no level-up action, so the new level
-is the one the sheet shows; a Sorcerer that already replaced at its level waits
-for the next. A Draconic Sorcerer's Draconic Spells (Alter Self, Chromatic Orb,
+Sorcerer level gained does. A Sorcerer that already replaced at its level
+waits for the next. A Draconic Sorcerer's Draconic Spells (Alter Self, Chromatic Orb,
 Command and Dragon's Breath from level 3, Fear and Fly from 5, Arcane Eye and
 Charm Monster from 7, Legend Lore and Summon Dragon from 9) are always prepared:
 they count as Sorcerer spells (`CohortEntitledAt`) and never against the
-Prepared Spells count, and they are never learned or replaced. Only the ones the
-spell cohort has can be cast; the sheet lists those.
+Prepared Spells count. All ten have cast paths in the isolated fixture.
+See [Draconic Spells](operations/draconic-spells.md) for choices and rulings.
 
 **Created slots (#1186).** A slot Flexible Casting created is removed, spent or
 not, by a completed Long Rest event and by nothing else (not a Short Rest, an
@@ -528,8 +527,8 @@ tests pin those grants for the Sorcerer.
 
 ## Not covered
 
-- Casting a spell the cohort doesn't have, Arcane Recovery and the Draconic
-  Spells outside the cohort. Elemental Affinity damage is still a rule function
+- Casting a spell the cohort doesn't have and Arcane Recovery.
+  Elemental Affinity damage is still a rule function
   with no caller on the cast path; Metamagic is played as listed above.
 - Casting from mixed spellcasting classes. The isolated Fighter/Wizard
   uses the Wizard as its sole spellcasting class.
