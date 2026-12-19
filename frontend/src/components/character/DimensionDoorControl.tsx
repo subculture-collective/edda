@@ -1,0 +1,126 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiFetch } from '../../api/client';
+import { buildCampaignPath } from '../../api/routes';
+
+const btn = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
+const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
+type Place = { id: string; name: string };
+type Invite = { offer_id: string; caster_id: string; label: string; arrival: string; offset: number[]; willing: boolean };
+type Scene = {
+  actor_id: string;
+  location_id: string | null;
+  dimension_door?: { revision?: string; destinations?: Place[]; companions?: Place[]; incoming?: Invite[] };
+};
+type Draft = { endpoint: 'dimension-door' | 'dimension-door-consent'; body: Record<string, unknown>; summary: string };
+const describeOffset = (v: number[]) => `${v[0]} east, ${v[1]} north, ${v[2]} up (feet)`;
+function OffsetFields({ prefix, label, limit }: { prefix: string; label: string; limit: number }) {
+  return <fieldset className="grid grid-cols-3 gap-2"><legend>{label}</legend>
+    {['East', 'North', 'Up'].map(axis => <label key={axis}>{axis} (ft)
+      <input name={prefix + axis} type="number" min={-limit} max={limit} step={1} defaultValue={0} required className={field} />
+    </label>)}
+  </fieldset>;
+}
+
+export function DimensionDoorControl({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<Draft>();
+  const [companion, setCompanion] = useState('');
+  const [responder, setResponder] = useState('');
+  const path = (name: string) => buildCampaignPath(campaignId, 'rulings', name);
+  const scene = useQuery({
+    queryKey: ['campaign', campaignId, 'gm-scene', actorId],
+    queryFn: () => apiFetch<Scene>(path('scene') + '?actor_id=' + encodeURIComponent(actorId)),
+    retry: false, gcTime: 0,
+  });
+  const responderScene = useQuery({
+    queryKey: ['campaign', campaignId, 'gm-scene', responder],
+    queryFn: () => apiFetch<Scene>(path('scene') + '?actor_id=' + encodeURIComponent(responder)),
+    enabled: Boolean(responder && responder !== actorId), retry: false, gcTime: 0,
+  });
+  const record = useMutation({
+    mutationFn: (d: Draft) => apiFetch<null>(path(d.endpoint), { method: 'POST', body: d.body }),
+    retry: false,
+    onSuccess: () => { setDraft(undefined); void client.invalidateQueries({ queryKey: ['campaign', campaignId] }); },
+  });
+  const facts = scene.data?.actor_id === actorId ? scene.data.dimension_door : undefined;
+  if (!facts) return null;
+  const destinations = facts.destinations ?? [];
+  const companions = facts.companions ?? [];
+  const needsDestination = Boolean(facts.revision && !destinations.length);
+  const responseActor = companions.find(p => p.id === responder);
+  const incoming = !responseActor ? facts.incoming : responderScene.data?.actor_id === responseActor.id ? responderScene.data.dimension_door?.incoming : undefined;
+  function review(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const read = (key: string) => String(values.get(key) ?? '');
+    const vector = (prefix: string) => ['East', 'North', 'Up'].map(axis => Number(read(prefix + axis)));
+    const arrival = destinations.find(p => p.id === read('arrival'));
+    const passenger = companions.find(p => p.id === companion);
+    const near = destinations.find(p => p.id === read('companion-arrival') && p.id !== arrival?.id);
+    const offset = vector('door');
+    if (!arrival || !scene.data?.location_id || !facts?.revision || !offset.every(Number.isSafeInteger) ||
+      (companion && (!passenger || !near))) return;
+    record.reset();
+    setDraft({
+      endpoint: 'dimension-door',
+      summary: `Map ${arrival.name}: ${describeOffset(offset)}.${passenger && near ? ` Ask ${passenger.name} separately to arrive at ${near.name}.` : ' No companion.'} No spell is cast by recording this offer.`,
+      body: {
+        actor_id: actorId, origin_id: scene.data.location_id, arrival_id: arrival.id, pose_revision: facts.revision,
+        destination_mode: read('mode'), offset, unoccupied_arrival: values.has('free'),
+        ...(passenger && near && { companion: {
+          actor_id: passenger.id, arrival_id: near.id, origin_offset: vector('start'), arrival_offset: vector('end'),
+          unoccupied_arrival: values.has('companion-free'),
+        } }),
+      },
+    });
+  }
+  function respond(invite: Invite, willing: boolean) {
+    record.reset();
+    setDraft({
+      endpoint: 'dimension-door-consent',
+      summary: willing ? `${responseActor ? 'As ' + responseActor.name + ': ' : ''}Accept ${invite.label}’s offer to arrive at ${invite.arrival} (${describeOffset(invite.offset)} from the caster’s origin).` : `Decline ${invite.label}’s exact Dimension Door offer.`,
+      body: { actor_id: responseActor?.id ?? actorId, caster_id: invite.caster_id, offer_id: invite.offer_id, willing },
+    });
+  }
+  return <section aria-label="Dimension Door mapped travel" className="my-3 space-y-2">
+    <h4>Dimension Door mapped travel</h4>
+    <p>Use existing mapped points with surveyed offsets. A described location need not be visible. Only outside encounters.</p>
+    {needsDestination && <p role="status">No known destination points are available.</p>}
+    {facts.revision && destinations.length > 0 && <form className="space-y-2" onSubmit={review}>
+      <label>Arrival point<select name="arrival" className={field} required defaultValue=""><option value="" disabled>Select a mapped point</option>{destinations.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>How the caster specifies the point<select name="mode" className={field} defaultValue="mapped">
+        <option value="mapped">Mapped distance and direction</option><option value="seen">Seen now</option><option value="visualized">Visualized</option>
+      </select></label>
+      <OffsetFields label="Exact displacement from the caster" prefix="door" limit={500}/>
+      <label><input type="checkbox" name="free" required /> I verified the caster’s point is unoccupied and has room to arrive</label>
+      <label>Propose one companion<select value={companion} className={field} onChange={e => setCompanion(e.target.value)}>
+        <option value="">None</option>{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+      {companion && <div className="space-y-2">
+        <OffsetFields label="Companion’s current displacement from the caster" prefix="start" limit={5}/>
+        <label>Companion arrival point<select className={field} name="companion-arrival" defaultValue="" required><option value="" disabled>Select its own mapped point</option>{destinations.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <OffsetFields label="Companion’s displacement from your arrival point" prefix="end" limit={5}/>
+        <label><input type="checkbox" name="companion-free" required /> I verified the companion’s point is unoccupied and has room to arrive</label>
+      </div>}
+      <button className={btn} type="submit" disabled={record.isPending}>Review mapped offer</button>
+    </form>}
+    {companions.length > 0 && <label>Respond as a separate controlled character<select className={field} value={responder} onChange={e => { setResponder(e.target.value); setDraft(undefined); }}>
+      <option value="">Current character</option>{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select></label>}
+    {responseActor && responderScene.isPending && <p role="status">Loading that character’s own offers…</p>}
+    {responseActor && responderScene.isError && <p role="alert">This character’s offers are unavailable.</p>}
+    {responseActor && responderScene.isSuccess && !incoming?.length && <p role="status">No current offers for {responseActor.name}.</p>}
+    {(incoming ?? []).map(x => <div key={x.offer_id}>
+      <p>{x.label} offered passage to {x.arrival}. {x.willing ? 'Accepted.' : 'Not accepted.'}</p>
+      {!x.willing && <button className={btn} onClick={() => respond(x, true)}>Review accepting this offer</button>}
+      <button className={btn} onClick={() => respond(x, false)}>Review declining this offer</button>
+    </div>)}
+    {draft && <div><p>{draft.summary}</p>
+      <button className={btn} onClick={() => record.mutate(draft)} disabled={record.isPending}>Confirm Dimension Door ruling</button>
+      <button className={btn} onClick={() => setDraft(undefined)} disabled={record.isPending}>Cancel Dimension Door ruling</button>
+    </div>}
+    {record.isSuccess && <p role="status">Recorded. The caster must still preview and confirm the spell separately.</p>}
+    {record.isError && <p role="alert">The point or offer is no longer available. Refresh and review the exact facts.</p>}
+  </section>;
+}
