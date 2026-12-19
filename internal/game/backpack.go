@@ -170,6 +170,10 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if err != nil {
 		return nil, err
 	}
+	holdings, err := readAmmoHoldings(ctx, db, campaign.ID, pc.ID)
+	if err != nil {
+		return nil, err
+	}
 	ids := slices.Clone(intent.Load.Items)
 	slices.SortFunc(ids, compareUUID)
 	// The saved whole selection holds only directly owned records; carrier
@@ -177,6 +181,11 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	for _, id := range ids {
 		if carrierOf(all, id) != nil {
 			return refuse("Unload the item from its animal or vehicle before packing.")
+		}
+		if g := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == id }); g >= 0 {
+			if reason := AmmoHoldingReason(gear[g].Properties, id, holdings); reason != "" {
+				return refuse(reason)
+			}
 		}
 	}
 	if slices.Equal(held, ids) {
@@ -231,6 +240,16 @@ func BackpackMeasureReason(ctx context.Context, db statedb.DBTX, campaign, actor
 	}
 	if packed != uuid.Nil {
 		return "Remove the item from its Backpack before measuring it.", nil
+	}
+	// A typed ammo piece can use the normal GM measurement owner without
+	// treating its bought bundle weight as the weight of one piece.
+	if slug, store, enc, _, _, malformed := parseAmmoRow(gear[i].Properties); !malformed && srd521.PouchAmmunition(slug) && readItemIdentity(gear[i].Properties).Identity == srd521.AmmunitionVariantPrefix+slug {
+		if gear[i].Equipped || store != uuid.Nil || enc != uuid.Nil {
+			return "Unequip and remove the ammunition from its store or pending search before measuring a piece.", nil
+		}
+		if _, exact := srd521.AmmunitionPieceWeight(slug); exact {
+			return "", nil
+		}
 	}
 	_, reason, err := gear[i].weigh()
 	return reason, err

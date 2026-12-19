@@ -50,9 +50,10 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
   const choices = mode === 'ammo recovery' ? (owned.some(item => typeof item.properties.srd521_ammo_encounter === 'string') ? [{ entry: '', label: 'from last battlefield (one minute)' }] : []) : owned.flatMap(item => {
     if (mode === 'ammo store') {
       const slug = itemSlug(item);
-      if (slug !== 'arrows' && slug !== 'bolts') return [];
+      if (!slug || !['arrows', 'bolts', 'bullets-firearm', 'bullets-sling', 'needles'].includes(slug)) return [];
+      if (slug !== 'arrows' && slug !== 'bolts' && item.properties.srd521_ammunition_unit !== 'piece') return [];
       if (typeof item.properties.srd521_ammo_store === 'string') return [{ entry: item.id + ':remove', label: 'Remove ' + item.name + ' from store' }];
-      return owned.filter(store => store.quantity === 1 && itemSlug(store) === (slug === 'arrows' ? 'quiver' : 'case-crossbow-bolt')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
+      return owned.filter(store => store.quantity === 1 && itemSlug(store) === (slug === 'arrows' ? 'quiver' : slug === 'bolts' ? 'case-crossbow-bolt' : 'pouch')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
     }
     if (mode === 'crush summons') return item.can_crush_summons ? [{entry:item.id+':crush-summons',label:item.name}] : [];
     if(mode==='tinderbox fire')return item.quantity>0&&(item.properties.srd521_id==='tinderbox'||item.properties.srd521_item==='srd-5.2.1:content/items/tinderbox/variant/standard')?[{entry:item.id+':tinderbox-fire',label:item.name}]:[];

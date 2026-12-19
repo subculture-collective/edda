@@ -19,3 +19,23 @@ func TestAmmunitionUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestPouchAmmunitionSource(t *testing.T) {
+	maxWeight, maxVolume, ok := PouchAmmunitionLimits()
+	if !ok || maxWeight != 6 || maxVolume != 200 {
+		t.Fatalf("pinned Pouch: %d lb, %d milli-ft3, %t", maxWeight, maxVolume, ok)
+	}
+	for slug, want := range map[string]Pounds{
+		"bullets-firearm": {Numerator: 1, Denominator: 5},
+		"bullets-sling":   {Numerator: 3, Denominator: 40},
+		"needles":         {Numerator: 1, Denominator: 50},
+	} {
+		got, ok := AmmunitionPieceWeight(slug)
+		if !ok || !PouchAmmunition(slug) || got != want {
+			t.Fatalf("%s: got %+v (%t), want %+v", slug, got, ok, want)
+		}
+	}
+	if PouchAmmunition("arrows") || PouchAmmunition("bolts") || PouchAmmunition("bullet") {
+		t.Fatal("Pouch claims another projectile")
+	}
+}

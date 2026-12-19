@@ -74,7 +74,23 @@ func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 	}
 	// Bind all eligible stacks: a rider can spend a second piece from a
 	// different row, but confirmation must not substitute a changed plan.
-	snap, err := json.Marshal(candidates)
+	pouches := map[uuid.UUID]bool{}
+	for _, row := range candidates {
+		if store := ammoRowByID(rows, row.Store); store != nil && store.Identity == srd521.PouchIdentity {
+			pouches[store.ID] = true
+		}
+	}
+	var facts any = candidates
+	if len(pouches) > 0 {
+		storeFacts := []ammoRow{}
+		for _, row := range rows {
+			if pouches[row.ID] || pouches[row.Store] {
+				storeFacts = append(storeFacts, row)
+			}
+		}
+		facts = []any{candidates, storeFacts}
+	}
+	snap, err := json.Marshal(facts)
 	if err != nil {
 		return nil, "", err
 	}

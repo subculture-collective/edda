@@ -27,6 +27,7 @@ type ammoRow struct {
 	Spent                      int
 	Malformed                  bool
 	Cargo                      bool
+	MeasuredPieceVolume        int64
 }
 
 func parseAmmoRow(raw []byte) (slug string, store, enc, loc uuid.UUID, spent int, malformed bool) {
@@ -74,24 +75,24 @@ func parseAmmoRow(raw []byte) (slug string, store, enc, loc uuid.UUID, spent int
 func readAmmoRows(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]ammoRow, error) {
 	suffix := ""
 	if lock {
-		suffix = " FOR UPDATE"
+		suffix = " FOR UPDATE OF i"
 	}
-	rows, err := db.Query(ctx, `SELECT id,name,quantity,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='misc' AND rarity='common' AND quantity>=0 ORDER BY id`+suffix, campaign, actor)
+	rows, err := db.Query(ctx, `SELECT i.id,i.name,i.quantity,i.properties,i.updated_at,COALESCE((p.stats->'srd521_backpack_volumes'->>i.id::text)::bigint,0) FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.item_type='misc' AND i.rarity='common' AND i.quantity>=0 ORDER BY i.id`+suffix, campaign, actor)
 	if err != nil {
 		return nil, err
 	}
 	var out []ammoRow
 	for rows.Next() {
 		var r ammoRow
-		if err = rows.Scan(&r.ID, &r.Name, &r.Qty, &r.Props, &r.Updated); err != nil {
+		if err = rows.Scan(&r.ID, &r.Name, &r.Qty, &r.Props, &r.Updated, &r.MeasuredPieceVolume); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		r.Slug, r.Store, r.Encounter, r.Location, r.Spent, r.Malformed = parseAmmoRow(r.Props)
-		if i := ReadItemIdentity(r.Props); !i.Unreadable {
+		if i := ReadItemIdentity(r.Props); !i.Unreadable && !i.CoinRecord && i.Base == "" && i.Barding == "" {
 			r.Identity = i.Identity
 		}
-		if r.Slug != "" || r.Identity == srd521.EquipmentIdentityForSlug("quiver") || r.Identity == srd521.EquipmentIdentityForSlug("case-crossbow-bolt") || r.Store != uuid.Nil || r.Encounter != uuid.Nil {
+		if r.Slug != "" || r.Identity == srd521.EquipmentIdentityForSlug("quiver") || r.Identity == srd521.EquipmentIdentityForSlug("case-crossbow-bolt") || r.Identity == srd521.PouchIdentity || r.Store != uuid.Nil || r.Encounter != uuid.Nil {
 			out = append(out, r)
 		}
 	}
@@ -106,8 +107,23 @@ func readAmmoRows(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUI
 	if err != nil {
 		return nil, err
 	}
+	var gear []gearRecord
+	hasPouch := slices.ContainsFunc(out, func(r ammoRow) bool { return r.Identity == srd521.PouchIdentity })
+	if hasPouch {
+		gear, err = readGear(ctx, db, campaign, actor, false)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for i := range out {
 		out[i].Cargo = carrierOf(transports, out[i].ID) != nil
+		if hasPouch && (out[i].Identity == srd521.PouchIdentity || srd521.PouchAmmunition(out[i].Slug)) {
+			packed, err := packedOwner(gear, out[i].ID)
+			if err != nil {
+				return nil, err
+			}
+			out[i].Cargo = out[i].Cargo || packed != uuid.Nil
+		}
 	}
 	return out, nil
 }
@@ -127,6 +143,9 @@ func ammoStoreFits(rows []ammoRow, ammo ammoRow, store uuid.UUID) bool {
 	if s == nil || s.Malformed || s.Cargo || s.Qty != 1 || s.Slug != "" {
 		return false
 	}
+	if s.Identity == srd521.PouchIdentity {
+		return pouchAmmunitionFits(rows, ammo, store)
+	}
 	limit := srd521.AmmunitionCapacity(s.Identity, ammo.Slug)
 	if limit <= 0 {
 		return false
@@ -142,6 +161,35 @@ func ammoStoreFits(rows []ammoRow, ammo ammoRow, store uuid.UUID) bool {
 		total += r.Qty
 	}
 	return total <= limit
+}
+
+// Measured volume is a previously authorized measurement of the actual
+// owned piece, never an inference from weight, shape, or a player request.
+func pouchAmmunitionFits(rows []ammoRow, ammo ammoRow, store uuid.UUID) bool {
+	maxWeight, maxVolume, ok := srd521.PouchAmmunitionLimits()
+	if !ok {
+		return false
+	}
+	weight := srd521.WholePounds(0)
+	var volume int64
+	add := func(r ammoRow) bool {
+		unit, exact := srd521.AmmunitionPieceWeight(r.Slug)
+		if !srd521.PouchAmmunition(r.Slug) || r.Identity != srd521.AmmunitionVariantPrefix+r.Slug || !exact || r.Malformed || r.Cargo || r.Qty < 0 || r.MeasuredPieceVolume <= 0 || int64(r.Qty) > (maxVolume-volume)/r.MeasuredPieceVolume {
+			return false
+		}
+		volume += int64(r.Qty) * r.MeasuredPieceVolume
+		weight = weight.Add(unit.Times(int64(r.Qty)))
+		return !weight.Over(maxWeight)
+	}
+	if !add(ammo) {
+		return false
+	}
+	for _, r := range rows {
+		if r.Store == store && r.ID != ammo.ID && !add(r) {
+			return false
+		}
+	}
+	return true
 }
 
 type AmmoStorePlan struct {
@@ -210,7 +258,11 @@ func prepareAmmoAction(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 		if choice != "remove" {
 			store, e = uuid.Parse(choice)
 			if e != nil || store == uuid.Nil || ammo.Store != uuid.Nil || !ammoStoreFits(rows, *ammo, store) {
-				p.Reason = "That known quiver or bolt case cannot hold this whole stack within its 20-piece limit."
+				if srd521.PouchAmmunition(ammo.Slug) {
+					p.Reason = "That owned Pouch cannot hold this whole stack within 6 lb. and one fifth cubic foot; each verified piece needs measured volume."
+				} else {
+					p.Reason = "That known quiver or bolt case cannot hold this whole stack within its 20-piece limit."
+				}
 				return a, nil
 			}
 		} else if ammo.Store == uuid.Nil {
@@ -221,7 +273,7 @@ func prepareAmmoAction(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 		if store != uuid.Nil {
 			a.AmmoStore.Receipt.StoreID = store.String()
 		}
-		p.Options = []string{fmt.Sprintf("Move this entire stack of %d pieces %s an owned matching ammunition store. No generic container weight or volume is inferred.", ammo.Qty, map[bool]string{true: "into", false: "out of"}[store != uuid.Nil])}
+		p.Options = []string{fmt.Sprintf("Move this entire stack of %d pieces %s an owned matching ammunition store. A Pouch uses actual measured volume and exact piece weight.", ammo.Qty, map[bool]string{true: "into", false: "out of"}[store != uuid.Nil])}
 	} else {
 		if intent.EntryID != "" || enc == nil || enc.ID == uuid.Nil || pc.CurrentLocationID == nil {
 			return a, nil
