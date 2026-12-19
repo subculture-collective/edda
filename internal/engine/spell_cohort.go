@@ -443,7 +443,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.DimensionDoorSpell:
-		if err := confirmDimensionDoor(ctx, tx, campaignID, pc, plan, request, r); err != nil {
+		if err := confirmDimensionDoor(ctx, tx, campaignID, pc, plan, request, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.ArcaneSwordSpell:

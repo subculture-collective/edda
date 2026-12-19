@@ -79,3 +79,35 @@ func TestTUIDimensionDoorRulingAndConsent(t *testing.T) {
 		t.Fatal("wrong independent TUI response")
 	}
 }
+
+func TestTUIDimensionDoorDeferredArrivalRuling(t *testing.T) {
+	m := &dimensionRulingMock{rulingMock: rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}}
+	object := uuid.New()
+	m.view = &game.DoorSceneView{Revision: "measured", Destinations: []game.RulingExit{{ID: m.to, Name: "Ruled point"}}}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	u.shows("resolve:full:IDS")
+	u.send("/gm dimension-door 1 mapped 0,0,-200 resolve:full:")
+	u.send("/confirm-gm")
+	if m.offer != nil {
+		t.Fatal("complete without exact object")
+	}
+	cmd := "/gm dimension-door 1 mapped 0,0,-200 resolve:full:" + object.String()
+	u.send(cmd)
+	u.send("/cancel-gm")
+	u.send("/confirm-gm")
+	if m.offer != nil {
+		t.Fatal("cancel recorded private map")
+	}
+	u.send(cmd)
+	u.send("/confirm-gm")
+	if r := m.offer; r == nil || r.Free != nil || r.Fill == nil || r.Fill.Complete == nil || !*r.Fill.Complete ||
+		len(r.Fill.Objects) != 1 || r.Fill.Objects[0] != object {
+		t.Fatalf("wrong private survey: %+v", r)
+	}
+}

@@ -3,6 +3,7 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
+
 	"github.com/google/uuid"
 )
 
@@ -10,6 +11,8 @@ const (
 	DimensionDoorSpell          = "dimension-door"
 	DimensionDoorRange          = 500
 	DimensionDoorCompanionRange = 5
+	DimensionDoorForceDice      = 4
+	DimensionDoorForceSides     = 6
 	DimensionDoorOfferKey       = "srd521_dimension_door_offer"
 	DimensionDoorConsentKey     = "srd521_dimension_door_consent"
 )
@@ -44,11 +47,12 @@ func (x DoorVector) Within(feet int) bool {
 }
 
 type DimensionDoorCompanion struct {
-	Actor       uuid.UUID   `json:"actor_id"`
-	Arrival     uuid.UUID   `json:"arrival_id"`
-	FromCaster  *DoorVector `json:"origin_offset"`
-	FromArrival *DoorVector `json:"arrival_offset"`
-	Free        *bool       `json:"unoccupied_arrival"`
+	Actor       uuid.UUID       `json:"actor_id"`
+	Arrival     uuid.UUID       `json:"arrival_id"`
+	FromCaster  *DoorVector     `json:"origin_offset"`
+	FromArrival *DoorVector     `json:"arrival_offset"`
+	Free        *bool           `json:"unoccupied_arrival,omitempty"`
+	Fill        *DoorObjectFill `json:"object_fill,omitempty"`
 }
 
 type DimensionDoorRuling struct {
@@ -58,13 +62,14 @@ type DimensionDoorRuling struct {
 	Revision  string                  `json:"pose_revision"`
 	Mode      string                  `json:"destination_mode"`
 	Offset    *DoorVector             `json:"offset"`
-	Free      *bool                   `json:"unoccupied_arrival"`
+	Free      *bool                   `json:"unoccupied_arrival,omitempty"`
+	Fill      *DoorObjectFill         `json:"object_fill,omitempty"`
 	Companion *DimensionDoorCompanion `json:"companion,omitempty"`
 }
 
 func (r DimensionDoorRuling) Valid() bool {
 	if r.Actor == uuid.Nil || r.Origin == uuid.Nil || r.Arrival == uuid.Nil || r.Origin == r.Arrival ||
-		r.Revision == "" || r.Offset == nil || *r.Offset == (DoorVector{}) || !r.Offset.Within(DimensionDoorRange) || r.Free == nil || !*r.Free {
+		r.Revision == "" || r.Offset == nil || *r.Offset == (DoorVector{}) || !r.Offset.Within(DimensionDoorRange) || !validDoorArrival(r.Free, r.Fill) {
 		return false
 	}
 	switch r.Mode {
@@ -76,18 +81,68 @@ func (r DimensionDoorRuling) Valid() bool {
 		return p.Actor != uuid.Nil && p.Actor != r.Actor && p.Arrival != uuid.Nil && p.Arrival != r.Origin && p.Arrival != r.Arrival &&
 			p.FromCaster != nil && *p.FromCaster != (DoorVector{}) && p.FromCaster.Within(DimensionDoorCompanionRange) &&
 			p.FromArrival != nil && *p.FromArrival != (DoorVector{}) && p.FromArrival.Within(DimensionDoorCompanionRange) &&
-			p.Free != nil && *p.Free
+			validDoorArrival(p.Free, p.Fill) && (p.Fill == nil) == (r.Fill == nil)
 	}
 	return true
 }
 
+// DoorObjectFill is a GM-only survey of actual objects at this exact point.
+// It is never inferred from an object's presence or approximate dimensions.
+type DoorObjectFill struct {
+	Complete *bool       `json:"completely_filled"`
+	Objects  []uuid.UUID `json:"object_ids"`
+}
+
+func validDoorArrival(free *bool, fill *DoorObjectFill) bool {
+	if fill == nil {
+		return free != nil && *free
+	}
+	if free != nil || fill.Complete == nil || fill.Objects == nil || len(fill.Objects) > 16 || (*fill.Complete && len(fill.Objects) == 0) {
+		return false
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, id := range fill.Objects {
+		if id == uuid.Nil || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
+}
+
+// RollDoorCollision is each traveler's independent Force packet.
+func RollDoorCollision(d Dice) (DamageRoll, error) {
+	if d == nil {
+		return DamageRoll{}, fmt.Errorf("dice required")
+	}
+	r := DamageRoll{Type: "force"}
+	for i := 0; i < DimensionDoorForceDice; i++ {
+		face := d.Intn(DimensionDoorForceSides) + 1
+		if face < 1 || face > DimensionDoorForceSides {
+			return DamageRoll{}, fmt.Errorf("invalid collision die")
+		}
+		r.Dice = append(r.Dice, face)
+		r.Total += face
+	}
+	return r, nil
+}
+
+type DoorCollisionDamage struct {
+	Traveler      string           `json:"traveler"`
+	Rolled        DamageRoll       `json:"rolled"`
+	Taken         *int             `json:"damage_taken,omitempty"`
+	Concentration []*EffectReceipt `json:"concentration,omitempty"`
+}
+
 // DimensionDoorReceipt records the exact resolved scene choices privately.
 type DimensionDoorReceipt struct {
-	Offer            uuid.UUID  `json:"offer_id"`
-	Origin           uuid.UUID  `json:"origin_id"`
-	Arrival          uuid.UUID  `json:"arrival_id"`
-	Mode             string     `json:"destination_mode"`
-	Offset           DoorVector `json:"offset"`
-	Companion        *uuid.UUID `json:"companion_id,omitempty"`
-	CompanionArrival *uuid.UUID `json:"companion_arrival_id,omitempty"`
+	Offer            uuid.UUID             `json:"offer_id"`
+	Origin           uuid.UUID             `json:"origin_id"`
+	Arrival          uuid.UUID             `json:"arrival_id"`
+	Mode             string                `json:"destination_mode"`
+	Offset           DoorVector            `json:"offset"`
+	Companion        *uuid.UUID            `json:"companion_id,omitempty"`
+	CompanionArrival *uuid.UUID            `json:"companion_arrival_id,omitempty"`
+	Failed           bool                  `json:"failed,omitempty"`
+	Collision        []DoorCollisionDamage `json:"collision,omitempty"`
 }

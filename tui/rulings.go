@@ -218,7 +218,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if d := g.scene.DimensionDoor; d != nil {
 			if d.Revision != "" {
-				text += "Dimension Door: /gm dimension-door DESTINATION seen|visualized|mapped EAST,NORTH,UP free [COMPANION START-E,N,U ARRIVAL END-E,N,U free], then /confirm-gm. "
+				text += "Dimension Door: /gm dimension-door DESTINATION seen|visualized|mapped EAST,NORTH,UP free|resolve:none|resolve:partial:IDS|resolve:full:IDS [COMPANION START-E,N,U ARRIVAL END-E,N,U ARRIVAL-RULING], then /confirm-gm. "
 				for i, x := range d.Destinations {
 					text += fmt.Sprintf("Door point %d: %s. ", i+1, x.Name)
 				}
@@ -1102,23 +1102,24 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			d := s.DimensionDoor
 			dest, ok := doorNumber(fields[2], len(d.Destinations))
 			offset := doorVector(fields[4])
-			if !ok || offset == nil || fields[5] != "free" {
+			free, fill, good := doorArrival(fields[5])
+			if !ok || offset == nil || !good {
 				break
 			}
-			yes := true
-			offer := srd521.DimensionDoorRuling{Actor: s.Actor, Origin: *s.Location, Arrival: d.Destinations[dest].ID, Revision: d.Revision, Mode: fields[3], Offset: offset, Free: &yes}
+			offer := srd521.DimensionDoorRuling{Actor: s.Actor, Origin: *s.Location, Arrival: d.Destinations[dest].ID, Revision: d.Revision, Mode: fields[3], Offset: offset, Free: free, Fill: fill}
 			if len(fields) == 11 {
 				member, ok := doorNumber(fields[6], len(d.Companions))
 				there, valid := doorNumber(fields[8], len(d.Destinations))
-				if !ok || !valid || fields[10] != "free" {
+				free, fill, good := doorArrival(fields[10])
+				if !ok || !valid || !good {
 					break
 				}
-				offer.Companion = &srd521.DimensionDoorCompanion{Actor: d.Companions[member].ID, Arrival: d.Destinations[there].ID, FromCaster: doorVector(fields[7]), FromArrival: doorVector(fields[9]), Free: &yes}
+				offer.Companion = &srd521.DimensionDoorCompanion{Actor: d.Companions[member].ID, Arrival: d.Destinations[there].ID, FromCaster: doorVector(fields[7]), FromArrival: doorVector(fields[9]), Free: free, Fill: fill}
 			}
 			if !offer.Valid() {
 				break
 			}
-			summary = fmt.Sprintf("Record independently surveyed empty point %s at %v (east, north, up feet). A proposed companion must accept independently before casting.", d.Destinations[dest].Name, *offset)
+			summary = fmt.Sprintf("Record independently surveyed point %s at %v (east, north, up feet). A proposed companion must accept independently before casting.", d.Destinations[dest].Name, *offset)
 			g.pending = func() tea.Msg {
 				_, err := svc.DeclareDimensionDoor(ctx, campaign, owner, offer)
 				return gmSavedMsg{err}

@@ -22,10 +22,22 @@ function OffsetFields({ prefix, label, limit }: { prefix: string; label: string;
   </fieldset>;
 }
 
+function PrivateFill({ prefix, traveler }: { prefix: string; traveler: string }) {
+  return <fieldset className="space-y-1"><legend>Private object survey for the {traveler}</legend>
+    <p>Record only verified physical objects at this exact point. No names or obstruction details are shown in the spell preview.</p>
+    <label>Surveyed object IDs for the {traveler} (leave blank if none)
+      <input className={field} name={prefix + '-objects'} autoComplete="off" />
+    </label>
+    <label><input type="checkbox" name={prefix + '-full'} /> These objects completely fill the {traveler}’s arrival space</label>
+    <label><input type="checkbox" name={prefix + '-survey'} required /> I independently verified the objects and fill of the {traveler}’s exact point</label>
+  </fieldset>;
+}
+
 export function DimensionDoorControl({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<Draft>();
   const [companion, setCompanion] = useState('');
+  const [resolve, setResolve] = useState(false);
   const [responder, setResponder] = useState('');
   const path = (name: string) => buildCampaignPath(campaignId, 'rulings', name);
   const scene = useQuery({
@@ -54,6 +66,7 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const read = (key: string) => String(values.get(key) ?? '');
+    const fill = (key: string) => ({ completely_filled: values.has(key + '-full'), object_ids: read(key + '-objects').trim().split(/[,\s]+/).filter(Boolean) });
     const vector = (prefix: string) => ['East', 'North', 'Up'].map(axis => Number(read(prefix + axis)));
     const arrival = destinations.find(p => p.id === read('arrival'));
     const passenger = companions.find(p => p.id === companion);
@@ -61,16 +74,18 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
     const offset = vector('door');
     if (!arrival || !scene.data?.location_id || !facts?.revision || !offset.every(Number.isSafeInteger) ||
       (companion && (!passenger || !near))) return;
+    if (resolve && (!values.has('door-survey') || passenger && !values.has('end-survey'))) return;
     record.reset();
     setDraft({
       endpoint: 'dimension-door',
-      summary: `Map ${arrival.name}: ${describeOffset(offset)}.${passenger && near ? ` Ask ${passenger.name} separately to arrive at ${near.name}.` : ' No companion.'} No spell is cast by recording this offer.`,
+      summary: `Map ${arrival.name}: ${describeOffset(offset)}.${passenger && near ? ` Ask ${passenger.name} separately to arrive at ${near.name}.` : ' No companion.'} No spell is cast by recording this offer.${resolve ? ' Arrival is resolved only at commitment.' : ''}`,
       body: {
         actor_id: actorId, origin_id: scene.data.location_id, arrival_id: arrival.id, pose_revision: facts.revision,
-        destination_mode: read('mode'), offset, unoccupied_arrival: values.has('free'),
+        destination_mode: read('mode'), offset,
+        ...(resolve ? { object_fill: fill('door') } : { unoccupied_arrival: values.has('free') }),
         ...(passenger && near && { companion: {
           actor_id: passenger.id, arrival_id: near.id, origin_offset: vector('start'), arrival_offset: vector('end'),
-          unoccupied_arrival: values.has('companion-free'),
+          ...(resolve ? { object_fill: fill('end') } : { unoccupied_arrival: values.has('companion-free') }),
         } }),
       },
     });
@@ -93,7 +108,10 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
         <option value="mapped">Mapped distance and direction</option><option value="seen">Seen now</option><option value="visualized">Visualized</option>
       </select></label>
       <OffsetFields label="Exact displacement from the caster" prefix="door" limit={500}/>
-      <label><input type="checkbox" name="free" required /> I verified the caster’s point is unoccupied and has room to arrive</label>
+      <label>Arrival ruling<select className={field} value={resolve ? 'resolve' : 'vacant'} onChange={e => { setResolve(e.target.value === 'resolve'); setDraft(undefined); }}>
+        <option value="vacant">Verified vacant points</option><option value="resolve">Resolve arrival at spell confirmation</option>
+      </select></label>
+      {resolve ? <PrivateFill prefix="door" traveler="caster" /> : <label><input type="checkbox" name="free" required /> I verified the caster’s point is unoccupied and has room to arrive</label>}
       <label>Propose one companion<select value={companion} className={field} onChange={e => setCompanion(e.target.value)}>
         <option value="">None</option>{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>
@@ -101,7 +119,7 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
         <OffsetFields label="Companion’s current displacement from the caster" prefix="start" limit={5}/>
         <label>Companion arrival point<select className={field} name="companion-arrival" defaultValue="" required><option value="" disabled>Select its own mapped point</option>{destinations.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <OffsetFields label="Companion’s displacement from your arrival point" prefix="end" limit={5}/>
-        <label><input type="checkbox" name="companion-free" required /> I verified the companion’s point is unoccupied and has room to arrive</label>
+        {resolve ? <PrivateFill prefix="end" traveler="companion" /> : <label><input type="checkbox" name="companion-free" required /> I verified the companion’s point is unoccupied and has room to arrive</label>}
       </div>}
       <button className={btn} type="submit" disabled={record.isPending}>Review mapped offer</button>
     </form>}

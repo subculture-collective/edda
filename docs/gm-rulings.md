@@ -1031,4 +1031,22 @@ and `/confirm-gm` to record a map. Use `/as COMPANION /gm` to list its offers, t
 to the caster and preview `/spell dimension-door slot=4`. In web, use
 **GM rulings → Dimension Door mapped travel**, then preview the spell from
 the caster's action list. Neither ruling spends a slot or moves a character.
-Blocked-arrival Force damage and cross-scene encounter turns are unavailable.
+Cross-scene encounter turns are unavailable.
+
+For a spell whose arrival may be blocked, select **Resolve arrival at spell
+confirmation** rather than declaring the points verified vacant. For each
+traveler, independently survey its precise arrival: list the existing
+physical object IDs at that point, and mark completely filled only when those
+objects together leave no space. An empty list explicitly means no surveyed
+objects. The TUI uses `resolve:none`, `resolve:partial:ID[,ID...]`, or
+`resolve:full:ID[,ID...]` instead of `free` on both arrival points. This
+mode does not let the spell preview inspect living occupants or disclose
+the contents of the survey.
+
+At confirmation, a living creature occupying either point or a current,
+completely filled object survey causes the spell to fail. The slot is still
+spent, neither traveler moves, and each takes its own 4d6 Force damage
+through the standard character damage owner. Partially filling objects do
+not trigger the failure. No replacement point is chosen. The private cast
+receipt records the attempt and damage without identifying what obstructed
+it; public history does not include the dice or locations.

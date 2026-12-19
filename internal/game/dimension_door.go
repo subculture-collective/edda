@@ -90,7 +90,20 @@ func DoorSceneProof(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, r 
 		if err != nil {
 			return "", err
 		}
-		if i > 0 {
+		if i > 0 && r.Fill != nil {
+			fill := r.Fill
+			if i == 2 {
+				fill = r.Companion.Fill
+			}
+			proof, err := doorObjectProof(ctx, db, campaign, id, fill, lock)
+			if err != nil {
+				return "", err
+			}
+			if proof == "" {
+				return "", nil
+			}
+			stamp += ":" + proof
+		} else if i > 0 {
 			var occupied bool
 			err = db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_characters WHERE campaign_id=$1 AND current_location_id=$2 AND status='active') OR EXISTS(SELECT 1 FROM npcs WHERE campaign_id=$1 AND location_id=$2 AND alive)`, campaign, id).Scan(&occupied)
 			if err != nil {
@@ -166,7 +179,14 @@ func prepareDimensionDoor(ctx context.Context, db statedb.DBTX, c domain.Campaig
 			return "The proposed companion must separately accept this exact offer.", nil
 		}
 		plan.Consent = &consent
-		plan.Text += " One companion accepted and will arrive in its separately mapped nearby space."
+		if o.Ruling.Fill == nil {
+			plan.Text += " One companion accepted and will arrive in its separately mapped nearby space."
+		} else {
+			plan.Text += " One companion accepted and will attempt its separately mapped nearby space."
+		}
+	}
+	if o.Ruling.Fill != nil {
+		plan.Text += " Arrival resolves only at confirmation; a blocked arrival could leave travelers in place and deal 4d6 Force damage to each."
 	}
 	p.DimensionDoor = plan
 	p.Targets = []CohortTarget{{ID: pc.ID, Name: "Ruled destination", Kind: "self", Raw: pc.Stats}}

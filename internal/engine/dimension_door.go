@@ -131,28 +131,37 @@ func (e *Engine) ConsentDimensionDoor(ctx context.Context, campaign, owner, acto
 	return tx.Commit(ctx)
 }
 
-func confirmDimensionDoor(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, req PreparedAction, r *srd521.CohortCastReceipt) error {
+func confirmDimensionDoor(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, req PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	x := p.DimensionDoor
 	if x == nil || !x.Offer.Ruling.Valid() || r.SlotLevel < 4 || r.TimeAfter != r.TimeBefore || req.TargetID != pc.ID {
 		return ErrActionRefresh
 	}
 	d := x.Offer.Ruling
-	const move = `UPDATE player_characters SET current_location_id=$1, stats=stats - ARRAY[$5::text,'srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'], updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4`
-	if err := guarded(ctx, tx, move, d.Arrival, pc.ID, campaign, d.Origin, srd521.DimensionDoorOfferKey); err != nil {
-		return err
-	}
-	if b := d.Companion; b != nil {
-		if x.Consent == nil || x.Consent.Offer != x.Offer.ID || x.Consent.Actor != b.Actor || !x.Consent.Willing {
-			return ErrActionRefresh
-		}
-		if err := guarded(ctx, tx, move, b.Arrival, b.Actor, campaign, d.Origin, srd521.DimensionDoorConsentKey); err != nil {
-			return err
-		}
+	if b := d.Companion; b != nil && (x.Consent == nil || x.Consent.Offer != x.Offer.ID || x.Consent.Actor != b.Actor || !x.Consent.Willing) {
+		return ErrActionRefresh
 	}
 	r.DimensionDoor = &srd521.DimensionDoorReceipt{Offer: x.Offer.ID, Origin: d.Origin, Arrival: d.Arrival, Mode: d.Mode, Offset: *d.Offset}
 	if b := d.Companion; b != nil {
 		r.DimensionDoor.Companion = &b.Actor
 		r.DimensionDoor.CompanionArrival = &b.Arrival
+	}
+	if d.Fill != nil {
+		blocked, err := game.DoorCollision(ctx, tx, campaign, d)
+		if err != nil {
+			return err
+		}
+		if blocked {
+			return confirmDoorCollision(ctx, tx, campaign, pc, x, req, r, dice)
+		}
+	}
+	const move = `UPDATE player_characters SET current_location_id=$1, stats=stats - ARRAY[$5::text,'srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'], updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4`
+	if err := guarded(ctx, tx, move, d.Arrival, pc.ID, campaign, d.Origin, srd521.DimensionDoorOfferKey); err != nil {
+		return err
+	}
+	if b := d.Companion; b != nil {
+		if err := guarded(ctx, tx, move, b.Arrival, b.Actor, campaign, d.Origin, srd521.DimensionDoorConsentKey); err != nil {
+			return err
+		}
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Dimension Door", Outcome: x.Text + " Arrived instantly."})
 	return nil
