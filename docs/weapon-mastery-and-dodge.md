@@ -173,6 +173,14 @@ capacity of a pouch. Empty a store before sale or cargo loading. Web inventory
 offers a preview; terminal uses `/ammo-store AMMO-ID STORE-ID` or
 `/ammo-store AMMO-ID remove`, followed by `/confirm-ammo`.
 
+A ranged weapon preview binds the real eligible ammunition stacks, so
+changing their ownership, quantities, or store placement requires a new
+preview. A one-handed weapon also needs its actual other hand free to
+load. Each attack spends one matching piece even on a miss. A qualified
+Horde Breaker second shot can draw from another eligible stack if the first
+shot emptied its stack. Web and `/weapon-attack WEAPON-ID TARGET-ID` use
+the same prepared action and confirmation.
+
 Each newly spent piece is recorded against the actor, actual encounter and
 battlefield location. After the fight, the participant may choose
 `/recover-ammo` or the web battlefield recovery preview. Confirmation spends

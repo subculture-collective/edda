@@ -79,13 +79,19 @@ func applyHordeBreaker(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	}
 	// One more piece of ammunition for the second attack.
 	next := *prepared
-	if ammo := prepared.Ammo; ammo != nil {
-		if ammo.Quantity < 2 {
+	if prepared.Ammo != nil {
+		weapon, ok := srd521.LookupWeapon(prepared.Weapon)
+		if !ok {
+			return "", ErrActionRefresh
+		}
+		ammo, reason, err := game.ReadAmmunition(ctx, tx, campaignID, pc.ID, weapon, true)
+		if err != nil {
+			return "", err
+		}
+		if reason != "" || ammo == nil {
 			return " Horde Breaker has no effect: no second piece of ammunition.", nil
 		}
-		spent := *ammo
-		spent.Quantity--
-		next.Ammo = &spent
+		next.Ammo = ammo
 	}
 	// The same weapon, now without the Horde Breaker choice, against the second
 	// creature, which is the focus while its attack resolves.

@@ -75,7 +75,7 @@ function InventoryAction({ campaignId, actorId, mode }: InventoryProps & { mode:
     if (mode === 'consult') return item.can_consult ? [{ entry: item.id + ':consult', label: item.name }] : [];
     if (unpack) return item.can_unpack ? [{ entry: item.id + ':unpack', label: item.name }] : [];
     return item.tool_tasks?.map((task, index) => ({ entry: item.id + ':utilize-' + (index + 1), label: item.name + ' — ' + task })) ?? [];
-  }) ?? [];
+  });
   const key = `edda:${storage}:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }

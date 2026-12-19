@@ -335,14 +335,42 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = fmt.Sprintf("Every %s you carry is thrown: you can pick it up when the fight ends.", weapon.Name)
 		return result, nil
 	}
-	if result.Ammo, preview.Reason, err = readAmmunition(ctx, database, campaign.ID, pc.ID, weapon, lock); err != nil {
+	if result.Ammo, preview.Reason, err = ReadAmmunition(ctx, database, campaign.ID, pc.ID, weapon, lock); err != nil {
 		return nil, err
 	} else if preview.Reason != "" {
 		return result, nil
 	}
+	if result.Ammo != nil {
+		data, err := json.Marshal([]any{preview.ExpectedRevision, result.Ammo})
+		if err != nil {
+			return nil, err
+		}
+		preview.ExpectedRevision = fmt.Sprintf("martial-ammo-v1:%x", sha256.Sum256(data))
+	}
 	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 	if err != nil {
 		return nil, err
+	}
+	// The ammunition property loads a one-handed weapon as part of the
+	// attack, but still requires an actual other free hand (SRD p.90).
+	if result.Ammo != nil && !weapon.TwoHanded() {
+		encounter, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		var grappling []string
+		if encounter != nil && encounter.Status == "active" {
+			grappling = GrapplingHands(encounter, pc.ID)
+		}
+		if _, err := FreeHand(held, grappling); err != nil {
+			preview.Reason = "Loading this one-handed ammunition weapon needs another known free hand."
+			return result, nil
+		}
+		data, err := json.Marshal([]any{preview.ExpectedRevision, held, grappling})
+		if err != nil {
+			return nil, err
+		}
+		preview.ExpectedRevision = fmt.Sprintf("ammo-load-hand-v1:%x", sha256.Sum256(data))
 	}
 	if result.DrawnDagger {
 		encounter, err := ReadEncounter(ctx, database, campaign.ID)

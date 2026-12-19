@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -42,11 +43,12 @@ type AmmoPlan struct {
 	Name     string
 	Quantity int
 	StoreID  uuid.UUID
+	Revision string
 }
 
-// readAmmunition finds the stack of w's ammunition the attacker carries. The
+// ReadAmmunition finds the stack of w's ammunition the attacker carries. The
 // reason is "" for a weapon without ammunition or with a stack to draw from.
-func readAmmunition(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, w srd521.Weapon, lock bool) (*AmmoPlan, string, error) {
+func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, w srd521.Weapon, lock bool) (*AmmoPlan, string, error) {
 	ids := srd521.AmmunitionIDs(w)
 	if ids == nil {
 		return nil, "", nil
@@ -56,11 +58,13 @@ func readAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 		return nil, "", err
 	}
 	var best *ammoRow
+	var candidates []ammoRow
 	for i := range rows {
 		r := &rows[i]
 		if r.Qty <= 0 || r.Malformed || r.Cargo || !slices.Contains(ids, r.Slug) || !ammoStoreFits(rows, *r, r.Store) {
 			continue
 		}
+		candidates = append(candidates, *r)
 		if best == nil || r.Qty > best.Qty {
 			best = r
 		}
@@ -68,7 +72,13 @@ func readAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 	if best == nil {
 		return nil, fmt.Sprintf("The %s needs %s ammunition, and you have none.", w.Name, w.Ammunition), nil
 	}
-	plan := &AmmoPlan{ItemID: best.ID, Name: best.Name, Quantity: best.Qty, StoreID: best.Store}
+	// Bind all eligible stacks: a rider can spend a second piece from a
+	// different row, but confirmation must not substitute a changed plan.
+	snap, err := json.Marshal(candidates)
+	if err != nil {
+		return nil, "", err
+	}
+	plan := &AmmoPlan{ItemID: best.ID, Name: best.Name, Quantity: best.Qty, StoreID: best.Store, Revision: fmt.Sprintf("%x", sha256.Sum256(snap))}
 	return plan, "", nil
 }
 
