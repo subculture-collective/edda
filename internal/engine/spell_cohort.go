@@ -322,8 +322,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case plan.Choice == srd521.CohortEnd:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Warding Bond", Outcome: "dismissed"})
 	case spell.ID == srd521.DispelMagicLow:
-		if err := confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.DispelHigher, sheet, r, dice); err != nil {
-			return nil, err
+		var dispelErr error
+		if first.DispelDepiction != nil {
+			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, r)
+		} else {
+			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.DispelHigher, sheet, r, dice)
+		}
+		if dispelErr != nil {
+			return nil, dispelErr
 		}
 	case spell.ID == srd521.EnsnaringStrikeSpell:
 		dc := srd521.SpellSaveDC(sheet)

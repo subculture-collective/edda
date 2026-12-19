@@ -76,8 +76,15 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	if script != nil {
 		plan.Targets = append(plan.Targets, *script)
 	}
+	depiction, err := readDispelDepiction(ctx, db, campaign, pc, now, lock)
+	if err != nil {
+		return "", err
+	}
+	if depiction != nil {
+		plan.Targets = append(plan.Targets, *depiction)
+	}
 	for _, target := range plan.Targets {
-		if target.ScriptDispel != nil {
+		if target.ScriptDispel != nil || target.DispelDepiction != nil {
 			continue
 		}
 		rows, err := db.Query(ctx, `SELECT p.id,s.effect, r.cast_id IS NOT NULL,
