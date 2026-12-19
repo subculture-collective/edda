@@ -1060,7 +1060,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
+	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1154,6 +1154,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
 		cost += "; Master of Myriad Forms, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MyriadFormsSource)
+	case choice == CohortDistantRealms:
+		cost += "; Visions of Distant Realms, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, DistantRealmsSource)
 	case choice == CohortMistyVisions:
 		cost += "; Misty Visions, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MistyVisionsSource)

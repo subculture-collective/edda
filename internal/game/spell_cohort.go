@@ -2693,7 +2693,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
-	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -2711,6 +2711,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.ChainCast(choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
 		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. Special familiar forms and attack exchanges are unavailable.")
+	case choice == srd521.CohortDistantRealms:
+		preview.SourceIDs = append(preview.SourceIDs, srd521.DistantRealmsSource)
+		preview.Options = append(preview.Options, "Visions of Distant Realms: cast Arcane Eye with its usual components and Magic action, no spell slot.")
 	case choice == srd521.CohortMistyVisions:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.MistyVisionsSource)
 		preview.Options = append(preview.Options, "Misty Visions: cast Silent Image with its usual components and Magic action, no spell slot.")

@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
+	return choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -279,6 +279,9 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
 	if ChainCast(choice) && (!isWarlockCaster(b) || spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain)) {
 		return "Pact of the Chain requires the chosen invocation and casts only Find Familiar."
+	}
+	if choice == CohortDistantRealms && (!isWarlockCaster(b) || level < DistantRealmsLevel || spell.ID != ArcaneEyeSpell || !hasInvocation(b, FeatureDistantRealms)) {
+		return "Visions of Distant Realms requires Warlock level 9 and the selected invocation."
 	}
 	if choice == CohortMistyVisions && (!isWarlockCaster(b) || level < MistyVisionsLevel || spell.ID != SilentImageSpell || !hasInvocation(b, FeatureMistyVisions)) {
 		return "Misty Visions requires Warlock level 2 and the selected invocation."
