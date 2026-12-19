@@ -303,6 +303,7 @@ func (e *Encounter) Public() *Encounter {
 		if f := copy.Actors[i].Foe; f != nil {
 			parked := *f
 			parked.Horse = nil
+			parked.Dragon, parked.DragonOrder = nil, nil
 			parked.Tactic = ""
 			copy.Actors[i].Foe = &parked
 		}
@@ -427,6 +428,7 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
+	DragonBreath []*srd521.DraconicBreathReceipt `json:"-"`
 	// Actual current location precipitation is re-read from its GM owner.
 	SceneWeather                  string       `json:"-"`
 	OilSquare                     *OilSquare   `json:"oil_square,omitempty"`
@@ -639,6 +641,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	// So does a failed roll's choice: its outcome has not applied yet.
 	if w := e.Active().Roll; w != nil && kind != EncounterRollChoice {
 		return fmt.Errorf("%s", RollWaitingReason)
+	}
+	if kind == EncounterCommandDragon {
+		return nil
 	}
 	// Anything but a Bonus Action spell closes a smite window: the smite must
 	// follow its hit immediately. Another Bonus Action spends the Bonus Action

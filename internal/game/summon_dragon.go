@@ -3,12 +3,36 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
+
+// DraconicCasterResistance follows the paid cast and its concentration, even
+// when the spirit has already disappeared at zero HP.
+func DraconicCasterResistance(ctx context.Context, db statedb.DBTX, campaign, caster uuid.UUID, now int) (*srd521.ResistanceSource, error) {
+	var raw, concentration []byte
+	err := db.QueryRow(ctx, `SELECT n.properties->'srd521_draconic_spirit',p.stats#>'{srd521,casting,concentration}' `+dragonCastJoin, campaign, caster).Scan(&raw, &concentration)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var manifest srd521.DraconicManifest
+	var c srd521.Concentration
+	if err = json.Unmarshal(raw, &manifest); err != nil {
+		return nil, err
+	}
+	if err = json.Unmarshal(concentration, &c); err != nil {
+		return nil, err
+	}
+	return manifest.CasterResistance(&c, now), nil
+}
 
 // DragonRulingTurn is the current authoritative campaign turn.
 func DragonRulingTurn(ctx context.Context, db statedb.DBTX, campaign uuid.UUID) (int, error) {

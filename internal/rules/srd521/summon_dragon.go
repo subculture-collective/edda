@@ -3,6 +3,8 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -11,7 +13,34 @@ const SummonDragonSpell = "summon-dragon"
 const SummonDragonPlacementKey = "srd521_dragon_placement"
 const SummonDragonNPCKey = "srd521_draconic_spirit"
 const SummonDragonSeconds = 3600
+const DraconicSpiritBlindsight = 30
+const DraconicSpiritDarkvision = 60
 const SummonDragonComponentID = "dragon-engraved-object"
+
+var DraconicSpiritDamageTypes = []string{"acid", "cold", "fire", "lightning", "poison"}
+
+// SummonDragonChoice binds the caster's resistance and the spirit's breath damage
+// selections at the instant of casting. They cannot change while it lasts.
+func SummonDragonChoice(choice string) (resistance, breath string, ok bool) {
+	for _, r := range DraconicSpiritDamageTypes {
+		for _, b := range DraconicSpiritDamageTypes {
+			if choice == r+"-"+b {
+				return r, b, true
+			}
+		}
+	}
+	return "", "", false
+}
+
+func SummonDragonChoices() []SpellChoice {
+	out := make([]SpellChoice, 0, len(DraconicSpiritDamageTypes)*len(DraconicSpiritDamageTypes))
+	for _, resistance := range DraconicSpiritDamageTypes {
+		for _, breath := range DraconicSpiritDamageTypes {
+			out = append(out, SpellChoice{ID: resistance + "-" + breath, Label: "Caster Resistance " + damageLabel(resistance) + "; Breath Weapon " + damageLabel(breath)})
+		}
+	}
+	return out
+}
 
 // DragonPlacement is the GM's current ruling for an entire Large footprint.
 type DragonPlacement struct {
@@ -37,10 +66,22 @@ type DraconicManifest struct {
 	StartedAt int             `json:"started_at"`
 	ExpiresAt int             `json:"expires_at"`
 	PB        int             `json:"proficiency_bonus"`
+	// Resistance is the one resistance granted to the caster, while Breath is
+	// the spirit's separately selected Breath Weapon damage type. They are
+	// immutable cast operands.
+	Resistance  string `json:"resistance"`
+	Breath      string `json:"breath"`
+	AttackBonus int    `json:"attack_bonus"`
+	SaveDC      int    `json:"save_dc"`
 }
 
 func (m DraconicManifest) Record() (Monster, error) {
 	if m.Cast == uuid.Nil || m.Caster == uuid.Nil || !m.Placement.Valid() || m.StartedAt < 0 || m.ExpiresAt-m.StartedAt != SummonDragonSeconds || m.Slot < 5 || m.Slot > 9 || m.PB < 4 || m.PB > 6 {
+		return Monster{}, fmt.Errorf("invalid Draconic Spirit manifestation")
+	}
+	selected := slices.Contains(DraconicSpiritDamageTypes, m.Resistance) && slices.Contains(DraconicSpiritDamageTypes, m.Breath) && m.AttackBonus > 0 && m.SaveDC >= 10
+	legacy := m.Resistance == "" && m.Breath == "" && m.AttackBonus == 0 && m.SaveDC == 0
+	if !selected && !legacy {
 		return Monster{}, fmt.Errorf("invalid Draconic Spirit manifestation")
 	}
 	var spell SpellRecord
@@ -52,8 +93,45 @@ func (m DraconicManifest) Record() (Monster, error) {
 	}
 	p := spell.SourceDetails.SummonDragon.StatBlock
 	out := Monster{ID: SourceID(SummonDragonSpell), Name: p.Name, SourcePages: []int{166}, Sizes: []string{p.Size}, Type: p.CreatureType, Alignment: p.Alignment, AC: p.ArmorClassBase + m.Slot, HP: MonsterHP{Average: p.HitPointsBase + p.HitPointsPerLevel*(m.Slot-p.HitPointsAboveLevel)}, Speeds: map[string]int{"walk": p.SpeedFeet, "fly": p.FlySpeedFeet, "swim": p.SwimSpeedFeet}, Abilities: map[string]MonsterAbility{}, ProficiencyBonus: m.PB}
+	if selected {
+		out.Resistances = p.DamageResistances
+		out.ConditionImmunities = p.ConditionImmunities
+		out.Senses = MonsterSenses{Special: map[string]int{"blindsight": p.BlindsightFeet, "darkvision": p.DarkvisionFeet}, PassivePerception: p.PassivePerception}
+		out.Languages = p.Languages
+	}
 	for _, a := range p.Abilities {
 		out.Abilities[a.Ability] = MonsterAbility{Score: a.Score, Modifier: a.Modifier, Save: a.Save}
 	}
 	return out, nil
+}
+
+// CasterResistance returns the single resistance the current, matching
+// Summon Dragon concentration grants its caster. The caller looks up the
+// stored manifestation by Caster, including a spirit at 0 HP, then checks the
+// live concentration time before recording this with the other resistance
+// facts. Legacy records without a selected caster resistance grant none.
+func (m DraconicManifest) CasterResistance(c *Concentration, now int) *ResistanceSource {
+	if c == nil || c.Spell != SummonDragonSpell || c.ID != m.Cast.String() || c.StartedAt != m.StartedAt || c.ExpiresAt != m.ExpiresAt || now < m.StartedAt || now >= m.ExpiresAt || !slices.Contains(DraconicSpiritDamageTypes, m.Resistance) {
+		return nil
+	}
+	return &ResistanceSource{ID: "summon-dragon:" + m.Cast.String(), DamageType: m.Resistance, Name: "Summon Dragon", Origin: SourceID(SummonDragonSpell), Ends: "when Summon Dragon ends"}
+}
+
+// DraconicSpiritUnderstands reports languages a Draconic Spirit can
+// understand. It understands Draconic and every language its caster knows,
+// but it can speak only Draconic.
+func DraconicSpiritUnderstands(language string, casterLanguages []string) bool {
+	if strings.EqualFold(strings.TrimSpace(language), "draconic") {
+		return true
+	}
+	for _, known := range casterLanguages {
+		if strings.EqualFold(strings.TrimSpace(language), strings.TrimSpace(known)) && strings.TrimSpace(language) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func DraconicSpiritSpeaks(language string) bool {
+	return strings.EqualFold(strings.TrimSpace(language), "draconic")
 }

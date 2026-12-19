@@ -60,7 +60,7 @@ func TestIntegrationSummonDragonManifestation(t *testing.T) {
 	if code := call(owner, d); code != 204 {
 		t.Fatalf("valid placement: %d", code)
 	}
-	spell := srd521.SummonDragonSpell
+	spell := srd521.SummonDragonSpell + ":cold-fire"
 	var item uuid.UUID
 	f.must(testPool.QueryRow(t.Context(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Dragon-engraved ornament','misc','common',1,'{"srd521_id":"dragon-engraved-object","value_gp":499}') RETURNING id`, f.campaign, f.actor).Scan(&item))
 	f.refused(castIntent(spell, 6), "500 GP")

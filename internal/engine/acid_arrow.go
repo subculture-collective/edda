@@ -78,12 +78,13 @@ type creatureDamageTarget struct {
 	resistances []srd521.ResistanceSource
 	foe         *srd521.FoeStatBlock
 	block       *srd521.Monster
+	dragon      *srd521.DraconicManifest
 }
 
 func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID) (*creatureDamageTarget, error) {
 	var hp int
-	var stored, target, coatingRaw []byte
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw); err != nil {
+	var stored, target, coatingRaw, dragonRaw []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'srd521_draconic_spirit' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &dragonRaw); err != nil {
 		return nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
@@ -96,7 +97,15 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block}, nil
+	var dragon *srd521.DraconicManifest
+	if len(dragonRaw) > 0 && string(dragonRaw) != "null" {
+		var decoded srd521.DraconicManifest
+		if json.Unmarshal(dragonRaw, &decoded) != nil {
+			return nil, ErrActionRefresh
+		}
+		dragon = &decoded
+	}
+	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon}, nil
 }
 
 func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
@@ -104,6 +113,15 @@ func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaign
 	if t.block != nil {
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(*t.block, part.Type, part.Amount)
+		resistances = append(resistances, own...)
+	}
+	if t.dragon != nil {
+		stat, err := t.dragon.Record()
+		if err != nil {
+			return 0, nil, ErrActionRefresh
+		}
+		var own []srd521.ResistanceSource
+		part.Amount, own = srd521.StatBlockDamage(stat, part.Type, part.Amount)
 		resistances = append(resistances, own...)
 	}
 	// A Petrified creature has Resistance to all damage.

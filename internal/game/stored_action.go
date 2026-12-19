@@ -82,6 +82,8 @@ type StoredAction struct {
 	Targets     []MartialTarget
 	// Allies are the legal allies an encounter start brings in with their
 	// group.
+	Dragon        *combat.EncounterActor
+	DragonOrder   *combat.DragonOrder
 	Allies        []MartialTarget `json:",omitempty"`
 	Quantity      int
 	Encounter     *combat.Encounter
