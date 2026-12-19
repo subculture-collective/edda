@@ -499,6 +499,13 @@ type Srd521EconomyRecord struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521GhastStenchImmunity struct {
+	CampaignID  pgtype.UUID
+	SourceID    pgtype.UUID
+	RecipientID pgtype.UUID
+	ExpiresAt   int32
+}
+
 type Srd521GoodberrySource struct {
 	ItemID        pgtype.UUID
 	CampaignID    pgtype.UUID

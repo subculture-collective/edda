@@ -496,6 +496,7 @@ func (e *Encounter) Teleport(feet int) error {
 		return err
 	}
 	e.Space = &space
+	e.noteGhastStenchMove(e.player().ID, true)
 	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()
 	return nil

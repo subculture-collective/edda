@@ -33,6 +33,10 @@ type Space struct {
 	// within 5 feet of this creature, read by Cleave, Sneak Attack and the
 	// allies' engagement. Nil means unresolved.
 	Near []uuid.UUID `json:"within_5_feet,omitempty"`
+	// Stench must not read a static group ruling after a motion the
+	// one-dimensional path didn't resolve for this pair.
+	StenchDistanceStale bool `json:"stench_distance_stale,omitempty"`
+	StenchNearStale     bool `json:"stench_near_stale,omitempty"`
 }
 
 // PackAlly declares whether an ally of the NPC is present, its exact distance

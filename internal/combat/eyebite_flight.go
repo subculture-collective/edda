@@ -115,6 +115,10 @@ func (e *Encounter) StepEyebiteFlight() (ended bool, err error) {
 		return false, err
 	}
 	e.Space = &next
+	// The committed destination reestablishes the player's distance to
+	// this mover, but no other creature pair along that route.
+	e.Space.StenchDistanceStale = false
+	e.noteGhastStenchMove(t.TargetID, true)
 	e.EndGrapples()
 	seen, known := e.Sees(t.TargetID.String(), t.CasterID.String())
 	const escapeDistance = 60 // SRD 5.2.1 PDF p. 129, Panicked's ending distance.

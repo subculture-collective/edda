@@ -2248,6 +2248,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
+		// Stench sees whoever actually begins the first turn, before an
+		// automatic NPC action and after an optional Alert initiative swap.
+		if request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap {
+			if err := emanation.ghastStenchTurnStart(ctx, encounter); err != nil {
+				return nil, err
+			}
+		}
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
 			return nil, err
@@ -2437,6 +2444,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(emanation.areaSaves) > 0 {
 			payload["spell_area_saves"] = emanation.areaSaves
+		}
+		if len(emanation.stenchSaves) > 0 {
+			payload["ghast_stench_saves"] = emanation.stenchSaves
 		}
 		narrative += emanation.areaNarrative()
 		if len(emanation.saves) > 0 {

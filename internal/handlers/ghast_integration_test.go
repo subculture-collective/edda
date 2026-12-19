@@ -30,7 +30,9 @@ import (
 func TestIntegrationGhastStatisticsAndBite(t *testing.T) {
 	e := newCircleEnv(t, "Ghast source")
 	e.entitle("inflict-wounds")
-	ghast := e.startRoster("Ghast", srd521.FoeGhast, 36, 5)
+	ghast := e.placeStenchGhast("Ghast", 5, "")
+	e.dice.queue = []int{18, 1, 20}
+	e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, ghast))
 	if a := e.actorOf(ghast); a.HP != 36 || a.MaxHP != 36 || a.Speed != 30 {
 		t.Fatalf("Ghast actor %+v", a)
 	}
@@ -126,7 +128,7 @@ func TestIntegrationGhastWebAndTUI(t *testing.T) {
 	g := newGuardianTable(t, 5)
 	g.exec(`UPDATE npcs SET hp=36,name='Ghast' WHERE id=$1`, g.foe)
 	g.setTarget(rosterRuling(t, g.cleric, srd521.FoeGhast, 5))
-	g.start(19, 0)
+	g.start(19, 0, 19)
 	ctx := engine.WithActor(context.Background(), g.cleric)
 	intent := game.ActionIntent{Kind: combat.EncounterEndTurn}
 	en := g.engine()

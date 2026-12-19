@@ -32,6 +32,9 @@ func (e *Encounter) MasteryPush(feet int) int {
 		}
 	}
 	e.Space = &space
+	if moved > 0 {
+		e.noteGhastStenchMove(e.other().ID, true)
+	}
 	e.EndGrapples()
 	return moved
 }
