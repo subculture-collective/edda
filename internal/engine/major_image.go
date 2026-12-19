@@ -43,12 +43,13 @@ func confirmMajorImage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc do
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Depiction", Outcome: outcome})
 		return nil
 	}
-	if p.MajorImage == nil || p.Choice != "" || !srd521.DepictionInitialSlot(spell, r.SlotLevel) || p.MajorImage.SpellID() != spell || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.MajorImage.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, pc.UserID, pc.ID, *p.MajorImage) {
+	if p.MajorImage == nil || (p.Choice != "" && p.Choice != srd521.CohortMistyVisions) || !srd521.DepictionInitialSlot(spell, r.SlotLevel) || p.MajorImage.SpellID() != spell || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.MajorImage.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, pc.UserID, pc.ID, *p.MajorImage) {
 		return ErrActionRefresh
 	}
 	m := srd521.MajorImageMark{Cast: req.ActionID, Caster: pc.ID, Start: r.TimeAfter, DC: srd521.SpellSaveDC(sheet), Ruling: *p.MajorImage}
 	if spell == srd521.SilentImageSpell {
 		m.Slot = r.SlotLevel
+		m.Choice = p.Choice
 	}
 	if !m.Live(r.After, r.TimeAfter) {
 		return ErrActionRefresh

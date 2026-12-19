@@ -198,6 +198,7 @@ type MajorImageMark struct {
 	Latest       *uuid.UUID       `json:"latest_action_id,omitempty"`
 	OriginDigest string           `json:"origin_digest,omitempty"`
 	Slot         int              `json:"slot,omitempty"`
+	Choice       string           `json:"choice,omitempty"`
 }
 
 func (m MajorImageMark) InitialSlot() int {
@@ -207,7 +208,7 @@ func (m MajorImageMark) InitialSlot() int {
 	return 3
 }
 func (m MajorImageMark) Live(c *Concentration, now int) bool {
-	return ((m.Latest == nil && m.OriginDigest == "") || (m.Latest != nil && *m.Latest != uuid.Nil && *m.Latest != m.Cast && len(m.OriginDigest) == 64)) && m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && m.DC >= 1 && m.DC <= 30 && ((m.Latest == nil && m.Ruling.Valid()) || (m.Latest != nil && m.Ruling.ValidMove())) && c != nil && c.ID == m.Cast.String() && DepictionInitialSlot(m.Ruling.SpellID(), m.InitialSlot()) && (m.Ruling.SpellID() != MajorImageSpell || m.Slot == 0) && c.Spell == m.Ruling.SpellID() && c.StartedAt == m.Start && c.ExpiresAt == m.Start+MajorImageSeconds && c.Choice == "" && len(c.RecipientIDs) == 0 && c.RecipientID == "" && !c.Extended && now >= m.Start && now < c.ExpiresAt
+	return ((m.Latest == nil && m.OriginDigest == "") || (m.Latest != nil && *m.Latest != uuid.Nil && *m.Latest != m.Cast && len(m.OriginDigest) == 64)) && m.Cast != uuid.Nil && m.Caster != uuid.Nil && m.Start >= 0 && m.DC >= 1 && m.DC <= 30 && ((m.Latest == nil && m.Ruling.Valid()) || (m.Latest != nil && m.Ruling.ValidMove())) && c != nil && c.ID == m.Cast.String() && DepictionInitialSlot(m.Ruling.SpellID(), m.InitialSlot()) && (m.Ruling.SpellID() != MajorImageSpell || m.Slot == 0) && (m.Choice == "" || m.Choice == CohortMistyVisions && m.Ruling.SpellID() == SilentImageSpell && m.Slot == 1) && c.Spell == m.Ruling.SpellID() && c.StartedAt == m.Start && c.ExpiresAt == m.Start+MajorImageSeconds && c.Choice == "" && len(c.RecipientIDs) == 0 && c.RecipientID == "" && !c.Extended && now >= m.Start && now < c.ExpiresAt
 }
 func (m MajorImageMark) PerceivedBy(actor uuid.UUID) bool {
 	return actor != m.Caster && slices.Contains(m.Ruling.Observers, actor)
@@ -241,12 +242,12 @@ func CanDismissSilentImage(b *Build, sheet *CharacterSheet, now int) bool {
 	return canDismissDepiction(b, sheet, now, SilentImageSpell)
 }
 func canDismissDepiction(b *Build, sheet *CharacterSheet, now int, id string) bool {
-	if b == nil || b.Class != "sorcerer" || b.Casting == nil || sheet == nil || !IsClassFeatureFixture(sheet) || sheet.HP.Value <= 0 {
+	if b == nil || (b.Class != "sorcerer" && !(b.Class == "warlock" && id == SilentImageSpell)) || b.Casting == nil || sheet == nil || !IsClassFeatureFixture(sheet) || sheet.HP.Value <= 0 {
 		return false
 	}
 	c := b.Casting.Concentration
 	spell, known := CohortSpellByID(id)
-	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && CohortEntitledFor(b, CasterClassLevel(sheet), spell, "")
+	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && (b.Class == "warlock" || CohortEntitledFor(b, CasterClassLevel(sheet), spell, ""))
 }
 func DismissMajorImage(b *Build, sheet *CharacterSheet, now int) *EffectReceipt {
 	c := b.Casting.Concentration

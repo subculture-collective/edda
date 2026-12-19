@@ -123,7 +123,12 @@ func verifiedMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID
 		}
 		return &r, true
 	}
-	origin, ok := read(m.Cast, spell, m.InitialSlot())
+	initialEntry, paidSlot := spell, m.InitialSlot()
+	if m.Choice == srd521.CohortMistyVisions {
+		initialEntry += ":" + m.Choice
+		paidSlot = 0
+	}
+	origin, ok := read(m.Cast, initialEntry, paidSlot)
 	if !ok || origin.Latest != nil || origin.OriginDigest != "" {
 		return false
 	}

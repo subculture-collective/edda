@@ -1060,7 +1060,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
+	case choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1151,6 +1151,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
+	case choice == CohortMistyVisions:
+		cost += "; Misty Visions, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, MistyVisionsSource)
 	case choice == CohortMaskOfManyFaces:
 		cost += "; Mask of Many Faces, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MaskOfManyFacesSource)
