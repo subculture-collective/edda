@@ -41,6 +41,9 @@ func (r *packRequest) command() string {
 	if r.Intent.Kind == srd521.OilDouse {
 		return "oil-douse"
 	}
+	if r.Intent.Kind == srd521.AmmoStoreAction || r.Intent.Kind == srd521.AmmoRecoverAction {
+		return "ammo"
+	}
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "armor"
 	}
@@ -173,7 +176,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
+			if m.p != nil && (m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -206,7 +209,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -343,6 +346,29 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 			a.systemSay("Use /oil-douse OIL-ID [KNOWN-TARGET-ID]. Omit target to list eligible creatures and agreed objects.")
+			return nil, true
+		}
+		if f[0] == "/ammo-store" || f[0] == "/recover-ammo" {
+			reader, supported := a.engine.(interface {
+				PreviewAmmoAction(context.Context, uuid.UUID, string, bool) (*game.ActionPreview, error)
+			})
+			recover := f[0] == "/recover-ammo"
+			entry := ""
+			valid := recover && len(f) == 1
+			if !recover && len(f) == 3 {
+				_, err := uuid.Parse(f[1])
+				_, storeErr := uuid.Parse(f[2])
+				valid = err == nil && (storeErr == nil || f[2] == "remove")
+				entry = f[1] + ":" + f[2]
+			}
+			if supported && valid {
+				a.turnBusy = true
+				return func() tea.Msg {
+					p, err := reader.PreviewAmmoAction(ctx, campaign, entry, recover)
+					return packPreparedMsg{campaign, p, err}
+				}, true
+			}
+			a.systemSay("Use /ammo-store AMMO-ID STORE-ID or /ammo-store AMMO-ID remove; /recover-ammo searches the last battlefield.")
 			return nil, true
 		}
 		if f[0] == "/don" || f[0] == "/doff" {

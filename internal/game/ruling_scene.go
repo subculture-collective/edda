@@ -58,6 +58,8 @@ type RulingScene struct {
 	Nutrition               *NutritionPlan            `json:"nutrition,omitempty"`
 	SunburstOverlapRevision string                    `json:"sunburst_overlap_revision,omitempty"`
 	SunburstDarknessSlot    int                       `json:"sunburst_darkness_slot,omitempty"`
+	SpectralPackRevision    string                    `json:"spectral_pack_revision,omitempty"`
+	SpectralPackCast        *uuid.UUID                `json:"spectral_pack_cast,omitempty"`
 	FlamingSphereRevision   string                    `json:"flaming_sphere_revision,omitempty"`
 	FlamingSphereObjects    []RulingExit              `json:"flaming_sphere_objects,omitempty"`
 	FlamingSphereTargets    []RulingExit              `json:"flaming_sphere_targets,omitempty"`

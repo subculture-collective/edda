@@ -62,8 +62,10 @@ Part of #2357 (I01, I02, I04 and the spending half of I03).
   `bolts` for the crossbows, `needles` for the Blowgun, `bullets-sling` for the
   Sling and `bullets-firearm` for the Musket and Pistol. With no stack, the
   attack is refused. In an encounter, `properties.srd521_expended` counts the
-  pieces spent, and the end of the encounter finds half of them again, rounded
-  down. Outside an encounter nothing is found. Quivers and cases are not read.
+  pieces spent with actual encounter and location markers; a confirmed minute
+  of searching after the encounter recovers half, rounded down by ammunition
+  type across stacks. Outside an encounter nothing is found. Known quivers
+  and bolt cases enforce their twenty-piece limits; see below.
 - **Loading.** A Loading weapon fires one shot per Attack action, whatever
   Extra Attack gives; `Budget.LoadingFired` remembers it until the next Attack
   action starts. The Light extra attack of the Hand Crossbow is a new Bonus
@@ -152,7 +154,7 @@ throw happens inside an encounter yet, so that half has nothing to apply to.
 
 ## Not covered
 
-- Quivers, cases and pouches as ammunition stores, and bundle amounts.
+- Generic pouch capacity is not inferred: the source gives volume, not a piece count for bullets or needles. Quiver and bolt-case whole-stack storage, exact 20-piece limits, and purchased bundles converted to pieces are supported for the qualified inventory scope.
 - Poison and magic ammunition, and catching a thrown weapon.
 - The Opportunity Attack still uses only the Longsword.
 - Brutal Strike, Reckless Attack and Frenzy stay with the Unarmed Strike; the
@@ -161,3 +163,29 @@ throw happens inside an encounter yet, so that half has nothing to apply to.
   this fixture, so Disengage would change nothing.
 - The TUI has no ordinary-encounter actions; weapon attacks, Dash and Dodge are
   web-only, like the rest of this fixture.
+
+### Explicit ammunition storage and battlefield search (SRD 5.2.1 pp. 94, 96, 99)
+
+An owned quiver holds an aggregate twenty arrows, and an owned crossbow bolt
+case holds an aggregate twenty bolts. Each stored stack retains its own item
+identity; store/remove actions cannot move other actors' gear or guess the
+capacity of a pouch. Empty a store before sale or cargo loading. Web inventory
+offers a preview; terminal uses `/ammo-store AMMO-ID STORE-ID` or
+`/ammo-store AMMO-ID remove`, followed by `/confirm-ammo`.
+
+A ranged weapon preview binds the real eligible ammunition stacks, so
+changing their ownership, quantities, or store placement requires a new
+preview. A one-handed weapon also needs its actual other hand free to
+load. Each attack spends one matching piece even on a miss. A qualified
+Horde Breaker second shot can draw from another eligible stack if the first
+shot emptied its stack. Web and `/weapon-attack WEAPON-ID TARGET-ID` use
+the same prepared action and confirmation.
+
+Each newly spent piece is recorded against the actor, actual encounter and
+battlefield location. After the fight, the participant may choose
+`/recover-ammo` or the web battlefield recovery preview. Confirmation spends
+60 campaign seconds once, and recovers half of the spent pieces per ammunition
+type (floor rounded across stacks). Receipt replay does not spend another
+minute or return more pieces. A replacement encounter abandons the old
+opportunity. Legacy rows that already held an unbound expenditure counter
+continue the old encounter-end behavior; new bound rows never use it.

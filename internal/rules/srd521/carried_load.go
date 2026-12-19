@@ -121,9 +121,7 @@ func (l *EquipmentListing) readRow(details any) error {
 			Contents []ItemGearContent `json:"contents"`
 			Traits   []string          `json:"traits"`
 			Weight   fraction          `json:"weight"`
-			Measures []struct {
-				Name string `json:"name"`
-			} `json:"measures"`
+			Measures []ItemGearMeasure `json:"measures"`
 		} `json:"gear"`
 		Tool *ItemTool `json:"tool"`
 	}
@@ -142,7 +140,7 @@ func (l *EquipmentListing) readRow(details any) error {
 	case row.Weapon != nil:
 		l.proficiency, l.attack, l.weight = row.Weapon.Proficiency, row.Weapon.Attack, printed(row.Weapon.Weight)
 	case row.Gear != nil:
-		l.gear = &ItemGear{Contents: row.Gear.Contents, Traits: row.Gear.Traits}
+		l.gear = &ItemGear{Measures: row.Gear.Measures, Contents: row.Gear.Contents, Traits: row.Gear.Traits}
 		l.weight = printed(row.Gear.Weight)
 		for _, m := range row.Gear.Measures {
 			l.weight.bundle = l.weight.bundle || m.Name == "bundle-amount"

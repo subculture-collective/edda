@@ -1,0 +1,7 @@
+# Mummy statistics and Dreadful Glare
+
+This adapter uses the pinned SRD 5.2.1 Mummy, p. 309 (see [attribution](srd-5.2.1-conformance.md)). The existing roster profile must explicitly name the correct revision and choose the printed Medium or Small size. The ordinary stat block, Fire vulnerability, damage/condition immunities and Darkvision are not shared with Mummy Lord or other Undead.
+
+The Mummy may use its Action for Dreadful Glare on the visible player within 60 feet in the supported two-actor encounter. Actual line of sight, obstruction, conditions and light/senses are checked; range alone is not sight. It does not move into range as part of this source. Rotting Fist, the curse and Multiattack are retained source data, not usable alternatives. NPC-to-NPC targeting and unresolved group geometry stay unavailable.
+
+The target makes a Wisdom saving throw against DC 11. On a failure the exact Frightened instance lasts until the end of **this Mummy's next turn**, not the target's next turn and not its own current turn. On success the saved campaign clock starts a 24-hour immunity to that particular Mummy's Glare. An independent Mummy has a different source identity, and immunity is not shared with other recipients. No different edition's Paralysis, damage or spell-slot cost is inferred. The common web and terminal End Turn result records only the actual roll and outcome, not the private immunity records.

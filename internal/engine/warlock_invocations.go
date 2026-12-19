@@ -167,7 +167,10 @@ func hurlThroughHell(ctx context.Context, tx pgx.Tx, campaignID, actionID uuid.U
 	if err != nil {
 		return hp, " Hurl Through Hell needs the creature's Charisma saving throw: " + err.Error() + ".", nil
 	}
-	kind := target.CreatureType()
+	kind, err := game.MagicCreatureType(ctx, tx, campaignID, target.ID, target.CreatureType())
+	if err != nil {
+		return 0, "", err
+	}
 	if kind == "" {
 		return hp, " Hurl Through Hell needs the creature's type, which is not known, so nothing is spent.", nil
 	}

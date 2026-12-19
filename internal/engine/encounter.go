@@ -153,6 +153,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	if resume == nil && encounter.Foe != nil && encounter.Foe.Slug == srd521.FoeMummy {
+		if err := emanation.mummyGlare(ctx, encounter); err != nil {
+			return nil, nil, err
+		}
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	// A Priest Acolyte missing Hit Points casts Healing Word on itself first,
 	// and a Cultist Fanatic casts Hold Person on the player; the player may
 	// answer the casting with Counterspell.

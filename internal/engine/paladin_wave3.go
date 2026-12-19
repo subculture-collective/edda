@@ -17,7 +17,14 @@ import (
 // its pinned stat block; an unknown type is never warded against. The casters'
 // saved Concentration is the authority, so the ward ends with it.
 func evilWardedAgainst(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player *combat.EncounterActor) (bool, error) {
-	attackerType := game.MartialTarget{Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}.CreatureType()
+	foe := encounter.FocusFoe()
+	if foe == nil {
+		return false, nil
+	}
+	attackerType, err := game.MagicCreatureType(ctx, tx, campaignID, foe.ID, game.ChannelCreatureType(encounter, foe.ID))
+	if err != nil {
+		return false, err
+	}
 	if attackerType == "" {
 		return false, nil
 	}

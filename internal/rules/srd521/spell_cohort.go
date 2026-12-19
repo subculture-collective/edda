@@ -230,6 +230,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	switch s.ID {
 	case MagicAuraSpell:
 		out = append(out, FalseAuraChoices()...)
+		out = append(out, MagicMaskChoices()...)
 	case DetectEvilGoodSpell, DetectPoisonSpell:
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case LocateCreatureSpell:
@@ -851,6 +852,7 @@ type CohortCastReceipt struct {
 	DispelChecks         []DispelCheck             `json:"dispel_checks,omitempty"`
 	Dispelled            []DispelledLink           `json:"dispelled,omitempty"`
 	MinorIllusion        *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
+	ConjureAnimals       *ConjureAnimalsReceipt    `json:"conjure_animals,omitempty"`
 	MajorImage           *MajorImageCastReceipt    `json:"major_image,omitempty"`
 	MisleadDouble        *MisleadDouble            `json:"mislead_double,omitempty"`
 	MisleadBehavior      *MisleadBehavior          `json:"mislead_behavior,omitempty"`

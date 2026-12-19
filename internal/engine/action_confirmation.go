@@ -1387,6 +1387,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+	} else if request.Intent.Kind == srd521.AmmoStoreAction || request.Intent.Kind == srd521.AmmoRecoverAction {
+		receipt, narrative, err = confirmAmmoAction(ctx, tx, campaignID, pc.ID, prepared, dice)
+		if err != nil {
+			return nil, err
+		}
+		tool, label = "srd_ammunition", "Ammunition"
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
 			return nil, ErrActionRefresh
@@ -2167,7 +2173,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
+		pack := false
+		if preview.Intent.Kind == srd521.SavingThrow && preview.Intent.Ability == "strength" {
+			cast, err := game.PackStrengthCast(ctx, tx, campaignID, pc.ID, prepared.Clock, encounter)
+			if err != nil {
+				return nil, err
+			}
+			pack = cast != ""
+		}
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
 			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
 				return prepared.SceneWeather.CheckMode()
 			}
@@ -2248,6 +2262,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
+		// Stench sees whoever actually begins the first turn, before an
+		// automatic NPC action and after an optional Alert initiative swap.
+		if request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap {
+			if err := emanation.ghastStenchTurnStart(ctx, encounter); err != nil {
+				return nil, err
+			}
+		}
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
 			return nil, err
@@ -2327,6 +2348,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
 			encounter.EndSpellConditions()
+			closeGhastStench(encounter)
 			for _, actor := range encounter.Actors {
 				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {
@@ -2438,6 +2460,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(emanation.areaSaves) > 0 {
 			payload["spell_area_saves"] = emanation.areaSaves
 		}
+		if len(emanation.stenchSaves) > 0 {
+			payload["ghast_stench_saves"] = emanation.stenchSaves
+		}
+		if len(emanation.mummyGlareSaves) > 0 {
+			payload["mummy_glare_saves"] = emanation.mummyGlareSaves
+		}
 		narrative += emanation.areaNarrative()
 		if len(emanation.saves) > 0 {
 			payload["emanation_saves"] = emanation.saves
@@ -2508,14 +2536,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += save.Note()
 		}
 	}
-	// The end of the encounter hands back thrown weapons and some ammunition.
+	// A different authoritative encounter ends the previous opportunity to
+	// search, even on rows its participants never spend again.
+	if encounter != nil && encounter.ID != uuid.Nil {
+		if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-'`+game.ExpendedKey+`'-'`+srd521.AmmoEncounterKey+`'-'`+srd521.AmmoLocationKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties ? '`+srd521.AmmoEncounterKey+`' AND properties->>'`+srd521.AmmoEncounterKey+`'<>$2`, campaignID, encounter.ID.String()); err != nil {
+			return nil, err
+		}
+	}
+	// The end of the encounter hands back thrown weapons and legacy ammunition.
+
 	if startedActive && encounter != nil && encounter.Status != "active" {
-		recovered, err := recoverWeaponGear(ctx, tx, campaignID, pc.ID)
+		recovered, err := recoverWeaponGear(ctx, tx, campaignID, encounter)
 		if err != nil {
 			return nil, err
 		}
 		if recovered {
-			narrative += " You pick up your thrown weapons and find half the ammunition you spent."
+			narrative += " You pick up your thrown weapons and recover any legacy unbound ammunition."
 		}
 	}
 	if prepared.MissileClock != nil {
@@ -2641,7 +2677,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	reduceReceipt, _ := receipt.(*srd521.CohortCastReceipt)
 	privateReduce := reduceReceipt != nil && reduceReceipt.ReduceSave != nil
 	privateScene := privateReduce || prepared.Cohort != nil && (prepared.Cohort.MageHand != nil || prepared.Cohort.DancingLights != nil || prepared.Cohort.ArcaneEye != nil)
-	if prepared.Cohort != nil && (privateScene || prepared.Cohort.Spell.ID == srd521.EnthrallSpell || prepared.Cohort.Spell.ID == srd521.TeleportCircleSpell || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
+	if prepared.Cohort != nil && (privateScene || prepared.Cohort.Spell.ID == srd521.MagicAuraSpell || prepared.Cohort.Spell.ID == srd521.EnthrallSpell || prepared.Cohort.Spell.ID == srd521.TeleportCircleSpell || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ArcaneSwordSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.PrivateSanctumSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage
 		// The encounter is reloaded from session history. Keep its normal

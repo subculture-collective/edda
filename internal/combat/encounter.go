@@ -857,6 +857,11 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			}
 			e.Space = &space
 		}
+		knownStenchPair := kind != EncounterMove && kind != EncounterJump && !e.dragging()
+		e.noteGhastStenchMove(actor, knownStenchPair)
+		if e.dragging() {
+			e.noteGhastStenchMove(e.other().ID, true)
+		}
 		e.Budget.Movement -= cost
 		if e.Active().WalkBeforeFlight > 0 {
 			e.Budget.SpecialMovement = true
@@ -1103,6 +1108,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	}
 	e.Space = &space
 	e.Budget.Moved += feet
+	e.noteGhastStenchMove(a.ID, true)
 	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()
 	return nil
@@ -1122,6 +1128,7 @@ func (e *Encounter) ForcefulPush(feet int) error {
 		}
 	}
 	e.Space = &space
+	e.noteGhastStenchMove(e.other().ID, true)
 	e.EndGrapples()
 	return nil
 }
@@ -1417,6 +1424,7 @@ func (e *Encounter) Push() error {
 		return err
 	}
 	e.Space = &space
+	e.noteGhastStenchMove(e.other().ID, true)
 	e.EndGrapples()
 	return nil
 }

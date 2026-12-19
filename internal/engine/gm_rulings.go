@@ -357,6 +357,12 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	if game.PackAuthor(pc) {
+		scene.SpectralPackRevision = game.PackPose(pc, sphereEncounter)
+	}
+	if pack := game.ReadLivePack(ctx, e.baseDB, campaign, pc, sphereClock); pack != nil {
+		scene.SpectralPackCast = &pack.Cast
+	}
 	scene.FlamingSphereRevision = game.FlamingSphereRevision(pc, game.FlamingSpherePose(pc, sphereEncounter, sphereObjects, sphereTargets, sphereClock))
 	if scene.FlamingSphereRevision != "" {
 		for _, o := range sphereObjects {

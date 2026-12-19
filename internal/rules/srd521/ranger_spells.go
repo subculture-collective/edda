@@ -61,6 +61,7 @@ const MessageDismiss = "dismiss-message"
 const MessageSeconds = 6
 
 var rangerCohortSpells = []CohortSpell{
+	{ID: ConjureAnimalsSpell, Label: "Conjure Animals", Level: 3, Casting: CastingAction, RangeFeet: ConjureAnimalsRange, Concentration: ConjureAnimalsSeconds, Somatic: true},
 	{ID: MessageSpell, Label: "Message", Casting: CastingAction, RangeFeet: 120, NoVerbal: true, Somatic: true, MaterialText: "a copper wire"},
 	{ID: CommuneNatureSpell, Label: "Commune with Nature", Level: 5, Casting: CastingMinute, Ritual: true, Somatic: true},
 	{ID: LongstriderSpell, Label: "Longstrider", Level: 1, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pinch of dirt"},

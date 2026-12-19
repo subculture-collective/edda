@@ -224,7 +224,18 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	aura := srd521.ApplyAuraOfProtection(&withAura, &conditions)
 	modifier := withAura.Saves[effect.Ability]
 	p.Modifier = &modifier
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, declared, conditions, intent})
+	pack := ""
+	if effect.Ability == "strength" {
+		now, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		pack, err = PackStrengthCast(ctx, database, campaign.ID, pc.ID, now, encounter)
+		if err != nil {
+			return nil, err
+		}
+	}
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, declared, conditions, intent, pack})
 	if err != nil {
 		return nil, err
 	}
@@ -234,6 +245,10 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		against = fmt.Sprintf("against DC %d", effect.DC)
 	}
 	notes, sources := saveDamageNotes(sheet, effect, conditions)
+	if pack != "" {
+		notes = append(notes, "Conjure Animals: Advantage on this Strength saving throw.")
+		sources = append(sources, srd521.ConjureAnimalsSource)
+	}
 	p.Options = append([]string{fmt.Sprintf("%s saving throw %s for half of %dd%d %s damage. Current HP %d.", titled(effect.Ability), against, effect.DiceCount, effect.DieSides, titled(effect.DamageType), pc.HP)}, notes...)
 	if aura {
 		p.Options = append(p.Options, "Aura of Protection: your Charisma modifier (at least +1) is added to this saving throw while you are not Incapacitated.")

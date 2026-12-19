@@ -31,7 +31,8 @@ type Check struct {
 	// Enhanced names the live Enhance Ability cast on the roller for this
 	// check's ability. It gives an ability check Advantage, never a save or an
 	// attack.
-	Enhanced string
+	Enhanced     string
+	SpectralPack bool
 	// Conditions is the roller's server-known condition state. Features that
 	// depend on it, such as Danger Sense, need it: nil means unknown.
 	Conditions *Conditions
@@ -225,6 +226,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EnhanceAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, EnhanceSource)
+	}
+	if check.SpectralPack && check.Kind == SavingThrow && check.Ability == "strength" {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, ConjureAnimalsAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, ConjureAnimalsSource)
 	}
 	if EnlargeStrengthAdvantage(sheet, check) {
 		check.Advantage = true

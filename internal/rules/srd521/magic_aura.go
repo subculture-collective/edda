@@ -15,6 +15,8 @@ const (
 // MagicAura records the admission and duration of one actual illusion source.
 // Mask and False Aura interpretation are separate consumers.
 type MagicAura struct {
+	MaskType  string `json:"mask_type,omitempty"`
+	MaskOrder int    `json:"mask_order,omitempty"`
 	Order     int    `json:"false_aura_order,omitempty"`
 	FalseAura string `json:"false_aura,omitempty"`
 	Cast      string `json:"cast_id"`
@@ -26,7 +28,7 @@ type MagicAura struct {
 }
 
 func (a MagicAura) Valid() bool {
-	return (a.FalseAura == "" && a.Order == 0 || a.Mode == "false-aura" && a.Order >= 1 && ValidFalseAura(a.FalseAura)) && a.Cast != "" && (a.Mode == "mask" || a.Mode == "false-aura") && a.LastAt >= 0 && a.Days >= 1 && a.Days <= MagicAuraDays &&
+	return (a.MaskType == "" && a.MaskOrder == 0 || a.Mode == "mask" && ValidMaskType(a.MaskType) && a.MaskOrder >= 1) && (a.FalseAura == "" && a.Order == 0 || a.Mode == "false-aura" && a.Order >= 1 && ValidFalseAura(a.FalseAura)) && a.Cast != "" && (a.Mode == "mask" || a.Mode == "false-aura") && a.LastAt >= 0 && a.Days >= 1 && a.Days <= MagicAuraDays &&
 		a.Permanent == (a.Days == MagicAuraDays) && (!a.Permanent && a.ExpiresAt-a.LastAt == MagicAuraSeconds || a.Permanent && a.ExpiresAt == 0)
 }
 
@@ -98,4 +100,34 @@ func ApplyFalseAura(facts DetectMagicFacts, effect MagicAura, now int) DetectMag
 		}
 	}
 	return facts
+}
+
+var magicMaskTypes = strings.Fields("aberration beast celestial construct dragon elemental fey fiend giant humanoid monstrosity ooze plant undead")
+
+func ValidMaskType(kind string) bool { return slices.Contains(magicMaskTypes, kind) }
+func MagicMaskChoice(choice string) (string, bool) {
+	kind, ok := strings.CutPrefix(choice, "mask-as-")
+	return kind, ok && ValidMaskType(kind)
+}
+func MagicMaskChoices() []SpellChoice {
+	out := make([]SpellChoice, 0, len(magicMaskTypes))
+	for _, t := range magicMaskTypes {
+		out = append(out, SpellChoice{ID: "mask-as-" + t, Label: "Creature Mask: " + t})
+	}
+	return out
+}
+func ApparentMagicType(marks map[string]MagicAura, actual string, now int) string {
+	var best MagicAura
+	for _, m := range marks {
+		if m.Mode != "mask" || m.MaskType == "" || !m.Live(now) {
+			continue
+		}
+		if best.MaskType == "" || m.LastAt > best.LastAt || m.LastAt == best.LastAt && m.MaskOrder > best.MaskOrder {
+			best = m
+		}
+	}
+	if best.MaskType != "" {
+		return best.MaskType
+	}
+	return actual
 }

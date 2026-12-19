@@ -28,6 +28,9 @@ func (m *coinMock) CoinState(context.Context, uuid.UUID) (*srd521.SheetEconomy, 
 func (m *coinMock) PreviewCoinAction(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
 	m.intents = append(m.intents, intent)
 	p := &game.ActionPreview{Available: m.refusal == "", Reason: m.refusal, ExpectedRevision: "coins", Intent: intent, Options: []string{"Ruling for " + intent.Kind + "."}}
+	if intent.Kind == srd521.TradeBuy && intent.EntryID == "offer-ammo" {
+		p.Options = []string{"Buy one listed bundle of Crossbow Bolts (20 pieces) for 1 GP."}
+	}
 	if intent.Kind == srd521.TradeSell {
 		p.Targets = m.targets
 	}
@@ -137,6 +140,18 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 		if a.coinRequest != nil || len(m.requests) != 2 {
 			t.Fatal("cancel committed")
 		}
+	}
+
+	m.state.Offers = append(m.state.Offers, srd521.SheetOffer{ID: "offer-ammo", Direction: "sells", Name: "Crossbow Bolts", PriceCP: 100})
+	send("/coins")
+	send("/buy 3 1gp")
+	shows("Crossbow Bolts (20 pieces)")
+	if a.coinRequest == nil || a.coinRequest.Intent.EntryID != "offer-ammo" {
+		t.Fatal("lost the ammunition purchase")
+	}
+	send("/cancel-coins")
+	if a.coinRequest != nil || len(m.requests) != 2 {
+		t.Fatal("canceled ammunition purchase committed")
 	}
 
 	// With two eligible items the player names one.

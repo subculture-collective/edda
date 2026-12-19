@@ -11,11 +11,15 @@ func foeProfile(t *testing.T, slug string) FoeStatBlock {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return FoeStatBlock{Slug: slug, Version: version}
+	p := FoeStatBlock{Slug: slug, Version: version}
+	if slug == FoeMummy {
+		p.Size = "medium"
+	}
+	return p
 }
 
 func TestFoeRosterRecordsArePinned(t *testing.T) {
-	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeGhast: "undead", FoeImp: "fiend", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct"}
+	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeGhast: "undead", FoeImp: "fiend", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct", FoeMummy: "undead"}
 	for _, slug := range FoeRosterSlugs() {
 		p := foeProfile(t, slug)
 		m, err := p.Record()

@@ -45,6 +45,7 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		foe.Speed = m.Speeds["walk"]
 	}
 	if t.Foe != nil {
+		foe.Size = t.Foe.Size
 		m, err := t.Foe.Record()
 		if err != nil {
 			return combat.FoeStart{}, err

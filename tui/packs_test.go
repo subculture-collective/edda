@@ -938,3 +938,45 @@ func TestTUITinderboxFire(t *testing.T) {
 		t.Fatal(m.requests)
 	}
 }
+
+func (m *packMock) PreviewAmmoAction(_ context.Context, _ uuid.UUID, entry string, recover bool) (*game.ActionPreview, error) {
+	kind := srd521.AmmoStoreAction
+	if recover {
+		kind = srd521.AmmoRecoverAction
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "ammo", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
+}
+func TestTUIAmmoRecoveryAndStore(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id, store := uuid.NewString(), uuid.NewString()
+	send("/ammo-store " + id + " " + store)
+	send("/cancel-ammo")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/ammo-store " + id + " " + store)
+	send("/confirm-ammo")
+	m.fail = false
+	send("/confirm-ammo")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.Kind != srd521.AmmoStoreAction || m.requests[0].Intent.EntryID != id+":"+store {
+		t.Fatal(m.requests)
+	}
+	send("/recover-ammo")
+	send("/confirm-ammo")
+	if len(m.requests) != 3 || m.requests[2].Intent.Kind != srd521.AmmoRecoverAction || m.requests[2].Intent.EntryID != "" {
+		t.Fatal(m.requests)
+	}
+}

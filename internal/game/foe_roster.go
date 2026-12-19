@@ -8,13 +8,18 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
 )
 
 // Roster foes in encounter previews (docs/foe-roster.md).
+const mummyGlarePreview = "Dreadful Glare uses the Mummy’s Action: a visible creature within 60 feet that isn’t immune makes a DC 11 Wisdom save. On failure it is Frightened until the end of the Mummy’s next turn. On success it is immune to that Mummy’s glare for 24 hours."
 
 // foeStartOptions describes a roster foe joining an encounter: its record's
 // public numbers, its approach and each attack it plays.
 func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
+	if target.Foe.Slug == srd521.FoeMummy {
+		return []string{fmt.Sprintf("%s: %s Mummy, AC %d; initiative %+d; speed %d feet.", target.Name, target.Foe.Size, m.AC, m.Initiative.Modifier, m.Speeds["walk"]), mummyGlarePreview}
+	}
 	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, m.Name, m.AC, m.Initiative.Modifier, m.Speeds["walk"])}
 	reach, _ := target.Foe.FoeReach()
 	if note := beyondRangeNote(target.Name, target.Space, reach, "range", m.Speeds["walk"]); note != "" {
@@ -57,6 +62,12 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	m, err := turn.Foe.Record()
 	if err != nil {
 		return nil, err
+	}
+	if turn.Foe.Slug == srd521.FoeMummy {
+		if turn.MummyGlareTarget() == uuid.Nil {
+			return []string{"Dreadful Glare needs one visible character within 60 feet in the supported two-actor encounter. No Rotting Fist or Multiattack is available."}, nil
+		}
+		return []string{mummyGlarePreview}, nil
 	}
 	if turn.FoeHoldPersonNow() {
 		return []string{fmt.Sprintf("The %s casts Hold Person on %s as its Action (1/Day). You may answer the casting with Counterspell; otherwise you make a Wisdom saving throw against DC 12 or have the Paralyzed condition. It does not attack this turn.", m.Name, pc.Name)}, nil

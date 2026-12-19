@@ -47,6 +47,9 @@ var monsters153JSON []byte
 //go:embed testdata/monsters_160.json
 var monsters160JSON []byte
 
+//go:embed testdata/monsters_168.json
+var mummyMonstersJSON []byte
+
 // Roster slugs.
 const (
 	FoeSkeleton       = "skeleton"
@@ -58,6 +61,7 @@ const (
 	FoeImp            = "imp"
 	FoeCultistFanatic = "cultist-fanatic"
 	FoeAnimatedArmor  = "animated-armor"
+	FoeMummy          = "mummy"
 )
 
 // FoeProfile is the npcs.properties.srd521_target profile of a roster foe.
@@ -68,15 +72,23 @@ const FoeProfile = "stat-block-v1"
 type FoeStatBlock struct {
 	Slug    string `json:"slug"`
 	Version string `json:"version"`
+	Size    string `json:"size,omitempty"`
 }
 
 // FoeRosterSlugs lists the roster.
 func FoeRosterSlugs() []string {
-	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeCultistFanatic, FoeAnimatedArmor}
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy}
 }
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
 var foeImplemented = map[string][]string{
+	FoeMummy: {"monster/stat-block", "defense/damage-vulnerability", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision",
+		"action/saving-throw", "save/wis", "target/creature", "condition/frightened", "save/success-immunity",
+		// Multiattack and the complete Rotting Fist contract are retained,
+		// not playable. No discarded curse or invented damage-only attack.
+		"action/multiattack", "multiattack/additional-action", "action/melee-attack", "effect/bludgeoning-damage", "effect/necrotic-damage", "requirement/target-creature",
+		"effect/curse", "effect/no-hit-point-recovery", "effect/hit-point-maximum-no-reset", "effect/hit-point-maximum-reduction", "effect/die-at-zero-hit-points"},
+
 	FoeLemure: {"monster/stat-block", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "sense/darkvision-unimpeded-by-magical-darkness",
 		"action/melee-attack", "effect/poison-damage",
 		// Hellish Restoration, retained.
@@ -129,6 +141,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 	switch slug {
 	case FoeSkeleton:
 		return SkeletonRecord()
+	case FoeMummy:
+		data = mummyMonstersJSON
 	case FoeLemure:
 		data = monsters166JSON
 	case FoePriestAcolyte:
@@ -161,6 +175,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 		}
 		ok := m.availableWith(implemented)
 		switch slug {
+		case FoeMummy:
+			ok = ok && mummyShape(m)
 		case FoeLemure:
 			// matches checks the keys against the small-creature list; the
 			// profile's own list is checked above.
@@ -227,7 +243,7 @@ func (p FoeStatBlock) Record() (Monster, error) {
 	if err != nil {
 		return Monster{}, err
 	}
-	if p.Version != version {
+	if p.Version != version || p.Slug == FoeMummy && !slices.Contains(m.Sizes, p.Size) || p.Slug != FoeMummy && p.Size != "" {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
 	}
 	return m, nil

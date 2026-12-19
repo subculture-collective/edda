@@ -153,6 +153,7 @@ type CohortPlan struct {
 	Seeming           []SeemingTargetPlan
 	DancingLights     *DancingLightsPlan
 	MageHand          *MageHandPlan
+	Pack              *PackPlacement
 	FlamingSphere     *FlamingSpherePlan
 	// The recipient spends its action, using the concentrating caster's DC.
 	DragonBreathDC     int
@@ -851,18 +852,28 @@ func readSenseFindings(ctx context.Context, database statedb.DBTX, campaign doma
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_sense' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_sense' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties->'srd521_sense',n.properties->'srd521_magic_aura' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.properties ? 'srd521_sense' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var f CohortFinding
-		var raw []byte
-		if err := rows.Scan(&f.ID, &f.Name, &raw); err != nil {
+		var raw, aura []byte
+		if err := rows.Scan(&f.ID, &f.Name, &raw, &aura); err != nil {
 			return nil, err
 		}
-		if !exactFields(raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "direction", "barrier", "sense", "kind") || json.Unmarshal(raw, &f.Facts) != nil || f.Facts.Profile != senseProfile || f.Facts.Hidden == nil || *f.Facts.Hidden || f.Facts.Location != *pc.CurrentLocationID || !slices.Contains(f.Facts.Actors, pc.ID) || !SenseAllows(spell, f.Facts) {
+		if !exactFields(raw, "profile", "actor_ids", "location_id", "hidden", "distance_feet", "direction", "barrier", "sense", "kind") || json.Unmarshal(raw, &f.Facts) != nil || f.Facts.Profile != senseProfile || f.Facts.Hidden == nil || *f.Facts.Hidden || f.Facts.Location != *pc.CurrentLocationID || !slices.Contains(f.Facts.Actors, pc.ID) {
+			continue
+		}
+		if spell == srd521.DetectEvilGoodSpell && f.Facts.Sense == "creature-type" {
+			f.Facts.Subject = magicTypeFromMarks(aura, f.Facts.Subject, now)
+		}
+		if !SenseAllows(spell, f.Facts) {
 			continue
 		}
 		out = append(out, f)
@@ -1229,6 +1240,7 @@ var cohortRules = map[string]string{
 	srd521.HideousLaughterSpell:           "A creature you can see within 30 feet, one more for each slot level above 1, makes a Wisdom saving throw, Concentration up to 1 minute. Failure: the Prone and Incapacitated conditions for the duration, and it can't end Prone on itself. At the end of each of its turns and each time it takes damage it saves again, with Advantage after damage; a success ends the spell on it. Encounter only.",
 	srd521.DancingLightsSpell:             "Each light sheds Dim Light for 10 feet. Keep lights within 20 feet of another and within 120 feet of you. Concentration lasts up to 1 minute.",
 	srd521.MageHandSpell:                  "A spectral hand lasts up to 1 minute within 30 feet. It can carry up to 10 pounds. It cannot attack or activate magic items.",
+	srd521.ConjureAnimalsSpell:            "Magic action, 60 feet, V/S, Concentration up to 10 minutes. One Large intangible pack appears in a visible, unoccupied space. A verified distance of 5 feet or less gives the caster Advantage on Strength saving throws only. Pack movement and damage are not played.",
 	srd521.FlamingSphereSpell:             "Action, 60 feet, V/S/M wax, Concentration 1 minute. Stationary 5-foot-diameter sphere in actual unoccupied ground, Bright Light 20 feet and Dim Light 20 feet farther. Actual contact ignites known unattended flammable objects. Placement does not damage creatures. Movement and combat damage remain unavailable.",
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
@@ -1564,6 +1576,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.ConjureAnimalsSpell:
+		if envelope.Build.Class != "ranger" || choice != "" || intent.SlotLevel != 3 || len(srd521.MetamagicPicks(intent.EntryID)) != 0 {
+			blocked = "Conjure Animals needs the isolated Ranger level 3 placement cast."
+		} else {
+			blocked, err = prepareConjureAnimals(ctx, database, campaign, pc, plan)
+		}
 	case spell.ID == srd521.DispelMagicLow:
 		plan.DispelHigher = dispelHigher
 		if dispelHigher {
@@ -1745,11 +1763,20 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			blocked = "No authorized touch for a willing creature or an unattended object."
 			break
 		}
-		if plan.MagicAura.Mode == "false-aura" && !srd521.ValidFalseAura(choice) || plan.MagicAura.Mode == "mask" && choice != "" {
-			blocked = "Choose how the touched object should appear (or no object option for a creature)."
-			break
+		if plan.MagicAura.Mode == "false-aura" {
+			if !srd521.ValidFalseAura(choice) {
+				blocked = "Choose how the touched object should appear."
+				break
+			}
+			plan.MagicAura.FalseAura = choice
+		} else if choice != "" {
+			kind, ok := srd521.MagicMaskChoice(choice)
+			if !ok || plan.MagicAura.ActualType == "" || kind == plan.MagicAura.ActualType {
+				blocked = "Choose a different creature type for the willing touched creature with a pinned actual type."
+				break
+			}
+			plan.MagicAura.MaskType = kind
 		}
-		plan.MagicAura.FalseAura = choice
 		plan.Targets = []CohortTarget{*target}
 	case spell.ID == srd521.DetectThoughtsSpell:
 		plan.Targets = []CohortTarget{self}
@@ -2324,6 +2351,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.DancingLights != nil || plan.MageHand != nil {
 		revision = append(revision, plan.DancingLights, plan.MageHand)
 	}
+	if plan.Pack != nil {
+		revision = append(revision, plan.Pack)
+	}
 	if plan.FlamingSphere != nil {
 		revision = append(revision, plan.FlamingSphere)
 	}
@@ -2838,14 +2868,16 @@ func isInitiateFree(choice string) bool {
 const HellishRebukeWindowReason = "Hellish Rebuke is a Reaction to taking damage from a creature you can see within 60 feet: cast it from the reaction window after the damaging hit."
 
 // DispelBreakTypeOf names a creator's creature type in the encounter, or "".
-func DispelBreakTypeOf(encounter *combat.Encounter) func(string) string {
-	return func(creator string) string {
-		id, err := uuid.Parse(creator)
+func DispelBreakTypeOf(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) (func(string) string, error) {
+	types := map[string]string{}
+	for _, a := range encounter.Actors {
+		kind, err := MagicCreatureType(ctx, db, campaign, a.ID, ChannelCreatureType(encounter, a.ID))
 		if err != nil {
-			return ""
+			return nil, err
 		}
-		return ChannelCreatureType(encounter, id)
+		types[a.ID.String()] = kind
 	}
+	return func(id string) string { return types[id] }, nil
 }
 
 // dispelBreakTargets offers each creature within reach, and the caster, that
@@ -2860,6 +2892,10 @@ func dispelBreakTargets(ctx context.Context, database statedb.DBTX, campaign dom
 	if encounter == nil || encounter.Status != "active" {
 		return nil, "Break Enchantment needs an active encounter: the types of the creatures behind a condition are known only there.", nil
 	}
+	types, err := DispelBreakTypeOf(ctx, database, campaign.ID, encounter)
+	if err != nil {
+		return nil, "", err
+	}
 	var out []CohortTarget
 	for _, h := range holders {
 		if h.HP <= 0 {
@@ -2869,7 +2905,7 @@ func dispelBreakTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		if i < 0 {
 			continue
 		}
-		if ended := srd521.DispelBreakInstances(encounter.Actors[i].Conditions, DispelBreakTypeOf(encounter)); len(ended) > 0 {
+		if ended := srd521.DispelBreakInstances(encounter.Actors[i].Conditions, types); len(ended) > 0 {
 			// The instances it would end are part of the revision; they are
 			// never shown.
 			ids := make([]string, 0, len(ended))

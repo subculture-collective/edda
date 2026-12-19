@@ -409,10 +409,195 @@ func TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight(t *te
 		return nil
 	})
 	result := f.act(srd521.MartialAttack, crossbow.String(), f.target, 10, 4)
-	if f.encounter().Status == "active" || !strings.Contains(result.Narrative, "half the ammunition") {
+	if f.encounter().Status == "active" {
 		t.Fatalf("the fight goes on: %s", result.Narrative)
 	}
+	if quantity, _, expended := f.itemState(bolts); quantity != 1 || expended != 3 {
+		t.Fatalf("premature recovery: %d %d", quantity, expended)
+	}
+	p = f.previewIntent(game.ActionIntent{Kind: srd521.AmmoRecoverAction})
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	req := f.request(p, uuid.Nil)
+	f.rollsBack(req, nil, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	winner, recovered := f.races(req)
+	recovery := receiptAs[srd521.AmmoRecoveryReceipt](t, recovered)
+	if recovery.TimeAfter-recovery.TimeBefore != 60 || len(recovery.Lines) != 1 || recovery.Lines[0].Spent != 3 || recovery.Lines[0].Recovered != 1 {
+		t.Fatalf("recovery %+v", recovery)
+	}
+	f.replays(winner, recovered)
+	f.refused(game.ActionIntent{Kind: srd521.AmmoRecoverAction}, "No spent ammunition")
 	if quantity, _, expended := f.itemState(bolts); quantity != 2 || expended != 0 {
 		t.Fatalf("after the fight: quantity %d expended %d", quantity, expended)
 	}
+}
+
+func TestIntegrationWeaponBackgroundArrows(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	f.monkWolfFoe(30)
+	f.exec("UPDATE npcs SET hp=100 WHERE id=$1", f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	bow := f.equip("shortbow", "Shortbow")
+	f.ammunition("ammunition/variant/bolts", "Arrows", 20)
+	f.refused(attackIntent(bow), "needs arrow ammunition")
+	arrows := f.ammunition("ammunition/variant/arrows", "Arrows", 20)
+	p := f.previewIntent(attackIntent(bow))
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	req := f.request(p, f.target)
+	f.rollsBack(req, []int{10, 4}, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	winner, result := f.races(req, 10, 4)
+	f.replays(winner, result)
+	if n, _, spent := f.itemState(arrows); n != 19 || spent != 1 {
+		t.Fatal(n, spent)
+	}
+}
+
+func TestIntegrationAmmoStoreAndPooledRecovery(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	quiver := f.ammunition("quiver", "Quiver", 1)
+	boltsCase := f.ammunition("case-crossbow-bolt", "Crossbow Bolt Case", 1)
+	arrows := f.ammunition("arrows", "First arrows", 19)
+	second := f.ammunition("arrows", "Second arrows", 1)
+	extra := f.ammunition("arrows", "Extra arrows", 1)
+	bolts := f.ammunition("bolts", "Crossbow bolts", 20)
+	intent := func(ammo, store uuid.UUID) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.AmmoStoreAction, EntryID: ammo.String() + ":" + store.String()}
+	}
+	f.refused(intent(arrows, boltsCase), "20-piece")
+	f.refused(intent(arrows, uuid.New()), "20-piece")
+	p := f.previewIntent(intent(arrows, quiver))
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	req := f.request(p, uuid.Nil)
+	f.rollsBack(req, nil, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	winner, result := f.races(req)
+	r := receiptAs[srd521.AmmoStoreReceipt](t, result)
+	if !r.Stored || r.Quantity != 19 || r.StoreID != quiver.String() {
+		t.Fatalf("store %+v", r)
+	}
+	f.replays(winner, result)
+	f.act(srd521.AmmoStoreAction, intent(second, quiver).EntryID, uuid.Nil)
+	f.refused(intent(extra, quiver), "20-piece")
+	f.act(srd521.AmmoStoreAction, intent(bolts, boltsCase).EntryID, uuid.Nil)
+	f.act(srd521.AmmoStoreAction, arrows.String()+":remove", uuid.Nil)
+	f.act(srd521.AmmoStoreAction, intent(extra, quiver).EntryID, uuid.Nil)
+	// Two real spent pieces from independently identified stacks share one search.
+	// Keep only the two single-piece stored stacks available to the bow.
+	f.exec(`UPDATE items SET quantity=0 WHERE id=$1`, arrows)
+	bow := f.equip("shortbow", "Shortbow")
+	f.monkWolfFoe(30)
+	f.exec(`UPDATE npcs SET hp=9 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.act(srd521.MartialAttack, bow.String(), f.target, 15, 4)
+	f.refused(game.ActionIntent{Kind: srd521.AmmoRecoverAction}, "outside encounters")
+	f.act(srd521.MartialAttack, bow.String(), f.target, 15, 4)
+	if f.encounter().Status == "active" {
+		t.Fatal("fight not over")
+	}
+	for _, id := range []uuid.UUID{second, extra} {
+		if qty, _, spent := f.itemState(id); qty != 0 || spent != 1 {
+			t.Fatalf("spent stack %s: %d/%d", id, qty, spent)
+		}
+	}
+	search := f.request(f.previewIntent(game.ActionIntent{Kind: srd521.AmmoRecoverAction}), uuid.Nil)
+	f.rollsBack(search, nil, [2]string{"items", "UPDATE"}, [2]string{"campaign_time", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	search, result = f.races(search)
+	f.replays(search, result)
+	f.refused(game.ActionIntent{Kind: srd521.AmmoRecoverAction}, "No spent ammunition")
+	recovery := receiptAs[srd521.AmmoRecoveryReceipt](t, result)
+	if len(recovery.Lines) != 1 || recovery.Lines[0].Spent != 2 || recovery.Lines[0].Recovered != 1 || recovery.TimeAfter-recovery.TimeBefore != 60 {
+		t.Fatalf("pooled recovery %+v", recovery)
+	}
+	a, _, spentA := f.itemState(second)
+	b, _, spentB := f.itemState(extra)
+	if a+b != 1 || spentA+spentB != 0 {
+		t.Fatal("wrong pooled total")
+	}
+	if a == 0 {
+		f.act(srd521.AmmoStoreAction, second.String()+":remove", uuid.Nil)
+	} else {
+		f.act(srd521.AmmoStoreAction, extra.String()+":remove", uuid.Nil)
+	}
+}
+
+// Every I03 projectile identity passes through the actual weapon attack,
+// including ammunition spent on a miss and a stale equivalent-stack swap.
+func TestIntegrationI03RangedPieceSources(t *testing.T) {
+	for _, tc := range []struct{ weapon, ammo, wrong string }{{"shortbow", "arrows", "bolts"}, {"longbow", "arrows", "bolts"}, {"sling", "bullets-sling", "bullets-firearm"}, {"light-crossbow", "bolts", "arrows"}, {"musket", "bullets-firearm", "bullets-sling"}, {"blowgun", "needles", "arrows"}} {
+		t.Run(tc.weapon, func(t *testing.T) {
+			f := newResourceTable(t, "fighter", 5, 10)
+			f.monkWolfFoe(20)
+			f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+			weapon := f.equip(tc.weapon, tc.weapon)
+			wrong := f.ammunition(tc.wrong, "Wrong ammunition", 10)
+			first := f.ammunition(tc.ammo, "Original stack", 2)
+			alt := f.ammunition(tc.ammo, "Alternate stack", 1)
+			f.act(combat.EncounterStart, "", f.target, 18, 1)
+			if tc.weapon == "sling" {
+				var shield uuid.UUID
+				f.must(testPool.QueryRow(t.Context(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Shield','armor','common',true,'{"srd521_id":"shield"}')RETURNING id`, f.campaign, f.actor).Scan(&shield))
+				f.refused(attackIntent(weapon), "another known free hand")
+				f.exec(`UPDATE items SET equipped=false WHERE id=$1`, shield)
+			}
+			p := f.previewIntent(attackIntent(weapon))
+			if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Original stack") {
+				t.Fatal(p)
+			}
+			req := f.request(p, f.target)
+			f.exec(`UPDATE items SET quantity=CASE WHEN id=$1 THEN 1 ELSE 2 END WHERE id IN($1,$2)`, first, alt)
+			before := campaignSnapshot(t, f.campaign)
+			if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, req); err == nil || campaignSnapshot(t, f.campaign) != before {
+				t.Fatalf("changed ammunition accepted: %v", err)
+			}
+			p = f.previewIntent(attackIntent(weapon))
+			terminal, err := f.featureEngine().PreviewWeaponAttack(t.Context(), f.campaign, weapon, "")
+			f.must(err)
+			if !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {
+				t.Fatal(terminal, p)
+			}
+			q := f.request(p, f.target)
+			result := f.roll(q, 1)
+			r := receiptAs[srd521.AttackReceipt](t, result)
+			if r.Outcome != "miss" {
+				t.Fatal(r)
+			}
+			if qty, _, spent := f.itemState(alt); qty != 1 || spent != 1 {
+				t.Fatal(qty, spent)
+			}
+			if qty, _, spent := f.itemState(wrong); qty != 10 || spent != 0 {
+				t.Fatal(qty, spent)
+			}
+			if qty, _, spent := f.itemState(first); qty != 1 || spent != 0 {
+				t.Fatal(qty, spent)
+			}
+			f.replays(q, result)
+		})
+	}
+}
+
+func TestIntegrationI03HordeBreakerSeparateStacks(t *testing.T) {
+	f, second := packHunterTable(t, srd521.FeatureHordeBreaker, true)
+	bow := f.equip("shortbow", "Shortbow")
+	one := f.ammunition("arrows", "One", 1)
+	two := f.ammunition("arrows", "Two", 1)
+	p := f.previewIntent(attackIntent(bow, "horde-"+second.String()))
+	if !p.Available {
+		t.Fatal(p)
+	}
+	q := f.request(p, f.target)
+	result := f.roll(q, 1, 1, 1, 1) // ranged against adjacent enemies: Disadvantage
+	r := receiptAs[srd521.AttackReceipt](t, result)
+	if r.Outcome != "miss" || r.HordeBreaker == nil || r.HordeBreaker.Outcome != "miss" {
+		t.Fatal(r)
+	}
+	for _, id := range []uuid.UUID{one, two} {
+		if qty, _, spent := f.itemState(id); qty != 0 || spent != 1 {
+			t.Fatal(id, qty, spent)
+		}
+	}
+	f.replays(q, result)
 }
