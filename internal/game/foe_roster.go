@@ -47,6 +47,8 @@ func foeTraitOptions(slug string) []string {
 		return []string{"It has Necrotic Resistance and Poison Immunity. One Bite is played; Claw and Stench require separate adjudication."}
 	case srd521.FoeQuasit:
 		return []string{"Magic Resistance: the Quasit has Advantage on saving throws against magic. A Rend hit poisons its target until the start of the Quasit’s next turn, without a saving throw."}
+	case srd521.FoeSprite:
+		return []string{"The Sprite's printed Fly Speed is 40 feet; this encounter does not run flight paths. Enchanting Bow, Heart Sight and Invisibility are unavailable."}
 	case srd521.FoeImp:
 		return []string{"Magic Resistance: it has Advantage on saving throws against spells."}
 	case srd521.FoeCultistFanatic:
