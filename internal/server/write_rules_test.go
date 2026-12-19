@@ -51,6 +51,8 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/spell-message":             handlers.AnyRulesWrite,
 	"PUT /character/words-of-creation-pair":    handlers.AnyRulesWrite,
 	"POST /rulings/burning-contact":            handlers.AnyRulesWrite,
+	"POST /rulings/tinderbox-fire":             handlers.AnyRulesWrite,
+	"POST /rulings/bullseye-lantern":           handlers.AnyRulesWrite,
 	"POST /rulings/air":                        handlers.AnyRulesWrite,
 	"POST /rulings/weather":                    handlers.AnyRulesWrite,
 	"POST /character/beast-speech":             handlers.AnyRulesWrite,
