@@ -395,6 +395,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if srd521.DepictionSpell(srd521.DepictionObserverSpell(intent.Kind, intent.EntryID)) {
 		return prepareMajorImageObservation(ctx, database, campaign, pc, intent, lock)
 	}
+	if _, ok, _ := srd521.ProgrammedInspectionTarget(intent.Kind, intent.EntryID); intent.Kind == srd521.ProgrammedObserve || ok {
+		return prepareProgrammedDiscovery(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.Kind == srd521.MinorIllusionTouch || (intent.Kind == srd521.AbilityCheck && (intent.EntryID == srd521.MinorIllusionStudy || intent.EntryID == srd521.MinorIllusionImageStudy)) {
 		return prepareIllusionStudy(ctx, database, campaign, pc, intent, lock)
 	}

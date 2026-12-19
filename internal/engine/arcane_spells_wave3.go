@@ -19,7 +19,7 @@ import (
 // Prestidigitation effect, the Divination count) is already in its saved build.
 // prior is how many times the divination spell was cast since the last Long
 // Rest before this casting.
-func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, prior int, dice srd521.Dice) error {
+func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, prior int, dice srd521.Dice, sheet *srd521.CharacterSheet) error {
 	spell, first := plan.Spell, targets[0]
 	result := func(t game.CohortTarget, outcome string) {
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
@@ -30,7 +30,7 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	case srd521.PrivateSanctumSpell:
 		return confirmPrivateSanctum(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.ProgrammedIllusionSpell:
-		return confirmProgrammedIllusion(ctx, tx, campaignID, pc, plan, first, request, r)
+		return confirmProgrammedIllusion(ctx, tx, campaignID, pc, plan, first, request, r, sheet)
 	case srd521.MisleadSpell:
 		return confirmMislead(ctx, tx, campaignID, pc, plan, first, request, r)
 	case srd521.MagicMouthSpell:

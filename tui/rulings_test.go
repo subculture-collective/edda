@@ -612,3 +612,33 @@ func TestTUISeemingAudienceRuling(t *testing.T) {
 		t.Fatalf("writes %+v", m.writes)
 	}
 }
+
+func (m *rulingMock) SetProgrammedDiscoveryAudience(_ context.Context, _, owner, actor uuid.UUID, d srd521.ProgrammedAudience) error {
+	if owner == m.owner && actor == m.actor && d.Scene == m.from && d.Valid() {
+		m.writes = append(m.writes, "programmed-audience")
+	}
+	return nil
+}
+func TestTUIProgrammedDiscoveryAudience(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	u.send("/gm")
+	yes := true
+	d := srd521.ProgrammedAudience{Cast: uuid.New(), Point: uuid.New(), Playback: uuid.New(), Scene: m.from, Witnesses: []srd521.ProgrammedWitness{{Actor: m.to, Sees: &yes, Hears: &yes, Reachable: &yes}}}
+	raw, _ := json.Marshal(d)
+	u.send("/gm programmed-discovery " + string(raw))
+	u.send("/cancel-gm")
+	if len(m.writes) != 0 {
+		t.Fatal("cancel")
+	}
+	u.send("/gm programmed-discovery " + string(raw))
+	u.send("/confirm-gm")
+	if len(m.writes) != 1 || m.writes[0] != "programmed-audience" {
+		t.Fatalf("writes %+v", m.writes)
+	}
+}

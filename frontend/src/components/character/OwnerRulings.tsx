@@ -6,6 +6,7 @@ import { DisguiseSelfControl } from './DisguiseSelfControl';
 import { MajorImageControl } from './MajorImageControl';
 import { ScriptReadControl } from './ScriptReadControl';
 import { SunburstOverlapControl } from './SunburstOverlapControl';
+import { ProgrammedDiscoveryControl } from './ProgrammedDiscoveryControl';
 import { IllusionSoundControl } from './IllusionSoundControl';
 import { PrivateHearingContacts } from './PrivateHearingContacts';
 import { AuthContext } from '../../context/auth';
@@ -85,6 +86,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
  <SeemingControl key={"seeming:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <DisguiseSelfControl key={"disguise:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <MajorImageControl key={"silent:"+campaign.id+actor} campaignId={campaign.id} actorId={actor} source="silent"/>
+ <ProgrammedDiscoveryControl key={"programmed:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <IllusionSoundControl key={"sound:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
  <BurningHazardControl key={"burning:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>
   </section>;

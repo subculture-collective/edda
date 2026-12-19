@@ -62,6 +62,7 @@ type StoredAction struct {
 	SeemingObservation   *SeemingObservationPlan  `json:"-"`
 	SeemingDismiss       *SeemingDismissPlan      `json:"-"`
 	DisguiseObservation  *DisguiseObservationPlan `json:"-"`
+	ProgrammedDiscovery  *ProgrammedDiscoveryPlan `json:"-"`
 	MissileClock         *MissileClock
 	ResourcefulRecipient uuid.UUID                  `json:"-"`
 	CampaignBackground   *srd521.CampaignBackground `json:"-"`

@@ -2084,6 +2084,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt = check
 		label = "Study observed depiction"
 		narrative = check.OutcomeText
+	} else if prepared.ProgrammedDiscovery != nil {
+		found, err := confirmProgrammedDiscovery(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt = found
+		tool = "srd_illusion_interaction"
+		label = "Inspect programmed image"
+		narrative = found.OutcomeText
 	} else if prepared.IllusionStudy != nil && prepared.IllusionStudy.Touch {
 		touched, err := confirmIllusionTouch(ctx, tx, campaignID, pc, prepared, request)
 		if err != nil {

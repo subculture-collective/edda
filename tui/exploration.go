@@ -33,66 +33,72 @@ type explorationEngine interface {
 
 // Each exploration or posture control keeps its own pending request.
 const (
-	doorControl            = "door"
-	travelControl          = "travel"
-	swimControl            = "swim-hour"
-	standControl           = "stand"
-	restControl            = "rest"
-	mountControl           = "mount"
-	dropControl            = "drop-prone"
-	burnControl            = "extinguish-burning"
-	illusionControl        = "study-sound"
-	imageStudyControl      = "study-image"
-	imageTouchControl      = "touch-image"
-	majorObserveControl    = "observe-major-image"
-	majorStudyControl      = "study-major-image"
-	majorTouchControl      = "touch-major-image"
-	seemingObserveControl  = "observe-seeming"
-	seemingStudyControl    = "study-seeming"
-	seemingTouchControl    = "touch-seeming"
-	seemingDismissControl  = "dismiss-seeming"
-	disguiseObserveControl = "observe-disguise-self"
-	disguiseStudyControl   = "study-disguise-self"
-	disguiseTouchControl   = "touch-disguise-self"
-	silentObserveControl   = "observe-silent-image"
-	silentStudyControl     = "study-silent-image"
-	silentTouchControl     = "touch-silent-image"
-	stepControl            = "step"
-	jumpControl            = "jump"
-	crawlControl           = "crawl"
+	doorControl              = "door"
+	travelControl            = "travel"
+	swimControl              = "swim-hour"
+	standControl             = "stand"
+	restControl              = "rest"
+	mountControl             = "mount"
+	dropControl              = "drop-prone"
+	burnControl              = "extinguish-burning"
+	illusionControl          = "study-sound"
+	imageStudyControl        = "study-image"
+	imageTouchControl        = "touch-image"
+	majorObserveControl      = "observe-major-image"
+	majorStudyControl        = "study-major-image"
+	majorTouchControl        = "touch-major-image"
+	seemingObserveControl    = "observe-seeming"
+	seemingStudyControl      = "study-seeming"
+	seemingTouchControl      = "touch-seeming"
+	seemingDismissControl    = "dismiss-seeming"
+	disguiseObserveControl   = "observe-disguise-self"
+	disguiseStudyControl     = "study-disguise-self"
+	disguiseTouchControl     = "touch-disguise-self"
+	silentObserveControl     = "observe-silent-image"
+	silentStudyControl       = "study-silent-image"
+	silentTouchControl       = "touch-silent-image"
+	stepControl              = "step"
+	jumpControl              = "jump"
+	crawlControl             = "crawl"
+	programmedObserveControl = "observe-programmed-illusion"
+	programmedStudyControl   = "study-programmed-illusion"
+	programmedTouchControl   = "touch-programmed-illusion"
 )
 
 var explorationUsage = map[string]string{
-	seemingStudyControl:    "Use /study-seeming OBSERVER_UUID RECIPIENT_UUID then /confirm-study-seeming or /cancel-study-seeming.",
-	seemingTouchControl:    "Use /touch-seeming OBSERVER_UUID RECIPIENT_UUID then matching confirm/cancel.",
-	seemingDismissControl:  "Use /dismiss-seeming CAST_UUID then matching confirm/cancel.",
-	seemingObserveControl:  "Use /observe-seeming [owned observer UUID]; read-only.",
-	majorStudyControl:      "Use /study-major-image [owned observer UUID], then /confirm-study-major-image or /cancel-study-major-image.",
-	majorTouchControl:      "Use /touch-major-image [owned observer UUID], then /confirm-touch-major-image or /cancel-touch-major-image.",
-	majorObserveControl:    "Use /observe-major-image [owned observer UUID]; read-only.",
-	illusionControl:        "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
-	imageStudyControl:      "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
-	imageTouchControl:      "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
-	swimControl:            "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
-	burnControl:            "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
-	doorControl:            "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
-	travelControl:          "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
-	restControl:            "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
-	mountControl:           "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
-	dropControl:            "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
-	stepControl:            "Use /step, then /confirm-step or /cancel-step.",
-	jumpControl:            "Use /jump FEET (1 through 30), or /jump dismiss to list active Jump casts and /jump dismiss NUMBER to preview dismissing one; then /confirm-jump or /cancel-jump.",
-	crawlControl:           "Use /crawl, then /confirm-crawl or /cancel-crawl.",
-	standControl:           "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
-	silentObserveControl:   "Use /observe-silent-image [owned observer UUID]; read-only.",
-	silentStudyControl:     "Use /study-silent-image [owned observer UUID], then /confirm-study-silent-image or /cancel-study-silent-image.",
-	silentTouchControl:     "Use /touch-silent-image [owned observer UUID], then /confirm-touch-silent-image or /cancel-touch-silent-image.",
-	disguiseObserveControl: "Use /observe-disguise-self [owned observer UUID]; read-only.",
-	disguiseStudyControl:   "Use /study-disguise-self UUID then matching confirm/cancel.",
-	disguiseTouchControl:   "Use /touch-disguise-self UUID then matching confirm/cancel.",
+	seemingStudyControl:      "Use /study-seeming OBSERVER_UUID RECIPIENT_UUID then /confirm-study-seeming or /cancel-study-seeming.",
+	seemingTouchControl:      "Use /touch-seeming OBSERVER_UUID RECIPIENT_UUID then matching confirm/cancel.",
+	seemingDismissControl:    "Use /dismiss-seeming CAST_UUID then matching confirm/cancel.",
+	seemingObserveControl:    "Use /observe-seeming [owned observer UUID]; read-only.",
+	majorStudyControl:        "Use /study-major-image [owned observer UUID], then /confirm-study-major-image or /cancel-study-major-image.",
+	majorTouchControl:        "Use /touch-major-image [owned observer UUID], then /confirm-touch-major-image or /cancel-touch-major-image.",
+	majorObserveControl:      "Use /observe-major-image [owned observer UUID]; read-only.",
+	illusionControl:          "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
+	imageStudyControl:        "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
+	imageTouchControl:        "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
+	swimControl:              "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
+	burnControl:              "Use /extinguish-burning to preview the adjudicated self-roll; /confirm-extinguish-burning or /cancel-extinguish-burning.",
+	doorControl:              "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
+	travelControl:            "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
+	restControl:              "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	mountControl:             "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
+	dropControl:              "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
+	stepControl:              "Use /step, then /confirm-step or /cancel-step.",
+	jumpControl:              "Use /jump FEET (1 through 30), or /jump dismiss to list active Jump casts and /jump dismiss NUMBER to preview dismissing one; then /confirm-jump or /cancel-jump.",
+	crawlControl:             "Use /crawl, then /confirm-crawl or /cancel-crawl.",
+	standControl:             "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
+	silentObserveControl:     "Use /observe-silent-image [owned observer UUID]; read-only.",
+	silentStudyControl:       "Use /study-silent-image [owned observer UUID], then /confirm-study-silent-image or /cancel-study-silent-image.",
+	silentTouchControl:       "Use /touch-silent-image [owned observer UUID], then /confirm-touch-silent-image or /cancel-touch-silent-image.",
+	disguiseObserveControl:   "Use /observe-disguise-self [owned observer UUID]; read-only.",
+	disguiseStudyControl:     "Use /study-disguise-self UUID then matching confirm/cancel.",
+	disguiseTouchControl:     "Use /touch-disguise-self UUID then matching confirm/cancel.",
+	programmedObserveControl: "Use /observe-programmed-illusion OBSERVER_UUID; read-only.",
+	programmedStudyControl:   "Use /study-programmed-illusion OBSERVER_UUID POINT_UUID then confirm/cancel.",
+	programmedTouchControl:   "Use /touch-programmed-illusion OBSERVER_UUID POINT_UUID then confirm/cancel.",
 }
 
-var explorationLabel = map[string]string{seemingStudyControl: "Study one appearance", seemingTouchControl: "Physically inspect one body", seemingDismissControl: "Dismiss Seeming", seemingObserveControl: "Read current bodily appearances", disguiseObserveControl: "Read appearance", disguiseStudyControl: "Study appearance", disguiseTouchControl: "Inspect apparent body", silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", jumpControl: "Jump", crawlControl: "Crawling", standControl: "Standing up"}
+var explorationLabel = map[string]string{programmedObserveControl: "Read current programmed performance", programmedStudyControl: "Study programmed image", programmedTouchControl: "Interact with programmed image", seemingStudyControl: "Study one appearance", seemingTouchControl: "Physically inspect one body", seemingDismissControl: "Dismiss Seeming", seemingObserveControl: "Read current bodily appearances", disguiseObserveControl: "Read appearance", disguiseStudyControl: "Study appearance", disguiseTouchControl: "Inspect apparent body", silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", jumpControl: "Jump", crawlControl: "Crawling", standControl: "Standing up"}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -134,6 +140,10 @@ func (a *App) explorationRequest(control string) **engine.PreparedAction {
 		return &a.records.gm.majorTouchRequest
 	case majorObserveControl:
 		return &a.records.gm.imageStudyRequest
+	case programmedObserveControl, programmedStudyControl:
+		return &a.records.gm.programmedStudyRequest
+	case programmedTouchControl:
+		return &a.records.gm.programmedTouchRequest
 	case imageStudyControl:
 		return &a.records.gm.imageStudyRequest
 	case imageTouchControl:
@@ -186,7 +196,7 @@ func (a *App) updateExploration(msg tea.Msg) (tea.Cmd, bool) {
 		if len(fields) == 0 {
 			return nil, false
 		}
-		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, jumpControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl, majorObserveControl, majorStudyControl, majorTouchControl, silentObserveControl, silentStudyControl, silentTouchControl, disguiseObserveControl, disguiseStudyControl, disguiseTouchControl, seemingObserveControl, seemingStudyControl, seemingTouchControl, seemingDismissControl} {
+		for _, control := range []string{doorControl, travelControl, standControl, dropControl, crawlControl, stepControl, jumpControl, mountControl, restControl, swimControl, burnControl, illusionControl, imageStudyControl, imageTouchControl, majorObserveControl, majorStudyControl, majorTouchControl, silentObserveControl, silentStudyControl, silentTouchControl, disguiseObserveControl, disguiseStudyControl, disguiseTouchControl, seemingObserveControl, seemingStudyControl, seemingTouchControl, seemingDismissControl, programmedObserveControl, programmedStudyControl, programmedTouchControl} {
 			if slices.Contains([]string{"/" + control, "/confirm-" + control, "/cancel-" + control}, fields[0]) {
 				return a.submitExploration(control, fields[0], fields[1:]), true
 			}
@@ -207,6 +217,10 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	ctx, campaign, usage := a.ctx, dbutil.FromPgtype(a.campaign.ID), explorationUsage[control]
 	if (control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl || control == seemingObserveControl) && command != "/"+control {
+		a.systemSay(usage)
+		return nil
+	}
+	if control == programmedObserveControl && command != "/"+control {
 		a.systemSay(usage)
 		return nil
 	}
@@ -318,6 +332,31 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		}
 		numbers = nil
 	}
+	if control == programmedObserveControl || control == programmedStudyControl || control == programmedTouchControl {
+		expected := 2
+		if control == programmedObserveControl {
+			expected = 1
+		}
+		if len(args) != expected {
+			a.systemSay(usage)
+			return nil
+		}
+		var err error
+		observer, err = uuid.Parse(args[0])
+		if err != nil || observer == uuid.Nil {
+			a.systemSay(usage)
+			return nil
+		}
+		if expected == 2 {
+			point, e := uuid.Parse(args[1])
+			if e != nil || point == uuid.Nil {
+				a.systemSay(usage)
+				return nil
+			}
+			choice = point.String()
+		}
+		numbers = nil
+	}
 	if control == seemingStudyControl || control == seemingTouchControl {
 		if len(args) != 2 {
 			a.systemSay(usage)
@@ -363,7 +402,7 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			numbers = nil
 		}
 	}
-	posture := control == seemingStudyControl || control == seemingTouchControl || control == seemingDismissControl || control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl || control == seemingObserveControl || control == silentStudyControl || control == silentTouchControl || control == disguiseStudyControl || control == disguiseTouchControl || control == majorStudyControl || control == majorTouchControl || control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl || (control == jumpControl && !jumpDismiss)
+	posture := control == programmedObserveControl || control == programmedStudyControl || control == programmedTouchControl || control == seemingStudyControl || control == seemingTouchControl || control == seemingDismissControl || control == majorObserveControl || control == silentObserveControl || control == disguiseObserveControl || control == seemingObserveControl || control == silentStudyControl || control == silentTouchControl || control == disguiseStudyControl || control == disguiseTouchControl || control == majorStudyControl || control == majorTouchControl || control == illusionControl || control == imageStudyControl || control == imageTouchControl || control == burnControl || control == swimControl || control == restControl || control == mountControl || control == standControl || control == dropControl || control == crawlControl || control == stepControl || (control == jumpControl && !jumpDismiss)
 	if len(numbers) > 1 || (posture && len(numbers) != 0) {
 		a.systemSay(usage)
 		return nil
@@ -466,6 +505,18 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 			} else {
 				prepared.err = errors.New("scene depiction unavailable")
 			}
+		case programmedObserveControl, programmedStudyControl, programmedTouchControl:
+			if svc, ok := a.engine.(interface {
+				PreviewProgrammedDiscovery(context.Context, uuid.UUID, uuid.UUID, string) (*game.ActionPreview, error)
+			}); ok {
+				mode := control
+				if control != programmedObserveControl {
+					mode += ":" + choice
+				}
+				prepared.preview, prepared.err = svc.PreviewProgrammedDiscovery(ctx, campaign, observer, mode)
+			} else {
+				prepared.err = errors.New("Programmed performance unavailable")
+			}
 		case imageStudyControl, imageTouchControl:
 			if svc, ok := a.engine.(interface {
 				PreviewMinorIllusionObject(context.Context, uuid.UUID, uuid.UUID, string) (*game.ActionPreview, error)
@@ -539,6 +590,10 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + preview.Reason)
 		return
 	}
+	if msg.control == programmedObserveControl {
+		a.systemSay(strings.Join(preview.Options, " ") + " " + preview.Reason)
+		return
+	}
 	var target uuid.UUID
 	destination := ""
 	if msg.control == travelControl || (msg.control == jumpControl && preview.Intent.Kind == game.DismissJump) {
@@ -570,7 +625,7 @@ func (a *App) explorationPrepared(msg explorationPreparedMsg) {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + usage)
 		return
 	}
-	if !preview.Available && (msg.control == illusionControl || msg.control == imageStudyControl || msg.control == imageTouchControl || (msg.control == majorObserveControl || msg.control == majorStudyControl || msg.control == majorTouchControl || msg.control == silentStudyControl || msg.control == silentTouchControl || msg.control == disguiseStudyControl || msg.control == disguiseTouchControl || msg.control == seemingStudyControl || msg.control == seemingTouchControl)) && len(preview.Options) > 0 {
+	if !preview.Available && (msg.control == programmedStudyControl || msg.control == programmedTouchControl || msg.control == illusionControl || msg.control == imageStudyControl || msg.control == imageTouchControl || (msg.control == majorObserveControl || msg.control == majorStudyControl || msg.control == majorTouchControl || msg.control == silentStudyControl || msg.control == silentTouchControl || msg.control == disguiseStudyControl || msg.control == disguiseTouchControl || msg.control == seemingStudyControl || msg.control == seemingTouchControl)) && len(preview.Options) > 0 {
 		a.systemSay(strings.Join(preview.Options, " ") + " " + preview.Reason)
 		return
 	}

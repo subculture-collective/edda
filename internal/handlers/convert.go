@@ -97,6 +97,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_fly_landing")
 	delete(stats, srd521.PrivateSanctumPlacementKey)
 	delete(stats, srd521.PrivateSanctumWardsKey)
+	delete(stats, srd521.ProgrammedDiscoveryAudienceKey)
+	delete(stats, srd521.ProgrammedDiscernedKey)
 	delete(stats, srd521.ProgrammedIllusionDraftKey)
 	delete(stats, srd521.ProgrammedIllusionMarksKey)
 	delete(stats, srd521.ProgrammedIllusionEventKey)
