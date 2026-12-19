@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 407,
-   "supported": 67,
-   "partial": 39
+   "unavailable": 405,
+   "supported": 74,
+   "partial": 34
   },
   "mechanic_keys": {
-   "unavailable": 1042,
-   "partial": 200,
-   "supported": 93
+   "unavailable": 1040,
+   "partial": 190,
+   "supported": 105
   }
  },
  "deduplication": {
@@ -50,7 +50,6 @@
    2121
   ],
   "blocked_by_items": [
-   "I03",
    "I06",
    "I08",
    "I09",
@@ -201,26 +200,6 @@
   "note": "Gate #280 cannot qualify an item family until every owner below is done. Closing #278 establishes no playable support."
  },
  "followups": [
-  {
-   "item": "I03",
-   "title": "Count and spend ammunition",
-   "scope": "Spend one piece of ammunition per attack, recover half after the fight, and read quivers and cases as ammunition stores.",
-   "records": [
-    "srd-5.2.1:content/items/ammunition/variant/arrows",
-    "srd-5.2.1:content/items/ammunition/variant/bolts",
-    "srd-5.2.1:content/items/ammunition/variant/bullets-firearm",
-    "srd-5.2.1:content/items/ammunition/variant/bullets-sling",
-    "srd-5.2.1:content/items/ammunition/variant/needles",
-    "srd-5.2.1:content/items/case-crossbow-bolt/variant/standard",
-    "srd-5.2.1:content/items/quiver/variant/standard"
-   ],
-   "pages": [
-    91,
-    94,
-    96,
-    99
-   ]
-  },
   {
    "item": "I06",
    "title": "Wear any armor from the Armor table",
@@ -12736,28 +12715,25 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction",
+     "internal/rules/srd521/ammunition.go:AmmunitionBundle",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
      "internal/game/weapon_gear.go:ReadAmmunition",
-     "internal/engine/weapon_attack.go:spendWeaponGear",
-     "internal/engine/weapon_attack.go:recoverWeaponGear"
+     "internal/engine/weapon_attack.go:spendWeaponGear"
     ],
     "tests": [
-     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits"
     ],
     "integration": [
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery",
+     "internal/handlers/coin_actions_integration_test.go:TestIntegrationPurchasedAmmunitionPieces",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationI03RangedPieceSources"
     ]
    },
-   "gaps": [
-    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition/variant/bolts",
@@ -12778,28 +12754,25 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction",
+     "internal/rules/srd521/ammunition.go:AmmunitionBundle",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
      "internal/game/weapon_gear.go:ReadAmmunition",
-     "internal/engine/weapon_attack.go:spendWeaponGear",
-     "internal/engine/weapon_attack.go:recoverWeaponGear"
+     "internal/engine/weapon_attack.go:spendWeaponGear"
     ],
     "tests": [
-     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits"
     ],
     "integration": [
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery",
+     "internal/handlers/coin_actions_integration_test.go:TestIntegrationPurchasedAmmunitionPieces",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationI03RangedPieceSources"
     ]
    },
-   "gaps": [
-    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition/variant/bullets-firearm",
@@ -12820,28 +12793,30 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction",
+     "internal/rules/srd521/ammunition.go:AmmunitionBundle",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
      "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
-     "internal/engine/weapon_attack.go:recoverWeaponGear"
+     "internal/rules/srd521/ammunition.go:AmmunitionPieceWeight",
+     "internal/game/ammunition_stores.go:pouchAmmunitionFits",
+     "internal/game/backpack.go:BackpackMeasureReason"
     ],
     "tests": [
-     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits",
+     "internal/rules/srd521/ammunition_test.go:TestPouchAmmunitionSource"
     ],
     "integration": [
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery",
+     "internal/handlers/coin_actions_integration_test.go:TestIntegrationPurchasedAmmunitionPieces",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationI03RangedPieceSources",
+     "internal/handlers/ammunition_pouch_integration_test.go:TestIntegrationI03MeasuredAmmunitionPouch"
     ]
    },
-   "gaps": [
-    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition/variant/bullets-sling",
@@ -12862,28 +12837,30 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction",
+     "internal/rules/srd521/ammunition.go:AmmunitionBundle",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
      "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
-     "internal/engine/weapon_attack.go:recoverWeaponGear"
+     "internal/rules/srd521/ammunition.go:AmmunitionPieceWeight",
+     "internal/game/ammunition_stores.go:pouchAmmunitionFits",
+     "internal/game/backpack.go:BackpackMeasureReason"
     ],
     "tests": [
-     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits",
+     "internal/rules/srd521/ammunition_test.go:TestPouchAmmunitionSource"
     ],
     "integration": [
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery",
+     "internal/handlers/coin_actions_integration_test.go:TestIntegrationPurchasedAmmunitionPieces",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationI03RangedPieceSources",
+     "internal/handlers/ammunition_pouch_integration_test.go:TestIntegrationI03MeasuredAmmunitionPouch"
     ]
    },
-   "gaps": [
-    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition/variant/needles",
@@ -12904,28 +12881,30 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction",
+     "internal/rules/srd521/ammunition.go:AmmunitionBundle",
      "internal/rules/srd521/weapon_attack.go:AmmunitionIDs",
      "internal/game/weapon_gear.go:ReadAmmunition",
      "internal/engine/weapon_attack.go:spendWeaponGear",
-     "internal/engine/weapon_attack.go:recoverWeaponGear"
+     "internal/rules/srd521/ammunition.go:AmmunitionPieceWeight",
+     "internal/game/ammunition_stores.go:pouchAmmunitionFits",
+     "internal/game/backpack.go:BackpackMeasureReason"
     ],
     "tests": [
-     "internal/rules/srd521/weapon_attack_test.go:TestAmmunitionAndLoading"
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits",
+     "internal/rules/srd521/ammunition_test.go:TestPouchAmmunitionSource"
     ],
     "integration": [
-     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationLoadingWeaponSpendsAmmunitionAndFindsHalfAfterTheFight"
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery",
+     "internal/handlers/coin_actions_integration_test.go:TestIntegrationPurchasedAmmunitionPieces",
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationI03RangedPieceSources",
+     "internal/handlers/ammunition_pouch_integration_test.go:TestIntegrationI03MeasuredAmmunitionPouch"
     ]
    },
-   "gaps": [
-    "A weapon attack spends one piece from the stack and half of those spent in an encounter come back, but the bundle amounts, buying in listed amounts and storage in a quiver, case or pouch are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/antitoxin/variant/standard",
@@ -13402,13 +13381,22 @@
     "item.gear",
     "measure.capacity-20-bolts"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction"
+    ],
+    "tests": [
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/case-map-or-scroll/variant/standard",
@@ -14617,13 +14605,22 @@
     "item.gear",
     "measure.capacity-20-arrows"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I03",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": [],
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ammunition.go:AmmunitionCapacity",
+     "internal/game/ammunition_stores.go:prepareAmmoAction",
+     "internal/engine/ammunition_stores.go:confirmAmmoAction"
+    ],
+    "tests": [
+     "internal/rules/srd521/ammunition_test.go:TestAmmunitionUnits"
+    ],
+    "integration": [
+     "internal/handlers/weapon_attack_integration_test.go:TestIntegrationAmmoStoreAndPooledRecovery"
+    ]
+   }
   },
   {
    "id": "srd-5.2.1:content/items/ram-portable/variant/standard",
@@ -22430,7 +22427,6 @@
    ],
    "owners": [
     "I08",
-    "I03",
     "I11",
     "I15",
     1722,
@@ -24041,13 +24037,11 @@
    ]
   },
   "measure.bundle-amount-10-pieces": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/bullets-firearm"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "measure.bundle-amount-10-spikes": {
    "status": "unavailable",
@@ -24059,24 +24053,20 @@
    ]
   },
   "measure.bundle-amount-20-pieces": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
     "ammunition/variant/bullets-sling"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "measure.bundle-amount-50-pieces": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/needles"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "measure.burn-duration-1-hour": {
    "status": "unavailable",
@@ -24108,22 +24098,18 @@
    ]
   },
   "measure.capacity-20-arrows": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "quiver/variant/standard"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "measure.capacity-20-bolts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "case-crossbow-bolt/variant/standard"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "measure.capacity-3-over-2-pints": {
    "status": "unavailable",
@@ -27796,7 +27782,7 @@
    ]
   },
   "trait.bought-in-listed-amounts": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -27804,9 +27790,7 @@
     "ammunition/variant/bullets-sling",
     "ammunition/variant/needles"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.bound-creature-has-disadvantage-on-attack-rolls": {
    "status": "unavailable",
@@ -28278,7 +28262,7 @@
    ]
   },
   "trait.required-by-weapon-with-ammunition-property": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -28286,9 +28270,7 @@
     "ammunition/variant/bullets-sling",
     "ammunition/variant/needles"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.required-colors-or-symbols-for-admission-to-some-events-and-locations": {
    "status": "supported",
@@ -28386,7 +28368,7 @@
    ]
   },
   "trait.storage-bought-separately": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -28394,38 +28376,30 @@
     "ammunition/variant/bullets-sling",
     "ammunition/variant/needles"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.stored-in-case": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/bolts"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.stored-in-pouch": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/bullets-firearm",
     "ammunition/variant/bullets-sling",
     "ammunition/variant/needles"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.stored-in-quiver": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/arrows"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.successful-check-frees-restrained-creature": {
    "status": "unavailable",
@@ -28612,7 +28586,7 @@
    ]
   },
   "trait.weapon-description-specifies-ammunition-type": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ammunition/variant/arrows",
     "ammunition/variant/bolts",
@@ -28620,9 +28594,7 @@
     "ammunition/variant/bullets-sling",
     "ammunition/variant/needles"
    ],
-   "owners": [
-    "I03"
-   ]
+   "owners": []
   },
   "trait.worn-or-held": {
    "status": "partial",

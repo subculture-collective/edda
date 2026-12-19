@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 67 | 39 | 407 | 513 |
-| Mechanic keys | 93 | 200 | 1,042 | 1,335 |
+| Variants | 74 | 34 | 405 | 513 |
+| Mechanic keys | 105 | 190 | 1,040 | 1,335 |
 
 What runs today:
 
@@ -53,9 +53,14 @@ What runs today:
   and the six Loading weapons with their ammunition (I01, I02 and I04, and the
   weapon part of I03 and I05). The Dagger is partial only because the bounded
   Dagger item #1719 still owns it. The Lance uses the confirmed Riding Horse
-  relation for its one-handed exception (I05). The five Ammunition variants are partial: a shot spends
-  one piece and an encounter returns half, but bundle amounts, buying and
-  storage in a quiver, case or pouch are not played (I03).
+  relation for its one-handed exception (I05).
+- **Ammunition** (I03). Purchases yield the printed bundles of pieces, with stores
+  bought separately. A shot spends one matching piece; a one-minute battlefield
+  search recovers half of the pieces spent during that fight, rounded down per
+  type. Quivers hold 20 arrows and crossbow cases hold 20 bolts. The three
+  printed Pouch ammunition types use their exact piece weights and GM-measured
+  occupied volumes within both Pouch limits (6 lb. and 1/5 cubic foot). Other
+  Pouch contents and general container support still belong to I13.
 - **Armor**: Chain Mail and the Shield have the equipment action for the Fighter
   and Cleric builds; Chain Shirt and Leather Armor give Armor Class only on
   fixture sheets. All four are partial. The other nine armors are unavailable.
@@ -122,7 +127,7 @@ array and in the tracker.
 ## Qualification gate
 
 `qualification_gate` in the JSON lists every owner as a blocker of #280: 18
-tracker items, the follow-up items that still own a record (I01, I02, I04 and I05
+tracker items, the follow-up items that still own a record (I01, I02, I03, I04 and I05
 were removed once their records were supported) and tracker #2357. Read back on
 2026-12-02, #280 already has 100 native blocked-by relations, which is GitHub's
 limit; adding #2357 natively failed with "Source issue cannot have more than
