@@ -63,6 +63,8 @@ type Summon struct {
 	// Type is the creature type a familiar's caster chose in place of Beast:
 	// "celestial", "fey" or "fiend". Empty keeps Beast.
 	Type string `json:"creature_type,omitempty"`
+	// ChainForm records the special form authorized by a completed Pact cast.
+	ChainForm bool `json:"chain_form,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
 }
@@ -89,7 +91,7 @@ func (s Summon) Validate() error {
 	}
 	switch s.Source {
 	case AnimateDeadSpell:
-		if s.Type != "" || s.Dismissed {
+		if s.Type != "" || s.Dismissed || s.ChainForm {
 			return fmt.Errorf("unsupported summon")
 		}
 	case FindFamiliarSpell:
@@ -109,7 +111,7 @@ func (s Summon) Validate() error {
 func (s Summon) Record() (Monster, error) {
 	if s.Source == FindFamiliarSpell {
 		c, err := SmallCreature(s.Kind)
-		if err != nil || !IsFamiliarForm(s.Kind) {
+		if err != nil || (s.ChainForm && (s.Kind != VenomousSnakeForm || s.Type != "")) || (!s.ChainForm && !IsFamiliarForm(s.Kind)) {
 			return Monster{}, fmt.Errorf("unsupported summon")
 		}
 		if c.Version != s.Version {

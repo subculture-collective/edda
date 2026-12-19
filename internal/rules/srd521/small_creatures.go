@@ -58,7 +58,7 @@ type creatureSpec struct {
 
 const beastsPage = "srd-5.2.1:content/animals/"
 
-// smallCreatureSpecs are the 26 records in tracker order.
+// smallCreatureSpecs are the pinned records in tracker order.
 var smallCreatureSpecs = []creatureSpec{
 	{slug: "baboon", file: "154", typ: "beast", size: "small", cr: "0", ac: 12, initiative: 2, passive: 11, hp: "1d6", speeds: "walk 30 climb 30", scores: "8 14 11 4 12 6",
 		traits: []string{"trait/pack-tactics"}, attacks: []creatureAttack{{"bite", "Bite", 1, "1d4-1", "piercing", ""}}},
@@ -118,6 +118,8 @@ var smallCreatureSpecs = []creatureSpec{
 		skills: "perception 5 stealth 4", senses: "blindsight 10 darkvision 60", languages: []string{"Understands Common and Draconic but can’t speak"},
 		traits: []string{"trait/magic-resistance"}, multiattack: true, attacks: []creatureAttack{{"bite", "Bite", 4, "1d4+2", "piercing", ""}}, other: []string{"sting"},
 		deferred: []string{"action/saving-throw", "save/con", "target/creature", "condition/poisoned", "effect/failure-by-five-or-more", "condition/unconscious", "effect/unconscious-ends-early"}},
+	{slug: VenomousSnakeForm, file: "175", typ: "beast", size: "tiny", cr: "1/8", ac: 12, initiative: 2, passive: 10, hp: "2d4", speeds: "walk 30 swim 30", scores: "2 15 11 1 10 3", senses: "blindsight 10",
+		attacks: []creatureAttack{{"bite", "Bite", 4, "1d4+2", "piercing", "effect/poison-damage 1d6"}}},
 }
 
 // smallCreatureImplemented are the mechanic keys the records' profiles
