@@ -118,13 +118,26 @@ func PersistSupportedCharacter(ctx context.Context, queries statedb.Querier, cam
 	if err != nil {
 		return statedb.PlayerCharacter{}, fmt.Errorf("marshal supported SRD abilities: %w", err)
 	}
+	if build.Class == "Warlock" {
+		features = nil
+		abilities, err = json.Marshal([]string{})
+		if err != nil {
+			return statedb.PlayerCharacter{}, err
+		}
+	}
 	hp := int32(12)
+	if build.Class == "Warlock" {
+		hp = int32(build.WarlockStartingHP())
+	}
 	if build.Class == "Cleric" {
 		hp = 10
 	}
 	pc, err := queries.CreatePlayerCharacter(ctx, statedb.CreatePlayerCharacterParams{CampaignID: dbutil.ToPgtype(campaignID), UserID: dbutil.ToPgtype(userID), Name: profile.Name, Description: pgtype.Text{String: fmt.Sprintf("%s. %s", profile.Concept, profile.Background), Valid: true}, Stats: stats, Hp: hp, MaxHp: hp, Level: 1, Status: "active", Abilities: abilities, CurrentLocationID: locationID})
 	if err != nil {
 		return statedb.PlayerCharacter{}, fmt.Errorf("create supported SRD character: %w", err)
+	}
+	if build.Class == "Warlock" {
+		return pc, nil
 	}
 	type equipmentEntry struct {
 		name, itemType, properties string

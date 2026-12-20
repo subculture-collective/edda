@@ -521,7 +521,7 @@ export interface CampaignProfile {
 }
 
 export interface CharacterProfile {
-  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b' };
+  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b'; warlock?: { alignment: string; class_skills: string[]; invocation: string; cantrips: string[]; prepared: string[] } };
   name: string;
   concept: string;
   background: string;

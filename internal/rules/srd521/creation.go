@@ -24,6 +24,7 @@ type SupportedBuild struct {
 	Gold          int
 	// EquipmentPackage is the Human Cleric's class starting equipment.
 	EquipmentPackage string
+	Warlock          *WarlockAdmission `json:"-"`
 }
 
 // ChooseEquipment takes the Human Cleric's class starting equipment package
@@ -90,6 +91,9 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 	if b == nil {
 		return nil, fmt.Errorf("supported build is required")
 	}
+	if b.Class == "Warlock" {
+		return b.warlockStartingStats()
+	}
 	record, err := b.startingScores()
 	if err != nil {
 		return nil, err
@@ -150,6 +154,22 @@ func SupportedBuildForConcept(concept, background string) (*SupportedBuild, erro
 	build, err := MartialBuildForConcept(concept, background)
 	if err != nil {
 		return nil, fmt.Errorf("SRD 5.2.1 supports Human Soldier Fighter or Human Acolyte Cleric")
+	}
+	return build, nil
+}
+
+// SupportedWarlockBuildForChoices grants no default Warlock. Only an explicit
+// guided first-class build can author the pending creation contract.
+func SupportedWarlockBuildForChoices(concept, background string, choices WarlockStartingChoices) (*SupportedBuild, error) {
+	if !strings.EqualFold(strings.TrimSpace(concept), "human warlock") || !strings.EqualFold(strings.TrimSpace(background), "soldier") {
+		return nil, fmt.Errorf("Warlock choices require a Human Soldier Warlock")
+	}
+	build, err := newSupportedWarlock()
+	if err != nil {
+		return nil, err
+	}
+	if err := build.ConfigureWarlock(choices); err != nil {
+		return nil, err
 	}
 	return build, nil
 }

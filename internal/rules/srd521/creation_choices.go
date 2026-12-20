@@ -100,8 +100,9 @@ type CreationChoiceFixture struct {
 	// WizardAdmission is the isolated level-one Wizard row. Its spellbook is
 	// checked before starting-equipment confirmation makes the caster fixture
 	// playable.
-	WizardAdmission *WizardAdmission `json:"wizard_admission,omitempty"`
-	DruidAdmission  *DruidAdmission  `json:"druid_admission,omitempty"`
+	WizardAdmission  *WizardAdmission  `json:"wizard_admission,omitempty"`
+	DruidAdmission   *DruidAdmission   `json:"druid_admission,omitempty"`
+	WarlockAdmission *WarlockAdmission `json:"warlock_admission,omitempty"`
 	// Trusted fixture state only. Both package options checkpoint the same
 	// pre-existing facts. Neither equipment nor client input supplies grants.
 	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
@@ -274,7 +275,7 @@ func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) boo
 }
 
 func (f *CreationChoiceFixture) admissionOriginComplete(abilities map[string]int) bool {
-	if f == nil || (f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil) || f.Origin == nil {
+	if f == nil || (f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil) || f.Origin == nil {
 		return false
 	}
 	if choices, err := f.Origin.options(); err != nil || len(choices) != 0 {
@@ -495,6 +496,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if f.DruidAdmission != nil && !f.validDruidAdmission(b, level) {
 		return nil, unsupported
 	}
+	if f.WarlockAdmission != nil && !f.validWarlockAdmission(b, level) {
+		return nil, unsupported
+	}
 	if (b.Class == "bard" && f.BardAdmission == nil) || (b.Class == "sorcerer" && f.Origin != nil && f.SorcererAdmission == nil) || (b.Class == "wizard" && f.Origin != nil && f.WizardAdmission == nil) {
 		if level == startingEquipmentLevel && kind == ChooseStartingEquipment {
 			return nil, unsupported
@@ -535,14 +539,14 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
-	if (f.BarbarianAdmission != nil || f.FighterAdmission != nil || f.BardAdmission != nil || f.SorcererAdmission != nil || f.WizardAdmission != nil || f.DruidAdmission != nil) && (xp != 0 || hp != sheet.MaxHP.Value) {
+	if (f.BarbarianAdmission != nil || f.FighterAdmission != nil || f.BardAdmission != nil || f.SorcererAdmission != nil || f.WizardAdmission != nil || f.DruidAdmission != nil || f.WarlockAdmission != nil) && (xp != 0 || hp != sheet.MaxHP.Value) {
 		return nil, unsupported
 	}
 	// Armor Class is not derived: some of these classes replace the unarmored
 	// formula, and a starting package equips nothing.
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
-	if f.Origin != nil && ((f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil) || !f.admissionOriginComplete(b.Abilities)) {
-		if level != 1 || (b.Class != "barbarian" && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+	if f.Origin != nil && ((f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil) || !f.admissionOriginComplete(b.Abilities)) {
+		if level != 1 || (b.Class != "barbarian" && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
 			return nil, unsupported
 		}
 		if len(f.Origin.Adjustment) > 0 {
@@ -578,6 +582,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 				if b.Class == "wizard" && f.WizardAdmission != nil {
 					a := f.WizardAdmission
 					label += fmt.Sprintf(". Wizard class skills: %s; %d cantrips; a six-spell initial book with %d prepared spells", strings.Join(a.Origin.ClassSkills, ", "), len(a.Cantrips), len(a.Prepared))
+				}
+				if b.Class == "warlock" && f.WarlockAdmission != nil {
+					label = fmt.Sprintf("Package %s: %s. %s", strings.ToUpper(id), WarlockExpandedStartingEquipment(pack).Summary(), WarlockAdmissionSummary(f.WarlockAdmission))
 				}
 				if b.Class == "druid" && f.DruidAdmission != nil {
 					a := f.DruidAdmission

@@ -365,7 +365,12 @@ func (l Launcher) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		l.campaignName = msg.Name
 		l.campaignSummary = msg.Summary
 		l.logger().Info("building new campaign world", "campaign", msg.Name)
+		var rulesVersion domain.RulesVersion
+		if characterProfile.RulesChoices != nil && characterProfile.RulesChoices.Warlock != nil {
+			rulesVersion = domain.RulesVersionSRD521
+		}
 		wb := campaign.NewWorldBuildModel(l.ctx, world.NewOrchestrator(l.provider, l.queries), world.OrchestratorInput{
+			RulesVersion:     rulesVersion,
 			Name:             msg.Name,
 			Summary:          msg.Summary,
 			Profile:          &profile,

@@ -2,7 +2,7 @@ import { test, expect, signIn } from './fixtures';
 import { campaign } from '../fixtures/data';
 
 for (const width of [390, 1440]) {
-for (const build of [{class:'Fighter',background:'Soldier',summary:/Savage Attacker and Skilled · AC 19 · 12 HP/},{class:'Cleric',background:'Acolyte',summary:/AC 11 · 10 HP · Wisdom casting/}]) {
+for (const build of [{class:'Fighter',background:'Soldier',summary:/Savage Attacker and Skilled · AC 19 · 12 HP/},{class:'Cleric',background:'Acolyte',summary:/AC 11 · 10 HP · Wisdom casting/},{class:'Warlock',background:'Soldier',summary:/Human Soldier Warlock · standard array · 10 HP · Charisma Pact Magic/}]) {
 test(`guided ${build.class} creation at ${width} shows derived choices and retains them after failed generation`, async ({page,game})=>{
  await page.setViewportSize({width,height:1000});
  let attempts=0;
@@ -29,6 +29,9 @@ test(`guided ${build.class} creation at ${width} shows derived choices and retai
  await page.getByLabel('Class',{exact:true}).selectOption(build.class);
  await page.getByLabel('Background',{exact:true}).selectOption(build.background);
  await page.getByLabel('Alignment',{exact:true}).selectOption('Lawful Good');
+ if(build.class==='Warlock') {
+  for(const [label,value] of Object.entries({'First Warlock class skill':'arcana','Second Warlock class skill':'deception','Eldritch Invocation':'armor-of-shadows','First Warlock cantrip':'eldritch-blast','Second Warlock cantrip':'mage-hand','First prepared Warlock spell':'expeditious-retreat','Second prepared Warlock spell':'charm-person'})) await page.getByLabel(label,{exact:true}).selectOption(value);
+ }
  await page.getByRole('button',{name:'Continue to confirmation'}).click();
  await expect(page.getByText(build.summary)).toBeVisible();
  await page.getByRole('button',{name:'Begin adventure'}).click();
@@ -46,6 +49,7 @@ test(`guided ${build.class} creation at ${width} shows derived choices and retai
  expect(requests).toHaveLength(2);
  expect(requests[1]).toEqual(requests[0]);
  expect(requests[0]).toMatchObject({rules_version:'srd-5.2.1',character_profile:{name:'Mira',concept:`human ${build.class.toLowerCase()}`,background:build.background}});
+ if(build.class==='Warlock') expect(requests[0]).toMatchObject({character_profile:{rules_choices:{origin:'Human',class:'Warlock',background:'Soldier',warlock:{alignment:'Lawful Good',class_skills:['arcana','deception'],invocation:'armor-of-shadows',cantrips:['eldritch-blast','mage-hand'],prepared:['expeditious-retreat','charm-person']}}}});
  expect(game.actions).toEqual([]);
 });
 

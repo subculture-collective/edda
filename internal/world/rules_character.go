@@ -13,7 +13,8 @@ type RulesChoices struct {
 	Background string `json:"background"`
 	// Equipment is the Human Cleric's class starting equipment package, "a" or
 	// "b"; empty takes package b.
-	Equipment string `json:"equipment,omitempty"`
+	Equipment string                         `json:"equipment,omitempty"`
+	Warlock   *srd521.WarlockStartingChoices `json:"warlock,omitempty"`
 }
 
 // ValidateRulesCharacter is shared by guided creation, interview and persistence.
@@ -24,6 +25,12 @@ func ValidateRulesCharacter(p *CharacterProfile) (*srd521.SupportedBuild, error)
 	}
 	if err := domain.ValidateCharacterName(p.Name); err != nil {
 		return nil, err
+	}
+	if c := p.RulesChoices; c != nil && c.Warlock != nil {
+		if c.Origin != "Human" || c.Class != "Warlock" || c.Background != "Soldier" || c.Equipment != "" {
+			return nil, fmt.Errorf("choose native Human Soldier Warlock options, then confirm equipment on the sheet")
+		}
+		return srd521.SupportedWarlockBuildForChoices(p.Concept, p.Background, *c.Warlock)
 	}
 	build, err := srd521.SupportedBuildForConcept(p.Concept, p.Background)
 	if err != nil {
