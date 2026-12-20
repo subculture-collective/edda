@@ -95,8 +95,11 @@ func prepareFaithTargets(ctx context.Context, database statedb.DBTX, campaign do
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	if !envelope.Build.Casting.IsolatedRecipientEffects {
+	if envelope.Build.Casting == nil {
 		return result, nil
+	}
+	if !envelope.Build.Casting.IsolatedRecipientEffects {
+		return preparePublicFaithTargets(ctx, database, campaign, pc, result, lock)
 	}
 	locking := ""
 	if lock {
