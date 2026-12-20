@@ -57,6 +57,15 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
+		if game.IsPurchasedPotionHelper(*helper) {
+			// The locked prepare already revalidated the exact actor, item,
+			// helper, scene and opaque revision. The digest is not authority.
+			if err := guarded(ctx, tx, `DELETE FROM srd521_potion_helper_rulings
+				WHERE campaign_id=$1 AND actor_id=$2 AND item_id=$3 AND npc_id=$4 AND location_id=$5`,
+				campaignID, pc.ID, itemID, helper.ID, pc.CurrentLocationID); err != nil {
+				return nil, err
+			}
+		}
 		healing, err := srd521.ResolveAdministeredPotion(0, pc.MaxHP, dice)
 		if err != nil {
 			return nil, err

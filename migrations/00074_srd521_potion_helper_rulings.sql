@@ -1,0 +1,14 @@
+-- +goose Up
+CREATE TABLE srd521_potion_helper_rulings (
+  token UUID PRIMARY KEY,
+  campaign_id UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  actor_id UUID NOT NULL REFERENCES player_characters(id) ON DELETE CASCADE,
+  item_id UUID NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  npc_id UUID NOT NULL REFERENCES npcs(id) ON DELETE CASCADE,
+  location_id UUID NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+  revision TEXT NOT NULL,
+  distance_feet INTEGER NOT NULL CHECK (distance_feet BETWEEN 0 AND 5),
+  UNIQUE(campaign_id, actor_id, item_id, npc_id)
+);
+-- +goose Down
+DROP TABLE srd521_potion_helper_rulings;
