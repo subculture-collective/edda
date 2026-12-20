@@ -59,3 +59,31 @@ func TestIntegrationToolUtilizeHTTP(t *testing.T) {
 	c.must(err)
 	call("POST", "/action/confirm", string(body), 409)
 }
+
+func TestIntegrationToolUtilizeRefusesPackedTools(t *testing.T) {
+	c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
+	bag := c.item("Backpack", "misc", bought(srd521.BackpackIdentity), false)
+	tool := c.item("Smith's Tools", "misc", bought(itemVariant("smiths-tools", "standard")), false)
+	e := c.engine()
+	c.must(e.DeclareBackpackVolume(t.Context(), c.campaign, testUserID, c.actor, tool, 200))
+	utilize := game.ActionIntent{Kind: srd521.ItemUse, EntryID: tool.String() + ":utilize-1"}
+	old := c.request(utilize, uuid.Nil)
+	pack := game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: &game.LoadSelection{Items: []uuid.UUID{tool}}}
+	c.confirm(c.request(pack, uuid.Nil))
+	before := campaignSnapshot(t, c.campaign)
+	p := c.prepare(utilize)
+	if p.Available || !strings.Contains(p.Reason, "Backpack") {
+		t.Fatalf("packed Utilize: available=%t reason=%q", p.Available, p.Reason)
+	}
+	c.refused(old, engine.ErrActionRefresh)
+	if campaignSnapshot(t, c.campaign) != before {
+		t.Fatal("refusal changed state")
+	}
+	pack.Load.Items = nil
+	c.confirm(c.request(pack, uuid.Nil))
+	req := c.request(utilize, uuid.Nil)
+	first := c.confirm(req, 13)
+	if !strings.Contains(first.Narrative, "vs DC 20") || c.confirm(req).TurnNumber != first.TurnNumber {
+		t.Fatal(first.Narrative)
+	}
+}

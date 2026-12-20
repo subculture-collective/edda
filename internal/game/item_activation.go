@@ -266,9 +266,22 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		if err != nil {
 			return nil, err
 		}
-		if carrierOf(transports, itemID) == nil {
-			previewTool(preview, plan.Tool, sheet)
+		if carrierOf(transports, itemID) != nil {
+			return result, nil
 		}
+		gear, err := readGear(ctx, database, campaign.ID, pc.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		packed, err := packedOwner(gear, itemID)
+		if err != nil {
+			return nil, err
+		}
+		if packed != uuid.Nil {
+			preview.Reason = "Take the tools out of their Backpack before using them."
+			return result, nil
+		}
+		previewTool(preview, plan.Tool, sheet)
 		return result, nil
 	}
 	if unpack {
