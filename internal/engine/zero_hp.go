@@ -124,8 +124,8 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, shared, false)
 }
 
-// damagePlayerIceStorm groups both typed parts as one spell damage instance.
-func damagePlayerIceStorm(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+// damagePlayerGroupedArea groups the damage parts of Ice Storm or Flame Strike as one instance.
+func damagePlayerGroupedArea(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
 	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, false, source, encounter, dice, false, true)
 }
 

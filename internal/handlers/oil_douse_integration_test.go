@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"fmt"
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -105,5 +106,40 @@ func TestIntegrationOilDouseRangeAndExtraAttack(t *testing.T) {
 		t.Fatal(budget)
 	}
 	f.refused(intent, "ordinary Attack")
+
+}
+
+func TestIntegrationOilDouseRefusesPackedOil(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	prepareOilFoe(f, 20)
+	bag := f.item("Backpack", bought(srd521.BackpackIdentity), false)
+	oil := f.item("Oil", bought(srd521.OilDouseIdentity), false)
+	f.exec(`UPDATE items SET rarity='common' WHERE id=$1 OR id=$2`, oil, bag)
+	e := f.featureEngine()
+	f.must(e.DeclareBackpackVolume(t.Context(), f.campaign, testUserID, f.actor, oil, 20))
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: &game.LoadSelection{Items: []uuid.UUID{oil}}})
+	if !p.Available {
+		t.Fatalf("real pack unavailable: %s", p.Reason)
+	}
+	f.roll(f.request(p, uuid.Nil))
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	before := campaignSnapshot(t, f.campaign)
+	f.refused(game.ActionIntent{Kind: srd521.OilDouse, EntryID: oil.String()}, "Backpack")
+	p = f.previewIntent(game.ActionIntent{Kind: srd521.OilDouse, EntryID: oil.String()})
+	if _, err := e.ConfirmAction(t.Context(), f.campaign, engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: p.ExpectedRevision, TargetID: f.target}); err == nil {
+		t.Fatal("packed flask confirmed")
+	}
+	if campaignSnapshot(t, f.campaign) != before {
+		t.Fatal("refused Oil changed state")
+	}
+	loose := oilStack(f)
+	p = f.previewIntent(game.ActionIntent{Kind: srd521.OilDouse, EntryID: loose.String()})
+	if !p.Available {
+		t.Fatalf("loose Oil should still be usable: %s", p.Reason)
+	}
+	r := receiptAs[srd521.OilDouseReceipt](t, f.roll(f.request(p, f.target), 10))
+	if r.QuantityBefore != 3 || r.QuantityAfter != 2 || f.number(`SELECT quantity FROM items WHERE id=$1`, oil) != 1 {
+		t.Fatal("wrong source quantity", r)
+	}
 
 }
