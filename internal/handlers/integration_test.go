@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -45,6 +46,12 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	// Let Go enumerate the compiled test universe without opening a database.
+	// Actual test execution still initializes the usual fresh container.
+	flag.Parse()
+	if list := flag.Lookup("test.list"); list != nil && list.Value.String() != "" {
+		os.Exit(m.Run())
+	}
 	setupCtx, setupCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 
 	var exitCode int
