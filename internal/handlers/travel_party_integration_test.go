@@ -186,10 +186,24 @@ func TestIntegrationTravelParty(t *testing.T) {
 	var visitedBefore bool
 	f.must(testPool.QueryRow(ctx, `SELECT player_visited FROM locations WHERE id=$1`, wood).Scan(&visitedBefore))
 	saved, _ := game.ReadTravelParty(ctx, testPool, f.campaign, false)
+	assertArrivalVisits := func(committed bool) {
+		t.Helper()
+		for _, id := range []uuid.UUID{f.actor, traveller, absent} {
+			for _, dest := range []uuid.UUID{gate, wood, peak} {
+				got, err := game.ReadConfirmedTravelVisit(ctx, testPool, f.campaign, id, testUserID, dest)
+				want := committed && id != absent && dest == wood
+				if err != nil || got != want {
+					t.Fatalf("party visit for %s to %s: %v, %v; want %v", id, dest, got, err, want)
+				}
+			}
+		}
+	}
+	assertArrivalVisits(false)
 	req := f.request(preview(f.actor, srd521.PaceFast), wood)
 	if campaignSnapshot(t, f.campaign) != before {
 		t.Fatal("preview wrote state")
 	}
+	assertArrivalVisits(false)
 	// Fail each durable write stage after earlier writes in the tx.
 	for _, stage := range [][2]string{{"player_characters", fmt.Sprintf("id<>'%s'::uuid OR current_location_id<>'%s'::uuid", traveller, wood)}, {"srd521_travel_parties", fmt.Sprintf("location_id<>'%s'::uuid", wood)}, {"campaign_time", "minute=0"}, {"session_logs", "player_input NOT LIKE 'Confirm Travel%'"}} {
 		f.exec(fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT t01_fault CHECK (%s) NOT VALID", stage[0], stage[1]))
@@ -205,6 +219,7 @@ func TestIntegrationTravelParty(t *testing.T) {
 		if visited != visitedBefore || !reflect.DeepEqual(saved, roster) || campaignSnapshot(t, f.campaign) != before {
 			t.Fatalf("partial write at %s", stage[0])
 		}
+		assertArrivalVisits(false)
 	}
 	second := f.request(preview(traveller, srd521.PaceFast), wood)
 	var results [2]*engine.TurnResult
@@ -225,6 +240,7 @@ func TestIntegrationTravelParty(t *testing.T) {
 	if errs[win] != nil || (!errors.Is(errs[1-win], engine.ErrActionRefresh) && !errors.Is(errs[1-win], engine.ErrTurnInProgress)) {
 		t.Fatalf("race: %+v", errs)
 	}
+	assertArrivalVisits(true)
 	requests := []engine.PreparedAction{req, second}
 	if _, err := f.featureEngine().ConfirmAction(ctx, f.campaign, requests[1-win]); !errors.Is(err, engine.ErrActionRefresh) {
 		t.Fatalf("loser retry %v", err)
@@ -235,6 +251,7 @@ func TestIntegrationTravelParty(t *testing.T) {
 	if !jsonEqual(t, results[win], replay) {
 		t.Fatal("replay changed receipt")
 	}
+	assertArrivalVisits(true)
 	conflict := wins
 	conflict.TargetID = peak
 	if _, err := f.featureEngine().ConfirmAction(ctx, f.campaign, conflict); !errors.Is(err, engine.ErrActionIDConflict) {
