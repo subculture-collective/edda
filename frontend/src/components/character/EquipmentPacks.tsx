@@ -14,7 +14,6 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="writing" />
     <InventoryAction {...props} mode="consult" />
     <InventoryAction {...props} mode="armor" />
-    <InventoryAction {...props} mode="druid staff" />
     <InventoryAction {...props} mode="lamp" />
     <InventoryAction {...props} mode="berry eat" />
     <InventoryAction {...props} mode="berry give" />
@@ -28,7 +27,7 @@ export function EquipmentPacks(props: InventoryProps) {
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'druid staff' | 'healers kit' }) {
+function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'healers kit' }) {
   const unpack = mode === 'unpack';
   const targeted = mode === 'berry give' || mode === 'healers kit';
   const targetLabel = mode === 'healers kit' ? 'Helping ally' : 'Co-located recipient';
@@ -39,7 +38,6 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     'oil pour':['oil-space-pour','Pour ground Oil','Pour ground Oil'],
     'oil ignite':['oil-space-ignite','Light ground Oil','Light ground Oil'],
     'tinderbox fire':['tinderbox-fire','Light known fire','Light known fire'],
-    'druid staff': ['druid-staff', 'Druidic Focus quarterstaff', 'Change held Druidic Focus'],
     'ammo store': ['ammo-store', 'Ammunition stores', 'Store ammunition'],
     'ammo recovery': ['ammo-recover', 'Battlefield ammunition', 'Recover ammunition'],
     'healers kit':['healers-kit','Healer’s Kit','Use Healer’s Kit'],
@@ -61,9 +59,6 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
       if (typeof item.properties.srd521_ammo_store === 'string') return [{ entry: item.id + ':remove', label: 'Remove ' + item.name + ' from store' }];
       return owned.filter(store => store.quantity === 1 && itemSlug(store) === (slug === 'arrows' ? 'quiver' : slug === 'bolts' ? 'case-crossbow-bolt' : 'pouch')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
     }
-    if (mode === 'druid staff') return item.item_type === 'weapon' && item.quantity === 1 && item.properties.srd521_id === 'druidic-focus-quarterstaff'
-      ? [{ entry: item.id + (item.equipped ? ':stow-druid-staff' : ':hold-druid-staff'), label: (item.equipped ? 'Stow ' : 'Hold ') + item.name }]
-      : [];
     if (mode === 'healers kit') {
       const p = item.properties;
       const known = p.srd521_item === 'srd-5.2.1:content/items/healers-kit/variant/standard' && p.srd521_id === undefined ||

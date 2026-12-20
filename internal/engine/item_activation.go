@@ -18,9 +18,6 @@ import (
 // for attunement the Short Rest's hour and the dawns it passes.
 func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, dice srd521.Dice) (*srd521.ItemReceipt, error) {
 	plan := prepared.Item
-	if plan != nil && plan.DruidStaff != nil {
-		return confirmDruidStaffPosition(ctx, tx, campaignID, pc.ID, plan.DruidStaff, prepared.Clock)
-	}
 	if plan != nil && plan.TinderboxFire != nil {
 		return confirmTinderboxFire(ctx, tx, campaignID, pc, prepared, request, dice)
 	}
