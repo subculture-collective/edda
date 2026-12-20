@@ -49,7 +49,7 @@ test(`guided ${build.class} creation at ${width} shows derived choices and retai
  expect(requests).toHaveLength(2);
  expect(requests[1]).toEqual(requests[0]);
  expect(requests[0]).toMatchObject({rules_version:'srd-5.2.1',character_profile:{name:'Mira',concept:`human ${build.class.toLowerCase()}`,background:build.background}});
- if(build.class==='Warlock') expect(requests[0]).toMatchObject({character_profile:{rules_choices:{origin:'Human',class:'Warlock',background:'Soldier',warlock:{class_skills:['arcana','deception'],invocation:'armor-of-shadows',cantrips:['eldritch-blast','mage-hand'],prepared:['expeditious-retreat','charm-person']}}}});
+ if(build.class==='Warlock') expect(requests[0]).toMatchObject({character_profile:{rules_choices:{origin:'Human',class:'Warlock',background:'Soldier',warlock:{alignment:'Lawful Good',class_skills:['arcana','deception'],invocation:'armor-of-shadows',cantrips:['eldritch-blast','mage-hand'],prepared:['expeditious-retreat','charm-person']}}}});
  expect(game.actions).toEqual([]);
 });
 

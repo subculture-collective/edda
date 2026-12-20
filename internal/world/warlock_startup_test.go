@@ -8,7 +8,7 @@ import (
 
 func TestNativeWarlockStartupChoices(t *testing.T) {
 	profile := &CharacterProfile{Name: "Test Warlock", Concept: "Human Warlock", Background: "Soldier", RulesChoices: &RulesChoices{Origin: "Human", Class: "Warlock", Background: "Soldier", Warlock: &srd521.WarlockStartingChoices{
-		ClassSkills: []string{"arcana", "deception"}, Invocation: "armor-of-shadows",
+		Alignment: "Lawful Good", ClassSkills: []string{"arcana", "deception"}, Invocation: "armor-of-shadows",
 		Cantrips: []string{"eldritch-blast", "mage-hand"}, Prepared: []string{"charm-person", "hellish-rebuke"},
 	}}}
 	build, err := ValidateRulesCharacter(profile)
@@ -30,7 +30,7 @@ func TestNativeWarlockStartupChoices(t *testing.T) {
 	for name, bad := range map[string]srd521.WarlockStartingChoices{
 		"duplicate skill":       {ClassSkills: []string{"arcana", "arcana"}},
 		"third skill":           {ClassSkills: []string{"arcana", "deception", "religion"}},
-		"ineligible invocation": {ClassSkills: []string{"arcana", "deception"}, Invocation: "misty-visions", Cantrips: []string{"eldritch-blast", "mage-hand"}, Prepared: []string{"charm-person", "hellish-rebuke"}},
+		"ineligible invocation": {Alignment: "Lawful Good", ClassSkills: []string{"arcana", "deception"}, Invocation: "misty-visions", Cantrips: []string{"eldritch-blast", "mage-hand"}, Prepared: []string{"charm-person", "hellish-rebuke"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			copyProfile := *profile

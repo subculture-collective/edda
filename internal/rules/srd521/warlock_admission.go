@@ -3,11 +3,13 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
 // WarlockStartingChoices contains only user-selectable first-level options.
 type WarlockStartingChoices struct {
+	Alignment   string   `json:"alignment"`
 	ClassSkills []string `json:"class_skills"`
 	Invocation  string   `json:"invocation"`
 	Cantrips    []string `json:"cantrips"`
@@ -35,6 +37,14 @@ func warlockStartingAssignment() AbilityRecord {
 func (b *SupportedBuild) ConfigureWarlock(c WarlockStartingChoices) error {
 	if b.Class != "Warlock" || len(c.ClassSkills) != 2 || len(c.Cantrips) != WarlockCantrips(1) || len(c.Prepared) != WarlockPreparedCount(1) || c.Invocation == "" {
 		return fmt.Errorf("choose two Warlock class skills, one invocation, two cantrips and two prepared spells")
+	}
+	alignment := strings.ToLower(strings.Join(strings.Fields(c.Alignment), "-"))
+	if alignment == "true-neutral" {
+		alignment = "neutral"
+	}
+	c.Alignment = AlignmentChoice("alignment-" + alignment)
+	if !AlignmentAllowed(c.Alignment, false) {
+		return fmt.Errorf("choose an eligible Warlock alignment; Evil requires a separate approved origin")
 	}
 	a := WarlockAdmission{Origin: ClassOrigin{Class: "warlock", Species: "human", Background: "soldier", SpeciesSkill: "insight", SkilledFeat: []string{"animal-handling", "medicine", "survival"}, ClassSkills: c.ClassSkills}, WarlockStartingChoices: c}
 	p, err := PreviewClassOrigin(a.Origin)
@@ -90,7 +100,7 @@ func (b *SupportedBuild) warlockStartingStats() ([]byte, error) {
 	if err != nil || !done {
 		return nil, fmt.Errorf("invalid starting language history")
 	}
-	origin := &OriginRecord{Version: "5.2.1", Background: "soldier", Alignment: "Neutral", Method: a.Method, Adjustment: a.Increases, History: []LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}, Languages: opts}
+	origin := &OriginRecord{Version: "5.2.1", Background: "soldier", Alignment: b.Warlock.Alignment, Method: a.Method, Adjustment: a.Increases, History: []LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}, Languages: opts}
 	for _, name := range abilityNames {
 		origin.Assigned = append(origin.Assigned, a.Base[name])
 	}
@@ -118,9 +128,19 @@ func (b *SupportedBuild) WarlockStartingHP() int {
 	return 8 + abilityModifier(b.Abilities["constitution"])
 }
 
+const WarlockScholarsPackSource = "srd-5.2.1:content/items/scholars-pack/variant/standard"
+
 func WarlockExpandedStartingEquipment(pack EquipmentPackage) EquipmentPackage {
-	if pack.ID == EquipmentPackageA {
-		pack.Items = append(pack.Items, grant("backpack", "Backpack", "misc", 1), grant("book", "Book", "misc", 1), grant("ink", "Ink", "misc", 1), grant("ink-pen", "Ink Pen", "misc", 1), grant("lamp", "Lamp", "misc", 1), grant("oil", "Oil", "misc", 10), grant("parchment", "Parchment", "misc", 10), grant("tinderbox", "Tinderbox", "misc", 1))
+	if pack.ID != EquipmentPackageA {
+		return pack
+	}
+	manifest := PackFor(EquipmentIdentityForSlug("scholars-pack"))
+	if manifest == nil {
+		return EquipmentPackage{}
+	}
+	pack.Items = slices.DeleteFunc(slices.Clone(pack.Items), func(i EquipmentGrant) bool { return i.ID == "scholars-pack" })
+	for _, part := range manifest.Contents {
+		pack.Items = append(pack.Items, grant(part.Item, part.Name, "misc", part.Quantity))
 	}
 	return pack
 }

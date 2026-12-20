@@ -388,7 +388,7 @@ export function CampaignCreatePage() {
     setCharacterGuidedError(null);
     const profile = buildCharacterProfileFromGuidedAttributes(value);
     const w = value.warlock;
-    setCharacterProfile(rulesMode === 'crunch' && value.class === 'Warlock' && w ? { ...profile, rules_choices: { origin: 'Human', class: 'Warlock', background: 'Soldier', warlock: { class_skills:[w.skill1,w.skill2], invocation:w.invocation, cantrips:[w.cantrip1,w.cantrip2], prepared:[w.spell1,w.spell2] } } } : profile);
+    setCharacterProfile(rulesMode === 'crunch' && value.class === 'Warlock' && w ? { ...profile, rules_choices: { origin: 'Human', class: 'Warlock', background: 'Soldier', warlock: { alignment:value.alignment, class_skills:[w.skill1,w.skill2], invocation:w.invocation, cantrips:[w.cantrip1,w.cantrip2], prepared:[w.spell1,w.spell2] } } } : profile);
     setWizardStep('confirmation');
   }
 

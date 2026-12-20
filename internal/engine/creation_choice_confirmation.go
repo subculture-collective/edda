@@ -231,6 +231,12 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features, casting, err = fixture.WarlockFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Cantrips, record.Prepared, record.Invocation = a.Origin, a.Cantrips, a.Prepared, a.Invocation
 			pack = srd521.WarlockExpandedStartingEquipment(pack)
+			if pack.ID == "" {
+				return nil, ErrActionRefresh
+			}
+			if receipt.Choice == srd521.EquipmentPackageA {
+				receipt.SourceIDs = append(receipt.SourceIDs, srd521.WarlockScholarsPackSource)
+			}
 			receipt.Reason = "Warlock level 1 confirmed with a d8 Hit Die, Charisma Pact Magic and " + a.Invocation + ". " + receipt.Name + "."
 		} else if a := fixture.DruidAdmission; a != nil {
 			features, casting, err = fixture.DruidFeatureFixture(&envelope.Build, pc.Level)

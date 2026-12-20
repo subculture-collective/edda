@@ -238,6 +238,12 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		if f := envelope.Build.CreationChoices; f != nil && f.WarlockAdmission != nil {
 			receipt.Reason += " " + srd521.WarlockAdmissionSummary(f.WarlockAdmission) + ". Confirm d8 Hit Die and Charisma Pact Magic."
 			previewPack := srd521.WarlockExpandedStartingEquipment(srd521.EquipmentPackage{ID: receipt.Choice, Items: receipt.Items, Gold: receipt.GoldPieces})
+			if previewPack.ID == "" {
+				return result, nil
+			}
+			if receipt.Choice == srd521.EquipmentPackageA {
+				receipt.SourceIDs = append(receipt.SourceIDs, srd521.WarlockScholarsPackSource)
+			}
 			receipt.Items = previewPack.Items
 		}
 		if f := envelope.Build.CreationChoices; f != nil && f.DruidAdmission != nil {

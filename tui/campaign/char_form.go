@@ -123,7 +123,7 @@ func (m CharFormModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			Alignment:  m.result.Alignment,
 		})
 		if m.result.Rules == "srd" {
-			profile.RulesChoices = &world.RulesChoices{Origin: "Human", Class: "Warlock", Background: "Soldier", Warlock: &srd521.WarlockStartingChoices{ClassSkills: []string{m.result.Skill1, m.result.Skill2}, Invocation: m.result.Invocation, Cantrips: []string{m.result.Cantrip1, m.result.Cantrip2}, Prepared: []string{m.result.Spell1, m.result.Spell2}}}
+			profile.RulesChoices = &world.RulesChoices{Origin: "Human", Class: "Warlock", Background: "Soldier", Warlock: &srd521.WarlockStartingChoices{Alignment: m.result.Alignment, ClassSkills: []string{m.result.Skill1, m.result.Skill2}, Invocation: m.result.Invocation, Cantrips: []string{m.result.Cantrip1, m.result.Cantrip2}, Prepared: []string{m.result.Spell1, m.result.Spell2}}}
 		}
 		return m, func() tea.Msg {
 			return CharacterReadyMsg{Profile: *profile}

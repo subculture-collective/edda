@@ -3,41 +3,84 @@
 package handlers_test
 
 import (
+	"encoding/json"
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/handlers"
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
-	"git.subcult.tv/subculture-collective/edda/internal/world"
 )
 
 func newNativeWarlock(t *testing.T) *classTable {
 	t.Helper()
 	ctx := t.Context()
 	q := statedb.New(testPool)
-	profile := &world.CharacterProfile{Name: "Native Warlock", Concept: "Human Warlock", Background: "Soldier", RulesChoices: &world.RulesChoices{Origin: "Human", Class: "Warlock", Background: "Soldier", Warlock: &srd521.WarlockStartingChoices{ClassSkills: []string{"arcana", "deception"}, Invocation: "armor-of-shadows", Cantrips: []string{"eldritch-blast", "mage-hand"}, Prepared: []string{"expeditious-retreat", "charm-person"}}}}
-	build, err := world.ValidateRulesCharacter(profile)
+	handler := handlers.NewStartupHandlers(&creationProvider{t: t}, q, nil, testPool)
+	router := chi.NewRouter()
+	const secret = "isolated-warlock-native-http"
+	router.Use(auth.NewJWTMiddleware(secret, q, nil).Authenticate)
+	router.Post("/api/v1/campaigns/start/world", handler.BuildWorld)
+	token, err := auth.GenerateToken(testUserID, secret, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	campaign, err := q.CreateCampaign(ctx, statedb.CreateCampaignParams{Name: "Native Warlock", RulesVersion: "srd-5.2.1", Status: "active", CreatedBy: dbutil.ToPgtype(testUserID)})
-	if err != nil {
+	const draft = `{"name":"Native Warlock","profile":{"genre":"fantasy","tone":"hopeful","themes":[]},"character_profile":{"name":"Native Warlock","concept":"Human Warlock","background":"Soldier","rules_choices":{"origin":"Human","class":"Warlock","background":"Soldier","warlock":{"alignment":"Lawful Good","class_skills":["arcana","deception"],"invocation":"armor-of-shadows","cantrips":["eldritch-blast","mage-hand"],"prepared":["expeditious-retreat","charm-person"]}}},"rules_version":"srd-5.2.1","rules_mode":"crunch"}`
+	post := func(payload string, signedIn bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/campaigns/start/world", strings.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		if signedIn {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	if rejected := post(draft, false); rejected.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated startup: %d %s", rejected.Code, rejected.Body.String())
+	}
+	if rejected := post(strings.Replace(draft, "[\"arcana\",\"deception\"]", "[\"arcana\",\"arcana\"]", 1), true); rejected.Code != http.StatusBadRequest {
+		t.Fatalf("duplicate skill startup: %d %s", rejected.Code, rejected.Body.String())
+	}
+	rec := post(draft, true)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Warlock HTTP startup: %d %s", rec.Code, rec.Body.String())
+	}
+	var response struct {
+		Campaign struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"campaign"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	c := &classTable{t: t, campaign: dbutil.FromPgtype(campaign.ID), dice: &lifecycleIntegrationDice{}, queries: q}
+	c := &classTable{t: t, campaign: response.Campaign.ID, dice: &lifecycleIntegrationDice{}, queries: q}
 	t.Cleanup(func() { _, _ = testPool.Exec(ctx, "DELETE FROM campaigns WHERE id=$1", c.campaign) })
-	c.must(testPool.QueryRow(ctx, "INSERT INTO locations(campaign_id,name,location_type) VALUES($1,'Yard','room') RETURNING id", c.campaign).Scan(&c.location))
-	tx, err := testPool.Begin(ctx)
+	rows, err := q.GetPlayerCharacterByCampaign(ctx, dbutil.ToPgtype(c.campaign))
 	c.must(err)
-	defer tx.Rollback(ctx)
-	pc, err := world.PersistSupportedCharacter(ctx, statedb.New(tx), c.campaign, testUserID, profile, build, &c.location)
-	c.must(err)
-	c.must(tx.Commit(ctx))
-	c.actor = dbutil.FromPgtype(pc.ID)
+	if len(rows) != 1 || dbutil.FromPgtype(rows[0].UserID) != testUserID || !rows[0].CurrentLocationID.Valid {
+		t.Fatalf("startup actor %+v", rows)
+	}
+	c.actor = dbutil.FromPgtype(rows[0].ID)
+	c.location = dbutil.FromPgtype(rows[0].CurrentLocationID)
+	var alignment string
+	c.must(testPool.QueryRow(ctx, `SELECT stats#>>'{srd521,creation_choices,origin,alignment}' FROM player_characters WHERE id=$1`, c.actor).Scan(&alignment))
+	if alignment != "Lawful Good" {
+		t.Fatalf("pending origin alignment %q", alignment)
+	}
+
 	// An unrelated saved note must survive confirmation and replay.
 	c.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{custom}','{"keep":7}') WHERE id=$1`, c.actor)
 	return c
@@ -68,10 +111,61 @@ func TestIntegrationNativeWarlockLanding1480(t *testing.T) {
 			if c.prepare(intent).Available {
 				t.Fatal("equipment allowed a second time")
 			}
-			var daggers, books, oil, held, total int
-			c.must(testPool.QueryRow(t.Context(), `SELECT coalesce(sum(quantity) filter(where properties->>'srd521_id'='dagger'),0),coalesce(sum(quantity) filter(where properties->>'srd521_id' IN ('book','book-occult-lore')),0),coalesce(sum(quantity) filter(where properties->>'srd521_id'='oil'),0),count(*) filter(where equipped),count(*) FROM items WHERE player_character_id=$1`, c.actor).Scan(&daggers, &books, &oil, &held, &total))
-			if held != 0 || packageID == "a" && (daggers != 2 || books != 2 || oil != 10 || receipt.GoldPieces != 15 || total != 15) || packageID == "b" && (total != 1 || receipt.GoldPieces != 100) {
-				t.Fatalf("equipment %+v, counted %d/%d/%d, held %d, total %d", receipt, daggers, books, oil, held, total)
+			records, err := testPool.Query(t.Context(), `SELECT coalesce(properties->>'srd521_id',''), item_type, quantity, equipped, coalesce((properties->>'srd521_gold')::int,0) FROM items WHERE player_character_id=$1`, c.actor)
+			c.must(err)
+			type equipment struct {
+				kind     string
+				quantity int
+			}
+			actual := map[string]equipment{}
+			gold := 0
+			for records.Next() {
+				var id string
+				var e equipment
+				var equipped bool
+				var coins int
+				c.must(records.Scan(&id, &e.kind, &e.quantity, &equipped, &coins))
+				if equipped {
+					t.Fatalf("starting item equipped: %q", id)
+				}
+				if id == "" {
+					if gold != 0 || coins < 1 || e.kind != "misc" || e.quantity != 1 {
+						t.Fatalf("unexpected coin row %d %+v", coins, e)
+					}
+					gold = coins
+					continue
+				}
+				if _, exists := actual[id]; exists {
+					t.Fatalf("duplicate item row %q", id)
+				}
+				actual[id] = e
+			}
+			c.must(records.Err())
+			records.Close()
+			expected := map[string]equipment{}
+			expectedGold := 100
+			if packageID == "a" {
+				expected = map[string]equipment{"leather-armor": {"armor", 1}, "sickle": {"weapon", 1}, "dagger": {"weapon", 2}, "arcane-focus-orb": {"misc", 1}, "book-occult-lore": {"misc", 1}, "backpack": {"misc", 1}, "book": {"misc", 1}, "ink": {"misc", 1}, "ink-pen": {"misc", 1}, "lamp": {"misc", 1}, "oil": {"misc", 10}, "parchment": {"misc", 10}, "tinderbox": {"misc", 1}}
+				expectedGold = 15
+			}
+			if !reflect.DeepEqual(actual, expected) || gold != expectedGold || receipt.GoldPieces != expectedGold {
+				t.Fatalf("inventory %v, gold %d, receipt %+v; want %v, %d", actual, gold, receipt, expected, expectedGold)
+			}
+
+			var finalAlignment string
+			c.must(testPool.QueryRow(t.Context(), `SELECT stats#>>'{srd521_warlock_admission,origin,alignment}' FROM player_characters WHERE id=$1`, c.actor).Scan(&finalAlignment))
+			if finalAlignment != "Lawful Good" {
+				t.Fatalf("confirmed alignment %q", finalAlignment)
+			}
+			var backpack uuid.UUID
+			if packageID == "a" {
+				c.must(testPool.QueryRow(t.Context(), `SELECT id FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'='backpack'`, c.actor).Scan(&backpack))
+				unpack := game.ActionIntent{Kind: srd521.ItemUse, EntryID: backpack.String() + ":unpack"}
+				p := c.prepare(unpack)
+				if p.Available {
+					t.Fatalf("already allocated pack can be opened: %+v", p)
+				}
+				c.refused(engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent}, engine.ErrActionRefresh)
 			}
 			foe := c.foe(60, "none")
 			c.confirm(c.request(game.ActionIntent{Kind: combat.EncounterStart}, foe), 14, 0)

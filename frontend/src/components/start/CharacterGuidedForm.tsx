@@ -146,6 +146,7 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupport
   }
 
   if (requiresSupportedBuild && value.class === 'Warlock') {
+    if (value.alignment.endsWith("Evil")) errors.alignment = "This origin needs a separately approved alignment.";
     const w = value.warlock ?? {};
     if (WARLOCK_FIELDS.some(field => !w[field.name]) || w.skill1 === w.skill2 || w.cantrip1 === w.cantrip2 || w.spell1 === w.spell2) {
       errors.class = 'Choose two distinct skills, cantrips and prepared spells, plus one invocation.';
