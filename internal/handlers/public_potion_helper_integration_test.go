@@ -56,7 +56,7 @@ func TestIntegrationPublicPurchasedPotionHelper(t *testing.T) {
 	r.Get("/campaigns/{id}/character/action-preview", ch.PreviewAction)
 	owner, err := auth.GenerateToken(testUserID, key, time.Hour)
 	must(err)
-	call := func(method, path, raw, token string, want int) *httptest.ResponseRecorder {
+	send := func(method, path, raw, token string) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(raw))
 		req.Header.Set("Content-Type", "application/json")
@@ -65,6 +65,11 @@ func TestIntegrationPublicPurchasedPotionHelper(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
+		return rec
+	}
+	call := func(method, path, raw, token string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		rec := send(method, path, raw, token)
 		if rec.Code != want {
 			t.Fatalf("%s %s: got %d want %d: %s", method, path, rec.Code, want, rec.Body.String())
 		}
@@ -271,7 +276,21 @@ func TestIntegrationPublicPurchasedPotionHelper(t *testing.T) {
 		t.Fatalf("after rollback: %d %d %d", hp, n, k)
 	}
 	dice.calls, dice.faces = 0, []int{2, 3}
-	first := call("POST", prefix+"/confirm", encodeJSON(t, attempt), owner, 200)
+	// Two independently signed requests compete for the same dose and grant.
+	rival := attempt
+	rival.ActionID = uuid.New()
+	body := encodeJSON(t, rival)
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- send("POST", prefix+"/confirm", body, owner) }()
+	first := send("POST", prefix+"/confirm", encodeJSON(t, attempt), owner)
+	second := <-done
+	if second.Code == 200 {
+		first, second = second, first
+		attempt = rival
+	}
+	if first.Code != 200 || second.Code != 409 {
+		t.Fatalf("competing confirmations returned %d and %d", first.Code, second.Code)
+	}
 	state, err := e.GetActionReceipt(ctx, campaign, attempt.ActionID)
 	must(err)
 	outcome := receiptAs[srd521.ZeroHPReceipt](t, state.Result)
@@ -287,7 +306,7 @@ func TestIntegrationPublicPurchasedPotionHelper(t *testing.T) {
 	}
 	var history string
 	must(testPool.QueryRow(ctx, `SELECT llm_response||COALESCE(tool_calls::text,'') FROM session_logs WHERE campaign_id=$1 ORDER BY turn_number DESC LIMIT 1`, campaign).Scan(&history))
-	for _, secret := range []string{grant.Token.String(), buy.ActionID.String(), potion.String(), helper.String(), d.Revision, "price_cp", "srd521_acquisition"} {
+	for _, secret := range []string{actor.String(), grant.Token.String(), buy.ActionID.String(), potion.String(), helper.String(), d.Revision, "price_cp", "srd521_acquisition"} {
 		if strings.Contains(first.Body.String(), secret) || strings.Contains(history, secret) {
 			t.Fatalf("private identifier exposed: %s", secret)
 		}
