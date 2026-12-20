@@ -157,20 +157,19 @@ func travelDuration(seconds int) string {
 	return fmt.Sprintf("%d min %02d s", seconds/60, seconds%60)
 }
 
-// SoloTravelSplitsMidnight identifies a plain ledger crossing a calendar
-// boundary. Enriched ledgers already use the daily splitter at settlement.
-func SoloTravelSplitsMidnight(day *srd521.TravelDay, now, seconds int) bool {
-	return now/srd521.TravelCalendarSeconds != (now+seconds)/srd521.TravelCalendarSeconds &&
-		(day == nil || len(day.Previous) == 0 && len(day.Saves) == 0 && day.AltitudeSeconds == 0)
+// SoloTravelSplitsMidnight reports whether an ordinary solo leg reaches
+// the next calendar day, independently of the traveler's earlier ledger.
+func SoloTravelSplitsMidnight(now, seconds int) bool {
+	return now/srd521.TravelCalendarSeconds != (now+seconds)/srd521.TravelCalendarSeconds
 }
 
-// SoloTravelWithinAllowance preserves the ordinary eight-hour cap. A fresh
-// solo boundary crossing charges only its departure portion to that day.
+// SoloTravelWithinAllowance preserves the ordinary eight-hour cap. A solo
+// boundary crossing charges only its departure portion to that day.
 func SoloTravelWithinAllowance(day *srd521.TravelDay, now, seconds int) bool {
 	if seconds <= 0 || seconds > 3600 {
 		return false // Only ordinary at-most-one-hour legs are supported solo.
 	}
-	if SoloTravelSplitsMidnight(day, now, seconds) {
+	if SoloTravelSplitsMidnight(now, seconds) {
 		beforeMidnight := srd521.TravelCalendarSeconds - now%srd521.TravelCalendarSeconds
 		return day.BurdenOn(now)+beforeMidnight <= srd521.TravelDaySeconds &&
 			seconds-beforeMidnight <= srd521.TravelDaySeconds

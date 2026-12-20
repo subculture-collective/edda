@@ -22,7 +22,25 @@ type CohortEffect struct {
 // recipient, latest first. The caster's saved Concentration is the authority;
 // equal casts never stack.
 func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, spell string, now int) ([]CohortEffect, error) {
-	rows, err := database.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND hp>0 AND status='active' AND stats#>>'{srd521,casting,concentration,spell}'=$2 AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND (stats#>>'{srd521,casting,concentration,started_at}')::int<=$4 AND (stats#>>'{srd521,casting,concentration,expires_at}')::int>$4 ORDER BY (stats#>>'{srd521,casting,concentration,started_at}')::int DESC,id`, campaign, spell, recipient.String(), now)
+	const castID = `p.stats#>>'{srd521,casting,concentration,id}'`
+	query := `SELECT p.id,p.stats#>'{srd521,casting,concentration}'
+ FROM player_characters p
+ WHERE p.campaign_id=$1 AND p.hp>0 AND p.status='active'
+ AND p.stats#>>'{srd521,casting,concentration,spell}'=$2
+ AND p.stats#>'{srd521,casting,concentration,recipient_ids}' ? $3
+ AND (p.stats#>>'{srd521,casting,concentration,started_at}')::int<=$4
+ AND (p.stats#>>'{srd521,casting,concentration,expires_at}')::int>$4
+ ORDER BY (p.stats#>>'{srd521,casting,concentration,started_at}')::int DESC,`
+	if spell == srd521.ResistanceSpell {
+		// Outside combat several confirmations can share one campaign second.
+		// Only a completed receipt proves the tie-break order; a caster UUID
+		// cannot stand in for recency. Legacy effects without a receipt retain
+		// their existing deterministic order after receipt-backed effects.
+		query += ` (SELECT t.turn_number FROM turn_attempts t
+  WHERE t.campaign_id=p.campaign_id AND t.status='completed'
+  AND t.id=CASE WHEN pg_input_is_valid(` + castID + `,'uuid') THEN (` + castID + `)::uuid END) DESC NULLS LAST,`
+	}
+	rows, err := database.Query(ctx, query+` p.id`, campaign, spell, recipient.String(), now)
 	if err != nil {
 		return nil, err
 	}
