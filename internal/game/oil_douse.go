@@ -90,6 +90,18 @@ func prepareOilDouse(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 		p.Reason = "Unload the Oil before throwing it."
 		return a, nil
 	}
+	gear, err := readGear(ctx, db, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	packed, err := packedOwner(gear, id)
+	if err != nil {
+		return nil, err
+	}
+	if packed != uuid.Nil {
+		p.Reason = "Take the Oil out of its Backpack before throwing it."
+		return a, nil
+	}
 	enc, err := ReadEncounter(ctx, db, campaign.ID)
 	if err != nil {
 		return nil, err
