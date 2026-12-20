@@ -88,7 +88,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET"
+const gmHelp = "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -396,6 +396,20 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Record a confirmed spectral pack distance of %d feet. This does not cast the spell.", feet)
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.DeclareSpectralPack(ctx, campaign, owner, d)} }
+		case fields[1] == "dispel-image" && len(fields) == 6 && s.Location != nil:
+			svc, ok := a.engine.(interface {
+				DeclareDispelDepiction(context.Context, uuid.UUID, uuid.UUID, game.DispelDepictionRuling) error
+			})
+			source, sourceErr := uuid.Parse(fields[2])
+			cast, castErr := uuid.Parse(fields[3])
+			feet, feetErr := strconv.Atoi(fields[4])
+			clear := fields[5] == "clear"
+			d := game.DispelDepictionRuling{Actor: s.Actor, Source: source, Cast: cast, Scene: *s.Location, Feet: &feet, Clear: &clear}
+			if !ok || sourceErr != nil || castErr != nil || feetErr != nil || !d.Valid() {
+				break
+			}
+			summary = fmt.Sprintf("Authorize the known Major Image as a Dispel target at %d feet with a clear path. This does not cast Dispel Magic.", feet)
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.DeclareDispelDepiction(ctx, campaign, owner, d)} }
 		case fields[1] == "script-read" && len(fields) == 7 && s.Location != nil:
 			reader, ok := a.engine.(interface {
 				SetScriptRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, srd521.ScriptReadRuling) error

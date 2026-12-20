@@ -460,7 +460,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 	narrative := ""
 	saved := 0
 	for i, attack := range attacks {
-		narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage%s.", attack.Weapon, attack.Outcome, attack.Die, attack.Modifier.Value, attack.Total, attack.Damage, attack.DamageType, extraDamageNote(attack))
+		narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %s.", attack.Weapon, attack.Outcome, attack.Die, attack.Modifier.Value, attack.Total, npcDamageNote(attack))
 		if note := attack.RollNote(); note != "" {
 			narrative += " " + note
 		}
@@ -675,7 +675,10 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	if attackRedirected(attack) {
 		return attack, nil, nil
 	}
-	damage, err := damagePlayer(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, attack.Outcome == "critical-hit", "npc-opportunity-attack", encounter, dice)
+	// One Opportunity hit settles all its rolled parts together, just like
+	// a normal NPC hit. Each type meets resistance, then a single
+	// Concentration save and zero-HP event use the combined damage.
+	damage, err := damagePlayerHit(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, extraParts(attack), attack.Outcome == "critical-hit", "npc-opportunity-attack", encounter, dice)
 	if err != nil {
 		return nil, nil, err
 	}

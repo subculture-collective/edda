@@ -189,7 +189,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	// Confirm the equipment and convert the isolated admission in one transaction.
 	// Keep the original choices alongside the active feature record.
-	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil || fixture.WizardAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
+	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil || fixture.WizardAdmission != nil || fixture.DruidAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
 		tool := ""
 		if receipt.Choice == srd521.EquipmentPackageA && fixture.BardAdmission != nil {
 			tool = fixture.BardAdmission.Instrument
@@ -226,6 +226,10 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features, casting, err = fixture.SorcererFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells
 			receipt.Reason = "Sorcerer level 1 admission confirmed with a d6 Hit Die, Innate Sorcery and Spellcasting. " + receipt.Name + "."
+		} else if a := fixture.DruidAdmission; a != nil {
+			features, casting, err = fixture.DruidFeatureFixture(&envelope.Build, pc.Level)
+			record.Class, record.Spells = a.Origin, a.Spells
+			receipt.Reason = "Druid level 1 admission confirmed with a d8 Hit Die, Wisdom Spellcasting, Druidic and " + a.Origin.Order + ". " + receipt.Name + "."
 		} else if a := fixture.WizardAdmission; a != nil {
 			features, casting, err = fixture.WizardFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Cantrips, record.Book, record.Prepared = a.Origin, a.Cantrips, a.Book, a.Prepared

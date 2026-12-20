@@ -1050,3 +1050,27 @@ through the standard character damage owner. Partially filling objects do
 not trigger the failure. No replacement point is chosen. The private cast
 receipt records the attempt and damage without identifying what obstructed
 it; public history does not include the dice or locations.
+
+### Dispel a known Major Image
+
+Outside encounters, an authenticated owner can authorize a clear, measured
+path to one current Major Image within 120 feet. Use **Authorize known Major
+Image**, or `/gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear` followed by
+`/confirm-gm`. Give the actual caster and the initial cast ID (not a movement
+action ID). The actor must be the image caster or have discerned this exact
+image through a confirmed interaction or Study. Merely seeing an image does
+not qualify.
+
+The ruling does not cast the spell. Preview Dispel Magic and choose **Known
+Major Image effect**, then confirm that action. If the actor changes or the
+image moves or ends, refresh the ruling. Only this image ends; other spell
+effects, the scene and items remain. Existing creature-recipient and written
+Illusory Script object targeting are unchanged. Other object or effect sources
+need their own verified runtime owner.
+
+For the isolated Major Image cast, slot 3 lasts up to ten minutes with
+Concentration. Slots 4–9 last until dispelled and leave the caster's current
+Concentration alone. These images keep their own cast IDs, can move only
+through the existing measured Magic-action ruling, and do not gain physical
+effects or a larger cube. Use the initial cast ID for a subsequent movement
+or Dispel ruling, not its latest movement receipt.

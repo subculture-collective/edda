@@ -66,12 +66,13 @@ type CohortTarget struct {
 	Cover string
 	// Defense is a creature's trusted Armor Class and save facts, read only
 	// by the spells that need them. Object holds an object's facts.
-	Defense      *SpellDefense
-	Object       *ObjectFacts
-	GlassBottle  *GlassBottle
-	OilCoating   *srd521.OilCoating
-	Burning      bool
-	ScriptDispel *ScriptDispel
+	Defense         *SpellDefense
+	Object          *ObjectFacts
+	GlassBottle     *GlassBottle
+	OilCoating      *srd521.OilCoating
+	Burning         bool
+	ScriptDispel    *ScriptDispel
+	DispelDepiction *DispelDepiction
 	// Instance is the condition instance a Lesser Restoration target names.
 	Instance string
 }
@@ -1264,7 +1265,7 @@ var cohortRules = map[string]string{
 	srd521.GuidanceSpell:                  "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
-	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, a currently authorized, measured and known Illusory Script effect may also be selected directly. Other object and area targeting are unavailable.",
+	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets require adjudication.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
@@ -1471,8 +1472,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Reason = "Enthrall requires the isolated Warlock ordinary cast."
 		return result, nil
 	}
-	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && intent.SlotLevel == 3) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Major Image currently supports the isolated Sorcerer initial level 3 cast and its own slotless Magic movement. Slot 4+ persistence remains unavailable."
+	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel)) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Major Image needs the isolated Sorcerer ordinary slot 3–9 cast or its own slotless Magic movement."
 		return result, nil
 	}
 	if (spell.ID == srd521.DancingLightsSpell || spell.ID == srd521.MageHandSpell) && (intent.SlotLevel != 0 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
@@ -1640,7 +1641,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.ID == srd521.FlamingSphereSpell:
 		blocked, err = prepareFlamingSphere(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
-		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, lock)
+		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, intent.SlotLevel, lock)
 	case srd521.IsCircleSpell(spell.ID):
 		blocked, err = prepareCircle(ctx, database, campaign, pc, plan, casting, intent.SlotLevel, rangeFeet, now, lock)
 	case spell.ID == srd521.HellishRebukeSpell:
@@ -2189,6 +2190,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 		}
 	}
+	if plan.MajorImage != nil && spell.ID == srd521.MajorImageSpell {
+		if intent.SlotLevel >= 4 {
+			preview.Options = append(preview.Options, "This image lasts until dispelled, without Concentration. The 20-foot cube limit still applies.")
+		} else {
+			preview.Options = append(preview.Options, "This image needs Concentration and lasts up to 10 minutes. The 20-foot cube limit still applies.")
+		}
+	}
 	if metamagic != nil && blocked == "" {
 		blocked = metamagicBlocked(metamagic, plan, sheet, careful, heightened)
 	}
@@ -2327,7 +2335,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID], plan.DispelHigher) {
 			target.UnavailableReason = "This fixture cannot resolve all spell effects on that target."
 		}
-		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" || t.Kind == "script-effect") && spell.ID != srd521.MessageSpell {
+		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" || t.Kind == "script-effect" || t.Kind == "depiction-effect") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
 		}
@@ -2755,7 +2763,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
 	case srd521.ChainCast(choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
-		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. Special familiar forms and attack exchanges are unavailable.")
+		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. The Venomous Snake is the only supported special form; attack exchanges are unavailable.")
 	case choice == srd521.CohortDistantRealms:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DistantRealmsSource)
 		preview.Options = append(preview.Options, "Visions of Distant Realms: cast Arcane Eye with its usual components and Magic action, no spell slot.")

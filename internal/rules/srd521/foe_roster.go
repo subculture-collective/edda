@@ -63,6 +63,7 @@ const (
 	FoeGhast          = "ghast"
 	FoeImp            = "imp"
 	FoeQuasit         = "quasit"
+	FoeVenomousSnake  = VenomousSnakeForm
 	FoeCultistFanatic = "cultist-fanatic"
 	FoeAnimatedArmor  = "animated-armor"
 	FoeMummy          = "mummy"
@@ -82,7 +83,7 @@ type FoeStatBlock struct {
 
 // FoeRosterSlugs lists the roster.
 func FoeRosterSlugs() []string {
-	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite}
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeVenomousSnake, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite}
 }
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
@@ -162,6 +163,17 @@ func FoeRecord(slug string) (Monster, string, error) {
 		data = monsters170JSON
 	case FoeZombie:
 		return ZombieRecord()
+	case FoeVenomousSnake:
+		c, err := SmallCreature(VenomousSnakeForm)
+		if err != nil {
+			return Monster{}, "", err
+		}
+		// The second part is Poison damage of the hit, not a save or
+		// condition rider. Refuse an unrecognized version of the action.
+		if len(c.Record.Actions) != 1 || c.Record.Actions[0].Save != nil || len(c.Record.Actions[0].Effects) != 2 || c.Record.Actions[0].Effects[0].Key != "effect/piercing-damage" || c.Record.Actions[0].Effects[1].Key != "effect/poison-damage" {
+			return Monster{}, "", fmt.Errorf("unsupported Venomous Snake Bite")
+		}
+		return c.Record, c.Version, nil
 	case FoeImp:
 		c, err := SmallCreature(FoeImp)
 		return c.Record, c.Version, err
@@ -279,6 +291,7 @@ var foeAttacks = map[string][]string{
 	FoeGhast:          {"bite"},
 	FoeImp:            {"sting"},
 	FoeQuasit:         {QuasitRend},
+	FoeVenomousSnake:  {"bite"},
 	FoeCultistFanatic: {"pact-blade"},
 	FoeAnimatedArmor:  {"slam"},
 	FoeSprite:         {SpriteNeedleSword},

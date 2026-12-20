@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SeemingControl } from './SeemingControl';
 import { DisguiseSelfControl } from './DisguiseSelfControl';
 import { MajorImageControl } from './MajorImageControl';
+import { DispelDepictionControl } from './DispelDepictionControl';
 import { ScriptReadControl } from './ScriptReadControl';
 import { SunburstOverlapControl } from './SunburstOverlapControl';
 import { ProgrammedDiscoveryControl } from './ProgrammedDiscoveryControl';
@@ -84,6 +85,7 @@ export function OwnerRulings({ campaign, actor }: { campaign: CampaignResponse; 
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
     {open && <SpectralPackControl key={"pack:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <DimensionDoorControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor} />}
+    {open && <DispelDepictionControl key={"dispel-image:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <ScriptReadControl key={"script-read:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}

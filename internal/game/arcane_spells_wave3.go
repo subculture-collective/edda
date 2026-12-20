@@ -43,7 +43,7 @@ func init() {
 		srd521.SeemingSpell:            "Choose known visible creatures within 30 feet. Each receives its selected visual body and gear appearance for eight hours; an unwilling creature can save with Charisma. No actual change to anatomy, weight or stats.",
 		srd521.DisguiseSelfSpell:       "Self: visual appearance of your body and current carried gear for one hour, without changing actual anatomy, height, weight or statistics.",
 		srd521.SilentImageSpell:        "A Magic action with V/S/M fleece, one clear-path point within 60 feet, a visual-only object, creature or phenomenon no larger than 15 feet in each dimension for ten minutes of concentration. The live illusion can move with a separate Magic action. No sound, smell, physical obstruction or damage.",
-		srd521.MajorImageSpell:         "A level 3 Magic action, V/S/M fleece, one visible clear-path point within 120 feet; 20-foot cube maximum. Concentration up to 10 minutes. Depicts a harmless appearance, sound, smell and temperature, without physical effects or conditions.",
+		srd521.MajorImageSpell:         "A Magic action, V/S/M fleece, one visible clear-path point within 120 feet; 20-foot cube maximum. Slot 3: Concentration up to 10 minutes. Slots 4–9: until dispelled, without Concentration. Depicts a harmless appearance, sound, smell and temperature, without physical effects or conditions.",
 		srd521.MinorIllusionSpell:      "A Magic action with Somatic and Material components only, no slot. Create one GM-ruled continuous/discrete sound or static object image no larger than 5 feet in each dimension, at a point within 30 feet for up to one minute. A recast replaces the earlier illusion. An image has no sound, light, smell, physical obstruction or damage.",
 		srd521.PrivateSanctumSpell:     "Place a ruled 5–100-foot base cube at an origin within 120 feet. You may add 100 feet to each side per paid slot level above 4. Ten uninterrupted minutes place the ward for 24 hours, or until dispelled after daily casting on the same footprint for 365 consecutive days. Blocking properties are separate.",
 		srd521.MagicMouthSpell:         "Spend one minute or eleven as a Ritual. Speak up to 25 words over at most ten minutes in a GM-attested declaration, choose the visual or audible triggering circumstance, and implant the message in your known visible object within 30 feet. Consume jade dust worth 10+ GP. A separately authorized visual or audible event within 30 feet of the object can trigger playback.",
@@ -156,7 +156,7 @@ func ContinualFlameOn(properties []byte) bool {
 // prepareUtility offers the targets and names what blocks a cast of the third
 // wave's utility spells. They act on the caster or on an object it carries, and
 // they read the GM's rulings and the caster's owned components.
-func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild, rangeFeet, now int, lock bool) (string, error) {
+func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild, rangeFeet, now, slot int, lock bool) (string, error) {
 	spell, choice := plan.Spell, plan.Choice
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	plan.Targets = []CohortTarget{self}
@@ -173,7 +173,7 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 	case srd521.DisguiseSelfSpell:
 		return prepareDisguiseSelf(ctx, database, campaign, pc, plan, lock)
 	case srd521.SilentImageSpell, srd521.MajorImageSpell:
-		return prepareMajorImage(ctx, database, campaign, pc, plan)
+		return prepareMajorImage(ctx, database, campaign, pc, plan, slot)
 	case srd521.MinorIllusionSpell:
 		return prepareMinorIllusion(ctx, database, campaign, pc, plan, lock)
 	case srd521.ProgrammedIllusionSpell:

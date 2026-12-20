@@ -41,7 +41,7 @@ func strike(t *testing.T, slug, action string, ctx CreatureAttackContext, rolls 
 // from the printed block in any checked value is refused (#1648-#1677).
 func TestSmallCreatureRecordsArePinned(t *testing.T) {
 	slugs := SmallCreatureSlugs()
-	if len(slugs) != 26 {
+	if len(slugs) != 27 {
 		t.Fatalf("%d records", len(slugs))
 	}
 	versions := map[string]bool{}
@@ -51,8 +51,8 @@ func TestSmallCreatureRecordsArePinned(t *testing.T) {
 			t.Errorf("%s: %q", spec.slug, c.Version)
 		}
 		versions[c.Version] = true
-		if spec.typ == "beast" && (c.Record.CR != "0" || c.Record.ProficiencyBonus != 2) {
-			t.Errorf("%s is not a Challenge Rating 0 Beast", spec.slug)
+		if spec.typ == "beast" && (c.Record.CR != spec.cr || c.Record.ProficiencyBonus != 2) {
+			t.Errorf("%s has the wrong Challenge Rating or proficiency", spec.slug)
 		}
 		// A stale revision, an unknown action and a missing target fail closed.
 		if _, _, err := ResolveCreatureAttack(spec.slug, "stale", "bite", CreatureAttackContext{ArmorClass: 10}, natural(10)); err == nil {

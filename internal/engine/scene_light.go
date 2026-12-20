@@ -68,6 +68,11 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		if a.Player {
 			continue
 		}
+		if facts, ok := encounter.FactsOf(a.ID); ok && a.HP > 0 && a.Ally && facts.Summon != nil && facts.Summon.ChainForm && facts.Summon.Controls(caster.ID.String(), now) {
+			if monster, err := facts.Summon.Record(); err == nil && monster.Senses.Special["blindsight"] > 0 {
+				light.Blindsight[a.ID] = monster.Senses.Special["blindsight"]
+			}
+		}
 		var monster srd521.Monster
 		bandit, beast := encounter.FoeProfile(a.ID)
 		switch {
@@ -77,6 +82,11 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 			monster, _ = beast.Pinned()
 		case encounter.RosterOf(a.ID) != nil:
 			monster, _ = encounter.RosterOf(a.ID).Record()
+		}
+		if roster := encounter.RosterOf(a.ID); roster != nil && roster.Slug == srd521.FoeVenomousSnake {
+			if feet := monster.Senses.Special["blindsight"]; feet > 0 && a.HP > 0 {
+				light.Blindsight[a.ID] = feet
+			}
 		}
 		if feet := monster.Senses.Special["darkvision"]; feet > 0 {
 			light.Darkvision[a.ID] = feet

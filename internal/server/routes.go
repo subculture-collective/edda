@@ -218,6 +218,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/spell-sending", handlers.AnyRulesWrite, actionH.SpellSending)
 						campaign.Put("/character/illusory-script", handlers.AnyRulesWrite, actionH.SetScriptRuling)
 						campaign.Put("/character/illusory-script-read", handlers.AnyRulesWrite, actionH.SetScriptRead)
+						campaign.Put("/character/dispel-depiction", handlers.AnyRulesWrite, actionH.DeclareDispelDepiction)
 						campaign.Post("/character/book-check", handlers.AnyRulesWrite, actionH.DeclareBookCheck)
 						campaign.Put("/character/alignment-approval", handlers.AnyRulesWrite, actionH.SetAlignmentApproval)
 						campaign.Put("/missile-wand/dawn", handlers.AnyRulesWrite, actionH.SetMissileDawn)

@@ -34,16 +34,21 @@ func validateMajorObserverIDs(ctx context.Context, db statedb.DBTX, campaign, ow
 	}
 	return true
 }
-func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, p *CohortPlan) (string, error) {
+func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, p *CohortPlan, slot int) (string, error) {
 	spell := p.Spell.ID
 	if p.Choice == srd521.DepictionMoveChoice(spell) {
 		now, err := ReadSpellClock(ctx, db, campaign.ID)
 		if err != nil {
 			return "", err
 		}
-		m := ReadLiveDepiction(ctx, db, campaign.ID, pc, now, spell)
 		var move srd521.MajorImageMoveRuling
-		if m == nil || pc.CurrentLocationID == nil || *pc.CurrentLocationID != m.Ruling.Scene || !readContact(pc.Stats, srd521.DepictionMoveKey(spell), &move) || !move.ValidFor(*m) || !ValidateMajorImageMoveObservers(ctx, db, campaign.ID, pc.UserID, pc.ID, move.Destination) {
+		_ = readContact(pc.Stats, srd521.DepictionMoveKey(spell), &move)
+		m := ReadLiveDepiction(ctx, db, campaign.ID, pc, now, spell)
+		if spell == srd521.MajorImageSpell {
+			m = ReadLiveMajorImageCast(ctx, db, campaign.ID, pc, now, move.Cast)
+		}
+		conditions, conditionErr := srd521.DecodeConditions(pc.Stats)
+		if conditionErr != nil || conditions.IsIncapacitated() || m == nil || pc.CurrentLocationID == nil || *pc.CurrentLocationID != m.Ruling.Scene || !move.ValidFor(*m) || !ValidateMajorImageMoveObservers(ctx, db, campaign.ID, pc.UserID, pc.ID, move.Destination) {
 			return "The image movement needs its current cast and point, the actual source range, and an authorized new depiction.", nil
 		}
 		e, err := ReadEncounter(ctx, db, campaign.ID)
@@ -74,6 +79,12 @@ func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 	if e != nil && e.Status == "active" {
 		return "Major Image initial placement is qualified outside encounters only.", nil
 	}
+	if spell == srd521.MajorImageSpell && slot >= 4 {
+		active, ok := ReadPermanentMajorImages(pc.Stats)
+		if !ok || len(active) >= srd521.MajorImagePermanentCapacity {
+			return "No room for another verified permanent image.", nil
+		}
+	}
 	p.MajorImage = &d
 	return "", nil
 }
@@ -81,6 +92,41 @@ func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 type MajorImageMovePlan struct {
 	Before srd521.MajorImageMark
 	Move   srd521.MajorImageMoveRuling
+}
+
+// ReadPermanentMajorImages keeps every distinct actual cast; a later cast
+// can never replace a previous image. An unreadable ledger fails closed.
+func ReadPermanentMajorImages(stats []byte) (map[uuid.UUID]srd521.MajorImageMark, bool) {
+	var outer map[string]json.RawMessage
+	result := map[uuid.UUID]srd521.MajorImageMark{}
+	if json.Unmarshal(stats, &outer) != nil {
+		return nil, false
+	}
+	if raw, ok := outer[srd521.MajorImagePermanentKey]; ok {
+		if json.Unmarshal(raw, &result) != nil || result == nil || len(result) > srd521.MajorImagePermanentCapacity {
+			return nil, false
+		}
+		for id, m := range result {
+			if id != m.Cast || !m.Permanent() {
+				return nil, false
+			}
+		}
+	}
+	return result, true
+}
+func ReadLiveMajorImageCast(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int, cast uuid.UUID) *srd521.MajorImageMark {
+	if cast == uuid.Nil {
+		return nil
+	}
+	if marks, ok := ReadPermanentMajorImages(pc.Stats); ok {
+		if m, found := marks[cast]; found && m.Caster == pc.ID && m.Live(nil, now) && verifiedMajorImage(ctx, db, campaign, m) {
+			return &m
+		}
+	}
+	if m := ReadLiveMajorImage(ctx, db, campaign, pc, now); m != nil && m.Cast == cast {
+		return m
+	}
+	return nil
 }
 
 func ReadLiveMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int) *srd521.MajorImageMark {
@@ -91,7 +137,7 @@ func ReadLiveDepiction(ctx context.Context, db statedb.DBTX, campaign uuid.UUID,
 	var env struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if pc.Status != "active" || pc.HP <= 0 || !readContact(pc.Stats, srd521.DepictionMarkKey(spell), &m) || json.Unmarshal(pc.Stats, &env) != nil || env.Build.Casting == nil || m.Caster != pc.ID || m.Ruling.SpellID() != spell || !m.Live(env.Build.Casting.Concentration, now) || !verifiedMajorImage(ctx, db, campaign, m) {
+	if pc.Status != "active" || pc.HP <= 0 || !readContact(pc.Stats, srd521.DepictionMarkKey(spell), &m) || json.Unmarshal(pc.Stats, &env) != nil || env.Build.Casting == nil || m.Caster != pc.ID || m.Ruling.SpellID() != spell || m.Permanent() || !m.Live(env.Build.Casting.Concentration, now) || !verifiedMajorImage(ctx, db, campaign, m) {
 		return nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
@@ -118,7 +164,7 @@ func verifiedMajorImage(ctx context.Context, db statedb.DBTX, campaign uuid.UUID
 		}
 		var r srd521.MajorImageCastReceipt
 		code, ok := strings.CutPrefix(input, "Prepared action: ")
-		if !ok || json.Unmarshal([]byte(code), &req) != nil || json.Unmarshal(raw, &r) != nil || req.ActionID != action || req.Intent.ActorID != m.Caster || req.Intent.Kind != srd521.SpellCast || req.Intent.EntryID != entry || req.Intent.SlotLevel != slot || r.Cast != m.Cast || r.End != m.Start+srd521.MajorImageSeconds {
+		if !ok || json.Unmarshal([]byte(code), &req) != nil || json.Unmarshal(raw, &r) != nil || req.ActionID != action || req.Intent.ActorID != m.Caster || req.Intent.Kind != srd521.SpellCast || req.Intent.EntryID != entry || req.Intent.SlotLevel != slot || r.Cast != m.Cast || r.End != m.End() || r.UntilDispelled != m.Permanent() {
 			return nil, false
 		}
 		return &r, true
@@ -149,7 +195,7 @@ type MajorObservationPlan struct {
 }
 
 func verifiedMajorDiscerned(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, m srd521.MajorImageMark, f srd521.MajorImageDiscerned) bool {
-	if f.Action == uuid.Nil || f.Cast != m.Cast || f.End != m.Start+srd521.MajorImageSeconds {
+	if f.Action == uuid.Nil || f.Cast != m.Cast || f.End != m.End() {
 		return false
 	}
 	var input string
@@ -212,11 +258,12 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 	if err != nil {
 		return nil, err
 	}
-	query := `SELECT id,stats->$4::text,stats#>'{srd521,casting,concentration}',stats FROM player_characters WHERE campaign_id=$1 AND user_id=$2 AND id<>$3 AND status='active' AND hp>0 AND stats ? $4::text ORDER BY id`
+	query := `SELECT id,stats->$4::text,stats#>'{srd521,casting,concentration}',stats,hp,status FROM player_characters
+        WHERE campaign_id=$1 AND user_id=$2 AND id<>$3 AND (stats ? $4::text OR ($5 AND stats ? $6::text)) ORDER BY id`
 	if lock {
 		query += " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, query, campaign.ID, pc.UserID, pc.ID, srd521.DepictionMarkKey(spell))
+	rows, err := db.Query(ctx, query, campaign.ID, pc.UserID, pc.ID, srd521.DepictionMarkKey(spell), spell == srd521.MajorImageSpell, srd521.MajorImagePermanentKey)
 	if err != nil {
 		return nil, err
 	}
@@ -226,13 +273,25 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 		var mark, concentration, casterStats []byte
 		var m srd521.MajorImageMark
 		var c *srd521.Concentration
-		if err = rows.Scan(&id, &mark, &concentration, &casterStats); err != nil {
+		var hp int
+		var status string
+		if err = rows.Scan(&id, &mark, &concentration, &casterStats, &hp, &status); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		casterConditions, e := srd521.DecodeConditions(casterStats)
-		if e == nil && !casterConditions.IsIncapacitated() && json.Unmarshal(mark, &m) == nil && json.Unmarshal(concentration, &c) == nil && m.Caster == id && m.Ruling.SpellID() == spell && m.Ruling.Scene == *pc.CurrentLocationID && m.Live(c, now) && m.PerceivedBy(pc.ID) && (!touch || m.Touchable(pc.ID)) {
+		if hp > 0 && status == "active" && e == nil && !casterConditions.IsIncapacitated() && json.Unmarshal(mark, &m) == nil && json.Unmarshal(concentration, &c) == nil && m.Caster == id && m.Ruling.SpellID() == spell && !m.Permanent() && m.Ruling.Scene == *pc.CurrentLocationID && m.Live(c, now) && m.PerceivedBy(pc.ID) && (!touch || m.Touchable(pc.ID)) {
 			possible = append(possible, m)
+		}
+		if spell == srd521.MajorImageSpell {
+			marks, ok := ReadPermanentMajorImages(casterStats)
+			if ok {
+				for _, stored := range marks {
+					if stored.Caster == id && stored.Ruling.Scene == *pc.CurrentLocationID && stored.Live(nil, now) && stored.PerceivedBy(pc.ID) && (!touch || stored.Touchable(pc.ID)) {
+						possible = append(possible, stored)
+					}
+				}
+			}
 		}
 	}
 	err = rows.Err()

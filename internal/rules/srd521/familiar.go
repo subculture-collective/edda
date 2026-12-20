@@ -57,10 +57,13 @@ func FamiliarTypes() []string { return slices.Clone(familiarTypes) }
 // ParseFamiliarChoice reads a cast choice: "bat" is a Bat that stays a Beast,
 // "bat.fey" a Fey Bat, and a "ritual-" prefix casts it as a Ritual.
 func ParseFamiliarChoice(choice string) (form, creatureType string, ritual, ok bool) {
-	choice, _ = strings.CutPrefix(choice, ChainCastPrefix)
+	choice, chain := strings.CutPrefix(choice, ChainCastPrefix)
 	rest, ritual := strings.CutPrefix(choice, CohortRitualPrefix)
 	form, creatureType, typed := strings.Cut(rest, ".")
-	if !IsFamiliarForm(form) || (typed && !slices.Contains(familiarTypes, creatureType)) {
+	if chain && !ritual && !typed && form == VenomousSnakeForm {
+		return form, "", false, true
+	}
+	if !IsFamiliarForm(form) || (chain && ritual) || (typed && !slices.Contains(familiarTypes, creatureType)) {
 		return "", "", false, false
 	}
 	return form, creatureType, ritual, true
@@ -111,13 +114,13 @@ func FamiliarFollowUp(choice string) bool {
 func NewFamiliar(choice, caster, cast string) (Summon, Monster, error) {
 	form, typ, _, ok := ParseFamiliarChoice(choice)
 	if !ok || caster == "" || cast == "" {
-		return Summon{}, Monster{}, fmt.Errorf("Find Familiar offers only the pinned Challenge Rating 0 Beasts")
+		return Summon{}, Monster{}, fmt.Errorf("Find Familiar requires a pinned Challenge Rating 0 Beast or an eligible Pact of the Chain form")
 	}
 	c, err := SmallCreature(form)
 	if err != nil {
 		return Summon{}, Monster{}, err
 	}
-	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ}, c.Record, nil
+	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: form == VenomousSnakeForm}, c.Record, nil
 }
 
 // Adopt is a recast while the caster has a familiar: the same familiar, the
@@ -221,15 +224,15 @@ func (s Summon) ShareSenses() (FamiliarSenses, error) {
 	if !s.Familiar() || s.Dismissed {
 		return FamiliarSenses{}, fmt.Errorf("you have no familiar here to see through")
 	}
-	c, err := SmallCreature(s.Kind)
-	if err != nil || c.Version != s.Version {
+	record, err := s.Record()
+	if err != nil {
 		return FamiliarSenses{}, fmt.Errorf("unsupported familiar")
 	}
 	special := map[string]int{}
-	for sense, feet := range c.Record.Senses.Special {
+	for sense, feet := range record.Senses.Special {
 		special[sense] = feet
 	}
-	return FamiliarSenses{Form: c.Record.Name, Special: special, PassivePerception: c.Record.Senses.PassivePerception, UntilStartOf: "your next turn"}, nil
+	return FamiliarSenses{Form: record.Name, Special: special, PassivePerception: record.Senses.PassivePerception, UntilStartOf: "your next turn"}, nil
 }
 
 // TouchDelivery is the familiar delivering a spell with a range of Touch.
@@ -258,17 +261,20 @@ const FeaturePactOfTheChain = "pact-of-the-chain"
 const PactOfTheChainSource = prefix + "warlock/invocations/pact-of-the-chain"
 const ChainCastPrefix = "chain-"
 
+// VenomousSnakeForm is the Pact-only CR 1/8 special form qualified here.
+const VenomousSnakeForm = "venomous-snake"
+
 func ChainCast(choice string) bool {
 	rest, yes := strings.CutPrefix(choice, ChainCastPrefix)
 	if !yes || strings.HasPrefix(rest, ChainCastPrefix) {
 		return false
 	}
-	_, _, ritual, ok := ParseFamiliarChoice(rest)
+	_, _, ritual, ok := ParseFamiliarChoice(choice)
 	return ok && !ritual
 }
 
 func chainCastChoices() []SpellChoice {
-	var out []SpellChoice
+	out := []SpellChoice{{ID: ChainCastPrefix + VenomousSnakeForm, Label: "Pact of the Chain: Venomous Snake (Magic action; no slot)", Slotless: true}}
 	for _, c := range FamiliarChoices() {
 		if !c.Slotless {
 			out = append(out, SpellChoice{ID: ChainCastPrefix + c.ID, Label: "Pact of the Chain: " + c.Label + " (Magic action; no slot)", Slotless: true})
