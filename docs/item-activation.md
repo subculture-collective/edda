@@ -221,17 +221,3 @@ A GM records one known level 5-foot square within 5 feet and its actual occupant
 A carried, source-identified Tinderbox lights actual exposed fuel as a Bonus Action. The raised Hooded Lantern consumes one owned Oil flask and emits Bright Light 30 feet plus Dim Light 30 feet farther, with the same six cumulative hours and retained unused fuel as a Lamp. Candle and Torch use their own one-hour fuel and source identities. The Bullseye Lantern uses that same fuel owner, but never contributes to the radial carried-light projection. Only an actual owner-confirmed cone illuminates its known current members: Bright Light through 60 feet and Dim Light 60 feet farther. Unknown direction, targets outside the cone, stale facts and spent fuel do not illuminate. Lowering a hood is separate.
 
 For a separate existing known, ordinary, nonmagical, unattended flammable object within reach, the GM must explicitly adjudicate that actual ready fuel is exposed or is a prepared other fire. The owner declaration is inert and names the exact object and current scene. Confirming ignition of exposed fuel spends the actual Bonus Action; confirming the other fire advances the persisted campaign clock by one uninterrupted minute outside active combat. The actual object becomes burning; the source-specific receipt is recognized by existing fire-contact and weather owners. No generic damage or supposed illumination radius is manufactured from an object fire, and no instant campfire, fuel-less object, arbitrary hidden object, or stale ruling is admitted. Heavy rain blocks new ordinary exposed fire. This qualifies the bounded ignition output #1730, not every broader I10 light interaction or all Warlock equipment.
-
-### Druidic Focus quarterstaff
-
-A Druid admitted through the isolated first-class fixture can hold or stow
-the exact owned starting Druidic Focus quarterstaff outside encounters. Use
-the inventory controls or `/hold-druid-staff ITEM-ID` and
-`/stow-druid-staff ITEM-ID`, followed by `/confirm-druid-staff`. Holding
-requires a free hand and an accessible item. The ordinary held-weapon drop
-rules still apply if the Druid falls Unconscious.
-
-Only that held quarterstaff can supply eligible unpriced, nonconsumed
-materials for the admitted Druid's own spells. The item does not make
-unprepared spells available or substitute costly or consumed materials.
-This does not add combat draw/stow, other focuses, or new weapon attacks.

@@ -131,7 +131,6 @@ type CohortPlan struct {
 	Illusion          *srd521.MinorIllusionRuling
 	ArcaneFocus       uuid.UUID
 	ArcaneFocusSource string
-	DruidStaffFocus   uuid.UUID
 	SurfaceThought    *SurfaceThought
 	Spell             srd521.CohortSpell
 	Choice            string
@@ -1570,14 +1569,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		casting.Focus = plan.ArcaneFocus != uuid.Nil
 	}
 
-	if !casting.Focus && druidStaffCanSupply(&envelope.Build, spell, choice) {
-		plan.DruidStaffFocus, err = heldDruidStaff(ctx, database, campaign.ID, pc, lock)
-		if err != nil {
-			return nil, err
-		}
-		casting.Focus = plan.DruidStaffFocus != uuid.Nil
-	}
-
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
 	characters := func(needs cohortNeeds) ([]CohortTarget, error) {
 		return readCohortCharacters(ctx, database, campaign, pc, needs, lock)
@@ -2490,9 +2481,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.ArcaneFocus != uuid.Nil {
 		revision = append(revision, plan.ArcaneFocus, plan.ArcaneFocusSource)
 	}
-	if plan.DruidStaffFocus != uuid.Nil {
-		revision = append(revision, plan.DruidStaffFocus, DruidStaffSource)
-	}
 
 	encoded, err := json.Marshal(revision)
 	if err != nil {
@@ -2675,10 +2663,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		preview.Options = append(preview.Options, "Your held "+focus+" supplies the unpriced Material component.")
 		preview.SourceIDs = append(preview.SourceIDs, plan.ArcaneFocusSource)
-	}
-	if plan.DruidStaffFocus != uuid.Nil {
-		preview.Options = append(preview.Options, "Your held Druidic Focus quarterstaff supplies the unpriced Material component.")
-		preview.SourceIDs = append(preview.SourceIDs, DruidStaffSource)
 	}
 
 	if srd521.FollowUp(choice) {
