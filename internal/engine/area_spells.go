@@ -211,11 +211,22 @@ func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, 
 	if len(parts) != 1 {
 		return nil, ErrActionRefresh
 	}
+	return damageAreaCharacter(ctx, tx, campaignID, id, parts, source, encounter, dice)
+}
+
+func damageAreaCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, parts []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*hurt, error) {
+	h := &hurt{}
 	var follows *combat.Encounter
 	if actor := encounterActor(encounter, id); actor != nil {
 		follows = encounter
 	}
-	damage, err := damagePlayer(ctx, tx, campaignID, id, parts[0], false, source, follows, dice)
+	var damage *playerDamage
+	var err error
+	if len(parts) == 1 {
+		damage, err = damagePlayer(ctx, tx, campaignID, id, parts[0], false, source, follows, dice)
+	} else {
+		damage, err = damagePlayerIceStorm(ctx, tx, campaignID, id, parts[0], parts[1:], source, follows, dice)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -952,7 +963,13 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 					return err
 				}
 			}
-			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, "area-"+request.ActionID.String(), encounter, dice)
+			var h *hurt
+			source := "area-" + request.ActionID.String()
+			if spell.ID == srd521.IceStormSpell && saver.Character && len(parts) > 1 {
+				h, err = damageAreaCharacter(ctx, tx, campaignID, t.ID, parts, source, encounter, dice)
+			} else {
+				h, err = damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, source, encounter, dice)
+			}
 			if err != nil {
 				return err
 			}

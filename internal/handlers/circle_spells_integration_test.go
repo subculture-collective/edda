@@ -362,7 +362,7 @@ func TestIntegrationCircleAreaDamage(t *testing.T) {
 	e.refill()
 
 	// Ice Storm: two damage types; only the Bludgeoning dice grow; half of
-	// each on a success; a character in the area isn't supported.
+	// each on a success.
 	e.exec(`UPDATE npcs SET hp=200 WHERE id=$1`, b)
 	e.area("ice-storm", areaOptions{distance: 300, size: 20, creatures: []uuid.UUID{b}})
 	if storm := e.cast("ice-storm", 4, e.mira); len(storm.Dice) != 6 || storm.Total != 18 || e.hp(b) != "182" || !strings.Contains(storm.Results[0].Outcome, "6 bludgeoning and 12 cold") {
@@ -376,8 +376,6 @@ func TestIntegrationCircleAreaDamage(t *testing.T) {
 		t.Fatalf("Ice Storm save: %+v", half)
 	}
 	e.dice.face = 3
-	e.area("ice-storm", areaOptions{distance: 300, size: 20, creatures: []uuid.UUID{b, e.bram}})
-	e.unavailable("ice-storm", 4, "creatures only")
 	e.refill()
 
 	// Acid Splash: 3d6 at total level 11, nothing on a success.

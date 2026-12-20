@@ -121,6 +121,15 @@ func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd5
 // applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond
 // caster takes: it is already the amount to apply.
 func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, shared, false)
+}
+
+// damagePlayerIceStorm groups both typed parts as one spell damage instance.
+func damagePlayerIceStorm(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, false, source, encounter, dice, false, true)
+}
+
+func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared, mitigateAllParts bool) (*playerDamage, error) {
 	var bond *game.WardingBond
 	var reduction *srd521.DamageReduction
 	now, err := damageClock(ctx, tx, campaignID, encounter)
@@ -144,6 +153,18 @@ func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		}
 		if reduction, err = reduceByResistanceSpell(ctx, tx, campaignID, actorID, &part, now, encounter, dice); err != nil {
 			return nil, err
+		}
+		if mitigateAllParts && reduction == nil {
+			extra = append([]srd521.DamagePart(nil), extra...)
+			for i := range extra {
+				reduction, err = reduceByResistanceSpell(ctx, tx, campaignID, actorID, &extra[i], now, encounter, dice)
+				if err != nil {
+					return nil, err
+				}
+				if reduction != nil {
+					break
+				}
+			}
 		}
 	}
 	var hp, maxHP int
