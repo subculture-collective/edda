@@ -201,8 +201,15 @@ func TestTUIMedicineCachesAndPendingAreBoundToNamedActor(t *testing.T) {
 	send("/gm")
 	send("/gm medicine")
 	send("/gm medicine " + f.helper.String() + " 5 conscious-willing-clear")
+	cached := u.a.records.gm.medicine
+	reads := f.helperReads
+	send("/as Named /gm medicine")
 	send("/as Named /gm medicine " + f.helper.String() + " 5 conscious-willing-clear")
-	if u.a.records.gm.pending != nil || u.a.records.gm.medicine != nil || len(f.attempts) != 1 {
-		t.Fatal("cross-actor Medicine request preserved a stale draft or wrote")
+	if u.a.records.gm.pending == nil || u.a.records.gm.medicine != cached || len(f.attempts) != 1 || f.helperReads != reads {
+		t.Fatal("cross-actor Medicine request lost a valid draft, browsed another actor, or wrote")
+	}
+	send("/confirm-gm")
+	if f.saves != 2 || len(f.attempts) != 2 || !reflect.DeepEqual(f.attempts[0], f.attempts[1]) {
+		t.Fatal("correct context did not confirm the original exact operands")
 	}
 }

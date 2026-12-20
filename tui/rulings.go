@@ -342,11 +342,11 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		campaign, owner, ctx := dbutil.FromPgtype(a.campaign.ID), g.owner, a.ctx
 		if actor, named := engine.ActorFromContext(ctx); named {
 			if len(fields) >= 2 && fields[0] == "/gm" && fields[1] == "medicine" && (g.scene == nil || g.scene.Actor != actor) {
-				g.medicine = nil
-				if g.medicinePendingActor != uuid.Nil && g.medicinePendingActor != actor {
-					g.pending = nil
-					g.medicinePendingActor = uuid.Nil
+				if g.pending != nil {
+					a.systemSay("Medicine is scoped to a different character. Confirm the pending ruling without /as or cancel it before switching.")
+					return nil, true
 				}
+				g.medicine = nil
 				a.systemSay("Refresh /gm as the selected character before requesting Medicine.")
 				return nil, true
 			}
