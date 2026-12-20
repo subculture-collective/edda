@@ -91,7 +91,14 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, err
 		}
 	}
-	r.HelperID, r.Helper = helper.ID.String(), helper.Name
+	if game.IsPurchasedPotionHelper(*helper) {
+		// Unlike the legacy fixture, the purchased item and certificate are
+		// private. The shared public history only needs the mechanical result.
+		r.Reason = "An authorized ally administered one Potion of Healing."
+		r.Healing.ItemID, r.Healing.TargetID, r.Healing.Target = "", "", ""
+	} else {
+		r.HelperID, r.Helper = helper.ID.String(), helper.Name
+	}
 	r.TimeBefore, r.TimeAfter = prepared.Clock, prepared.Clock+6
 	if r.HPAfter == 0 && !r.After.Stable {
 		if r.DeathSave, err = rollDeathSave(ctx, tx, campaignID, pc.ID, nil, dice); err != nil {

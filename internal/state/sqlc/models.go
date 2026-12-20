@@ -600,6 +600,17 @@ type Srd521MummyGlareImmunity struct {
 	ExpiresAt   int32
 }
 
+type Srd521PotionHelperRuling struct {
+	Token        pgtype.UUID
+	CampaignID   pgtype.UUID
+	ActorID      pgtype.UUID
+	ItemID       pgtype.UUID
+	NpcID        pgtype.UUID
+	LocationID   pgtype.UUID
+	Revision     string
+	DistanceFeet int32
+}
+
 type Srd521PrivateEncounterSnapshot struct {
 	CampaignID pgtype.UUID
 	TurnNumber int32

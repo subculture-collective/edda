@@ -120,7 +120,7 @@ func PotionHelperChoices(ctx context.Context, db statedb.DBTX, c domain.Campaign
 	if c.RulesVersion != domain.RulesVersionSRD521 || c.Status != domain.CampaignStatusActive || pc.UserID == uuid.Nil || pc.UserID != c.CreatedBy || pc.Status != "active" || pc.HP != 0 || pc.CurrentLocationID == nil {
 		return nil, nil
 	}
-	_, saves, _, ok, err := prepareZeroHPAction(ctx, db, c, pc, ActionIntent{ActorID: pc.ID, Kind: srd521.AllyAid}, false, zeroHPReasons{})
+	_, saves, _, ok, err := prepareZeroHPAction(ctx, db, c, pc, ActionIntent{ActorID: pc.ID, Kind: srd521.AllyAid}, false, zeroHPReasons{Unconscious: "An Unconscious patient at 0 Hit Points is required."})
 	if err != nil || !ok || saves.Dead {
 		return nil, err
 	}
