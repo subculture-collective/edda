@@ -76,7 +76,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
       const props = item.properties;
       const fuel = ['lamp', 'hooded-lantern', 'bullseye-lantern', 'candle', 'torch'].find(id => props.srd521_id === id || props.srd521_item === 'srd-5.2.1:content/items/' + id + '/variant/standard');
       if (!fuel || item.quantity !== 1) return [];
-      const ops = (fuel === 'lamp' || fuel === 'hooded-lantern' || fuel === 'bullseye-lantern') ? ['ignite', 'extinguish'] : ['ignite'];
+      const ops = fuel === 'hooded-lantern' ? ['ignite', 'extinguish', 'lower', 'raise'] : (fuel === 'lamp' || fuel === 'bullseye-lantern') ? ['ignite', 'extinguish'] : ['ignite'];
       return ops.map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name }));
     }
     if(mode==='berry eat'||mode==='berry give')return String(item.properties.srd521_id)==='goodberry'&&item.quantity===1?[{entry:item.id+(mode==='berry eat'?':eat':':give'),label:item.name+' ('+item.id.slice(0,8)+')'}]:[];
