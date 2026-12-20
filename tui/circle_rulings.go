@@ -93,6 +93,10 @@ func (a *App) gmCircle(ctx context.Context, campaign, owner, actor uuid.UUID, ar
 		if floorErr != nil || destErr != nil || destination == uuid.Nil || feetErr != nil || feet < 0 || feet > 10 || i < 0 {
 			break
 		}
+		if !slices.ContainsFunc(v.Destinations, func(d game.CircleDestinationView) bool { return d.ID == destination }) {
+			a.systemSay("That destination is not listed among this caster's known circles. Refresh /gm circle.")
+			return nil
+		}
 		revision := v.Revision
 		r := srd521.CircleRuling{Placement: &srd521.CirclePlacement{
 			FloorID: floor, ActorRevision: &revision, Scene: v.Scene, Plane: v.Floors[i].Plane,
@@ -131,6 +135,14 @@ func (a *App) gmCircleViewed(m gmCircleViewMsg) {
 	lines := []string{fmt.Sprintf("Circle floors in current scene (calendar known: %t).", m.view.CalendarKnown)}
 	for _, f := range m.view.Floors {
 		lines = append(lines, fmt.Sprintf("%s · %s · center %v · permanent: %t", f.ID, f.Plane, f.Center, f.Permanent))
+	}
+	if len(m.view.Destinations) == 0 {
+		lines = append(lines, "No known destinations for this caster.")
+	} else {
+		lines = append(lines, "Known destinations for this caster (use the address for placement):")
+		for _, d := range m.view.Destinations {
+			lines = append(lines, fmt.Sprintf("%s · %s", d.ID, strings.Join(strings.Fields(d.Label), " ")))
+		}
 	}
 	lines = append(lines, circleHelp, "After confirming placement: /spell teleportation-circle slot=5 1. After confirming observation: /spell teleportation-circle:study-sigils 1. Confirm with /confirm-spell.")
 	a.systemSay(strings.Join(lines, "\n"))

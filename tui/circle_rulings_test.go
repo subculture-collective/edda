@@ -27,7 +27,9 @@ func (f *circleTUIFixture) CircleAuthoring(_ context.Context, _, owner, actor uu
 		return nil, errors.New("wrong owner or actor")
 	}
 	return &game.CircleAuthoringView{Actor: actor, Scene: f.from, Revision: f.rev, CalendarKnown: true,
-		Floors: []game.CircleFloorView{{ID: f.world, Plane: "material", Center: [3]int{1, 2, 3}, Permanent: true}}}, nil
+		Floors:       []game.CircleFloorView{{ID: f.world, Plane: "material", Center: [3]int{1, 2, 3}, Permanent: true}},
+		Destinations: []game.CircleDestinationView{{ID: f.to, Label: "Wood"}},
+	}, nil
 }
 func (f *circleTUIFixture) RegisterCircleFloor(_ context.Context, _, owner, actor uuid.UUID, rev time.Time, d srd521.CircleFloorDeclaration) (*srd521.CircleFloor, error) {
 	if owner != f.owner || actor != f.actor || rev != f.rev {
@@ -57,7 +59,14 @@ func TestTUICircleAuthoringOwnerAndExactBindings(t *testing.T) {
 		t.Fatal("foreign TUI reached owner API")
 	}
 	u.a.enableRulings(f.owner)
-	refresh := func() { t.Helper(); u.send("/gm"); u.send("/gm circle"); u.shows(f.world.String()) }
+	refresh := func() {
+		t.Helper()
+		u.send("/gm")
+		u.send("/gm circle")
+		u.shows(f.world.String())
+		u.shows("Known destinations for this caster")
+		u.shows(f.to.String() + " · Wood")
+	}
 	refresh()
 	u.send("/gm circle floor material 10 20 30")
 	u.send("/cancel-gm")
@@ -84,7 +93,12 @@ func TestTUICircleAuthoringOwnerAndExactBindings(t *testing.T) {
 		t.Fatalf("survey = %+v", d)
 	}
 	refresh()
-	dest := uuid.New()
+	dest := f.to
+	u.send("/gm circle place " + f.world.String() + " " + f.world.String() + " 10")
+	u.send("/confirm-gm")
+	if len(f.bound) != 0 {
+		t.Fatal("registered survey floor accepted as an unknown destination")
+	}
 	u.send("/gm circle place " + f.world.String() + " " + dest.String() + " 11")
 	u.send("/confirm-gm")
 	if len(f.bound) != 0 {
