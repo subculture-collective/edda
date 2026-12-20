@@ -225,7 +225,7 @@ func damageAreaCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUI
 	if len(parts) == 1 {
 		damage, err = damagePlayer(ctx, tx, campaignID, id, parts[0], false, source, follows, dice)
 	} else {
-		damage, err = damagePlayerIceStorm(ctx, tx, campaignID, id, parts[0], parts[1:], source, follows, dice)
+		damage, err = damagePlayerGroupedArea(ctx, tx, campaignID, id, parts[0], parts[1:], source, follows, dice)
 	}
 	if err != nil {
 		return nil, err
@@ -965,7 +965,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			var h *hurt
 			source := "area-" + request.ActionID.String()
-			if spell.ID == srd521.IceStormSpell && saver.Character && len(parts) > 1 {
+			if (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell) && saver.Character && len(parts) > 1 {
 				h, err = damageAreaCharacter(ctx, tx, campaignID, t.ID, parts, source, encounter, dice)
 			} else {
 				h, err = damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, source, encounter, dice)

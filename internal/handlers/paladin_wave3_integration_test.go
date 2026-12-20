@@ -50,10 +50,6 @@ func TestIntegrationFlameStrike(t *testing.T) {
 	if half := e.cast("flame-strike", 5, e.mira); half.Total != 60 || !strings.Contains(half.Results[0].Outcome, "15 fire and 15 radiant") || e.hp(b) != "104" {
 		t.Fatalf("save: %+v hp=%s", half, e.hp(b))
 	}
-	e.dice.face = 3
-	// A character in the area isn't supported (two damage types in one source).
-	e.area("flame-strike", areaOptions{distance: 60, size: 10, creatures: []uuid.UUID{b, e.bram}})
-	e.unavailable("flame-strike", 5, "creatures only")
 }
 
 func (e *circleEnv) rule(key string, value any) {
