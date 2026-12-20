@@ -153,14 +153,63 @@ jobs:
           done
           echo "::error::could not pull $image"
           exit 1
-      # Each tagged suite owns a fresh pgvector container through Testcontainers.
-      # No application DSN or shared database is supplied to this job.
-      - name: Run database-backed suites
-        # The runner is discarded after the job, so the Ryuk reaper (another
-        # Docker Hub pull) is not needed.
+      # Other packages retain the original test selection and run exactly once.
+      - name: Run other database-backed packages
+        shell: bash
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: go test -tags integration -run Integration -count=1 -timeout 10m ./...
+        run: |
+          discovered=$(go list -tags integration ./...)
+          others=()
+          while IFS= read -r package; do
+            if [[ "$package" != git.subcult.tv/subculture-collective/edda/internal/handlers && -n "$package" ]]; then
+              others+=("$package")
+            fi
+          done <<< "$discovered"
+          test "${#others[@]}" -gt 0
+          exec go test -tags integration -run Integration -count=1 -timeout 10m "${others[@]}"
+      - name: Run database-backed handlers (shard 1/2)
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: exec bash scripts/run_pg_handler_shard.sh 1
+
+  integration-shard-two:
+    name: PostgreSQL integration (handlers shard 2/2)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+      # Testcontainers pulls only a missing image, so pull it once here with
+      # retries. Hosted runners share Docker Hub's anonymous pull limit; on a
+      # rate limit, fall back to Google's Docker Hub mirror and retag.
+      - name: Pull the pgvector image
+        run: |
+          image=docker.io/pgvector/pgvector:pg16
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$image"; then exit 0; fi
+            if docker pull mirror.gcr.io/pgvector/pgvector:pg16; then
+              docker tag mirror.gcr.io/pgvector/pgvector:pg16 "$image"
+              exit 0
+            fi
+            sleep $((attempt * 20))
+          done
+          echo "::error::could not pull $image"
+          exit 1
+      - name: Run database-backed handlers (shard 2/2)
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: exec bash scripts/run_pg_handler_shard.sh 2
 
   frontend:
     name: Frontend image build
@@ -238,6 +287,7 @@ jobs:
       - changes
       - test
       - integration
+      - integration-shard-two
       - frontend
       - frontend-behavior
     runs-on: ubuntu-24.04
@@ -250,10 +300,20 @@ jobs:
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
-          expected = {'changes', 'test', 'integration', 'frontend', 'frontend-behavior'}
-          assert set(results) == expected, results
-          assert results['changes']['result'] == 'success', 'change detection did not pass'
+          expected = {'changes', 'test', 'integration', 'integration-shard-two', 'frontend', 'frontend-behavior'}
+          if set(results) != expected:
+              raise SystemExit('required job results missing or unexpected')
+          if results['changes']['result'] != 'success':
+              raise SystemExit('change detection did not pass')
+          go_changed = results['changes']['outputs']['go']
+          if go_changed not in ('true', 'false'):
+              raise SystemExit('missing Go change detection result')
+          integration_result = 'success' if go_changed == 'true' else 'skipped'
+          for job in ('test', 'integration', 'integration-shard-two'):
+              if results[job]['result'] != integration_result:
+                  raise SystemExit(job + ' did not match Go change detection')
           # A job skipped because its area did not change counts as passing.
           for name, result in results.items():
-              assert result["result"] in ("success", "skipped"), name + " did not pass"
+              if result["result"] not in ("success", "skipped"):
+                  raise SystemExit(name + " did not pass")
           PY
