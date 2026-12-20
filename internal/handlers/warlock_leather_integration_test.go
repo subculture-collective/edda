@@ -69,3 +69,60 @@ func TestIntegrationWarlockLeather(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationPurchasedWarlockLeather(t *testing.T) {
+	profile := newResourceTable(t, "warlock", 1, 16)
+	var stats []byte
+	profile.must(testPool.QueryRow(t.Context(), `SELECT stats FROM player_characters WHERE id=$1`, profile.actor).Scan(&stats))
+	f := newCoinFixture(t, stats, `{"srd521_gold":20}`)
+	_, err := testPool.Exec(f.ctx, `UPDATE player_characters SET hp=10,max_hp=10 WHERE id=$1`, f.actor)
+	f.must(err)
+	control := f.item("Fixture Leather Armor", "armor", `{"srd521_id":"leather-armor"}`, false, 1)
+	if p := f.preview(coinQuery(srd521.EquipmentEquip, control.String())); !p.Available {
+		t.Fatalf("compact-identity control: %s", p.Reason)
+	}
+	identity := itemVariant("leather-armor", "standard")
+	offer := f.rule("offers", `{"location_id":%q,"direction":"sells","identity":%q}`, f.market, identity)
+	purchase := f.request(f.ready(coinQuery(srd521.TradeBuy, offer.String(), "paid", "10gp")), uuid.Nil)
+	f.confirm(purchase)
+	f.wantHolding(srd521.Coins{GP: 10})
+	var armor uuid.UUID
+	f.must(testPool.QueryRow(f.ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_item'=$3 AND properties#>>'{srd521_acquisition,receipt}'=$4`, f.campaign, f.actor, identity, purchase.ActionID.String()).Scan(&armor))
+	notBought := f.item("Leather Armor", "armor", `{"srd521_item":"srd-5.2.1:content/items/leather-armor/variant/standard"}`, false, 1)
+	if f.preview(coinQuery(srd521.EquipmentEquip, notBought.String())).Available {
+		t.Fatal("variant without purchase provenance was accepted")
+	}
+	c := &classTable{t: t, campaign: f.campaign, actor: f.actor, queries: statedb.New(testPool), dice: &lifecycleIntegrationDice{}}
+	call := campaignActionHTTP(t, c)
+	for _, op := range []string{srd521.EquipmentEquip, srd521.EquipmentRemove} {
+		p := f.preview(coinQuery(op, armor.String()))
+		if !p.Available {
+			t.Fatalf("actual purchased Leather Armor is unusable: %s", p.Reason)
+		}
+		var inventory []struct {
+			ID               uuid.UUID `json:"id"`
+			CanChangeLeather bool      `json:"can_change_leather"`
+		}
+		f.must(json.Unmarshal([]byte(call("GET", "/character/inventory", "", 200)), &inventory))
+		found := false
+		for _, row := range inventory {
+			found = found || (row.ID == armor && row.CanChangeLeather)
+		}
+		terminal, err := f.engine().PreviewArmor(engine.WithActor(f.ctx, f.actor), f.campaign, armor, op == srd521.EquipmentRemove)
+		if !found || err != nil || terminal == nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {
+			t.Fatalf("purchased armor must appear in actual inventory and TUI preview: available=%t error=%v", found, err)
+		}
+		req := f.request(p, uuid.Nil)
+		first, err := f.engine().ConfirmAction(f.ctx, f.campaign, req)
+		f.must(err)
+		r := receiptAs[srd521.EquipmentReceipt](t, first)
+		if (op == srd521.EquipmentEquip && r.ACAfter != r.ACBefore+1) || (op == srd521.EquipmentRemove && r.ACAfter != r.ACBefore-1) || r.TimeAfter-r.TimeBefore != 60 || r.SpeedBefore != r.SpeedAfter {
+			t.Fatal(r)
+		}
+		done := f.snapshot()
+		f.confirm(req)
+		if f.snapshot() != done {
+			t.Fatal("replay wrote")
+		}
+	}
+}
