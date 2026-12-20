@@ -406,6 +406,31 @@ type Srd521BeastSpeechRuling struct {
 	Ruling     []byte
 }
 
+type Srd521CircleFloor struct {
+	ID          pgtype.UUID
+	CampaignID  pgtype.UUID
+	SceneID     pgtype.UUID
+	Plane       string
+	East        int32
+	North       int32
+	Elevation   int32
+	AuthorID    pgtype.UUID
+	RecordedAt  int32
+	Sigil       pgtype.Text
+	PermanentAt pgtype.Int4
+	Provenance  pgtype.Text
+}
+
+type Srd521CirclePaidDay struct {
+	CampaignID   pgtype.UUID
+	FloorID      pgtype.UUID
+	CasterID     pgtype.UUID
+	CastID       pgtype.UUID
+	CompletedAt  int32
+	CompletedDay int32
+	Streak       int32
+}
+
 type Srd521CoinReceipt struct {
 	ActionID    pgtype.UUID
 	CampaignID  pgtype.UUID

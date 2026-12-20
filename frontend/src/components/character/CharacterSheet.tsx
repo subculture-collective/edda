@@ -78,7 +78,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
     const prayer = character.sheet?.spellcasting?.spells.find(spell => spell.id === "prayer-of-healing" && spell.playable);
     return <HudPanel title={character.name} accent="vitals" className={className}>
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
-      {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={'ownerrulings:' + activeCampaignId + ':' + character.id} campaign={campaign.campaign} actor={character.id} />}
+      {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={'ownerrulings:' + activeCampaignId + ':' + character.id} campaign={campaign.campaign} actor={character.id} sheet={character.sheet} />}
       {character.sheet && character.status === "active" && <Druidic key={activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === "archdruid" && entry.playable) && <BodyAge key={"body-age:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && <BeastSpeech key={"beast-speech:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} active={character.sheet.capabilities.some(entry => entry.id === "speak-with-animals" && entry.playable)} />}

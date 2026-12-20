@@ -139,6 +139,8 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /journal/entries":                    handlers.LegacyRulesWrite,
 	"DELETE /journal/entries/{eid}":            handlers.LegacyRulesWrite,
 	"POST /journal/summarize":                  handlers.LegacyRulesWrite,
+
+	"POST /character/teleportation-circle/floors": handlers.AnyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign
