@@ -450,6 +450,15 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
+	if s.Cohort.Spell.ID == srd521.WardingBondSpell && s.Cohort.Choice == srd521.CohortEnd {
+		if encounter.Active().ID != actor || !encounter.Active().Player {
+			return errors.New("Wait for the active actor's turn.")
+		}
+		if encounter.Active().IsIncapacitated() {
+			return errors.New("You cannot dismiss Warding Bond while Incapacitated.")
+		}
+		return nil // Ends an existing cast; does not spend any encounter resource.
+	}
 	if s.Cohort.Choice == srd521.ScryingObserve || s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
@@ -1120,6 +1129,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.Spell.ID == srd521.DetectThoughtsSpell && plan.Choice == srd521.CohortSense {
 		return
 	}
+	if plan.Spell.ID == srd521.WardingBondSpell && plan.Choice == srd521.CohortEnd {
+		return // Only dismissal of the caster's live bond, not a new cast.
+	}
 	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
@@ -1658,7 +1670,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked = CounterspellWindowReason
 	case choice == srd521.CohortEnd:
 		plan.Targets = []CohortTarget{self}
-		conditions, decodeErr := srd521.DecodeConditions(pc.Stats)
+		conditions, decodeErr := casterConditions(ctx, database, campaign, pc)
 		if decodeErr != nil {
 			blocked = "Your conditions are unreadable."
 		} else {

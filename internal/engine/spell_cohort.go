@@ -32,6 +32,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	srd521.InitiateCastSheet(sheet, &envelope.Build, request.Intent.EntryID)
 	if plan.Choice == srd521.CohortEnd {
 		conditions, err := srd521.DecodeConditions(pc.Stats)
+		if a := encounterActor(encounter, pc.ID); encounter != nil && encounter.Status == "active" && a != nil && a.Player {
+			conditions, err = a.Conditions, nil
+		}
 		if err != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil || srd521.WardingBondDismissal(envelope.Build.Casting.SpellCohort.Bond, pc.ID.String(), conditions.IsIncapacitated(), prepared.Clock) != "" {
 			return nil, ErrActionRefresh
 		}
