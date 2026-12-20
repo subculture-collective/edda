@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -37,5 +39,33 @@ func TestInvisibilityEndsOnCastsAndUnrolledDamage(t *testing.T) {
 		if got := dealtDamageWithoutRoll(c.receipt); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
+	}
+}
+
+func TestDragonBreathRevealHooks(t *testing.T) {
+	intent := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DragonsBreathSpell + ":" + srd521.CohortRepeat}
+	if endsInvisibility(intent) {
+		t.Fatal("exhalation was classified as casting")
+	}
+	grant := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DragonsBreathSpell + ":fire"}
+	if !endsInvisibility(grant) {
+		t.Fatal("initial Dragon's Breath cast was exempted")
+	}
+	for _, damaging := range []bool{false, true} {
+		r := &srd521.CohortCastReceipt{Spell: srd521.DragonsBreathSpell, Choice: srd521.CohortRepeat, BreathDamageDealt: damaging}
+		if got := dealtDamageWithoutRoll(r); got != damaging {
+			t.Fatalf("ordinary reveal = %t, damaging = %t", got, damaging)
+		}
+		if !revealsMislead(intent, r, damaging) {
+			t.Fatalf("prior Mislead behavior changed on damaging=%t exhalation", damaging)
+		}
+		raw, err := json.Marshal(r)
+		if err != nil || strings.Contains(strings.ToLower(string(raw)), "breathdamagedealt") {
+			t.Fatalf("private damage flag serialized: %s (%v)", raw, err)
+		}
+	}
+	if dealtDamageWithoutRoll(&srd521.CohortCastReceipt{Spell: srd521.DragonsBreathSpell, Choice: "fire", BreathDamageDealt: true}) ||
+		dealtDamageWithoutRoll(&srd521.CohortCastReceipt{Spell: srd521.ThunderwaveSpell, Choice: srd521.CohortRepeat, BreathDamageDealt: true}) {
+		t.Fatal("hint from an unrelated cast caused a damage-only reveal")
 	}
 }

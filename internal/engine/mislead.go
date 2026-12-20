@@ -144,6 +144,11 @@ func revealsMislead(intent game.ActionIntent, receipt any, standard bool) bool {
 		if r.SlowCast != nil && r.SlowCast.Failed {
 			return false
 		}
+		// Preserve Mislead’s existing exhalation behavior independently of
+		// ordinary Invisibility’s damage-only Dragon’s Breath exception.
+		if intent.Kind == srd521.SpellCast && r.Spell == srd521.DragonsBreathSpell && r.Choice == srd521.CohortRepeat {
+			return true
+		}
 		if intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell {
 			return true
 		}
