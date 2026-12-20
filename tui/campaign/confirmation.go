@@ -163,7 +163,18 @@ func (m ConfirmationModel) details() string {
 	b.WriteString("\n")
 	b.WriteString(styles.Body.Render(fmt.Sprintf("Background: %s", m.characterProfile.Background)))
 	b.WriteString("\n\n")
-	b.WriteString(styles.Muted.Render(trinketUnavailable))
+	if c := m.characterProfile.RulesChoices; c != nil && c.Warlock != nil {
+		w := c.Warlock
+		b.WriteString(styles.Body.Render("SRD 5.2.1 Human Soldier Warlock · 10 HP · Charisma Pact Magic"))
+		b.WriteString("\n")
+		b.WriteString(styles.Body.Render("Class skills: " + strings.Join(w.ClassSkills, ", ") + " · invocation: " + w.Invocation))
+		b.WriteString("\n")
+		b.WriteString(styles.Body.Render("Cantrips: " + strings.Join(w.Cantrips, ", ") + " · prepared: " + strings.Join(w.Prepared, ", ")))
+		b.WriteString("\n")
+		b.WriteString(styles.Muted.Render("Confirm one starting equipment package on the character sheet after creation. No creation trinket roll here."))
+	} else {
+		b.WriteString(styles.Muted.Render(trinketUnavailable))
+	}
 	return b.String()
 }
 

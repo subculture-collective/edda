@@ -386,7 +386,9 @@ export function CampaignCreatePage() {
   function handleGuidedCharacterSubmit(value: CharacterGuidedFormData) {
     setCharacterGuidedForm(value);
     setCharacterGuidedError(null);
-    setCharacterProfile(buildCharacterProfileFromGuidedAttributes(value));
+    const profile = buildCharacterProfileFromGuidedAttributes(value);
+    const w = value.warlock;
+    setCharacterProfile(rulesMode === 'crunch' && value.class === 'Warlock' && w ? { ...profile, rules_choices: { origin: 'Human', class: 'Warlock', background: 'Soldier', warlock: { class_skills:[w.skill1,w.skill2], invocation:w.invocation, cantrips:[w.cantrip1,w.cantrip2], prepared:[w.spell1,w.spell2] } } } : profile);
     setWizardStep('confirmation');
   }
 
@@ -394,6 +396,7 @@ export function CampaignCreatePage() {
     if (!profile.name.trim()) return false;
     const choices = profile.rules_choices;
     if (choices && (`${choices.origin.trim()} ${choices.class.trim()}`.toLowerCase() !== profile.concept.trim().toLowerCase() || choices.background.trim().toLowerCase() !== profile.background.trim().toLowerCase())) return false;
+    if (profile.concept.trim().toLowerCase() === 'human warlock') return profile.background.trim().toLowerCase() === 'soldier' && Boolean(choices?.warlock);
     return (profile.concept.trim().toLowerCase() === 'human fighter' && profile.background.trim().toLowerCase() === 'soldier') || (profile.concept.trim().toLowerCase() === 'human cleric' && profile.background.trim().toLowerCase() === 'acolyte');
   }
 
@@ -408,7 +411,7 @@ export function CampaignCreatePage() {
     }
 
     if (rulesMode === 'crunch' && !supportsSRDBuild(characterProfile)) {
-      setConfirmationError('Crunch requires Human Soldier Fighter or Human Acolyte Cleric. Return to guided creation to complete it.');
+      setConfirmationError('Crunch requires Human Soldier Fighter Human Soldier Warlock, or Human Acolyte Cleric. Return to guided creation to complete it.');
       return;
     }
 
@@ -563,7 +566,7 @@ export function CampaignCreatePage() {
           <MethodPicker<CharacterCreationMethod>
             title="Choose how to create the hero"
             description={rulesMode === 'crunch'
-              ? 'Choose Human Soldier Fighter or Human Acolyte Cleric through guided choices or an interview. Both use the same fixed rules catalogue; review all choices before starting.'
+              ? 'Choose Human Soldier Fighter or Human Acolyte Cleric through guided choices or an interview. Choose Human Soldier Warlock through guided creation and review the explicit Pact Magic options before starting.'
               : campaignName
                 ? `Campaign locked: ${campaignName}. Next, either talk through the character in an interview or build them from guided D&D-style attributes.`
                 : 'Choose how to create the hero who will enter the opening scene.'}
@@ -657,7 +660,7 @@ export function CampaignCreatePage() {
               rulesSummary: rulesMode === 'crunch' && supportsSRDBuild(characterProfile)
                 ? characterProfile.concept.trim().toLowerCase() === 'human cleric'
  ? `SRD 5.2.1 Human Acolyte Cleric · standard array plus Acolyte +1 INT/WIS/CHA: STR 10, DEX 12, CON 14, INT 9, WIS 16, CHA 14 · AC ${clericEquipment[equipment].armorClass} · 10 HP · Wisdom casting +3 · level 1 slots 2/2 · prepared: Bless, Cure Wounds, Guiding Bolt, Shield of Faith · cantrips: Guidance, Sacred Flame, Thaumaturgy · Divine Order: Protector · Magic Initiate (Cleric; Wisdom): Light, Mending, Detect Magic (1 free use) · Skilled: Athletics, Survival, Nature · other skills: Insight, Religion, Medicine, Persuasion, Perception · Calligrapher’s Supplies, prayer book, Holy Symbol, 10 parchment sheets, robe, ${clericEquipment[equipment].summary}; Cure Wounds and Shield of Faith on self and the Magic Initiate Detect Magic free use are playable; other recorded spells and feat effects await implementation.`
- : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'
+ : characterProfile.rules_choices?.warlock ? 'SRD 5.2.1 Human Soldier Warlock · standard array · 10 HP · Charisma Pact Magic · equipment choice pending on the character sheet · class skills: ' + characterProfile.rules_choices.warlock.class_skills.join(', ') + ' · invocation: ' + characterProfile.rules_choices.warlock.invocation + ' · cantrips: ' + characterProfile.rules_choices.warlock.cantrips.join(', ') + ' · prepared: ' + characterProfile.rules_choices.warlock.prepared.join(', ') : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'
                 : undefined,
             }}
             canBegin={rulesMode !== 'crunch' || (supportsSRDBuild(characterProfile) && !trinket.blocked)}

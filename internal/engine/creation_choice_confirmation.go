@@ -189,7 +189,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	// Confirm the equipment and convert the isolated admission in one transaction.
 	// Keep the original choices alongside the active feature record.
-	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil || fixture.WizardAdmission != nil || fixture.DruidAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
+	if (fixture.BarbarianAdmission != nil || fixture.FighterAdmission != nil || fixture.BardAdmission != nil || fixture.SorcererAdmission != nil || fixture.WizardAdmission != nil || fixture.DruidAdmission != nil || fixture.WarlockAdmission != nil) && receipt.Kind == srd521.ChooseStartingEquipment {
 		tool := ""
 		if receipt.Choice == srd521.EquipmentPackageA && fixture.BardAdmission != nil {
 			tool = fixture.BardAdmission.Instrument
@@ -210,6 +210,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			Cantrips    []string             `json:"cantrips,omitempty"`
 			Book        []string             `json:"book,omitempty"`
 			Prepared    []string             `json:"prepared,omitempty"`
+			Invocation  string               `json:"invocation,omitempty"`
 		}{Origin: fixture.Origin}
 		var features *srd521.FeatureFixture
 		var casting *srd521.CastingBuild
@@ -226,6 +227,11 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features, casting, err = fixture.SorcererFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells
 			receipt.Reason = "Sorcerer level 1 admission confirmed with a d6 Hit Die, Innate Sorcery and Spellcasting. " + receipt.Name + "."
+		} else if a := fixture.WarlockAdmission; a != nil {
+			features, casting, err = fixture.WarlockFeatureFixture(&envelope.Build, pc.Level)
+			record.Class, record.Cantrips, record.Prepared, record.Invocation = a.Origin, a.Cantrips, a.Prepared, a.Invocation
+			pack = srd521.WarlockExpandedStartingEquipment(pack)
+			receipt.Reason = "Warlock level 1 confirmed with a d8 Hit Die, Charisma Pact Magic and " + a.Invocation + ". " + receipt.Name + "."
 		} else if a := fixture.DruidAdmission; a != nil {
 			features, casting, err = fixture.DruidFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells

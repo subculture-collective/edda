@@ -210,7 +210,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
-	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter" || receipt.Class == "bard" || receipt.Class == "sorcerer" || receipt.Class == "wizard" || receipt.Class == "druid") {
+	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter" || receipt.Class == "bard" || receipt.Class == "sorcerer" || receipt.Class == "wizard" || receipt.Class == "druid" || receipt.Class == "warlock") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
@@ -234,6 +234,11 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 			a := f.SorcererAdmission
 			receipt.Reason += " Confirm Sorcerer level 1 with a d6 Hit Die, Innate Sorcery and Spellcasting. Class skills include " + strings.Join(a.Origin.ClassSkills, ", ") + ". Starting spells include " + strings.Join(a.Spells, ", ") + "."
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/sorcerer/1")
+		}
+		if f := envelope.Build.CreationChoices; f != nil && f.WarlockAdmission != nil {
+			receipt.Reason += " " + srd521.WarlockAdmissionSummary(f.WarlockAdmission) + ". Confirm d8 Hit Die and Charisma Pact Magic."
+			previewPack := srd521.WarlockExpandedStartingEquipment(srd521.EquipmentPackage{ID: receipt.Choice, Items: receipt.Items, Gold: receipt.GoldPieces})
+			receipt.Items = previewPack.Items
 		}
 		if f := envelope.Build.CreationChoices; f != nil && f.DruidAdmission != nil {
 			a := f.DruidAdmission

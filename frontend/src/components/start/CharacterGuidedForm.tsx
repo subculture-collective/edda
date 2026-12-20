@@ -6,6 +6,7 @@ export interface CharacterGuidedFormData {
   readonly class: string;
   readonly background: string;
   readonly alignment: string;
+  readonly warlock?: Record<string,string>;
 }
 
 export interface CharacterGuidedFormProps {
@@ -20,7 +21,7 @@ export interface CharacterGuidedFormProps {
   readonly requiresSupportedBuild?: boolean;
 }
 
-type CharacterGuidedField = keyof CharacterGuidedFormData;
+type CharacterGuidedField = Exclude<keyof CharacterGuidedFormData, 'warlock'>;
 type CharacterGuidedErrors = Partial<Record<CharacterGuidedField, string>>;
 
 interface SelectFieldConfig {
@@ -115,6 +116,16 @@ const SELECT_FIELDS: readonly SelectFieldConfig[] = [
   },
 ] as const;
 
+const skills = ['Arcana','Deception','History','Intimidation','Investigation','Nature','Religion'];
+const cantrips = ['Eldritch Blast','Mage Hand','Minor Illusion','Poison Spray','Prestidigitation','True Strike'];
+const prepared = ['Charm Person','Expeditious Retreat','Hellish Rebuke','Hex','Protection from Evil and Good'];
+const WARLOCK_FIELDS = [
+  {name:'skill1', description:'First Warlock class skill', options:skills},{name:'skill2', description:'Second Warlock class skill', options:skills},
+  {name:'invocation', description:'Eldritch Invocation', options:['Armor of Shadows','Pact of the Blade','Pact of the Chain','Pact of the Tome']},
+  {name:'cantrip1', description:'First Warlock cantrip', options:cantrips},{name:'cantrip2', description:'Second Warlock cantrip', options:cantrips},
+  {name:'spell1', description:'First prepared Warlock spell', options:prepared},{name:'spell2', description:'Second prepared Warlock spell', options:prepared},
+];
+
 function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupportedBuild: boolean): CharacterGuidedErrors {
   const errors: CharacterGuidedErrors = {};
 
@@ -124,8 +135,8 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupport
     errors.name = `Use ${MAX_CHARACTER_NAME_LENGTH} characters or fewer`;
   }
 
-  if (requiresSupportedBuild && (value.race !== 'Human' || !((value.class === 'Fighter' && value.background === 'Soldier') || (value.class === 'Cleric' && value.background === 'Acolyte')))) {
-    errors.class = 'Choose Human with Soldier Fighter or Acolyte Cleric for this SRD slice.';
+  if (requiresSupportedBuild && (value.race !== 'Human' || !(((value.class === 'Fighter' || value.class === 'Warlock') && value.background === 'Soldier') || (value.class === 'Cleric' && value.background === 'Acolyte')))) {
+    errors.class = 'Choose Human with Soldier Fighter, Soldier Warlock, or Acolyte Cleric for this SRD slice.';
   }
 
   for (const field of SELECT_FIELDS) {
@@ -134,6 +145,12 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupport
     }
   }
 
+  if (requiresSupportedBuild && value.class === 'Warlock') {
+    const w = value.warlock ?? {};
+    if (WARLOCK_FIELDS.some(field => !w[field.name]) || w.skill1 === w.skill2 || w.cantrip1 === w.cantrip2 || w.spell1 === w.spell2) {
+      errors.class = 'Choose two distinct skills, cantrips and prepared spells, plus one invocation.';
+    }
+  }
   return errors;
 }
 
@@ -205,7 +222,7 @@ export function CharacterGuidedForm({
           Mirror the TUI flow: lock in name, race, class, background, and alignment before the final confirmation step.
         </p>
         {requiresSupportedBuild ? (
-          <p className="text-sm leading-6 text-gold">Choose Human Soldier Fighter for melee or Human Acolyte Cleric for Cure Wounds and Shield of Faith on self. Each uses fixed standard-array abilities, proficiencies and resources; the confirmation lists every starting choice and lets the Cleric take one of two class equipment packages. Wider rules remain unavailable.</p>
+          <p className="text-sm leading-6 text-gold">Choose Human Soldier Fighter for melee or Human Soldier Warlock for Pact Magic, or Human Acolyte Cleric for Cure Wounds and Shield of Faith on self. Each uses fixed standard-array abilities, proficiencies and resources; the confirmation lists every starting choice and lets the Cleric take one of two class equipment packages. Wider rules remain unavailable.</p>
         ) : null}
       </div>
 
@@ -279,6 +296,21 @@ export function CharacterGuidedForm({
             );
           })}
         </div>
+
+        {requiresSupportedBuild && value.class === 'Warlock' ? (
+          <fieldset className="grid gap-3 md:grid-cols-2">
+            <legend>Warlock starting choices</legend>
+            {WARLOCK_FIELDS.map(field => (
+              <label key={field.name} className="grid gap-1">
+                {field.description}
+                <select aria-label={field.description} value={value.warlock?.[field.name] ?? ''} onChange={event => onChange({...value, warlock:{...value.warlock, [field.name]:event.target.value}})}>
+                  <option value="" disabled>Choose one</option>
+                  {field.options.map(option => <option key={option} value={option.toLowerCase().replaceAll(' ', '-')}>{option}</option>)}
+                </select>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
 
         <div className="flex flex-col gap-3 border-t-2 border-sapphire/30 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-pewter">The next step reviews both the campaign pitch and this character build.</p>
