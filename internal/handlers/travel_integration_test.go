@@ -135,6 +135,18 @@ func TestIntegrationTravelSegment(t *testing.T) {
 		}
 	}
 
+	assertVisit := func(id, reader, destination uuid.UUID, want bool, wantError bool) {
+		t.Helper()
+		got, err := game.ReadConfirmedTravelVisit(ctx, testPool, campaign, id, reader, destination)
+		if got != want || (err != nil) != wantError {
+			t.Fatalf("confirmed travel visit: got %v (%v), want %v (error=%v)", got, err, want, wantError)
+		}
+	}
+	_, err = testPool.Exec(ctx, `UPDATE locations SET player_visited=true WHERE id=$1`, wood)
+	must(err)
+	assertVisit(actor, testUserID, wood, false, false)
+	assertVisit(actor, testUserID, gate, false, false)
+
 	// The sheet offers the paces; only the preview carries destinations and
 	// route facts. The TUI preview is the same one.
 	if got := characterSheet(t, campaign).TravelPaces; !slices.Equal(got, srd521.TravelPaces) {
@@ -238,6 +250,7 @@ func TestIntegrationTravelSegment(t *testing.T) {
 	if after := snapshot(); !same(before, after) || after.Faith == nil {
 		t.Fatalf("partial travel commit: %+v", after)
 	}
+	assertVisit(actor, testUserID, wood, false, false)
 	_, err = testPool.Exec(ctx, `ALTER TABLE session_logs DROP CONSTRAINT travel_history_failure`)
 	must(err)
 
@@ -278,12 +291,24 @@ func TestIntegrationTravelSegment(t *testing.T) {
 		t.Fatal("travel receipt missing from history")
 	}
 
+	assertVisit(actor, testUserID, wood, true, false)
+	assertVisit(actor, testUserID, gate, false, false)
+	assertVisit(actor, uuid.New(), wood, false, true)
+	assertVisit(actor, uuid.Nil, wood, false, false)
+	other, err := q.CreatePlayerCharacter(ctx, statedb.CreatePlayerCharacterParams{CampaignID: c.ID, UserID: dbutil.ToPgtype(testUserID), Name: "Other traveler", Stats: stats, Hp: 10, MaxHp: 10, Level: 1, Status: "active", Abilities: []byte(`[]`)})
+	must(err)
+	otherID := dbutil.FromPgtype(other.ID)
+	assertVisit(otherID, testUserID, wood, false, false)
+	_, err = testPool.Exec(ctx, `DELETE FROM player_characters WHERE id=$1 AND campaign_id=$2`, otherID, campaign)
+	must(err)
+
 	// Same-ID replay returns the saved result and moves nothing again.
 	replayed, err := newEngine().ConfirmAction(ctx, campaign, request)
 	must(err)
 	if replayed.Narrative != result.Narrative || !same(after, snapshot()) {
 		t.Fatal("replay changed travel")
 	}
+	assertVisit(actor, testUserID, wood, true, false)
 	changed := request
 	changed.Intent.EntryID = srd521.PaceSlow
 	if _, err := newEngine().ConfirmAction(ctx, campaign, changed); !errors.Is(err, engine.ErrActionIDConflict) {
