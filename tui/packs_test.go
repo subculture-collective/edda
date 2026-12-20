@@ -980,3 +980,40 @@ func TestTUIAmmoRecoveryAndStore(t *testing.T) {
 		t.Fatal(m.requests)
 	}
 }
+func (m *packMock) PreviewDruidStaff(_ context.Context, _, id uuid.UUID, hold bool) (*game.ActionPreview, error) {
+	suffix := game.DruidStaffStowSuffix
+	if hold {
+		suffix = game.DruidStaffHoldSuffix
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "staff", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + suffix}}, nil
+}
+func TestTUIDruidStaffPosition(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.NewString()
+	send("/hold-druid-staff " + id)
+	send("/cancel-druid-staff")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel confirmed")
+	}
+	send("/hold-druid-staff " + id)
+	send("/confirm-druid-staff")
+	m.fail = false
+	send("/confirm-druid-staff")
+	send("/stow-druid-staff " + id)
+	send("/confirm-druid-staff")
+	if len(m.requests) != 3 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+game.DruidStaffHoldSuffix || m.requests[2].Intent.EntryID != id+game.DruidStaffStowSuffix {
+		t.Fatal(m.requests)
+	}
+}
