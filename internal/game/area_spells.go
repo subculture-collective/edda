@@ -878,9 +878,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			if spell.ID == srd521.SlowSpell {
 				plan.MaxTargets = min(len(plan.Targets), srd521.SlowTargets)
 			}
-		case (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell || spell.ID == srd521.MeteorSwarmSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
+		case (spell.ID == srd521.FlameStrikeSpell || spell.ID == srd521.MeteorSwarmSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool { return t.Kind != "creature" }):
 			// One instance of two damage types is a single source of damage,
-			// which the character damage path can't take.
+			// not yet wired for these spells on characters.
 			return spell.Label + " resolves against creatures only; the ruled area names a character.", nil
 		default:
 			plan.Targets = []CohortTarget{{ID: pc.ID, Kind: "area", Name: "Ruled area: " + plan.Area.Names(), Raw: pc.Stats}}
