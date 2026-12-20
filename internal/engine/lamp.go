@@ -34,7 +34,13 @@ func confirmLamp(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, p *g
 	if p.Slug == "lamp" || p.Slug == "hooded-lantern" || p.Slug == "bullseye-lantern" {
 		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("oil"))
 	}
-	if p.Ignite {
+	if p.Hood != "" {
+		r.Action = "bonus"
+		r.Reason = fmt.Sprintf("The Hooded Lantern hood is %sd (Bonus Action); fuel unchanged.", p.Hood)
+		if p.Hood == "lower" {
+			r.Reason = "The Hooded Lantern hood is lowered (Bonus Action); fuel unchanged."
+		}
+	} else if p.Ignite {
 		r.Action = "bonus"
 		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))
 		r.Reason = fmt.Sprintf("The %s is lit with the Tinderbox (Bonus Action).", r.Item)
@@ -48,6 +54,18 @@ func (e *Engine) PreviewLamp(ctx context.Context, campaign, id uuid.UUID, ignite
 	mode := "extinguish"
 	if ignite {
 		mode = "ignite"
+	}
+	a, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: fmt.Sprintf("%s:lamp-%s", id, mode)})
+	if err != nil {
+		return nil, err
+	}
+	return a.Preview, nil
+}
+
+func (e *Engine) PreviewLanternHood(ctx context.Context, campaign, id uuid.UUID, lower bool) (*game.ActionPreview, error) {
+	mode := "raise"
+	if lower {
+		mode = "lower"
 	}
 	a, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: fmt.Sprintf("%s:lamp-%s", id, mode)})
 	if err != nil {

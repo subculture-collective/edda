@@ -98,6 +98,18 @@ func TestIlluminatedCarriedLightRadii(t *testing.T) {
 			t.Fatalf("%d ft %s: got %s raised=%t", tc.distance, tc.declared, got.Light, raised)
 		}
 	}
+	// A lowered Hooded Lantern has no bright radius, even at its point.
+	for _, d := range []int{0, 5, 6} {
+		s := Space{DistanceFeet: feet(d), Light: LightDark}
+		got, _ := s.Illuminated(0, 5)
+		want := LightDim
+		if d > 5 {
+			want = LightDark
+		}
+		if got.Light != want {
+			t.Fatalf("dim-only distance %d: %s", d, got.Light)
+		}
+	}
 	// Unresolved light or distance stays unresolved; Sight still fails closed.
 	legacy := Space{DistanceFeet: feet(5), LineOfSight: &yes, Cover: "none"}
 	if got, raised := legacy.Illuminated(20, 20); raised || got.Light != "" {
