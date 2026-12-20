@@ -317,3 +317,113 @@ func TestIntegrationMalnutritionHTTP(t *testing.T) {
 	_, err = testPool.Exec(context.Background(), `DELETE FROM campaigns WHERE id=$1`, f.campaign)
 	f.must(err)
 }
+
+func TestIntegrationTravelPreviewRequiresTrackedNutritionClosure(t *testing.T) {
+	for _, tracked := range []string{"food", "water"} {
+		t.Run(tracked, func(t *testing.T) {
+			ctx := context.Background()
+			f, _, _ := nutritionFixture(t, "medium")
+			e := f.featureEngine()
+			closeDay := func() {
+				s, err := e.RulingScene(ctx, f.campaign, testUserID, f.actor)
+				f.must(err)
+				if s.Nutrition == nil || s.Location == nil {
+					t.Fatal("owner's daily food declaration unavailable")
+				}
+				none, yes := 0, true
+				d := game.NutritionDeclaration{Actor: f.actor, Location: *s.Location, Revision: s.Nutrition.Revision, WholeDay: &yes}
+				if tracked == "water" {
+					if len(s.Nutrition.Waterskins) != 1 {
+						t.Fatal("known actual waterskin missing")
+					}
+					skin, pints := s.Nutrition.Waterskins[0].ID, 8
+					d.Water = &game.WaterDeclaration{Pints: &pints, Source: "Known potable spring", Available: 8, Waterskin: &skin, Fills: []int{4, 4}, Empty: &yes}
+				} else {
+					d.Quarters = &none
+				}
+				_, err = e.DeclareNutritionDay(ctx, f.campaign, testUserID, d)
+				f.must(err)
+			}
+			var from, to uuid.UUID
+			f.must(testPool.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1`, f.actor).Scan(&from))
+			f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,player_known) VALUES($1,'Known overnight trail',true) RETURNING id`, f.campaign).Scan(&to))
+			f.exec(`INSERT INTO location_connections(from_location_id,to_location_id,campaign_id,bidirectional) VALUES($1,$2,$3,true)`, from, to, f.campaign)
+			_, err := e.DeclareRoute(ctx, f.campaign, testUserID, from, to, []byte(`{"profile":"travel-route-v1","distance_feet":7920,"terrain":"forest","good_road":false}`))
+			f.must(err)
+			intent := game.ActionIntent{Kind: srd521.TravelHour, EntryID: srd521.PaceNormal}
+			f.exec(`UPDATE campaign_time SET hour=23,minute=30 WHERE campaign_id=$1`, f.campaign)
+			if p := f.previewIntent(intent); !p.Available {
+				t.Fatalf("untracked midnight route should remain available: %s", p.Reason)
+			}
+			closeDay()
+
+			// Establish an actual in-day UPDATE-via-INSERT-ON-CONFLICT success
+			// with the current day's preceding food or water receipt in place.
+			var dayTrip uuid.UUID
+			f.exec(`UPDATE locations SET player_known=true WHERE id=$1 AND campaign_id=$2`, from, f.campaign)
+			f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,player_known) VALUES($1,'Known in-day trail',true) RETURNING id`, f.campaign).Scan(&dayTrip))
+			f.exec(`INSERT INTO location_connections(from_location_id,to_location_id,campaign_id,bidirectional) VALUES($1,$2,$3,true)`, from, dayTrip, f.campaign)
+			_, err = e.DeclareRoute(ctx, f.campaign, testUserID, from, dayTrip, []byte(`{"profile":"travel-route-v1","distance_feet":7920,"terrain":"forest","good_road":false}`))
+			f.must(err)
+			f.exec(`UPDATE campaign_time SET hour=21,minute=0 WHERE campaign_id=$1`, f.campaign)
+			f.roll(f.request(f.previewIntent(intent), dayTrip))
+			f.roll(f.request(f.previewIntent(intent), from))
+			now, err := game.ReadSpellClock(ctx, testPool, f.campaign)
+			f.must(err)
+			if now != 86400+22*3600 {
+				t.Fatalf("same-day confirmed return did not advance the clock: %d", now)
+			}
+			f.exec(`DELETE FROM location_connections WHERE campaign_id=$1 AND to_location_id=$2`, f.campaign, dayTrip)
+
+			f.exec(`UPDATE campaign_time SET hour=23,minute=29 WHERE campaign_id=$1`, f.campaign)
+			if p := f.previewIntent(intent); !p.Available {
+				t.Fatalf("in-day known route should remain available: %s", p.Reason)
+			}
+			f.exec(`UPDATE campaign_time SET hour=23,minute=30 WHERE campaign_id=$1`, f.campaign)
+			var forage uuid.UUID
+			f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,player_known) VALUES($1,'Known overflowing forage',true) RETURNING id`, f.campaign).Scan(&forage))
+			f.exec(`INSERT INTO location_connections(from_location_id,to_location_id,campaign_id,bidirectional) VALUES($1,$2,$3,true)`, from, forage, f.campaign)
+			_, err = e.DeclareRoute(ctx, f.campaign, testUserID, from, forage, []byte(`{"profile":"travel-route-v1","distance_feet":7920,"terrain":"forest","good_road":false,"forest_check":"foraging","forage_rations":1000}`))
+			f.must(err)
+			before := campaignSnapshot(t, f.campaign)
+			p := f.previewIntent(intent)
+			if p.Available {
+				_, err = e.ConfirmAction(ctx, f.campaign, f.request(p, to))
+				if err == nil || !strings.Contains(err.Error(), "tracked daily "+tracked+" intake") {
+					t.Fatalf("expected canonical clock refusal, got %v", err)
+				}
+				if before != campaignSnapshot(t, f.campaign) {
+					t.Fatal("baseline clock guard failed to roll back")
+				}
+				t.Fatalf("preview advertised travel that the tracked-day clock guard rejects: %v", err)
+			}
+			reasons := map[uuid.UUID]string{}
+			for _, target := range p.Targets {
+				reasons[target.ID] = target.UnavailableReason
+			}
+			if len(p.Targets) != 2 || !strings.Contains(reasons[to], "settle the tracked day") ||
+				reasons[forage] == "" || strings.Contains(reasons[forage], "settle the tracked day") {
+				t.Fatalf("expected the generic warning only on the otherwise viable route: %+v", p)
+			}
+			if before != campaignSnapshot(t, f.campaign) {
+				t.Fatal("preview changed state")
+			}
+			ok, err := game.ReadConfirmedTravelVisit(ctx, testPool, f.campaign, f.actor, testUserID, to)
+			f.must(err)
+			if ok {
+				t.Fatal("unconfirmed travel recorded arrival")
+			}
+			closeDay()
+			p = f.previewIntent(intent)
+			if !p.Available {
+				t.Fatalf("known route should reopen after settlement: %s", p.Reason)
+			}
+			f.roll(f.request(p, to))
+			ok, err = game.ReadConfirmedTravelVisit(ctx, testPool, f.campaign, f.actor, testUserID, to)
+			f.must(err)
+			if !ok {
+				t.Fatal("confirmed travel visit missing")
+			}
+		})
+	}
+}
