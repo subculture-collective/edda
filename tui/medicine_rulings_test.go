@@ -11,22 +11,34 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 	"github.com/google/uuid"
 )
 
 type medicineTUIFixture struct {
 	rulingMock
-	helper, secret uuid.UUID
-	helperReads    int
-	revision       string
-	attempts       []game.MedicineHelperDeclaration
-	saves          int
-	aidRequests    []engine.PreparedAction
-	uncertain      bool
+	helper, secret, named uuid.UUID
+	helperReads           int
+	revision              string
+	attempts              []game.MedicineHelperDeclaration
+	saves                 int
+	aidRequests           []engine.PreparedAction
+	uncertain             bool
+}
+
+func (f *medicineTUIFixture) FindActor(context.Context, uuid.UUID, string) (engine.Actor, error) {
+	return engine.Actor{ID: f.named, Name: "Named patient"}, nil
+}
+func (f *medicineTUIFixture) RulingScene(ctx context.Context, campaign, owner, actor uuid.UUID) (*game.RulingScene, error) {
+	v, err := f.rulingMock.RulingScene(ctx, campaign, owner, actor)
+	if named, ok := engine.ActorFromContext(ctx); err == nil && ok {
+		v.Actor = named
+	}
+	return v, err
 }
 
 func (f *medicineTUIFixture) ListMedicineHelpers(_ context.Context, _, owner, actor uuid.UUID) (*game.MedicineHelperScene, error) {
-	if f.owner != owner || f.actor != actor {
+	if f.owner != owner || (f.actor != actor && f.named != actor) {
 		return nil, engine.ErrRulingNotFound
 	}
 	f.helperReads++
@@ -80,9 +92,12 @@ func TestTUIMedicineAuthoringAndNativeRetry(t *testing.T) {
 		u.send("/gm")
 		u.send("/gm medicine")
 		u.shows(f.helper.String())
-		u.shows("printed Medicine +4")
+		u.shows("disclosed candidate")
 	}
 	refresh()
+	if strings.Contains(u.a.narrativeView().View(), "printed Medicine +4") {
+		t.Fatal("unconfirmed candidate displayed as qualified")
+	}
 	command := "/gm medicine " + f.helper.String() + " 5 conscious-willing-clear"
 	u.send("/gm medicine " + uuid.NewString() + " 5 conscious-willing-clear")
 	u.send("/confirm-gm")
@@ -106,6 +121,7 @@ func TestTUIMedicineAuthoringAndNativeRetry(t *testing.T) {
 		t.Fatal("prepare wrote")
 	}
 	u.send("/confirm-gm")
+	u.shows("printed Medicine +4")
 	if f.saves != 1 || len(f.attempts) != 2 || f.attempts[1].Revision != f.revision {
 		t.Fatal("wrong saved declaration")
 	}
@@ -130,5 +146,63 @@ func TestTUIMedicineAuthoringAndNativeRetry(t *testing.T) {
 	r := f.aidRequests[0]
 	if r.ActionID == uuid.Nil || r.ExpectedRevision != "signed-native-medicine" || r.Intent.ActorID != f.actor || r.Intent.EntryID != srd521.AllyAidMedicine || r.TargetID != f.helper {
 		t.Fatalf("wrong Medicine binding: %+v", r)
+	}
+}
+
+func TestTUIMedicineCachesAndPendingAreBoundToNamedActor(t *testing.T) {
+	f := &medicineTUIFixture{rulingMock: rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New()}, named: uuid.New(), helper: uuid.New(), revision: "medicine-helper-v1:" + strings.Repeat("a", 64)}
+	u := newExplorationTUI(t, &f.explorationMock)
+	u.a.engine = f
+	u.a.campaign.CreatedBy = dbutil.ToPgtype(f.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(f.owner)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := u.a.Update(narrative.SubmitMsg{Input: input})
+		u.a = model.(App)
+		for cmd != nil {
+			model, cmd = u.a.Update(cmd())
+			u.a = model.(App)
+		}
+	}
+	send("/gm")
+	send("/gm medicine")
+	send("/as Named /gm medicine")
+	if f.helperReads != 1 || len(f.attempts) != 0 || u.a.records.gm.medicine != nil {
+		t.Fatal("cached patient used for another named actor")
+	}
+	send("/as Named /gm")
+	send("/as Named /gm medicine")
+	if f.helperReads != 2 || u.a.records.gm.medicine.actor != f.named {
+		t.Fatal("named refresh did not bind exact actor")
+	}
+	send("/gm")
+	send("/gm medicine")
+	send("/gm medicine " + f.helper.String() + " 5 conscious-willing-clear")
+	if u.a.records.gm.pending == nil {
+		t.Fatal("valid original ruling wasn't prepared")
+	}
+	send("/as Named /confirm-gm")
+	if len(f.attempts) != 0 || u.a.records.gm.pending == nil {
+		t.Fatal("explicit /as confirmation bypassed actor command gateway")
+	}
+	// Also refuse if an explicit inherited context reaches the ruling handler.
+	base := u.a.ctx
+	u.a.ctx = engine.WithActor(base, f.named)
+	if cmd, ok := u.a.updateRulings(narrative.SubmitMsg{Input: "/confirm-gm"}); !ok || cmd != nil || u.a.records.gm.pending == nil {
+		t.Fatal("scoped mismatch launched or discarded exact original ruling")
+	}
+	u.a.ctx = base
+	send("/confirm-gm")
+	if f.saves != 1 || len(f.attempts) != 1 || f.attempts[0].ActorID != f.actor {
+		t.Fatal("correct-context retry did not confirm original")
+	}
+	send("/gm")
+	send("/gm medicine")
+	send("/gm medicine " + f.helper.String() + " 5 conscious-willing-clear")
+	send("/as Named /gm medicine " + f.helper.String() + " 5 conscious-willing-clear")
+	if u.a.records.gm.pending != nil || u.a.records.gm.medicine != nil || len(f.attempts) != 1 {
+		t.Fatal("cross-actor Medicine request preserved a stale draft or wrote")
 	}
 }

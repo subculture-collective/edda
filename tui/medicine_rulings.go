@@ -13,12 +13,14 @@ import (
 	"github.com/google/uuid"
 )
 
-const medicineRulingHelp = "/gm medicine (list disclosed Priest Acolytes) or /gm medicine HELPER-ID FEET conscious-willing-clear (then /confirm-gm)"
+const medicineRulingHelp = "/gm medicine (list disclosed candidates) or /gm medicine HELPER-ID FEET conscious-willing-clear (then /confirm-gm)"
 
 type medicineRulingEngine interface {
 	ListMedicineHelpers(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*game.MedicineHelperScene, error)
 	DeclareMedicineHelper(context.Context, uuid.UUID, uuid.UUID, game.MedicineHelperDeclaration) (uuid.UUID, error)
 }
+
+type gmMedicineSavedMsg struct{ err error }
 
 type gmMedicineViewMsg struct {
 	campaign, actor uuid.UUID
@@ -63,9 +65,10 @@ func (a *App) gmMedicine(ctx context.Context, campaign, owner, actor uuid.UUID, 
 		a.systemSay(medicineRulingHelp)
 		return nil
 	}
+	g.medicinePendingActor = actor
 	g.pending = func() tea.Msg {
 		_, err := service.DeclareMedicineHelper(ctx, campaign, owner, d)
-		return gmSavedMsg{err}
+		return gmMedicineSavedMsg{err}
 	}
 	a.systemSay("Confirm that the chosen Priest Acolyte is conscious and willing, within 5 feet, with line of sight and no cover. This only authorizes Medicine, not a potion or healing roll. Use /confirm-gm or /cancel-gm.")
 	return nil
@@ -81,19 +84,19 @@ func (a *App) gmMedicineViewed(m gmMedicineViewMsg) {
 		a.systemSay("Medicine authoring unavailable for this character.")
 		return
 	}
-	skill, _, err := game.MedicineHelperSource()
+	_, _, err := game.MedicineHelperSource()
 	if err != nil {
 		a.systemSay("Medicine source unavailable.")
 		return
 	}
 	g.medicine = &m
 	if len(m.view.Helpers) == 0 {
-		a.systemSay("No disclosed Priest Acolyte is available for a Medicine ruling.")
+		a.systemSay("No disclosed candidate is available for a Medicine ruling.")
 		return
 	}
 	var text strings.Builder
 	for _, c := range m.view.Helpers {
-		fmt.Fprintf(&text, "%s (%s, printed Medicine %+d). ", c.Name, c.ID, skill)
+		fmt.Fprintf(&text, "%s (%s, disclosed candidate). ", c.Name, c.ID)
 	}
 	text.WriteString(medicineRulingHelp)
 	a.systemSay(text.String())

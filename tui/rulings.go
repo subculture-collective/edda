@@ -31,6 +31,7 @@ type gmControls struct {
 	scene                  *game.RulingScene
 	circle                 *game.CircleAuthoringView
 	medicine               *gmMedicineViewMsg
+	medicinePendingActor   uuid.UUID
 	pending                tea.Cmd
 	druidic                *engine.DruidicRequest
 	age                    *engine.BodyAgeRequest
@@ -104,6 +105,14 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	}
 	g := &a.records.gm
 	switch m := msg.(type) {
+	case gmMedicineSavedMsg:
+		a.turnBusy = false
+		if m.err != nil {
+			a.systemSay("Medicine ruling not confirmed. Refresh /gm before trying again.")
+		} else {
+			a.systemSay("Medicine authorization recorded for the confirmed Priest Acolyte (printed Medicine +4). Use /ally-aid medicine to prepare aid.")
+		}
+		return nil, true
 	case gmMedicineViewMsg:
 		a.gmMedicineViewed(m)
 		return nil, true
@@ -331,14 +340,31 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		campaign, owner, ctx := dbutil.FromPgtype(a.campaign.ID), g.owner, a.ctx
+		if actor, named := engine.ActorFromContext(ctx); named {
+			if len(fields) >= 2 && fields[0] == "/gm" && fields[1] == "medicine" && (g.scene == nil || g.scene.Actor != actor) {
+				g.medicine = nil
+				if g.medicinePendingActor != uuid.Nil && g.medicinePendingActor != actor {
+					g.pending = nil
+					g.medicinePendingActor = uuid.Nil
+				}
+				a.systemSay("Refresh /gm as the selected character before requesting Medicine.")
+				return nil, true
+			}
+			if len(fields) == 1 && fields[0] == "/confirm-gm" && g.pending != nil && g.medicinePendingActor != uuid.Nil && g.medicinePendingActor != actor {
+				a.systemSay("That Medicine ruling belongs to the previewed character. Confirm it without /as or cancel it.")
+				return nil, true
+			}
+		}
 		if len(fields) == 1 && fields[0] == "/cancel-gm" {
 			g.pending = nil
+			g.medicinePendingActor = uuid.Nil
 			a.systemSay("Ruling dismissed.")
 			return nil, true
 		}
 		if len(fields) == 1 && fields[0] == "/confirm-gm" && g.pending != nil {
 			cmd := g.pending
 			g.pending = nil
+			g.medicinePendingActor = uuid.Nil
 			g.scene = nil
 			g.medicine = nil
 			g.circle = nil
