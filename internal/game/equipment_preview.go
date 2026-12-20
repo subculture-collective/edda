@@ -13,6 +13,35 @@ import (
 	"github.com/google/uuid"
 )
 
+// equipmentActivationKey keeps the legacy fixture identities strict and
+// admits only the genuine purchase shape for the already-supported Leather.
+func equipmentActivationKey(raw []byte) string {
+	var props map[string]json.RawMessage
+	if json.Unmarshal(raw, &props) != nil {
+		return ""
+	}
+	if len(props) == 1 {
+		var key string
+		if json.Unmarshal(props["srd521_id"], &key) == nil {
+			return key
+		}
+		return ""
+	}
+	var identity string
+	if len(props) != 2 || json.Unmarshal(props["srd521_item"], &identity) != nil || identity != srd521.EquipmentIdentityForSlug("leather-armor") {
+		return ""
+	}
+	var purchase struct {
+		Kind    string    `json:"kind"`
+		Receipt uuid.UUID `json:"receipt"`
+		PriceCP int       `json:"price_cp"`
+	}
+	if json.Unmarshal(props["srd521_acquisition"], &purchase) != nil || purchase.Kind != "purchase" || purchase.Receipt == uuid.Nil || purchase.PriceCP <= 0 {
+		return ""
+	}
+	return "leather-armor"
+}
+
 func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"})
 	if err != nil {
@@ -69,21 +98,17 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	armors := map[string]int{}
 	for n := range items {
 		i := &items[n]
-		var props map[string]any
-		if json.Unmarshal(i.Properties, &props) != nil {
-			return r, nil
-		}
-		key, _ := props["srd521_id"].(string)
+		key := equipmentActivationKey(i.Properties)
 		if i.ID == id {
 			selected = i
-			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || len(props) != 1 || (key != "leather-armor" && key != "chain-mail" && key != "shield") {
+			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || key == "" || (key != "leather-armor" && key != "chain-mail" && key != "shield") {
 				return r, nil
 			}
 		}
 		if !i.Equipped {
 			continue
 		}
-		if i.Quantity != 1 || len(props) != 1 || i.Rarity != "common" {
+		if i.Quantity != 1 || key == "" || i.Rarity != "common" {
 			return r, nil
 		}
 		switch {
@@ -113,11 +138,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		p.Reason = "Inventory and build disagree; equipment changes require a reconciled fixture."
 		return r, nil
 	}
-	var props map[string]string
-	if err = json.Unmarshal(selected.Properties, &props); err != nil {
-		return r, nil
-	}
-	key := props["srd521_id"]
+	key := equipmentActivationKey(selected.Properties)
 	if intent.Kind == srd521.EquipmentEquip {
 		gear, err := readGear(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
@@ -201,8 +222,7 @@ func LeatherHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc st
 	if db == nil || item.ItemType != "armor" || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
 		return false
 	}
-	var props map[string]string
-	if json.Unmarshal(item.Properties, &props) != nil || props["srd521_id"] != "leather-armor" {
+	if equipmentActivationKey(item.Properties) != "leather-armor" {
 		return false
 	}
 	kind := srd521.EquipmentEquip
