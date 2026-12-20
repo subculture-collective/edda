@@ -133,7 +133,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
-			saver.Save.Advantage = a.DamageEnds || a.FightAdvantage
+			saver.Save.Advantage = saver.Save.Advantage || a.DamageEnds || a.FightAdvantage
 			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct
 			if saved, err = saver.Save.Resolve(dice); err != nil {
 				return err
