@@ -159,8 +159,8 @@ stabilize a creature at 0 HP with a DC 10 Wisdom (Medicine) check), p. 99
   effect. It is not offered to a Stable player.
 - **Potion** (`entry_id: <item id>`). The ally takes one of the player's own
   Potions of Healing and gives it to the player. Edda tracks no NPC
-  inventory, so the potion comes from the player's pack; taking it is an
-  Edda ruling under the ally's trusted fixture. The player regains 2d4 + 2 HP
+  inventory, so the Potion comes from the patient’s own carried stock.
+  The helper needs separate authorization to administer it. The player regains 2d4 + 2 HP
   from 0. Unconscious ends through `ApplyConditionChange`, Prone remains, and
   the counts clear. One potion is used. A Stable player can also be healed.
 - **One round.** Each confirmation stands for one 6-second round and advances
@@ -170,29 +170,84 @@ stabilize a creature at 0 HP with a DC 10 Wisdom (Medicine) check), p. 99
 
 The confirmation names the helper as `target_id`. Only an ally offered by the
 locked, revalidated preview crosses it. The receipt is a `srd_death_save`
-tool call with event `ally-stabilize` or `ally-healing`, the helper, the
-check or the potion, and the following save as `death_save`. Previews never
+tool call with event `ally-stabilize` or `ally-healing`, the check or the
+Potion, and any following save as `death_save`. Purchased Potion receipts
+show the effect without exposing the private helper ruling or purchase. Previews never
 roll or write; replays return the saved receipt; a history failure rolls back
 HP, counts, conditions, the potion and the clock. Evidence:
 `internal/rules/srd521/ally_aid_test.go`,
-`internal/handlers/ally_aid_integration_test.go` and
+`internal/handlers/ally_aid_integration_test.go`,
+`internal/handlers/public_medicine_helper_integration_test.go`,
+`internal/handlers/public_potion_helper_integration_test.go` and
 `frontend/tests/browser/death-save.spec.ts`.
 
-## Ally aid in the trusted TUI
+### Author a Medicine helper on the web
 
-At 0 HP outside encounters, use `/ally-aid medicine` or
-`/ally-aid potion POTION-ID` to list the currently authorized helpers for that
-option. The latter takes the UUID of your basic Potion of Healing. The
-current character’s Inventory tab shows the command for each stocked basic
-potion. Repeat the command with the listed ally ID last to preview; use `/confirm-ally-aid`
-or `/cancel-ally-aid`. If delivery is uncertain and the preview is still
-pending, retry the same confirmation rather than starting a new action.
-Use `/as NAME` before a preview to select a different owned character; it is
-not needed on confirmation or cancellation.
+In the current character's **GM rulings**, choose **Medicine helper ruling**.
+This is available for an eligible level-one Human Fighter (Soldier) or
+Cleric (Acolyte) who is Unconscious at 0 HP and not Stable or dead. Select
+a disclosed, conscious, willing Priest Acolyte in the same scene. Verify
+line of sight and a clear path with no cover within 5 feet. Review and
+confirm the ruling. This neither rolls Medicine nor stabilizes the
+patient. The ruling authorizes **Medicine only**, not a Potion or a
+Healer's Kit.
 
-The existing `/healers-kit KIT-ID [ALLY-ID]` command uses
-`/confirm-healers-kit` or `/cancel-healers-kit`. Actions use the same rules
-and trusted helper facts as the web; the TUI does not authorize new helpers.
+In the web **Character action** panel, preview **An ally tries to stabilize
+you** and select the helper. In the trusted TUI, `/ally-aid medicine` lists
+current authorized helpers. Enter `/ally-aid medicine ALLY-ID` to preview
+with the selected helper. Use `/confirm-ally-aid` or `/cancel-ally-aid`.
+A failed attempt that leaves the patient dying advances one round and
+rolls the next Death Saving Throw. If aid is still needed, refresh and
+record a new current ruling.
+
+### Author purchased Potion aid on the web; administer it in the TUI
+
+1. While the patient can trade, enable magic-item trading and open a
+   GM-priced sell offer for the **basic Potion of Healing**. Buy that copy
+   with the patient's own coins. Keep it in accessible carried inventory;
+   a Potion packed in a Backpack or loaded as animal or vehicle cargo does
+   not qualify.
+2. When that character is living and Unconscious at 0 HP outside an active
+   encounter, open **GM rulings → Purchased Potion help for trusted TUI**.
+   Stable patients can use this too. Select the exact purchased Potion and a
+   disclosed same-scene helper. Verify a clear path of 0–5 feet and that the
+   helper is conscious, willing and able to handle and administer that
+   Potion. Review and confirm the ruling. This spends nothing and does not
+   heal. Edda does not invent a helper's free hands or grant NPC inventory.
+3. Copy the command the web shows into the trusted TUI, or use
+   `/ally-aid potion` to list eligible purchased Potion IDs for your current
+   character and `/ally-aid potion POTION-ID` to list authorized helpers.
+   Use `/ally-aid potion POTION-ID ALLY-ID` to preview the exact selection.
+   Review, then `/confirm-ally-aid` to use one Potion or `/cancel-ally-aid`
+   to use none. Purchased Potions are **not** administered directly from
+   the web character sheet.
+
+A confirmed Potion restores 2d4 + 2 HP, capped by the patient's maximum,
+ends Unconscious, leaves Prone in place, and clears the Death Save counts.
+The purchased authorization is for that copy and helper only; refresh the
+web ruling if the patient, helper, scene or item changes. This does not
+enable unassisted use or higher Potion tiers.
+
+### TUI selection, cancellation and retry
+
+Replace `POTION-ID` and `ALLY-ID` with the IDs shown by the private TUI
+lists or the copied web command. For a different owned character, prefix
+the discovery or preview command with `/as NAME`. Confirmation and
+cancellation keep the character selected in the preview.
+
+Already-authorized legacy basic Potions can still use the same exact-item
+command; the **Inventory** tab shows IDs for recognized legacy stock.
+For an existing authorized Healer's Kit, use `/healers-kit KIT-ID` to list
+helpers or `/healers-kit KIT-ID ALLY-ID` to preview. Follow with
+`/confirm-healers-kit` or `/cancel-healers-kit`. Kit aid uses one Kit use
+rather than rolling Medicine.
+
+Cancel dismisses the preview without rolling or spending. If confirmation
+delivery is uncertain and the same preview remains pending **in this TUI
+session**, repeat its confirmation command. That resends the same action,
+not a fresh try. After fully restarting the TUI, check the saved result
+before preparing a new action; the pending command is not restored across
+processes.
 
 ## Not supported
 
