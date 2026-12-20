@@ -218,3 +218,71 @@ func TestIntegrationEquipmentAction(t *testing.T) {
 		t.Fatalf("expiry=%+v narrative=%q", receipt.Receipt.Expired, result.Narrative)
 	}
 }
+
+func TestIntegrationPurchasedOrdinaryShield(t *testing.T) {
+	var stats map[string]json.RawMessage
+	if err := json.Unmarshal(fighterStats(t), &stats); err != nil {
+		t.Fatal(err)
+	}
+	var build map[string]json.RawMessage
+	if err := json.Unmarshal(stats["srd521"], &build); err != nil {
+		t.Fatal(err)
+	}
+	build["shield"] = json.RawMessage("false")
+	raw, err := json.Marshal(build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stats["srd521"] = raw
+	raw, err = json.Marshal(stats)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newCoinFixture(t, raw, `{"srd521_gold":20}`)
+	f.item("Chain Mail", "armor", `{"srd521_id":"chain-mail"}`, true, 1)
+	control := f.item("Shield", "armor", `{"srd521_id":"shield"}`, false, 1)
+	if p := f.preview(coinQuery(srd521.EquipmentEquip, control.String())); !p.Available {
+		t.Fatal(p.Reason)
+	}
+	offer := f.rule("offers", `{"location_id":%q,"direction":"sells","identity":%q}`, f.market, srd521.ShieldIdentity)
+	purchase := f.request(f.ready(coinQuery(srd521.TradeBuy, offer.String(), "paid", "10gp")), uuid.Nil)
+	f.confirm(purchase)
+	f.wantHolding(srd521.Coins{GP: 10})
+	var shield uuid.UUID
+	f.must(testPool.QueryRow(f.ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_item'=$3 AND properties#>>'{srd521_acquisition,receipt}'=$4`, f.campaign, f.actor, srd521.ShieldIdentity, purchase.ActionID.String()).Scan(&shield))
+	// A name or bare catalog identity is not the market's canonical row.
+	fake := f.item("Shield", "armor", `{"srd521_item":"srd-5.2.1:content/items/shield/variant/standard"}`, false, 1)
+	if f.preview(coinQuery(srd521.EquipmentEquip, fake.String())).Available {
+		t.Fatal("unqualified Shield accepted")
+	}
+	e := f.engine()
+	for _, op := range []string{srd521.EquipmentEquip, srd521.EquipmentRemove} {
+		p := f.preview(coinQuery(op, shield.String()))
+		if !p.Available {
+			t.Fatalf("purchased Shield: %s", p.Reason)
+		}
+		term, err := e.PreviewArmor(engine.WithActor(f.ctx, f.actor), f.campaign, shield, op == srd521.EquipmentRemove)
+		if err != nil || term == nil || !term.Available || term.ExpectedRevision != p.ExpectedRevision {
+			t.Fatalf("TUI parity: %+v %v", term, err)
+		}
+		req := f.request(p, uuid.Nil)
+		result, err := e.ConfirmAction(f.ctx, f.campaign, req)
+		f.must(err)
+		r := receiptAs[srd521.EquipmentReceipt](t, result)
+		delta := 2
+		if op == srd521.EquipmentRemove {
+			delta = -2
+		}
+		if r.ACAfter != r.ACBefore+delta || r.TimeAfter-r.TimeBefore != 6 || r.SpeedBefore != r.SpeedAfter {
+			t.Fatal(r)
+		}
+		after := f.snapshot()
+		f.confirm(req)
+		if f.snapshot() != after {
+			t.Fatal("replay wrote")
+		}
+		if op == srd521.EquipmentEquip && f.preview(coinQuery(srd521.EquipmentEquip, control.String())).Available {
+			t.Fatal("admitted second Shield while the purchased Shield occupies its hand")
+		}
+	}
+}

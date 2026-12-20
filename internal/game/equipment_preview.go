@@ -14,7 +14,7 @@ import (
 )
 
 // equipmentActivationKey keeps the legacy fixture identities strict and
-// admits only the genuine purchase shape for the already-supported Leather.
+// admits only genuine purchases of the already-supported Leather and Shield.
 func equipmentActivationKey(raw []byte) string {
 	var props map[string]json.RawMessage
 	if json.Unmarshal(raw, &props) != nil {
@@ -28,7 +28,16 @@ func equipmentActivationKey(raw []byte) string {
 		return ""
 	}
 	var identity string
-	if len(props) != 2 || json.Unmarshal(props["srd521_item"], &identity) != nil || identity != srd521.EquipmentIdentityForSlug("leather-armor") {
+	if len(props) != 2 || json.Unmarshal(props["srd521_item"], &identity) != nil {
+		return ""
+	}
+	var key string
+	switch identity {
+	case srd521.EquipmentIdentityForSlug("leather-armor"):
+		key = "leather-armor"
+	case srd521.ShieldIdentity:
+		key = "shield"
+	default:
 		return ""
 	}
 	var purchase struct {
@@ -39,7 +48,7 @@ func equipmentActivationKey(raw []byte) string {
 	if json.Unmarshal(props["srd521_acquisition"], &purchase) != nil || purchase.Kind != "purchase" || purchase.Receipt == uuid.Nil || purchase.PriceCP <= 0 {
 		return ""
 	}
-	return "leather-armor"
+	return key
 }
 
 func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
@@ -199,6 +208,17 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	p.CostStatus = "fixture-only"
 	p.Costs = []ActionCost{{ResourceID: "campaign-seconds", Amount: receipt.TimeAfter - now}}
 	p.Options = []string{fmt.Sprintf("%s %s; AC %d to %d; %d seconds of uninterrupted downtime. Shield: one Utilize action, accounted as six seconds outside combat.", intent.Kind, key, receipt.ACBefore, receipt.ACAfter, receipt.TimeAfter-now)}
+	if key == "shield" && readItemIdentity(selected.Properties).Bought {
+		carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if carrierOf(carriers, id) != nil {
+			p.Available = false
+			p.Reason = "Retrieve the Shield from cargo first."
+			return r, nil
+		}
+	}
 	if key == "leather-armor" {
 		carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
 		if err != nil {
