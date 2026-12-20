@@ -1,0 +1,161 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { APIError, apiFetch, apiFetchVoid } from '../../api/client';
+import { buildCampaignPath } from '../../api/routes';
+
+const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
+const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
+const coordinateLimit = 1_000_000;
+const axis = ['East', 'North', 'Up'] as const;
+type Floor = { id: string; plane: string; center_feet: [number, number, number]; permanent: boolean };
+type FloorScene = { actor_id: string; scene_id: string; actor_revision: string; campaign_calendar_known: boolean; floors: Floor[] };
+type Intent = 'survey' | 'placement' | 'study';
+type Draft = { kind: Intent; revision: string; sceneId: string; body: Record<string, unknown>; summary: string };
+
+function floorName(floor: Floor, index: number) {
+  return `Floor ${index + 1} · ${floor.plane} (${floor.center_feet.join(', ')} ft)`;
+}
+
+function refusal(error: unknown) {
+  if (error instanceof APIError) {
+    if (error.status === 409) return 'Circle facts changed or this floor already exists. Refresh and review before confirming again.';
+    if (error.status === 403 || error.status === 404) return 'This character’s Circle ruling is unavailable to you.';
+    if (error.status === 422 || error.status === 400) return 'The Circle ruling was not accepted. Check the surveyed ground, range, plane and campaign day.';
+  }
+  return 'Delivery was not confirmed. Refresh the recorded Circle floors before trying again.';
+}
+
+export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
+  campaignId: string;
+  actorId: string;
+  knownAddresses: string[];
+}) {
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<Draft>();
+  const [attest, setAttest] = useState(false);
+  const sending = useRef(false);
+  const path = buildCampaignPath(campaignId, 'character', 'teleportation-circle');
+  const scene = useQuery({
+    queryKey: ['campaign', campaignId, 'circle-floors', actorId],
+    queryFn: () => apiFetch<FloorScene>(path + '/floors?actor_id=' + encodeURIComponent(actorId)),
+    retry: false, gcTime: 0,
+  });
+  const save = useMutation({
+    mutationFn: (d: Draft) => d.kind === 'survey'
+      ? apiFetchVoid(path + '/floors', { method: 'POST', body: d.body })
+      : apiFetchVoid(path, { method: 'PUT', body: d.body }),
+    retry: false,
+    onSettled: async () => {
+      sending.current = false;
+      setDraft(undefined);
+      await client.invalidateQueries({ queryKey: ['campaign', campaignId] });
+    },
+  });
+  const facts = scene.isSuccess && scene.data?.actor_id === actorId && scene.data.scene_id &&
+    scene.data.actor_revision && Array.isArray(scene.data.floors) ? scene.data : undefined;
+  const floors = (facts?.floors ?? []).filter(floor => floor.id && floor.plane &&
+    floor.center_feet?.length === 3 && floor.center_feet.every(Number.isSafeInteger));
+  const studyFloors = floors.filter(floor => floor.permanent && !knownAddresses.includes(floor.id));
+  const addressed = knownAddresses.length >= 2;
+  const busy = scene.isFetching || save.isPending;
+  const review = (kind: Intent) => (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!facts?.campaign_calendar_known || busy) return;
+    const values = new FormData(event.currentTarget);
+    const read = (key: string) => String(values.get(key) ?? '');
+    const revision = facts.actor_revision;
+    const sceneId = facts.scene_id;
+    if (kind === 'survey') {
+      const plane = read('plane');
+      const coordinates = axis.map(label => read(label));
+      const center = coordinates.map(Number);
+      const sigil = attest ? read('private-sigil') : '';
+      if (!plane || plane.trim() !== plane || plane.length > 80 ||
+          !coordinates.every(Boolean) || !center.every(n => Number.isSafeInteger(n) && Math.abs(n) <= coordinateLimit) ||
+          !values.has('solid-ground') || (attest && (!sigil || sigil.length > 120 || sigil.trim() !== sigil))) return;
+      setDraft({ kind, revision, sceneId, body: {
+        actor_id: actorId, actor_revision: revision,
+        floor: { scene_id: sceneId, plane, center_feet: center, solid_ground: true, radius_feet: 5,
+          ...(sigil && { preexisting_sigil: sigil }) },
+      }, summary: attest ? 'Record this independently surveyed, already permanent circle. This does not create a new circle.'
+        : 'Record this verified solid-ground floor for later casts. This does not cast the spell or advance the day.' });
+    } else if (kind === 'placement') {
+      const floor = floors.find(f => f.id === read('origin'));
+      const destination = read('destination');
+      const distance = Number(read('distance'));
+      if (!addressed || !floor || !knownAddresses.includes(destination) || !read('distance') ||
+          !Number.isSafeInteger(distance) || distance < 0 || distance > 10 || !values.has('placing-ground')) return;
+      setDraft({ kind, revision, sceneId, body: { actor_id: actorId, ruling: { placement: {
+        origin_floor_id: floor.id, actor_revision: revision, scene_id: sceneId, plane: floor.plane,
+        distance_feet: distance, radius_feet: 5, ground: true, destination_id: destination,
+      } } }, summary: 'Record the measured placement for this actor. The caster still previews and confirms each paid cast separately.' });
+    } else {
+      const floor = studyFloors.find(f => f.id === read('study-floor'));
+      if (!addressed || !floor) return;
+      setDraft({ kind, revision, sceneId, body: { actor_id: actorId, ruling: { observed: { world_circle_id: floor.id } } },
+        summary: 'Record this currently observed permanent circle. The caster must still confirm the separate one-minute Study.' });
+    }
+    save.reset();
+  };
+
+  return <section aria-label="Teleportation Circle floor rulings" className="my-3 space-y-2">
+    <h4>Teleportation Circle floor rulings</h4>
+    {scene.isPending && <p role="status">Loading this character’s Circle floor survey…</p>}
+    {((scene.isError || scene.isSuccess) && !facts) && <p role="alert">Current Circle floor records are unavailable for this character.</p>}
+    {facts && !facts.campaign_calendar_known && <p role="status">A known campaign day is required for these Circle rulings.</p>}
+    {facts?.campaign_calendar_known && <>
+      <p>GM only. Survey the actual floor, then record the current placement. Rulings do not spend ink or a slot, advance the day, or open a portal.</p>
+      {!addressed && <p role="status">This character’s two initial known circles must already be recorded before placing or studying here.</p>}
+      {!draft && <>
+        <form className="space-y-2" onSubmit={review('survey')}>
+          <fieldset className="space-y-1" disabled={busy}>
+            <legend>Survey verified solid ground</legend>
+            <label>Floor plane<input className={field} required name="plane" maxLength={80} /></label>
+            {axis.map(label => <label key={label}>{label} coordinate (feet)
+              <input className={field} required name={label} type="number" min={-coordinateLimit} max={coordinateLimit} step={1} />
+            </label>)}
+            <label><input type="checkbox" required name="solid-ground" /> I verified a solid-ground circle with a 5-foot radius</label>
+            <div><label><input type="checkbox" checked={attest} onChange={event => setAttest(event.target.checked)} /> This is an independently verified, already permanent circle</label></div>
+            {attest && <label>Private verified sigil<input className={field} autoComplete="off" required name="private-sigil" maxLength={120} /></label>}
+            <button className={button} type="submit">Review Circle floor survey</button>
+          </fieldset>
+        </form>
+        {addressed && floors.length > 0 && <form className="space-y-2" onSubmit={review('placement')}>
+          <fieldset className="space-y-1" disabled={busy}>
+            <legend>Rule the current casting placement</legend>
+            <label>Surveyed origin floor<select name="origin" className={field} required defaultValue=""><option value="" disabled>Choose the actual floor</option>
+              {floors.map((floor, index) => <option value={floor.id} key={floor.id}>{floorName(floor, index)}</option>)}
+            </select></label>
+            <label>Known Circle destination<select name="destination" className={field} required defaultValue=""><option value="" disabled>Choose a known destination</option>
+              {knownAddresses.map((id, i) => <option value={id} key={id}>Known destination {i + 1}</option>)}
+            </select></label>
+            <p>Destinations appear in the same order as this character’s known circles. Choose one on this floor’s plane.</p>
+            <label>Verified distance from this actor (feet)<input className={field} name="distance" required type="number" min={0} max={10} step={1} /></label>
+            <label><input type="checkbox" name="placing-ground" required /> I verified the actor’s distance and current placement on solid ground</label>
+            <button className={button} type="submit">Review Circle placement</button>
+          </fieldset>
+        </form>}
+        {addressed && studyFloors.length > 0 && <form className="space-y-2" onSubmit={review('study')}>
+          <fieldset className="space-y-1" disabled={busy}>
+            <legend>Rule a currently observed permanent circle</legend>
+            <label>Permanent floor to study<select className={field} required defaultValue="" name="study-floor"><option value="" disabled>Choose an observed permanent floor</option>
+              {studyFloors.map(floor => <option value={floor.id} key={floor.id}>{floorName(floor, floors.indexOf(floor))}</option>)}
+            </select></label>
+            <button className={button} type="submit">Review Circle Study ruling</button>
+          </fieldset>
+        </form>}
+      </>}
+    </>}
+    {draft && <div className="space-y-2">
+      <p>{draft.summary}</p>
+      {facts?.actor_revision !== draft.revision || facts?.scene_id !== draft.sceneId ? <p role="alert">The actor’s position changed. Cancel and review again.</p> : null}
+      <button className={button} type="button" disabled={busy || facts?.actor_revision !== draft.revision || facts?.scene_id !== draft.sceneId}
+        onClick={() => { if (!sending.current) { sending.current = true; save.mutate(draft); } }}>Confirm Circle ruling</button>
+      <button className={button} type="button" disabled={save.isPending} onClick={() => setDraft(undefined)}>Cancel Circle ruling</button>
+    </div>}
+    {save.isSuccess && <p role="status">Circle ruling recorded. No spell or Study was confirmed.</p>}
+    {save.isError && <p role="alert">{refusal(save.error)}</p>}
+    {(scene.isError || save.isError) && <button className={button} type="button" disabled={busy}
+      onClick={() => { save.reset(); void scene.refetch(); }}>Refresh Circle floor records</button>}
+  </section>;
+}
