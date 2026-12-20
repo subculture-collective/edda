@@ -147,6 +147,9 @@ func TestIntegrationRosterFiendAndUndead(t *testing.T) {
 	if len(turn.NPC) != 1 || turn.NPC[0].Weapon != "Vile Slime" || !slices.Contains(turn.NPC[0].Disadvantage, srd521.EvilWardDisadvantage) {
 		t.Fatalf("Vile Slime: %+v", turn.NPC)
 	}
+	if !slices.Contains(turn.NPC[0].SourceIDs, srd521.SourceID(srd521.ProtectionFromEvilAndGoodSpell)) || slices.Contains(turn.NPC[0].SourceIDs, srd521.SourceID(srd521.DispelEvilAndGoodSpell)) {
+		t.Fatalf("Protection receipt must not claim an uncast ward: %v", turn.NPC[0].SourceIDs)
+	}
 	// Fire Bolt 3 + 7 = 10 hits Armor Class 9 and does nothing.
 	e.cast("fire-bolt", 0, lemure)
 	if e.npcHP(lemure) != 9 {
@@ -163,6 +166,67 @@ func TestIntegrationRosterFiendAndUndead(t *testing.T) {
 	// At 30 feet it shoots: Shortbow 3 + 5 = 8 misses Armor Class 11.
 	if turn := e.hitPlayer(3); len(turn.NPC) != 1 || turn.NPC[0].Weapon != "Shortbow" {
 		t.Fatalf("Shortbow: %+v", turn.NPC)
+	}
+}
+
+func TestIntegrationEvilWardAttackSources(t *testing.T) {
+	protection := srd521.ProtectionFromEvilAndGoodSpell
+	dispel := srd521.DispelEvilAndGoodSpell
+	for _, c := range []struct {
+		name, foe   string
+		casts, want []string
+	}{
+		{"Dispel only", srd521.FoeLemure, []string{dispel}, []string{dispel}},
+		{"both wards", srd521.FoeLemure, []string{protection, dispel}, []string{protection, dispel}},
+		{"wrong creature type", srd521.FoePriestAcolyte, []string{protection, dispel}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newCircleEnv(t, c.name)
+			for _, cast := range c.casts {
+				if cast == dispel {
+					e.cast(dispel, 5, e.mira)
+					continue
+				}
+				// Separate known, owned caster, so these two real concentration
+				// casts can overlap lawfully on the same recipient.
+				recipient := e.mira
+				stats := e.scalar(`SELECT stats::text FROM player_characters WHERE id=$1`, recipient)
+				e.mira = e.character("Second Cleric", []byte(stats), 11, 80, 85000)
+				e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, recipient, e.encode(e.targetRuling(5, "none", true)))
+				e.holyWater(25)
+				e.cast(protection, 1, recipient)
+				e.mira = recipient
+			}
+			distance := 5
+			if c.foe == srd521.FoePriestAcolyte {
+				distance = 30 // Radiant Flame is ranged.
+			}
+			e.rosterFoe("Attacker", c.foe, 30, distance)
+			result := e.hitPlayer(3)
+			if len(result.NPC) != 1 {
+				t.Fatalf("attacks: %+v", result.NPC)
+			}
+			attack := result.NPC[0]
+			want := []string{}
+			for _, source := range c.want {
+				want = append(want, srd521.SourceID(source))
+			}
+			got := []string{}
+			for _, source := range attack.SourceIDs {
+				if source == srd521.SourceID(protection) || source == srd521.SourceID(dispel) {
+					got = append(got, source)
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("sources = %v, want %v", got, want)
+			}
+			if len(want) > 0 && (!slices.Equal(attack.Disadvantage, []string{srd521.EvilWardDisadvantage}) || len(attack.D20s) != 2) {
+				t.Fatalf("both wards must still produce only one disadvantage: %+v", attack)
+			}
+			if len(want) == 0 && (slices.Contains(attack.Disadvantage, srd521.EvilWardDisadvantage) || len(attack.D20s) != 0) {
+				t.Fatalf("wrong creature type was warded: %+v", attack)
+			}
+		})
 	}
 }
 

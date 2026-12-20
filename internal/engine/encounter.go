@@ -561,9 +561,11 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	// Protection from Evil and Good and Dispel Evil and Good do too, against the
 	// creature types they name.
-	if warded, err := evilWardedAgainst(ctx, tx, campaignID, encounter, player); err != nil {
+	wardSources, err := evilWardSources(ctx, tx, campaignID, encounter, player)
+	if err != nil {
 		return nil, 0, err
-	} else if warded {
+	}
+	if len(wardSources) > 0 {
 		target.Disadvantage = append(target.Disadvantage, srd521.EvilWardDisadvantage)
 	}
 	// The Hunter's chosen Defensive Tactics option may give the roll Disadvantage.
@@ -614,7 +616,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		case srd521.BlurDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
 		case srd521.EvilWardDisadvantage:
-			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.ProtectionFromEvilAndGoodSpell), srd521.SourceID(srd521.DispelEvilAndGoodSpell))
+			attack.SourceIDs = append(attack.SourceIDs, wardSources...)
 		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
 		}
