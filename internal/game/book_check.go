@@ -82,6 +82,18 @@ func prepareBook(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc dom
 	if carrierOf(carriers, b.Item) != nil {
 		return a, nil
 	}
+	gear, err := readGear(ctx, db, c.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	packed, err := packedOwner(gear, b.Item)
+	if err != nil {
+		return nil, err
+	}
+	if packed != uuid.Nil {
+		p.Reason = "Take the Book out of its Backpack before consulting it."
+		return a, nil
+	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
 	if err != nil {
 		return nil, err
