@@ -89,6 +89,26 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	if result.HealingTargets, err = readAllies(ctx, database, campaign, pc, AidPlayerProfile, lock); err != nil {
 		return nil, err
 	}
+	if intent.EntryID == srd521.AllyAidMedicine {
+		public, err := readPublicMedicineHelpers(ctx, database, campaign, pc, lock)
+		if err != nil {
+			return nil, err
+		}
+		if len(public) != 0 {
+			// Preserve the isolated helper path where no real typed certificate
+			// exists; the certified source wins for the same NPC.
+			for _, existing := range result.HealingTargets {
+				replaced := false
+				for _, helper := range public {
+					replaced = replaced || helper.ID == existing.ID
+				}
+				if !replaced {
+					public = append(public, existing)
+				}
+			}
+			result.HealingTargets = public
+		}
+	}
 	if len(result.HealingTargets) == 0 {
 		p.Reason = "No ally here is known to be willing and able to help you. An ally needs a trusted aid ruling within 5 feet of you."
 		return result, nil

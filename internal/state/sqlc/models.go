@@ -582,6 +582,17 @@ type Srd521MagicMaterialCheck struct {
 	Disclosed   bool
 }
 
+type Srd521MedicineHelperRuling struct {
+	Token         pgtype.UUID
+	CampaignID    pgtype.UUID
+	ActorID       pgtype.UUID
+	NpcID         pgtype.UUID
+	LocationID    pgtype.UUID
+	Revision      string
+	PriestVersion string
+	DistanceFeet  int32
+}
+
 type Srd521MummyGlareImmunity struct {
 	CampaignID  pgtype.UUID
 	SourceID    pgtype.UUID
