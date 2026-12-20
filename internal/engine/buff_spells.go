@@ -262,7 +262,10 @@ func endsInvisibility(intent game.ActionIntent) bool {
 	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterBonusUnarmed, combat.EncounterReact, combat.EncounterDetonatePalm, combat.EncounterHellishRebuke:
 		return true
 	case srd521.SpellCast:
-		_, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+		spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+		if ok && spell.ID == srd521.DragonsBreathSpell && choice == srd521.CohortRepeat {
+			return false // the recipient exhales an existing grant; it does not cast
+		}
 		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack || choice == srd521.ArcaneSwordRepeat
 	}
 	return false
@@ -271,13 +274,16 @@ func endsInvisibility(intent game.ActionIntent) bool {
 // dealtDamageWithoutRoll reports a confirmed action that is neither an attack
 // roll nor a cast but dealt damage, which also ends Invisibility on its actor:
 // a Deflect Attacks redirect whose target took damage, or a Channel Divinity
-// use that damaged a creature (Divine Spark, Sear Undead).
+// use that damaged a creature (Divine Spark, Sear Undead), or an exhalation
+// that dealt damage from an existing Dragon’s Breath grant.
 func dealtDamageWithoutRoll(receipt any) bool {
 	switch r := receipt.(type) {
 	case *srd521.DeflectReceipt:
 		return r.Redirect != nil && r.Redirect.Taken > 0
 	case *srd521.ChannelReceipt:
 		return slices.ContainsFunc(r.Results, func(x srd521.ChannelResult) bool { return x.Damage > 0 })
+	case *srd521.CohortCastReceipt:
+		return r != nil && r.Spell == srd521.DragonsBreathSpell && r.Choice == srd521.CohortRepeat && r.BreathDamageDealt
 	}
 	return false
 }

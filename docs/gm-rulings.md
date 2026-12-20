@@ -99,11 +99,23 @@ example "GM ruling: the route from Gate to Wood is 5280 feet of forest terrain
 with no road.", and its tool call `gm_declare_route` or `gm_declare_fall`
 carries the stored facts.
 
-Door declarations use `gm_declare_door` and a generic public audit message.
-The existing Tactical Mind check requires the original check to remain the
-latest session-log turn. Recording a ruling therefore closes an open window.
-These controls retain that behavior. Whether rulings should count as turns
-remains a separate policy question.
+**Decision: keep the history entry for confirmed route, fall and ordinary
+door rulings.** Each accepted declaration records one visible history turn
+with the fact, so players can tell what the GM decided and when. Door
+declarations use `gm_declare_door` and a generic public audit message.
+Recording a ruling closes an open Tactical Mind opportunity: the ruling
+can change the context of the prior check, and Tactical Mind requires
+that check to remain the latest session-log turn. Resolve any open
+opportunity before confirming if you still want to use it. The web review
+and TUI confirmation warn about this before recording the ruling.
+
+Reading the scene, reviewing or canceling a draft, and a refused or rolled-back
+declaration do not add a history turn or close the window. The declaration
+routes do not provide action-receipt replay: a request the server accepts
+again can add a new entry, even when its route facts are identical. After
+uncertain delivery, check history and reload the scene before resubmitting.
+This decision does not change which facts a ruling may disclose, or require
+history for separate private rulings.
 
 ## Not supported
 

@@ -834,6 +834,8 @@ type DispelCheck struct {
 }
 
 type CohortCastReceipt struct {
+	// BreathDamageDealt is private transaction state for the recipient’s slotless exhalation.
+	BreathDamageDealt    bool                      `json:"-"`
 	EnthrallSaves        []EnthrallSaveReceipt     `json:"enthrall_saves,omitempty"`
 	ReduceSave           *SaveRoll                 `json:"reduce_save,omitempty"`
 	BefuddlementSave     *BefuddlementSaveReceipt  `json:"befuddlement_save,omitempty"`

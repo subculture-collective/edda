@@ -956,6 +956,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			if err != nil {
 				return err
 			}
+			if spell.ID == srd521.DragonsBreathSpell && plan.Choice == srd521.CohortRepeat && h.Taken > 0 {
+				r.BreathDamageDealt = true
+			}
 			castSaved = append(castSaved, t.ID)
 			outcome := saveWord(ok, area.Ability)
 			if construct {
