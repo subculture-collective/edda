@@ -83,14 +83,16 @@ func TestIntegrationPublicFaithRecipientRuling(t *testing.T) {
 	base := "/campaigns/" + campaign.String()
 	url := base + "/rulings/faith-recipients"
 	listURL := url + "?actor_id=" + actor.String()
-	var guard, hidden, notDisclosed uuid.UUID
+	var plant, guard, hidden, notDisclosed uuid.UUID
 	// The ordinary startup made Guard. The scene transcript explicitly introduces
 	// that same durable row to the campaign; two comparisons stay undisclosed/hidden.
 	must(testPool.QueryRow(ctx, `UPDATE npcs SET hp=15 WHERE campaign_id=$1 AND name='Guard' RETURNING id`, campaign).Scan(&guard))
 	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,location_id,hp,properties) VALUES($1,'Hidden comparison',$2,6,'{"hidden":true}') RETURNING id`, campaign, location).Scan(&hidden))
 	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,location_id,hp) VALUES($1,'Undisclosed comparison',$2,6) RETURNING id`, campaign, location).Scan(&notDisclosed))
+	fern := map[string]any{"srd521_plant": map[string]any{"profile": "plant-v1", "actor_ids": []uuid.UUID{actor}, "location_id": location, "hidden": false, "distance_feet": 25, "line_of_sight": true, "cover": "none", "magical": false}}
+	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,location_id,hp,properties) VALUES($1,'Green fern',$2,9,$3::jsonb) RETURNING id`, campaign, location, encodeJSON(t, fern)).Scan(&plant))
 	_, err = testPool.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,location_id,player_input,input_type,llm_response,npcs_involved)
- SELECT $1,COALESCE(MAX(turn_number),0)+1,$2,'Look around','game_action','The Guard steps into view.',$3 FROM session_logs WHERE campaign_id=$1`, campaign, location, []uuid.UUID{guard, hidden})
+ SELECT $1,COALESCE(MAX(turn_number),0)+1,$2,'Look around','game_action','The Guard stands beside a Green fern.',$3 FROM session_logs WHERE campaign_id=$1`, campaign, location, []uuid.UUID{guard, hidden, plant})
 	must(err)
 	prepare := func() *game.ActionPreview {
 		p, err := e.PreviewFaithAction(ctx, campaign, actor, false)
@@ -118,6 +120,17 @@ func TestIntegrationPublicFaithRecipientRuling(t *testing.T) {
 	distance := 60
 	d := game.FaithRecipientDeclaration{ActorID: actor, NPCID: guard, LocationID: location, Revision: get().Revision, Distance: &distance, Sight: &open, Cover: "none"}
 	forged := d
+	foreign, err := auth.GenerateToken(uuid.New(), secret, time.Hour)
+	must(err)
+	call("GET", listURL, "", foreign, 404)
+	call("POST", url, encodeJSON(t, d), foreign, 404)
+	forged.NPCID = plant
+	call("POST", url, encodeJSON(t, forged), token, 404)
+	var certified bool
+	must(testPool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM srd521_faith_recipient_rulings WHERE campaign_id=$1)`, campaign).Scan(&certified))
+	if certified {
+		t.Fatal("unauthorized creature certification")
+	}
 	forged.NPCID = hidden
 	call("POST", url, encodeJSON(t, forged), token, 404)
 	forged.NPCID = notDisclosed
@@ -176,7 +189,7 @@ func TestIntegrationPublicFaithRecipientRuling(t *testing.T) {
 	if slots != 1 || !strings.Contains(rawHistory, guard.String()) {
 		t.Fatalf("missing paid known-recipient receipt: slots=%d", slots)
 	}
-	for _, value := range []string{saved.Token.String(), d.Revision, hidden.String(), notDisclosed.String(), "distance_feet", "line_of_sight", "three-quarters"} {
+	for _, value := range []string{saved.Token.String(), d.Revision, plant.String(), hidden.String(), notDisclosed.String(), "distance_feet", "line_of_sight", "three-quarters"} {
 		if strings.Contains(rawHistory, value) || strings.Contains(first.Body.String(), value) {
 			t.Fatalf("certificate/private field leaked: %q", value)
 		}
@@ -226,6 +239,8 @@ func TestIntegrationPublicFaithRecipientRuling(t *testing.T) {
 	if enc == nil || enc.Status != "active" || !enc.IsFoe(guard) || enc.Active().ID != wizardID || !enc.Active().Player {
 		t.Fatalf("attack gained no legitimate live encounter: %+v", enc)
 	}
+	call("GET", listURL, "", token, 404)
+	call("POST", url, encodeJSON(t, d), token, 404)
 	arrow := game.ActionIntent{ActorID: wizardID, Kind: srd521.SpellCast, EntryID: srd521.AcidArrowSpell, SlotLevel: 2}
 	attack := prepareAttack(arrow)
 	dice.calls, dice.values = 0, []int{5, 0, 0, 0, 0}

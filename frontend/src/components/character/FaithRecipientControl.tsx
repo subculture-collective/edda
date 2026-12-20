@@ -68,7 +68,7 @@ export function FaithRecipientControl({ campaignId, actorId }: { campaignId: str
     {(facts.isError || (facts.isSuccess && !scene)) && <p role="alert">Recipient rulings are unavailable for this character right now.</p>}
     {scene && options.length === 0 && <p role="status">No disclosed creatures are available to rule on in this scene.</p>}
     {scene && options.length > 0 && <>
-      <p>Casting on yourself still works without a ruling. To cast on a disclosed creature, record what this Cleric can see in the current scene. The creature then appears in the spell’s target chooser. A ruling does not cast the spell or spend a slot.</p>
+      <p>Casting on yourself still works without a ruling. Outside an active encounter, you can cast on a disclosed NPC. Record what this Cleric can see in the current scene. The creature then appears in the spell’s target chooser. A ruling does not cast the spell or spend a slot.</p>
       {!draft && <form onSubmit={review}>
         <fieldset disabled={busy} className="space-y-2">
           <legend>Choose a disclosed creature</legend>

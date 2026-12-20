@@ -119,7 +119,7 @@ func FaithRecipientChoices(ctx context.Context, db statedb.DBTX, c domain.Campai
 
 func faithDisclosedCreature(raw []byte) bool {
 	var props map[string]json.RawMessage
-	if json.Unmarshal(raw, &props) != nil || statedb.IsSceneObject(raw) || props["srd521_object"] != nil {
+	if json.Unmarshal(raw, &props) != nil || statedb.IsSceneObject(raw) || props["srd521_object"] != nil || props[plantKey] != nil {
 		return false
 	}
 	for _, key := range []string{"hidden", "srd521_spell_target", "srd521_target", "srd521_faith", "srd521_ally"} {
