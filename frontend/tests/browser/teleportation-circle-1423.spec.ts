@@ -27,13 +27,28 @@ const revisionAt = (n: number) => '2026-12-20T22:00:0' + n + 'Z';
 for (const width of [390, 1440]) {
   test(`owner surveys and uses an exact Circle floor at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
-    let n = 1, surveys = 0, placements = 0, studies = 0, posts = 0;
-    let surveySaved = false, placementSaved = false;
-    let saved: unknown = null;
-    const intent = { actor_id: actor, kind: 'spell-cast', entry_id: 'teleportation-circle', slot_level: 5 };
-    const reason = 'Recorded one paid day at this exact Circle floor.';
+    let n = 1, surveys = 0, placements = 0, studies = 0, posts = 0, stale = 0;
+    let surveySaved = false;
+    let ruling: 'placement' | 'study' | null = null;
+    let slots = 2, seconds = 0, learned = false;
+    const receipts = new Map<string, unknown>();
+    const intents = {
+      placement: { actor_id: actor, kind: 'spell-cast', entry_id: 'teleportation-circle', slot_level: 5 },
+      study: { actor_id: actor, kind: 'spell-cast', entry_id: 'teleportation-circle:study-sigils', slot_level: 0 },
+    };
+    const reasons = {
+      placement: 'This floor has 1 consecutive paid casting days for you.',
+      study: "Studied and memorized the permanent circle's sequence: PRIVATE observed sequence.",
+    };
+    const refusal = {
+      placement: 'Teleportation Circle requires current GM-authorized real circle and placement facts.',
+      study: 'No currently observed new permanent sigil to study.',
+    };
+    const token = () => 'circle-preview:' + n;
     await page.route(root, r => r.fulfill({ json: { ...campaign(), rules_version: 'srd-5.2.1' } }));
-    await page.route(root + '/character', r => r.fulfill({ json: hero }));
+    await page.route(root + '/character', r => r.fulfill({ json: learned ? { ...hero, sheet: { ...hero.sheet, capabilities: [...hero.sheet.capabilities, {
+      id: 'known-circle:' + observed, source_id: 'spell', playable: false, label: 'Known permanent sigil: Observed Circle',
+    }] } } : hero }));
     await page.route(root + '/rulings/scene?*', r => {
       expect(new URL(r.request().url()).searchParams.get('actor_id')).toBe(actor);
       return r.fulfill({ json: { actor_id: actor, name: 'Mira', location_id: scene, exits: [] } });
@@ -52,8 +67,7 @@ for (const width of [390, 1440]) {
       } });
       surveys++;
       surveySaved = true;
-      n++;
-      return r.fulfill({ status: 201, json: { ...registered, scene_id: scene, recorded_at: 3600, sigil: secret, provenance: 'private' } });
+      return r.fulfill({ status: 201, json: { ...registered, scene_id: scene, recorded_at: seconds } });
     });
     await page.route(circle, r => {
       expect(r.request().method()).toBe('PUT');
@@ -61,6 +75,8 @@ for (const width of [390, 1440]) {
       if (payload.ruling?.observed) {
         expect(payload).toEqual({ actor_id: actor, ruling: { observed: { world_circle_id: observed } } });
         studies++;
+        ruling = 'study';
+        n++;
       } else {
         expect(payload).toEqual({ actor_id: actor, ruling: { placement: { origin_floor_id: surveyed,
           actor_revision: revisionAt(n), scene_id: scene, plane: 'material', distance_feet: 10, radius_feet: 5,
@@ -68,33 +84,60 @@ for (const width of [390, 1440]) {
         placements++;
         n++;
         if (width === 390 && placements === 1) return r.fulfill({ status: 409, json: { error: secret } });
-        placementSaved = true;
+        ruling = 'placement';
       }
       return r.fulfill({ status: 204, body: '' });
     });
     await page.route(root + '/character/action-preview?*', r => {
       const p = new URL(r.request().url()).searchParams;
-      if (p.get('entry_id') !== intent.entry_id) return r.fulfill({ json: { available: false, reason: 'Other preview unavailable in this fixture' } });
-      expect(placementSaved).toBe(true);
-      expect(p.get('entry_id')).toBe(intent.entry_id);
-      expect(p.get('slot_level')).toBe('5');
+      const type = p.get('entry_id') === intents.placement.entry_id ? 'placement'
+        : p.get('entry_id') === intents.study.entry_id ? 'study' : null;
+      if (!type) return r.fulfill({ json: { available: false, reason: 'Other preview unavailable in this fixture' } });
+      const intent = intents[type];
+      expect(Number(p.get('slot_level') ?? '0')).toBe(intent.slot_level);
       expect(p.get('actor_id')).toBe(actor);
-      return r.fulfill({ json: { intent, available: true, rules_version: 'srd-5.2.1', expected_revision: 'circle-paid-cast-v1:exact',
-        targets: [{ id: actor, label: 'Self' }], costs: [{ resource_id: 'spell-slot-5', amount: 1 }],
-        options: ['The current ruled floor is ready.'], cost_status: 'fixture-only', source_ids: [] } });
+      const available = ruling === type;
+      return r.fulfill({ json: { intent, available, rules_version: 'srd-5.2.1', expected_revision: token(),
+        targets: available ? [{ id: actor, label: 'Self' }] : [],
+        costs: available ? [{ resource_id: 'campaign-minute', amount: 1 },
+          ...(type === 'placement' ? [{ resource_id: 'spell-slot-5', amount: 1 }] : [])] : [],
+        options: [], cost_status: available ? 'fixture-only' : 'unavailable', source_ids: [],
+        ...(!available && { reason: ruling ? refusal[type] : refusal.placement }) } });
     });
-    await page.route(root + '/action?*', r => r.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route(root + '/action?*', r => {
+      const id = new URL(r.request().url()).searchParams.get('action_id');
+      const saved = id && receipts.get(id);
+      return r.fulfill({ json: saved ? { result: saved } : null });
+    });
     await page.route(root + '/action/confirm', r => {
       const req = r.request().postDataJSON();
-      expect(req).toEqual({ action_id: req.action_id, expected_revision: 'circle-paid-cast-v1:exact', intent, target_id: actor });
+      const prior = receipts.get(req.action_id);
+      if (prior) return r.fulfill({ json: prior });
+      const type = req.intent.entry_id === intents.study.entry_id ? 'study' : 'placement';
+      const intent = intents[type];
+      if (ruling !== type || req.expected_revision !== token()) {
+        stale++;
+        return r.fulfill({ status: 409, json: { error: 'Action changed; refresh its preview before confirming.' } });
+      }
+      expect(req).toEqual({ action_id: req.action_id, expected_revision: token(), intent, target_id: actor });
       posts++;
-      saved = { action_id: req.action_id, turn_number: 4, narrative: reason, combat_active: false, state_changes: [],
+      ruling = null;
+      n++;
+      const reason = reasons[type];
+      const before = slots;
+      if (type === 'placement') slots--;
+      else learned = true;
+      const saved = { action_id: req.action_id, turn_number: 4, narrative: reason, combat_active: false, state_changes: [],
         resolution_events: [{ type: 'srd_spell_cohort', label: 'Teleportation Circle', outcome: reason, details: { receipt: {
           rules_version: 'srd-5.2.1', kind: 'spell-cast', spell: 'teleportation-circle', label: 'Teleportation Circle',
-          slot_level: 5, slots_before: 2, slots_after: 1, time_before: 0, time_after: 60,
-          results: [{ target: 'Teleportation Circle', outcome: reason }], source_ids: [], reason,
+          ...(type === 'study' && { choice: 'study-sigils' }),
+          slot_level: intent.slot_level, slots_before: before, slots_after: slots, time_before: seconds, time_after: seconds + 60,
+          results: [{ target: type === 'study' ? 'Your sigil knowledge' : 'Teleportation Circle', outcome: reason }],
+          source_ids: [], reason,
         } } }] };
-      return r.abort('failed');
+      seconds += 60;
+      receipts.set(req.action_id, saved);
+      return type === 'placement' ? r.abort('failed') : r.fulfill({ json: saved });
     });
 
     await signIn(page);
@@ -135,24 +178,65 @@ for (const width of [390, 1440]) {
       await expect(panel).not.toContainText(secret);
       await place();
     }
-    await expect(panel.getByRole('status')).toContainText('Circle ruling recorded');
-    await panel.getByLabel('Permanent floor to study').selectOption(observed);
-    await panel.getByRole('button', { name: 'Review Circle Study ruling' }).click();
-    await confirm();
-    await expect(panel.getByRole('status')).toContainText('Circle ruling recorded');
-    expect(studies).toBe(1);
+    await expect(panel.getByRole('status')).toContainText('Casting placement recorded');
+    expect(studies).toBe(0);
     expect(placements).toBe(width === 390 ? 2 : 1);
-    expect(posts).toBe(0);
 
-    await page.getByLabel('Character action').selectOption('spell-cast:teleportation-circle');
-    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-    await page.getByLabel('Spell target').selectOption(actor);
-    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    const menu = page.getByLabel('Character action');
+    const preview = async (type: 'placement' | 'study') => {
+      await menu.selectOption('');
+      await menu.selectOption('spell-cast:teleportation-circle');
+      if (type === 'study') {
+        await page.getByLabel('Spell option').selectOption('study-sigils');
+        await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
+      }
+      await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    };
+    const confirmAction = async () => {
+      await page.getByLabel('Spell target').selectOption(actor);
+      await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    };
+    const refuse = async (type: 'placement' | 'study', reason = refusal[type]) => {
+      await preview(type);
+      await expect(page.getByText(reason, { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toHaveCount(0);
+    };
+    await refuse('study'); // Current placement does not also authorize Study.
+    expect(posts).toBe(0);
+    await preview('placement');
+    await confirmAction();
     await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
     await page.reload();
     await tab.click();
-    await expect(page.getByLabel('Saved spell receipt').first()).toContainText(reason);
+    await expect(page.getByLabel('Saved spell receipt').first()).toContainText(reasons.placement);
     expect(posts).toBe(1);
+    expect(slots).toBe(1);
+    await refuse('placement'); // The paid confirmation consumed the old placement.
+
+    // Prove observation replaces a still-live placement, not just an empty state.
+    await page.getByRole('button', { name: 'GM rulings', exact: true }).click();
+    await place();
+    await expect(panel.getByRole('status')).toContainText('Casting placement recorded');
+    await preview('placement');
+    await expect(page.getByText('Preview ready. No action has been performed.', { exact: true })).toBeVisible();
+    await panel.getByLabel('Permanent floor to study').selectOption(observed);
+    await panel.getByRole('button', { name: 'Review Circle Study ruling' }).click();
+    await expect(panel).toContainText('replaces any current casting placement');
+    await confirm();
+    await expect(panel.getByRole('status')).toContainText('Study observation recorded');
+    expect(studies).toBe(1);
+    await confirmAction();
+    await expect(page.getByRole('alert')).toContainText('refresh its preview');
+    expect(stale).toBe(1);
+    await refuse('placement');
+    expect(posts).toBe(1);
+    await preview('study');
+    await confirmAction();
+    await expect(page.getByRole('region', { name: 'Saved action result' }).getByLabel('Saved spell receipt')).toContainText(reasons.study);
+    expect(posts).toBe(2);
+    expect(slots).toBe(1);
+    expect(seconds).toBe(120);
+    await refuse('study', refusal.placement); // Advancing the clock leaves no current ruling.
     expect(game.actions).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

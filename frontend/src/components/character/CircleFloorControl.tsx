@@ -88,12 +88,12 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
       setDraft({ kind, revision, sceneId, body: { actor_id: actorId, ruling: { placement: {
         origin_floor_id: floor.id, actor_revision: revision, scene_id: sceneId, plane: floor.plane,
         distance_feet: distance, radius_feet: 5, ground: true, destination_id: destination,
-      } } }, summary: 'Record the measured placement for this actor. The caster still previews and confirms each paid cast separately.' });
+      } } }, summary: 'Record the measured placement for this actor. This replaces any current Study observation. The caster still previews and confirms the paid cast separately.' });
     } else {
       const floor = studyFloors.find(f => f.id === read('study-floor'));
       if (!addressed || !floor) return;
       setDraft({ kind, revision, sceneId, body: { actor_id: actorId, ruling: { observed: { world_circle_id: floor.id } } },
-        summary: 'Record this currently observed permanent circle. The caster must still confirm the separate one-minute Study.' });
+        summary: 'Record this currently observed permanent circle. This replaces any current casting placement. The caster must still confirm the separate one-minute Study.' });
     }
     save.reset();
   };
@@ -104,7 +104,8 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
     {((scene.isError || scene.isSuccess) && !facts) && <p role="alert">Current Circle floor records are unavailable for this character.</p>}
     {facts && !facts.campaign_calendar_known && <p role="status">A known campaign day is required for these Circle rulings.</p>}
     {facts?.campaign_calendar_known && <>
-      <p>GM only. Survey the actual floor, then record the current placement. Rulings do not spend ink or a slot, advance the day, or open a portal.</p>
+      <p>GM only. This character can have only one current Circle ruling: casting placement or Study observation. Saving either replaces the other; a successful cast or Study uses up the ruling. Surveying a floor does not change the current ruling.</p>
+      <p>Recording a ruling does not spend ink or a slot, advance the day, or open a portal.</p>
       {!addressed && <p role="status">This character’s two initial known circles must already be recorded before placing or studying here.</p>}
       {!draft && <>
         <form className="space-y-2" onSubmit={review('survey')}>
@@ -153,7 +154,7 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
         onClick={() => { if (!sending.current) { sending.current = true; save.mutate(draft); } }}>Confirm Circle ruling</button>
       <button className={button} type="button" disabled={save.isPending} onClick={() => setDraft(undefined)}>Cancel Circle ruling</button>
     </div>}
-    {save.isSuccess && <p role="status">Circle ruling recorded. No spell or Study was confirmed.</p>}
+    {save.isSuccess && <p role="status">{save.variables.kind === 'placement' ? 'Casting placement recorded.' : save.variables.kind === 'study' ? 'Study observation recorded.' : 'Circle floor recorded.'} No spell or Study was confirmed.</p>}
     {save.isError && <p role="alert">{refusal(save.error)}</p>}
     {(scene.isError || save.isError) && <button className={button} type="button" disabled={busy}
       onClick={() => { save.reset(); void scene.refetch(); }}>Refresh Circle floor records</button>}
