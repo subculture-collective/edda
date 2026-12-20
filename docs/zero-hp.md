@@ -181,7 +181,7 @@ HP, counts, conditions, the potion and the clock. Evidence:
 `internal/handlers/public_potion_helper_integration_test.go` and
 `frontend/tests/browser/death-save.spec.ts`.
 
-### Author a Medicine helper on the web
+### Author a Medicine helper on the web or in the trusted TUI
 
 In the current character's **GM rulings**, choose **Medicine helper ruling**.
 This is available for an eligible level-one Human Fighter (Soldier) or
@@ -191,6 +191,12 @@ line of sight and a clear path with no cover within 5 feet. Review and
 confirm the ruling. This neither rolls Medicine nor stabilizes the
 patient. The ruling authorizes **Medicine only**, not a Potion or a
 Healer's Kit.
+
+In the trusted TUI, run `/gm` and then `/gm medicine` to list helpers for
+the current scene. After checking the conditions above, enter
+`/gm medicine HELPER-ID FEET conscious-willing-clear` with the listed ID
+and the distance in feet. Use `/confirm-gm` to save the ruling or
+`/cancel-gm` to discard it. The player still chooses whether to request aid.
 
 In the web **Character action** panel, preview **An ally tries to stabilize
 you** and select the helper. In the trusted TUI, `/ally-aid medicine` lists
