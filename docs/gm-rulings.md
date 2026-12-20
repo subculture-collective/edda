@@ -1086,3 +1086,48 @@ Concentration alone. These images keep their own cast IDs, can move only
 through the existing measured Magic-action ruling, and do not gain physical
 effects or a larger cube. Use the initial cast ID for a subsequent movement
 or Dispel ruling, not its latest movement receipt.
+
+### Teleportation Circle in the trusted TUI
+
+Use this with an already-qualified caster outside an active encounter. Run
+`/gm`, then `/gm circle`. This lists the current scene's registered floors
+and the selected caster's known destination addresses separately. Copy the
+IDs from those lists; the commands below use placeholders, not literal IDs.
+The list does not reveal unlearned sigil sequences.
+
+1. **Survey a new floor.** With an established campaign calendar, use
+   `/gm circle floor PLANE X Y Z` with the measured center in feet of a
+   solid, 5-foot-radius floor in the current scene. Use `/confirm-gm` to
+   register it or `/cancel-gm` to discard the draft. After confirmation,
+   run `/gm` and `/gm circle` again to get its floor ID. The optional
+   `existing-sigil=SEQUENCE` is only for a different, already-established
+   world circle verified by the GM; omit it when building a new circle.
+   The TUI takes the sequence as one token.
+2. **Place and cast.** Use
+   `/gm circle place FLOOR-ID DESTINATION-ID FEET` with the surveyed floor
+   ID, an already-known destination address on the same plane, and its
+   measured distance from the caster to the surveyed floor (0 through 10
+   feet). Use `/confirm-gm`, then preview
+   `/spell teleportation-circle slot=5 1` (target 1 is the caster). Use
+   `/confirm-spell` to cast or `/cancel-spell` to leave the spell unspent.
+   The confirmed cast takes one uninterrupted minute, spends the slot and
+   consumes rare inks worth at least 50 GP. The ruling itself spends none
+   of those. The portal lasts one round; entering it is not supported by
+   this workflow.
+3. **Make the floor permanent.** Repeat placement and the paid cast on
+   that same floor with the same caster. Progress counts at most once per
+   campaign day, by the time the cast completes. The 365th consecutive
+   qualifying day makes the floor permanent. Missing a day breaks the
+   streak; extra casts on a day still cost resources but do not add progress.
+4. **Observe and study.** With an eligible caster who does not know the
+   sequence in the permanent circle's scene, refresh `/gm` and `/gm circle`.
+   Use `/gm circle study WORLD-ID` with its permanent floor ID, then
+   `/confirm-gm`. That records the observation but does not teach the sigil.
+   Preview `/spell teleportation-circle:study-sigils 1` and use
+   `/confirm-spell` to study for one minute without a slot or inks. The
+   private receipt gives the sequence, and a fresh Circle list includes its
+   address among that caster's known destinations.
+
+If a GM confirmation is uncertain, refresh both lists and check the saved
+state before repeating the ruling. If a spell confirmation is uncertain and
+still pending in the TUI, retry `/confirm-spell` rather than starting a new cast.

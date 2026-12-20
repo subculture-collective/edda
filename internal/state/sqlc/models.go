@@ -524,6 +524,17 @@ type Srd521EconomyRecord struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Srd521FaithRecipientRuling struct {
+	Token        pgtype.UUID
+	CampaignID   pgtype.UUID
+	ActorID      pgtype.UUID
+	NpcID        pgtype.UUID
+	LocationID   pgtype.UUID
+	Revision     string
+	DistanceFeet int32
+	Cover        string
+}
+
 type Srd521GhastStenchImmunity struct {
 	CampaignID  pgtype.UUID
 	SourceID    pgtype.UUID

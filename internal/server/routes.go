@@ -265,6 +265,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/tinderbox-fire", handlers.AnyRulesWrite, actionH.DeclareTinderboxFire)
 						campaign.Post("/rulings/bullseye-lantern", handlers.AnyRulesWrite, actionH.DeclareBullseye)
 						campaign.Post("/rulings/spectral-pack", handlers.AnyRulesWrite, actionH.DeclareSpectralPack)
+						campaign.Get("/rulings/faith-recipients", actionH.ListFaithRecipients)
+						campaign.Post("/rulings/faith-recipients", handlers.AnyRulesWrite, actionH.DeclareFaithRecipient)
 						campaign.Post("/rulings/hearing", handlers.AnyRulesWrite, actionH.DeclareHearingContact)
 						campaign.Delete("/rulings/hearing/{token}", handlers.AnyRulesWrite, actionH.RevokeHearingContact)
 						campaign.Get("/character/hearing-contacts", actionH.HearingContacts)
