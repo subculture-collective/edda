@@ -102,7 +102,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		next := &srd521.TravelDay{Day: prepared.Clock/86400 + 1, Seconds: spent + plan.Seconds}
 		var altitude *game.AltitudeResidence
 		if prepared.TravelParty == nil {
-			split := game.SoloTravelSplitsMidnight(member.Day, prepared.Clock, plan.Seconds)
+			split := game.SoloTravelSplitsMidnight(prepared.Clock, plan.Seconds)
 			if !split && next.Seconds > srd521.TravelDaySeconds {
 				return nil, ErrActionRefresh
 			}
