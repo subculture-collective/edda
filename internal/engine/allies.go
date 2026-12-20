@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -152,27 +153,37 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			t.Prone = true
 		}
 		if attack.Outcome != "miss" {
-			amount, err := summonDamage(targetFacts.Summon, t.HP, attack, dice)
-			if err != nil {
-				return nil, err
-			}
-			// An ally's or a summon's blow is not the player's own, so it is
-			// not tracked for Dark One's Blessing.
-			hp, taken, resisted, err := damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
-			if err != nil {
-				return nil, err
-			}
-			attack.Damage, attack.Resistance = taken, resisted
-			// A roster foe's further damage parts hit the same creature.
-			for _, part := range attack.FoeExtra {
-				if hp <= 0 {
-					break
-				}
-				var more int
-				if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+			var hp int
+			if targetFacts.Summon == nil && targetFacts.Foe != nil && len(attack.FoeExtra) > 0 {
+				hp, err = settleNPCMixedHit(ctx, tx, campaignID, target, encounter, attack)
+				if err != nil {
 					return nil, err
 				}
-				attack.Damage += more
+			} else {
+				amount, err := summonDamage(targetFacts.Summon, t.HP, attack, dice)
+				if err != nil {
+					return nil, err
+				}
+				// An ally's or a summon's blow is not the player's own, so it is
+				// not tracked for Dark One's Blessing.
+				var taken int
+				var resisted *srd521.ResistanceReceipt
+				hp, taken, resisted, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
+				if err != nil {
+					return nil, err
+				}
+				attack.Damage, attack.Resistance = taken, resisted
+				// A roster foe's further damage parts hit the same creature.
+				for _, part := range attack.FoeExtra {
+					if hp <= 0 {
+						break
+					}
+					var more int
+					if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+						return nil, err
+					}
+					attack.Damage += more
+				}
 			}
 			encounter.SetHP(target, hp)
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
@@ -184,6 +195,58 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		receipts = append(receipts, attack)
 	}
 	return receipts, nil
+}
+
+// settleNPCMixedHit applies the typed parts of one roster hit to a non-summoned
+// roster NPC. Mitigation stays type-specific, but HP, death and Undead Fortitude
+// settle once. A later attack or delayed effect still owns its own occurrence.
+func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, encounter *combat.Encounter, attack *srd521.AttackReceipt) (int, error) {
+	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target)
+	if err != nil {
+		return 0, err
+	}
+	parts := append([]srd521.DamagePart{{Type: attack.DamageType, Amount: attack.Damage}}, extraParts(attack)...)
+	total, before := 0, 0
+	kind := ""
+	var resistance *srd521.ResistanceReceipt
+	for _, part := range parts {
+		taken, applied, err := victim.mitigate(ctx, tx, campaign, target, part, encounter)
+		if err != nil {
+			return 0, err
+		}
+		total += taken
+		if taken > 0 && (kind == "" || part.Type == "radiant") {
+			kind = part.Type
+		}
+		if applied == nil {
+			before += taken
+			continue
+		}
+		before += applied.Before
+		if resistance == nil {
+			resistance = applied
+		} else {
+			resistance.Applied = append(resistance.Applied, applied.Applied...)
+			resistance.Reason = strings.TrimSpace(resistance.Reason + " " + applied.Reason)
+			resistance.OilExtra += applied.OilExtra
+			for _, id := range applied.SourceIDs {
+				if !slices.Contains(resistance.SourceIDs, id) {
+					resistance.SourceIDs = append(resistance.SourceIDs, id)
+				}
+			}
+		}
+	}
+	if resistance != nil {
+		resistance.Before, resistance.After = before, total
+	}
+	// A non-player's hit does not trigger the player's Dark One's Blessing.
+	ctx = withCriticalHit(withoutKillTracking(ctx), attack.Outcome == "critical-hit")
+	hp, taken, err := victim.commit(ctx, tx, campaign, target, kind, total, encounter)
+	if err != nil {
+		return 0, err
+	}
+	attack.Damage, attack.Resistance = taken, resistance
+	return hp, nil
 }
 
 // resolveAllyTurn runs the active ally's turn: it attacks the first living foe
