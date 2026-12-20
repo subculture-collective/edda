@@ -136,7 +136,9 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupport
   }
 
   if (requiresSupportedBuild && (value.race !== 'Human' || !(((value.class === 'Fighter' || value.class === 'Warlock') && value.background === 'Soldier') || (value.class === 'Cleric' && value.background === 'Acolyte')))) {
-    errors.class = 'Choose Human with Soldier Fighter, Soldier Warlock, or Acolyte Cleric for this SRD slice.';
+    errors.class = value.class === 'Warlock'
+      ? 'Choose Human with Soldier Warlock for this SRD slice.'
+      : 'Choose Human with Soldier Fighter or Acolyte Cleric for this SRD slice.';
   }
 
   for (const field of SELECT_FIELDS) {
