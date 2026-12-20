@@ -177,6 +177,36 @@ func SoloTravelWithinAllowance(day *srd521.TravelDay, now, seconds int) bool {
 	return day.BurdenOn(now)+seconds <= srd521.TravelDaySeconds
 }
 
+const travelDaySettlementReason = "Ask the GM to settle the tracked day before this route crosses midnight."
+
+// travelDaySettlementRequired anticipates a campaign-day rollover under the
+// protected food and water guards. Same-day writes are outside this preview
+// check. The database remains authoritative at confirmation; this exposes no
+// character identity, intake, or private receipt.
+func travelDaySettlementRequired(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, departureDay, arrivalDay int) (bool, error) {
+	var blocked bool
+	err := db.QueryRow(ctx, `SELECT EXISTS (
+	  SELECT 1 FROM player_characters p
+	  CROSS JOIN (VALUES ('srd521_nutrition'),('srd521_water')) AS rules(state_key)
+	  WHERE p.campaign_id=$1 AND p.status='active'
+	    AND p.stats ? rules.state_key
+	    AND COALESCE(p.stats#>>'{srd521_death_saves,dead}','false')<>'true'
+	    AND (
+	      $2::int<>$3::int+1
+	      OR COALESCE(p.stats#>>ARRAY[rules.state_key,'last_day'],'')<>($2::int-1)::text
+	      OR NOT EXISTS (
+	        SELECT 1 FROM session_logs l
+	        WHERE l.campaign_id=p.campaign_id AND l.input_type='meta'
+	          AND l.tool_calls->0->>'Tool'='gm_nutrition_day'
+	          AND l.tool_calls->0->'Arguments'->>'actor_id'=p.id::text
+	          AND l.tool_calls->0->'Arguments'->>'day'=($2::int-1)::text
+	          AND l.tool_calls->0->'Arguments'->>'closure_id'=p.stats#>>ARRAY[rules.state_key,'last_closure']
+	      )
+	    )
+	)`, campaign, arrivalDay, departureDay).Scan(&blocked)
+	return blocked, err
+}
+
 func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
 	if err != nil {
@@ -350,6 +380,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		reason string
 	}
 	checks := map[string]forestPreview{}
+	daySettlement := make(map[int]bool)
 
 	count := map[uuid.UUID]int{}
 	for _, row := range rows {
@@ -516,6 +547,24 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				option.Plan.Effects = append(option.Plan.Effects, "Whole-scene "+option.Roll.Precipitation+": Disadvantage on this Perception check")
 			}
 		}
+		if option.Reason == "" {
+			departureDay := result.Clock/srd521.TravelCalendarSeconds + 1
+			arrivalDay := (result.Clock+option.Plan.Seconds)/srd521.TravelCalendarSeconds + 1
+			if arrivalDay != departureDay {
+				blocked, checked := daySettlement[arrivalDay]
+				if !checked {
+					blocked, err = travelDaySettlementRequired(ctx, database, campaign.ID, departureDay, arrivalDay)
+					if err != nil {
+						return nil, err
+					}
+					daySettlement[arrivalDay] = blocked
+				}
+				if blocked {
+					option.Reason = travelDaySettlementReason
+				}
+			}
+		}
+
 		if containsTravel(result.Travel, row.ToID) {
 			continue // An ambiguous destination is listed once.
 		}
@@ -542,6 +591,9 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		if special {
 			p.Reason = "No declared special movement leg matches the sustained source, pace and exact duration."
+		}
+		if slices.ContainsFunc(result.Travel, func(option TravelOption) bool { return option.Reason == travelDaySettlementReason }) {
+			p.Reason = travelDaySettlementReason
 		}
 		return result, nil
 	}
