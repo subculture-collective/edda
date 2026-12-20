@@ -178,13 +178,27 @@ HP, counts, conditions, the potion and the clock. Evidence:
 `internal/handlers/ally_aid_integration_test.go` and
 `frontend/tests/browser/death-save.spec.ts`.
 
+## Ally aid in the trusted TUI
+
+At 0 HP outside encounters, use `/ally-aid medicine` or
+`/ally-aid potion POTION-ID` to list the currently authorized helpers for that
+option. The latter takes the UUID of your basic Potion of Healing. The
+current character’s Inventory tab shows the command for each stocked basic
+potion. Repeat the command with the listed ally ID last to preview; use `/confirm-ally-aid`
+or `/cancel-ally-aid`. If delivery is uncertain and the preview is still
+pending, retry the same confirmation rather than starting a new action.
+Use `/as NAME` before a preview to select a different owned character; it is
+not needed on confirmation or cancellation.
+
+The existing `/healers-kit KIT-ID [ALLY-ID]` command uses
+`/confirm-healers-kit` or `/cancel-healers-kit`. Actions use the same rules
+and trusted helper facts as the web; the TUI does not authorize new helpers.
+
 ## Not supported
 
 - Help inside an encounter. The two-actor encounter has no ally that can act.
 - An ally casting Cure Wounds or Spare the Dying (#958). NPCs have no
   spellcasting state, and Spare the Dying has no spell implementation.
-- A terminal command for ally aid. The TUI keeps `/death-save` only; ally
-  selection is web-only, as with the ally potion slice.
 - The Unconscious player still cannot drink a potion or cast Cure Wounds.
   `ResolveHealingPotion` refuses 0 HP; `ResolveAdministeredPotion` accepts it
   for a potion given by another creature.

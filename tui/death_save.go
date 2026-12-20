@@ -30,7 +30,7 @@ type deathSaveConfirmedMsg struct {
 	err    error
 }
 
-const deathSaveUsage = "At 0 HP outside an encounter, use /death-save to preview your Death Saving Throw (or a Stable character's recovery); then /confirm-death-save or /cancel-death-save. In an encounter it is rolled at the start of your turn."
+const deathSaveUsage = "At 0 HP outside an encounter, use /death-save to preview your Death Saving Throw (or a Stable character's recovery); then /confirm-death-save or /cancel-death-save. In an encounter it is rolled at the start of your turn. For help from an eligible ally outside combat, use /ally-aid or /healers-kit KIT-ID."
 
 // updateDeathSave handles the Death Saving Throw commands and their results.
 // It reports whether the message belonged to them.

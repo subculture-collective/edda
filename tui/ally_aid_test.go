@@ -1,0 +1,122 @@
+package tui
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/tui/narrative"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
+)
+
+type allyAidPackMock struct {
+	packMock
+	newest, named, ally, unavailable, potion uuid.UUID
+	previews                                 int
+}
+
+func (m *allyAidPackMock) FindActor(context.Context, uuid.UUID, string) (engine.Actor, error) {
+	return engine.Actor{ID: m.named, Name: "Mira"}, nil
+}
+
+func (m *allyAidPackMock) PreviewAllyAid(ctx context.Context, _ uuid.UUID, entry string) (*game.ActionPreview, error) {
+	m.previews++
+	actor, named := engine.ActorFromContext(ctx)
+	if !named {
+		actor = m.newest
+	}
+	p := &game.ActionPreview{ExpectedRevision: "authorized-aid", Intent: game.ActionIntent{ActorID: actor, Kind: srd521.AllyAid, EntryID: entry}}
+	if entry != m.potion.String() && entry != srd521.AllyAidMedicine {
+		p.Reason = "Only a Potion of Healing you carry can be administered to you."
+		return p, nil
+	}
+	p.Available = true
+	p.Targets = []game.ActionTarget{
+		{ID: m.ally, Label: "Rowan (within 5 feet)"},
+		{ID: m.unavailable, Label: "Unavailable helper", UnavailableReason: "That helper cannot act."},
+	}
+	p.Options = []string{"Native aid preview."}
+	return p, nil
+}
+
+func TestTUIAllyAidDiscoveryCancelAndExactRetry(t *testing.T) {
+	m := &allyAidPackMock{newest: uuid.New(), named: uuid.New(), ally: uuid.New(), unavailable: uuid.New(), potion: uuid.New()}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(s string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: s})
+		a = model.(App)
+		for cmd != nil {
+			model, cmd = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	shows := func(text string) {
+		t.Helper()
+		if !strings.Contains(a.narrativeView().View(), text) {
+			t.Fatalf("missing %q", text)
+		}
+	}
+
+	for _, bad := range []string{"/ally-aid", "/ally-aid kit", "/ally-aid potion malformed", "/ally-aid medicine " + uuid.Nil.String(), "/ally-aid potion " + m.potion.String() + ":healers-kit"} {
+		send(bad)
+	}
+	if m.previews != 0 {
+		t.Fatalf("malformed input previewed %d times", m.previews)
+	}
+	send("/ally-aid potion " + uuid.NewString())
+	shows("Only a Potion of Healing you carry")
+	send("/ally-aid medicine")
+	shows(m.ally.String())
+	if strings.Contains(a.narrativeView().View(), m.unavailable.String()) {
+		t.Fatal("unavailable helper ID shown")
+	}
+
+	send("/ally-aid medicine " + uuid.NewString())
+	send("/ally-aid medicine " + m.unavailable.String())
+	send("/confirm-ally-aid")
+	if a.records.pack != nil || len(m.requests) != 0 {
+		t.Fatal("unselected or unavailable ally queued")
+	}
+
+	send("/ally-aid medicine " + m.ally.String())
+	p := a.records.pack
+	if p == nil || p.Intent.ActorID != m.newest {
+		t.Fatal("wrong default actor")
+	}
+	send("/as Mira /ally-aid potion " + m.potion.String() + " " + m.ally.String())
+	if a.records.pack != p {
+		t.Fatal("new actor overwrote pending Medicine receipt")
+	}
+	send("/cancel-ally-aid")
+	send("/confirm-ally-aid")
+	if a.records.pack != nil || len(m.requests) != 0 {
+		t.Fatal("cancel committed a request")
+	}
+
+	send("/as Mira /ally-aid potion " + m.potion.String() + " " + m.ally.String())
+	m.fail = true
+	send("/confirm-ally-aid")
+	shows("Delivery uncertain. Retry with /confirm-ally-aid")
+	m.fail = false
+	send("/confirm-ally-aid")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.records.pack != nil {
+		t.Fatalf("retry did not preserve request: %+v", m.requests)
+	}
+	r := m.requests[0]
+	if r.ActionID == uuid.Nil || r.ExpectedRevision != "authorized-aid" || r.Intent != (game.ActionIntent{ActorID: m.named, Kind: srd521.AllyAid, EntryID: m.potion.String()}) || r.TargetID != m.ally {
+		t.Fatalf("wrong saved operands: %+v", r)
+	}
+	send("/ally-aid medicine " + m.ally.String())
+	send("/confirm-ally-aid")
+	if len(m.requests) != 3 || m.requests[2].Intent.ActorID != m.newest || m.requests[2].Intent.EntryID != srd521.AllyAidMedicine || m.requests[2].TargetID != m.ally {
+		t.Fatalf("actor context or Medicine binding lost: %+v", m.requests)
+	}
+}

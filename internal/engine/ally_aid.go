@@ -105,3 +105,19 @@ func (e *Engine) PreviewHealersKitAid(ctx context.Context, campaign, kit uuid.UU
 	}
 	return p.Preview, nil
 }
+
+// PreviewAllyAid prepares existing Medicine or basic Potion aid for the trusted TUI.
+// The acting character and allowed helpers are resolved by the shared action owner.
+func (e *Engine) PreviewAllyAid(ctx context.Context, campaign uuid.UUID, entry string) (*game.ActionPreview, error) {
+	if entry != srd521.AllyAidMedicine {
+		id, err := uuid.Parse(entry)
+		if err != nil || id == uuid.Nil || entry != id.String() {
+			return nil, ErrActionRefresh
+		}
+	}
+	p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.AllyAid, EntryID: entry})
+	if err != nil {
+		return nil, err
+	}
+	return p.Preview, nil
+}
