@@ -698,6 +698,7 @@ func npcSeesThroughIllusion(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		return false, err
 	}
 	var pinned srd521.MonsterSenses
+	facts, _ := encounter.FactsOf(npc.ID)
 	switch {
 	case encounter.Bandit != nil:
 		m, _, err := encounter.Bandit.Record()
@@ -707,6 +708,14 @@ func npcSeesThroughIllusion(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		pinned = m.Senses
 	case encounter.Beast != nil:
 		m, err := encounter.Beast.Pinned()
+		if err != nil {
+			return false, ErrActionRefresh
+		}
+		pinned = m.Senses
+	case facts.Foe != nil:
+		// Generic roster foes own native stat-block senses too. Read the
+		// actual attacker, not a guessed profile or another focused foe.
+		m, err := facts.Foe.Record()
 		if err != nil {
 			return false, ErrActionRefresh
 		}
