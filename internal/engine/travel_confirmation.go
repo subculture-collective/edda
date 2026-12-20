@@ -42,7 +42,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	before := day.TravelledOn(prepared.Clock)
 	burdenBefore := day.BurdenOn(prepared.Clock)
 	after := prepared.Clock + plan.Seconds
-	if prepared.TravelParty == nil && burdenBefore+plan.Seconds > srd521.TravelDaySeconds {
+	if prepared.TravelParty == nil && !game.SoloTravelWithinAllowance(day, prepared.Clock, plan.Seconds) {
 		return nil, ErrActionRefresh
 	}
 	var check *srd521.CheckReceipt
@@ -102,12 +102,13 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		next := &srd521.TravelDay{Day: prepared.Clock/86400 + 1, Seconds: spent + plan.Seconds}
 		var altitude *game.AltitudeResidence
 		if prepared.TravelParty == nil {
-			if next.Seconds > srd521.TravelDaySeconds {
+			split := game.SoloTravelSplitsMidnight(member.Day, prepared.Clock, plan.Seconds)
+			if !split && next.Seconds > srd521.TravelDaySeconds {
 				return nil, ErrActionRefresh
 			}
 			// If a previously enrolled actor leaves the party, retain the
 			// private history rather than overwriting it with a legacy row.
-			if member.Day != nil && (len(member.Day.Previous) > 0 || len(member.Day.Saves) > 0 || member.Day.AltitudeSeconds > 0) {
+			if split || member.Day != nil && (len(member.Day.Previous) > 0 || len(member.Day.Saves) > 0 || member.Day.AltitudeSeconds > 0) {
 				var pending []srd521.TravelBoundary
 				next, pending, err = srd521.AdvanceTravel(member.Day, prepared.Clock, plan.Seconds)
 				if err != nil || len(pending) != 0 || next.Validate() != nil {

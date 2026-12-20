@@ -242,3 +242,42 @@ func TestIntegrationOilSquareHTTP(t *testing.T) {
 		t.Fatal("Oil HTTP persistence/retry", first, replay)
 	}
 }
+
+func TestIntegrationOilSquareRefusesPackedFlask(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 13)
+	f.openFoe()
+	bag := f.item("Backpack", bought(srd521.BackpackIdentity), false)
+	packed := f.item("Oil", bought(srd521.OilSquareSource), false)
+	loose := f.item("Oil", bought(srd521.OilSquareSource), false)
+	f.exec(`UPDATE items SET rarity='common' WHERE id=$1 OR id=$2 OR id=$3`, bag, packed, loose)
+	e := f.featureEngine()
+	f.must(e.DeclareBackpackVolume(t.Context(), f.campaign, testUserID, f.actor, packed, 20))
+	p := f.previewIntent(game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: &game.LoadSelection{Items: []uuid.UUID{packed}}})
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	f.roll(f.request(p, uuid.Nil))
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	scene, err := e.RulingScene(t.Context(), f.campaign, testUserID, f.actor)
+	f.must(err)
+	feet, level := 5, true
+	f.must(e.DeclareOilSquare(t.Context(), f.campaign, testUserID, game.OilSquareRuling{Actor: f.actor, Location: *scene.Location, Revision: scene.OilSquareRevision, Square: scene.OilSquareID, Distance: &feet, Size: 5, Level: &level, Members: []uuid.UUID{}}))
+	before := campaignSnapshot(t, f.campaign)
+	packedIntent := game.ActionIntent{Kind: srd521.ItemUse, EntryID: packed.String() + srd521.OilSquarePour}
+	f.refused(packedIntent, "Backpack")
+	p = f.previewIntent(packedIntent)
+	if _, err := e.ConfirmAction(t.Context(), f.campaign, engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent}); err == nil {
+		t.Fatal("packed flask confirmed")
+	}
+	if campaignSnapshot(t, f.campaign) != before {
+		t.Fatal("refused pour changed state")
+	}
+	p = f.previewIntent(game.ActionIntent{Kind: srd521.ItemUse, EntryID: loose.String() + srd521.OilSquarePour})
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	f.roll(f.request(p, uuid.Nil))
+	if f.encounter().OilSquare == nil || f.number(`SELECT quantity FROM items WHERE id=$1`, packed) != 1 || f.number(`SELECT quantity FROM items WHERE id=$1`, loose) != 0 {
+		t.Fatal("wrong flask spent or square missing")
+	}
+}
