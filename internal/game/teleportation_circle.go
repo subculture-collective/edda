@@ -13,10 +13,14 @@ import (
 )
 
 type CircleTeleportPlan struct {
-	State    srd521.CircleState
-	Sigil    srd521.CircleSigil
-	Text     string
-	Revision string
+	State          srd521.CircleState
+	Sigil          srd521.CircleSigil
+	Text           string
+	Revision       string
+	Origin         *srd521.CircleFloor
+	Destination    *srd521.CircleFloor
+	Progress       CircleProgress
+	OriginRevision string
 }
 
 func ReadCircleState(raw []byte) (srd521.CircleState, bool) {
@@ -54,7 +58,7 @@ func prepareCircleTeleport(ctx context.Context, db statedb.DBTX, campaign domain
 	p := &CircleTeleportPlan{State: s}
 	if plan.Choice == srd521.TeleportCircleStudy {
 		c := s.Ruling.Observed
-		if c == nil || !c.Valid() || c.Location != *pc.CurrentLocationID || s.Find(c.Location) != nil {
+		if c == nil || !c.Valid() || c.Location != *pc.CurrentLocationID || s.Find(c.Address()) != nil {
 			return "No currently observed new permanent sigil to study.", nil
 		}
 		for _, k := range s.Known {
@@ -73,12 +77,52 @@ func prepareCircleTeleport(ctx context.Context, db statedb.DBTX, campaign domain
 			return "Choose a known permanent circle on the same plane.", nil
 		}
 		p.Sigil = *c
+		if b.FloorID != uuid.Nil {
+			actual, ok, clockErr := CircleClock(ctx, db, campaign.ID, lock)
+			if clockErr != nil {
+				return "", clockErr
+			}
+			if !ok || actual != now || s.RulingActorAt == nil || !pc.UpdatedAt.Equal(*s.RulingActorAt) {
+				return unavailable, nil
+			}
+			p.Origin, err = ReadCircleFloor(ctx, db, campaign.ID, b.FloorID, lock)
+			if err != nil {
+				return "", err
+			}
+			if p.Origin == nil || p.Origin.Scene != b.Scene || p.Origin.Plane != b.Plane || p.Origin.RecordedAt > now {
+				return unavailable, nil
+			}
+			_, p.OriginRevision, err = CircleLocation(ctx, db, campaign.ID, p.Origin.Scene, lock)
+			if err != nil {
+				return "", err
+			}
+			if p.OriginRevision == "" || p.OriginRevision != b.SceneRevision {
+				return unavailable, nil
+			}
+			p.Progress, err = ReadCircleProgress(ctx, db, campaign.ID, p.Origin.ID, pc.ID)
+			if err != nil {
+				return "", err
+			}
+			if p.Progress.LastCast != uuid.Nil && p.Progress.Day > (now+srd521.TeleportCircleSeconds)/86400 {
+				return unavailable, nil
+			}
+		}
 		plan.Material, err = readCostlyItem(ctx, db, campaign.ID, pc.ID, srd521.TeleportCircleInk, 50, lock)
 		if err != nil {
 			return "", err
 		}
 		if plan.Material == nil {
 			return "Teleportation Circle needs owned rare inks worth 50+ GP, consumed.", nil
+		}
+	}
+	if p.Sigil.WorldID != uuid.Nil {
+		p.Destination, err = ReadCircleFloor(ctx, db, campaign.ID, p.Sigil.WorldID, lock)
+		if err != nil {
+			return "", err
+		}
+		if p.Destination == nil || p.Destination.Sigil != p.Sigil.Sequence ||
+			p.Destination.Scene != p.Sigil.Location || p.Destination.Plane != p.Sigil.Plane || p.Destination.Provenance == "" {
+			return unavailable, nil
 		}
 	}
 	name, rev, err := CircleLocation(ctx, db, campaign.ID, p.Sigil.Location, lock)
@@ -90,6 +134,9 @@ func prepareCircleTeleport(ctx context.Context, db statedb.DBTX, campaign domain
 	}
 	p.Revision = rev
 	p.Text = fmt.Sprintf("Known destination: %s. Sigil: %s.", name, p.Sigil.Sequence)
+	if p.Origin != nil && p.Origin.Provenance == "" {
+		p.Text += fmt.Sprintf(" This floor has %d previously confirmed consecutive paid casting days for you; only one completed cast counts per campaign day.", p.Progress.Streak)
+	}
 	if plan.Choice == srd521.TeleportCircleStudy {
 		p.Text = "Study the currently observed permanent circle's sigil for one uninterrupted minute."
 	}
@@ -111,7 +158,7 @@ func projectCircleKnowledge(ctx context.Context, db statedb.DBTX, campaign uuid.
 		if name == "" {
 			continue
 		}
-		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "known-circle:" + c.Location.String(), Label: fmt.Sprintf("Known permanent sigil: %s — %s", name, c.Sequence), SourceID: "srd-5.2.1:content/spells/teleportation-circle", Playable: false})
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "known-circle:" + c.Address().String(), Label: fmt.Sprintf("Known permanent sigil: %s — %s", name, c.Sequence), SourceID: "srd-5.2.1:content/spells/teleportation-circle", Playable: false})
 	}
 	if p := s.Portal; p != nil && p.At <= now && p.Ends > now {
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "teleport-circle-portal", Label: "Your circle is open for one round (entry unavailable).", SourceID: "srd-5.2.1:content/spells/teleportation-circle", Playable: false})
