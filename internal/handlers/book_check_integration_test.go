@@ -82,3 +82,33 @@ func TestIntegrationBookCheckRace(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestIntegrationBookCheckRefusesPackedBook(t *testing.T) {
+	c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
+	bag := c.item("Backpack", "misc", bought(srd521.BackpackIdentity), false)
+	book := c.item("Nonfiction Book", "misc", bought(itemVariant("book", "standard")), false)
+	e := c.engine()
+	c.must(e.DeclareBackpackVolume(t.Context(), c.campaign, testUserID, c.actor, book, 20))
+	b := game.BookRuling{Actor: c.actor, Item: book, BookStudy: srd521.BookStudy{Accurate: true, Nonfiction: true, Subject: "plants", Topic: "plants", Skill: "nature", DC: 15}}
+	c.must(e.DeclareBookCheck(t.Context(), c.campaign, testUserID, b))
+	consult := game.ActionIntent{Kind: srd521.ItemUse, EntryID: book.String() + ":consult"}
+	old := c.request(consult, uuid.Nil)
+	pack := game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: &game.LoadSelection{Items: []uuid.UUID{book}}}
+	c.confirm(c.request(pack, uuid.Nil))
+	before := campaignSnapshot(t, c.campaign)
+	p := c.prepare(consult)
+	if p.Available || !strings.Contains(p.Reason, "Backpack") {
+		t.Fatalf("packed consult: available=%t reason=%q", p.Available, p.Reason)
+	}
+	c.refused(old, engine.ErrActionRefresh)
+	if campaignSnapshot(t, c.campaign) != before {
+		t.Fatal("refusal changed state")
+	}
+	pack.Load.Items = nil
+	c.confirm(c.request(pack, uuid.Nil))
+	req := c.request(consult, uuid.Nil)
+	first := c.confirm(req, 11)
+	if !strings.Contains(first.Narrative, "vs DC 15") || c.confirm(req).TurnNumber != first.TurnNumber || c.prepare(consult).Available {
+		t.Fatal(first.Narrative)
+	}
+}
