@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/tui/msgs"
@@ -136,5 +137,28 @@ func TestPlayerProperties(t *testing.T) {
 	v := m.View()
 	if !strings.Contains(v, "feet") || !strings.Contains(v, "120") || strings.Contains(v, "srd521_charges") || strings.Contains(v, "srd521_recharged") || strings.Contains(v, "\x1b[2J") {
 		t.Fatal(v)
+	}
+}
+
+func TestBasicPotionAllyAidHintRequiresOwnedStock(t *testing.T) {
+	id, owner := uuid.New(), uuid.New()
+	basic := domain.Item{ID: id, PlayerCharacterID: &owner, Quantity: 1, ItemType: domain.ItemTypeConsumable,
+		Name: "Potion of Healing", Properties: []byte(`{"srd521_id":"potion-of-healing"}`)}
+	hint := "/ally-aid potion " + id.String()
+	if !strings.Contains(strings.Join(itemLines(basic), "\n"), hint) {
+		t.Fatal("active owned basic potion is missing its real action address")
+	}
+	for _, modify := range []func(*domain.Item){
+		func(it *domain.Item) { it.PlayerCharacterID = nil },
+		func(it *domain.Item) { it.Quantity = 0 },
+		func(it *domain.Item) { it.ItemType = domain.ItemTypeMisc },
+		func(it *domain.Item) { it.Properties = []byte(`{"srd521_id":"potion-of-superior-healing"}`) },
+		func(it *domain.Item) { it.Properties = nil },
+	} {
+		it := basic
+		modify(&it)
+		if strings.Contains(strings.Join(itemLines(it), "\n"), hint) {
+			t.Fatalf("unsupported row displays action address: %+v", it)
+		}
 	}
 }

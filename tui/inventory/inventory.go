@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -133,6 +134,11 @@ func itemLines(item domain.Item) []string {
 	}
 	if fields["srd521_id"] == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
+	}
+	// These rows already come from the current actor's private inventory.
+	if item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil &&
+		item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable && fields["srd521_id"] == "potion-of-healing" {
+		lines = append(lines, styles.Body.Render("  /ally-aid potion "+item.ID.String()+" lists authorized helpers at 0 HP."))
 	}
 	for i, label := range item.ToolTasks {
 		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /utilize %s %d — %s", item.ID, i+1, label)))
