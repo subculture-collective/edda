@@ -157,6 +157,27 @@ func travelDuration(seconds int) string {
 	return fmt.Sprintf("%d min %02d s", seconds/60, seconds%60)
 }
 
+// SoloTravelSplitsMidnight identifies a plain ledger crossing a calendar
+// boundary. Enriched ledgers already use the daily splitter at settlement.
+func SoloTravelSplitsMidnight(day *srd521.TravelDay, now, seconds int) bool {
+	return now/srd521.TravelCalendarSeconds != (now+seconds)/srd521.TravelCalendarSeconds &&
+		(day == nil || len(day.Previous) == 0 && len(day.Saves) == 0 && day.AltitudeSeconds == 0)
+}
+
+// SoloTravelWithinAllowance preserves the ordinary eight-hour cap. A fresh
+// solo boundary crossing charges only its departure portion to that day.
+func SoloTravelWithinAllowance(day *srd521.TravelDay, now, seconds int) bool {
+	if seconds <= 0 || seconds > 3600 {
+		return false // Only ordinary at-most-one-hour legs are supported solo.
+	}
+	if SoloTravelSplitsMidnight(day, now, seconds) {
+		beforeMidnight := srd521.TravelCalendarSeconds - now%srd521.TravelCalendarSeconds
+		return day.BurdenOn(now)+beforeMidnight <= srd521.TravelDaySeconds &&
+			seconds-beforeMidnight <= srd521.TravelDaySeconds
+	}
+	return day.BurdenOn(now)+seconds <= srd521.TravelDaySeconds
+}
+
 func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
 	if err != nil {
@@ -386,7 +407,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 				r, readErr := ReadAltitudeResidence(pc.Stats)
 				if readErr != nil || r != nil && r.Feet >= srd521.HighAltitudeFeet || plan.AltitudeFeet != nil {
 					option.Reason = "Explicit altitude travel requires an enrolled walking party and current matching altitude declarations."
-				} else if travelled+plan.Seconds > srd521.TravelDaySeconds {
+				} else if !SoloTravelWithinAllowance(day, result.Clock, plan.Seconds) {
 					option.Reason = fmt.Sprintf("Travel beyond 8 hours a day requires Extended Travel saving throws, which are not supported; %s charged today.", travelDuration(travelled))
 				}
 			}
