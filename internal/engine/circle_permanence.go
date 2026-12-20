@@ -126,6 +126,10 @@ func (e *Engine) CircleAuthoring(ctx context.Context, campaign, owner, actor uui
 		return nil, err
 	}
 	view.Floors, err = game.CircleAuthoringFloors(ctx, e.baseDB, campaign, view.Scene)
+	if err != nil {
+		return nil, err
+	}
+	view.Destinations, err = game.CircleAuthoringDestinations(ctx, e.baseDB, campaign, pc.Stats)
 	return view, err
 }
 func circleAuthorEligible(pc domain.PlayerCharacter) bool {

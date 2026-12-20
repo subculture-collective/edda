@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,21 +57,23 @@ func TestIntegrationTeleportCirclePermanence1423(t *testing.T) {
 		router.ServeHTTP(rec, req)
 		return rec
 	}
-	revision := func() time.Time {
-		rec := call(http.MethodGet, "/floors?actor_id="+f.actor.String(), nil, token)
+	authoring := func(actor uuid.UUID) game.CircleAuthoringView {
+		t.Helper()
+		rec := call(http.MethodGet, "/floors?actor_id="+actor.String(), nil, token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("authoring view %d %s", rec.Code, rec.Body)
 		}
-		if strings.Contains(rec.Body.String(), "deep vault private sigil") {
-			t.Fatal("authoring view disclosed an unknown sigil")
+		if strings.Contains(rec.Body.String(), "private sigil") || strings.Contains(rec.Body.String(), "old north private") || strings.Contains(rec.Body.String(), "old south private") {
+			t.Fatal("Circle GET exposed a raw sigil")
 		}
 		var view game.CircleAuthoringView
 		f.must(json.Unmarshal(rec.Body.Bytes(), &view))
-		if view.Actor != f.actor || view.Revision.IsZero() {
+		if view.Actor != actor || view.Revision.IsZero() || view.Destinations == nil {
 			t.Fatalf("authoring identity: %+v", view)
 		}
-		return view.Revision
+		return view
 	}
+	revision := func() time.Time { return authoring(f.actor).Revision }
 	scene := f.location()
 	register := func(x int, preexisting string, bearer string, want int) srd521.CircleFloor {
 		t.Helper()
@@ -111,6 +114,9 @@ func TestIntegrationTeleportCirclePermanence1423(t *testing.T) {
 	f.must(testPool.QueryRow(ctx, "INSERT INTO locations(campaign_id,name) VALUES($1,'Old North') RETURNING id", f.campaign).Scan(&a))
 	f.must(testPool.QueryRow(ctx, "INSERT INTO locations(campaign_id,name) VALUES($1,'Old South') RETURNING id", f.campaign).Scan(&b))
 	place(srd521.CircleRuling{Initial: []srd521.CircleSigil{{Location: a, Sequence: "old north private", Permanent: true, Plane: "material"}, {Location: b, Sequence: "old south private", Permanent: true, Plane: "material"}}, Observed: &srd521.CircleSigil{WorldID: other.ID}}, 204)
+	if got := authoring(f.actor).Destinations; !slices.Equal(got, []game.CircleDestinationView{{ID: a, Label: "Old North"}, {ID: b, Label: "Old South"}}) {
+		t.Fatalf("known legacy only before registered Study: %+v", got)
+	}
 	study := castIntent(srd521.TeleportCircleSpell+":"+srd521.TeleportCircleStudy, 0)
 	studied := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(study), f.actor)))
 	if !strings.Contains(studied.Reason, other.Sigil) || studied.SlotsAfter != studied.SlotsBefore {
@@ -229,6 +235,22 @@ func TestIntegrationTeleportCirclePermanence1423(t *testing.T) {
 	state, ok := game.ReadCircleState(raw)
 	if !ok || state.Portal == nil || state.Portal.Destination != floor.ID || state.Portal.Ends-state.Portal.At != 6 {
 		t.Fatalf("earned sigil did not open native portal: %+v", state)
+	}
+	var newer uuid.UUID
+	// An explicitly requested older owner character keeps its own learned
+	// addresses; the owner's newer character starts with none.
+	f.must(testPool.QueryRow(ctx, `INSERT INTO player_characters(campaign_id,user_id,name,stats,level,hp,max_hp,experience,current_location_id,status)
+      SELECT campaign_id,user_id,'Newer caster',stats-$2::text,level,hp,max_hp,experience,current_location_id,status
+      FROM player_characters WHERE id=$1 RETURNING id`, f.actor, srd521.TeleportCircleKey).Scan(&newer))
+	if got := authoring(newer).Destinations; len(got) != 0 {
+		t.Fatalf("newer caster learned older knowledge: %+v", got)
+	}
+	own := authoring(f.actor).Destinations
+	if len(own) != 4 || own[0].ID != a || own[1].ID != b || own[2].ID != other.ID || own[3].ID != floor.ID {
+		t.Fatalf("older caster's exact legacy/registered addresses: %+v", own)
+	}
+	if rec := call(http.MethodGet, "/floors?actor_id="+f.actor.String(), nil, foreign); rec.Code != http.StatusNotFound {
+		t.Fatalf("foreign Circle authoring became available: %d", rec.Code)
 	}
 	for _, value := range []string{floor.ID.String(), other.Sigil, issued.Sigil} {
 		if f.number(`SELECT count(*) FROM session_logs WHERE campaign_id=$1 AND (coalesce(llm_response,'')||coalesce(tool_calls::text,'')) LIKE $2`, f.campaign, fmt.Sprintf("%%%s%%", value)) != 0 {

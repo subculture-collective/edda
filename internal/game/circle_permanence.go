@@ -66,12 +66,19 @@ type CircleFloorView struct {
 	Permanent bool      `json:"permanent"`
 }
 
+// CircleDestinationView exposes a known spell address without its sigil.
+type CircleDestinationView struct {
+	ID    uuid.UUID `json:"id"`
+	Label string    `json:"label"`
+}
+
 type CircleAuthoringView struct {
-	Actor         uuid.UUID         `json:"actor_id"`
-	Scene         uuid.UUID         `json:"scene_id"`
-	Revision      time.Time         `json:"actor_revision"`
-	CalendarKnown bool              `json:"campaign_calendar_known"`
-	Floors        []CircleFloorView `json:"floors"`
+	Actor         uuid.UUID               `json:"actor_id"`
+	Scene         uuid.UUID               `json:"scene_id"`
+	Revision      time.Time               `json:"actor_revision"`
+	CalendarKnown bool                    `json:"campaign_calendar_known"`
+	Floors        []CircleFloorView       `json:"floors"`
+	Destinations  []CircleDestinationView `json:"destinations"`
 }
 
 func CircleAuthoringFloors(ctx context.Context, db statedb.DBTX, campaign, scene uuid.UUID) ([]CircleFloorView, error) {
@@ -90,4 +97,33 @@ func CircleAuthoringFloors(ctx context.Context, db statedb.DBTX, campaign, scene
 		floors = append(floors, f)
 	}
 	return floors, rows.Err()
+}
+
+// CircleAuthoringDestinations returns only permanent addresses already in
+// this specific actor's native known set. A stale registry entry is not offered.
+func CircleAuthoringDestinations(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, stats []byte) ([]CircleDestinationView, error) {
+	out := []CircleDestinationView{}
+	state, ok := ReadCircleState(stats)
+	if !ok {
+		return out, nil
+	}
+	for _, known := range state.Known {
+		if known.WorldID != uuid.Nil {
+			f, err := ReadCircleFloor(ctx, db, campaign, known.WorldID, false)
+			if err != nil {
+				return nil, err
+			}
+			if f == nil || f.Provenance == "" || f.Sigil != known.Sequence || f.Scene != known.Location || f.Plane != known.Plane {
+				continue
+			}
+		}
+		label, _, err := CircleLocation(ctx, db, campaign, known.Location, false)
+		if err != nil {
+			return nil, err
+		}
+		if label != "" {
+			out = append(out, CircleDestinationView{ID: known.Address(), Label: label})
+		}
+	}
+	return out, nil
 }
