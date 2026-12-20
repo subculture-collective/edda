@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
@@ -90,9 +92,19 @@ func TestIntegrationPublicMedicineHelper(t *testing.T) {
 	must(testPool.QueryRow(ctx, `SELECT id FROM npcs WHERE campaign_id=$1 AND location_id=$2 AND name='Priest Acolyte' AND alive AND hp IS NULL`, campaign, location).Scan(&helper))
 	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,location_id,properties) VALUES($1,'Hidden helper',$2,'{"hidden":true}') RETURNING id`, campaign, location).Scan(&hidden))
 	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,location_id) VALUES($1,'Undisclosed helper',$2) RETURNING id`, campaign, location).Scan(&unknown))
-	// A shared scene entry discloses the actual NPC, not a certificate or new stats.
+	must(game.NewNPCService(q).LogNPCDialogue(ctx, domain.NPCDialogueLogEntry{CampaignID: campaign, LocationID: location, NPCID: helper, FormattedDialogue: "Priest Acolyte: Welcome."}))
+	var horse uuid.UUID
+	_, rev, err := srd521.FormRecord(srd521.RidingHorseForm)
+	must(err)
+	form, err := srd521.NewFormSnapshot(srd521.RidingHorseForm, rev, "large")
+	must(err)
+	facts := combat.HorseFacts{Form: form, Willing: true, Anatomy: true}
+	_, err = facts.Record()
+	must(err)
+	props := map[string]any{"srd521_target": map[string]any{"profile": "ordinary-spatial-fixture-v1", "side": "ally", "encounter_group": "yard", "actor_id": actor, "distance_feet": 5, "line_of_sight": true, "cover": "none", "riding_horse": facts}}
+	must(testPool.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,location_id,hp,properties) VALUES($1,'Chestnut',$2,13,$3::jsonb) RETURNING id`, campaign, location, encodeJSON(t, props)).Scan(&horse))
 	_, err = testPool.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,location_id,player_input,input_type,llm_response,npcs_involved)
- SELECT $1,COALESCE(MAX(turn_number),0)+1,$2,'Look around','game_action','A Priest Acolyte steps into view.',$3 FROM session_logs WHERE campaign_id=$1`, campaign, location, []uuid.UUID{helper, hidden})
+ SELECT $1,COALESCE(MAX(turn_number),0)+1,$2,'Look around','game_action','Chestnut steps into view.',$3 FROM session_logs WHERE campaign_id=$1`, campaign, location, []uuid.UUID{horse, hidden})
 	must(err)
 	prefix := "/campaigns/" + campaign.String()
 	author := prefix + "/rulings/medicine-helper"
@@ -144,7 +156,29 @@ func TestIntegrationPublicMedicineHelper(t *testing.T) {
 	yes, no := true, false
 	feet, far := 5, 6
 	d := game.MedicineHelperDeclaration{ActorID: actor, NPCID: helper, LocationID: location, Revision: get().Revision, Distance: &feet, Sight: &yes, Cover: "none", Conscious: &yes, Willing: &yes}
+	var stranger uuid.UUID
+	must(testPool.QueryRow(ctx, `INSERT INTO users(name) VALUES('Foreign Medicine reader') RETURNING id`).Scan(&stranger))
+	t.Cleanup(func() { _, _ = testPool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, stranger) })
+	foreign, err := auth.GenerateToken(stranger, key, time.Hour)
+	must(err)
+	other := newResourceTable(t, "fighter", 1, 16)
+	var who uuid.UUID
+	must(testPool.QueryRow(ctx, `SELECT user_id FROM player_characters WHERE id=$1`, other.actor).Scan(&who))
+	if who != testUserID {
+		t.Fatal("wrong actor control needs same owner")
+	}
+	wrong := d
+	wrong.ActorID = other.actor
+	for _, denied := range []*httptest.ResponseRecorder{call("GET", list, "", foreign, 404), call("POST", author, encodeJSON(t, d), foreign, 404), call("GET", author+"?actor_id="+other.actor.String(), "", owner, 404), call("POST", author, encodeJSON(t, wrong), owner, 404)} {
+		for _, field := range []string{helper.String(), d.Revision, "Priest Acolyte", actor.String()} {
+			if strings.Contains(denied.Body.String(), field) {
+				t.Fatal("foreign disclosure")
+			}
+		}
+	}
 	invalid := d
+	invalid.NPCID = horse
+	call("POST", author, encodeJSON(t, invalid), owner, 404)
 	invalid.NPCID = hidden
 	call("POST", author, encodeJSON(t, invalid), owner, 404)
 	invalid.NPCID = unknown
@@ -187,6 +221,24 @@ func TestIntegrationPublicMedicineHelper(t *testing.T) {
 	if again := certify(); again != cert {
 		t.Fatal("certification retry changed token")
 	}
+	// Stock the existing item formats only to isolate the helper authorization check.
+	var kit, bottle uuid.UUID
+	must(testPool.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Kit','misc','common',1,jsonb_build_object('srd521_item',$3::text)) RETURNING id`, campaign, actor, srd521.HealersKitSource).Scan(&kit))
+	must(testPool.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Potion of Healing','consumable','common',1,'{"srd521_id":"potion-of-healing"}') RETURNING id`, campaign, actor).Scan(&bottle))
+	stocked := campaignSnapshot(t, campaign)
+	for _, entry := range []string{kit.String() + game.HealersKitSuffix, bottle.String()} {
+		blocked := preview(srd521.AllyAid, entry)
+		if blocked.Available || len(blocked.Targets) != 0 || !strings.Contains(blocked.Reason, "No ally here") {
+			t.Fatalf("stocked negative: %+v", blocked)
+		}
+		forged := engine.PreparedAction{ActionID: uuid.New(), Intent: blocked.Intent, ExpectedRevision: med().ExpectedRevision, TargetID: helper}
+		call("POST", prefix+"/confirm", encodeJSON(t, forged), owner, 409)
+	}
+	if campaignSnapshot(t, campaign) != stocked {
+		t.Fatal("stocked refusal changed state")
+	}
+	_, err = testPool.Exec(ctx, `DELETE FROM items WHERE id IN ($1,$2)`, kit, bottle)
+	must(err)
 	snapshot := campaignSnapshot(t, campaign)
 	p := med()
 	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != helper || !strings.Contains(p.Targets[0].Label, "+4") || len(p.Costs) != 0 || campaignSnapshot(t, campaign) != snapshot {

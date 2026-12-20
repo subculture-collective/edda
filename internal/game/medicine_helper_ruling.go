@@ -127,15 +127,16 @@ func medicineHelperConscious(raw []byte) bool {
 	if json.Unmarshal(raw, &props) != nil {
 		return false
 	}
-	if props["srd521_plant"] != nil || props[srd521.SummonKey] != nil {
+	if props["srd521_plant"] != nil || props[srd521.SummonKey] != nil || props[srd521.SummonDragonNPCKey] != nil {
 		return false
 	}
 	if raw := props["srd521_target"]; raw != nil {
 		var target struct {
 			Profile string               `json:"profile"`
+			Horse   json.RawMessage      `json:"riding_horse"`
 			Foe     *srd521.FoeStatBlock `json:"foe"`
 		}
-		if json.Unmarshal(raw, &target) != nil || target.Profile == "bandit-v1" || target.Profile == "wolf-v1" || target.Profile == "brown-bear-v1" {
+		if json.Unmarshal(raw, &target) != nil || target.Horse != nil || target.Profile == "bandit-v1" || target.Profile == "wolf-v1" || target.Profile == "brown-bear-v1" {
 			return false
 		}
 		if target.Profile == srd521.FoeProfile {
