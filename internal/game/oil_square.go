@@ -202,6 +202,20 @@ func prepareOilSquare(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 		p.Reason = "Choose the carried Oil flask or a genuine Tinderbox for this operation."
 		return result, nil
 	}
+	if !ignite {
+		gear, err := readGear(ctx, db, c.ID, pc.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		packed, err := packedOwner(gear, id)
+		if err != nil {
+			return nil, err
+		}
+		if packed != uuid.Nil {
+			p.Reason = "Take the Oil out of its Backpack before pouring it."
+			return result, nil
+		}
+	}
 	now, err := ReadSpellClock(ctx, db, c.ID)
 	if err != nil {
 		return nil, err
