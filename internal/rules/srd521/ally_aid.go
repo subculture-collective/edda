@@ -56,3 +56,24 @@ func ResolveAllyStabilize(saves DeathSaves, maxHP, modifier int, dice Dice) (*Ze
 func ResolveAdministeredPotion(hp, maxHP int, dice Dice) (*HealingReceipt, error) {
 	return resolveHealingPotion(hp, maxHP, 0, dice)
 }
+
+const HealersKitSource = "srd-5.2.1:content/items/healers-kit/variant/standard"
+const HealersKitMaxUses = 10
+const ZeroHPAllyHealersKit = "ally-healers-kit"
+
+type HealersKitSpend struct {
+	UsesBefore int `json:"uses_before"`
+	UsesAfter  int `json:"uses_after"`
+}
+
+// ResolveHealersKit is the p97 Utilize action: spend one use to stabilize
+// the Unconscious target at 0 HP without a Wisdom (Medicine) check.
+func ResolveHealersKit(saves DeathSaves, maxHP, uses int) (*ZeroHPReceipt, error) {
+	if err := saves.Validate(); err != nil {
+		return nil, err
+	}
+	if saves.Dead || saves.Stable || maxHP < 1 || uses < 1 || uses > HealersKitMaxUses {
+		return nil, fmt.Errorf("the target or kit is unavailable")
+	}
+	return &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPAllyHealersKit, Outcome: "stable", MaxHP: maxHP, Before: saves, After: DeathSaves{Stable: true}, HealersKit: &HealersKitSpend{uses, uses - 1}, SourceIDs: []string{HealersKitSource, prefix + "actions/utilize", prefix + "rules-glossary/stable"}}, nil
+}

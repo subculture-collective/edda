@@ -21,6 +21,7 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
+	DruidStaff    *DruidStaffPosition
 	TinderboxFire *TinderboxFirePlan
 	HeldSummons   *HeldSummonsPlan
 	OilSquare     *OilSquarePlan
@@ -67,6 +68,12 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your items."
+	if id, ok := strings.CutSuffix(intent.EntryID, DruidStaffHoldSuffix); ok {
+		return prepareDruidStaffPosition(ctx, database, campaign, pc, intent, result, lock, id, true)
+	}
+	if id, ok := strings.CutSuffix(intent.EntryID, DruidStaffStowSuffix); ok {
+		return prepareDruidStaffPosition(ctx, database, campaign, pc, intent, result, lock, id, false)
+	}
 	if gem, found := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); found {
 		return prepareHeldSummons(ctx, database, campaign, pc, intent, result, gem, lock)
 	}

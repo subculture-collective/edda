@@ -980,3 +980,83 @@ func TestTUIAmmoRecoveryAndStore(t *testing.T) {
 		t.Fatal(m.requests)
 	}
 }
+func (m *packMock) PreviewDruidStaff(_ context.Context, _, id uuid.UUID, hold bool) (*game.ActionPreview, error) {
+	suffix := game.DruidStaffStowSuffix
+	if hold {
+		suffix = game.DruidStaffHoldSuffix
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "staff", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + suffix}}, nil
+}
+func TestTUIDruidStaffPosition(t *testing.T) {
+	m := &packMock{}
+	m.fail = true
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	id := uuid.NewString()
+	send("/hold-druid-staff " + id)
+	send("/cancel-druid-staff")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel confirmed")
+	}
+	send("/hold-druid-staff " + id)
+	send("/confirm-druid-staff")
+	m.fail = false
+	send("/confirm-druid-staff")
+	send("/stow-druid-staff " + id)
+	send("/confirm-druid-staff")
+	if len(m.requests) != 3 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id+game.DruidStaffHoldSuffix || m.requests[2].Intent.EntryID != id+game.DruidStaffStowSuffix {
+		t.Fatal(m.requests)
+	}
+}
+
+type healersKitPackMock struct {
+	packMock
+	ally uuid.UUID
+}
+
+func (m *healersKitPackMock) PreviewHealersKitAid(_ context.Context, _ uuid.UUID, kit uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "healers-kit-revision", Intent: game.ActionIntent{Kind: srd521.AllyAid, EntryID: kit.String() + game.HealersKitSuffix}, Targets: []game.ActionTarget{{ID: m.ally, Label: "Rowan (trusted ally)"}}, Options: []string{"Utilize one kit use and become Stable without a roll."}}, nil
+}
+func TestTUIHealersKitAidSharesTargetedReceipt(t *testing.T) {
+	m := &healersKitPackMock{ally: uuid.New()}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(s string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: s})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	kit := uuid.NewString()
+	send("/healers-kit " + kit)
+	send("/healers-kit " + kit + " " + uuid.NewString())
+	if len(m.requests) != 0 || a.records.pack != nil {
+		t.Fatal("unselected or unknown helper queued")
+	}
+	send("/healers-kit " + kit + " " + m.ally.String())
+	send("/cancel-healers-kit")
+	if len(m.requests) != 0 {
+		t.Fatal("cancel committed")
+	}
+	send("/healers-kit " + kit + " " + m.ally.String())
+	m.fail = true
+	send("/confirm-healers-kit")
+	m.fail = false
+	send("/confirm-healers-kit")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].ExpectedRevision != "healers-kit-revision" || m.requests[0].Intent.EntryID != kit+game.HealersKitSuffix || m.requests[0].TargetID != m.ally {
+		t.Fatal(m.requests)
+	}
+}

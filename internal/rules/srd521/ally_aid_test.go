@@ -61,3 +61,23 @@ func TestResolveAdministeredPotion(t *testing.T) {
 		t.Fatal("self-use at 0 HP accepted")
 	}
 }
+
+func TestResolveHealersKitUsesAndStable(t *testing.T) {
+	saves := DeathSaves{Successes: 2, Failures: 2}
+	for uses := 10; uses >= 1; uses-- {
+		r, err := ResolveHealersKit(saves, 12, uses)
+		if err != nil || r.HealersKit == nil || r.HealersKit.UsesBefore != uses || r.HealersKit.UsesAfter != uses-1 || r.After != (DeathSaves{Stable: true}) || r.HPAfter != 0 || r.HPBefore != 0 || r.Die != 0 || r.DeathSave != nil || r.DC != 0 || r.Condition != nil {
+			t.Fatalf("uses %d: %+v, %v", uses, r, err)
+		}
+	}
+	for _, tc := range []struct {
+		saves    DeathSaves
+		hp, uses int
+	}{
+		{saves, 12, 0}, {saves, 12, 11}, {saves, 0, 10}, {DeathSaves{Stable: true}, 12, 1}, {DeathSaves{Dead: true, Failures: 3}, 12, 1},
+	} {
+		if r, err := ResolveHealersKit(tc.saves, tc.hp, tc.uses); err == nil || r != nil {
+			t.Fatalf("invalid state accepted: %+v %+v", tc, r)
+		}
+	}
+}

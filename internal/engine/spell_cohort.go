@@ -47,7 +47,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// The locked preparation authorized this particular held focus for this
 	// cast only. Never save its equipment position as a fixture focus bit.
-	usedFocus := plan.ArcaneFocus != uuid.Nil
+	usedFocus := plan.ArcaneFocus != uuid.Nil || plan.DruidStaffFocus != uuid.Nil
 	if usedFocus {
 		envelope.Build.Casting.Focus = true
 	}
@@ -85,8 +85,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.SourceIDs = append(r.SourceIDs, srd521.FamiliarTouchSource)
 		r.Reason += " Your familiar spent its own Reaction to deliver the touch."
 	}
-	if usedFocus {
+	if plan.ArcaneFocus != uuid.Nil {
 		r.SourceIDs = append(r.SourceIDs, plan.ArcaneFocusSource)
+	}
+	if plan.DruidStaffFocus != uuid.Nil {
+		r.SourceIDs = append(r.SourceIDs, game.DruidStaffSource)
 	}
 
 	// The Boon of Spell Recall's die comes before any die of the spell.

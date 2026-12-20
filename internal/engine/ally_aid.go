@@ -28,7 +28,23 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return nil, ErrActionRefresh
 	}
 	var r *srd521.ZeroHPReceipt
-	if request.Intent.EntryID == srd521.AllyAidMedicine {
+	if kit := prepared.HealersKit; kit != nil {
+		r, err = srd521.ResolveHealersKit(saves, pc.MaxHP, kit.Uses)
+		if err != nil {
+			return nil, err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE items SET properties=jsonb_set(properties,'{`+game.HealersKitUsesKey+`}',to_jsonb($4::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1 AND properties=$5::jsonb AND updated_at=$6`, kit.ID, campaignID, pc.ID, r.HealersKit.UsesAfter, kit.Properties, kit.Updated)
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, ErrActionRefresh
+		}
+		r.Reason = fmt.Sprintf("%s uses one use of the authorized Healer’s Kit. Stable at 0 HP, still Unconscious; no Medicine check or Death Saving Throw. %d uses remain.", helper.Name, r.HealersKit.UsesAfter)
+		if err := saveDeathSaves(ctx, tx, campaignID, pc.ID, r.After); err != nil {
+			return nil, err
+		}
+	} else if request.Intent.EntryID == srd521.AllyAidMedicine {
 		if r, err = srd521.ResolveAllyStabilize(saves, pc.MaxHP, helper.Medicine, dice); err != nil {
 			return nil, err
 		}
@@ -80,4 +96,12 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return nil, err
 	}
 	return r, nil
+}
+
+func (e *Engine) PreviewHealersKitAid(ctx context.Context, campaign, kit uuid.UUID) (*game.ActionPreview, error) {
+	p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.AllyAid, EntryID: kit.String() + game.HealersKitSuffix})
+	if err != nil || p == nil {
+		return nil, err
+	}
+	return p.Preview, nil
 }
