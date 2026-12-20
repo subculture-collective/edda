@@ -5,8 +5,16 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http/httptest"
+	"time"
+
+	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/server"
+	"github.com/charmbracelet/log"
 	"os"
 	"slices"
 	"strings"
@@ -767,9 +775,53 @@ func TestIntegrationRangerPassWithoutTrace(t *testing.T) {
 		t.Fatalf("preview: %+v", p)
 	}
 	// The caster alone: the chosen list names only her.
-	cast := e.cast("pass-without-trace", 2, e.mira)
+	cfg := config.Config{}
+	cfg.Server.JWTSecret = "ranger-trace-integration"
+	router := server.NewRouterWithProvider(log.New(io.Discard), e.engine(), statedb.New(testPool), nil, testPool, testUserID, cfg, nil)
+	body := encodeJSON(t, e.request(e.spell("pass-without-trace", 2), e.mira))
+	confirm := func(user uuid.UUID) *httptest.ResponseRecorder {
+		t.Helper()
+		token, err := auth.GenerateToken(user, cfg.Server.JWTSecret, time.Hour)
+		e.must(err)
+		req := httptest.NewRequest("POST", "/api/v1/campaigns/"+e.campaign.String()+"/action/confirm", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	if rejected := confirm(uuid.New()); rejected.Code < 400 || stealth(e.mira) != miraBase {
+		t.Fatalf("foreign confirmation: %d %s", rejected.Code, rejected.Body)
+	}
+	res := confirm(testUserID)
+	if res.Code != 200 {
+		t.Fatalf("authenticated confirmation: %d %s", res.Code, res.Body)
+	}
+	if !strings.Contains(res.Body.String(), "Tracks are not simulated") || strings.Contains(res.Body.String(), "leave no tracks") {
+		t.Fatalf("actual HTTP receipt: %s", res.Body)
+	}
+	replay := confirm(testUserID)
+	if replay.Code != 200 || replay.Body.String() != res.Body.String() {
+		t.Fatal("authenticated replay changed receipt")
+	}
+	var outcome struct {
+		Events []struct {
+			Details struct {
+				Receipt srd521.CohortCastReceipt `json:"receipt"`
+			} `json:"details"`
+		} `json:"resolution_events"`
+	}
+	e.must(json.Unmarshal(res.Body.Bytes(), &outcome))
+	if len(outcome.Events) != 1 {
+		t.Fatalf("unexpected public resolution events: %s", res.Body)
+	}
+	cast := outcome.Events[0].Details.Receipt
 	if cast.After == nil || cast.After.Spell != "pass-without-trace" || cast.After.ExpiresAt-cast.After.StartedAt != 3600 || !slices.Equal(cast.After.RecipientIDs, []string{e.mira.String()}) {
 		t.Fatalf("cast: %+v", cast)
+	}
+	if got := cast.Results; len(got) != 1 || got[0].Target != "Pass without Trace" ||
+		!strings.Contains(got[0].Outcome, "+10 bonus to Dexterity (Stealth) checks while inside") ||
+		!strings.Contains(got[0].Outcome, "Tracks are not simulated") || strings.Contains(got[0].Outcome, "leave no tracks") {
+		t.Fatalf("receipt should describe the live aura without promising track suppression: %+v", got)
 	}
 	if stealth(e.mira) != miraBase+10 || stealth(e.bram) != bramBase {
 		t.Fatalf("Stealth: %d %d", stealth(e.mira), stealth(e.bram))
