@@ -50,6 +50,9 @@ var monsters160JSON []byte
 //go:embed testdata/monsters_168.json
 var mummyMonstersJSON []byte
 
+//go:embed testdata/monsters_173.json
+var spriteMonstersJSON []byte
+
 // Roster slugs.
 const (
 	FoeSkeleton       = "skeleton"
@@ -59,9 +62,11 @@ const (
 	FoeGhoul          = "ghoul"
 	FoeGhast          = "ghast"
 	FoeImp            = "imp"
+	FoeQuasit         = "quasit"
 	FoeCultistFanatic = "cultist-fanatic"
 	FoeAnimatedArmor  = "animated-armor"
 	FoeMummy          = "mummy"
+	FoeSprite         = "sprite"
 )
 
 // FoeProfile is the npcs.properties.srd521_target profile of a roster foe.
@@ -77,7 +82,7 @@ type FoeStatBlock struct {
 
 // FoeRosterSlugs lists the roster.
 func FoeRosterSlugs() []string {
-	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy}
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite}
 }
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
@@ -88,6 +93,14 @@ var foeImplemented = map[string][]string{
 		// not playable. No discarded curse or invented damage-only attack.
 		"action/multiattack", "multiattack/additional-action", "action/melee-attack", "effect/bludgeoning-damage", "effect/necrotic-damage", "requirement/target-creature",
 		"effect/curse", "effect/no-hit-point-recovery", "effect/hit-point-maximum-no-reset", "effect/hit-point-maximum-reduction", "effect/die-at-zero-hit-points"},
+	FoeQuasit: {"monster/stat-block", "monster/skills", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "trait/magic-resistance", "save/advantage-against-magic", "action/melee-attack", "effect/slashing-damage", "condition/poisoned",
+		// Invisibility, Scare, and Shape-Shift remain retained source data.
+		"action/special", "action/spellcasting", "spell/invisibility", "spellcasting/no-components", "spellcasting/charisma-ability", "action/saving-throw", "limit/per-day", "save/wis", "target/creature", "condition/frightened", "save/repeat", "save/automatic-success", "effect/shape-shift", "effect/shapechange-form-limits", "effect/equipment-not-transformed"},
+	FoeSprite: {"monster/stat-block", "monster/skills", "action/melee-attack", "effect/piercing-damage",
+		// Fly Speed, Enchanting Bow, Heart Sight and self Invisibility are
+		// retained source data, not executable capabilities of this profile.
+		"movement/fly", "action/ranged-attack", "damage/fixed", "condition/charmed", "action/saving-throw", "save/cha", "target/creature", "save/automatic-failure", "effect/know-emotions-and-alignment",
+		"action/special", "action/spellcasting", "spell/invisibility", "spellcasting/no-components", "spellcasting/charisma-ability"},
 
 	FoeLemure: {"monster/stat-block", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "sense/darkvision-unimpeded-by-magical-darkness",
 		"action/melee-attack", "effect/poison-damage",
@@ -145,7 +158,7 @@ func FoeRecord(slug string) (Monster, string, error) {
 		data = mummyMonstersJSON
 	case FoeLemure:
 		data = monsters166JSON
-	case FoePriestAcolyte:
+	case FoePriestAcolyte, FoeQuasit:
 		data = monsters170JSON
 	case FoeZombie:
 		return ZombieRecord()
@@ -158,6 +171,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 		data = monsters157JSON
 	case FoeAnimatedArmor:
 		data = monsters153JSON
+	case FoeSprite:
+		data = spriteMonstersJSON
 	default:
 		return Monster{}, "", fmt.Errorf("unsupported foe %q", slug)
 	}
@@ -185,6 +200,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 			ok = ok && spec.matches(m) == nil
 		case FoePriestAcolyte:
 			ok = ok && priestAcolyteShape(m)
+		case FoeQuasit:
+			ok = ok && quasitShape(m)
 		case FoeGhoul:
 			spec := ghoulSpec
 			spec.deferred = foeImplemented[FoeGhoul]
@@ -197,6 +214,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 			ok = ok && spec.matches(m) == nil
 		case FoeCultistFanatic:
 			ok = ok && cultistFanaticShape(m)
+		case FoeSprite:
+			ok = ok && spriteShape(m)
 		}
 		if !ok {
 			return Monster{}, "", fmt.Errorf("unsupported %s mechanics", m.Name)
@@ -259,8 +278,10 @@ var foeAttacks = map[string][]string{
 	FoeGhoul:          {"claw", "bite"},
 	FoeGhast:          {"bite"},
 	FoeImp:            {"sting"},
+	FoeQuasit:         {QuasitRend},
 	FoeCultistFanatic: {"pact-blade"},
 	FoeAnimatedArmor:  {"slam"},
+	FoeSprite:         {SpriteNeedleSword},
 }
 
 // foeMultiattack is how many times a foe makes an attack when it picks it:

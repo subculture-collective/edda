@@ -21,6 +21,7 @@ type RulingScene struct {
 	BullseyeTargets         []RulingExit              `json:"bullseye_targets,omitempty"`
 	TinderboxFireRevision   string                    `json:"tinderbox_fire_revision,omitempty"`
 	TinderboxFireChoices    []RulingExit              `json:"tinderbox_fire_choices,omitempty"`
+	DimensionDoor           *DoorSceneView            `json:"dimension_door,omitempty"`
 	TravelMount             *MountPlan                `json:"travel_mount,omitempty"`
 	OilSquareRevision       string                    `json:"oil_square_revision,omitempty"`
 	OilSquareID             *uuid.UUID                `json:"oil_square_id,omitempty"`

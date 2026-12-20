@@ -50,6 +50,9 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		if err != nil {
 			return combat.FoeStart{}, err
 		}
+		if t.Foe.Slug == srd521.FoeQuasit || t.Foe.Slug == srd521.FoeSprite {
+			foe.Size = m.Sizes[0]
+		}
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = m.Speeds["walk"]
 		// A roster foe that joins wounded keeps its stat block's Hit Point

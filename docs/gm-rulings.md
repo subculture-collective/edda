@@ -1001,3 +1001,52 @@ the measurement, use **Measure range to current pack** or
 `/gm pack-range FEET` followed by `/confirm-gm`. This records distance to the
 same pack, not movement of the pack. No other ability test, recipient, pack
 movement, attack, damage, or creature body is included.
+
+### Dimension Door: surveyed map points
+
+This isolated Sorcerer fixture casts Dimension Door with a level-4 or higher
+slot and a Verbal Magic action, outside an encounter. It does not open a
+reusable portal. Choose a player-known existing location used as a mapped
+arrival point, not an entire ambiguous room or an unnamed space. As GM, record
+the actual signed east/north/up displacement from the caster and verify the
+precise arrival point is unoccupied and large enough. An unseen exact point
+can be described by its surveyed distance and direction; seen and visualized
+points likewise need exact measurements. Distances are checked against 500
+feet, and co-location is never used to infer reach.
+
+For one other controlled character, use a separate actual displacement from
+the caster (within 5 feet) and independently mapped vacant location within 5
+feet of the caster's arrival. Select that character in the separate **Respond as** control to accept or
+decline its specific offer. The cast is unavailable until that
+character accepts. Old acceptance does not apply to a changed or newly
+recorded offer. Treat each destination location as the exact position the GM
+surveyed; the system cannot infer room coordinates, occupancy, line of sight,
+or willingness. A ruled spot must still exist, be known, and have no saved
+living occupant when the spell resolves.
+
+TUI: `/gm` lists known points, companions, and invitations. Use
+`/gm dimension-door DESTINATION mapped E,N,U free [COMPANION START-E,N,U ARRIVAL END-E,N,U free]`
+and `/confirm-gm` to record a map. Use `/as COMPANION /gm` to list its offers, then
+`/as COMPANION /gm dimension-consent NUMBER accept|decline` and `/confirm-gm`. Then return
+to the caster and preview `/spell dimension-door slot=4`. In web, use
+**GM rulings → Dimension Door mapped travel**, then preview the spell from
+the caster's action list. Neither ruling spends a slot or moves a character.
+Cross-scene encounter turns are unavailable.
+
+For a spell whose arrival may be blocked, select **Resolve arrival at spell
+confirmation** rather than declaring the points verified vacant. For each
+traveler, independently survey its precise arrival: list the existing
+physical object IDs at that point, and mark completely filled only when those
+objects together leave no space. An empty list explicitly means no surveyed
+objects. The TUI uses `resolve:none`, `resolve:partial:ID[,ID...]`, or
+`resolve:full:ID[,ID...]` instead of `free` on both arrival points. This
+mode does not let the spell preview inspect living occupants or disclose
+the contents of the survey.
+
+At confirmation, a living creature occupying either point or a current,
+completely filled object survey causes the spell to fail. The slot is still
+spent, neither traveler moves, and each takes its own 4d6 Force damage
+through the standard character damage owner. Partially filling objects do
+not trigger the failure. No replacement point is chosen. The private cast
+receipt records the attempt and damage without identifying what obstructed
+it; public history does not include the dice or locations.

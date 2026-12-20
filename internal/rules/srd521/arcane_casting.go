@@ -176,6 +176,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
+	if id == DimensionDoorSpell && (!isSorcererCaster(b) || level < 7) {
+		return false
+	}
 	if id == TeleportCircleSpell && !slices.Contains([]string{"bard", "sorcerer", "wizard"}, b.Class) {
 		return false
 	}

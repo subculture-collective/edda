@@ -19,7 +19,7 @@ func foeProfile(t *testing.T, slug string) FoeStatBlock {
 }
 
 func TestFoeRosterRecordsArePinned(t *testing.T) {
-	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeGhast: "undead", FoeImp: "fiend", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct", FoeMummy: "undead"}
+	types := map[string]string{FoeSkeleton: "undead", FoeLemure: "fiend", FoePriestAcolyte: "humanoid", FoeZombie: "undead", FoeGhoul: "undead", FoeGhast: "undead", FoeImp: "fiend", FoeQuasit: "fiend", FoeCultistFanatic: "humanoid", FoeAnimatedArmor: "construct", FoeMummy: "undead", FoeSprite: "fey"}
 	for _, slug := range FoeRosterSlugs() {
 		p := foeProfile(t, slug)
 		m, err := p.Record()

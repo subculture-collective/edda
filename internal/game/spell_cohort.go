@@ -181,6 +181,7 @@ type CohortPlan struct {
 	ArcaneSword         *ArcaneSwordRuling
 	ArcaneSwordMark     *srd521.ArcaneSwordMark
 	Hallucinatory       *HallucinatoryPlan
+	DimensionDoor       *DimensionDoorPlan
 	CircleTeleport      *CircleTeleportPlan
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
@@ -1250,6 +1251,7 @@ var cohortRules = map[string]string{
 	srd521.SpareTheDyingSpell:             "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
 	srd521.AidSpell:                       "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase; Aid casts don't combine, so the most potent live one applies and a weaker one waits on its own 8 hours. Fixture restriction: yourself and your own characters with Hit Points.",
 	srd521.MassHealingWord:                "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
+	srd521.DimensionDoorSpell:             "Instant Verbal Magic action. Teleport to a GM-mapped unoccupied spot within 500 feet with an optional separately willing character within 5 feet; that character arrives in a separate ruled spot within 5 feet of you.",
 	srd521.TeleportCircleSpell:            "Draw a 5-foot-radius ground circle within 10 feet; one uninterrupted minute, Verbal and 50+ GP rare inks consumed. Link to a known permanent sigil on the same plane for one round. Portal entry is not qualified.",
 	srd521.DetectMagicID:                  "Sense adjudicated magic within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
 	srd521.DetectEvilGoodSpell:            "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
@@ -1609,6 +1611,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked = prepareAlterSelf(pc, plan, now, self)
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
+	case spell.ID == srd521.DimensionDoorSpell:
+		if len(picks) != 0 {
+			blocked = "Dimension Door only accepts the exact separately authorized offer."
+		} else {
+			blocked, err = prepareDimensionDoor(ctx, database, campaign, pc, plan, now, lock)
+		}
 	case spell.ID == srd521.ArcaneSwordSpell:
 		blocked, err = prepareArcaneSword(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
@@ -2360,6 +2368,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.FamiliarTouch != nil {
 		revision = append(revision, plan.FamiliarTouch)
 	}
+	if plan.DimensionDoor != nil {
+		revision = append(revision, plan.DimensionDoor)
+	}
 	if plan.CircleTeleport != nil {
 		revision = append(revision, plan.CircleTeleport)
 	}
@@ -2532,6 +2543,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.FamiliarTouch != nil {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
 		preview.Options = append(preview.Options, "Deliver this touch through your familiar. Spend its own Reaction, not yours, alongside the normal spell cast.")
+	}
+	if plan.DimensionDoor != nil {
+		preview.Options = append(preview.Options, plan.DimensionDoor.Text)
 	}
 	if plan.CircleTeleport != nil {
 		preview.Options = append(preview.Options, plan.CircleTeleport.Text)

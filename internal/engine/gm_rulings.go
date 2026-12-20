@@ -345,6 +345,10 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		return nil, ErrRulingNotFound
 	}
 	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
+	scene.DimensionDoor, err = game.ReadDoorScene(ctx, e.baseDB, c, pc)
+	if err != nil {
+		return nil, err
+	}
 	sphereObjects, sphereTargets, err := game.FlamingSphereFacts(ctx, e.baseDB, c, pc, false)
 	if err != nil {
 		return nil, err
