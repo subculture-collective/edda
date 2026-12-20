@@ -1,6 +1,7 @@
 import { TerrainDiscoveryControl } from './TerrainDiscoveryControl';
 import { GazeControl } from './GazeControl';
 import { SpectralPackControl } from './SpectralPackControl';
+import { FaithRecipientControl } from './FaithRecipientControl';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
 import {TravelMountControl} from './TravelMountControl';
@@ -81,6 +82,8 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
   const auth = useContext(AuthContext);
   const [open, setOpen] = useState(false);
   if (!auth?.user?.id || auth.user.id !== campaign.created_by || campaign.status !== 'active' || campaign.rules_version !== 'srd-5.2.1') return null;
+  const faith = sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&
+    sheet.spellcasting?.spells.some(spell => spell.id === 'shield-of-faith' && spell.known && spell.prepared && spell.playable);
   const circle = sheet?.spellcasting?.spells.some(spell => spell.id === 'teleportation-circle' && spell.known && spell.prepared && spell.playable);
   const knownCircles = [...new Set((sheet?.capabilities ?? []).flatMap(cap => {
     const id = /^known-circle:([0-9a-f-]{36})$/.exec(cap.id)?.[1];
@@ -89,6 +92,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
+    {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
     {open && circle && <CircleFloorControl key={campaign.id + ':' + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
     {open && <SpectralPackControl key={"pack:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <DimensionDoorControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor} />}
