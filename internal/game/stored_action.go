@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -691,7 +692,7 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, db.ToPgUUID(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
