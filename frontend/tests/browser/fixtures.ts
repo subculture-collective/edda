@@ -36,6 +36,12 @@ export const test = base.extend<{ game: { sockets: WebSocketRoute[]; actions: st
         if (resource === '') body = campaign(id);
         else if (resource === '/history') body = { entries: created ? [] : history(id) };
         else if (resource === '/character') body = character(id);
+        else if (resource === '/rulings/local-route/availability' && route.request().method() === 'GET' &&
+          route.request().headers().authorization === 'Bearer fixture-token' && url.searchParams.size === 1 && url.searchParams.has('actor_id')) {
+          // Default fixtures do not declare an eligible private route actor.
+          // Route-specific cases override this with their exact actor/scene view.
+          return route.fulfill({ status: 404, headers: { 'Cache-Control': 'private, no-store' }, json: { error: 'Local route unavailable' } });
+        }
         else if (resource === '/character/druidic' && route.request().method() === 'GET' && !new URL(route.request().url()).searchParams.has('action_id')) body = { revision: 'scene', knows_druidic: false };
         else if (resource === '/journal/reminder') body = { known_facts: [] };
         else if (resource === '/action-suggestions') body = { version: 'suggestions-v1:fixture', candidates: [] };
