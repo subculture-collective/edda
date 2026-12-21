@@ -136,7 +136,7 @@ func banditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
        FROM npcs n JOIN locations l ON n.location_id=l.id AND n.campaign_id=l.campaign_id
        WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND (n.hp IS NULL OR n.hp BETWEEN 1 AND $4)
        AND ($3='00000000-0000-0000-0000-000000000000'::uuid OR n.id=$3)
-       
+
        ORDER BY n.id`+suffix, c.ID, *pc.CurrentLocationID, only, monster.HP.Average)
 	if err != nil {
 		return nil, err
