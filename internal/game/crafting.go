@@ -27,7 +27,7 @@ var testCraftProcedures []srd521.CraftProcedure
 
 // CraftProcedures are the qualified procedures.
 func CraftProcedures() []srd521.CraftProcedure {
-	return append(srd521.CraftProcedures(), testCraftProcedures...)
+	return append(append(srd521.CraftProcedures(), srd521.EldritchScribingProcedure()), testCraftProcedures...)
 }
 
 // MagicMaterialCheck is a private GM-only receipt for a saved percentile.
@@ -176,6 +176,9 @@ func craftWorkers(participants []craftParticipant) []srd521.CraftWorker {
 				if slices.Contains([]string{"srd-5.2.1:content/character/skill-proficiencies", "srd-5.2.1:content/character/expertise", "srd-5.2.1:content/feats/skilled", "srd-5.2.1:content/bard/college-of-lore/bonus-proficiencies", "srd-5.2.1:content/bard/expertise"}, term.SourceID) {
 					w.Arcana = true
 				}
+			}
+			if w.Arcana {
+				w.ScribedCantrip = nativeEldritchScribe(p, sheet)
 			}
 			if sheet.Spellcasting != nil && hasClericPreparation(p.Stats) {
 				for _, spell := range sheet.Spellcasting.Spells {
@@ -365,13 +368,14 @@ func campaignDay(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 
 // CraftWorkPlan is one prepared workday.
 type CraftWorkPlan struct {
-	Project      CraftProject
-	Participants []uuid.UUID
-	Day          int
-	Hours        int
-	Completes    bool
-	Receipt      srd521.CraftReceipt
-	Narrative    string
+	Project        CraftProject
+	Participants   []uuid.UUID
+	Day            int
+	Hours          int
+	Completes      bool
+	ScribedCantrip *srd521.ScribedCantrip `json:",omitempty"`
+	Receipt        srd521.CraftReceipt
+	Narrative      string
 }
 
 // prepareCraftWorkday prepares one workday of the actor's own project. EntryID
@@ -474,7 +478,8 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if err := d.CheckRequirements(craftWorkers(workers), owned); err != nil {
+	projectWorkers := craftWorkers(workers)
+	if err := d.CheckRequirements(projectWorkers, owned); err != nil {
 		return refuse("Cannot record: " + err.Error() + ".")
 	}
 	names := []string{}
@@ -496,6 +501,12 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 		plan.Receipt.Reason = "A workday was recorded."
 		plan.Narrative = fmt.Sprintf("%s recorded a workday on campaign day %d: %s.", pc.Name, choice.Day, d.Product.Name)
 	}
+	if d.Procedure == srd521.ProcedureEldritchScribing {
+		if choice.Day != today || len(projectWorkers) != 1 || !projectWorkers[0].Arcana || projectWorkers[0].ScribedCantrip == nil || !completes {
+			return refuse("Scribe on the current campaign day with the original qualified crafter; earlier spell knowledge cannot be verified.")
+		}
+		plan.ScribedCantrip = projectWorkers[0].ScribedCantrip
+	}
 	// The revision binds the request to everything it was prepared from,
 	// including the clock's current day.
 	encoded, err := json.Marshal([]any{campaign, pc, intent, plan, workers, today})
@@ -511,6 +522,9 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 // craftRelevant reports whether the sheet shows crafting: the character has a
 // project, or the proficiency or tool of a qualified procedure.
 func craftRelevant(self craftParticipant, owned []string, projects int) (bool, error) {
+	if w := craftWorkers([]craftParticipant{self})[0]; w.ScribedCantrip != nil && w.Arcana {
+		return true, nil
+	}
 	if projects > 0 {
 		return true, nil
 	}
