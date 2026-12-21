@@ -253,6 +253,12 @@ func ApplyResistance(sources []ResistanceSource, parts ...DamagePart) (int, *Res
 		SourceIDs: []string{resistanceSource, orderOfApplicationSrc, resistanceTermSource}}, nil
 }
 
+// SilenceImmunity records the Thunder damage that something entirely inside a
+// Silence doesn't take.
+func SilenceImmunity(amount int) *ResistanceReceipt {
+	return &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: amount, Applied: []ResistedDamage{}, Reason: fmt.Sprintf("Immunity to Thunder damage inside Silence: %d becomes 0.", amount), SourceIDs: []string{SilenceSource}}
+}
+
 // ResistanceNote is the receipt's sentence for a narrative, or empty.
 func ResistanceNote(r *ResistanceReceipt) string {
 	if r == nil {

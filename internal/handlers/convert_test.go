@@ -315,3 +315,24 @@ func TestEyebiteAndCompanionPrivateRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestPrismaticAndKnockRulingsStayPrivate(t *testing.T) {
+	pc := playerCharacterToResponse(statedb.PlayerCharacter{Stats: []byte(`{"srd521_prismatic_destination":"private","srd521_prismatic_indigo":["private"],"known":true}`)})
+	loc := locationToResponse(statedb.Location{Properties: []byte(`{"srd521_plane":"private","known":true}`)}, nil)
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_prismatic_indigo":["private"],"srd521_conditions":{"instances":["private"]},"srd521_object":{"access_preventers":["private"],"arcane_lock":true,"arcane_lock_suppressed_until":60,"known":true}}`)})
+	if len(npc.Properties) != 1 {
+		t.Fatalf("NPC leaked spell state: %v", npc.Properties)
+	}
+	for _, visible := range []map[string]any{pc.Stats, loc.Properties, npc.Properties["srd521_object"].(map[string]any)} {
+		if len(visible) != 1 || visible["known"] != true {
+			t.Fatalf("unexpected player properties: %v", visible)
+		}
+	}
+}
+
+func TestHeartSightKnowledgeStaysWithTheSprite(t *testing.T) {
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_heart_sight":{"alignment":"private"},"visible":"known"}`)})
+	if data := string(mustJSON(t, npc.Properties)); strings.Contains(data, "private") || !strings.Contains(data, "known") {
+		t.Fatalf("wrong public record %s", data)
+	}
+}

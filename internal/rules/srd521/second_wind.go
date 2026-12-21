@@ -110,7 +110,7 @@ func UseSecondWind(b *Build, sheet *CharacterSheet, dice Dice) (*SecondWindRecei
 	if dice == nil {
 		return nil, fmt.Errorf("dice source required")
 	}
-	v := dice.Intn(10)
+	v := BeaconDice(sheet.BeaconOfHope, dice).Intn(10)
 	if v < 0 || v >= 10 {
 		return nil, fmt.Errorf("invalid d10")
 	}

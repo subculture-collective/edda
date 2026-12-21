@@ -187,8 +187,12 @@ type CohortPlan struct {
 	// Area is the ruled area of an area spell, and Teleport Misty Step's
 	// destination.
 	SunburstOverlap *SunburstOverlap
-	Area            *CohortArea
-	Teleport        *Teleport
+	// Daylight is a prepared Daylight, or what a live one does to Darkness.
+	Daylight *DaylightPlan
+	// Geas is the ruled command of a prepared Geas.
+	Geas     *GeasPlan
+	Area     *CohortArea
+	Teleport *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
 	Traps []TrapFinding
 	// Weather is the ruled forecast Druidcraft's Weather Sensor shows, and
@@ -472,7 +476,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
-	if s.Cohort.Choice == srd521.CohortDisperse || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
+	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
 	}
 	// Letting go of a Flame Blade takes no action.
@@ -1019,9 +1023,9 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
-	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
+	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
 	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
@@ -1033,7 +1037,8 @@ var cohortEncounterSpells = []string{srd521.AlterSelfSpell, srd521.ArcaneEyeSpel
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BefuddlementSpell, srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
-	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell, srd521.SendingSpell, srd521.DispelMagicLow}
+	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell, srd521.SendingSpell, srd521.DispelMagicLow,
+	srd521.DaylightSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -1144,7 +1149,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.Spell.ID == srd521.WardingBondSpell && plan.Choice == srd521.CohortEnd {
 		return // Only dismissal of the caster's live bond, not a new cast.
 	}
-	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap {
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap && !srd521.ConjuredChoice(plan.Choice) {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
@@ -1167,6 +1172,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
 		if srd521.IsCircleSpell(plan.Spell.ID) {
 			return circleExcluded(plan, encounter, pc, t, other)
+		}
+		if srd521.ConjuredChoice(plan.Choice) {
+			return false // prepareConjured read them from the encounter.
 		}
 		switch plan.Spell.ID {
 		case srd521.DetectThoughtsSpell:
@@ -1212,10 +1220,10 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell:
+		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell:
 			return t.ID != pc.ID
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
+		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
 		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
@@ -1247,6 +1255,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.KnockSpell:                     "Choose a visible object within 60 feet. Open one mundane lock, bar or obstruction, or suppress Arcane Lock for 10 minutes. The knock is audible up to 300 feet from the target.",
 	srd521.ArcaneSwordSpell:               "A spectral sword hovers at an authorized point within 90 feet while you concentrate, up to 1 minute. Its first melee spell attack reaches 5 feet from the sword, for 4d12 plus your spellcasting modifier Force on a hit. Retain the 250+ GP miniature sword. On later encounter turns choose a visible destination within 30 feet of the sword and repeat its attack as a Bonus Action.",
 	srd521.HallucinatoryTerrainSpell:      "In ten minutes, alter a known natural 150-foot cube within 300 feet to look, sound, and smell like another natural terrain for 24 hours. No tactile, travel, equipment, structure or creature changes. An authorized witness in the cube only perceives its qualified senses.",
 	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
@@ -1266,7 +1275,8 @@ var cohortRules = map[string]string{
 	srd521.HideousLaughterSpell:           "A creature you can see within 30 feet, one more for each slot level above 1, makes a Wisdom saving throw, Concentration up to 1 minute. Failure: the Prone and Incapacitated conditions for the duration, and it can't end Prone on itself. At the end of each of its turns and each time it takes damage it saves again, with Advantage after damage; a success ends the spell on it. Encounter only.",
 	srd521.DancingLightsSpell:             "Each light sheds Dim Light for 10 feet. Keep lights within 20 feet of another and within 120 feet of you. Concentration lasts up to 1 minute.",
 	srd521.MageHandSpell:                  "A spectral hand lasts up to 1 minute within 30 feet. It can carry up to 10 pounds. It cannot attack or activate magic items.",
-	srd521.ConjureAnimalsSpell:            "Magic action, 60 feet, V/S, Concentration up to 10 minutes. One Large intangible pack appears in a visible, unoccupied space. A verified distance of 5 feet or less gives the caster Advantage on Strength saving throws only. Pack movement and damage are not played.",
+	srd521.ConjureAnimalsSpell:            "Magic action, 60 feet, V/S, Concentration up to 10 minutes. One Large intangible pack appears in a visible, unoccupied space. A verified distance of 5 feet or less gives the caster Advantage on Strength saving throws. In an encounter a creature you can see saves Dexterity, once a turn, when the pack comes within 10 feet of it, when it enters that space or when it ends its turn there: 3d10 Slashing damage on a failure, none on a success, +1d10 for each slot level above 3. You may spare a creature. After you move on your turn you may move the pack up to 30 feet to a ruled destination.",
+	srd521.ConjureWoodlandBeingsSpell:     "Magic action, Self, V/S, Concentration up to 10 minutes. Spirits flit in a 10-foot Emanation around you. In an encounter a creature you can see saves Wisdom, once a turn, when it enters the Emanation or ends its turn there: 5d8 Force damage on a failure, half on a success, +1d8 for each slot level above 4. You may spare a creature. The Bonus Action Disengage is not played.",
 	srd521.FlamingSphereSpell:             "Action, 60 feet, V/S/M wax, Concentration 1 minute. Stationary 5-foot-diameter sphere in actual unoccupied ground, Bright Light 20 feet and Dim Light 20 feet farther. Actual contact ignites known unattended flammable objects. Placement does not damage creatures. Movement and combat damage remain unavailable.",
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
@@ -1292,6 +1302,9 @@ var cohortRules = map[string]string{
 	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets require adjudication.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
+	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only; the damage for disobeying is not played.",
+	srd521.DaylightSpell:                  "Sunlight fills a 60-foot-radius Sphere of Bright Light at a ruled point within 60 feet, with Dim Light 60 feet beyond, for 1 hour; or a 60-foot Emanation from a ruled object nobody wears or carries, which an opaque cover blocks. It dispels your Darkness of level 3 or lower that it overlaps.",
+	srd521.BeaconOfHopeSpell:              "Any number of creatures within 30 feet, Concentration up to 1 minute: each has Advantage on Wisdom saving throws and Death Saving Throws and regains the most Hit Points possible from any healing.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
 	srd521.RevivifySpell:                  "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
 	srd521.AuraOfLifeSpell:                "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Fixture restriction: allies are your own characters.",
@@ -1603,9 +1616,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case srd521.ConjuredChoice(choice):
+		blocked, err = prepareConjured(ctx, database, campaign, pc, plan, self)
 	case spell.ID == srd521.ConjureAnimalsSpell:
-		if envelope.Build.Class != "ranger" || choice != "" || intent.SlotLevel != 3 || len(srd521.MetamagicPicks(intent.EntryID)) != 0 {
-			blocked = "Conjure Animals needs the isolated Ranger level 3 placement cast."
+		if envelope.Build.Class != "ranger" || choice != "" || intent.SlotLevel < 3 || len(srd521.MetamagicPicks(intent.EntryID)) != 0 {
+			blocked = "Conjure Animals needs the isolated Ranger placement cast with a level 3 or higher slot."
 		} else {
 			blocked, err = prepareConjureAnimals(ctx, database, campaign, pc, plan)
 		}
@@ -1632,6 +1647,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
 			blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 		}
+	case spell.ID == srd521.GeasSpell:
+		blocked, err = prepareGeas(ctx, database, campaign, pc, plan, now, lock)
+	case spell.ID == srd521.DaylightSpell:
+		blocked, err = prepareDaylight(ctx, database, campaign, pc, casting, plan, now, lock)
+	case spell.ID == srd521.BeaconOfHopeSpell:
+		blocked, err = prepareBeaconOfHope(ctx, database, campaign, pc, plan, self, rangeFeet, lock)
 	case spell.ID == srd521.AlterSelfSpell:
 		blocked = prepareAlterSelf(pc, plan, now, self)
 	case srd521.IsBuffSpell(spell.ID):
@@ -1654,6 +1675,26 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.SummonDragonSpell:
 		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, now, lock)
+	case spell.ID == srd521.KnockSpell:
+		conditions, conditionErr := casterConditions(ctx, database, campaign, pc)
+		if conditionErr != nil {
+			err = conditionErr
+			break
+		}
+		if conditions.Has(srd521.ConditionBlinded) {
+			blocked = "Knock requires a visible object."
+			break
+		}
+		plan.MaxTargets = 1
+		plan.Targets, err = readCohortObjects(ctx, database, campaign, pc, nil, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
+		if err == nil {
+			plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+				return t.Object == nil || !knockable(t.Object, now)
+			})
+			if len(plan.Targets) == 0 {
+				blocked = "No visible object within 60 feet has a ruled lock, bar or obstruction for Knock."
+			}
+		}
 	case spell.ID == srd521.ArcaneEyeSpell:
 		blocked, err = prepareArcaneEye(ctx, database, campaign, pc, plan, casting, now)
 	case spell.ID == srd521.PrivateSanctumSpell:
@@ -1958,6 +1999,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		for _, t := range append([]CohortTarget{self}, living(found)...) {
 			plan.Targets = append(plan.Targets, restorable(t, choice)...)
 		}
+		if choice == srd521.ConditionCharmed {
+			var held []CohortTarget
+			if held, err = geasCreatures(ctx, database, campaign, pc, rangeFeet, now, lock); err != nil {
+				break
+			}
+			plan.Targets = append(plan.Targets, held...)
+		}
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.RestorationDustMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Greater Restoration consumes diamond dust you own recorded at 100 GP or more."
 		}
@@ -2185,6 +2233,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
+	if blocked == "" && spell.ID == srd521.DarknessSpell {
+		blocked = prepareDarknessInDaylight(pc, plan, intent.SlotLevel, now)
+	}
 	if blocked == "" && spell.ID == srd521.SunburstSpell && plan.Area != nil {
 		enc, err := ReadEncounter(ctx, database, campaign.ID)
 		if err != nil {
@@ -2318,6 +2369,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	result.Cohort = plan
+	// A caster Charmed by a creature can't attack it with a spell.
+	var charmed *combat.Encounter
+	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks {
+		var err error
+		if charmed, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
+			return nil, err
+		}
+	}
 	for _, t := range plan.Targets {
 		label := t.Name
 		switch t.Kind {
@@ -2359,6 +2418,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID], plan.DispelHigher) {
 			target.UnavailableReason = "This fixture cannot resolve all spell effects on that target."
 		}
+		if charmed.PlayerCharmedBy(t.ID) {
+			target.UnavailableReason = "You are Charmed by this creature and can't attack it."
+		}
 		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" || t.Kind == "script-effect" || t.Kind == "depiction-effect") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
@@ -2381,7 +2443,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
 	}
@@ -2616,6 +2678,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		} else {
 			preview.Options = append(preview.Options, fmt.Sprintf("Keep the jade dust (worth %d GP).", plan.Material.ValueGP))
 		}
+	}
+	if plan.Daylight != nil {
+		preview.Options = append(preview.Options, plan.Daylight.Notes...)
+	}
+	if plan.Geas != nil {
+		preview.Options = append(preview.Options, "Your command: "+plan.Geas.Command)
 	}
 	if plan.PrivateSanctum != nil {
 		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")

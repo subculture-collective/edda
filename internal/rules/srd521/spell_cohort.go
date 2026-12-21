@@ -371,7 +371,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak
+	return choice == TeleportCircleStudy || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -402,6 +402,8 @@ type SpellCohortFixture struct {
 	Alarms []AlarmWard `json:"alarms,omitempty"`
 	// Flame is the flame the caster's Produce Flame holds.
 	Flame *FlameEffect `json:"flame,omitempty"`
+	// Daylight is the caster's latest Daylight.
+	Daylight *DaylightEffect `json:"daylight,omitempty"`
 	// Prestidigitation lists the caster's live noninstantaneous effects, and
 	// Divinations counts its Augury and Divination castings since a Long Rest.
 	Prestidigitation []PrestidigitationEffect `json:"prestidigitation,omitempty"`
@@ -487,7 +489,7 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 	other := *c
 	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
 	class, ok := cohortClassOf(b)
-	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || (f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell))) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || (f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell))) || (f.Daylight != nil && (!f.Daylight.valid() || !slices.Contains(f.Spells, DaylightSpell))) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric or Ranger fixture of total level 1 to 20 only")
 	}
 	sheet.Scope = fmt.Sprintf("%s-%d%s", class.id, level, cohortScopeSuffix)
@@ -620,6 +622,8 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(ProtectionTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case PassWithoutTrace:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
+	case BeaconOfHopeSpell:
+		return c.Choice == "" && len(c.RecipientIDs) >= 1
 	case MisleadSpell:
 		return c.Choice == "" && len(c.RecipientIDs) <= 1
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
@@ -898,6 +902,7 @@ type CohortCastReceipt struct {
 
 // CohortResult is the cast's outcome for one target.
 type CohortResult struct {
+	Prismatic     *PrismaticRoll       `json:"prismatic,omitempty"`
 	TargetID      string               `json:"target_id,omitempty"`
 	Target        string               `json:"target"`
 	Outcome       string               `json:"outcome"`
@@ -989,6 +994,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if (choice == CohortRelease || choice == CohortReinvoke) && (spell.ID != FlameBladeSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("a live %s is required", spell.Label)
+		}
+		if ConjuredChoice(choice) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if choice == CohortExtinguish {

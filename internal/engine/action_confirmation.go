@@ -397,6 +397,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err != nil {
 				return nil, ErrActionRefresh
 			}
+			if err := charmByGeas(ctx, tx, campaignID, t, &foe.Actor, prepared.Clock); err != nil {
+				return nil, err
+			}
 			foes = append(foes, foe)
 		}
 		// So does every legal ally of the group, after the foes, and every
@@ -442,6 +445,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if prepared.Dragon != nil {
 			encounter.JoinDragon(*prepared.Dragon)
+		}
+		if err := materializePrismaticIndigo(ctx, tx, campaignID, encounter, dice); err != nil {
+			return nil, err
 		}
 		if !conditions.IsZero() {
 			if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
@@ -1928,7 +1934,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if target != nil {
 			hp, maxHP, targetName = target.HP, target.MaxHP, target.Name
 		}
-		cast, err := srd521.ResolveCureWoundsTarget(sheet, hp, maxHP, dice)
+		healee := pc.ID
+		if target != nil {
+			healee = target.ID
+		}
+		healDice, err := beaconDice(ctx, tx, campaignID, healee, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		cast, err := srd521.ResolveCureWoundsTarget(sheet, hp, maxHP, healDice)
 		if err != nil {
 			return nil, err
 		}
@@ -1978,7 +1992,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if target != nil {
 			hp, maxHP, targetName = target.HP, target.MaxHP, target.Name
 		}
-		healing, err := srd521.ResolveHealingPotion(hp, maxHP, dice)
+		healee := pc.ID
+		if target != nil {
+			healee = target.ID
+		}
+		healDice, err := beaconDice(ctx, tx, campaignID, healee, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		healing, err := srd521.ResolveHealingPotion(hp, maxHP, healDice)
 		if err != nil {
 			return nil, err
 		}
@@ -2262,6 +2284,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
 		}
+		// Movement a feature granted outside a step still crosses Spike Growth.
+		if err := emanation.thorns(ctx, encounter); err != nil {
+			return nil, err
+		}
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
@@ -2272,8 +2298,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		// The player's action may have broken a foe's Invisibility.
+		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
+			return nil, err
+		}
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
+			return nil, err
+		}
+		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
 			return nil, err
 		}
 		// Damage due at the end of a turn that just ended resolves before the
@@ -2348,10 +2381,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if deathSave != nil {
 			payload["death_save"] = deathSave
 		}
+		stung := 0
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
 			encounter.EndSpellConditions()
 			closeGhastStench(encounter)
+			var woken bool
+			if stung, woken = encounter.SettleStung(); woken {
+				narrative += " An ally wakes you."
+			}
 			for _, actor := range encounter.Actors {
 				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {
@@ -2436,8 +2474,24 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative += " " + expiry.Reason
 			}
 		}
+		// With nobody left to wake the player, the Sting's hour passes.
+		if stung > 0 {
+			now, err := game.ReadSpellClock(ctx, tx, campaignID)
+			if err != nil {
+				return nil, err
+			}
+			if stung > now {
+				if err := saveSpellClock(ctx, tx, campaignID, stung); err != nil {
+					return nil, err
+				}
+				narrative += " With no one to wake you, you sleep until the Sting's hour has passed."
+			}
+		}
 		// A duration that ended with the round also ends the Emanation.
 		if err := emanation.refresh(ctx, encounter); err != nil {
+			return nil, err
+		}
+		if err := emanation.thorns(ctx, encounter); err != nil {
 			return nil, err
 		}
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
@@ -2468,6 +2522,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(emanation.mummyGlareSaves) > 0 {
 			payload["mummy_glare_saves"] = emanation.mummyGlareSaves
+		}
+		if len(emanation.lifeDrains) > 0 {
+			payload["life_drains"] = emanation.lifeDrains
+		}
+		if len(emanation.creatureActions) > 0 {
+			payload["creature_actions"] = emanation.creatureActions
 		}
 		narrative += emanation.areaNarrative()
 		if len(emanation.saves) > 0 {

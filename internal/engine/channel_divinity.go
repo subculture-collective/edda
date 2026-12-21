@@ -34,7 +34,7 @@ func channelSaver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		if actor := encounterActor(encounter, id); actor != nil {
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
 		}
-		return s, nil
+		return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}
 	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, id, ability, "none", dc, encounter)
 	if err != nil || saver.Defense == nil {
@@ -290,7 +290,13 @@ func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	// Supreme Healing maximizes the healing dice, never the damage dice.
 	sparkDice := dice
 	if mode == srd521.SparkHeal {
-		sparkDice = srd521.HealingDice(sheet, dice)
+		now, err := damageClock(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return "", err
+		}
+		if sparkDice, err = beaconDice(ctx, tx, campaignID, ids[0], now, srd521.HealingDice(sheet, dice)); err != nil {
+			return "", err
+		}
 	}
 	rolls, total, err := srd521.ResolveDivineSpark(srd521.ClericLevel(sheet), sheet.Abilities["wisdom"].Modifier.Value, sparkDice)
 	if err != nil {

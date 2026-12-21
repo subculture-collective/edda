@@ -27,8 +27,10 @@ type FoeSaveRider struct {
 	Ability   string `json:"ability"`
 	DC        int    `json:"dc"`
 	Condition string `json:"condition"`
-	// Outcome is "success", "failure", "immune" (the condition can't apply)
-	// or "none" (the hit dropped its target, so nothing was rolled).
+	// Outcome is "success", "failure", "immune" (the condition can't apply),
+	// "exempt" (the attack's requirement spares this target), "unresolved"
+	// (the target has no supported save) or "none" (the hit dropped its
+	// target). Only "success", "failure" and "immune" roll.
 	Outcome string `json:"outcome,omitempty"`
 	// Roll is the target's save.
 	Roll *SaveRoll `json:"roll,omitempty"`
@@ -76,6 +78,26 @@ func (p FoeStatBlock) Rider(id string) (*FoeSaveRider, error) {
 		}
 	}
 	return nil, nil
+}
+
+// RiderSpares reports a target the attack's save rider does not reach, by the
+// record's requirement: the Ghoul's Claw spares an Undead and an elf, the
+// Ghast's only an Undead. An unknown species is "".
+func (p FoeStatBlock) RiderSpares(id, creatureType, species string) (bool, error) {
+	_, a, err := p.FoeAttack(id)
+	if err != nil {
+		return false, err
+	}
+	undead := CreatureTypeOf(creatureType) == "undead"
+	for _, e := range a.Effects {
+		switch e.Key {
+		case "requirement/target-not-undead-or-elf":
+			return undead || strings.EqualFold(species, "elf"), nil
+		case "requirement/target-non-undead":
+			return undead, nil
+		}
+	}
+	return false, nil
 }
 
 // abilityNameOf spells out a record's three-letter ability.
@@ -138,9 +160,8 @@ func ghoulClaw(m Monster) bool {
 	return false
 }
 
-// ghastShape independently checks the retained Stench and non-Undead Claw
-// source requirements; so a drift in unavailable traits cannot relabel the
-// known statistics/Bite profile. Those traits are intentionally not played.
+// ghastShape checks the Stench and non-Undead Claw source requirements, so a
+// drifted record cannot play either.
 func ghastShape(m Monster) bool {
 	spec := ghastSpec
 	spec.deferred = foeImplemented[FoeGhast]

@@ -61,5 +61,5 @@ func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID
 			level = lit.Light
 		}
 	}
-	return level, true, nil
+	return DaylightOn(stats, location, now, actorID, level), true, nil
 }

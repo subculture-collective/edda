@@ -143,7 +143,10 @@ func saveSpellClock(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, now int)
 	if err != nil {
 		return err
 	}
-	return db.ExpireAid(ctx, tx, campaign)
+	if err := db.ExpireAid(ctx, tx, campaign); err != nil {
+		return err
+	}
+	return db.ExpireTimedConditions(ctx, tx, campaign)
 }
 
 // Old self-only saves accepted opaque effect IDs before normalized persistence.

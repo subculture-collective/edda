@@ -184,6 +184,11 @@ type EncounterActor struct {
 	SpellInvisible string `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
+	// FoeInvisibility is the Invisibility a roster foe cast on itself and
+	// concentrates on. FoeInvisibilityHits are the damage instances whose
+	// Concentration saves are not yet rolled.
+	FoeInvisibility     *srd521.Concentration `json:"foe_invisibility,omitempty"`
+	FoeInvisibilityHits []int                 `json:"foe_invisibility_hits,omitempty"`
 	// Smite is the player's open Divine Smite window (smite.go).
 	Smite *SmiteWindow `json:"smite,omitempty"`
 	// Savage is the player's open Savage Attacker choice (savage.go): a hit's
@@ -294,6 +299,7 @@ func (e *Encounter) Public() *Encounter {
 	}
 	copy.Mocked = slices.DeleteFunc(slices.Clone(e.Mocked), func(id uuid.UUID) bool { return slices.Contains(e.PrivateMocked, id) })
 	copy.PrivateMocked = nil
+	copy.Violet = nil
 	copy.Mount = nil
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
@@ -498,6 +504,7 @@ type Encounter struct {
 	Sleep  *SleepEffect     `json:"sleep,omitempty"`
 	Hold   *HoldEffect      `json:"hold,omitempty"`
 	Timed  []TimedCondition `json:"timed,omitempty"`
+	Violet []VioletRay      `json:"prismatic_violet,omitempty"`
 	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
 	Afflictions []Affliction `json:"afflictions,omitempty"`
 	// TurnEffects are the effects that act when a creature's turn starts or
@@ -529,6 +536,9 @@ type Encounter struct {
 	minorElementalsGround *srd521.Concentration
 	// onStep observes approach steps and is never saved.
 	onStep func() error
+	// travelled is the movement of committed steps that the area rules have not
+	// followed yet. It is never saved.
+	travelled []Travel
 	// stood names the NPC that stood up from Prone when its last turn started
 	// and is never saved.
 	stood string
@@ -863,6 +873,13 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			e.noteGhastStenchMove(e.other().ID, true)
 		}
 		e.Budget.Movement -= cost
+		// A jump leaves the ground: only the ground's own steps travel over it.
+		if kind != EncounterJump {
+			e.travel(actor, e.ruledMovementFeet())
+			if e.dragging() {
+				e.travel(e.other().ID, e.ruledMovementFeet())
+			}
+		}
 		if e.Active().WalkBeforeFlight > 0 {
 			e.Budget.SpecialMovement = true
 		}
@@ -969,6 +986,23 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 		}
 	}
 	return start - *e.Space.DistanceFeet, *e.Space.DistanceFeet <= within, nil
+}
+
+// Travel is one creature's own movement in feet.
+type Travel struct {
+	ID   uuid.UUID
+	Feet int
+}
+
+func (e *Encounter) travel(id uuid.UUID, feet int) {
+	e.travelled = append(e.travelled, Travel{id, feet})
+}
+
+// TakeTravel returns the movement not yet followed, once.
+func (e *Encounter) TakeTravel() []Travel {
+	out := e.travelled
+	e.travelled = nil
+	return out
 }
 
 // Advance ends a turn, resets its budget, and increments the round on wrap.
@@ -1108,6 +1142,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	}
 	e.Space = &space
 	e.Budget.Moved += feet
+	e.travel(a.ID, feet)
 	e.noteGhastStenchMove(a.ID, true)
 	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()
@@ -1239,6 +1274,9 @@ func (e *Encounter) ResetBudget() {
 func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 	for i := range e.Actors {
 		if e.Actors[i].ID == id {
+			if a := &e.Actors[i]; a.FoeInvisibility != nil && hp < a.HP {
+				a.FoeInvisibilityHits = append(a.FoeInvisibilityHits, a.HP-hp)
+			}
 			e.Actors[i].HP = hp
 		}
 	}
@@ -1346,6 +1384,9 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 	conditions := a.Conditions
 	if a.SpellInvisible != "" {
 		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(a.SpellInvisible))
+	}
+	if a.FoeInvisibility != nil && a.HP > 0 {
+		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(srd521.InvisibilitySourceOf(a.FoeInvisibility.Spell)))
 	}
 	if a.Courage && !conditions.IsIncapacitated() {
 		conditions = srd521.SuppressFrightened(conditions)

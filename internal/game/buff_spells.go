@@ -152,6 +152,14 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	} else if offer != nil {
 		sheet.TemporaryHPOffer = offer.Amount
 	}
+	beacon, err := BeaconOfHopeCastID(ctx, database, campaign, actor, now)
+	if err != nil {
+		return err
+	}
+	if beacon != "" {
+		sheet.BeaconOfHope = true
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.BeaconOfHopeSpell, Label: srd521.BeaconOfHopeNote, SourceID: srd521.SourceID(srd521.BeaconOfHopeSpell)})
+	}
 	fly, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.FlySpell, now)
 	if err != nil {
 		return err

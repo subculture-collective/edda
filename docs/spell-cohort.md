@@ -90,8 +90,8 @@ Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
 feet of the encounter's current distance), the Circle and first wave spells below and the
 Paladin's Divine Smite (the creature the Paladin just hit) and Divine Favor can
 be cast. Effects cast earlier still apply there. The Ranger's Poison Spray, Hunter's Mark,
-Entangle, Spike Growth and Animal Friendship can be cast in an encounter; its other
-spells are outside encounters only.
+Entangle, Spike Growth, Silence, Conjure Animals, Conjure Woodland Beings and Animal
+Friendship can be cast in an encounter; its other spells are outside encounters only.
 
 ## Trusted facts
 
@@ -433,8 +433,12 @@ and the Cleric fixture can be entitled to them too.
 creature's attack rolls and ability checks (Phantasmal Killer, Bestow Curse) have
 no such effect to attach yet. Slow, Fear, Hypnotic Pattern and Confusion need
 the multi-creature area work, and Fly, Haste and Invisibility, Mage Armor and
-False Life need buff state. Knock, Minor Illusion, Detect Thoughts and
-Comprehend Languages need object, space or free-text facts Edda doesn't hold.
+False Life need buff state. Minor Illusion, Detect Thoughts and Comprehend
+Languages needed additional scene rulings in this wave.
+
+The isolated fixture now supports [Knock](operations/knock.md) (#1362).
+It opens one mundane obstruction or suppresses Arcane Lock for 10 minutes.
+The knock is audible up to 300 feet from the target.
 
 ## Paladin tracker spells (wave 3)
 
@@ -458,11 +462,8 @@ fixture casts them. Source: SRD 5.2.1 PDF pp. 112-175, adapted.
 | Create Food and Water (#933) | Magic action, 30 feet, level 3. Needs the GM's `srd521_placement` ruling (visible, unoccupied, at most 30 feet). The receipt states 45 pounds of food, 30 gallons of water, spoilage after 24 hours and no sale value. Edda tracks neither food nor water, so nothing is saved. |
 | Purify Food and Drink (#914) | Magic action or Ritual, 10 feet. Reads the GM's `srd521_provisions` ruling: a Sphere of exactly 5 feet within 10 feet and one to twenty entries (`kind`, `taint`, `magical`). Poison and rot leave nonmagical entries and the ruling is rewritten clean; magical entries and creatures are untouched. |
 
-**Not taken: Geas (#945) and Wish (#583).** Geas needs a Charmed condition that
-lasts 30 days, 365 days or until a listed spell ends it, and Edda keeps a
-creature's conditions only inside an encounter. It also needs a spoken command,
-whether the target understands it and whether it is suicidal, which are free text
-and a mind, none of which the model holds; each would be a guess. Wish duplicating
+**Not taken: Wish (#583).** Geas (#945) is listed with the later items below.
+Wish duplicating
 a spell needs the duplicated spell's own resolver run with its casting
 requirements waived, which the shared cast path (slot, components, ritual and
 concentration all keyed on the one spell entry) cannot do without a rewrite.
@@ -480,6 +481,18 @@ dismissal or recast. It also ends for good, in the same transaction as the next
 damage to its target, when the two are in different scenes or the target's ruling
 places it more than 60 feet away, so it does not resume when they come back
 together. A separation that no damage follows is read live, as before.
+
+## Paladin tracker spells (later items)
+
+Part of the Paladin tracker (#2156). Source: SRD 5.2.1 PDF, adapted. Beacon of
+Hope is a Cleric spell, so the Cleric fixture casts it. The Oath of Devotion's
+always-prepared grant is not given.
+
+| Spell | Resolves as |
+|---|---|
+| Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
+| Geas (#945) | 1 minute, Verbal, level 5, no Concentration, outside encounters only. The GM's `srd521_geas_ruling` (`geas-v1`) names the creature (`target_id`), the `command` (one line, up to 200 characters) and whether it `understands` and whether the command is `suicidal`; without a full ruling the spell is unavailable, so neither a language nor an intent is guessed. The creature must be seen within 60 feet and have a ruled Wisdom save. One that can't understand succeeds, a suicidal command ends the spell, and a stat block that can't be Charmed takes no Geas, all without dice. A failed save saves `srd521_geas` on the creature: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, no end with level 9. While it holds, the creature joins an encounter Charmed by the caster, so it does not attack them, and a second Geas is not offered. Greater Restoration (`charmed`) ends it by touch between encounters. **Not played:** the 5d10 Psychic damage for acting against the command (Edda never decides whether a creature obeys), Remove Curse and Wish (neither is playable), and a Geas on a character. |
+| Daylight (#934) | Magic action, V S, level 3, 1 hour, no Concentration. The GM's `srd521_daylight_ruling` (`daylight-v1`) states the origin within 60 feet with a clear path, who is within 60 feet of it (`bright_ids`) and who is in the 60 feet beyond (`dim_ids`). With `object_id` the origin is a ruled object nobody wears or carries, and `covered` says whether something opaque blocks its light; the ruling is read each time, so covering it later puts the light out. In an encounter with a scene-light ruling the named creatures' spaces are raised to Bright or Dim Light, never lowered. The receipt calls it sunlight; no Edda rule reads sunlight yet. **Darkness:** `darkness_overlap` says whether the sunlight's area overlaps the caster's own Darkness. An overlapped Darkness made with a slot of level 3 or lower is dispelled, one cast into live sunlight ends at once, and a level 4 or higher slot's Darkness stays. Without that ruling either casting is unavailable. Edda tracks only the caster's latest Daylight and no other caster's Darkness. |
 
 ## Obscured areas and sight
 
@@ -571,7 +584,10 @@ cast adapters.
 | Find Traps | Learn that a trap is present and the general nature of its danger, never its place. Reads `srd521_trap` rulings (`trap-v1`: `actor_ids`, `location_id`, `distance_feet`, `line_of_sight`, `kind`, `danger`) within 120 feet in line of sight; a `natural` weakness is not a trap. A preview discloses nothing. |
 | Poison Spray | An attack cantrip like Fire Bolt: ranged spell attack within 30 feet, 1d12 Poison, more dice at total levels 5, 11 and 17. |
 | Entangle | Encounter only. A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web. A creature entering later is not restrained. |
-| Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. **Not played:** the damage for moving through it and the Search to notice the camouflaged ground (#1084). |
+| Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. A creature ruled inside takes 2d4 Piercing damage for every 5 feet it travels on the ground, each step separately; standing there or being ruled in takes nothing. **Not played:** damage from jumps and pushes, damage outside encounters, and the Search to notice the camouflaged ground. |
+| Silence | An action or a Ritual (`silence:ritual`: 10 minutes longer, no slot). A ruled 20-foot-radius Sphere within 120 feet, concentration up to 10 minutes. The ruling's `creature_ids` and `object_ids` are those **entirely** inside: leave out anything only partly in. They have Immunity to Thunder damage, the creatures are Deafened, and none of them can cast a spell with a Verbal component, a roster foe included. Subtle Spell and spells without a Verbal component still work. A Cleric casts it the same way. **Not played:** sound that only passes through the Sphere. |
+| Conjure Animals | A level 3 slot or higher, concentration up to 10 minutes. The GM places the [spectral pack](gm-rulings.md#conjure-animals-spectral-pack) first. In an encounter, a creature ruled within 10 feet of the pack (`creature_ids` of the area ruling, `size_feet` 10) makes a Dexterity save when it is ruled in or ends its turn there, at most once a turn: 3d10 Slashing on a failure, none on a success, +1d10 for each slot level above 3. After you move on your turn, `conjure-animals:move-pack` moves the pack up to 30 feet, once a turn, with no action, to the destination the GM ruled; creatures the ruling names near the destination save then. A Blinded caster forces no save. `conjure-animals:spare-creature` and `conjure-animals:force-save` choose who saves, with no action. |
+| Conjure Woodland Beings | A level 4 slot or higher, concentration up to 10 minutes, a 10-foot Emanation (`creature_ids` of the area ruling). In an encounter, a creature makes a Wisdom save when it is ruled in or ends its turn there, at most once a turn: 5d8 Force, half on a success, +1d8 for each slot level above 4. A Blinded caster forces no save. `conjure-woodland-beings:spare-creature` and `conjure-woodland-beings:force-save` choose who saves. **Not played:** Disengage as a Bonus Action. |
 | Alarm | A 1-minute casting or a Ritual (`alarm:audible`, `alarm:mental`, `alarm:ritual-audible`, `alarm:ritual-mental`; the Ritual takes 10 minutes longer and no slot). The ruled cube is up to 20 feet (`size_feet` 1 to 20) within 30 feet; the creatures it names are designated not to set it off. The ward lasts 8 hours and is saved in the caster's entitlement (`alarms`). `AlarmWard.Trigger` says what a creature touching or entering sets off; **nothing calls it yet**, because Edda has no map to move a creature into the area. |
 | Hunter's Mark | A Bonus Action, one visible creature within 90 feet, concentration 1 hour (8 hours with a level 3 or 4 slot, 24 with level 5 or more). Every attack roll that hits it adds 1d6 Force, two dice on a Critical Hit, as a separate damage instance: Unarmed Strike and the spell attack cantrips. Not once per turn. **Not played:** the Advantage to find the creature. Moving the mark is `hunters-mark:move`, below. |
 | Animal Friendship | Encounter only. One Beast (one more per slot level above 1) makes a Wisdom save or has a source-bound Charmed instance from you. Damage to it ends it. A creature must state `beast` in its defense ruling; one that doesn't is not offered, and `beast: false` is offered like any other, spends the slot and reads as a successful save. The charm ends with the encounter. |
@@ -589,9 +605,11 @@ cast adapters.
 | Shillelagh (#1079) | Druid cantrip (Druidic Warrior). A Bonus Action; Verbal, Somatic and mistletoe (a Druidic Focus replaces it); 1 minute, no concentration, no slot. Target: an equipped Club or Quarterstaff you hold. Saved as `srd521_shillelagh` on the weapon (`cast_id`, `caster_id`, `started_at`, `expires_at`). While it is live, the shared weapon attack rolls that weapon with your spellcasting ability in place of Strength, for the attack and the damage, when that modifier is higher; its damage die is a d8, a d10 from total level 5, a d12 from 11 and 2d6 from 17, in place of the weapon's own (a Critical Hit doubles it); and `+shillelagh-force` on the attack entry makes the damage Force instead of the weapon's type. Casting it again moves it to the new weapon; the 60 seconds end it; and a weapon dropped because you became Incapacitated loses it. **Limit:** the effect is lost only by those; putting the weapon away outside that path is not tracked. |
 | Hunter's Mark, move | `hunters-mark:move`: a Bonus Action, no slot and no components. Available only when the marked creature is at 0 Hit Points and the mark is live; the same reason is given for any other case. It marks one visible creature within 90 feet and keeps the cast, its duration and the concentration. |
 
-Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure
-Woodland Beings, Dominate Beast, Starry Wisp, Commune with Nature, Goodberry eating and Spike
-Growth damage. They need movement, a map, free text, a turn-by-turn effect or a new item action.
+Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Plant Growth, Meld into Stone,
+Dominate Beast, Starry Wisp, Commune with Nature and Goodberry eating. They need movement, a map,
+free text, a turn-by-turn effect or a new item action. Gust of Wind (#1061) needs three things Edda
+lacks: a movement cost for closing on the caster, a Bonus Action that turns the Line, and a ruled
+fact for protected flames.
 
 New trusted facts: `srd521_trap` (above), an optional `beast` and
 `strength_save_modifier` in `srd521_spell_defense`, `grounded` in the Wind Wall ruling, and the
@@ -670,8 +688,8 @@ casts it through the cohort path. Nothing here grants production casting.
 | See Invisibility (2), True Seeing (6) | Real sight in an encounter, read by the shared sight rule. See Invisibility lists a `see-invisibility` sense and True Seeing a `truesight` sense of 120 feet on the sheet. The encounter reads them each time it settles (`SceneLight.SeesInvisible` and `Truesight`, with no light ruling needed): the creature sees Invisible creatures as if they were visible, so an Invisible foe no longer gives it Disadvantage to attack or gives the foe Advantage; Truesight does so within its range only, and also sees in Darkness and in magical Darkness, as Devil's Sight does, but not through fog. A foe with Truesight in its stat block sees an Invisible player. The Invisible condition itself stays and everyone else still can't see it; Blinded sees nothing. **Not played:** visual illusions, true forms of transformed creatures and the Ethereal Plane. |
 
 **Not done.** Spiritual Weapon needs a Bonus Action repeat variant of the Vampiric Touch path
-and the spellcasting modifier on a spell's damage. Daylight needs the Dispel and overlap rules
-of #355.
+and the spellcasting modifier on a spell's damage. Daylight is listed under
+[Paladin tracker spells (later items)](#paladin-tracker-spells-later-items).
 
 Tests: `spell_coverage2_test.go`, `combat/riders_test.go`, `combat/scene_light_test.go` and
 `spell_coverage2_integration_test.go`.
@@ -840,7 +858,7 @@ Tests: `spell_coverage6_test.go`, `internal/combat/spell_buffs_test.go` and
 
 ## Seventh wave: Sorcerer spell items (#2151)
 
-Part of the Sorcerer tracker (#2151): #1299, #1296, #1387 and #1302. Source: SRD 5.2.1 PDF
+Part of the Sorcerer tracker (#2151): #1299, #1296, #1387–#1390 and #1302. Source: SRD 5.2.1 PDF
 pp. 125-126, 144-145 and 154-155, CC-BY-4.0; the facts and restrictions are Edda adaptations (see
 [conformance](srd-5.2.1-conformance.md)). The spells are cohort spells, so a caster whose printed
 list names one casts it through the spell cohort path. Code: `spell_coverage7.go` in
@@ -852,7 +870,7 @@ production casting, and no player can reach the isolated fixtures.
 |---|---|
 | Dominate Person (5, Bard, Sorcerer, Wizard), charm (#1299) | Action, V and S, 60 feet, **encounter only**. One Humanoid the caster sees (a type left unstated is not offered; a ruled non-Humanoid looks like a success, rolls nothing and the slot is spent) makes a Wisdom saving throw, with **Advantage** while the caster or its allies fight it, which an active encounter means (two d20). A failure gives a Charmed instance bound to the cast and to the caster (`Source` Dominate Person, `Creator` the caster), tied to the Concentration. The Concentration and the charm last the span the slot gives: 1 minute (level 5), 10 minutes (6), 1 hour (7), 8 hours (8 or 9). The charm ends with the Concentration, and the Charmed foe takes its turn without attacking its charmer. **Not played:** the telepathic command and the Reaction it may command (#1300) and the save it repeats whenever it takes damage (#1301), so the receipt says so and damage does not end the charm. |
 | Dominate Monster (8, Bard, Sorcerer, Warlock, Wizard), charm (#1296) | The same for any creature, at level 8: no type is needed. 1 hour with a level 8 slot and 8 hours with a level 9 slot; never the 1 minute of Dominate Person. Commands and the save after damage are #1297 and #1298 and are not played. |
-| Prismatic Spray (7, Bard, Sorcerer, Wizard), rays 1 to 5 (#1387) | Action, V and S, Self. Each creature in a ruled 60-foot Cone (`srd521_spell_areas`, distance 0) makes a Dexterity saving throw, and a d8 rolled **for each creature** picks its ray: 1 Fire, 2 Acid, 3 Lightning, 4 Poison, 5 Cold. Each deals 12d6 of its type, half on a success; a higher slot adds nothing. The caster chooses no ray, and the preview picks none. The d8, the 12d6 and the save are rolled in that order for each creature. Careful Spell and Heightened Spell apply as for other area spells; Empowered Spell is refused, since each creature rolls its own damage. **Not played:** rays 6 (Indigo, #1388), 7 (Violet, #1389) and 8 (roll twice, #1390): a creature that rolls one is unaffected and rolls no save. |
+| Prismatic Spray (7, Bard, Sorcerer, Wizard), #1387–#1390 | Action, V and S, Self. Each creature in the ruled 60-foot Cone rolls a d8 and makes one Dexterity save. An 8 selects two rays. See [ruling and resolving Prismatic Spray](operations/prismatic-spray.md). |
 | Dragon's Breath (2, Sorcerer, Wizard), grant and breath (#1302, #1303) | Bonus Action, V, S and a hot pepper, Touch, Concentration up to 1 minute. The cast **requires a type**: `dragons-breath:acid`, `:cold`, `:fire`, `:lightning` or `:poison` (Thunder is refused). Choose yourself or a willing owned character in touch range. The recipient uses its own action and the caster's save DC. The type and the recipient are saved in the Concentration (`choice`, `recipient_ids`), so a forged or changed record reads as no breath. `dragons-breath:repeat` is the exhalation: a Magic action, no slot, a ruled 15-foot Cone (`srd521_spell_areas` for `dragons-breath`, distance 0). Each creature the ruling names, a character or not and friend or foe, makes a Dexterity saving throw and takes 3d6 of the chosen type on a failure and half on a success, 1d6 more for each slot level above 2 (the slot of the cast). The type is fixed at the cast; the breath is not free and needs the live Concentration. The Draconic Sorcerer's always-prepared Dragon's Breath casts the same way. |
 
 Levitate (#1364) is **rules-only, with no caller**: `ResolveLevitate`, `LevitateAltitudeChange` and

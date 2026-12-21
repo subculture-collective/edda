@@ -28,7 +28,11 @@ func confirmGreaterPotion(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 	if prepared.Encounter != nil && prepared.Encounter.Status == "active" {
 		return nil, ErrActionRefresh
 	}
-	healed, err := srd521.ResolveGreaterPotionSelf(pc.HP, pc.MaxHP, dice)
+	healDice, err := beaconDice(ctx, tx, campaign, pc.ID, prepared.Clock, dice)
+	if err != nil {
+		return nil, err
+	}
+	healed, err := srd521.ResolveGreaterPotionSelf(pc.HP, pc.MaxHP, healDice)
 	if err != nil {
 		return nil, err
 	}

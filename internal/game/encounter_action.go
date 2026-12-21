@@ -159,6 +159,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		held = failedSaveGate(pc.Stats, intent.Kind)
 	}
 	if held == "" {
+		if held, err = silenceGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		if held, err = wildShapeGate(ctx, database, campaign.ID, pc, intent); err != nil {
 			return nil, err
 		}

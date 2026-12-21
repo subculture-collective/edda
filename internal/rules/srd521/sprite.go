@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	SpriteNeedleSword = "needle-sword"
-	spriteRetainedBow = "enchanting-bow"
+	SpriteNeedleSword   = "needle-sword"
+	SpriteEnchantingBow = "enchanting-bow"
 )
 
 func spriteShape(m Monster) bool {
@@ -28,7 +28,7 @@ func spriteShape(m Monster) bool {
 	return a.ID == SpriteNeedleSword && a.Key == "action/melee-attack" && a.Save == nil && a.Attack != nil &&
 		*a.Attack == (MonsterAttack{Kind: "melee", Bonus: 6, Reach: 5, Damage: MonsterHP{Average: 6, Dice: 1, Sides: 4, Modifier: 4}, DamageType: "piercing"}) &&
 		len(a.Effects) == 1 && a.Effects[0].Key == "effect/piercing-damage" &&
-		b.ID == spriteRetainedBow && b.Key == "action/ranged-attack" && b.Save == nil && b.Attack != nil &&
+		b.ID == SpriteEnchantingBow && b.Key == "action/ranged-attack" && b.Save == nil && b.Attack != nil &&
 		*b.Attack == (MonsterAttack{Kind: "ranged", Bonus: 6, Range: 40, LongRange: 160, Damage: MonsterHP{Average: 1}, DamageType: "piercing"}) &&
 		len(b.Effects) == 2 && b.Effects[0].Key == "effect/piercing-damage" && slices.Equal(b.Effects[0].Requires, []string{"damage/fixed"}) &&
 		b.Effects[1].Key == "condition/charmed" && strings.Contains(b.Effects[1].Text, "Charmed condition until the start of the sprite’s next turn")

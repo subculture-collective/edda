@@ -62,6 +62,7 @@ const MessageSeconds = 6
 
 var rangerCohortSpells = []CohortSpell{
 	{ID: ConjureAnimalsSpell, Label: "Conjure Animals", Level: 3, Casting: CastingAction, RangeFeet: ConjureAnimalsRange, Concentration: ConjureAnimalsSeconds, Somatic: true},
+	{ID: ConjureWoodlandBeingsSpell, Label: "Conjure Woodland Beings", Level: 4, Casting: CastingAction, Concentration: ConjureWoodlandBeingsSeconds, Somatic: true},
 	{ID: MessageSpell, Label: "Message", Casting: CastingAction, RangeFeet: 120, NoVerbal: true, Somatic: true, MaterialText: "a copper wire"},
 	{ID: CommuneNatureSpell, Label: "Commune with Nature", Level: 5, Casting: CastingMinute, Ritual: true, Somatic: true},
 	{ID: LongstriderSpell, Label: "Longstrider", Level: 1, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pinch of dirt"},
@@ -78,6 +79,8 @@ var rangerCohortSpells = []CohortSpell{
 // rangerChoices are the Ranger spells' explicit options.
 func rangerChoices(id string) []SpellChoice {
 	switch id {
+	case ConjureAnimalsSpell, ConjureWoodlandBeingsSpell:
+		return conjuredChoices(id)
 	case CommuneNatureSpell:
 		return NatureChoices()
 	case EnhanceAbilitySpell:

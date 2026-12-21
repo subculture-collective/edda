@@ -121,6 +121,9 @@ func prepareTerrainDiscovery(ctx context.Context, db statedb.DBTX, campaign doma
 		return res, nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
+	if err == nil {
+		conditions, err = WithSilence(ctx, db, campaign.ID, pc.ID, conditions)
+	}
 	if err != nil || conditions.IsIncapacitated() {
 		return res, nil
 	}

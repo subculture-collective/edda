@@ -35,6 +35,12 @@ const spells: {
     { id: 'free-cold-fire', slotless: true, label: 'Free cast with Concentration', result: 'A level 5 spirit appeared for up to one hour.' },
     { id: 'free-brief-cold-fire', slotless: true, label: 'Free cast without Concentration', result: 'You keep concentrating on the prior spell.' },
   ] },
+  { id: 'knock', label: 'Knock', level: 2, optional: true, target: { id: 'chest', label: 'Locked chest (object)' }, choices: [
+    { id: '', label: 'Open one ruled barrier', result: 'One lock opens. A loud knock at the chest is audible up to 300 feet.' },
+  ] },
+  { id: 'prismatic-spray', label: 'Prismatic Spray', level: 7, optional: true, target: { id: 'hero', label: 'Ruled 60-foot Cone' }, choices: [
+    { id: '', label: 'Each creature makes one Dexterity save.', result: 'Indigo restrains the foe and Violet blinds it.' },
+  ] },
   { id: 'eyebite', label: 'Eyebite', level: 6, target: { id: 'rival', label: 'Rival' }, choices: [
     { id: 'asleep', label: 'Asleep', result: 'The creature fell unconscious.' },
     { id: 'panicked', label: 'Panicked', result: 'The creature is frightened.' },
@@ -58,7 +64,7 @@ for (const width of [1440, 390]) for (const spell of spells) for (const choice o
     const granted = spell.id === 'dragons-breath';
     const projection = {
       id: spell.id, label: spell.label, granted_action: granted, known: !granted, prepared: !granted, playable: true, choice_required: !spell.optional,
-      components: granted ? [] : spell.target || spell.id === 'mage-hand' || spell.id === 'alter-self' ? ['verbal', 'somatic'] : ['verbal', 'somatic', 'material'],
+      components: granted ? [] : spell.id === 'knock' ? ['verbal'] : spell.target || spell.id === 'mage-hand' || spell.id === 'alter-self' ? ['verbal', 'somatic'] : ['verbal', 'somatic', 'material'],
       components_available: true, source_id: 'spell', slot_levels: !granted && spell.level ? [spell.level] : [],
       choices: spell.choices.filter(c => c.id).map(({ id, label, slotless }) => ({ id, label, slotless })),
     };
@@ -97,7 +103,8 @@ for (const width of [1440, 390]) for (const spell of spells) for (const choice o
     const confirm = page.getByRole('button', { name: 'Confirm action', exact: true });
     for (const cancel of [true, false]) {
       await menu.selectOption('spell-cast:' + spell.id);
-      await page.getByLabel('Spell option').selectOption(choice.id);
+      if (projection.choices.length) await page.getByLabel('Spell option').selectOption(choice.id);
+      else await expect(page.getByLabel('Spell option')).toHaveCount(0);
       await expect(page.getByLabel('Spell slot level')).toHaveCount(slot ? 1 : 0);
       await page.getByRole('button', { name: 'Preview action', exact: true }).click();
       await page.getByLabel('Spell target').selectOption(target.id);

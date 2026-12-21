@@ -474,18 +474,22 @@ func ensnaredEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		// It is an ability check, which Bane doesn't reach.
 		saver.Save.Bane = ""
 		// A Hex that chose Strength gives the foe's Strength check Disadvantage.
-		hexNote := ""
+		hexNote, byHex := "", false
 		if hexed, err := hexedAbility(ctx, tx, campaignID, encounter, foe.ID, "strength"); err != nil {
 			return false, err
 		} else if hexed {
-			saver.Save.Disadvantage, hexNote = true, " with Disadvantage from Hex"
+			saver.Save.Disadvantage, hexNote, byHex = true, " with Disadvantage from Hex", true
+		}
+		if encounter.SunlightSensitive(foe.ID) {
+			saver.Save.Disadvantage = true
+			hexNote += " with Disadvantage from sunlight"
 		}
 		ok, err := saver.Save.Resolve(emanation.dice)
 		if err != nil {
 			return false, err
 		}
 		receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: foe.ID.String(), Creature: foe.Name, Trigger: "action", Success: ok, SourceIDs: []string{srd521.SourceID(t.Spell)}}
-		if hexNote != "" {
+		if byHex {
 			receipt.SourceIDs = append(receipt.SourceIDs, srd521.HexSource)
 		}
 		if ok {

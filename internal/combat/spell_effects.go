@@ -36,7 +36,14 @@ type SpellZone struct {
 	EndsTurn  int `json:"ends_turn,omitempty"`
 	// Bound lists the creatures that failed a Zone of Truth save.
 	Bound []uuid.UUID `json:"bound,omitempty"`
+	// Spared lists the creatures a conjured area's caster forces no save from.
+	Spared []uuid.UUID `json:"spared,omitempty"`
+	// PackMoved is the turn of the spectral pack's last move.
+	PackMoved string `json:"pack_moved,omitempty"`
 }
+
+// TurnKey names the current turn, for once-per-turn records.
+func (e *Encounter) TurnKey() string { return fmt.Sprintf("%d-%d", e.Round, e.Turn) }
 
 // Zones lists the live zones: the Concentration's and the Ground one.
 func (e *Encounter) Zones() []*SpellZone {
@@ -237,6 +244,12 @@ func (e *Encounter) EndSource(source string) []uuid.UUID {
 	}
 	e.Timed = slices.DeleteFunc(e.Timed, func(t TimedCondition) bool { return t.Source == source })
 	return holders
+}
+
+// Silenced reports a creature entirely inside a Silence, where no spell with a
+// Verbal component can be cast.
+func (e *Encounter) Silenced(id uuid.UUID) bool {
+	return e.Zone != nil && e.Zone.Spell == srd521.SilenceSpell && slices.Contains(e.Zone.Members, id)
 }
 
 // EndSourceFor removes one holder's instances from the spell with source.
@@ -563,7 +576,7 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell)} {
+	for _, source := range []string{srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell)} {
 		e.EndSource(source)
 	}
 	e.Hold, e.Afflictions = nil, nil

@@ -202,6 +202,8 @@ type emanationRun struct {
 	concentration    []*srd521.EffectReceipt
 	stenchSaves      []ghastStenchReceipt
 	mummyGlareSaves  []mummyGlareReceipt
+	lifeDrains       []*srd521.LifeDrainReceipt
+	creatureActions  []creatureActionReceipt
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string
@@ -251,6 +253,9 @@ func (r *emanationRun) resolve(ctx context.Context, encounter *combat.Encounter,
 func (r *emanationRun) stepped(ctx context.Context, encounter *combat.Encounter, kind string) error {
 	if activeEncounter(encounter) && encounter.OilSquare != nil && !encounter.Active().Player {
 		return fmt.Errorf("Oil square needs an authoritative NPC movement ruling")
+	}
+	if err := r.thorns(ctx, encounter); err != nil {
+		return err
 	}
 	if encounter.Emanation == nil {
 		return nil

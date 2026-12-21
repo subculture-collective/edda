@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -76,6 +75,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	cast := resume != nil && resume.cast
 	if cast {
 		resume = nil
+	}
+	// Damage since the last turn may have broken a foe's Invisibility.
+	if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
+		return nil, nil, err
 	}
 	// A foe that fell as its turn started, to Searing Smite's burn, takes no
 	// turn.
@@ -220,6 +223,20 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return stepErr
 	})
 	defer encounter.OnApproachStep(nil)
+	// A familiar creature's special action takes the place of its attack.
+	if resume == nil && encounter.Foe != nil {
+		acted, err := emanation.foeSpecial(ctx, encounter)
+		if err != nil {
+			return nil, nil, cmp.Or(stepErr, err)
+		}
+		// A save on the way can defeat the foe and end the encounter.
+		if encounter.Status != "active" {
+			return receipts, effects, nil
+		}
+		if acted {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	var bandit *srd521.BanditProfile
 	foeAttack := ""
 	// A resumed action has already moved and spent its Action.
@@ -297,7 +314,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	attacks := []string{""}
 	if encounter.Foe != nil {
-		attacks = slices.Repeat([]string{foeAttack}, encounter.Foe.AttackCount(foeAttack))
+		drain, err := wightDrains(ctx, tx, campaignID, encounter, foeAttack, player.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		attacks = encounter.Foe.ActionSequence(foeAttack, drain)
 	}
 	if encounter.Beast != nil {
 		_, actions, err := encounter.Beast.Record()
@@ -326,6 +347,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// A defeated target ends the sequence; later attacks are not rolled.
 		if encounter.Status != "active" {
 			break
+		}
+		// Life Drain is a saving throw, not an attack roll.
+		if id == srd521.WightLifeDrain {
+			if err := emanation.lifeDrain(ctx, encounter, npc, player, fmt.Sprintf("npc-attack-%d", i)); err != nil {
+				return nil, nil, err
+			}
+			continue
 		}
 		var attack *srd521.AttackReceipt
 		var ac int
@@ -415,15 +443,21 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// A hit with a save rider (the Ghoul's Claw) forces the save after its
 		// damage.
 		if attack.SaveRider != nil && encounter.Foe != nil {
-			if err := foeRider(ctx, tx, campaignID, encounter, npc, player, attack, damage.HP, dice); err != nil {
+			if err := foeRider(ctx, tx, campaignID, encounter, npc.ID, *encounter.Foe, id, player, attack, damage.HP, dice); err != nil {
 				return nil, nil, err
 			}
 		}
 		if err := applyQuasitRend(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
 			return nil, nil, err
 		}
+		if err := applySpriteBow(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
+			return nil, nil, err
+		}
+		if damage.Woke {
+			emanation.areaNotes = append(emanation.areaNotes, "The damage wakes you.")
+		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
-		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || id == combat.MeleeAttack(encounter.Foe))); err != nil {
+		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))); err != nil {
 			return nil, nil, err
 		}
 		receipts = append(receipts, attack)
@@ -478,6 +512,10 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + attack.Target + " is Poisoned until the start of the Quasit's next turn."
 		case srd521.QuasitRendImmune:
 			narrative += " " + attack.Target + " is immune to Poisoned."
+		case srd521.SpriteBowCharmed:
+			narrative += " " + cmp.Or(attack.Target, "You") + " is Charmed until the start of the Sprite's next turn."
+		case srd521.SpriteBowImmune:
+			narrative += " " + cmp.Or(attack.Target, "You") + " is immune to Charmed."
 		}
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
@@ -533,6 +571,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		strength = srd521.FoeStrengthAttack(*encounter.Foe, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &target)
+	if encounter.SunlightSensitive(npc.ID) {
+		target.Disadvantage = append(target.Disadvantage, srd521.SunlightSensitivityDisadvantage)
+	}
 	// An Advantage rider that lasts for one attack roll is spent by this one.
 	encounter.SpendAdvantageAgainst(player.ID, npc.ID)
 	// A Sap hit gives only the NPC's next attack roll Disadvantage.
@@ -598,6 +639,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, err
 	}
+	// Its attack roll ends the attacker's Invisibility.
+	encounter.RevealFoe(npc.ID)
 	if err := enfeebleDamage(encounter, npc.ID, attack, dice); err != nil {
 		return nil, 0, err
 	}
@@ -688,6 +731,12 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	attack.ZeroHP = damage.ZeroHP
 	if attack.Outcome != "miss" {
 		encounter.NoteHitYou(foe.ID)
+	}
+	// A Claw on a retreating player forces its save too.
+	if attack.SaveRider != nil && encounter.Foe != nil {
+		if err := foeRider(ctx, tx, campaignID, encounter, foe.ID, *encounter.Foe, id, player, attack, damage.HP, dice); err != nil {
+			return nil, nil, err
+		}
 	}
 	if err := applyQuasitRend(ctx, tx, campaignID, encounter, foe.ID, player.ID, id, attack, dice); err != nil {
 		return nil, nil, err

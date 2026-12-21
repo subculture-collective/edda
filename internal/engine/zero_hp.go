@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -78,6 +79,8 @@ type playerDamage struct {
 	Resistance     *srd521.ResistanceReceipt
 	Concentration  []*srd521.EffectReceipt
 	ZeroHP         *srd521.ZeroHPReceipt
+	// Woke says the damage ended a Sting's Unconscious condition.
+	Woke bool
 }
 
 // damagePlayer applies one resolved instance of damage to the player character
@@ -97,6 +100,29 @@ func damagePlayer(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 // save and the 0 Hit Points event come once.
 func damagePlayerHit(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
 	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, false)
+}
+
+// wakeStung ends a Sting's Unconscious condition on a character that took
+// damage.
+func wakeStung(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter) (bool, error) {
+	if actor := encounterActor(encounter, actorID); actor != nil {
+		after, woke := srd521.WakeStung(actor.Conditions)
+		actor.Conditions = after
+		return woke, nil
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return false, err
+	}
+	conditions, err := srd521.DecodeConditions(stats)
+	if err != nil {
+		return false, err
+	}
+	after, woke := srd521.WakeStung(conditions)
+	if !woke {
+		return false, nil
+	}
+	return true, saveConditions(ctx, tx, campaignID, actorID, after)
 }
 
 // encounterResistances are the Resistances the encounter itself gives the
@@ -135,6 +161,27 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return nil, err
+	}
+	var silenced *srd521.ResistanceReceipt
+	// A Warding Bond's shared damage is the same damage again, not new Thunder.
+	if !shared && (part.Type == "thunder" || slices.ContainsFunc(extra, func(p srd521.DamagePart) bool { return p.Type == "thunder" })) {
+		silent, err := game.InSilence(ctx, tx, campaignID, actorID)
+		if err != nil {
+			return nil, err
+		}
+		if silent {
+			removed := 0
+			if part.Type == "thunder" {
+				removed, part.Amount = part.Amount, 0
+			}
+			extra = slices.Clone(extra)
+			for i := range extra {
+				if extra[i].Type == "thunder" {
+					removed, extra[i].Amount = removed+extra[i].Amount, 0
+				}
+			}
+			silenced = srd521.SilenceImmunity(removed)
+		}
 	}
 	if !shared {
 		// A bond whose two creatures have come apart ends for good here: it does
@@ -238,6 +285,13 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		return nil, err
 	}
 	resisted = srd521.WithReduction(resisted, reduction, damage)
+	if silenced != nil {
+		if resisted == nil {
+			resisted = silenced
+		} else {
+			resisted.Reason = silenced.Reason + " " + resisted.Reason
+		}
+	}
 	// Temporary Hit Points take the damage first; only the rest reaches HP.
 	pool, err := srd521.DecodeTempHP(stats)
 	if err != nil {
@@ -309,6 +363,11 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	}
 	if after == 0 {
 		if err := endWardingBondAtZero(ctx, tx, campaignID, actorID); err != nil {
+			return nil, err
+		}
+	}
+	if damage > 0 {
+		if result.Woke, err = wakeStung(ctx, tx, campaignID, actorID, encounter); err != nil {
 			return nil, err
 		}
 	}
@@ -456,6 +515,16 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		// Legacy unsupported builds can still roll the existing Death Save;
 		// only an exact source projection can add Champion's feature.
 		sheet, _ := srd521.Project(stats, level, hp, maxHP, xp)
+		beacon, err := game.BeaconOfHopeCastID(ctx, tx, campaignID, actorID, now)
+		if err != nil {
+			return nil, err
+		}
+		if beacon != "" {
+			if sheet == nil {
+				sheet = &srd521.CharacterSheet{}
+			}
+			sheet.BeaconOfHope = true
+		}
 		r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...)
 	}
 	if err != nil {

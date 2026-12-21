@@ -71,11 +71,16 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			attacks = append(attacks, a.ID)
 		}
 	}
-	// A roster foe strikes with its first melee attack, if it plays one.
+	// A roster foe strikes with its first melee attack whose save rider can
+	// add something against this target, else its last melee attack.
 	if facts.Foe != nil {
 		attacks = attacks[:0]
-		if id := combat.MeleeAttack(facts.Foe); id != "" {
-			attacks = slices.Repeat([]string{id}, facts.Foe.AttackCount(id))
+		var held srd521.Conditions
+		if t := encounterActor(encounter, target); t != nil {
+			held = t.Conditions
+		}
+		if id := combat.MeleeAttackOn(facts.Foe, npcType(encounter, target), held); id != "" {
+			attacks = facts.Foe.ActionSequence(id, false)
 		}
 	}
 	if encounter.Slowed(attacker) && len(attacks) > 1 {
@@ -116,6 +121,9 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			incoming.Advantage = append(incoming.Advantage, combat.PackTacticsReason)
 		}
 		foeRollEffects(encounter, attacker, strength, &incoming)
+		if encounter.SunlightSensitive(attacker) {
+			incoming.Disadvantage = append(incoming.Disadvantage, srd521.SunlightSensitivityDisadvantage)
+		}
 		var attack *srd521.AttackReceipt
 		switch {
 		case facts.Horse != nil:
@@ -141,6 +149,8 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		if err != nil {
 			return nil, err
 		}
+		// Its attack roll ends the attacker's Invisibility.
+		encounter.RevealFoe(attacker)
 		if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
 			return nil, err
 		}
@@ -186,6 +196,11 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 				}
 			}
 			encounter.SetHP(target, hp)
+			if attack.SaveRider != nil && facts.Foe != nil {
+				if err := foeRider(ctx, tx, campaignID, encounter, attacker, *facts.Foe, id, t, attack, hp, dice); err != nil {
+					return nil, err
+				}
+			}
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
 				return nil, err
 			}
@@ -259,6 +274,8 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	switch foe := encounter.EngagedFoe(ally.ID); {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
+	case encounter.WakeByAlly(ally.ID):
+		note = " " + ally.Name + " takes an action to wake you."
 	case ally.IsDragonSpirit():
 		var err error
 		receipts, note, err = resolveDragonTurn(ctx, tx, campaignID, encounter, dice)

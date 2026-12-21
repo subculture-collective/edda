@@ -261,7 +261,7 @@ func ExpireConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creatur
 
 // EndConditionsByEffect is the trusted adapter through which an effect that
 // explicitly ends named conditions, such as Power Word Heal, removes their
-// instances from a player character inside the caller's transaction. The
+// instances from a player character or an NPC petrified by Indigo. The
 // effect's own resolver builds event after it resolves; nothing here reads
 // client input, and the caller writes the public history entry with the
 // returned receipt. Conditions from other sources stay, including an
@@ -271,6 +271,9 @@ func EndConditionsByEffect(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	var stats []byte
 	err := tx.QueryRow(ctx, `SELECT p.stats FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND c.rules_version=$3 FOR UPDATE OF p`, actorID, campaignID, string(domain.RulesVersionSRD521)).Scan(&stats)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if len(event.Conditions) == 1 && event.Conditions[0] == srd521.ConditionPetrified {
+			return endIndigoPetrification(ctx, tx, campaignID, actorID, encounter, event)
+		}
 		return nil, ErrConditionActor
 	}
 	if err != nil {

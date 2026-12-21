@@ -202,7 +202,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			zone.DC = dc
 		}
 		encounter.Zone = zone
-		return nil
+		return r.deafen(ctx, encounter, nil)
 	}
 	var entered, left []uuid.UUID
 	for _, id := range members {
@@ -224,12 +224,77 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			}
 		}
 	}
+	if err := r.deafen(ctx, encounter, left); err != nil {
+		return err
+	}
 	if !encounter.Zone.Rule().Forces(srd521.ZoneEnters) {
 		return nil
 	}
 	for _, id := range entered {
 		if err := r.zoneTrigger(ctx, encounter, caster, encounter.Zone, id, srd521.ZoneEnters); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// deafen keeps Silence's Deafened condition on exactly the creatures entirely
+// inside it.
+func (r *emanationRun) deafen(ctx context.Context, encounter *combat.Encounter, left []uuid.UUID) error {
+	zone := encounter.Zone
+	if zone == nil || zone.Spell != srd521.SilenceSpell {
+		return nil
+	}
+	for _, id := range left {
+		encounter.EndSourceFor(id, srd521.SilenceSource)
+	}
+	instance := srd521.ConditionInstance{ID: "silence:" + zone.CastID, Condition: srd521.ConditionDeafened, Source: srd521.SilenceSource}
+	for _, id := range zone.Members {
+		actor := encounterActor(encounter, id)
+		if actor == nil || slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == instance.ID }) {
+			continue
+		}
+		if _, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// thorns makes each creature ruled inside Spike Growth take 2d4 Piercing
+// damage for every 5 feet it has just traveled. Standing there, or being ruled
+// inside, takes nothing.
+func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) error {
+	for _, step := range encounter.TakeTravel() {
+		for range step.Feet / 5 {
+			zone := encounter.Zone
+			if !activeEncounter(encounter) || zone == nil || zone.Spell != srd521.SpikeGrowthSpell || !slices.Contains(zone.Members, step.ID) {
+				break
+			}
+			actor := encounterActor(encounter, step.ID)
+			if actor == nil || actor.HP <= 0 {
+				break
+			}
+			// Damage to the caster can end the Concentration on the way.
+			caster, err := r.readAreaCaster(ctx, encounter)
+			if err != nil {
+				return err
+			}
+			if c := caster.Build.Casting; c == nil || c.Concentration == nil || c.Concentration.ID != zone.CastID {
+				endZone(encounter)
+				break
+			}
+			dice, total, err := srd521.RollCohortDice(2, 4, r.dice)
+			if err != nil {
+				return err
+			}
+			h, err := damageAreaTarget(ctx, r.tx, r.campaignID, step.ID, actor.Player, []srd521.DamagePart{{Type: "piercing", Amount: total}}, fmt.Sprintf("thorns-%s-%d", r.actionID, len(r.areaSaves)), encounter, r.dice)
+			if err != nil {
+				return err
+			}
+			r.areaSaves = append(r.areaSaves, &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: zone.CastID, Spell: zone.Spell, CreatureID: step.ID.String(), Creature: actor.Name, Trigger: "moves", Feet: 5, Dice: dice, Damage: h.Taken,
+				Reason:    fmt.Sprintf("%s travels 5 feet in the Spike Growth and takes %d piercing damage.", actor.Name, h.Taken) + h.Note,
+				SourceIDs: []string{srd521.SourceID(zone.Spell)}})
 		}
 	}
 	return nil
@@ -259,6 +324,14 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	// A creature the webs already hold needs no second save.
 	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == "web:"+zone.CastID }) {
 		return nil
+	}
+	// A conjured area forces nothing on its caster, on a creature the caster
+	// spares, or while the caster can't see.
+	if srd521.ConjuredSpell(zone.Spell) {
+		c := encounterActor(encounter, zone.CasterID)
+		if id == zone.CasterID || slices.Contains(zone.Spared, id) || c == nil || c.Has(srd521.ConditionBlinded) {
+			return nil
+		}
 	}
 	key := turnKey(encounter)
 	if zone.Saved == nil {
@@ -379,7 +452,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				}
 			}
 		}
-	case srd521.InsectPlagueSpell, srd521.MoonbeamSpell:
+	case srd521.InsectPlagueSpell, srd521.MoonbeamSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell:
 		rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
 		if err != nil {
 			return err
@@ -579,6 +652,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	if err := r.ghastStenchTurnStart(ctx, encounter); err != nil {
+		return err
+	}
+	if err := r.violetTurn(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
 	creature := encounter.Active().ID

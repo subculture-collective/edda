@@ -76,12 +76,13 @@ func LandsAidHeal(entry string) (uuid.UUID, bool, error) {
 }
 
 // LandsAidRolls are the one damage roll shared by every damaged creature and
-// the one healing roll, in that order, each of LandsAidDice(level) d6.
-func LandsAidRolls(level int, dice Dice, heal bool) (damage, healing []int, damageTotal, healingTotal int, err error) {
+// the one healing roll, in that order, each of LandsAidDice(level) d6. healDice
+// is the healed creature's healing source (BeaconDice).
+func LandsAidRolls(level int, dice, healDice Dice, heal bool) (damage, healing []int, damageTotal, healingTotal int, err error) {
 	if damage, damageTotal, err = RollCohortDice(LandsAidDice(level), landsAidSides, dice); err != nil || !heal {
 		return damage, nil, damageTotal, 0, err
 	}
-	healing, healingTotal, err = RollCohortDice(LandsAidDice(level), landsAidSides, dice)
+	healing, healingTotal, err = RollCohortDice(LandsAidDice(level), landsAidSides, healDice)
 	return damage, healing, damageTotal, healingTotal, err
 }
 

@@ -536,11 +536,45 @@ func TestIntegrationRangerSpikeGrowth(t *testing.T) {
 	if z == nil || z.Spell != "spike-growth" || !z.Rule().Difficult || z.Rule().Obscurement != "" || len(z.Rule().Triggers) != 0 {
 		t.Fatalf("zone: %+v", z)
 	}
-	// A creature ruled inside moves at double cost; the end of Concentration
-	// removes the ground's change.
-	e.action(srd521.EndConcentration)
-	if e.encounter().Zone != nil {
-		t.Fatal("the spikes outlived the concentration")
+	// Standing inside takes nothing, and neither does a creature outside.
+	e.endTurnWith(3)
+	hpOf := func() string { return e.scalar(`SELECT hp::text FROM player_characters WHERE id=$1`, e.mira) }
+	e.area("spike-growth", areaOptions{distance: 150, size: 20, creatures: []uuid.UUID{rival}})
+	before := hpOf()
+	if moved := payloadOf(t, e.action(combat.EncounterMove)); len(moved.Saves) != 0 || hpOf() != before {
+		t.Fatalf("outside: %+v", moved.Saves)
+	}
+	e.endTurnWith(3)
+	// Ruled inside, each 5 feet traveled takes 2d4 Piercing damage, more than
+	// once a turn: the two damage dice, then the Concentration save.
+	e.area("spike-growth", areaOptions{distance: 150, size: 20, creatures: []uuid.UUID{rival, e.mira}})
+	before = hpOf()
+	for i := range 2 {
+		e.dice.queue = []int{2, 3, 15}
+		req := e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterMove})
+		result := e.confirm(req)
+		moved := payloadOf(t, result)
+		if len(moved.Saves) != 1 || moved.Saves[0].Trigger != "moves" || moved.Saves[0].Feet != 5 || !slices.Equal(moved.Saves[0].Dice, []int{2, 3}) || moved.Saves[0].Damage != 5 || !strings.Contains(result.Narrative, "takes 5 piercing damage") {
+			t.Fatalf("step %d: %+v %s", i, moved.Saves, result.Narrative)
+		}
+		after := hpOf()
+		if !sameTurnResult(result, e.confirm(req)) || hpOf() != after {
+			t.Fatal("replay applied twice")
+		}
+	}
+	if e.scalar(`SELECT ($1::int-hp)::text FROM player_characters WHERE id=$2`, before, e.mira) != "10" {
+		t.Fatalf("two steps: %s to %s", before, hpOf())
+	}
+	// A failed Concentration save ends the spikes: the next step is free.
+	e.dice.queue = []int{1, 1, 1}
+	e.action(combat.EncounterMove)
+	if e.encounter().Zone != nil || e.concentrating() != "" {
+		t.Fatalf("zone outlived the failed save: %+v", e.encounter().Zone)
+	}
+	e.endTurnWith(3)
+	before = hpOf()
+	if moved := payloadOf(t, e.action(combat.EncounterMove)); len(moved.Saves) != 0 || hpOf() != before {
+		t.Fatalf("after the spell ended: %+v", moved.Saves)
 	}
 }
 

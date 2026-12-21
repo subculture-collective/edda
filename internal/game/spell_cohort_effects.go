@@ -327,6 +327,16 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			}
 		}
 	}
+	if beaconChangesRoll(preview.Intent) {
+		cast, err := BeaconOfHopeCastID(ctx, database, campaign, actor, now)
+		if err != nil {
+			return err
+		}
+		if cast != "" {
+			seen = append(seen, cast)
+			preview.Options = append(preview.Options, srd521.BeaconOfHopeNote)
+		}
+	}
 	switch preview.Intent.Kind {
 	case srd521.SavingThrow, srd521.SaveDamageResolve, srd521.DeathSave, srd521.CounterspellReact, srd521.MartialAttack, combat.EncounterReact, combat.EncounterEndTurn:
 		bond, err := ReadWardingBond(ctx, database, campaign, actor, now)

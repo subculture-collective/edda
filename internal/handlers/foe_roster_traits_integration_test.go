@@ -58,7 +58,7 @@ func TestIntegrationGhoulClawParalyzes(t *testing.T) {
 	if rider == nil || rider.Outcome != "failure" || rider.DC != 10 || rider.Roll == nil || rider.Roll.Total != 6 || !strings.Contains(narrative, "has the paralyzed condition until the end of its next turn") {
 		t.Fatalf("rider: %+v; %s", rider, narrative)
 	}
-	if enc := e.encounter(); !e.mira2().Conditions.Has(srd521.ConditionParalyzed) || len(enc.AfflictionsOn(e.mira)) != 0 || len(enc.Afflictions) != 1 || !enc.Active().Player {
+	if enc := e.encounter(); !e.mira2().Conditions.Has(srd521.ConditionParalyzed) || len(enc.Afflictions) != 0 || len(enc.Timed) != 1 || enc.Timed[0].EndsOn != e.mira || !enc.Active().Player {
 		t.Fatalf("paralyzed: %+v", enc.Afflictions)
 	}
 	// Paralyzed until the end of its next turn: the span runs out as the
@@ -68,8 +68,8 @@ func TestIntegrationGhoulClawParalyzes(t *testing.T) {
 	if len(turn.NPC) != 1 || turn.NPC[0].Weapon != "Claw" || turn.NPC[0].SaveRider == nil || turn.NPC[0].SaveRider.Outcome != "success" || e.mira2().Conditions.Has(srd521.ConditionParalyzed) {
 		t.Fatalf("second claw: %+v; %s", turn.NPC, narrative)
 	}
-	if enc := e.encounter(); len(enc.Afflictions) != 0 || e.npcHP(ghoul) != 22 {
-		t.Fatalf("after: %+v", enc.Afflictions)
+	if enc := e.encounter(); len(enc.Timed) != 0 || e.npcHP(ghoul) != 22 {
+		t.Fatalf("after: %+v", enc.Timed)
 	}
 	// A miss forces no save.
 	if turn, _ = e.turnWith(3, 2); len(turn.NPC) != 1 || turn.NPC[0].Outcome != "miss" || turn.NPC[0].SaveRider != nil {

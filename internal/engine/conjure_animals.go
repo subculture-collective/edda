@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -59,6 +61,9 @@ func (e *Engine) DeclareSpectralPack(ctx context.Context, campaign, owner uuid.U
 			return RulingRefusal{Reason: "No current spectral pack is known at this position."}
 		}
 		key, value = game.PackRangeKey, game.PackRange{Cast: m.Cast, Distance: *r.Distance, Revision: pose}
+		if r.Travel != nil {
+			key, value = game.PackMoveKey, game.PackPlacement{Ruling: r, Revision: pose}
+		}
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
@@ -72,7 +77,7 @@ func (e *Engine) DeclareSpectralPack(ctx context.Context, campaign, owner uuid.U
 
 func confirmConjureAnimals(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, enc *combat.Encounter, p *game.CohortPlan, req PreparedAction, r *srd521.CohortCastReceipt) error {
 	if p.Pack == nil || req.TargetID != pc.ID || pc.CurrentLocationID == nil || p.Pack.Ruling.Scene != *pc.CurrentLocationID ||
-		!p.Pack.Ruling.Valid() || r.SlotLevel != 3 || r.After == nil || r.After.ID != req.ActionID.String() ||
+		!p.Pack.Ruling.Valid() || r.SlotLevel < 3 || r.After == nil || r.After.ID != req.ActionID.String() ||
 		r.After.Spell != srd521.ConjureAnimalsSpell || r.After.ExpiresAt-r.After.StartedAt != srd521.ConjureAnimalsSeconds {
 		return ErrActionRefresh
 	}
@@ -90,6 +95,45 @@ func confirmConjureAnimals(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 		return err
 	}
 	r.ConjureAnimals = &srd521.ConjureAnimalsReceipt{Digest: m.Digest(), Cast: m.Cast.String(), End: m.End, Form: m.Form}
-	r.Results = append(r.Results, srd521.CohortResult{Target: "Spectral pack", Outcome: "One Large intangible pack appears for up to ten minutes of Concentration. The caster has Advantage on Strength saves with a current measured distance of five feet or less. The pack does not attack or move in this fixture."})
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Spectral pack", Outcome: "One Large intangible pack appears for up to ten minutes of Concentration. The caster has Advantage on Strength saves with a current measured distance of five feet or less. Rule who is within 10 feet of it before the next action: a creature named later counts as entering."})
+	return nil
+}
+
+// confirmConjured commits a follow-up of a live conjured area.
+func confirmConjured(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, enc *combat.Encounter, p *game.CohortPlan, target game.CohortTarget, r *srd521.CohortCastReceipt) error {
+	if !activeEncounter(enc) || enc.Zone == nil || enc.Zone.Spell != p.Spell.ID {
+		return ErrActionRefresh
+	}
+	zone := enc.Zone
+	result := func(outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
+	}
+	switch p.Choice {
+	case srd521.ConjuredSpare:
+		zone.Spared = append(zone.Spared, target.ID)
+		result("is spared: " + p.Spell.Label + " forces no save from it until you force saves again")
+	case srd521.ConjuredForce:
+		zone.Spared = slices.DeleteFunc(slices.Clone(zone.Spared), func(id uuid.UUID) bool { return id == target.ID })
+		result("can be forced to save against " + p.Spell.Label + " again")
+	case srd521.ConjurePackMove:
+		if p.Pack == nil || p.Pack.Ruling.Travel == nil || p.Pack.Ruling.Cast == nil || p.Pack.Ruling.Cast.String() != zone.CastID {
+			return ErrActionRefresh
+		}
+		ruling, err := json.Marshal(game.PackProximity(p.Pack.Ruling))
+		if err != nil {
+			return err
+		}
+		// The old measured range belongs to the old position.
+		if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats-$3::text-$4::text,'{srd521_spell_areas}',
+			COALESCE(stats->'srd521_spell_areas','{}')||jsonb_build_object($5::text,$6::jsonb)),updated_at=clock_timestamp()
+			WHERE campaign_id=$1 AND id=$2`, campaign, pc.ID, game.PackMoveKey, game.PackRangeKey, srd521.ConjureAnimalsSpell, ruling); err != nil {
+			return err
+		}
+		zone.PackMoved = enc.TurnKey()
+		r.ConjureAnimals = &srd521.ConjureAnimalsReceipt{Cast: zone.CastID, Travel: *p.Pack.Ruling.Travel, Distance: *p.Pack.Ruling.Distance}
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Spectral pack", Outcome: fmt.Sprintf("moves %d feet to the ruled unoccupied space, %d feet from you", *p.Pack.Ruling.Travel, *p.Pack.Ruling.Distance)})
+	default:
+		return ErrActionRefresh
+	}
 	return nil
 }

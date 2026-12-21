@@ -106,6 +106,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.SummonDragonPlacementKey)
 	delete(stats, srd521.DragonCompanionsKey)
 	delete(stats, game.DragonSceneKey)
+	delete(stats, game.VioletDestinationKey)
+	delete(stats, "srd521_prismatic_indigo")
 	delete(stats, "srd521_fly_landing")
 	delete(stats, srd521.PrivateSanctumPlacementKey)
 	delete(stats, srd521.PrivateSanctumWardsKey)
@@ -209,6 +211,8 @@ func locationToResponse(l statedb.Location, conns []statedb.GetConnectionsFromLo
 			TravelTime:    c.TravelTime.String,
 		})
 	}
+	properties := unmarshalJSONMap(l.Properties)
+	delete(properties, "srd521_plane")
 	return api.LocationResponse{
 		ID:           dbutil.FromPgtype(l.ID).String(),
 		CampaignID:   dbutil.FromPgtype(l.CampaignID).String(),
@@ -216,7 +220,7 @@ func locationToResponse(l statedb.Location, conns []statedb.GetConnectionsFromLo
 		Description:  l.Description.String,
 		Region:       l.Region.String,
 		LocationType: l.LocationType.String,
-		Properties:   unmarshalJSONMap(l.Properties),
+		Properties:   properties,
 		Connections:  connections,
 	}
 }
@@ -229,6 +233,15 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// Who charmed this NPC is knowledge held by that creature, not the party.
 	delete(properties, srd521.CharmAwareKey)
 	delete(properties, srd521.OilCoatingKey)
+	delete(properties, "srd521_prismatic_indigo")
+	delete(properties, "srd521_conditions")
+	if object, ok := properties["srd521_object"].(map[string]any); ok {
+		delete(object, "access_preventers")
+		delete(object, "arcane_lock")
+		delete(object, "arcane_lock_suppressed_until")
+	}
+	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
+	delete(properties, srd521.HeartSightKey)
 	delete(properties, game.GlassBottleKey)
 	delete(properties, srd521.SummonDragonNPCKey)
 	if target, ok := properties["srd521_target"].(map[string]any); ok {

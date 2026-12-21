@@ -66,7 +66,11 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				return nil, err
 			}
 		}
-		healing, err := srd521.ResolveAdministeredPotion(0, pc.MaxHP, dice)
+		healDice, err := beaconDice(ctx, tx, campaignID, pc.ID, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		healing, err := srd521.ResolveAdministeredPotion(0, pc.MaxHP, healDice)
 		if err != nil {
 			return nil, err
 		}

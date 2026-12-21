@@ -18,9 +18,9 @@ import (
 // (#1648-#1671), the Imp (#1672, #1673, #1675) and the Pseudodragon (#1676,
 // #1677). Each record is pinned to its printed numbers in smallCreatureSpecs
 // and refused when anything differs, so a drifted record fails closed before
-// any roll. A record's other mechanics stay retained data: the Octopus's Ink
-// Cloud, the Imp's Invisibility and the Pseudodragon's Sting are listed as
-// deferred and never run here.
+// any roll. A record's other mechanics stay retained data here: the Octopus's
+// Ink Cloud runs nowhere, and the Imp's Invisibility and the Pseudodragon's
+// Sting run only for a roster foe (creature_actions.go).
 
 //go:embed testdata/monsters_154.json testdata/monsters_156.json testdata/monsters_157.json testdata/monsters_158.json testdata/monsters_159.json testdata/monsters_161.json testdata/monsters_163.json testdata/monsters_164.json testdata/monsters_165.json testdata/monsters_166.json testdata/monsters_168.json testdata/monsters_169.json testdata/monsters_170.json testdata/monsters_171.json testdata/monsters_172.json testdata/monsters_173.json testdata/monsters_175.json testdata/monsters_176.json
 var smallCreatureData embed.FS
@@ -46,7 +46,7 @@ type creatureSpec struct {
 	skills, senses, senseNote  string
 	languages                  []string
 	resist, immune, condImmune []string
-	tags                       []string
+	tags, gear                 []string
 	traits                     []string
 	attacks                    []creatureAttack
 	// other lists the non-attack actions in source order after the attacks,
@@ -255,7 +255,7 @@ func (s creatureSpec) matches(m Monster) error {
 		return bad("senses")
 	case !maps.Equal(m.Skills, kv(s.skills)) && !(len(m.Skills) == 0 && s.skills == ""):
 		return bad("skills")
-	case !slices.Equal(m.Languages, orEmpty(s.languages)) || len(m.Gear) != 0 || !slices.Equal(m.Tags, s.tags) && !(len(m.Tags) == 0 && len(s.tags) == 0):
+	case !slices.Equal(m.Languages, orEmpty(s.languages)) || !slices.Equal(m.Gear, orEmpty(s.gear)) || !slices.Equal(m.Tags, s.tags) && (len(m.Tags) != 0 || len(s.tags) != 0):
 		return bad("languages, gear or tags")
 	case !slices.Equal(m.Resistances, s.resist) && !(len(m.Resistances) == 0 && len(s.resist) == 0), !slices.Equal(m.Immunities, s.immune) && !(len(m.Immunities) == 0 && len(s.immune) == 0),
 		!slices.Equal(m.ConditionImmunities, s.condImmune) && !(len(m.ConditionImmunities) == 0 && len(s.condImmune) == 0), len(m.Vulnerabilities) != 0:

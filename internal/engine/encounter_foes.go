@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -50,17 +51,21 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		if err != nil {
 			return combat.FoeStart{}, err
 		}
-		if t.Foe.Slug == srd521.FoeQuasit || t.Foe.Slug == srd521.FoeSprite {
+		if t.Foe.Slug == srd521.FoeQuasit || t.Foe.Slug == srd521.FoeSprite || t.Foe.Slug == srd521.FoePseudodragon {
 			foe.Size = m.Sizes[0]
 		}
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = m.Speeds["walk"]
+		if walk, _, ok := srd521.QuasitFormSpeed(t.Foe.Form); ok {
+			foe.Speed = walk
+		}
 		if t.Foe.Slug == srd521.FoeVenomousSnake {
 			foe.Size = m.Sizes[0]
 		}
 		// A roster foe that joins wounded keeps its stat block's Hit Point
 		// maximum, so healing can restore it.
 		foe.MaxHP = max(t.HP, m.HP.Average)
+		foe.SpentUses = slices.Clone(t.SpentUses)
 	}
 	var summon *srd521.Summon
 	if t.Summon != nil {

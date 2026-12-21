@@ -130,7 +130,7 @@ func ResolvePendingCast(sheet *CharacterSheet, reaction *CounterspellReaction, d
 			return r, nil
 		}
 	}
-	spell, err := ResolveCureWoundsTarget(sheet, sheet.HP.Value, sheet.MaxHP.Value, dice)
+	spell, err := ResolveCureWoundsTarget(sheet, sheet.HP.Value, sheet.MaxHP.Value, BeaconDice(sheet.BeaconOfHope, dice))
 	if err != nil {
 		return nil, err
 	}

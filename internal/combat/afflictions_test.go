@@ -73,6 +73,21 @@ func TestAfflictionRunsOutAfterItsRounds(t *testing.T) {
 	}
 }
 
+func TestPersistentAfflictionWaitsForItsOwnEnding(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	indigo := srd521.ConditionInstance{ID: "prismatic:indigo", Condition: srd521.ConditionRestrained, Source: srd521.PrismaticSpraySource}
+	afflict(t, e, p, n, indigo, Affliction{CastID: "prismatic-ray", Spell: srd521.PrismaticSpraySpell, Ability: "constitution", DC: 15, Persistent: true}, 0)
+	for range 30 {
+		e.Advance()
+		if due := e.ExpireAfflictions(); len(due) != 0 {
+			t.Fatalf("persistent Indigo expired: %+v", due)
+		}
+	}
+	if e.EndAffliction(n, "prismatic-ray") == nil || npcActor(e).Has(srd521.ConditionRestrained) {
+		t.Fatal("persistent Indigo did not end only through its own path")
+	}
+}
+
 func TestCharmEndsOnDamageAndOnlyItsOwnCharm(t *testing.T) {
 	e, p, n := meleeEncounter(t, 30)
 	own := srd521.ConditionInstance{ID: "charm-person:cast-1", Condition: srd521.ConditionCharmed, Source: srd521.CharmPersonSource, Creator: p.String()}

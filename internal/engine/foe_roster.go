@@ -34,7 +34,7 @@ func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	}
 	var spell string
 	switch {
-	case encounter.Budget.BonusAction && srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)):
+	case encounter.Budget.BonusAction && !encounter.Silenced(foe.ID) && srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)):
 		spell = srd521.HealingWordSpell
 		encounter.Budget.BonusAction = false
 		foe.SpentUses = append(foe.SpentUses, srd521.FoeHealingWord)
@@ -113,7 +113,15 @@ func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		encounter.NoteFoeSpell(r)
 		return r, nil
 	}
-	r, err := srd521.ResolveFoeHealingWord(*encounter.Foe, foe.Name, foe.ID.String(), foe.HP, foe.MaxHP, dc, dice)
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	healDice, err := beaconDice(ctx, tx, campaignID, foe.ID, now, dice)
+	if err != nil {
+		return nil, err
+	}
+	r, err := srd521.ResolveFoeHealingWord(*encounter.Foe, foe.Name, foe.ID.String(), foe.HP, foe.MaxHP, dc, healDice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

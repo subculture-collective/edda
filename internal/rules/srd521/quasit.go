@@ -14,7 +14,7 @@ const (
 )
 
 // quasitShape pins the separately registered statistics and played Rend
-// attack of PDF p. 317. Other actions remain unplayed.
+// attack of PDF p. 317. creature_actions.go plays the other actions.
 func quasitShape(m Monster) bool {
 	if m.ID != prefix+"monsters/quasit" || m.Name != "Quasit" || !slices.Equal(m.SourcePages, []int{317, 317}) ||
 		m.Type != "fiend" || m.Alignment != "Chaotic Evil" || !slices.Equal(m.Sizes, []string{"tiny"}) ||

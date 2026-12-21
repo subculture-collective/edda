@@ -303,9 +303,10 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 ## Not covered
 
 The Bless extension (#905, Bless runs on its own Cleric fixture path),
-Find Steed, Banishment, Zone of Truth, Magic Circle, Beacon of Hope, Geas
-(#945, which needs a command and a condition that outlasts an encounter) and the other feature and level applications of #846 stay in their
+Find Steed, Banishment, Zone of Truth, Magic Circle
+and the other feature and level applications of #846 stay in their
 own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
+and the [later items](spell-cohort.md#paladin-tracker-spells-later-items)
 are in the spell cohort document. The web offers Lay On Hands
 and the cohort spell panel; the terminal lists the capabilities, casts through
 `/spell` and says it has no encounter command.

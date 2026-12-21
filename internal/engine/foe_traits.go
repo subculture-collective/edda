@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -68,10 +69,12 @@ func foeType(encounter *combat.Encounter, id uuid.UUID) string {
 	return ""
 }
 
-// foeRider rolls the saving throw a hit forces on the player and, on a
+// foeRider rolls the saving throw a hit forces on its target and, on a
 // failure, gives it the condition until the end of its next turn: the Ghoul's
-// Claw. Nothing is rolled when the hit left the player at 0 Hit Points.
-func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, foe, player *combat.EncounterActor, attack *srd521.AttackReceipt, hp int, dice srd521.Dice) error {
+// and the Ghast's Claw. The record says whom it spares. Nothing is rolled when
+// the hit left the target at 0 Hit Points. actionID is the attack of the
+// attacker's stat block that hit.
+func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, stat srd521.FoeStatBlock, actionID string, target *combat.EncounterActor, attack *srd521.AttackReceipt, hp int, dice srd521.Dice) error {
 	rider := attack.SaveRider
 	if rider == nil || attack.Outcome == "miss" {
 		return nil
@@ -80,9 +83,31 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		rider.Outcome = "none"
 		return nil
 	}
-	saver, err := saverFor(ctx, tx, campaignID, foe.ID, nil, player.ID, rider.Ability, "none", rider.DC, encounter)
+	// Edda records no species but Human, so a character is a Human Humanoid.
+	creatureType, species := "humanoid", "human"
+	if !target.Player {
+		creatureType, species = npcType(encounter, target.ID), ""
+	}
+	spared, err := stat.RiderSpares(actionID, creatureType, species)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	if spared {
+		rider.Outcome = "exempt"
+		return nil
+	}
+	var saver *areaSaver
+	if target.Player {
+		saver, err = saverFor(ctx, tx, campaignID, attacker, nil, target.ID, rider.Ability, "none", rider.DC, encounter)
+	} else {
+		saver, err = statBlockSaver(ctx, tx, campaignID, attacker, target, rider.Ability, rider.DC, encounter)
+	}
 	if err != nil {
 		return err
+	}
+	if saver == nil {
+		rider.Outcome = "unresolved"
+		return nil
 	}
 	roll, err := saver.Save.Roll(dice)
 	if err != nil {
@@ -93,13 +118,12 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		rider.Outcome = "success"
 		return nil
 	}
-	m, err := encounter.Foe.Record()
+	m, err := stat.Record()
 	if err != nil {
 		return ErrActionRefresh
 	}
-	cast := uuid.NewString()
-	instance := srd521.ConditionInstance{ID: "foe-" + rider.Condition + ":" + cast, Condition: rider.Condition, Source: m.ID}
-	applied, err := ApplyConditionInstance(ctx, tx, campaignID, player.ID, encounter, instance, dice)
+	instance := srd521.ConditionInstance{ID: "foe-" + rider.Condition + ":" + uuid.NewString(), Condition: rider.Condition, Source: m.ID}
+	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
 	if err != nil {
 		return err
 	}
@@ -108,10 +132,62 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		return nil
 	}
 	rider.Outcome = "failure"
-	// Until the end of the target's next turn: the span runs out as the foe's
-	// next turn starts, after the player's turn has ended.
-	encounter.StartAffliction(combat.Affliction{CastID: cast, Spell: m.Name + " " + attack.Weapon, CasterID: foe.ID, TargetID: player.ID, InstanceID: instance.ID, Source: instance.Source}, 1)
+	// Until the end of the target's next turn: a hit during its own turn (an
+	// Opportunity Attack) leaves that turn's end alone.
+	encounter.AddTimed(combat.TimedCondition{HolderID: target.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: target.ID, SkipApplied: true})
 	return nil
+}
+
+// npcType is the creature type of a non-player creature's stat block, or "".
+func npcType(encounter *combat.Encounter, id uuid.UUID) string {
+	facts, ok := encounter.FactsOf(id)
+	if !ok {
+		return ""
+	}
+	m, err := npcRecord(facts)
+	if err != nil || m == nil {
+		return ""
+	}
+	return m.Type
+}
+
+// npcRecord is the stat block of a non-player creature, or nil.
+func npcRecord(facts combat.FoeFacts) (*srd521.Monster, error) {
+	var stat srd521.Monster
+	var err error
+	switch {
+	case facts.Foe != nil:
+		stat, err = facts.Foe.Record()
+	case facts.Bandit != nil:
+		stat, _, err = facts.Bandit.Record()
+	case facts.Beast != nil:
+		stat, _, err = facts.Beast.Record()
+	default:
+		return nil, nil
+	}
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	return &stat, nil
+}
+
+// statBlockSaver is the saving throw of a non-player creature with a pinned
+// stat block, or nil for one without. ability is Constitution.
+func statBlockSaver(ctx context.Context, tx pgx.Tx, campaignID, source uuid.UUID, actor *combat.EncounterActor, ability string, dc int, encounter *combat.Encounter) (*areaSaver, error) {
+	facts, ok := encounter.FactsOf(actor.ID)
+	if !ok || ability != "constitution" {
+		return nil, nil
+	}
+	stat, err := npcRecord(facts)
+	if err != nil || stat == nil {
+		return nil, err
+	}
+	con, ok := stat.Abilities["con"]
+	if !ok {
+		return nil, ErrActionRefresh
+	}
+	return saverForFacts(ctx, tx, campaignID, source, actor.ID, ability, "none", dc, encounter,
+		&game.CreatureFacts{ID: actor.ID, Name: actor.Name, HP: actor.HP, Defense: &game.SpellDefense{Constitution: con.Save}})
 }
 
 // riderNote words the rider for the turn's narrative.
@@ -121,9 +197,12 @@ func riderNote(attack *srd521.AttackReceipt, target string) string {
 		return ""
 	}
 	switch {
-	case r.Outcome == "none" || r.Roll == nil && r.Outcome == "":
+	case r.Outcome == "unresolved":
+		return fmt.Sprintf(" %s has no supported %s save; the %s condition needs a ruling.", target, r.Ability, r.Condition)
+	case r.Roll == nil:
 		return ""
-	case r.Outcome == "immune":
+	}
+	if r.Outcome == "immune" {
 		return fmt.Sprintf(" %s makes a %s saving throw (d20 %d = %d against DC %d) but can't have the %s condition.", target, r.Ability, r.Roll.Die, r.Roll.Total, r.DC, r.Condition)
 	}
 	word := "succeeds"

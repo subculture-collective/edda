@@ -1,8 +1,10 @@
 package srd521
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 const (
@@ -20,7 +22,7 @@ func HasDefyDeath(sheet *CharacterSheet) bool {
 func deathSaveDiceNote(r *ZeroHPReceipt) string {
 	switch len(r.DeathSaveDice) {
 	case 2:
-		return fmt.Sprintf(" Defy Death rolled %d and %d with %s; kept %d.", r.DeathSaveDice[0].Value, r.DeathSaveDice[1].Value, r.DeathSaveMode, r.Die)
+		return fmt.Sprintf(" %s rolled %d and %d with %s; kept %d.", cmp.Or(strings.Join(r.AdvantageFrom, " and "), "Defy Death"), r.DeathSaveDice[0].Value, r.DeathSaveDice[1].Value, r.DeathSaveMode, r.Die)
 	case 1:
 		return fmt.Sprintf(" Advantage and Disadvantage cancel; kept %d.", r.Die)
 	}

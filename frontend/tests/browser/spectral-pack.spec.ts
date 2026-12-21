@@ -11,10 +11,12 @@ for(const width of [1440,390]){
   const spell={id:'conjure-animals',label:'Conjure Animals',known:true,prepared:true,playable:true,components:['somatic','verbal'],components_available:true,source_id:'spell',slot_levels:[3]};
   await page.route(root,r=>r.fulfill({json:{...campaign(),rules_version:'srd-5.2.1'}}));
   await page.route(root+'/character',r=>r.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:{...fixture.sheet,spellcasting:{ability:'wisdom',modifier:{value:3,derivation:[]},spells:[spell]},resources:[],capabilities:[]}}}));
-  await page.route(root+'/rulings/scene?actor_id=hero',r=>r.fulfill({json:{actor_id:'hero',name:'Mira',location_id:'glade',exits:[],spectral_pack_revision:'actual-position',...(saved?{spectral_pack_cast:'pack-cast'}:{})}}));
+  await page.route(root+'/rulings/scene?actor_id=hero',r=>r.fulfill({json:{actor_id:'hero',name:'Mira',location_id:'glade',exits:[],spectral_pack_revision:'actual-position',...(saved?{spectral_pack_cast:'pack-cast',spectral_pack_creatures:[{id:'rival',name:'Rival'}]}:{})}}));
   await page.route(root+'/rulings/spectral-pack',r=>{
    const common={actor_id:'hero',location_id:'glade',revision:'actual-position'};
-   expect(r.request().postDataJSON()).toEqual(saved?{...common,cast_id:'pack-cast',distance_feet:6}:{...common,form:'birds',distance_feet:5,visible:true,unoccupied:true,clear_path:true});rulings++;
+   const seen={visible:true,unoccupied:true,clear_path:true};
+   const later=rulings===1?{...common,cast_id:'pack-cast',distance_feet:6}:{...common,cast_id:'pack-cast',distance_feet:10,travel_feet:30,creature_ids:['rival'],...seen};
+   expect(r.request().postDataJSON()).toEqual(saved?later:{...common,form:'birds',distance_feet:5,...seen});rulings++;
    return r.fulfill({status:204});
   });
   await page.route(root+'/character/action-preview?*',r=>r.fulfill({json:{intent,rules_version:'srd-5.2.1',expected_revision:'known-pack-current',available:rulings>0,targets:rulings?[{id:'hero',label:'Ruled placement'}]:[],options:[],costs:[{resource_id:'spell-slot-3',amount:1}],cost_status:'fixture-only',source_ids:[]}}));
@@ -58,6 +60,15 @@ for(const width of [1440,390]){
   await again.getByRole('button',{name:'Review pack ruling'}).click();
   await again.getByRole('button',{name:'Confirm pack ruling'}).click();
   await expect(again.getByRole('status')).toContainText('Pack ruling recorded');
-  expect(rulings).toBe(2);expect(posts).toBe(1);expect(game.actions).toEqual([]);
+  await again.getByLabel('Move the current pack').check();
+  await again.getByLabel('Pack move (feet)').fill('30');
+  await again.getByLabel('Destination distance (feet)').fill('10');
+  await again.getByLabel('Rival').check();
+  await again.getByLabel('Space is visible, clear and unoccupied').check();
+  await again.getByRole('button',{name:'Review pack ruling'}).click();
+  await expect(again).toContainText('Move 30 feet to a space 10 feet away');
+  await again.getByRole('button',{name:'Confirm pack ruling'}).click();
+  await expect(again.getByRole('status')).toContainText('Pack ruling recorded');
+  expect(rulings).toBe(3);expect(posts).toBe(1);expect(game.actions).toEqual([]);
  });
 }

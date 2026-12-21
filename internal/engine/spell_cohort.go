@@ -200,12 +200,24 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				excluded = append(excluded, c.ID.String())
 			}
 			fixture.Alarms = srd521.AddAlarm(fixture.Alarms, srd521.AlarmWard{CastID: request.ActionID.String(), Mode: srd521.AlarmMode(plan.Choice), SizeFeet: *ruled.Ruling.Size, Excluded: excluded, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.AlarmSeconds}, r.TimeAfter)
+		case srd521.DaylightSpell:
+			if plan.Daylight == nil || plan.Daylight.Ruling == nil || pc.CurrentLocationID == nil {
+				return nil, ErrActionRefresh
+			}
+			object := ""
+			if id := plan.Daylight.Ruling.Object; id != nil {
+				object = id.String()
+			}
+			fixture.Daylight = &srd521.DaylightEffect{CastID: request.ActionID.String(), LocationID: pc.CurrentLocationID.String(), ObjectID: object, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.DaylightSeconds}
+			if plan.Daylight.Darkness != "" {
+				casting.Concentration, fixture.Area = nil, nil
+			}
 		case srd521.ProduceFlameSpell:
 			// A new flame ends the caster's earlier one.
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell:
+		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell, srd521.BeaconOfHopeSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
@@ -317,6 +329,19 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 
 	case slow != nil && slow.Failed:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
+	case spell.ID == srd521.DaylightSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})
+		if plan.Daylight.Darkness != "" {
+			if encounter != nil && encounter.Zone != nil && encounter.Zone.CastID == plan.Daylight.Darkness {
+				endZone(encounter)
+			}
+			r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.DarknessSpell))
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: fmt.Sprintf("your Darkness (level %d slot) is dispelled", plan.Daylight.DarknessSlot)})
+		}
+	case spell.ID == srd521.GeasSpell:
+		if err := confirmGeas(ctx, tx, campaignID, pc, plan.Geas, first, sheet, r, request, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
 		if r.After == nil || len(targets) != 1 {
 			return nil, ErrActionRefresh
@@ -374,6 +399,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmSummonDragon(ctx, tx, campaignID, pc, plan, first, request, r, sheet); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.KnockSpell:
+		if err := confirmKnock(ctx, tx, campaignID, first, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.AnimateDeadSpell:
 		if err := confirmAnimateDead(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
 			return nil, err
@@ -384,6 +413,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case srd521.IsCoverage4Spell(spell.ID):
 		if err := confirmCoverage4(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
+			return nil, err
+		}
+	case srd521.ConjuredChoice(plan.Choice):
+		if err := confirmConjured(ctx, tx, campaignID, pc, encounter, plan, first, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.ConjureAnimalsSpell:
@@ -825,8 +858,16 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if r.Dice, r.Total, err = roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.HealingDice(sheet, dice)); err != nil {
 			return nil, err
 		}
-		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, nil); err != nil {
+		_, maximum, err := roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.BeaconDice(true, dice))
+		if err != nil {
 			return nil, err
+		}
+		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, maximum, nil); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.BeaconOfHopeSpell:
+		for _, t := range targets {
+			result(t, "Advantage on Wisdom saving throws and Death Saving Throws, and maximum Hit Points from healing, while you concentrate (up to 1 minute)")
 		}
 	case spell.ID == srd521.ResilientSphereSpell:
 		// Admission and its optional save were bound to the saved concentration above.
@@ -845,7 +886,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil {
 			return nil, err
 		}
-		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, func(t game.CohortTarget, entry *srd521.CohortResult) error {
+		_, maximum, err := srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.BeaconDice(true, dice))
+		if err != nil {
+			return nil, err
+		}
+		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, maximum, func(t game.CohortTarget, entry *srd521.CohortResult) error {
 			if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.PrayerLockKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, lock, t.ID, campaignID); err != nil {
 				return err
 			}
@@ -983,6 +1028,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		var outcome string
 		switch plan.Choice {
 		case srd521.ConditionCharmed:
+			if first.Kind == "creature" {
+				// A creature keeps no Charmed condition outside encounters; its
+				// Geas is what Charms it.
+				if err := endGeas(ctx, tx, campaignID, first.ID); err != nil {
+					return nil, err
+				}
+				outcome = "is freed from its Geas and no longer Charmed by it"
+				break
+			}
 			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionCharmed}})
 			if err != nil {
 				return nil, err
@@ -1022,10 +1076,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if first.Holder != uuid.Nil {
 			target = first.Holder
 		}
-		if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
-			return nil, err
-		} else if ended {
-			outcome += "; the Contact Other Plane incapacitation ends"
+		// A creature freed from a Geas holds no conditions of its own.
+		if first.Kind != "creature" {
+			if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
+				return nil, err
+			} else if ended {
+				outcome += "; the Contact Other Plane incapacitation ends"
+			}
 		}
 		result(first, outcome+". Diamond dust consumed")
 	case spell.ID == srd521.GentleReposeSpell:
@@ -1239,12 +1296,13 @@ func prayerRestBenefit(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID,
 	return benefit, nil
 }
 
-// healSpellRecipients restores a healing spell's one roll to each target. A
+// healSpellRecipients restores a healing spell's one roll to each target; a
+// target under Beacon of Hope regains maximum, the roll's largest result. A
 // Life Domain Cleric's Disciple of Life adds 2 plus the slot's level to each
 // creature a slot spell heals, and its Blessed Healer then restores the same
 // to the Cleric once, when a slot spell restored Hit Points to at least one
 // other creature. A cast with no slot gets neither.
-func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice, each func(game.CohortTarget, *srd521.CohortResult) error) error {
+func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice, maximum int, each func(game.CohortTarget, *srd521.CohortResult) error) error {
 	slot := 0
 	if r.SlotsAfter < r.SlotsBefore {
 		slot = r.SlotLevel
@@ -1252,9 +1310,20 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	extra := srd521.DiscipleOfLifeBonus(sheet, slot)
 	others := 0
 	for _, t := range targets {
-		entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total+extra, encounter, dice)
+		total := r.Total
+		beacon, err := game.BeaconOfHopeCastID(ctx, tx, campaignID, t.ID, r.TimeAfter)
 		if err != nil {
 			return err
+		}
+		if beacon != "" {
+			total = maximum
+		}
+		entry, err := healCohortTarget(ctx, tx, campaignID, t, total+extra, encounter, dice)
+		if err != nil {
+			return err
+		}
+		if beacon != "" {
+			entry.Outcome += "; Beacon of Hope gives the maximum"
 		}
 		restored := entry.HPAfter != nil && entry.HPBefore != nil && *entry.HPAfter > *entry.HPBefore
 		if t.Kind == "creature" {

@@ -22,7 +22,11 @@ func confirmScryingSave(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 	}
 	// The source's special knowledge and connection modifiers apply to this
 	// creature's real Wisdom save; its dice and total are never player-facing.
-	save, err := (srd521.AreaSave{DC: srd521.SpellSaveDC(sheet), Modifier: p.Subject.Defense.Wisdom + mod, Advantage: p.Subject.Defense.MagicResistance}).Roll(dice)
+	beacon, err := game.BeaconOfHopeCastID(ctx, tx, campaign, p.Subject.ID, r.TimeBefore)
+	if err != nil {
+		return false, err
+	}
+	save, err := (srd521.AreaSave{DC: srd521.SpellSaveDC(sheet), Modifier: p.Subject.Defense.Wisdom + mod, Advantage: p.Subject.Defense.MagicResistance || beacon != ""}).Roll(dice)
 	if err != nil {
 		return false, err
 	}

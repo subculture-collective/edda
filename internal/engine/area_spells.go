@@ -99,7 +99,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Advantage = true
 			s.Notes = append(s.Notes, srd521.MagicResistanceAdvantage)
 		}
-		return s, nil
+		return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}
 	var level, hp, maxHP, xp int
 	var stats []byte
@@ -172,7 +172,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Notes = append(s.Notes, srd521.HolyWardAdvantage)
 		}
 	}
-	return s, nil
+	return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
 }
 
 // hurt is what damage did to one creature.
@@ -239,6 +239,9 @@ func damageAreaCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUI
 	if damage.ZeroHP != nil {
 		h.Note += " " + damage.ZeroHP.Reason
 		h.Killed = damage.ZeroHP.After.Dead
+	}
+	if damage.Woke {
+		h.Note += " The damage wakes you."
 	}
 	return h, nil
 }
@@ -1085,7 +1088,16 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		// full, with no save. An object's ruling must state that it is not magical.
 		for _, o := range ruled.Objects {
 			outcome := "is unaffected: it is worn or carried, or magical"
-			if !*o.Object.Attended && !*o.Object.Magical {
+			silenced := false
+			if spell.ID == srd521.ShatterSpell {
+				var err error
+				if silenced, err = game.InSilence(ctx, tx, campaignID, o.ID); err != nil {
+					return err
+				}
+			}
+			if silenced {
+				outcome = "takes no Thunder damage: it is entirely inside a Silence"
+			} else if !*o.Object.Attended && !*o.Object.Magical {
 				var taken []string
 				for _, roll := range rolls {
 					taken = append(taken, fmt.Sprintf("%d %s", roll.Total, roll.Type))
@@ -1126,6 +1138,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Alarm", Outcome: fmt.Sprintf("guards the ruled area, no larger than a 20-foot Cube (%d feet), for 8 hours; whenever a creature touches or enters it, %s. Designated not to set it off: %s", *ruled.Ruling.Size, alert, ruled.Names())})
 	case srd521.SpikeGrowthSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Spike Growth", Outcome: fmt.Sprintf("the ruled %d-foot-radius Sphere of ground becomes Difficult Terrain for up to 10 minutes, camouflaged to look natural; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
+	case srd521.SilenceSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Silence", Outcome: fmt.Sprintf("no sound is created within or passes through the ruled %d-foot-radius Sphere for up to 10 minutes: everything entirely inside has Immunity to Thunder damage, creatures there are Deafened, and no spell with a Verbal component can be cast there; ruled entirely inside: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.DarknessSpell:
 		outcome := fmt.Sprintf("magical Darkness fills the ruled %d-foot-radius Sphere for up to 10 minutes: Darkvision can't see through it and nonmagical light can't illuminate it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())
 		dispelled, err := darknessDispels(ctx, tx, campaignID, pc, ruled)
@@ -1136,6 +1150,20 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			outcome += "; " + dispelled
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Darkness", Outcome: outcome})
+		if plan.Daylight != nil {
+			// Sunlight's Darkness rule: the casting is spent and nothing stays.
+			if r.After == nil {
+				return ErrActionRefresh
+			}
+			if err := removeOwnDarkness(ctx, tx, campaignID, pc.ID, r.After.ID, ""); err != nil {
+				return err
+			}
+			r.After = nil
+			if encounter != nil && encounter.Zone != nil && encounter.Zone.Spell == srd521.DarknessSpell {
+				endZone(encounter)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Darkness", Outcome: "your Daylight dispels it at once"})
+		}
 	case srd521.FogCloudSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Fog Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of fog fills the ruled area for up to 1 hour or until a strong wind disperses it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.StinkingCloudSpell:
@@ -1216,7 +1244,7 @@ func ruledMembers(encounter *combat.Encounter, ruling game.AreaRuling) []uuid.UU
 	return members
 }
 
-func turnKey(e *combat.Encounter) string { return fmt.Sprintf("%d-%d", e.Round, e.Turn) }
+func turnKey(e *combat.Encounter) string { return e.TurnKey() }
 
 // freeze marks the remains of a creature Cone of Cold killed as a frozen
 // statue. A character that is only at 0 Hit Points is not one.
@@ -1289,6 +1317,10 @@ func endZone(e *combat.Encounter) {
 	// Entangle's plants disappear when the spell ends.
 	if e.Zone != nil && e.Zone.Spell == srd521.EntangleSpell {
 		e.EndSource(srd521.EntangleSource)
+	}
+	// A creature is Deafened only while the Silence lasts.
+	if e.Zone != nil && e.Zone.Spell == srd521.SilenceSpell {
+		e.EndSource(srd521.SilenceSource)
 	}
 	// So do Black Tentacles' tentacles.
 	if e.Zone != nil && e.Zone.Spell == srd521.BlackTentaclesSpell {

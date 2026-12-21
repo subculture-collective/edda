@@ -17,16 +17,13 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestIntegrationMixedGhastOpportunityIsOneHit(t *testing.T) {
-	e := newCircleEnv(t, "Mixed-damage Ghast opportunity")
+func TestIntegrationMixedOpportunityIsOneHit(t *testing.T) {
+	e := newCircleEnv(t, "Mixed-damage opportunity")
 	e.entitle(srd521.DetectMagicID)
 	// The spell is cast outside the encounter and remains active through
 	// real initiative, so it imposes no attack-roll modifiers.
 	e.cast(srd521.DetectMagicID, 1, e.mira)
-	foe := e.placeStenchGhast("Ghast", 5, "")
-	e.dice.queue = []int{18, 1, 20}
-	start := e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, foe))
-	assertMixedGhastInitialStench(t, start)
+	foe := e.startRoster("Cultist", srd521.FoeCultistFanatic, 44, 5)
 	if e.concentrating() != srd521.DetectMagicID {
 		t.Fatal("actual concentrating Detect Magic fixture missing")
 	}
@@ -38,10 +35,10 @@ func TestIntegrationMixedGhastOpportunityIsOneHit(t *testing.T) {
 		t.Fatalf("inert retreat preview %+v", p)
 	}
 	req := e.request(move)
-	// Actual Ghast Bite: 18+5 hits, d8=8+3 Piercing, two d8=8+8
-	// Necrotic. The single real Constitution roll shows 9+2=11:
-	// succeeds vs damage 11 alone (DC 10), but fails total 27 (DC 13).
-	faces := []int{18, 8, 8, 8, 9}
+	// Pact Blade: 18+4 hits, d8=8+2 Slashing, 2d6=6+6 Necrotic. The single
+	// real Constitution roll shows 8+2=10: it succeeds vs the 10 Slashing
+	// alone (DC 10), but fails vs the total 22 (DC 11).
+	faces := []int{18, 8, 6, 6, 8}
 	for _, stage := range [][2]string{{"player_characters", "UPDATE"}, {"session_logs", "INSERT"}, {"turn_attempts", "INSERT"}} {
 		restore := rejectWrite(t, stage[0], stage[1])
 		e.dice.queue = slices.Clone(faces)
@@ -83,16 +80,16 @@ func TestIntegrationMixedGhastOpportunityIsOneHit(t *testing.T) {
 	receipt := payloadOf(t, turn)
 	hits := receipt.NPC
 	saves := receipt.Concentration
-	if len(hits) != 1 || hits[0].Weapon != "Bite" || hits[0].DamageType != "piercing" || hits[0].Damage != 27 ||
+	if len(hits) != 1 || hits[0].Weapon != "Pact Blade" || hits[0].DamageType != "slashing" || hits[0].Damage != 22 ||
 		!slices.Equal(hits[0].DamageDice, []int{8}) || len(hits[0].FoeExtra) != 1 || hits[0].FoeExtra[0].DamageType != "necrotic" ||
-		!slices.Equal(hits[0].FoeExtra[0].Dice, []int{8, 8}) || hits[0].FoeExtra[0].Damage != 16 ||
-		!slices.Contains(hits[0].SourceIDs, combat.OpportunitySource) || e.playerHP() != hp-27 ||
+		!slices.Equal(hits[0].FoeExtra[0].Dice, []int{6, 6}) || hits[0].FoeExtra[0].Damage != 12 ||
+		!slices.Contains(hits[0].SourceIDs, combat.OpportunitySource) || e.playerHP() != hp-22 ||
 		!e.actorOf(foe).ReactionSpent || e.encounter().DistanceTo(foe) != 10 || dice[win].calls != 5 {
 		t.Fatalf("real Opportunity rolled both parts but settled the wrong hit: HP %d→%d, rolls %d, attacks %+v %s", hp, e.playerHP(), dice[win].calls, hits, turn.Narrative)
 	}
-	if len(saves) != 1 || saves[0].Check == nil || saves[0].Check.DC == nil || *saves[0].Check.DC != 13 || saves[0].Check.Total != 11 ||
+	if len(saves) != 1 || saves[0].Check == nil || saves[0].Check.DC == nil || *saves[0].Check.DC != 11 || saves[0].Check.Total != 10 ||
 		saves[0].Before == nil || saves[0].After != nil || e.concentrating() != "" {
-		t.Fatalf("not one combined-source save at DC 13: %+v %s", saves, turn.Narrative)
+		t.Fatalf("not one combined-source save at DC 11: %+v %s", saves, turn.Narrative)
 	}
 	var meta struct {
 		After []int `json:"concentration_after_attack"`
@@ -102,37 +99,26 @@ func TestIntegrationMixedGhastOpportunityIsOneHit(t *testing.T) {
 		t.Fatalf("wrong attack attribution %+v", meta)
 	}
 	calls := e.dice.calls
-	if !jsonEqual(t, e.confirm(reqs[win]), turn) || e.dice.calls != calls || e.playerHP() != hp-27 {
+	if !jsonEqual(t, e.confirm(reqs[win]), turn) || e.dice.calls != calls || e.playerHP() != hp-22 {
 		t.Fatal("replay changed grouped hit")
 	}
 }
 
-func TestIntegrationMixedGhastOpportunityResistsOnlyPiercing(t *testing.T) {
+func TestIntegrationMixedOpportunityResistsOnlySlashing(t *testing.T) {
 	f := newFeatureTable(t, "barbarian2")
 	f.openFoe()
-	f.rosterFoe(srd521.FoeGhast)
-	f.exec(`UPDATE npcs SET hp=36 WHERE id=$1`, f.target)
-	start := f.act(combat.EncounterStart, "", f.target, 18, 1, 20)
-	assertMixedGhastInitialStench(t, start)
+	f.rosterFoe(srd521.FoeCultistFanatic)
+	f.exec(`UPDATE npcs SET hp=44 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.act(combat.EncounterRage, "", uuid.Nil)
 	hp := f.hp()
-	turn := f.act(combat.EncounterRetreat, "", uuid.Nil, 18, 8, 8, 8)
+	turn := f.act(combat.EncounterRetreat, "", uuid.Nil, 18, 8, 6, 6)
 	hits := opportunityReceipts(t, turn)
-	if len(hits) != 1 || hits[0].Damage != 21 || hits[0].Resistance == nil || hits[0].Resistance.Before != 27 || hits[0].Resistance.After != 21 || f.hp() != hp-21 {
-		t.Fatalf("expected one mixed hit (11 Piercing→5, 16 Necrotic unchanged): %+v %s", hits, turn.Narrative)
+	if len(hits) != 1 || hits[0].Damage != 17 || hits[0].Resistance == nil || hits[0].Resistance.Before != 22 || hits[0].Resistance.After != 17 || f.hp() != hp-17 {
+		t.Fatalf("expected one mixed hit (10 Slashing→5, 12 Necrotic unchanged): %+v %s", hits, turn.Narrative)
 	}
 	parts := hits[0].Resistance.Applied
-	if len(parts) != 1 || parts[0].DamageType != "piercing" || parts[0].Before != 11 || parts[0].After != 5 {
+	if len(parts) != 1 || parts[0].DamageType != "slashing" || parts[0].Before != 10 || parts[0].After != 5 {
 		t.Fatalf("wrong damage part resisted: %+v", parts)
-	}
-}
-
-// Keep the established adjacent, player-first scene: actual initiative also
-// runs the separate Stench save before either Bite fixture starts measuring.
-func assertMixedGhastInitialStench(t *testing.T, turn *engine.TurnResult) {
-	t.Helper()
-	saves := stenchOf(t, turn).Saves
-	if len(saves) != 1 || saves[0].Save.DC != 10 || !saves[0].Save.Success || saves[0].Outcome != "immune-to-this-ghast" {
-		t.Fatalf("expected exactly one initial Ghast Stench save, separate from the mixed hit: %+v", saves)
 	}
 }
