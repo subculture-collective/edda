@@ -24,7 +24,10 @@ type Space struct {
 	Obscurement string `json:"obscurement,omitempty"`
 	// Door optionally names one known door between the actor and the target
 	// (#146). The other facts describe the path with that door open.
-	Door     string `json:"door,omitempty"`
+	Door string `json:"door,omitempty"`
+	// Sunlight is a ruling that this creature stands in sunlight. It is read
+	// only by Sunlight Sensitivity; absent means no sunlight.
+	Sunlight bool   `json:"sunlight,omitempty"`
 	Revision string `json:"revision"`
 	// PackAlly is the declared state of the NPC's nearest ally relative to the
 	// player. It is read only by Pack Tactics; nil means unresolved.

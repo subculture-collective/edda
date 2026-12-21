@@ -25,6 +25,21 @@ import (
 	"github.com/google/uuid"
 )
 
+// paralyze rules a Paralyzed condition on an actor, as another source would.
+func (e *circleEnv) paralyze(id uuid.UUID) {
+	e.t.Helper()
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		for i := range enc.Actors {
+			if enc.Actors[i].ID != id {
+				continue
+			}
+			held, err := enc.Actors[i].Conditions.WithInstance(srd521.ConditionInstance{ID: "test-hold", Condition: srd521.ConditionParalyzed, Source: "srd-5.2.1:spells/hold-person"})
+			e.must(err)
+			enc.Actors[i].Conditions = held
+		}
+	})
+}
+
 // #1699, #1701: actual known Ghast in a confirmed encounter, exact resistance
 // rather than immunity, and a one-hit mixed damage receipt.
 func TestIntegrationGhastStatisticsAndBite(t *testing.T) {
@@ -61,9 +76,16 @@ func TestIntegrationGhastStatisticsAndBite(t *testing.T) {
 		t.Fatalf("Necrotic did not deal 5: hp=%d %s", e.npcHP(ghast), result.Narrative)
 	}
 
+	// The Ghast claws while Mira can be Paralyzed by it, and bites once she
+	// is: a ruled Paralyzed condition makes this turn a Bite.
+	end := game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEndTurn}
+	if p := e.prepare(end); !strings.Contains(strings.Join(p.Options, " "), "one Ghast Claw") {
+		t.Fatalf("claw preview %+v", p)
+	}
+	e.paralyze(e.mira)
+
 	// Actual end-turn preview uses the same source action, no hidden HP or
 	// inferred multiattack. Simultaneous confirmations commit exactly one.
-	end := game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEndTurn}
 	p := e.prepare(end)
 	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "one Ghast Bite") {
 		t.Fatalf("preview %+v", p)
@@ -75,7 +97,7 @@ func TestIntegrationGhastStatisticsAndBite(t *testing.T) {
 	before = campaignSnapshot(t, e.campaign)
 	for _, stage := range [][2]string{{"player_characters", "UPDATE"}, {"session_logs", "INSERT"}} {
 		restore := rejectWrite(t, stage[0], stage[1])
-		e.dice.queue = []int{15, 8, 8, 8}
+		e.dice.queue = []int{15, 15, 4, 4, 4, 4, 4, 4}
 		_, err := e.engine().ConfirmAction(context.Background(), e.campaign, first)
 		restore()
 		if err == nil || campaignSnapshot(t, e.campaign) != before || e.playerHP() != hp {
@@ -87,7 +109,7 @@ func TestIntegrationGhastStatisticsAndBite(t *testing.T) {
 	failures := make([]error, 2)
 	var wg sync.WaitGroup
 	for i, request := range requests {
-		en, err := engine.New(testPool, nil, config.LLMConfig{}, engine.WithActionDice(&fallFaces{faces: []int{15, 8, 8, 8}}))
+		en, err := engine.New(testPool, nil, config.LLMConfig{}, engine.WithActionDice(&fallFaces{faces: []int{15, 15, 4, 4, 4, 4, 4, 4}}))
 		e.must(err)
 		wg.Add(1)
 		go func() {
@@ -135,7 +157,7 @@ func TestIntegrationGhastWebAndTUI(t *testing.T) {
 	before := campaignSnapshot(t, g.campaign)
 	terminal, err := en.PreviewSpiritGuardians(ctx, g.campaign, intent)
 	g.must(err)
-	if !terminal.Available || !strings.Contains(strings.Join(terminal.Options, " "), "one Ghast Bite") {
+	if !terminal.Available || !strings.Contains(strings.Join(terminal.Options, " "), "one Ghast Claw") {
 		t.Fatalf("terminal %+v", terminal)
 	}
 	cfg := config.Config{}
@@ -170,15 +192,16 @@ func TestIntegrationGhastWebAndTUI(t *testing.T) {
 		t.Fatal("foreign/cancel wrote")
 	}
 	g.dice.calls = 0
-	g.dice.values = []int{14, 7, 7, 7}
+	// Claw: d20 15 hits, 2d6 show 6 and 6 (+3 = 15), and the save shows 20.
+	g.dice.values = []int{14, 5, 5, 19}
 	result := call(testUserID, "POST", "/action/confirm", string(raw), 200)
-	if !strings.Contains(result, "Bite") || g.number(`SELECT hp FROM player_characters WHERE id=$1`, g.cleric) != 11 {
-		t.Fatalf("Bite via HTTP hp=%d %s", g.number(`SELECT hp FROM player_characters WHERE id=$1`, g.cleric), result)
+	if !strings.Contains(result, "Claw") || g.number(`SELECT hp FROM player_characters WHERE id=$1`, g.cleric) != 23 {
+		t.Fatalf("Claw via HTTP hp=%d %s", g.number(`SELECT hp FROM player_characters WHERE id=$1`, g.cleric), result)
 	}
 	calls := g.dice.calls
 	replay, err := en.ConfirmAction(ctx, g.campaign, request)
 	g.must(err)
-	if !strings.Contains(replay.Narrative, "Bite") || g.dice.calls != calls || g.number(`SELECT hp FROM player_characters WHERE id=$1`, g.cleric) != 11 {
+	if !strings.Contains(replay.Narrative, "Claw") || g.dice.calls != calls || g.number(`SELECT hp FROM player_characters WHERE id=$1`, g.cleric) != 23 {
 		t.Fatal("TUI lost-receipt retry charged/rerolled")
 	}
 }

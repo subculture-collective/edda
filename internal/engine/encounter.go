@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -297,7 +296,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	attacks := []string{""}
 	if encounter.Foe != nil {
-		attacks = slices.Repeat([]string{foeAttack}, encounter.Foe.AttackCount(foeAttack))
+		drain, err := wightDrains(ctx, tx, campaignID, encounter, foeAttack, player.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		attacks = encounter.Foe.ActionSequence(foeAttack, drain)
 	}
 	if encounter.Beast != nil {
 		_, actions, err := encounter.Beast.Record()
@@ -326,6 +329,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// A defeated target ends the sequence; later attacks are not rolled.
 		if encounter.Status != "active" {
 			break
+		}
+		// Life Drain is a saving throw, not an attack roll.
+		if id == srd521.WightLifeDrain {
+			if err := emanation.lifeDrain(ctx, encounter, npc, player, fmt.Sprintf("npc-attack-%d", i)); err != nil {
+				return nil, nil, err
+			}
+			continue
 		}
 		var attack *srd521.AttackReceipt
 		var ac int
@@ -415,7 +425,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// A hit with a save rider (the Ghoul's Claw) forces the save after its
 		// damage.
 		if attack.SaveRider != nil && encounter.Foe != nil {
-			if err := foeRider(ctx, tx, campaignID, encounter, npc, player, attack, damage.HP, dice); err != nil {
+			if err := foeRider(ctx, tx, campaignID, encounter, npc.ID, *encounter.Foe, id, player, attack, damage.HP, dice); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -423,7 +433,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, err
 		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
-		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || id == combat.MeleeAttack(encounter.Foe))); err != nil {
+		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))); err != nil {
 			return nil, nil, err
 		}
 		receipts = append(receipts, attack)
@@ -533,6 +543,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		strength = srd521.FoeStrengthAttack(*encounter.Foe, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &target)
+	if encounter.SunlightSensitive(npc.ID) {
+		target.Disadvantage = append(target.Disadvantage, srd521.SunlightSensitivityDisadvantage)
+	}
 	// An Advantage rider that lasts for one attack roll is spent by this one.
 	encounter.SpendAdvantageAgainst(player.ID, npc.ID)
 	// A Sap hit gives only the NPC's next attack roll Disadvantage.
@@ -688,6 +701,12 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	attack.ZeroHP = damage.ZeroHP
 	if attack.Outcome != "miss" {
 		encounter.NoteHitYou(foe.ID)
+	}
+	// A Claw on a retreating player forces its save too.
+	if attack.SaveRider != nil && encounter.Foe != nil {
+		if err := foeRider(ctx, tx, campaignID, encounter, foe.ID, *encounter.Foe, id, player, attack, damage.HP, dice); err != nil {
+			return nil, nil, err
+		}
 	}
 	if err := applyQuasitRend(ctx, tx, campaignID, encounter, foe.ID, player.ID, id, attack, dice); err != nil {
 		return nil, nil, err

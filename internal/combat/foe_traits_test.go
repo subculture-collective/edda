@@ -146,3 +146,75 @@ func TestBeastFactsReadPackTacticsFromTheOtherFoes(t *testing.T) {
 		t.Fatal("a present ally needs its distance")
 	}
 }
+
+// Beside an ally a roster foe claws until the Claw's condition can add nothing:
+// against an Undead creature or a Paralyzed one it bites.
+func TestMeleeAttackOnAnotherCreature(t *testing.T) {
+	held, err := srd521.Conditions{}.WithInstance(srd521.ConditionInstance{ID: "hold", Condition: srd521.ConditionParalyzed, Source: "srd-5.2.1:spells/hold-person"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		slug, creatureType, want string
+		held                     srd521.Conditions
+	}{
+		{slug: srd521.FoeGhast, creatureType: "humanoid", want: "claw"},
+		{slug: srd521.FoeGhast, creatureType: "undead", want: "bite"},
+		{slug: srd521.FoeGhast, creatureType: "humanoid", want: "bite", held: held},
+		{slug: srd521.FoeGhoul, creatureType: "beast", want: "claw"},
+		{slug: srd521.FoeGhoul, creatureType: "undead", want: "bite"},
+		{slug: srd521.FoeWight, creatureType: "humanoid", want: srd521.WightSword},
+	} {
+		_, version, err := srd521.FoeRecord(tc.slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := MeleeAttackOn(&srd521.FoeStatBlock{Slug: tc.slug, Version: version}, tc.creatureType, tc.held); got != tc.want {
+			t.Fatalf("%s on a %s = %q", tc.slug, tc.creatureType, got)
+		}
+	}
+}
+
+// #1703 in sunlight a Wight rolls Initiative twice and keeps the lower; other
+// foes and a Wight out of the sun roll once.
+func TestSunlightGivesInitiativeDisadvantage(t *testing.T) {
+	start := func(slug string, sunlight bool, dice ...int) (*Encounter, uuid.UUID) {
+		t.Helper()
+		_, version, err := srd521.FoeRecord(slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := uuid.New()
+		space := foeSpace(5)
+		space.Sunlight = sunlight
+		queue := queueEncounterDice(dice)
+		e, err := NewEncounterWith(EncounterActor{ID: uuid.New(), Name: "Mira", HP: 40}, []FoeStart{
+			{Actor: EncounterActor{ID: id, Name: slug, HP: 20}, Facts: FoeFacts{Space: space, Foe: &srd521.FoeStatBlock{Slug: slug, Version: version}}},
+		}, 0, &queue)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(queue) != 0 {
+			t.Fatalf("unused dice %v", queue)
+		}
+		return e, id
+	}
+	// The player rolls 10; the Wight's 15 and 2 keep the 2.
+	e, id := start(srd521.FoeWight, true, 9, 14, 1)
+	if e.Active().ID == id || e.actor(id).InitiativeDie != 2 || !e.SunlightSensitive(id) {
+		t.Fatalf("sunlit Wight acts first: %+v", e.Actors)
+	}
+	// A higher second die changes nothing.
+	e, id = start(srd521.FoeWight, true, 9, 14, 19)
+	if e.Active().ID != id || e.actor(id).InitiativeDie != 15 {
+		t.Fatalf("kept the higher die: %+v", e.Actors)
+	}
+	e, id = start(srd521.FoeWight, false, 9, 14)
+	if e.Active().ID != id || e.SunlightSensitive(id) {
+		t.Fatalf("Wight out of the sun: %+v", e.Actors)
+	}
+	e, id = start(srd521.FoeZombie, true, 1, 14)
+	if e.SunlightSensitive(id) {
+		t.Fatal("a Zombie has no Sunlight Sensitivity")
+	}
+}

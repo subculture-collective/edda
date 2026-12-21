@@ -6,4 +6,4 @@ No roll occurs on approach, entry, previews, retries, or above 5 feet. Initiativ
 
 When initiative closes, the handoff clears only Stench’s own remaining timed Poisoned instances rather than saving them as unbounded out-of-encounter conditions. Defeating the Ghast while the encounter continues does not shorten the printed duration. Unrelated Poisoned sources and the 24-hour immunity ledger are unaffected.
 
-The web and trusted terminal use the normal saved End Turn result. It reports the save and result, not the private immunity records or creature identifiers. Claw is not included.
+The web and trusted terminal use the normal saved End Turn result. It reports the save and result, not the private immunity records or creature identifiers. The Ghast's Claw and Bite are in the [foe roster](foe-roster.md).

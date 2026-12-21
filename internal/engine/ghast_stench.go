@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
@@ -142,33 +141,9 @@ func (r *emanationRun) ghastStenchSaver(ctx context.Context, e *combat.Encounter
 	if actor.Player {
 		return saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e, nil)
 	}
-	f, ok := e.FactsOf(actor.ID)
-	if !ok {
-		return nil, nil
-	}
-	var stat srd521.Monster
-	var err error
-	switch {
-	case f.Foe != nil:
-		stat, err = f.Foe.Record()
-	case f.Bandit != nil:
-		stat, _, err = f.Bandit.Record()
-	case f.Beast != nil:
-		stat, _, err = f.Beast.Record()
-	default:
-		return nil, nil
-	}
-	if err != nil {
-		return nil, ErrActionRefresh
-	}
-	con, ok := stat.Abilities["con"]
-	if !ok {
-		return nil, ErrActionRefresh
-	}
 	// Stench isn't magical. The pinned Constitution save still flows
 	// through the normal save owner for Bless, Bane and condition modifiers.
-	return saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e,
-		&game.CreatureFacts{ID: actor.ID, Name: actor.Name, HP: actor.HP, Defense: &game.SpellDefense{Constitution: con.Save}})
+	return statBlockSaver(ctx, r.tx, r.campaignID, source, actor, "constitution", ghastStenchDC, e)
 }
 
 // ownsGhastStenchInstance addresses only this action's Poisoned

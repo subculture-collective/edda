@@ -46,7 +46,7 @@ type creatureSpec struct {
 	skills, senses, senseNote  string
 	languages                  []string
 	resist, immune, condImmune []string
-	tags                       []string
+	tags, gear                 []string
 	traits                     []string
 	attacks                    []creatureAttack
 	// other lists the non-attack actions in source order after the attacks,
@@ -255,7 +255,7 @@ func (s creatureSpec) matches(m Monster) error {
 		return bad("senses")
 	case !maps.Equal(m.Skills, kv(s.skills)) && !(len(m.Skills) == 0 && s.skills == ""):
 		return bad("skills")
-	case !slices.Equal(m.Languages, orEmpty(s.languages)) || len(m.Gear) != 0 || !slices.Equal(m.Tags, s.tags) && !(len(m.Tags) == 0 && len(s.tags) == 0):
+	case !slices.Equal(m.Languages, orEmpty(s.languages)) || !slices.Equal(m.Gear, orEmpty(s.gear)) || !slices.Equal(m.Tags, s.tags) && !(len(m.Tags) == 0 && len(s.tags) == 0):
 		return bad("languages, gear or tags")
 	case !slices.Equal(m.Resistances, s.resist) && !(len(m.Resistances) == 0 && len(s.resist) == 0), !slices.Equal(m.Immunities, s.immune) && !(len(m.Immunities) == 0 && len(s.immune) == 0),
 		!slices.Equal(m.ConditionImmunities, s.condImmune) && !(len(m.ConditionImmunities) == 0 && len(s.condImmune) == 0), len(m.Vulnerabilities) != 0:

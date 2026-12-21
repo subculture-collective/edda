@@ -44,7 +44,7 @@ func foeTraitOptions(slug string) []string {
 	case srd521.FoeGhoul:
 		return []string{"It claws while you are not Paralyzed, and bites twice (Multiattack) once you are. A Claw that hits forces a Constitution saving throw."}
 	case srd521.FoeGhast:
-		return []string{"It has Necrotic Resistance and Poison Immunity. One Bite is played; Claw and Stench require separate adjudication."}
+		return []string{"It claws while you are not Paralyzed, and bites once you are. A Claw that hits forces a Constitution saving throw.", "It has Necrotic Resistance and Poison Immunity, and its Stench can poison a creature that starts its turn within 5 feet."}
 	case srd521.FoeQuasit:
 		return []string{"Magic Resistance: the Quasit has Advantage on saving throws against magic. A Rend hit poisons its target until the start of the Quasit’s next turn, without a saving throw."}
 	case srd521.FoeSprite:
@@ -53,6 +53,11 @@ func foeTraitOptions(slug string) []string {
 		return []string{"Magic Resistance: it has Advantage on saving throws against spells."}
 	case srd521.FoeCultistFanatic:
 		return []string{"Spellcasting (Hold Person, 1/Day): it casts Hold Person on you as its Action at the start of its turn if you see it within 60 feet and are not Paralyzed; you make a Wisdom saving throw against DC 12. You may answer the casting with Counterspell."}
+	case srd521.FoeWight:
+		return []string{
+			"Multiattack: two Necrotic Sword or two Necrotic Bow attacks. Within 5 feet it replaces one Sword attack with Life Drain: on a failed DC 13 Constitution saving throw you take Necrotic damage and your Hit Point maximum decreases by the damage taken.",
+			"Sunlight Sensitivity: in sunlight it has Disadvantage on attack rolls and ability checks, its Initiative included. It has Necrotic Resistance and Poison Immunity.",
+		}
 	case srd521.FoeAnimatedArmor:
 		return []string{"It is a Construct: its Constitution saving throw against Shatter has Disadvantage. Multiattack: it makes two Slam attacks."}
 	}
@@ -88,12 +93,24 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	if closed > 0 {
 		options = append(options, fmt.Sprintf("The %s first moves %d feet toward %s, ending %d feet away.", m.Name, closed, pc.Name, distance))
 	}
+	if id != "" && turn.SunlightSensitive(turn.Active().ID) {
+		options = append(options, fmt.Sprintf("The %s is in sunlight: its attack rolls have Disadvantage.", m.Name))
+	}
 	if id == "" {
 		return append(options, fmt.Sprintf("End turn: at %d feet the %s has no attack it makes without a ruling; it does not attack.", distance, m.Name)), nil
 	}
 	_, a, err := turn.Foe.FoeAttack(id)
 	if err != nil {
 		return nil, err
+	}
+	if turn.Foe.Slug == srd521.FoeWight && id == srd521.WightSword && distance <= 5 {
+		fits, err := srd521.LifeDrainFits(pc.Stats, pc.MaxHP)
+		if err != nil {
+			return nil, err
+		}
+		if fits {
+			return append(options, fmt.Sprintf("End turn resolves one %s attack and then Life Drain (Multiattack): %s On a failed DC 13 Constitution saving throw against Life Drain you take 1d8 + 2 Necrotic damage and your Hit Point maximum decreases by the damage taken.", m.Name, a.Text)), nil
+		}
 	}
 	if n := turn.Foe.AttackCount(id); n > 1 {
 		return append(options, fmt.Sprintf("End turn resolves %d %s attacks (Multiattack): %s", n, m.Name, a.Text)), nil

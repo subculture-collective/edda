@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// The foe roster (docs/foe-roster.md; SRD 5.2.1 PDF pp. 304, 316 and
-// 325-326; adapted, see Attribution): the pinned stat blocks an encounter can
+// The foe roster (docs/foe-roster.md; SRD 5.2.1 PDF pp. 287-288, 304, 316,
+// 325-326 and 341; adapted, see Attribution): the pinned stat blocks an encounter can
 // field besides the Bandit and the Wolf and Brown Bear. Each record is checked
 // against its printed numbers, so a drifted record fails closed before any
 // roll. Every mechanic a record prints is either played here or listed as
@@ -28,6 +28,11 @@ import (
 //   - Zombie (Undead): Slam and Undead Fortitude (zombie.go).
 //   - Ghoul (Undead): Bite (a second damage type) and Claw (a Constitution
 //     save for Paralyzed). Multiattack is two Bites.
+//   - Ghast (Undead): Bite (a second damage type), Claw (a Constitution save
+//     for Paralyzed) and Stench.
+//   - Wight (Undead): Necrotic Sword and Necrotic Bow, two with Multiattack,
+//     one replaceable by Life Drain (wight.go), and Sunlight Sensitivity.
+//     Raising a slain Humanoid as a Zombie is retained.
 //   - Imp (Fiend): Sting (a second damage type) and Magic Resistance.
 //   - Cultist Fanatic (Humanoid): Pact Blade (a second damage type) and
 //     Spellcasting's Hold Person on the player, which a Counterspell can
@@ -68,6 +73,14 @@ const (
 	FoeAnimatedArmor  = "animated-armor"
 	FoeMummy          = "mummy"
 	FoeSprite         = "sprite"
+	FoeWight          = "wight"
+)
+
+// GhoulSource and GhastSource are the sources of the conditions a Ghoul's and
+// a Ghast's traits give.
+const (
+	GhoulSource = prefix + "monsters/ghoul"
+	GhastSource = prefix + "monsters/ghast"
 )
 
 // FoeProfile is the npcs.properties.srd521_target profile of a roster foe.
@@ -83,7 +96,7 @@ type FoeStatBlock struct {
 
 // FoeRosterSlugs lists the roster.
 func FoeRosterSlugs() []string {
-	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeVenomousSnake, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite}
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeVenomousSnake, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite, FoeWight}
 }
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
@@ -112,12 +125,17 @@ var foeImplemented = map[string][]string{
 		"action/melee-attack", "effect/bludgeoning-damage", "action/spellcasting", "spellcasting/at-will", "spell/light", "spell/thaumaturgy", "spell/bless", "spell/sanctuary"},
 	FoeGhoul: {"monster/stat-block", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "action/multiattack", "action/melee-attack",
 		"effect/piercing-damage", "effect/necrotic-damage", "effect/slashing-damage", "requirement/target-not-undead-or-elf", "save/con", "condition/paralyzed"},
-	// Ghast's Stench and Claw are pinned but retained, not executed by this
-	// bounded statistics/Bite adapter. The only played attack is Bite.
 	FoeGhast: {"monster/stat-block", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision",
 		"action/melee-attack", "effect/piercing-damage", "effect/necrotic-damage",
 		"trait/stench", "save/con", "area/emanation", "target/creatures-starting-turn-in-area", "condition/poisoned", "save/success-immunity",
 		"effect/slashing-damage", "requirement/target-non-undead", "condition/paralyzed"},
+	FoeWight: {"monster/stat-block", "monster/skills", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision",
+		"trait/sunlight-sensitivity", "requirement/in-sunlight", "check/disadvantage", "attack/disadvantage",
+		"action/multiattack", "multiattack/any-combination", "multiattack/replace-attack", "action/melee-attack", "action/ranged-attack",
+		"effect/slashing-damage", "effect/piercing-damage", "effect/necrotic-damage",
+		"action/saving-throw", "save/con", "target/creature", "effect/hit-point-maximum-reduction",
+		// Raising a Humanoid Life Drain slew as a Zombie, retained.
+		"effect/rise-as-zombie", "limit/controlled-zombies"},
 	FoeAnimatedArmor: {"monster/stat-block", "defense/damage-immunity", "defense/condition-immunity", "sense/blindsight", "action/multiattack", "action/melee-attack", "effect/bludgeoning-damage"},
 	FoeCultistFanatic: {"monster/stat-block", "monster/skills", "action/melee-attack", "effect/slashing-damage", "effect/necrotic-damage", "action/spellcasting", "spellcasting/spell-attack-bonus", "spellcasting/at-will", "limit/per-day",
 		"spell/hold-person",
@@ -139,7 +157,7 @@ var ghoulSpec = creatureSpec{slug: FoeGhoul, file: "160", typ: "undead", size: "
 
 // ghastSpec is the distinct Ghast source (PDF p. 287). It is not a Ghoul:
 // its Wisdom save is proficient, Necrotic is a resistance, and it has no
-// Multiattack. The exact retained Claw/Stench are not admitted actions.
+// Multiattack.
 var ghastSpec = creatureSpec{slug: FoeGhast, file: "160", typ: "undead", size: "medium", align: "Chaotic Evil", cr: "2", ac: 13, initiative: 3, passive: 10, hp: "8d8", speeds: "walk 30", scores: "16 17 10 11 10 8", saves: "wis 2",
 	senses: "darkvision 60", languages: []string{"Common"}, resist: []string{"necrotic"}, immune: []string{"poison"}, condImmune: []string{"charmed", "exhaustion", "poisoned"}, traits: []string{"trait/stench"},
 	attacks: []creatureAttack{{"bite", "Bite", 5, "1d8+3", "piercing", "effect/necrotic-damage 2d8"}, {"claw", "Claw", 5, "2d6+3", "slashing", ""}}}
@@ -185,6 +203,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 		data = monsters153JSON
 	case FoeSprite:
 		data = spriteMonstersJSON
+	case FoeWight:
+		data = monsters177JSON
 	default:
 		return Monster{}, "", fmt.Errorf("unsupported foe %q", slug)
 	}
@@ -228,6 +248,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 			ok = ok && cultistFanaticShape(m)
 		case FoeSprite:
 			ok = ok && spriteShape(m)
+		case FoeWight:
+			ok = ok && wightShape(m)
 		}
 		if !ok {
 			return Monster{}, "", fmt.Errorf("unsupported %s mechanics", m.Name)
@@ -288,20 +310,23 @@ var foeAttacks = map[string][]string{
 	FoePriestAcolyte:  {"radiant-flame"},
 	FoeZombie:         {"slam"},
 	FoeGhoul:          {"claw", "bite"},
-	FoeGhast:          {"bite"},
+	FoeGhast:          {"claw", "bite"},
 	FoeImp:            {"sting"},
 	FoeQuasit:         {QuasitRend},
 	FoeVenomousSnake:  {"bite"},
 	FoeCultistFanatic: {"pact-blade"},
 	FoeAnimatedArmor:  {"slam"},
 	FoeSprite:         {SpriteNeedleSword},
+	FoeWight:          {WightSword, WightBow},
 }
 
 // foeMultiattack is how many times a foe makes an attack when it picks it:
-// the Ghoul's Multiattack is two Bites, the Animated Armor's two Slams.
+// the Ghoul's Multiattack is two Bites, the Animated Armor's two Slams and
+// the Wight's two Necrotic Swords or two Necrotic Bows.
 var foeMultiattack = map[string]map[string]int{
 	FoeGhoul:         {"bite": 2},
 	FoeAnimatedArmor: {"slam": 2},
+	FoeWight:         {WightSword: 2, WightBow: 2},
 }
 
 // AttackCount is how many attacks the foe makes with its Attack action when

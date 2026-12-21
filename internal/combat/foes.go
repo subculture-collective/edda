@@ -46,6 +46,16 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		return nil, err
 	}
 	e.Space, e.Bandit, e.Beast, e.Foe, e.NPCTactic = foes[0].Facts.Space, foes[0].Facts.Bandit, foes[0].Facts.Beast, foes[0].Facts.Foe, foes[0].Facts.Tactic
+	if sunlit(foes[0].Facts) {
+		first := e.actor(foes[0].Actor.ID)
+		if err := lowerInitiative(first, dice); err != nil {
+			return nil, err
+		}
+		if p := e.player(); first.Initiative <= p.Initiative {
+			e.Actors = []EncounterActor{*p, *first}
+		}
+		e.ResetBudget()
+	}
 	if len(foes) == 1 {
 		return e, nil
 	}
@@ -60,6 +70,11 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		foe.Initiative, foe.InitiativeDie = n+foe.Initiative, n
 		facts := f.Facts
 		foe.Foe = &facts
+		if sunlit(facts) {
+			if err := lowerInitiative(&foe, dice); err != nil {
+				return nil, err
+			}
+		}
 		// After every actor with an equal or higher total.
 		at := len(e.Actors)
 		for i, a := range e.Actors {
@@ -72,6 +87,31 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 	}
 	e.ResetBudget()
 	return e, nil
+}
+
+// sunlit reports a foe whose Sunlight Sensitivity applies where it stands.
+func sunlit(f FoeFacts) bool {
+	return f.Foe != nil && f.Space != nil && f.Space.Sunlight && f.Foe.SunlightSensitive()
+}
+
+// lowerInitiative rolls the second d20 of Disadvantage on a foe's Initiative,
+// a Dexterity check, and keeps the lower.
+func lowerInitiative(a *EncounterActor, dice srd521.Dice) error {
+	n := dice.Intn(20) + 1
+	if n < 1 || n > 20 {
+		return fmt.Errorf("invalid initiative dice")
+	}
+	if n < a.InitiativeDie {
+		a.Initiative, a.InitiativeDie = a.Initiative-a.InitiativeDie+n, n
+	}
+	return nil
+}
+
+// SunlightSensitive reports a creature that has Disadvantage on attack rolls
+// and ability checks because sunlight is ruled where it stands.
+func (e *Encounter) SunlightSensitive(id uuid.UUID) bool {
+	foe, space := e.RosterOf(id), e.SpaceOf(id)
+	return foe != nil && space != nil && space.Sunlight && foe.SunlightSensitive()
 }
 
 // Foes lists the foes in initiative order, defeated ones included.

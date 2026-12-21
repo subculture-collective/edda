@@ -132,6 +132,41 @@ func MeleeAttack(p *srd521.FoeStatBlock) string {
 	return ""
 }
 
+// IsMeleeAttack reports that id is one of the roster foe's melee attacks.
+func IsMeleeAttack(p *srd521.FoeStatBlock, id string) bool {
+	if p == nil {
+		return false
+	}
+	_, a, err := p.FoeAttack(id)
+	return err == nil && a.Attack.Kind == "melee"
+}
+
+// MeleeAttackOn is a roster foe's attack on a creature of creatureType beside
+// it: the first melee attack whose save rider can add something, or its last
+// melee attack when none can (the Ghoul bites an Undead or a Paralyzed
+// creature).
+func MeleeAttackOn(p *srd521.FoeStatBlock, creatureType string, held srd521.Conditions) string {
+	if p == nil {
+		return ""
+	}
+	chosen := ""
+	for _, id := range p.Attacks() {
+		_, a, err := p.FoeAttack(id)
+		if err != nil || a.Attack.Kind != "melee" {
+			continue
+		}
+		chosen = id
+		rider, _ := p.Rider(id)
+		if rider == nil {
+			return id
+		}
+		if spared, err := p.RiderSpares(id, creatureType, ""); err == nil && !spared && !held.Has(rider.Condition) {
+			return id
+		}
+	}
+	return chosen
+}
+
 // NoteFoeSpell records a resolved foe spell for the confirmation's receipt.
 func (e *Encounter) NoteFoeSpell(r *srd521.FoeSpellReceipt) { e.foeSpells = append(e.foeSpells, r) }
 

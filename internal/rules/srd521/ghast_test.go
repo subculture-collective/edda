@@ -46,10 +46,11 @@ func TestRosterGhastStatistics(t *testing.T) {
 }
 
 // #1701 one Bite, not its neighboring Ghoul's Multiattack. Typed damage
-// parts are a single hit and double their dice on critical hits.
+// parts are a single hit and double their dice on critical hits. #1702 the
+// Claw's second effect is its own DC 10 save.
 func TestRosterGhastBite(t *testing.T) {
 	p := foeProfile(t, FoeGhast)
-	if !slices.Equal(p.Attacks(), []string{"bite"}) || p.AttackCount("bite") != 1 {
+	if !slices.Equal(p.Attacks(), []string{"claw", "bite"}) || p.AttackCount("bite") != 1 || p.AttackCount("claw") != 1 {
 		t.Fatal("wrong roster action")
 	}
 	r, err := ResolveFoeAttack(p, "bite", 13, 5, IncomingAttack{}, &attackDice{values: []int{14, 7, 7, 7}})
@@ -65,7 +66,17 @@ func TestRosterGhastBite(t *testing.T) {
 	if err != nil || r.Outcome != "miss" || len(r.FoeExtra) != 0 || r.Damage != 0 {
 		t.Fatalf("miss %+v %v", r, err)
 	}
-	for _, name := range []string{"claw", "stench", "multiattack"} {
+	// Claw +5: 2d6 + 3 Slashing, no second damage part.
+	r, err = ResolveFoeAttack(p, "claw", 13, 5, IncomingAttack{}, &attackDice{values: []int{14, 1, 2}})
+	if err != nil || r.Outcome != "hit" || r.Total != 20 || r.Damage != 8 || r.DamageType != "slashing" || len(r.FoeExtra) != 0 ||
+		r.SaveRider == nil || r.SaveRider.Ability != "constitution" || r.SaveRider.DC != 10 || r.SaveRider.Condition != ConditionParalyzed {
+		t.Fatalf("Claw %+v %v", r, err)
+	}
+	r, err = ResolveFoeAttack(p, "claw", 13, 5, IncomingAttack{}, &attackDice{values: []int{0}})
+	if err != nil || r.Outcome != "miss" || r.Damage != 0 {
+		t.Fatalf("missed Claw %+v %v", r, err)
+	}
+	for _, name := range []string{"stench", "multiattack"} {
 		if _, _, err = p.FoeAttack(name); err == nil {
 			t.Fatal("unqualified attack admitted:", name)
 		}

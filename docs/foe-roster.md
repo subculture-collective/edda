@@ -12,7 +12,8 @@ spellcasting Humanoids.
 | `priest-acolyte` | Priest Acolyte (PDF p. 316) | Humanoid | Radiant Flame beyond 5 and within 60 feet; Divine Aid's Healing Word on itself |
 | `zombie` | Zombie (PDF pp. 343-344) | Undead | Slam within 5 feet; Undead Fortitude |
 | `ghoul` | Ghoul (PDF p. 288) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise two Bites (Piercing and Necrotic) |
-| `ghast` | Ghast (PDF p. 287) | Undead | One Bite (Piercing and Necrotic); Necrotic Resistance, Poison Immunity; Claw and Stench retained, not played |
+| `ghast` | Ghast (PDF p. 287) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise one Bite (Piercing and Necrotic); [Stench](ghast-stench.md); Necrotic Resistance, Poison Immunity |
+| `wight` | [Wight](wight.md) (PDF p. 341) | Undead | Two Necrotic Sword or Necrotic Bow attacks; Life Drain in place of one Sword attack; Sunlight Sensitivity |
 | `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance |
 | `cultist-fanatic` | Cultist Fanatic (PDF p. 278) | Humanoid | Hold Person on you as its Action; Pact Blade (Slashing and Necrotic) |
 | `animated-armor` | Animated Armor (PDF p. 259) | Construct | Two Slams |
@@ -52,10 +53,10 @@ slug or a stale revision is not offered as a target. The other target facts
   and Dispel Evil and Good, and Hold Person. Its Armor Class, saving throws,
   creature type and Exhaustion immunity replace the values of its spell
   defense ruling.
-- It makes Opportunity Attacks and attacks allies with its first melee attack.
-  The Priest Acolyte plays none, so it makes neither. Against an ally the
-  Ghoul claws, whose save rider is not played, and a Multiattack's count
-  applies.
+- It makes Opportunity Attacks with its first melee attack. It attacks an ally
+  with its first melee attack whose save rider can add something: a Ghoul or a
+  Ghast bites an Undead or a Paralyzed creature. A Multiattack's count applies.
+  The Priest Acolyte plays no melee attack, so it makes neither.
 - A foe whose attack has Multiattack makes it that many times when it picks the
   attack: two Bites for the Ghoul, two Slams for the Animated Armor. A reaction
   that waits mid-sequence resumes with the same attack.
@@ -71,13 +72,15 @@ slug or a stale revision is not offered as a target. The other target facts
   Uncanny Dodge halves each part, and Deflect Attacks' reduction goes on to the
   further parts once the weapon part is spent. A hit on an ally deals each part
   as its own instance.
-- **Save rider (Ghoul's Claw).** A hit forces a Constitution saving throw, DC
-  10. On a failure you have the Paralyzed condition until the end of your next
-  turn: it runs out as the Ghoul's next turn starts. The save is rolled after
-  the damage, with your Aura of Protection, Bless and Bane, and Holy Ward. It
-  is not rolled when the hit left you at 0 Hit Points. Edda records no species,
-  so you count as neither an Undead nor an elf: the Claw's exception for them
-  is not played.
+- **Save rider (Ghoul's and Ghast's Claw).** A hit forces a Constitution
+  saving throw, DC 10. On a failure the target has the Paralyzed condition
+  until the end of its next turn. The save is rolled after the damage and is
+  not rolled when the hit left the target at 0 Hit Points. You save with your
+  Aura of Protection, Bless and Bane, and Holy Ward. A creature saves with its
+  stat block; one without a stat block is not paralyzed, and the turn says the
+  condition needs a ruling. Neither Claw forces the save on an Undead. The
+  Ghoul's also spares an elf; Edda's only species is Human, so no character is
+  spared. Poison Immunity does not stop the condition.
 - **Undead Fortitude (Zombie).** Damage that would reduce it to 0 Hit Points
   rolls a Constitution saving throw (DC 5 + the damage) and leaves it at 1 on a
   success, unless the damage is Radiant or from a Critical Hit. It applies to
@@ -143,7 +146,7 @@ automatic Critical Hit.
 
 ## Holy Ward
 
-A save a roster Fiend or Undead forces on you, the Ghoul's Claw, gives a Paladin
+A save a roster Fiend or Undead forces on you, such as a Claw or Life Drain, gives a Paladin
 with a shining Holy Nimbus (Oath of Devotion, level 20) Advantage while its aura
 is active, that is, while it isn't Incapacitated (#882). A save a Humanoid forces,
 the Cultist's Hold Person, gets none. The receipt names Holy Ward.
@@ -156,18 +159,17 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
 - The Priest Acolyte's Mace, Light, Thaumaturgy, Bless and Sanctuary, and the
   Lemure's Hellish Restoration, are retained and never run.
 - Divine Aid and Hold Person are tracked per encounter, not per day.
-- The Claw's save rider and the Cultist's Hold Person are played against the
-  player only. An ally is not forced to save, so Aura of Protection and Aura of
-  Courage still have no ally save to add to (#870, #872). An ally also has no
-  stat-block saving throw or Paralyzed handling here, and Edda knows no
-  distance between an ally and the Paladin beyond a within-5-feet ruling.
+- The Cultist's Hold Person is played against the player only. A Claw makes a
+  creature save with its stat block alone: Edda knows no distance between an
+  ally and the Paladin beyond a within-5-feet ruling, so Aura of Protection and
+  Aura of Courage add nothing to it (#870, #872).
 - No roster foe casts Magic Missile, so Shield's protection against it is not
   played.
 
 ## Verification
 
 - `internal/rules/srd521/foe_roster_test.go` and `foe_traits_test.go`: pinned
-  records, drift, attacks, second damage parts, the Claw's rider, Hold Person,
+  records, drift, attacks, second damage parts, the Claws' rider, Hold Person,
   Magic Resistance, Holy Ward and the Ghoul's statistics (#1696, #1697).
 - `internal/combat/foe_traits_test.go`: Claw or Bite, who casts Hold Person,
   the end of a foe's spell and Pack Tactics between NPCs.
@@ -175,6 +177,11 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
   Claw and its Paralyzed span, two damage types, Multiattack, Undead
   Fortitude, Magic Resistance, Shatter against a Construct, a foe's Hold
   Person with and without Counterspell, and Holy Ward.
+- `internal/rules/srd521/ghast_test.go` and `wight_test.go`: the Ghast's and
+  Wight's records and attacks, Life Drain and the Claws' exemptions.
+- `internal/handlers/undead_actions_integration_test.go` (PostgreSQL): the
+  Ghast's Claw, an allied Ghoul's Claw, and the Wight's attacks, Life Drain and
+  sunlight.
 - `internal/handlers/foe_roster_integration_test.go` (PostgreSQL): the
   Counterspell window, its preview, each outcome, replay and the spent use;
   Healing Word without a reactor; Protection from Evil and Good, Fire Immunity
