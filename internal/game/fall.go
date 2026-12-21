@@ -194,31 +194,20 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	p.ExpectedRevision = fmt.Sprintf("fall-v1:%x", sha256.Sum256(encoded))
 	height := *fall.HeightFeet
 	count := srd521.FallDice(height)
-	damage := "no damage (under 10 feet), and you land on your feet"
-	if count > 0 {
-		damage = fmt.Sprintf("%dd6 Bludgeoning damage, then the Prone condition unless you take no damage", count)
-	}
-	capped := ""
-	if height >= 10*(srd521.FallMaxDice+1) {
-		capped = fmt.Sprintf(" (capped at %dd6)", srd521.FallMaxDice)
-	}
-	p.Options = []string{fmt.Sprintf("Fall %d feet onto %s: %s%s. Current HP %d.", height, map[string]string{srd521.FallSolid: "solid ground", srd521.FallWater: "water"}[fall.Landing], damage, capped, pc.HP)}
+	prone := conditions.IsProne()
+	p.Options = []string{fallLandingPreview(height, fall.Landing, pc.HP, prone, feather)}
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/falling"}
-	if count > 0 {
+	if prone || count > 0 && !feather {
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
-	if conditions.IsProne() {
-		p.Options = append(p.Options, "You are already Prone.")
-	}
 	if feather {
-		p.Options = append(p.Options, fmt.Sprintf("Feather Fall: you descend %d feet each round and land before the spell ends, so you take no falling damage and don't fall Prone; the spell ends for you.", srd521.FeatherFallDescentFeet))
 		p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.FeatherFallSpell))
 	}
 	if reduction > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Reaction: Slow Fall reduces the falling damage by %d (5 × Monk level), before any Resistance; with no damage you don't fall Prone.", reduction))
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/slow-fall", "srd-5.2.1:content/combat/reactions")
-	} else if fall.Landing == srd521.FallWater {
+	} else if !feather && fall.Landing == srd521.FallWater {
 		if intent.Skill == "" {
 			p.Options = append(p.Options, fmt.Sprintf("No Reaction used. You could instead use your Reaction for a DC %d Strength (Athletics) or Dexterity (Acrobatics) check to halve the damage.", srd521.FallWaterDC))
 		} else {
@@ -231,6 +220,30 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	p.Reason = ""
 	result.Fall = fall
 	return result, nil
+}
+
+// fallLandingPreview distinguishes retaining Prone from acquiring it on landing.
+func fallLandingPreview(height int, landing string, hp int, prone, feather bool) string {
+	count := srd521.FallDice(height)
+	damage := "no damage (under 10 feet)"
+	switch {
+	case feather:
+		damage = fmt.Sprintf("Feather Fall: descend %d feet each round, land without falling damage, and end the spell for you", srd521.FeatherFallDescentFeet)
+	case count > 0:
+		damage = fmt.Sprintf("%dd6 Bludgeoning damage", count)
+		if height >= 10*(srd521.FallMaxDice+1) {
+			damage += fmt.Sprintf(" (capped at %dd6)", srd521.FallMaxDice)
+		}
+	}
+	switch {
+	case prone:
+		damage += "; you remain Prone"
+	case feather || count == 0:
+		damage += "; you do not fall Prone"
+	default:
+		damage += "; you fall Prone unless you take no damage"
+	}
+	return fmt.Sprintf("Fall %d feet onto %s: %s. Current HP %d.", height, map[string]string{srd521.FallSolid: "solid ground", srd521.FallWater: "water"}[landing], damage, hp)
 }
 
 // prepareProneStand ends a saved Prone condition outside an encounter. No

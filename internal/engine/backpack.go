@@ -65,6 +65,21 @@ func (e *Engine) DeclareBackpackVolume(ctx context.Context, campaign, owner, act
 	if reason != "" {
 		return RulingRefusal{Reason: reason, Conflict: true}
 	}
+	// Compare the saved unit volume under the same locks and integer
+	// normalization used by the Backpack read. An unchanged observation
+	// must not invalidate a prepared pack or add a second history entry.
+	var unchanged bool
+	err = tx.QueryRow(ctx, `SELECT COALESCE((stats->'srd521_backpack_volumes'->>$1::text)::bigint = $4::bigint, false)
+		FROM player_characters WHERE id=$3 AND campaign_id=$2`, item.String(), campaign, actor, milliCuFt).Scan(&unchanged)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRulingNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if unchanged {
+		return nil
+	}
 	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_backpack_volumes}',COALESCE(stats->'srd521_backpack_volumes','{}'::jsonb)||jsonb_build_object($1::text,$4::bigint)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$2`, item.String(), campaign, actor, milliCuFt)
 	if err != nil {
 		return err
