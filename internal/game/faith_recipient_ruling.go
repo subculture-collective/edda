@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -11,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 type FaithRecipientDeclaration struct {
@@ -148,6 +150,16 @@ func faithDisclosedCreature(raw []byte) bool {
 }
 
 func preparePublicFaithTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, lock bool) (*StoredAction, error) {
+	if PublicFaithCaster(c, pc) {
+		enc, err := ReadEncounter(ctx, db, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if enc != nil && enc.Status == "active" {
+			return prepareJoinedBanditFaith(ctx, db, c, pc, result, enc, lock)
+		}
+	}
+
 	scene, err := FaithRecipientChoices(ctx, db, c, pc, nil, lock)
 	if err != nil || scene == nil {
 		return result, err
@@ -188,5 +200,68 @@ func preparePublicFaithTargets(ctx context.Context, db statedb.DBTX, c domain.Ca
 	}
 	result.Preview.ExpectedRevision = fmt.Sprintf("public-faith-v1:%x", sha256.Sum256(raw))
 	result.Preview.Options = []string{"Shield of Faith; self or one owner-certified known creature within 60 feet and clear path; Bonus Action; verbal, somatic and Holy Symbol; one level 1 slot; concentration up to 10 minutes; +2 AC once."}
+	return result, nil
+}
+
+// prepareJoinedBanditFaith uses the established two-actor encounter, not the
+// initial admission distance or a transferable outside-combat certification.
+func prepareJoinedBanditFaith(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, enc *combat.Encounter, lock bool) (*StoredAction, error) {
+	if len(enc.Actors) != 2 || !enc.Active().Player || enc.Active().ID != pc.ID ||
+		enc.Active().Has(srd521.ConditionBlinded) || enc.Active().IsIncapacitated() {
+		return result, nil
+	}
+	foe := enc.FocusFoe()
+	if foe == nil || foe.Player || foe.Ally || foe.HP <= 0 || foe.Hidden != nil || foe.Has(srd521.ConditionInvisible) || enc.Unseen(foe.ID) {
+		return result, nil
+	}
+	space := enc.Space // the authoritative relation for exactly these two actors
+	if space == nil || space.Validate() != nil || !space.SeenWithin(60) || space.Door != "" ||
+		(space.Light != "bright" && space.Light != "dim") || space.Obscurement != "none" || space.Revision == "" {
+		return result, nil
+	}
+	members, err := readAdmittedBandit(ctx, db, c, pc, lock, false)
+	if err != nil || len(members) != 1 || members[0].ID != foe.ID || members[0].Bandit == nil {
+		return result, err
+	}
+	a, err := readBanditAdmission(ctx, db, c.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
+	if !a.admitted || a.npc != foe.ID || a.location != *pc.CurrentLocationID || a.joined == nil || *a.joined != enc.ID {
+		return result, nil
+	}
+	var target HealingTarget
+	var props []byte
+	var locRevision string
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF n, loc"
+	}
+	err = db.QueryRow(ctx, `SELECT n.id,n.name,n.hp,n.updated_at,n.properties,loc.updated_at::text
+		FROM npcs n JOIN locations loc ON loc.id=n.location_id AND loc.campaign_id=n.campaign_id
+		WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.id=$3 AND n.alive AND n.hp>0`+locking,
+		c.ID, *pc.CurrentLocationID, foe.ID).Scan(&target.ID, &target.Name, &target.HP, &target.UpdatedAt, &props, &locRevision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if target.HP != foe.HP || target.Name != foe.Name || !eligibleBanditCandidate(props) {
+		return result, nil
+	}
+	witnessed, err := banditWitness(ctx, db, c.ID, pc.ID, *pc.CurrentLocationID, foe.ID, a.basis, target.Name)
+	if err != nil || !witnessed {
+		return result, err
+	}
+	target.Space = *space
+	raw, err := json.Marshal([]any{result.Preview.ExpectedRevision, enc.ID, enc.Round, enc.Turn, a.revision, locRevision, target})
+	if err != nil {
+		return nil, err
+	}
+	result.HealingTargets = append(result.HealingTargets, target)
+	result.Preview.Targets = append(result.Preview.Targets, ActionTarget{ID: target.ID, Label: target.Name + " (Shield of Faith; known creature)", DistanceFeet: space.DistanceFeet, ReachFeet: 60})
+	result.Preview.ExpectedRevision = fmt.Sprintf("joined-bandit-faith-v1:%x", sha256.Sum256(raw))
+	result.Preview.Options = []string{"Shield of Faith; self or the already-known Bandit within 60 feet and clear path; Bonus Action; verbal, somatic and Holy Symbol; one level 1 slot; concentration up to 10 minutes; +2 AC once."}
 	return result, nil
 }
