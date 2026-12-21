@@ -105,11 +105,30 @@ func testVesselDeckhandAssignment(t *testing.T, f *coinFixture, token string, np
 	if out := strings.TrimSpace(call("GET", v.ID, nil, token, 200)); out != `{"scope":null,"deckhands":[]}` {
 		t.Fatalf("stale assignment: %s", out)
 	}
+	withdraw := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/campaigns/%s/transport/records/%s", f.campaign, v.ID), nil)
+	withdraw.Header.Set("Authorization", "Bearer "+token)
+	withdrawn := httptest.NewRecorder()
+	router.ServeHTTP(withdrawn, withdraw)
+	if withdrawn.Code != http.StatusNoContent {
+		t.Fatalf("native withdrawal: %d %s", withdrawn.Code, withdrawn.Body.String())
+	}
+	call("GET", v.ID, nil, token, 404)
+	call("PUT", v.ID, &r, token, 404)
 	release := r
 	release.EventID = uuid.New()
+	wrongRelease := release
+	wrongRelease.SceneID = uuid.New()
+	call("DELETE", v.ID, &wrongRelease, token, 404)
+	wrongRelease = release
+	wrongRelease.ActorID = uuid.New()
+	call("DELETE", v.ID, &wrongRelease, token, 404)
+	call("DELETE", v.ID, &release, "", 401)
+	withdrawnState := f.snapshot()
 	call("DELETE", v.ID, &release, token, 200)
 	call("DELETE", v.ID, &release, token, 200)
-	call("PUT", v.ID, &r, token, 200) // replay historical, not a new active assignment
+	if f.snapshot() != withdrawnState {
+		t.Fatal("historical release altered shared state")
+	}
 	call("PUT", other.ID, &rival, token, 200)
 	if out := call("GET", other.ID, nil, token, 200); !strings.Contains(out, rival.AssignmentID.String()) {
 		t.Fatalf("explicit reassignment failed: %s", out)

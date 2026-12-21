@@ -44,6 +44,7 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 		routes.Get("/transport/vessels/{vessel}/deckhands", a.VesselDeckhands)
 		routes.Put("/transport/vessels/{vessel}/deckhands", handlers.AnyRulesWrite, a.VesselDeckhands)
 		routes.Delete("/transport/vessels/{vessel}/deckhands", handlers.AnyRulesWrite, a.VesselDeckhands)
+		routes.Delete("/transport/records/{record}", handlers.AnyRulesWrite, a.WithdrawTransport)
 	})
 	call := func(path string, data []byte, signed bool) *httptest.ResponseRecorder {
 		t.Helper()

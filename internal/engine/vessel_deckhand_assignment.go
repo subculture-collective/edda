@@ -143,9 +143,36 @@ func (e *Engine) ChangeVesselDeckhand(ctx context.Context, campaign, owner, vess
 		return err
 	}
 	defer done()
-	c, pc, t, err := vesselDeckhandScope(ctx, tx, campaign, owner, vessel, r.ActorID)
-	if err != nil {
-		return err
+	var c domain.Campaign
+	var pc domain.PlayerCharacter
+	var t *game.Transport
+	if release {
+		// Historical cleanup is not an open-vessel action. Authorize the
+		// real actor first and only admit this exact still-owned vessel row.
+		c, pc, err = game.ReadActionSnapshot(ctx, tx, campaign, r.ActorID, owner, true)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrRulingNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if c.Status != domain.CampaignStatusActive {
+			return ErrRulingNotFound
+		}
+		var id uuid.UUID
+		err = tx.QueryRow(ctx, `SELECT id FROM srd521_transports WHERE campaign_id=$1 AND id=$2 AND character_id=$3
+AND kind='vessel' AND status IN ('open','withdrawn') FOR UPDATE`, campaign, vessel, pc.ID).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrRulingNotFound
+		}
+		if err != nil {
+			return err
+		}
+	} else {
+		c, pc, t, err = vesselDeckhandScope(ctx, tx, campaign, owner, vessel, r.ActorID)
+		if err != nil {
+			return err
+		}
 	}
 	// Refuse an event already used for a different assignment or operation.
 	var existingEvent uuid.UUID
