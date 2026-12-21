@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch, apiFetchVoid } from '../../api/client';
+import { APIError, apiFetch, apiFetchVoid } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
 import type { ItemResponse } from '../../api/types';
 
@@ -12,7 +12,10 @@ const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opac
 const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
 
 type Book = { id: string; name: string; receipt: string; canConsult: boolean };
-type Draft = { book: Book; topic: string; skill: typeof skills[number]; dc: number };
+type Draft = {
+  book: Book; topic: string; skill: typeof skills[number]; dc: number;
+  precondition: string; replaces: boolean;
+};
 
 function exactBooks(items: ItemResponse[], campaign: string, actor: string): Book[] {
   return items.flatMap(item => {
@@ -46,6 +49,7 @@ export function BookStudyControl({ campaignId, actorId }: { campaignId: string; 
 function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const client = useQueryClient();
   const path = buildCampaignPath(campaignId, 'character', 'inventory');
+  const reviewPath = buildCampaignPath(campaignId, 'character', 'book-study-review');
   const read = async (signal?: AbortSignal) =>
     exactBooks(await apiFetch<ItemResponse[]>(path, { cache: 'no-store', signal }), campaignId, actorId);
 
@@ -63,9 +67,9 @@ function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: s
   const blocked = busy || inventory.isFetching;
   const current = !!draft && choices.some(book => sameBook(book, draft.book));
 
-  function review(event: FormEvent<HTMLFormElement>) {
+  async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (blocked || uncertain) return;
+    if (inFlight.current || blocked || uncertain) return;
     const fields = new FormData(event.currentTarget);
     const book = choices.find(item => item.id === fields.get('book'));
     const topic = String(fields.get('topic') ?? '');
@@ -76,8 +80,26 @@ function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: s
       setNotice('Use a lowercase topic with letters, numbers or hyphens, choose a skill and public DC, and verify the Book first.');
       return;
     }
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const { signal } = controller;
+    setBusy(true);
     setNotice('');
-    setDraft({ book, topic, skill, dc });
+    try {
+      const query = new URLSearchParams({ actor_id: actorId, item_id: book.id });
+      const checked = await apiFetch<{ precondition?: unknown; replaces?: unknown }>(
+        `${reviewPath}?${query}`, { cache: 'no-store', signal },
+      );
+      signal.throwIfAborted();
+      if (typeof checked?.precondition !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(checked.precondition) ||
+          typeof checked.replaces !== 'boolean') throw new Error('Missing exact review');
+      setDraft({ book, topic, skill, dc, precondition: checked.precondition, replaces: checked.replaces });
+    } catch {
+      if (!signal.aborted) setNotice('The exact Book ruling could not be reviewed. Nothing was submitted.');
+    } finally {
+      inFlight.current = null;
+      if (!signal.aborted) setBusy(false);
+    }
   }
 
   async function confirm(choice: Draft) {
@@ -96,16 +118,18 @@ function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: s
         return;
       }
       sent = true;
-      await apiFetchVoid(buildCampaignPath(campaignId, 'character', 'book-check'), { method: 'POST', signal, body: {
+      await apiFetchVoid(reviewPath, { method: 'POST', signal, body: {
         actor_id: actorId, item_id: choice.book.id, subject: choice.topic, topic: choice.topic,
-        skill: choice.skill, dc: choice.dc, accurate: true, nonfiction: true,
+        skill: choice.skill, dc: choice.dc, accurate: true, nonfiction: true, precondition: choice.precondition,
       } });
       if (signal.aborted) return;
       setNotice('Book Study ruling recorded. No check was rolled. Use Consult book in inventory when the Book is carried and no encounter is active.');
       await client.invalidateQueries({ queryKey: ['campaign', campaignId] });
-    } catch {
+    } catch (error) {
       if (signal.aborted) return;
-      if (sent) {
+      if (sent && error instanceof APIError && error.status === 409) {
+        setNotice('The Book Study review is no longer current. Review it again before submitting a ruling.');
+      } else if (sent) {
         setUncertain(choice.book);
         setNotice('Delivery was not confirmed. Check campaign history and current Consult availability before considering a new ruling.');
       } else {
@@ -140,11 +164,11 @@ function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: s
 
   return <section aria-label="Purchased Book Study ruling" className="space-y-2">
     <h4>Purchased Book Study ruling</h4>
-    <p>Approve one matching Intelligence check after verifying an accurate nonfiction Book. The topic, skill and DC are public in campaign history. Any existing pending Book ruling for this character is replaced.</p>
+    <p>Approve one matching Intelligence check after verifying an accurate nonfiction Book. The topic, skill and DC are public in campaign history. Review shows whether confirmation would replace a pending Book ruling for this character.</p>
     {inventory.isPending && <p role="status">Checking this character’s owned books…</p>}
     {inventory.isError && <p role="status">The owned inventory could not be checked.</p>}
     {inventory.isSuccess && choices.length === 0 && <p role="status">No exact purchased Book was found for this character.</p>}
-    {!draft && !uncertain && choices.length > 0 && <form onSubmit={review}>
+    {!draft && !uncertain && choices.length > 0 && <form onSubmit={event => void review(event)}>
       <fieldset className="space-y-2" disabled={blocked}>
         <legend>Choose one Book and a public question</legend>
         <label>Purchased Book<select name="book" className={field} defaultValue="" required>
@@ -163,7 +187,9 @@ function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: s
       </fieldset>
     </form>}
     {draft && <div className="space-y-2">
-      <p>Approve {draft.book.name} on {draft.topic} for one Intelligence ({draft.skill}) check, DC {draft.dc}. Confirming replaces any pending Book ruling for this character. Published history will include that topic, skill and DC. No check is rolled now.</p>
+      <p>Approve {draft.book.name} on {draft.topic} for one Intelligence ({draft.skill}) check, DC {draft.dc}. {draft.replaces
+        ? 'Confirming replaces the currently pending Book ruling for this character.'
+        : 'There is no pending Book ruling for this character.'} Published history will include that topic, skill and DC. No check is rolled now.</p>
       {!current && <p role="status">The selected Book is no longer verified. Cancel and review again.</p>}
       <button type="button" className={button} disabled={!current || blocked} onClick={() => void confirm(draft)}>Confirm Book Study ruling</button>
       <button type="button" className={button} disabled={busy} onClick={() => setDraft(undefined)}>Cancel Book Study ruling</button>

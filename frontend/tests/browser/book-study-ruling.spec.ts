@@ -25,6 +25,11 @@ for (const width of [390, 1440]) {
     await page.route(root + '/character/action-preview?*', route => route.fulfill({ json: { available: false } }));
     let owns = true;
     let consult = false;
+    let stale = false;
+    let hasPrior = false;
+    let reviewReads = 0;
+    let legacyWrites = 0;
+    const precondition = 'B'.repeat(43);
     const requests: unknown[] = [];
     await page.route(root + '/character/inventory', route => {
       expect(route.request().headers().authorization).toBe('Bearer fixture-token');
@@ -36,9 +41,19 @@ for (const width of [390, 1440]) {
       ] });
     });
     await page.route(root + '/character/book-check', route => {
-      expect(route.request().method()).toBe('POST');
+      legacyWrites++;
+      return route.fulfill({ status: 500 });
+    });
+    await page.route(root + '/character/book-study-review**', route => {
       expect(route.request().headers().authorization).toBe('Bearer fixture-token');
+      if (route.request().method() === 'GET') {
+        reviewReads++;
+        expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({ actor_id: actor, item_id: book });
+        return route.fulfill({ json: { precondition, replaces: hasPrior } });
+      }
+      expect(route.request().method()).toBe('POST');
       requests.push(route.request().postDataJSON());
+      if (stale) return route.fulfill({ status: 409, json: { error: 'Review changed' } });
       consult = true;
       return width === 390 ? route.abort('failed') : route.fulfill({ status: 204 });
     });
@@ -62,13 +77,15 @@ for (const width of [390, 1440]) {
     };
     await expect(picker.locator('option')).toHaveCount(2);
     await expect(panel).not.toContainText(purchase);
-    await expect(panel).toContainText('Any existing pending Book ruling for this character is replaced');
+    await expect(panel).toContainText('Review shows whether confirmation would replace a pending Book ruling');
     await choose();
+    await expect(panel).toContainText('There is no pending Book ruling for this character.');
     await panel.getByRole('button', { name: 'Cancel Book Study ruling' }).click();
     expect(requests).toEqual([]);
+    hasPrior = true;
     await choose();
     await expect(panel).toContainText('forest-plants for one Intelligence (nature) check, DC 16');
-    await expect(panel).toContainText('Confirming replaces any pending Book ruling for this character');
+    await expect(panel).toContainText('Confirming replaces the currently pending Book ruling for this character');
     await expect(panel).toContainText('Published history will include that topic, skill and DC');
     if (width === 1440) {
       owns = false;
@@ -78,6 +95,16 @@ for (const width of [390, 1440]) {
       owns = true;
       await page.getByRole('button', { name: 'Book Study ruling', exact: true }).click();
       await page.getByRole('button', { name: 'Book Study ruling', exact: true }).click();
+      await choose();
+      stale = true;
+      const readsBeforeConflict = reviewReads;
+      await confirm.click();
+      await expect(panel).toContainText('review is no longer current');
+      await expect(confirm).toHaveCount(0);
+      expect(reviewReads).toBe(readsBeforeConflict);
+      expect(requests).toHaveLength(1);
+      stale = false;
+      hasPrior = false;
       await choose();
     }
     await confirm.click();
@@ -89,8 +116,13 @@ for (const width of [390, 1440]) {
     } else {
       await expect(panel).toContainText('Book Study ruling recorded. No check was rolled.');
     }
-    expect(requests).toEqual([{ actor_id: actor, item_id: book, subject: 'forest-plants', topic: 'forest-plants',
-      skill: 'nature', dc: 16, accurate: true, nonfiction: true }]);
+    expect(requests).toHaveLength(width === 1440 ? 2 : 1);
+    for (const request of requests) expect(request).toEqual({
+      actor_id: actor, item_id: book, subject: 'forest-plants', topic: 'forest-plants',
+      skill: 'nature', dc: 16, accurate: true, nonfiction: true, precondition,
+    });
+    expect(legacyWrites).toBe(0);
+    await expect(panel).not.toContainText(precondition);
     expect(game.actions).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
