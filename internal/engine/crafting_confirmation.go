@@ -65,7 +65,7 @@ func confirmCraftWorkday(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	var itemID, completion *uuid.UUID
 	status := "open"
 	if plan.Completes {
-		id, err := createCraftedItem(ctx, tx, campaignID, project, request.ActionID)
+		id, err := createCraftedItem(ctx, tx, campaignID, project, request.ActionID, plan.ScribedCantrip)
 		if err != nil {
 			return nil, err
 		}
@@ -85,11 +85,17 @@ func confirmCraftWorkday(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // createCraftedItem creates the product once, unequipped and unused. Its
 // acquisition record names the completion, so the sale rule can tell it apart.
 // Only a procedure whose product has an existing resolver sets srd521_id.
-func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, project game.CraftProject, actionID uuid.UUID) (uuid.UUID, error) {
+func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, project game.CraftProject, actionID uuid.UUID, scribe *srd521.ScribedCantrip) (uuid.UUID, error) {
 	product := project.Descriptor.Product
 	members := map[string]any{
 		"srd521_item":        product.Identity,
 		"srd521_acquisition": map[string]any{"kind": "crafting", "crafting_receipt": actionID, "project": project.ID},
+	}
+	if project.Descriptor.Procedure == srd521.ProcedureEldritchScribing {
+		if scribe == nil || product.Identity != srd521.EldritchScrollIdentity || product.Slug != "" {
+			return uuid.Nil, ErrActionRefresh
+		}
+		members["srd521_scribed_cantrip"] = scribe
 	}
 	if product.Slug != "" {
 		members["srd521_id"] = product.Slug

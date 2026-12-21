@@ -74,6 +74,10 @@ func (d CraftDescriptor) Validate(qualified []CraftProcedure) error {
 	if !ok || procedure.ID != d.Procedure {
 		return errors.New("that procedure is not qualified for this product")
 	}
+	if d.Procedure == ProcedureEldritchScribing && (d.CostCP != 1500 || d.Days != 1 || len(d.Participants) != 1 ||
+		d.Tool != "" || d.Product.Slug != "" || d.Product.Base != "" || len(d.Rulings) != 0) {
+		return errors.New("invalid Eldritch Blast scribing descriptor")
+	}
 	if d.Product.Name == "" || d.Product.ItemType == "" {
 		return errors.New("the product needs a name and an item type")
 	}
@@ -102,6 +106,7 @@ type CraftWorker struct {
 	ToolProficiency     string
 	Arcana              bool
 	PreparedDetectMagic bool
+	ScribedCantrip      *ScribedCantrip `json:",omitempty"`
 }
 
 func toolNameKey(name string) string {
