@@ -32,6 +32,8 @@ type gmControls struct {
 	circle                 *game.CircleAuthoringView
 	medicine               *gmMedicineViewMsg
 	medicinePendingActor   uuid.UUID
+	magicOfferWithdrawal   *magicOfferWithdrawal
+	magicOfferCreation     *magicOfferCreation
 	pending                tea.Cmd
 	druidic                *engine.DruidicRequest
 	age                    *engine.BodyAgeRequest
@@ -91,7 +93,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = medicineRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
+const gmHelp = magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -105,6 +107,21 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	}
 	g := &a.records.gm
 	switch m := msg.(type) {
+	case gmMagicOfferCreateReviewMsg:
+		a.showMagicOfferCreateReview(m)
+		return nil, true
+	case gmMagicOfferCreatedMsg:
+		a.showMagicOfferCreated(m)
+		return nil, true
+	case gmMagicOfferReviewMsg:
+		a.showMagicOfferReview(m)
+		return nil, true
+	case gmMagicOfferWithdrawnMsg:
+		a.showMagicOfferWithdrawal(m)
+		return nil, true
+	case gmMagicOfferMsg:
+		a.showMagicOffer(m)
+		return nil, true
 	case gmMedicineSavedMsg:
 		a.turnBusy = false
 		if m.err != nil {
@@ -340,6 +357,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		campaign, owner, ctx := dbutil.FromPgtype(a.campaign.ID), g.owner, a.ctx
+		if cmd, handled := a.submitPendingMagicCreation(ctx, fields); handled {
+			return cmd, true
+		}
+		if cmd, handled := a.submitPendingMagicOffer(ctx, fields); handled {
+			return cmd, true
+		}
 		if actor, named := engine.ActorFromContext(ctx); named {
 			if len(fields) >= 2 && fields[0] == "/gm" && fields[1] == "medicine" && (g.scene == nil || g.scene.Actor != actor) {
 				if g.pending != nil {
@@ -397,6 +420,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				contacts, err := hearing.PreviewHearingContacts(ctx, campaign)
 				return gmHearingsMsg{contacts, err}
 			}, true
+		}
+		if fields[1] == "potion-offer" {
+			return a.gmMagicOffer(ctx, campaign, owner, service, fields[2:]), true
 		}
 		if g.scene == nil {
 			a.systemSay("Load the current scene with /gm first.")
