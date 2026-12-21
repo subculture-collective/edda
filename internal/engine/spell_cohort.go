@@ -338,6 +338,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.DarknessSpell))
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: fmt.Sprintf("your Darkness (level %d slot) is dispelled", plan.Daylight.DarknessSlot)})
 		}
+	case spell.ID == srd521.GeasSpell:
+		if err := confirmGeas(ctx, tx, campaignID, pc, plan.Geas, first, sheet, r, request, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
 		if r.After == nil || len(targets) != 1 {
 			return nil, ErrActionRefresh
@@ -1024,6 +1028,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		var outcome string
 		switch plan.Choice {
 		case srd521.ConditionCharmed:
+			if first.Kind == "creature" {
+				// A creature keeps no Charmed condition outside encounters; its
+				// Geas is what Charms it.
+				if err := endGeas(ctx, tx, campaignID, first.ID); err != nil {
+					return nil, err
+				}
+				outcome = "is freed from its Geas and no longer Charmed by it"
+				break
+			}
 			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionCharmed}})
 			if err != nil {
 				return nil, err
@@ -1063,10 +1076,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if first.Holder != uuid.Nil {
 			target = first.Holder
 		}
-		if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
-			return nil, err
-		} else if ended {
-			outcome += "; the Contact Other Plane incapacitation ends"
+		// A creature freed from a Geas holds no conditions of its own.
+		if first.Kind != "creature" {
+			if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
+				return nil, err
+			} else if ended {
+				outcome += "; the Contact Other Plane incapacitation ends"
+			}
 		}
 		result(first, outcome+". Diamond dust consumed")
 	case spell.ID == srd521.GentleReposeSpell:

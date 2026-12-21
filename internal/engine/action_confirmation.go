@@ -397,6 +397,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err != nil {
 				return nil, ErrActionRefresh
 			}
+			if err := charmByGeas(ctx, tx, campaignID, t, &foe.Actor, prepared.Clock); err != nil {
+				return nil, err
+			}
 			foes = append(foes, foe)
 		}
 		// So does every legal ally of the group, after the foes, and every

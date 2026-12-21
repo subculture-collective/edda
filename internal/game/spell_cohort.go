@@ -189,6 +189,8 @@ type CohortPlan struct {
 	SunburstOverlap *SunburstOverlap
 	// Daylight is a prepared Daylight, or what a live one does to Darkness.
 	Daylight *DaylightPlan
+	// Geas is the ruled command of a prepared Geas.
+	Geas     *GeasPlan
 	Area     *CohortArea
 	Teleport *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
@@ -1300,6 +1302,7 @@ var cohortRules = map[string]string{
 	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets require adjudication.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
+	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only; the damage for disobeying is not played.",
 	srd521.DaylightSpell:                  "Sunlight fills a 60-foot-radius Sphere of Bright Light at a ruled point within 60 feet, with Dim Light 60 feet beyond, for 1 hour; or a 60-foot Emanation from a ruled object nobody wears or carries, which an opaque cover blocks. It dispels your Darkness of level 3 or lower that it overlaps.",
 	srd521.BeaconOfHopeSpell:              "Any number of creatures within 30 feet, Concentration up to 1 minute: each has Advantage on Wisdom saving throws and Death Saving Throws and regains the most Hit Points possible from any healing.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
@@ -1644,6 +1647,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if blocked, handled, err = prepareWave2(ctx, database, campaign, pc, plan, intent.SlotLevel, lock); err == nil && !handled {
 			blocked, err = prepareRanger(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 		}
+	case spell.ID == srd521.GeasSpell:
+		blocked, err = prepareGeas(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.DaylightSpell:
 		blocked, err = prepareDaylight(ctx, database, campaign, pc, casting, plan, now, lock)
 	case spell.ID == srd521.BeaconOfHopeSpell:
@@ -1993,6 +1998,13 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		for _, t := range append([]CohortTarget{self}, living(found)...) {
 			plan.Targets = append(plan.Targets, restorable(t, choice)...)
+		}
+		if choice == srd521.ConditionCharmed {
+			var held []CohortTarget
+			if held, err = geasCreatures(ctx, database, campaign, pc, rangeFeet, now, lock); err != nil {
+				break
+			}
+			plan.Targets = append(plan.Targets, held...)
 		}
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.RestorationDustMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Greater Restoration consumes diamond dust you own recorded at 100 GP or more."
@@ -2431,7 +2443,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
 	}
@@ -2669,6 +2681,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Daylight != nil {
 		preview.Options = append(preview.Options, plan.Daylight.Notes...)
+	}
+	if plan.Geas != nil {
+		preview.Options = append(preview.Options, "Your command: "+plan.Geas.Command)
 	}
 	if plan.PrivateSanctum != nil {
 		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")

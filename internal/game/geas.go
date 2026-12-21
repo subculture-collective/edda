@@ -1,0 +1,122 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
+)
+
+const (
+	geasRulingKey = "srd521_geas_ruling"
+	geasProfile   = "geas-v1"
+
+	geasNeedsRuling = "Geas needs the GM's ruling on your command and the creature that hears it."
+)
+
+// GeasRuling is the GM's account of one spoken command: which creature hears
+// it, whether that creature can understand it and whether it would mean certain
+// death. Edda reads neither a language nor an intent from the words.
+type GeasRuling struct {
+	Profile     string    `json:"profile"`
+	Location    uuid.UUID `json:"location_id"`
+	Target      uuid.UUID `json:"target_id"`
+	Command     string    `json:"command"`
+	Understands *bool     `json:"understands"`
+	Suicidal    *bool     `json:"suicidal"`
+}
+
+// GeasPlan is what one casting does, fixed at preview. It is never shown.
+type GeasPlan struct {
+	Command               string
+	Understands, Suicidal bool
+	// Immune is a pinned stat block that can't be Charmed.
+	Immune bool
+}
+
+// ReadGeasRuling reads the caster's ruled command for its scene.
+func ReadGeasRuling(stats []byte, location *uuid.UUID) (GeasRuling, bool) {
+	var stored map[string]json.RawMessage
+	var r GeasRuling
+	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[geasRulingKey], "profile", "location_id", "target_id", "command", "understands", "suicidal") || json.Unmarshal(stored[geasRulingKey], &r) != nil {
+		return GeasRuling{}, false
+	}
+	if r.Profile != geasProfile || r.Location != *location || r.Understands == nil || r.Suicidal == nil || !srd521.GeasCommandValid(r.Command) {
+		return GeasRuling{}, false
+	}
+	return r, true
+}
+
+// geasFacts is a creature's live Geas and whether its stat block refuses the
+// Charmed condition.
+func geasFacts(ctx context.Context, database statedb.DBTX, campaignID, id uuid.UUID, now int) (held, immune bool, err error) {
+	var properties, target []byte
+	if err := database.QueryRow(ctx, `SELECT properties,properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2`, id, campaignID).Scan(&properties, &target); err != nil {
+		return false, false, err
+	}
+	_, held = srd521.LiveGeas(properties, now)
+	block, err := RosterBlock(target)
+	if err != nil {
+		return false, false, err
+	}
+	immune = block != nil && slices.ContainsFunc(block.ConditionImmunities, func(c string) bool { return strings.EqualFold(c, srd521.ConditionCharmed) })
+	return held, immune, nil
+}
+
+// prepareGeas offers the one creature the ruled command names, if the caster
+// sees it within 60 feet, its Wisdom save is ruled and no Geas holds it yet.
+func prepareGeas(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
+	ruling, ok := ReadGeasRuling(pc.Stats, pc.CurrentLocationID)
+	if !ok {
+		return geasNeedsRuling, nil
+	}
+	found, err := readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: srd521.GeasRangeFeet, visible: true}, lock)
+	if err != nil {
+		return "", err
+	}
+	found = slices.DeleteFunc(found, func(t CohortTarget) bool { return t.ID != ruling.Target })
+	if found, err = withDefense(ctx, database, campaign.ID, found, lock); err != nil {
+		return "", err
+	}
+	plan.Geas = &GeasPlan{Command: ruling.Command, Understands: *ruling.Understands, Suicidal: *ruling.Suicidal}
+	for _, t := range found {
+		held, immune, err := geasFacts(ctx, database, campaign.ID, t.ID, now)
+		if err != nil {
+			return "", err
+		}
+		if !held {
+			plan.Targets, plan.Geas.Immune = append(plan.Targets, t), immune
+		}
+	}
+	return "", nil
+}
+
+// geasCreatures lists the creatures within reach that Greater Restoration can
+// free from a Geas. An encounter keeps its own copy of a creature's conditions,
+// so this is played between encounters only.
+func geasCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, rangeFeet, now int, lock bool) ([]CohortTarget, error) {
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil || (encounter != nil && encounter.Status == "active") {
+		return nil, err
+	}
+	found, err := readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet}, lock)
+	if err != nil {
+		return nil, err
+	}
+	var out []CohortTarget
+	for _, t := range found {
+		held, _, err := geasFacts(ctx, database, campaign.ID, t.ID, now)
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
