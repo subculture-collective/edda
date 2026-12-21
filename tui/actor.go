@@ -67,6 +67,9 @@ func parseActorCommand(words []string) (name, command string) {
 // the command as that character. It reports whether the message belonged to it.
 func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	switch msg := msg.(type) {
+	case actorInventoryMsg:
+		a.showNamedInventory(msg)
+		return a, nil, true
 	case actorFoundMsg:
 		a.turnBusy = false
 		if msg.err != nil {
@@ -105,18 +108,26 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		return model, cmd, true
 	case narrative.SubmitMsg:
 		fields := strings.Fields(msg.Input)
+		if len(fields) > 0 && strings.EqualFold(fields[0], "/inventory") {
+			a.systemSay(namedInventoryUsage)
+			return a, nil, true
+		}
 		if len(fields) == 0 || fields[0] != "/as" {
 			return a, nil, false
 		}
 		if a.turnBusy {
 			return a, nil, true
 		}
+		name, command := parseActorCommand(fields[1:])
+		if word, _, _ := strings.Cut(command, " "); strings.EqualFold(word, "/inventory") {
+			cmd := a.readNamedInventory(name, command)
+			return a, cmd, true
+		}
 		se, ok := a.engine.(actorEngine)
 		if !ok {
 			a.systemSay("Choosing a character is unavailable.")
 			return a, nil, true
 		}
-		name, command := parseActorCommand(fields[1:])
 		if command != "" {
 			words := strings.Fields(command)
 			if len(words) >= 2 && words[0] == "/gm" && words[1] == "magic-item-policy" {
