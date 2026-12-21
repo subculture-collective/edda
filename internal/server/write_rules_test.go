@@ -150,6 +150,9 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /economy/magic-item-offer":              handlers.AnyRulesWrite,
 
 	"PUT /transport/vessels/{vessel}/berth-location": handlers.AnyRulesWrite,
+
+	"PUT /transport/vessels/{vessel}/deckhands":    handlers.AnyRulesWrite,
+	"DELETE /transport/vessels/{vessel}/deckhands": handlers.AnyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign
