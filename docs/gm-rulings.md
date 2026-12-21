@@ -49,6 +49,37 @@ available. Confirming rolls one Intelligence check with +5 for the
 matching topic (SRD 5.2.1 p. 96). Success and failure both consume the
 ruling. The character keeps the book.
 
+## Admit one Bandit for Cleric initiative on the Web
+
+In an active SRD 5.2.1 campaign, the owner opens **Character → GM rulings →
+Bandit initiative admission** for the current Human Acolyte Cleric, outside
+an encounter. The Bandit must already exist in that character’s current
+scene and be eligible. You need its exact existing name; this control
+does not browse the NPC directory or suggest hidden names.
+
+1. Enter **Exact existing Bandit name** and choose **Review name disclosure**.
+   Verify the name, then select **Confirm player-log name disclosure**.
+   Only the name is shared in the player log. This does not reveal HP or
+   geometry, admit the Bandit, or start an encounter.
+2. Choose **Refresh Bandit admissions**, then select that **Disclosed Bandit**.
+   Verify its distance (0–80 feet), cover and light, that it is visible and
+   unobscured, and that the ground path is clear. If prompted, attest that
+   it is fresh and uninjured only if you know that to be true.
+   Choose **Review Bandit admission**, then **Confirm Bandit review**.
+   This records private eligibility only; it does not roll initiative.
+3. Separately, under **Character action**, choose **Start ordinary encounter
+   (Cleric)** and **Preview action**. Select the named Bandit in **Attack
+   target**, then choose **Confirm action** if you want to start the encounter.
+
+To withdraw an admission before initiative, select that admitted Bandit,
+check **Withdraw this exact admission**, then choose **Review Bandit
+withdrawal** and **Confirm Bandit review**. Withdrawal does not undo the
+public name disclosure. If delivery is uncertain, check the player log
+and refresh current admission status before reviewing again. Current
+status does not prove which request took effect, and the Web controls
+do not retry writes. This flow does not add general foe admission or a
+terminal command.
+
 ## Owner controls
 
 Open **GM rulings** on the web character sheet. Select the ruling, enter
