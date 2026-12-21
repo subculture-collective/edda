@@ -26,6 +26,7 @@ for (const width of [390, 1440]) {
   test(`authorizes a known Faith recipient then independently confirms at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let revision = revisionAt('a'), slots = 2;
+    let disclosed = true, factsReads = 0;
     let writes = 0, casts = 0;
     const recoveryReads = new Set<string>();
     let ruling: string | undefined;
@@ -41,7 +42,8 @@ for (const width of [390, 1440]) {
       expect(r.request().method()).toBe('GET');
       expect(new URL(r.request().url()).searchParams.toString()).toBe('actor_id=' + actor);
       expect(r.request().headers().authorization).toBe('Bearer fixture-token');
-      return r.fulfill({ json: { location_id: location, recipients: [{ name: 'Known guard', id: guard, revision }] } });
+      factsReads++;
+      return r.fulfill({ json: { location_id: location, recipients: disclosed ? [{ name: 'Known guard', id: guard, revision }] : [] } });
     });
     await page.route(routePath, r => {
       expect(r.request().method()).toBe('POST');
@@ -129,6 +131,23 @@ for (const width of [390, 1440]) {
     await review();
     await expect(panel.getByText('Record Known guard at 60 feet, in sight, with half cover.')).toBeVisible();
     await panel.getByRole('button', { name: 'Cancel Faith recipient ruling' }).click();
+    expect(writes).toBe(0);
+    await review();
+    const refresh = async () => {
+      const before = factsReads;
+      await panel.getByRole('button', { name: 'Refresh Faith recipient choices' }).click();
+      await expect.poll(() => factsReads).toBeGreaterThan(before);
+    };
+    disclosed = false;
+    await refresh();
+    await expect(panel.getByRole('alert')).toContainText('Review the current choices again');
+    await expect(panel).not.toContainText('Known guard');
+    await expect(panel).not.toContainText('at 60 feet, in sight, with half cover');
+    await expect(author).toHaveCount(0);
+    disclosed = true;
+    await refresh();
+    await expect(recipient.locator('option')).toHaveCount(2);
+    await expect(author).toHaveCount(0);
     expect(writes).toBe(0);
     await review();
     await author.click();

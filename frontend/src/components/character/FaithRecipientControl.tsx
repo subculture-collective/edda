@@ -23,11 +23,12 @@ function failure(error: unknown) {
 export function FaithRecipientControl({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<Draft>();
+  const [reviewInvalidated, setReviewInvalidated] = useState(false);
   const sending = useRef(false);
   const path = buildCampaignPath(campaignId, 'rulings', 'faith-recipients');
   const facts = useQuery({
     queryKey: ['campaign', campaignId, 'faith-recipients', actorId],
-    queryFn: () => apiFetch<FactSet>(path + '?actor_id=' + encodeURIComponent(actorId)),
+    queryFn: () => apiFetch<FactSet>(path + '?actor_id=' + encodeURIComponent(actorId), { cache: 'no-store' }),
     retry: false, gcTime: 0,
   });
   const save = useMutation({
@@ -43,11 +44,17 @@ export function FaithRecipientControl({ campaignId, actorId }: { campaignId: str
       sending.current = false;
     },
   });
-  const scene = facts.isSuccess && facts.data.location_id && Array.isArray(facts.data.recipients) ? facts.data : undefined;
+  const scene = !facts.isFetching && facts.isSuccess && facts.data.location_id && Array.isArray(facts.data.recipients) ? facts.data : undefined;
   const options = (scene?.recipients ?? []).filter(npc => npc.id && npc.revision && npc.name);
   const busy = facts.isFetching || save.isPending;
-  const stale = !!draft && (scene?.location_id !== draft.location ||
-    !options.some(npc => npc.id === draft.recipient.id && npc.revision === draft.recipient.revision));
+  const matchingDraft = !!draft && scene?.location_id === draft.location &&
+    options.some(npc => npc.id === draft.recipient.id && npc.revision === draft.recipient.revision && npc.name === draft.recipient.name);
+  // An authoritative mismatch discards the review, even if a later fetch
+  // returns the same NPC. Loading or failed responses only hide it.
+  if (draft && scene && !matchingDraft && !save.isPending) {
+    setDraft(undefined);
+    setReviewInvalidated(true);
+  }
   const review = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!scene || busy) return;
@@ -59,13 +66,15 @@ export function FaithRecipientControl({ campaignId, actorId }: { campaignId: str
     if (!recipient || !distanceText || !Number.isSafeInteger(distance) || distance < 0 || distance > 60 ||
       !form.has('visible') || typeof cover !== 'string' || !Object.hasOwn(covers, cover)) return;
     save.reset();
+    setReviewInvalidated(false);
     setDraft({ recipient, location: scene.location_id, distance, cover: cover as Cover });
   };
 
   return <section aria-label="Shield of Faith recipient ruling" className="my-3 space-y-2">
     <h4>Shield of Faith recipient ruling</h4>
-    {facts.isPending && <p role="status">Loading disclosed creatures in this character’s scene…</p>}
-    {(facts.isError || (facts.isSuccess && !scene)) && <p role="alert">Recipient rulings are unavailable for this character right now.</p>}
+    {(facts.isPending || facts.isFetching) && <p role="status">Loading disclosed creatures in this character’s scene…</p>}
+    {(facts.isError || (!facts.isFetching && facts.isSuccess && !scene)) && <p role="alert">Recipient rulings are unavailable for this character right now.</p>}
+    {reviewInvalidated && <p role="alert">The scene or recipient changed. Review the current choices again.</p>}
     {scene && options.length === 0 && <p role="status">No disclosed creatures are available to rule on in this scene.</p>}
     {scene && options.length > 0 && <>
       <p>Casting on yourself still works without a ruling. Outside an active encounter, you can cast on a disclosed NPC. Record what this Cleric can see in the current scene. The creature then appears in the spell’s target chooser. A ruling does not cast the spell or spend a slot.</p>
@@ -87,15 +96,14 @@ export function FaithRecipientControl({ campaignId, actorId }: { campaignId: str
       </form>}
     </>}
     {draft && <div className="space-y-2">
-      <p>Record {draft.recipient.name} at {draft.distance} feet, in sight, with {covers[draft.cover].toLowerCase()}.</p>
-      {stale && <p role="alert">The scene or recipient changed. Cancel and review again.</p>}
-      <button type="button" className={button} disabled={busy || stale} onClick={() => {
+      {matchingDraft && <p>Record {draft.recipient.name} at {draft.distance} feet, in sight, with {covers[draft.cover].toLowerCase()}.</p>}
+      <button type="button" className={button} disabled={busy || !matchingDraft} onClick={() => {
         if (!sending.current) { sending.current = true; save.mutate(draft); }
       }}>Confirm Faith recipient ruling</button>
       <button type="button" className={button} disabled={save.isPending} onClick={() => setDraft(undefined)}>Cancel Faith recipient ruling</button>
     </div>}
     {save.isSuccess && <p role="status">Ruling recorded. Preview Shield of Faith in Character action to choose this creature and confirm the cast separately.</p>}
     {save.isError && <p role="alert">{failure(save.error)}</p>}
-    {facts.isError && <button type="button" className={button} disabled={busy} onClick={() => void facts.refetch()}>Refresh Faith recipient choices</button>}
+    <button type="button" className={button} disabled={busy} onClick={() => void facts.refetch()}>Refresh Faith recipient choices</button>
   </section>;
 }
