@@ -208,7 +208,15 @@ func NutritionClock(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, lo
 }
 
 func readNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]NutritionRation, error) {
-	return readNutritionItems(ctx, db, campaign, actor, lock, "rations", "day")
+	unpacked, err := readNutritionItems(ctx, db, campaign, actor, lock, "rations", "day")
+	if err != nil {
+		return nil, err
+	}
+	bought, err := readPurchasedNutritionRations(ctx, db, campaign, actor, lock)
+	if err != nil {
+		return nil, err
+	}
+	return append(unpacked, bought...), nil
 }
 
 func readNutritionItems(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool, slug, unit string) ([]NutritionRation, error) {
