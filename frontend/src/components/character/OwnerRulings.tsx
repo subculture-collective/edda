@@ -91,7 +91,7 @@ const terrains = ['arctic', 'coastal', 'desert', 'forest', 'grassland', 'hill', 
 const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
 const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
 
-export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignResponse; actor: string; sheet?: CharacterSheetProjection }) {
+export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign: CampaignResponse; actor: string; sheet?: CharacterSheetProjection; localRoute?: React.ReactNode }) {
   const auth = useContext(AuthContext);
   const [open, setOpen] = useState(false);
   if (!auth?.user?.id || auth.user.id !== campaign.created_by || campaign.status !== 'active' || campaign.rules_version !== 'srd-5.2.1') return null;
@@ -108,6 +108,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
+    {open && localRoute}
     {open && <BookStudyControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && zeroHP && <PotionHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.stable && !sheet.death_saves.dead &&

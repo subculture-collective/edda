@@ -16,6 +16,9 @@ import { MetamagicCast } from './MetamagicCast';
 import { ArcaneRecovery } from './ArcaneRecovery';
 import { BookOfShadows } from './BookOfShadows';
 import { MulticlassAdvancement } from './MulticlassAdvancement';
+import { LocalRouteControl } from './LocalRouteControl';
+import { useLocalRoutePaces } from './useLocalRoutePaces';
+import { AuthContext } from '../../context/auth';
 import { OwnerRulings } from './OwnerRulings';
 import { EquipmentPacks } from './EquipmentPacks';
 import { BackpackPanel } from './BackpackPanel';
@@ -41,12 +44,24 @@ interface CharacterSheetProps {
 
 export function CharacterSheet({ campaignId, className, initialPreview }: CharacterSheetProps) {
   const campaign = useContext(CampaignContext);
+  const auth = useContext(AuthContext);
   const activeCampaignId = campaignId ?? campaign?.campaignId ?? '';
 
   const characterQuery = useQuery({
     queryKey: ['campaign', activeCampaignId, 'character'],
     queryFn: () => getCampaignCharacter(activeCampaignId),
     enabled: activeCampaignId.length > 0,
+  });
+
+  const selected = characterQuery.isSuccess && !characterQuery.isFetching ? characterQuery.data : undefined;
+  const localCampaign = campaign?.campaign;
+  const ownsCurrentSheet = localCampaign?.id === activeCampaignId && localCampaign.status === 'active' &&
+    localCampaign.rules_version === 'srd-5.2.1' && selected?.status === 'active' && !!selected.sheet &&
+    selected.rules_version === 'srd-5.2.1' && selected.campaign_id === activeCampaignId &&
+    selected.user_id === auth?.user?.id && localCampaign.created_by === auth?.user?.id;
+  const localPaces = useLocalRoutePaces({
+    campaign: activeCampaignId, actor: selected?.id ?? '', location: selected?.current_location_id,
+    owner: ownsCurrentSheet ? auth?.user?.id : undefined,
   });
 
   if (!activeCampaignId) {
@@ -78,7 +93,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
     const prayer = character.sheet?.spellcasting?.spells.find(spell => spell.id === "prayer-of-healing" && spell.playable);
     return <HudPanel title={character.name} accent="vitals" className={className}>
       <p className="mb-3 text-sm text-pewter">{character.description} · HP {character.hp} / {character.max_hp}</p>
-      {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={'ownerrulings:' + activeCampaignId + ':' + character.id} campaign={campaign.campaign} actor={character.id} sheet={character.sheet} />}
+      {character.status === "active" && campaign?.campaign?.id === activeCampaignId && <OwnerRulings key={'ownerrulings:' + activeCampaignId + ':' + character.id} campaign={campaign.campaign} actor={character.id} sheet={character.sheet} localRoute={ownsCurrentSheet && selected?.current_location_id ? <LocalRouteControl campaign={activeCampaignId} actor={character.id} location={selected.current_location_id} /> : undefined} />}
       {character.sheet && character.status === "active" && <Druidic key={activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.capabilities.some(entry => entry.id === "archdruid" && entry.playable) && <BodyAge key={"body-age:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && <BeastSpeech key={"beast-speech:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} active={character.sheet.capabilities.some(entry => entry.id === "speak-with-animals" && entry.playable)} />}
@@ -120,7 +135,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
           choices={['colossus-slayer', 'horde-breaker', ...(character.sheet.capabilities.some(entry => entry.id === 'defensive-tactics') ? ['escape-the-horde', 'multiattack-defense'] : [])]} />}
       {character.sheet?.scope.startsWith('ranger-') && character.sheet.capabilities.some(entry => entry.id === 'deft-explorer') &&
         <DeftExplorer key={'deft:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet ? <RulesSheet sheet={character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
+      {character.sheet ? <RulesSheet sheet={localPaces && !character.sheet.travel_paces?.length ? { ...character.sheet, travel_paces: localPaces } : character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
     </HudPanel>;
   }
   const statEntries = Object.entries(character.stats);
