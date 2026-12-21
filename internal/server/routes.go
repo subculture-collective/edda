@@ -275,6 +275,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/medicine-helper", handlers.AnyRulesWrite, actionH.DeclareMedicineHelper)
 						campaign.Get("/rulings/potion-helper", actionH.ListPotionHelpers)
 						campaign.Post("/rulings/potion-helper", handlers.AnyRulesWrite, actionH.DeclarePotionHelper)
+						campaign.Get("/rulings/healers-kit-helper", actionH.ListKitHelpers)
+						campaign.Post("/rulings/healers-kit-helper", handlers.AnyRulesWrite, actionH.DeclareKitHelper)
 						campaign.Post("/rulings/hearing", handlers.AnyRulesWrite, actionH.DeclareHearingContact)
 						campaign.Delete("/rulings/hearing/{token}", handlers.AnyRulesWrite, actionH.RevokeHearingContact)
 						campaign.Get("/character/hearing-contacts", actionH.HearingContacts)

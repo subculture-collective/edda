@@ -111,6 +111,20 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	} else if result.HealingTargets, err = readAllies(ctx, database, campaign, pc, AidPlayerProfile, lock); err != nil {
 		return nil, err
 	}
+	if kit {
+		exact, err := verifyKitTrade(ctx, database, campaign.ID, pc.ID, kitID, result.HealersKit.Properties)
+		if err != nil {
+			return nil, err
+		}
+		if exact {
+			// Do not import Medicine or Potion certificates, or preserve an
+			// isolated helper fixture for this ordinary purchased-item path.
+			result.HealingTargets, err = readPurchasedKitHelpers(ctx, database, campaign, pc, kitID, lock)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	if intent.EntryID == srd521.AllyAidMedicine {
 		public, err := readPublicMedicineHelpers(ctx, database, campaign, pc, lock)
 		if err != nil {
