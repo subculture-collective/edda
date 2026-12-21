@@ -8,6 +8,7 @@ import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
 import { VesselBerthControl } from './VesselBerthControl';
 import { VesselDeckIdentityControl } from './VesselDeckIdentityControl';
+import { VesselGangwayAccessControl } from './VesselGangwayAccessControl';
 import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
@@ -107,6 +108,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
       <KitHelperControl key={"kit:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && !!sheet?.transports?.vessels.length && <VesselBerthControl campaignId={campaign.id} actorId={actor} vessels={sheet.transports.vessels} />}
     {open && !!sheet?.transports?.vessels.length && <VesselDeckIdentityControl campaignId={campaign.id} actorId={actor} vessels={sheet.transports.vessels} />}
+    {open && !!sheet?.transports?.vessels.length && <VesselGangwayAccessControl campaignId={campaign.id} actorId={actor} vessels={sheet.transports.vessels} />}
     {open && <MagicTradePolicyControl campaignId={campaign.id} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
