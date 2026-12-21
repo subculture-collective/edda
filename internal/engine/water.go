@@ -44,7 +44,11 @@ func applyWaterDay(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, d 
 				return ErrActionRefresh
 			}
 			w.Exhaustion = ex
-			w.Reason += fmt.Sprintf(" Below half: automatic Exhaustion %d to %d, not removable until full day's water.", ex.Before, ex.After)
+			if ex.Died {
+				w.Reason += fmt.Sprintf(" Below half: automatic Exhaustion %d to %d. Level 6 causes death.", ex.Before, ex.After)
+			} else {
+				w.Reason += fmt.Sprintf(" Below half: automatic Exhaustion %d to %d, not removable until full day's water.", ex.Before, ex.After)
+			}
 		}
 	} else if n == 8 {
 		_, _, stats, _, err := lockedCharacter(ctx, tx, campaign, actor)
