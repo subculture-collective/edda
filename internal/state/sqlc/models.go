@@ -389,6 +389,31 @@ type Srd521Background struct {
 	Definition    []byte
 }
 
+type Srd521BanditAdmission struct {
+	CampaignID        pgtype.UUID
+	ActorID           pgtype.UUID
+	LocationID        pgtype.UUID
+	NpcID             pgtype.UUID
+	Revision          pgtype.UUID
+	Basis             string
+	BanditVersion     string
+	Admitted          bool
+	FreshUninjured    bool
+	JoinedEncounterID pgtype.UUID
+	DistanceFeet      int32
+	Cover             string
+	Light             string
+}
+
+type Srd521BanditDisclosure struct {
+	CampaignID pgtype.UUID
+	ActorID    pgtype.UUID
+	LocationID pgtype.UUID
+	NpcID      pgtype.UUID
+	Basis      string
+	Name       string
+}
+
 type Srd521BeastSpeechReceipt struct {
 	CampaignID  pgtype.UUID
 	ActorID     pgtype.UUID
