@@ -299,6 +299,9 @@ func (a *App) submitMounts(fields []string) tea.Cmd {
 				intent.ActorID = actor
 			}
 			preview, err := se.PreviewTransportAction(ctx, campaign, intent)
+			// The native planner proves ownership of the entire selection
+			// only on an available preview. Its unavailable details may
+			// describe state before all selected rows were checked.
 			if named && (err != nil || !matchesNamedBackpack(preview, intent)) {
 				return loadPreparedMsg{notice: "The exact Backpack selection is unavailable."}
 			}
@@ -346,9 +349,9 @@ func (a *App) submitMounts(fields []string) tea.Cmd {
 }
 
 func matchesNamedBackpack(preview *game.ActionPreview, requested game.ActionIntent) bool {
-	if preview == nil || preview.Intent.Load == nil || len(preview.Intent.Load.Animals) != 0 ||
-		!slices.Equal(preview.Intent.Load.Items, requested.Load.Items) ||
-		(preview.Available && preview.ExpectedRevision == "") || len(preview.Targets) != 0 {
+	if preview == nil || !preview.Available || preview.ExpectedRevision == "" ||
+		preview.Intent.Load == nil || len(preview.Intent.Load.Animals) != 0 ||
+		!slices.Equal(preview.Intent.Load.Items, requested.Load.Items) || len(preview.Targets) != 0 {
 		return false
 	}
 	requested.Load = preview.Intent.Load

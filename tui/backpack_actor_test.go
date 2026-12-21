@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -19,6 +20,8 @@ type namedBackpackMock struct {
 	actor, second uuid.UUID
 	names         []string
 	change        func(*game.ActionPreview)
+	previewErr    error
+	omitPreview   bool
 }
 
 func (m *namedBackpackMock) FindActor(_ context.Context, _ uuid.UUID, selector string) (engine.Actor, error) {
@@ -38,6 +41,9 @@ func (m *namedBackpackMock) PreviewTransportAction(ctx context.Context, campaign
 	actor, named := engine.ActorFromContext(ctx)
 	if !named || actor != intent.ActorID {
 		return nil, engine.ErrActionRefresh
+	}
+	if m.previewErr != nil || m.omitPreview {
+		return nil, m.previewErr
 	}
 	p, err := m.mountMock.PreviewTransportAction(ctx, campaign, intent)
 	if m.change != nil {
@@ -88,12 +94,30 @@ func TestTUINamedBackpackPreservesExactOwnerAndPendingRetry(t *testing.T) {
 		}
 	}
 	m.change = nil
-	m.refusal = "Only currently owned items can be packed."
+	m.refusal = "private native refusal"
+	m.change = func(p *game.ActionPreview) {
+		p.Options = []string{"private native option"}
+	}
 	send(cmd(m.actor))
-	if a.loadRequest != nil || !strings.Contains(a.narrativeView().View(), m.refusal) {
-		t.Fatal("native correctly scoped refusal not respected")
+	view := a.narrativeView().View()
+	if a.loadRequest != nil || !strings.Contains(view, "The exact Backpack selection is unavailable.") ||
+		strings.Contains(view, m.refusal) || strings.Contains(view, "private native option") {
+		t.Fatal("named route exposed an unavailable preview before proving ownership")
 	}
 	m.refusal = ""
+	m.change = nil
+	m.previewErr = errors.New("private native error")
+	send(cmd(m.actor))
+	if a.loadRequest != nil || strings.Contains(a.narrativeView().View(), m.previewErr.Error()) {
+		t.Fatal("native error created a pending request or leaked")
+	}
+	m.previewErr = nil
+	m.omitPreview = true
+	send(cmd(m.actor))
+	if a.loadRequest != nil {
+		t.Fatal("missing native response created a pending request")
+	}
+	m.omitPreview = false
 	send(cmd(m.actor))
 	if a.loadRequest == nil || a.loadRequest.Intent.ActorID != m.actor || a.loadRequest.Intent.EntryID != bag.String() ||
 		!reflect.DeepEqual(a.loadRequest.Intent.Load.Items, []uuid.UUID{item, other}) {
