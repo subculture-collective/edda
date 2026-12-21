@@ -45,6 +45,8 @@ type loadConfirmedMsg struct {
 	err    error
 }
 
+const namedBackpackUsage = "Use /as ACTOR-UUID /backpack BAG-ID [ITEM-ID ...] with exact UUIDs."
+
 const mountUsage = "Mounts: /mounts · /backpack BAG-ID [ITEM-ID...] · /load ANIMAL [GEAR...] · /hitch VEHICLE [team ANIMAL... [cargo GEAR...]] · /repair VESSEL HITPOINTS COINS [change COINS]; name each by its /mounts number. A load or hitch with nothing named empties it; confirm with /confirm-load or /cancel-load, and a repair with /confirm-coins."
 
 var mountCommands = []string{"/mounts", "/backpack", "/load", "/hitch", "/repair", "/confirm-load", "/cancel-load"}
@@ -84,6 +86,11 @@ func (a *App) updateMounts(msg tea.Msg) (tea.Cmd, bool) {
 		fields := strings.Fields(strings.ToLower(msg.Input))
 		if len(fields) == 0 || !slices.Contains(mountCommands, fields[0]) {
 			return nil, false
+		}
+		if _, named := engine.ActorFromContext(a.ctx); named && fields[0] == "/backpack" {
+			// Preserve spelling for strict named UUID operands; legacy
+			// unscoped commands still accept the existing parser aliases.
+			fields = strings.Fields(msg.Input)
 		}
 		return a.submitMounts(fields), true
 	}
@@ -262,27 +269,39 @@ func (a *App) submitMounts(fields []string) tea.Cmd {
 			a.systemSay("Confirm/retry or cancel the pending load first.")
 			return nil
 		}
-		if len(fields) < 2 {
-			a.systemSay(mountUsage)
+		actor, named := engine.ActorFromContext(ctx)
+		usage := mountUsage
+		if named {
+			usage = namedBackpackUsage
+		}
+		if len(fields) < 2 || (named && actor == uuid.Nil) {
+			a.systemSay(usage)
 			return nil
 		}
 		bag, err := uuid.Parse(fields[1])
-		if err != nil || bag == uuid.Nil {
-			a.systemSay(mountUsage)
+		if err != nil || bag == uuid.Nil || (named && bag.String() != fields[1]) {
+			a.systemSay(usage)
 			return nil
 		}
 		selection := &game.LoadSelection{Items: []uuid.UUID{}, Animals: []uuid.UUID{}}
 		for _, raw := range fields[2:] {
 			id, err := uuid.Parse(raw)
-			if err != nil || id == uuid.Nil {
-				a.systemSay(mountUsage)
+			if err != nil || id == uuid.Nil || (named && id.String() != raw) {
+				a.systemSay(usage)
 				return nil
 			}
 			selection.Items = append(selection.Items, id)
 		}
 		a.turnBusy = true
 		return func() tea.Msg {
-			preview, err := se.PreviewTransportAction(ctx, campaign, game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: selection})
+			intent := game.ActionIntent{Kind: srd521.BackpackStore, EntryID: bag.String(), Load: selection}
+			if named {
+				intent.ActorID = actor
+			}
+			preview, err := se.PreviewTransportAction(ctx, campaign, intent)
+			if named && (err != nil || !matchesNamedBackpack(preview, intent)) {
+				return loadPreparedMsg{notice: "The exact Backpack selection is unavailable."}
+			}
 			return loadPreparedMsg{preview: preview, err: err}
 		}
 	}
@@ -324,6 +343,16 @@ func (a *App) submitMounts(fields []string) tea.Cmd {
 		preview, err := se.PreviewTransportAction(ctx, campaign, intent)
 		return loadPreparedMsg{preview: preview, err: err}
 	}
+}
+
+func matchesNamedBackpack(preview *game.ActionPreview, requested game.ActionIntent) bool {
+	if preview == nil || preview.Intent.Load == nil || len(preview.Intent.Load.Animals) != 0 ||
+		!slices.Equal(preview.Intent.Load.Items, requested.Load.Items) ||
+		(preview.Available && preview.ExpectedRevision == "") || len(preview.Targets) != 0 {
+		return false
+	}
+	requested.Load = preview.Intent.Load
+	return preview.Intent == requested
 }
 
 func (a *App) loadPrepared(msg loadPreparedMsg) {

@@ -42,6 +42,7 @@ var actorCommands = map[string]bool{
 	"/saving-throw": false, "/fall": false, "/light": false, "/scroll-light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/unpack": false, "/item": false, "/ally-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
 	"/berry-eat": false,
+	"/backpack":  false,
 	"/utilize":   false,
 	"/coins":     false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
@@ -85,6 +86,10 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
+		if cmd, _, _ := strings.Cut(msg.command, " "); cmd == "/backpack" && msg.actor.ID.String() != msg.name {
+			a.systemSay("That exact active character is unavailable.")
+			return a, nil, true
+		}
 		// A list's follow-up hint, such as "/light red 2", leaves /as out.
 		a.systemSay(fmt.Sprintf("Acting as %s for this command only. Start a follow-up preview with /as %s too.", msg.actor.Name, msg.name))
 		// The preview commands capture this context, so only this command acts
@@ -116,6 +121,13 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			if len(words) >= 2 && words[0] == "/gm" && words[1] == "magic-item-policy" {
 				a.systemSay(magicPolicyStatusHelp)
 				return a, nil, true
+			}
+			if words[0] == "/backpack" {
+				id, err := uuid.Parse(name)
+				if err != nil || id == uuid.Nil || id.String() != name {
+					a.systemSay(namedBackpackUsage)
+					return a, nil, true
+				}
 			}
 			noArguments, known := actorCommands[words[0]]
 			if words[0] == "/drink-greater-potion" || words[0] == "/berry-eat" {
