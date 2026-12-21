@@ -21,19 +21,10 @@ func (e *Engine) ReadMagicOffer(ctx context.Context, campaign, owner, actor, sce
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
-	if direction != srd521.OfferSells && direction != srd521.OfferBuys {
-		return nil, RulingRefusal{Reason: "direction must be sells or buys"}
-	}
-	item, err := srd521.MagicListingFor(identity)
-	if errors.Is(err, srd521.ErrNoMagicListing) || (err == nil && item.NeedsBase()) {
-		return nil, RulingRefusal{Reason: "choose a catalogued magic-item variant that requires no base equipment"}
-	}
+	subject, err := basicMagicOfferSubject(scene, direction, identity)
 	if err != nil {
 		return nil, err
 	}
-
-	// Same exact subject as OpenOffer for an identity that does not take a base.
-	subject := scene.String() + "|" + direction + "|" + identity
 	var id *uuid.UUID
 	err = e.baseDB.QueryRow(ctx, `SELECT (
 	  SELECT p.id FROM srd521_economy_records p
@@ -48,4 +39,21 @@ func (e *Engine) ReadMagicOffer(ctx context.Context, campaign, owner, actor, sce
 		return nil, ErrRulingNotFound
 	}
 	return id, err
+}
+
+// basicMagicOfferSubject is exactly the native no-base OpenOffer key.
+func basicMagicOfferSubject(scene uuid.UUID, direction, identity string) (string, error) {
+	if direction != srd521.OfferSells && direction != srd521.OfferBuys {
+		return "", RulingRefusal{Reason: "direction must be sells or buys"}
+	}
+	item, err := srd521.MagicListingFor(identity)
+	if errors.Is(err, srd521.ErrNoMagicListing) || (err == nil && item.NeedsBase()) {
+		return "", RulingRefusal{Reason: "choose a catalogued magic-item variant that requires no base equipment"}
+	}
+	if err != nil {
+		return "", err
+	}
+
+	// Same exact subject as OpenOffer for an identity that does not take a base.
+	return scene.String() + "|" + direction + "|" + identity, nil
 }

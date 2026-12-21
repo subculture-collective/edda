@@ -48,6 +48,8 @@ func TestIntegrationBasicMagicOfferOwnerReadback(t *testing.T) {
 	router.Route("/campaigns/{id}", func(r chi.Router) {
 		campaign := owner.CampaignRoutes(r)
 		campaign.Get("/economy/magic-item-offer", actions.ReadMagicOffer)
+		campaign.Delete("/economy/magic-item-offer/{record}", handlers.AnyRulesWrite, actions.WithdrawBasicMagicOffer)
+		campaign.Post("/action/confirm", handlers.AnyRulesWrite, actions.ConfirmAction)
 		campaign.Post("/economy/offers", handlers.AnyRulesWrite, actions.OpenOffer)
 		campaign.Post("/economy/magic-item-policy", handlers.AnyRulesWrite, actions.OpenMagicPolicy)
 		campaign.Delete("/economy/records/{record}", handlers.AnyRulesWrite, actions.WithdrawEconomyRecord)
@@ -150,6 +152,105 @@ func TestIntegrationBasicMagicOfferOwnerReadback(t *testing.T) {
 	f.must(err)
 	remove(policy)
 	get(path, active(sells))
-	remove(sells)
+	writePath := func(id, scene uuid.UUID, direction, identity string) string {
+		selection := query(f.actor, scene, direction, identity)
+		return "magic-item-offer/" + id.String() + strings.TrimPrefix(selection, "magic-item-offer")
+	}
+	deletePath := writePath(sells, f.market, srd521.OfferSells, potion)
+	deny := func(token, path string) {
+		t.Helper()
+		before := f.snapshot()
+		rec := call(token, http.MethodDelete, path, "")
+		if rec.Code != http.StatusNotFound || f.snapshot() != before || strings.Contains(rec.Body.String(), sells.String()) {
+			t.Fatalf("guarded withdrawal unexpectedly disclosed or mutated: %d %s", rec.Code, rec.Body)
+		}
+	}
+	deny(foreignToken, deletePath)
+	deny(ownerToken, writePath(sells, f.market, srd521.OfferBuys, potion))
+	deny(ownerToken, writePath(sells, f.market, srd521.OfferSells, stronger))
+	deny(ownerToken, writePath(otherScene, elsewhere, srd521.OfferSells, potion))
+	deny(ownerToken, writePath(policy, f.market, srd521.OfferSells, potion))
+
+	// First exercise the ordinary signed travel path to a genuinely connected
+	// location, rather than relying on the lock fixture for travel eligibility.
+	_, err = testPool.Exec(f.ctx, "UPDATE locations SET player_known=true WHERE id IN ($1,$2)", f.market, elsewhere)
+	f.must(err)
+	_, err = testPool.Exec(f.ctx, `INSERT INTO location_connections
+		(from_location_id,to_location_id,bidirectional,campaign_id,srd521_route)
+		VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain":"grassland","good_road":true}')`,
+		f.market, elsewhere, f.campaign)
+	f.must(err)
+	travel := func(dest uuid.UUID) {
+		t.Helper()
+		c, pc, err := game.ReadActionSnapshot(t.Context(), testPool, f.campaign, f.actor, testUserID, false)
+		f.must(err)
+		p, err := game.PrepareStoredAction(t.Context(), testPool, c, pc, game.ActionIntent{ActorID: f.actor, Kind: srd521.TravelHour, EntryID: srd521.PaceNormal}, false)
+		f.must(err)
+		if !p.Preview.Available {
+			t.Fatalf("travel not available: %+v", p.Preview)
+		}
+		data, err := json.Marshal(engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.Preview.ExpectedRevision, Intent: p.Preview.Intent, TargetID: dest})
+		f.must(err)
+		req := httptest.NewRequest(http.MethodPost, "/campaigns/"+f.campaign.String()+"/action/confirm", strings.NewReader(string(data)))
+		req.Header.Set("Authorization", "Bearer "+ownerToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		var at uuid.UUID
+		f.must(testPool.QueryRow(t.Context(), "SELECT current_location_id FROM player_characters WHERE id=$1", f.actor).Scan(&at))
+		if rec.Code != http.StatusOK || at != dest {
+			t.Fatalf("confirmed travel: %d %s; at %s instead of %s", rec.Code, rec.Body, at, dest)
+		}
+	}
+	travel(elsewhere)
+	deny(ownerToken, deletePath)
+	travel(f.market)
+	get(path, active(sells))
+
+	// Hold the very same row normal travel updates, and commit the out-of-scene
+	// move while the signed guarded DELETE is waiting on that row.
+	move, err := testPool.Begin(t.Context())
+	f.must(err)
+	defer func() { _ = move.Rollback(f.ctx) }()
+	_, err = move.Exec(t.Context(), "UPDATE player_characters SET current_location_id=$1,updated_at=clock_timestamp() WHERE id=$2", elsewhere, f.actor)
+	f.must(err)
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- call(ownerToken, http.MethodDelete, deletePath, "") }()
+	deadline := time.Now().Add(8 * time.Second)
+	for {
+		select {
+		case rec := <-done:
+			t.Fatalf("withdrawal did not wait for movement: %d %s", rec.Code, rec.Body)
+		default:
+		}
+		var waiting bool
+		f.must(testPool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FOR UPDATE OF pc%' AND pid<>pg_backend_pid())`).Scan(&waiting))
+		if waiting {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("withdrawal never reached the actor row lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	f.must(move.Commit(t.Context()))
+	select {
+	case rec := <-done:
+		if rec.Code != http.StatusNotFound || rec.Body.String() != missing.Body.String() {
+			t.Fatalf("committed movement should refuse withdrawal: %d %s", rec.Code, rec.Body)
+		}
+	case <-time.After(8 * time.Second):
+		t.Fatal("withdrawal did not finish after movement committed")
+	}
+	_, err = testPool.Exec(f.ctx, "UPDATE player_characters SET current_location_id=$1,updated_at=clock_timestamp() WHERE id=$2", f.market, f.actor)
+	f.must(err)
+	get(path, active(sells))
+	if rec := call(ownerToken, http.MethodDelete, deletePath, ""); rec.Code != http.StatusNoContent || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("guarded withdrawal: %d %s", rec.Code, rec.Body)
+	}
 	get(path, absent)
+	post("magic-item-policy", "{}")
+	replacement := open(f.market, srd521.OfferSells, potion, 5400)
+	deny(ownerToken, deletePath)
+	get(path, active(replacement))
 }

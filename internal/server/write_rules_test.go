@@ -144,6 +144,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /rulings/faith-recipients":              handlers.AnyRulesWrite,
 	"POST /rulings/medicine-helper":               handlers.AnyRulesWrite,
 	"POST /rulings/potion-helper":                 handlers.AnyRulesWrite,
+	"DELETE /economy/magic-item-offer/{record}":   handlers.AnyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign
