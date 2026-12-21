@@ -81,7 +81,7 @@ function InkMaterialForm({ campaignId, actorId }: { campaignId: string; actorId:
 
   return <section aria-label="Ink material availability" className="space-y-2">
     <h4>Ink material availability</h4>
-    <p>Record that appropriate raw materials are available to this character for one Ink project. This ruling does not give Ink or supplies, pay coins, or start a project.</p>
+    <p>Record that appropriate raw materials are available to this character for one Ink project. This ruling does not confirm tool ownership, tool proficiency, or readiness to craft. It does not give supplies, spend coins, or start a project.</p>
     {status.isPending && <p role="status">Checking for an open Ink material ruling…</p>}
     {status.isError && <p role="alert">Ink material status is unavailable. No new ruling can be reviewed.</p>}
     {status.isSuccess && status.data === 'available' && <p role="status">An open ruling says materials are available for this character’s next Ink project.</p>}

@@ -52,6 +52,7 @@ for (const width of [390, 1440]) {
     expect(reads).toBe(0);
     await page.getByRole('button', { name: 'Ink crafting materials', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Ink material availability' });
+    await expect(panel).toContainText('This ruling does not confirm tool ownership, tool proficiency, or readiness to craft.');
     const check = panel.getByRole('button', { name: 'Check saved Ink ruling' });
     const review = panel.getByRole('button', { name: 'Review Ink material ruling' });
     const confirm = panel.getByRole('button', { name: 'Confirm Ink material ruling' });

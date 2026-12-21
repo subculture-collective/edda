@@ -53,6 +53,8 @@ workday** when working alone (SRD 5.2.1 pp. 93, 98 and 103).
 
 - **Web:** The campaign owner opens **GM rulings → Ink crafting materials**
   on the character sheet. Review and confirm the private availability ruling.
+  It records materials only: it does not verify tool ownership, proficiency,
+  or readiness to craft. The crafting action checks eligibility separately.
   Then choose **Start a crafting project → Make Ink**, enter `5gp`, and
   preview and confirm. Choose **Work on Ink** in **Crafting workdays**,
   enter the current campaign day, then preview and confirm.
