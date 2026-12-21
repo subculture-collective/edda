@@ -6,6 +6,7 @@ import { KitHelperControl } from './KitHelperControl';
 import { MedicineHelperControl } from './MedicineHelperControl';
 import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
+import { VesselBerthControl } from './VesselBerthControl';
 import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
@@ -103,6 +104,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
     {open && zeroHP && <PotionHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.stable && !sheet.death_saves.dead &&
       <KitHelperControl key={"kit:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
+    {open && !!sheet?.transports?.vessels.length && <VesselBerthControl campaignId={campaign.id} actorId={actor} vessels={sheet.transports.vessels} />}
     {open && <MagicTradePolicyControl campaignId={campaign.id} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}

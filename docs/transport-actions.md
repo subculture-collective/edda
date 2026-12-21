@@ -28,6 +28,35 @@ campaigns.
 `row` is a family slug, such as `mule`, or the full variant ID. Withdrawing is
 refused while an instance carries, pulls or is hitched.
 
+## Private vessel berth location
+
+In Web GM rulings, open **Vessel berth location** and choose an individually
+owned, already-berthed vessel. Select **Check berth binding**, then
+**Review berth binding** to see the selected actor's current scene and the
+vessel revision. **Confirm berth binding** records your attestation that the
+vessel is already berthed in that scene; **Cancel berth binding** sends no
+change. The actor's current scene alone is not evidence of where a vessel is.
+
+The signed owner API uses
+`/campaigns/{id}/transport/vessels/{vessel}/berth-location`.
+`GET` requires the explicit `actor_id` query parameter. An eligible response
+contains `vessel_id`, `vessel_name`, `actor_id`, `current_scene_id`,
+`vessel_revision` and a nullable `binding`. An ineligible read can return
+only `{"binding":null}`; an unrelated actor or vessel is not disclosed.
+`PUT` takes the reviewed `actor_id`, `location_id` and `vessel_revision`.
+The server checks the same actor, scene, ownership, existing berth and vessel
+revision again. An exact replay does not add another binding. Reads and writes
+are private and not cached.
+
+The Web form checks again before sending. If confirmation cannot be verified,
+it reads current status without retrying the write. A binding seen on readback
+does not prove that an unacknowledged request saved it. Review the current
+status before trying again.
+
+This is a location record only. It does not dock, undock, board or move a
+vessel, record occupancy or crew, or make it ready to sail. The ordinary berth,
+damage and repair rules are unchanged.
+
 ## Loads and hitches
 
 | Intent | `entry_id` | `intent.load` |

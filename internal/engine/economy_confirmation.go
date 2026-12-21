@@ -49,6 +49,9 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		return nil
 	}
 	operands := map[string]any{"rules_version": "srd-5.2.1", "intent": request.Intent, "price_cp": plan.PriceCP, "records": plan.Records}
+	if plan.Deckhand != nil {
+		operands["deckhand_agreement"] = plan.Deckhand
+	}
 	if plan.Holding != nil {
 		written, err := game.WriteCoinHolding(ctx, tx, campaignID, actorID, plan.Holding, *plan.After)
 		if err != nil {

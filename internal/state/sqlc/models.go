@@ -671,6 +671,14 @@ type Srd521TravelParty struct {
 	MemberIds  []pgtype.UUID
 }
 
+type Srd521VesselBerthBinding struct {
+	VesselID       pgtype.UUID
+	CampaignID     pgtype.UUID
+	ActorID        pgtype.UUID
+	LocationID     pgtype.UUID
+	VesselRevision int32
+}
+
 type Srd521VesselDamage struct {
 	EventID    pgtype.UUID
 	CampaignID pgtype.UUID

@@ -84,6 +84,9 @@ func rulingCharacter(ctx context.Context, tx pgx.Tx, campaignID, ownerID, actorI
 // OpenCharge records one exact price the character is asked to pay.
 func (e *Engine) OpenCharge(ctx context.Context, campaignID, ownerID, actorID uuid.UUID, facts game.ChargeFacts) (*game.EconomyRecord, error) {
 	return e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordCharge, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
+		if facts.Deckhand != nil {
+			return nil, "", nil, RulingRefusal{Reason: "use the named work agreement control"}
+		}
 		if facts.Service != nil {
 			if facts.PriceCP != 0 || facts.Label != "" || facts.Service.LocationID == uuid.Nil {
 				return nil, "", nil, RulingRefusal{Reason: "supply only service terms"}
