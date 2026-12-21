@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"io"
 	"net/http"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -19,11 +20,11 @@ type reviewedBookEngine interface {
 }
 
 // BookStudyPrecondition is mounted behind authenticated campaign ownership.
-// An empty signing key means the server is not in signed-auth mode and this
+// A blank signing key means the server is not in signed-auth mode and this
 // feature fails closed rather than accepting the default development user.
 func (h *ActionHandlers) BookStudyPrecondition(jwtKey string) http.HandlerFunc {
 	var key []byte
-	if jwtKey != "" {
+	if strings.TrimSpace(jwtKey) != "" {
 		// Keep only a dedicated in-process subkey in the handler closure.
 		mac := hmac.New(sha256.New, []byte(jwtKey))
 		_, _ = io.WriteString(mac, "edda/server/book-study-review-key/v1")
