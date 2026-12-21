@@ -119,6 +119,7 @@ func TestIntegrationPublicPurchasedKitHelper(t *testing.T) {
 		return req, rec
 	}
 	// Real $5 GP listed item via signed native offer and confirmed paid purchase.
+	purchases := map[uuid.UUID]uuid.UUID{}
 	buyKit := func() uuid.UUID {
 		t.Helper()
 		var offer game.EconomyRecord
@@ -126,12 +127,13 @@ func TestIntegrationPublicPurchasedKitHelper(t *testing.T) {
 		buy, _ := confirm(preview(srd521.TradeBuy, offer.ID.String(), "paid", "5gp"), uuid.Nil)
 		var kit uuid.UUID
 		must(testPool.QueryRow(ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties#>>'{srd521_acquisition,receipt}'=$3 AND properties#>>'{srd521_acquisition,price_cp}'='500'`, campaign, actor, buy.ActionID.String()).Scan(&kit))
+		purchases[kit] = buy.ActionID
 		return kit
 	}
 	first, other := buyKit(), buyKit()
 	confirm(preview(srd521.FallResolve, fall.ID), uuid.Nil, 5, 5)
 	kitAid := func(id uuid.UUID) *game.ActionPreview {
-		return preview(srd521.AllyAid, id.String()+game.HealersKitSuffix)
+		return preview(srd521.AllyAid, id.String()+game.PurchasedHealersKitSuffix)
 	}
 	if p := kitAid(first); p.Available {
 		t.Fatalf("unruled purchased kit: %+v", p)
@@ -185,6 +187,9 @@ func TestIntegrationPublicPurchasedKitHelper(t *testing.T) {
 	must(json.Unmarshal(call("POST", author, encodeJSON(t, d), owner, 200).Body.Bytes(), &cert))
 	if cert.Token == uuid.Nil {
 		t.Fatal("private Kit certificate did not commit")
+	}
+	if p := preview(srd521.AllyAid, first.String()+game.HealersKitSuffix); p.Available {
+		t.Fatal("legacy Kit acquired private certificate")
 	}
 	if p := kitAid(other); p.Available {
 		t.Fatal("consent leaked to different exact Kit")
@@ -242,21 +247,38 @@ func TestIntegrationPublicPurchasedKitHelper(t *testing.T) {
 	if out.HealersKit == nil || out.HealersKit.UsesBefore != 10 || out.HealersKit.UsesAfter != 9 || !out.After.Stable || out.HPAfter != 0 || out.DeathSave != nil {
 		t.Fatalf("native Kit settlement: %+v", out)
 	}
-	var history string
+	var history, stored string
 	var hp, slots, quantity, uses int
 	must(testPool.QueryRow(ctx, `SELECT p.hp,(p.stats#>>'{srd521,casting,slots}')::int,i.quantity,(i.properties->>'srd521_healers_kit_uses')::int FROM player_characters p,items i WHERE p.id=$1 AND i.id=$2`, actor, first).Scan(&hp, &slots, &quantity, &uses))
-	must(testPool.QueryRow(ctx, `SELECT COALESCE(tool_calls::text,'') FROM session_logs WHERE campaign_id=$1 ORDER BY turn_number DESC LIMIT 1`, campaign).Scan(&history))
+	must(testPool.QueryRow(ctx, `SELECT row_to_json(session_logs)::text FROM session_logs WHERE campaign_id=$1 AND turn_number=$2`, campaign, won.result.TurnNumber).Scan(&history))
+	must(testPool.QueryRow(ctx, `SELECT final_result::text FROM turn_attempts WHERE id=$1 AND campaign_id=$2`, won.request.ActionID, campaign).Scan(&stored))
 	if hp != 0 || slots != 2 || quantity != 1 || uses != 9 {
 		t.Fatalf("Kit settlement HP%d slots%d qty%d uses%d", hp, slots, quantity, uses)
 	}
-	for _, value := range []string{cert.Token.String(), d.Revision, hidden.String(), unknown.String(), "clear_path", "able_to_use_kit"} {
-		if strings.Contains(history, value) {
-			t.Fatalf("private Kit authority leaked: %q", value)
-		}
-	}
-	if replay, err := e.ConfirmAction(ctx, campaign, won.request); err != nil || !sameTurnResult(won.result, replay) {
+	replay, err := e.ConfirmAction(ctx, campaign, won.request)
+	if err != nil || !sameTurnResult(won.result, replay) {
 		t.Fatalf("same ID replay: %v", err)
 	}
+	confirmedBytes, err := json.Marshal(won.result)
+	must(err)
+	replayBytes, err := json.Marshal(replay)
+	must(err)
+	httpReplay := call("POST", prefix+"/confirm", encodeJSON(t, won.request), owner, 200)
+	if out.HelperID != "" || out.Helper != "" || !strings.Contains(out.Reason, "An authorized ally") {
+		t.Fatalf("non-neutral Kit receipt: %+v", out)
+	}
+	for label, payload := range map[string]string{
+		"race winner": string(confirmedBytes), "native replay": string(replayBytes), "signed HTTP replay": httpReplay.Body.String(),
+		"durable final result": stored, "shared session log": history,
+	} {
+		for _, value := range []string{helper.String(), "Priest Acolyte", first.String(), other.String(), purchases[first].String(), purchases[other].String(),
+			cert.Token.String(), d.Revision, hidden.String(), unknown.String(), "clear_path", "able_to_use_kit"} {
+			if strings.Contains(payload, value) {
+				t.Fatalf("private Kit authority leaked into %s: %q", label, value)
+			}
+		}
+	}
+
 	// Recover from Stable via native clock, then actually fall again: not even
 	// the very same patient/Kit/helper can use the older 10-use authorization.
 	confirm(preview(srd521.DeathSave, ""), uuid.Nil, 1)

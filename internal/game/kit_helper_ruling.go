@@ -16,6 +16,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// PurchasedHealersKitSuffix selects privately authorized aid without changing the legacy Kit contract.
+const PurchasedHealersKitSuffix = ":purchased-healers-kit"
+
+func purchasedHealersKitID(entry string) (uuid.UUID, bool) {
+	raw, ok := strings.CutSuffix(entry, PurchasedHealersKitSuffix)
+	id, err := uuid.Parse(raw)
+	return id, ok && err == nil && id != uuid.Nil && id.String() == raw
+}
+
 const kitHelperRevision = "kit-helper-v1:"
 const purchasedKitToken = "purchased-kit:"
 
@@ -248,4 +257,10 @@ func readPurchasedKitHelpers(ctx context.Context, db statedb.DBTX, c domain.Camp
 		}
 	}
 	return targets, rows.Err()
+}
+
+// IsPurchasedKitHelper identifies the private, prepared Kit-helper branch.
+// A fingerprint distinguishes its receipt shape; it does not authorize a cast.
+func IsPurchasedKitHelper(t HealingTarget) bool {
+	return strings.HasPrefix(t.Space.Revision, purchasedKitToken)
 }

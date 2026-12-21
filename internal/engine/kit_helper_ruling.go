@@ -71,3 +71,15 @@ func (e *Engine) DeclareKitHelper(ctx context.Context, campaign, owner uuid.UUID
 	}
 	return token, nil
 }
+
+// PreviewPurchasedHealersKitAid requires an explicit actor selected by /as.
+func (e *Engine) PreviewPurchasedHealersKitAid(ctx context.Context, campaign, kit uuid.UUID) (*game.ActionPreview, error) {
+	if _, named := ActorFromContext(ctx); !named || kit == uuid.Nil {
+		return nil, ErrActionRefresh
+	}
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: "ally-aid", EntryID: kit.String() + game.PurchasedHealersKitSuffix})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
