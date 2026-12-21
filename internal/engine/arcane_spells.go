@@ -301,8 +301,10 @@ func (r *emanationRun) stoneRepeat(ctx context.Context, encounter *combat.Encoun
 // charmed it. Only the creature holds it; no receipt names it.
 func recordCharmEnded(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ended []combat.Affliction) error {
 	for _, a := range ended {
-		// Only a charm leaves the creature knowing who charmed it.
-		if a.Spell == srd521.EyebiteSpell || a.Spell == srd521.TurnUndeadSpell || a.Spell == srd521.AbjureFoesSpell {
+		// Only these two spells explicitly grant target-only awareness. A
+		// Charmed condition by itself (e.g. Hypnotic Pattern) does not.
+		if !(a.Spell == srd521.CharmPersonSpell && a.Source == srd521.CharmPersonSource ||
+			a.Spell == srd521.CharmMonsterSpell && a.Source == srd521.CharmMonsterSource) {
 			continue
 		}
 		raw, err := json.Marshal(srd521.CharmAwareness{CastID: a.CastID, CasterID: a.CasterID.String(), Spell: a.Spell})
