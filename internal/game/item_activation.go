@@ -21,21 +21,22 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
-	TinderboxFire *TinderboxFirePlan
-	HeldSummons   *HeldSummonsPlan
-	OilSquare     *OilSquarePlan
-	Lamp          *LampPlan
-	Goodberry     *GoodberryPlan
-	GreaterPotion *GreaterPotionPlan
-	Book          *BookConsultation
-	Writing       *WritingPlan
-	Tool          *srd521.ToolRoll
-	Pack          *srd521.EquipmentPack
-	MissileLevel  int
-	ItemID        uuid.UUID
-	Record        srd521.ItemRecord
-	Properties    []byte
-	Quantity      int
+	TinderboxFire   *TinderboxFirePlan
+	HeldSummons     *HeldSummonsPlan
+	OilSquare       *OilSquarePlan
+	Lamp            *LampPlan
+	Goodberry       *GoodberryPlan
+	GreaterPotion   *GreaterPotionPlan
+	PurchasedSignal bool
+	Book            *BookConsultation
+	Writing         *WritingPlan
+	Tool            *srd521.ToolRoll
+	Pack            *srd521.EquipmentPack
+	MissileLevel    int
+	ItemID          uuid.UUID
+	Record          srd521.ItemRecord
+	Properties      []byte
+	Quantity        int
 	// Attuned are the actor's attunements to its other items.
 	Attuned []srd521.Attunement
 	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
@@ -163,6 +164,10 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			}
 		}
 		if id == itemID {
+			if intent == (ActionIntent{Kind: srd521.ItemUse, ActorID: pc.ID, EntryID: itemID.String()}) &&
+				quantity == 1 && !equipped && kind == "misc" && rarity == "common" {
+				plan.PurchasedSignal = purchasedSignalShape(properties)
+			}
 			if consult && !OrdinaryBook(properties, kind, rarity, equipped, quantity) {
 				continue
 			}
@@ -250,6 +255,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	preview.ExpectedRevision = fmt.Sprintf("item-v1:%x", sha256.Sum256(encoded))
 	result.Item = plan
+	if plan.PurchasedSignal {
+		return preparePurchasedSignal(ctx, database, campaign, pc, result, lock)
+	}
 	if consult {
 		return prepareBook(ctx, database, campaign, pc, result, sheet, lock)
 	}

@@ -30,6 +30,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if plan != nil && plan.GreaterPotion != nil {
 		return confirmGreaterPotion(ctx, tx, campaignID, pc, prepared, dice)
 	}
+	if plan != nil && plan.PurchasedSignal {
+		return confirmPurchasedSignal(pc, prepared)
+	}
 	if plan == nil {
 		return nil, ErrActionRefresh
 	}

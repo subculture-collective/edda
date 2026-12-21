@@ -41,8 +41,9 @@ var actorCommands = map[string]bool{
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/jump": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/scroll-light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/unpack": false, "/item": false, "/ally-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
-	"/utilize": false,
-	"/coins":   false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
+	"/berry-eat": false,
+	"/utilize":   false,
+	"/coins":     false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/craft": false, "/make": false, "/workday": false,
 	"/choices": true, "/choose": false,
@@ -80,7 +81,7 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
-		if cmd, _, _ := strings.Cut(msg.command, " "); cmd == "/drink-greater-potion" && msg.actor.ID.String() != msg.name {
+		if cmd, _, _ := strings.Cut(msg.command, " "); (cmd == "/drink-greater-potion" || cmd == "/berry-eat") && msg.actor.ID.String() != msg.name {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
@@ -113,10 +114,14 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		if command != "" {
 			words := strings.Fields(command)
 			noArguments, known := actorCommands[words[0]]
-			if words[0] == "/drink-greater-potion" {
+			if words[0] == "/drink-greater-potion" || words[0] == "/berry-eat" {
 				id, err := uuid.Parse(name)
 				if err != nil || id == uuid.Nil || id.String() != name {
-					a.systemSay("Use /as ACTOR-UUID /drink-greater-potion ITEM-ID.")
+					if words[0] == "/berry-eat" {
+						a.systemSay("Use /as ACTOR-UUID /berry-eat BERRY-ID.")
+					} else {
+						a.systemSay("Use /as ACTOR-UUID /drink-greater-potion ITEM-ID.")
+					}
 					return a, nil, true
 				}
 			}

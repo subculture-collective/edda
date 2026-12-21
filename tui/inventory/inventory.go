@@ -140,6 +140,11 @@ func itemLines(item domain.Item) []string {
 		item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable && fields["srd521_id"] == "potion-of-healing" {
 		lines = append(lines, styles.Body.Render("  /ally-aid potion "+item.ID.String()+" lists authorized helpers at 0 HP."))
 	}
+	if item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil &&
+		item.Quantity == 1 && !item.Equipped && item.ItemType == domain.ItemTypeMisc && item.Rarity == "common" &&
+		fields["srd521_item"] == game.PurchasedSignalIdentity && fields["srd521_id"] == nil {
+		lines = append(lines, styles.Body.Render("  /item "+item.ID.String()+" previews blowing this Signal Whistle if eligible."))
+	}
 	for i, label := range item.ToolTasks {
 		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /utilize %s %d — %s", item.ID, i+1, label)))
 	}

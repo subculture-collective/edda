@@ -688,6 +688,15 @@ type Srd521VesselDamage struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type Srd521VesselDeck struct {
+	VesselID       pgtype.UUID
+	CampaignID     pgtype.UUID
+	ActorID        pgtype.UUID
+	ShoreID        pgtype.UUID
+	DeckID         pgtype.UUID
+	VesselRevision int32
+}
+
 type Srd521VesselDeckhandAssignment struct {
 	AssignmentID   pgtype.UUID
 	ReleaseID      pgtype.UUID

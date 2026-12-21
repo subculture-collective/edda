@@ -34,6 +34,11 @@ const (
 	HerbalismKitIdentity    = itemIdentityPrefix + "herbalism-kit/variant/standard"
 )
 
+const (
+	InkIdentity                   = itemIdentityPrefix + "ink/variant/standard"
+	CalligraphersSuppliesIdentity = itemIdentityPrefix + "calligraphers-supplies/variant/standard"
+)
+
 // Brewing one Potion of Healing takes 1 day and 25 GP of raw material. The
 // specific clause replaces the general time formula.
 const (
@@ -41,9 +46,9 @@ const (
 	PotionBrewingCostCP = 25 * GoldValueCP
 )
 
-// nonmagicalCraftTools are the two tools this procedure reads. Their catalogue
+// nonmagicalCraftTools are the tools this procedure reads. Their catalogue
 // Craft entries (pp. 93-94) say what each makes.
-var nonmagicalCraftTools = []string{SmithsToolsIdentity, WoodcarversToolIdentity}
+var nonmagicalCraftTools = []string{SmithsToolsIdentity, WoodcarversToolIdentity, CalligraphersSuppliesIdentity}
 
 // toolCraftEntries indexes the printed Craft line of every catalogued tool.
 var toolCraftEntries = sync.OnceValues(func() (map[string][]ItemToolCraft, error) {
@@ -169,7 +174,7 @@ func describeNonmagical(p CraftProposal) (CraftDescriptor, error) {
 		}
 	}
 	if tool == "" || len(p.Workers) == 0 {
-		return out, refuseCraft("No Craft entry of Smith's Tools or Woodcarver's Tools lists the %s.", listing.Name)
+		return out, refuseCraft("No supported tool Craft entry lists the %s.", listing.Name)
 	}
 	toolListing, err := EquipmentListingFor(tool)
 	if err != nil {
@@ -238,7 +243,7 @@ func describeBrewing(p CraftProposal) (CraftDescriptor, error) {
 // Craft entry makes nothing else craftable.
 func CraftProcedures() []CraftProcedure {
 	return []CraftProcedure{
-		{ID: ProcedureNonmagicalCrafting, Products: []CraftOffering{{LightHammerIdentity, "Light Hammer"}, {LongbowIdentity, "Longbow"}, {PlateArmorIdentity, "Plate Armor"}},
+		{ID: ProcedureNonmagicalCrafting, Products: []CraftOffering{{LightHammerIdentity, "Light Hammer"}, {LongbowIdentity, "Longbow"}, {PlateArmorIdentity, "Plate Armor"}, {InkIdentity, "Ink"}},
 			Tools: nonmagicalCraftTools, Assistants: true,
 			RulingKinds: []string{RulingMaterialAvailability, RulingMaterialAmount, RulingDayCount, RulingExtraAssistants}, Describe: describeNonmagical},
 		{ID: ProcedurePotionBrewing, Products: []CraftOffering{{HealingPotionIdentity, "Potion of Healing"}}, Tools: []string{HerbalismKitIdentity}, Describe: describeBrewing},

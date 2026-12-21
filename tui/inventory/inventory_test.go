@@ -162,3 +162,25 @@ func TestBasicPotionAllyAidHintRequiresOwnedStock(t *testing.T) {
 		}
 	}
 }
+
+func TestPurchasedSignalWhistleAddressFromPrivateInventory(t *testing.T) {
+	id, owner := uuid.New(), uuid.New()
+	item := domain.Item{ID: id, PlayerCharacterID: &owner, Quantity: 1, ItemType: domain.ItemTypeMisc, Rarity: "common",
+		Name: "Signal Whistle", Properties: []byte(`{"srd521_item":"srd-5.2.1:content/items/signal-whistle/variant/standard"}`)}
+	hint := "/item " + id.String() + " previews blowing this Signal Whistle if eligible."
+	if !strings.Contains(strings.Join(itemLines(item), "\n"), hint) {
+		t.Fatal("missing native action address")
+	}
+	for _, modify := range []func(*domain.Item){
+		func(it *domain.Item) { it.PlayerCharacterID = nil },
+		func(it *domain.Item) { it.Quantity = 0 },
+		func(it *domain.Item) { it.Equipped = true },
+		func(it *domain.Item) { it.Properties = []byte(`{"srd521_id":"signal-whistle"}`) },
+	} {
+		copy := item
+		modify(&copy)
+		if strings.Contains(strings.Join(itemLines(copy), "\n"), hint) {
+			t.Fatal("unsupported row displays the canonical action address")
+		}
+	}
+}
