@@ -9,10 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The ordinary market grants one non-ammunition item per completed purchase.
-// A measured ration consumes the same day unit as the existing unpacked path.
-func readPurchasedNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]NutritionRation, error) {
-	identity := srd521.EquipmentIdentityForSlug("rations")
+// The ordinary market grants one exact non-ammunition item per completed
+// purchase. Daily intake accepts only the explicitly supported provisions.
+func readPurchasedNutritionItems(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool, slug string) ([]NutritionRation, error) {
+	if slug != "rations" && slug != "waterskin" {
+		return nil, nil
+	}
+	identity := srd521.EquipmentIdentityForSlug(slug)
 	suffix := ""
 	if lock {
 		suffix = " FOR UPDATE"
