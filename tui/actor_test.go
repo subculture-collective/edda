@@ -173,6 +173,13 @@ func TestTUIAsCommandsNeverBecomeTurns(t *testing.T) {
 			}
 			selector = m.iona.String()
 		}
+		if command == "/berry-eat" {
+			send("/as Iona " + command)
+			if len(m.names) != 0 || len(m.inputs) != 0 || app.turnBusy {
+				t.Fatal("Goodberry accepted a name or started a turn")
+			}
+			selector = m.iona.String()
+		}
 		send("/as " + selector + " " + command)
 		// A turn would leave the app waiting for the model.
 		if len(m.names) != 1 || app.turnBusy {

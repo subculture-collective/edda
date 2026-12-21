@@ -430,6 +430,20 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				PreviewGoodberry(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
 			})
 			give := f[0] == "/berry-give"
+			actor, named := engine.ActorFromContext(ctx)
+			if named && !give {
+				raw := strings.Fields(m.Input)
+				if len(raw) != 2 {
+					a.systemSay("Use /as ACTOR-UUID /berry-eat BERRY-ID.")
+					return nil, true
+				}
+				id, err := uuid.Parse(raw[1])
+				if err != nil || id == uuid.Nil || id.String() != raw[1] || actor == uuid.Nil {
+					a.systemSay("Use /as ACTOR-UUID /berry-eat BERRY-ID.")
+					return nil, true
+				}
+			}
+
 			if ok && (len(f) == 2 || give && len(f) == 3) {
 				id, err := uuid.Parse(f[1])
 				target := uuid.Nil
@@ -440,6 +454,11 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					a.turnBusy = true
 					return func() tea.Msg {
 						p, err := reader.PreviewGoodberry(ctx, campaign, id, give)
+						if named && !give && p != nil && (p.Intent.ActorID != actor || p.Intent.Kind != srd521.ItemUse ||
+							p.Intent.EntryID != id.String()+":eat" || len(p.Targets) != 0) {
+							return packPreparedMsg{campaign, nil, engine.ErrActionRefresh}
+						}
+
 						if give {
 							return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
 						}
