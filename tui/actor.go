@@ -113,6 +113,10 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		name, command := parseActorCommand(fields[1:])
 		if command != "" {
 			words := strings.Fields(command)
+			if len(words) >= 2 && words[0] == "/gm" && words[1] == "magic-item-policy" {
+				a.systemSay(magicPolicyStatusHelp)
+				return a, nil, true
+			}
 			noArguments, known := actorCommands[words[0]]
 			if words[0] == "/drink-greater-potion" || words[0] == "/berry-eat" {
 				id, err := uuid.Parse(name)
