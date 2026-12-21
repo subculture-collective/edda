@@ -63,6 +63,19 @@ func (a Affliction) powerWordStunSaveOnly() bool {
 		a.InstanceID == srd521.PowerWordStunSpell+":"+a.CastID
 }
 
+// powerWordStunOrphan checks the condition itself, not whether the target
+// happens to be Stunned by another effect. A separate ending may already have
+// removed this instance without touching the encounter's repeat-save records.
+func (e *Encounter) powerWordStunOrphan(a Affliction) bool {
+	if !a.powerWordStunSaveOnly() {
+		return false
+	}
+	actor := e.actor(a.TargetID)
+	return actor == nil || !slices.ContainsFunc(actor.Instances, func(c srd521.ConditionInstance) bool {
+		return c.ID == a.InstanceID && c.Source == a.Source && c.Condition == srd521.ConditionStunned
+	})
+}
+
 // StartAffliction records one affliction the engine has applied, which lasts
 // rounds from now. A newer one for the same cast and creature replaces the older.
 func (e *Encounter) StartAffliction(a Affliction, rounds int) {
@@ -135,8 +148,10 @@ func (e *Encounter) PetrifyForever(target uuid.UUID, castID string) bool {
 }
 
 // ExpireAfflictions ends the afflictions whose span has run out at the turn that
-// has just started, and returns them.
+// has just started, and returns them. Already-ended Power Word Stun records
+// are retired silently, without reporting expiration or removing any condition.
 func (e *Encounter) ExpireAfflictions() []Affliction {
+	e.Afflictions = slices.DeleteFunc(e.Afflictions, e.powerWordStunOrphan)
 	var due []Affliction
 	for _, a := range e.Afflictions {
 		if a.powerWordStunSaveOnly() {
@@ -158,7 +173,7 @@ func (e *Encounter) ExpireAfflictions() []Affliction {
 func (e *Encounter) AfflictionsOn(target uuid.UUID) []Affliction {
 	var out []Affliction
 	for _, a := range e.Afflictions {
-		if a.TargetID == target && a.Ability != "" {
+		if a.TargetID == target && a.Ability != "" && !e.powerWordStunOrphan(a) {
 			out = append(out, a)
 		}
 	}
