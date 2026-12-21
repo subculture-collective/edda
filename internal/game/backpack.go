@@ -129,6 +129,31 @@ func loadedGearWeight(gear []gearRecord, g gearRecord) (srd521.Pounds, []uuid.UU
 	}
 	return weight.Add(contents), ids, "", nil
 }
+
+// backpackSelection checks the owner's inventory before deriving cargo details
+// from campaign-wide arrangements. Missing and out-of-scope IDs are equivalent.
+func backpackSelection(gear []gearRecord, all []Transport, bagID uuid.UUID, ids []uuid.UUID) (gearRecord, string) {
+	var invalid gearRecord
+	i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == bagID })
+	if i < 0 || !gear[i].backpack() {
+		return invalid, "Choose one actually owned Backpack, not a stack."
+	}
+	for _, id := range ids {
+		if !slices.ContainsFunc(gear, func(g gearRecord) bool { return g.ID == id }) {
+			return invalid, "Only currently owned items can be packed."
+		}
+	}
+	if carrierOf(all, bagID) != nil {
+		return invalid, "Unload the Backpack before changing its contents."
+	}
+	for _, id := range ids {
+		if carrierOf(all, id) != nil {
+			return invalid, "Unload the item from its animal or vehicle before packing."
+		}
+	}
+	return gear[i], ""
+}
+
 func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p := &ActionPreview{Intent: intent, RulesVersion: campaign.RulesVersion, CostStatus: "none", SourceIDs: []string{srd521.BackpackIdentity}, Costs: []ActionCost{}, Targets: []ActionTarget{}, Options: []string{}}
 	a := &StoredAction{Preview: p}
@@ -154,18 +179,16 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if err != nil {
 		return nil, err
 	}
-	if carrierOf(all, bagID) != nil {
-		return refuse("Unload the Backpack before changing its contents.")
-	}
 	gear, err := readGear(ctx, db, campaign.ID, pc.ID, lock)
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == bagID })
-	if i < 0 || !gear[i].backpack() {
-		return refuse("Choose one actually owned Backpack, not a stack.")
+	ids := slices.Clone(intent.Load.Items)
+	slices.SortFunc(ids, compareUUID)
+	bag, reason := backpackSelection(gear, all, bagID, ids)
+	if reason != "" {
+		return refuse(reason)
 	}
-	bag := gear[i]
 	held, err := bag.packContents()
 	if err != nil {
 		return nil, err
@@ -174,14 +197,7 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if err != nil {
 		return nil, err
 	}
-	ids := slices.Clone(intent.Load.Items)
-	slices.SortFunc(ids, compareUUID)
-	// The saved whole selection holds only directly owned records; carrier
-	// arrangements may name this bag, never a duplicate packed child.
 	for _, id := range ids {
-		if carrierOf(all, id) != nil {
-			return refuse("Unload the item from its animal or vehicle before packing.")
-		}
 		if g := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == id }); g >= 0 {
 			if reason := AmmoHoldingReason(gear[g].Properties, id, holdings); reason != "" {
 				return refuse(reason)

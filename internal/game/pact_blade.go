@@ -2,8 +2,10 @@ package game
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -12,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// preparePactBlade previews the isolated Warlock's Pact of the Blade: conjure
+// preparePactBlade previews the owning Warlock's Pact of the Blade: conjure
 // the weapon the entry names and bond with it, or "end" to dismiss the bond.
 // The conjuring is a Bonus Action, which an encounter's turn would have to
 // spend; it is played outside an encounter only. It rolls and writes nothing.
@@ -35,7 +37,7 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 		return result, nil
 	}
 	// A bond the away ruling ended is already gone: nothing is left to dismiss.
-	lapsed, err := PactBondLapsed(ctx, database, campaign.ID, pc.ID)
+	bondID, lapsed, err := readPactBond(ctx, database, campaign.ID, pc.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -55,6 +57,10 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 		return result, nil
 	}
 	old := envelope.Build.Features.PactWeapon
+	if old == "" {
+		bondID = uuid.Nil
+	}
+	p.ExpectedRevision = pactBladeRevision(p.ExpectedRevision, intent.EntryID, old, bondID)
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/warlock/invocations/pact-of-the-blade"}
 	if intent.EntryID == srd521.PactBladeEnd {
@@ -74,22 +80,33 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 	return result, nil
 }
 
+func pactBladeRevision(base, entry, weapon string, bondID uuid.UUID) string {
+	encoded := base + "\x00" + entry + "\x00" + weapon + "\x00" + bondID.String()
+	return fmt.Sprintf("pact-blade-v1:%x", sha256.Sum256([]byte(encoded)))
+}
+
 // PactBondLapsed reports that the Warlock's pact weapon has been more than 5
 // feet away for a minute, by the trusted ruling on the weapon's item: the bond
 // ended and the weapon is gone, though the saved bond still names it until the
 // Warlock next conjures or dismisses.
 func PactBondLapsed(ctx context.Context, database statedb.DBTX, campaign, pc uuid.UUID) (bool, error) {
+	_, lapsed, err := readPactBond(ctx, database, campaign, pc)
+	return lapsed, err
+}
+
+func readPactBond(ctx context.Context, database statedb.DBTX, campaign, pc uuid.UUID) (uuid.UUID, bool, error) {
+	var id uuid.UUID
 	var properties []byte
-	err := database.QueryRow(ctx, `SELECT properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3) LIMIT 1`, campaign, pc, srd521.PactWeaponKey).Scan(&properties)
+	err := database.QueryRow(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3) ORDER BY id LIMIT 1`, campaign, pc, srd521.PactWeaponKey).Scan(&id, &properties)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return uuid.Nil, false, nil
 	}
 	if err != nil {
-		return false, err
+		return uuid.Nil, false, err
 	}
 	now, err := ReadSpellClock(ctx, database, campaign)
 	if err != nil {
-		return false, err
+		return uuid.Nil, false, err
 	}
-	return srd521.DecodePactAway(properties).Lapsed(now), nil
+	return id, srd521.DecodePactAway(properties).Lapsed(now), nil
 }

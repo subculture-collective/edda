@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APIError, apiFetch, apiFetchVoid } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
@@ -8,9 +8,24 @@ const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px
 const coordinateLimit = 1_000_000;
 const axis = ['East', 'North', 'Up'] as const;
 type Floor = { id: string; plane: string; center_feet: [number, number, number]; permanent: boolean };
-type FloorScene = { actor_id: string; scene_id: string; actor_revision: string; campaign_calendar_known: boolean; floors: Floor[] };
+type Destination = { id: string; label: string };
+type FloorScene = { actor_id: string; scene_id: string; actor_revision: string; campaign_calendar_known: boolean;
+  floors: Floor[]; destinations?: Destination[] };
 type Intent = 'survey' | 'placement' | 'study';
-type Draft = { kind: Intent; revision: string; sceneId: string; body: Record<string, unknown>; summary: string };
+type Draft = { kind: Intent; revision: string; sceneId: string; body: Record<string, unknown>; summary: string; destination?: Destination };
+
+const destinationID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function namedDestinations(scene: FloorScene | undefined, known: string[]): Destination[] {
+  if (!Array.isArray(scene?.destinations)) return [];
+  const rows = scene.destinations;
+  if (rows.some(d => !d || typeof d.id !== 'string' || !destinationID.test(d.id) ||
+    d.id === '00000000-0000-0000-0000-000000000000' || typeof d.label !== 'string' || !d.label.trim()) ||
+    new Set(rows.map(d => d.id)).size !== rows.length) return [];
+  // A repeated display label cannot distinguish exact addresses. Never
+  // substitute order or disclose UUIDs to make an ambiguous label selectable.
+  return rows.filter(d => known.includes(d.id) &&
+    rows.filter(other => other.label.trim().toLowerCase() === d.label.trim().toLowerCase()).length === 1);
+}
 
 function floorName(floor: Floor, index: number) {
   return `Floor ${index + 1} · ${floor.plane} (${floor.center_feet.join(', ')} ft)`;
@@ -34,18 +49,32 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
   const [draft, setDraft] = useState<Draft>();
   const [attest, setAttest] = useState(false);
   const sending = useRef(false);
+  const placement = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => placement.current?.abort(), []);
   const path = buildCampaignPath(campaignId, 'character', 'teleportation-circle');
+  const readScene = (signal?: AbortSignal) => apiFetch<FloorScene>(path + '/floors?actor_id=' + encodeURIComponent(actorId), { cache: 'no-store', signal });
   const scene = useQuery({
     queryKey: ['campaign', campaignId, 'circle-floors', actorId],
-    queryFn: () => apiFetch<FloorScene>(path + '/floors?actor_id=' + encodeURIComponent(actorId)),
+    queryFn: () => readScene(),
     retry: false, gcTime: 0,
   });
   const save = useMutation({
-    mutationFn: (d: Draft) => d.kind === 'survey'
-      ? apiFetchVoid(path + '/floors', { method: 'POST', body: d.body })
-      : apiFetchVoid(path, { method: 'PUT', body: d.body }),
+    mutationFn: async (d: Draft) => {
+      if (d.kind === 'placement') {
+        const request = new AbortController();
+        placement.current = request;
+        const latest = await readScene(request.signal).catch(() => undefined);
+        if (request.signal.aborted || !latest || latest.actor_id !== actorId || latest.scene_id !== d.sceneId || latest.actor_revision !== d.revision ||
+          !latest.campaign_calendar_known || !namedDestinations(latest, knownAddresses).some(
+            current => current.id === d.destination?.id && current.label === d.destination.label)) return 'not-sent';
+      }
+      await (d.kind === 'survey' ? apiFetchVoid(path + '/floors', { method: 'POST', body: d.body })
+        : apiFetchVoid(path, { method: 'PUT', body: d.body, ...(d.kind === 'placement' && { signal: placement.current?.signal }) }));
+      return 'recorded';
+    },
     retry: false,
     onSettled: async () => {
+      placement.current = undefined;
       sending.current = false;
       setDraft(undefined);
       await client.invalidateQueries({ queryKey: ['campaign', campaignId] });
@@ -57,6 +86,7 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
     floor.center_feet?.length === 3 && floor.center_feet.every(Number.isSafeInteger));
   const studyFloors = floors.filter(floor => floor.permanent && !knownAddresses.includes(floor.id));
   const addressed = knownAddresses.length >= 2;
+  const destinations = namedDestinations(facts, knownAddresses);
   const busy = scene.isFetching || save.isPending;
   const review = (kind: Intent) => (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -81,14 +111,14 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
         : 'Record this verified solid-ground floor for later casts. This does not cast the spell or advance the day.' });
     } else if (kind === 'placement') {
       const floor = floors.find(f => f.id === read('origin'));
-      const destination = read('destination');
+      const destination = destinations.find(d => d.id === read('destination'));
       const distance = Number(read('distance'));
-      if (!addressed || !floor || !knownAddresses.includes(destination) || !read('distance') ||
+      if (!addressed || !floor || !destination || !read('distance') ||
           !Number.isSafeInteger(distance) || distance < 0 || distance > 10 || !values.has('placing-ground')) return;
-      setDraft({ kind, revision, sceneId, body: { actor_id: actorId, ruling: { placement: {
+      setDraft({ kind, revision, sceneId, destination, body: { actor_id: actorId, ruling: { placement: {
         origin_floor_id: floor.id, actor_revision: revision, scene_id: sceneId, plane: floor.plane,
-        distance_feet: distance, radius_feet: 5, ground: true, destination_id: destination,
-      } } }, summary: 'Record the measured placement for this actor. This replaces any current Study observation. The caster still previews and confirms the paid cast separately.' });
+        distance_feet: distance, radius_feet: 5, ground: true, destination_id: destination.id,
+      } } }, summary: 'Record the measured placement to ' + destination.label + '. This replaces any current Study observation. The caster still previews and confirms the paid cast separately.' });
     } else {
       const floor = studyFloors.find(f => f.id === read('study-floor'));
       if (!addressed || !floor) return;
@@ -121,16 +151,17 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
             <button className={button} type="submit">Review Circle floor survey</button>
           </fieldset>
         </form>
-        {addressed && floors.length > 0 && <form className="space-y-2" onSubmit={review('placement')}>
+        {addressed && floors.length > 0 && !destinations.length && <p role="status">No unambiguous known destination names were confirmed for this character.</p>}
+        {addressed && floors.length > 0 && destinations.length > 0 && <form className="space-y-2" onSubmit={review('placement')}>
           <fieldset className="space-y-1" disabled={busy}>
             <legend>Rule the current casting placement</legend>
             <label>Surveyed origin floor<select name="origin" className={field} required defaultValue=""><option value="" disabled>Choose the actual floor</option>
               {floors.map((floor, index) => <option value={floor.id} key={floor.id}>{floorName(floor, index)}</option>)}
             </select></label>
             <label>Known Circle destination<select name="destination" className={field} required defaultValue=""><option value="" disabled>Choose a known destination</option>
-              {knownAddresses.map((id, i) => <option value={id} key={id}>Known destination {i + 1}</option>)}
+              {destinations.map(d => <option value={d.id} key={d.id}>{d.label}</option>)}
             </select></label>
-            <p>Destinations appear in the same order as this character’s known circles. Choose one on this floor’s plane.</p>
+            <p>Only this character’s confirmed known destinations are listed. Choose one on this floor’s plane.</p>
             <label>Verified distance from this actor (feet)<input className={field} name="distance" required type="number" min={0} max={10} step={1} /></label>
             <label><input type="checkbox" name="placing-ground" required /> I verified the actor’s distance and current placement on solid ground</label>
             <button className={button} type="submit">Review Circle placement</button>
@@ -154,7 +185,8 @@ export function CircleFloorControl({ campaignId, actorId, knownAddresses }: {
         onClick={() => { if (!sending.current) { sending.current = true; save.mutate(draft); } }}>Confirm Circle ruling</button>
       <button className={button} type="button" disabled={save.isPending} onClick={() => setDraft(undefined)}>Cancel Circle ruling</button>
     </div>}
-    {save.isSuccess && <p role="status">{save.variables.kind === 'placement' ? 'Casting placement recorded.' : save.variables.kind === 'study' ? 'Study observation recorded.' : 'Circle floor recorded.'} No spell or Study was confirmed.</p>}
+    {save.isSuccess && save.data === 'not-sent' && <p role="alert">The exact named destination or current Circle scope could not be confirmed. No placement was sent. Review again.</p>}
+    {save.isSuccess && save.data === 'recorded' && <p role="status">{save.variables.kind === 'placement' ? 'Casting placement recorded.' : save.variables.kind === 'study' ? 'Study observation recorded.' : 'Circle floor recorded.'} No spell or Study was confirmed.</p>}
     {save.isError && <p role="alert">{refusal(save.error)}</p>}
     {(scene.isError || save.isError) && <button className={button} type="button" disabled={busy}
       onClick={() => { save.reset(); void scene.refetch(); }}>Refresh Circle floor records</button>}

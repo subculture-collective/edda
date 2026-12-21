@@ -29,6 +29,9 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     let n = 1, surveys = 0, placements = 0, studies = 0, posts = 0, stale = 0;
     let surveySaved = false;
+    let names: 'same' | 'reordered' | 'missing' | 'foreign' = 'same';
+    const north = { id: worldAddress, label: 'Old North' };
+    const south = { id: legacyAddress, label: 'Old South' };
     let ruling: 'placement' | 'study' | null = null;
     let slots = 2, seconds = 0, learned = false;
     const receipts = new Map<string, unknown>();
@@ -57,8 +60,9 @@ for (const width of [390, 1440]) {
       expect(r.request().method()).toBe('GET');
       expect(new URL(r.request().url()).searchParams.toString()).toBe('actor_id=' + actor);
       expect(r.request().headers().authorization).toBe('Bearer fixture-token');
-      return r.fulfill({ json: { actor_id: actor, scene_id: scene, actor_revision: revisionAt(n),
-        campaign_calendar_known: true, floors: surveySaved ? [registered, known] : [known] } });
+      return r.fulfill({ json: { actor_id: names === 'foreign' ? observed : actor, scene_id: scene, actor_revision: revisionAt(n),
+        campaign_calendar_known: true, floors: surveySaved ? [registered, known] : [known],
+        destinations: names === 'reordered' ? [south, north] : names === 'missing' ? [south] : [north, south] } });
     });
     await page.route(circle + '/floors', r => {
       expect(r.request().method()).toBe('POST');
@@ -164,15 +168,33 @@ for (const width of [390, 1440]) {
     expect(surveys).toBe(1);
     await expect(panel).not.toContainText(secret);
 
-    const place = async () => {
+    const reviewPlacement = async () => {
       await panel.getByLabel('Surveyed origin floor').selectOption(surveyed);
-      await panel.getByLabel('Known Circle destination').selectOption(worldAddress);
+      const chooser = panel.getByLabel('Known Circle destination');
+      await expect(chooser).toContainText(north.label);
+      await expect(chooser).not.toContainText(worldAddress);
+      await expect(chooser).not.toContainText(secret);
+      await chooser.selectOption({ label: north.label });
       await panel.getByLabel('Verified distance from this actor (feet)').fill('10');
       await panel.getByLabel('I verified the actor’s distance and current placement on solid ground').check();
       await panel.getByRole('button', { name: 'Review Circle placement' }).click();
-      await confirm();
+      await expect(panel.getByText('Record the measured placement to Old North.', { exact: false })).toBeVisible();
     };
-    await place();
+    const place = async () => { await reviewPlacement(); await confirm(); };
+    for (const invalid of ['missing', 'foreign'] as const) {
+      await reviewPlacement();
+      names = invalid;
+      await confirm();
+      await expect(panel.getByText('No placement was sent.', { exact: false })).toBeVisible();
+      expect(placements).toBe(0);
+      names = 'same';
+      // Ruling responses are re-read, not assumed from the separate sheet.
+      await page.getByRole('button', { name: 'GM rulings', exact: true }).click();
+      await page.getByRole('button', { name: 'GM rulings', exact: true }).click();
+    }
+    await reviewPlacement();
+    names = 'reordered';
+    await confirm();
     if (width === 390) {
       await expect(panel.getByRole('alert')).toContainText('Refresh and review');
       await expect(panel).not.toContainText(secret);

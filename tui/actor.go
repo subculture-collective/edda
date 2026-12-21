@@ -41,10 +41,11 @@ var actorCommands = map[string]bool{
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/jump": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/scroll-light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/unpack": false, "/item": false, "/ally-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
-	"/berry-eat": false,
-	"/backpack":  false,
-	"/utilize":   false,
-	"/coins":     false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
+	"/berry-eat":  false,
+	"/pact-blade": false,
+	"/backpack":   false,
+	"/utilize":    false,
+	"/coins":      false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/craft": false, "/make": false, "/workday": false,
 	"/choices": true, "/choose": false,
@@ -82,7 +83,7 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
-		if cmd, _, _ := strings.Cut(msg.command, " "); (cmd == "/drink-greater-potion" || cmd == "/berry-eat") && msg.actor.ID.String() != msg.name {
+		if cmd, _, _ := strings.Cut(msg.command, " "); (cmd == "/drink-greater-potion" || cmd == "/berry-eat" || cmd == "/pact-blade") && msg.actor.ID.String() != msg.name {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
@@ -126,6 +127,13 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				id, err := uuid.Parse(name)
 				if err != nil || id == uuid.Nil || id.String() != name {
 					a.systemSay(namedBackpackUsage)
+					return a, nil, true
+				}
+			}
+			if words[0] == "/pact-blade" {
+				id, err := uuid.Parse(name)
+				if err != nil || id == uuid.Nil || id.String() != name {
+					a.systemSay(pactBladeUsage)
 					return a, nil, true
 				}
 			}

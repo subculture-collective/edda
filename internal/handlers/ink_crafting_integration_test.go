@@ -24,6 +24,15 @@ import (
 )
 
 func TestIntegrationNativeAcolyteCraftsInk(t *testing.T) {
+	testNativeAcolyteCraftsInk(t, false)
+}
+
+func TestIntegrationNativeCraftingRequiresUnpackedTool(t *testing.T) {
+	testNativeAcolyteCraftsInk(t, true)
+}
+
+func testNativeAcolyteCraftsInk(t *testing.T, exerciseCustody bool) {
+	t.Helper()
 	ctx := t.Context()
 	must := func(err error) {
 		t.Helper()
@@ -46,12 +55,13 @@ func TestIntegrationNativeAcolyteCraftsInk(t *testing.T) {
 		g := campaignRoutes.CampaignRoutes(r)
 		g.Get("/character/action-preview", ch.PreviewAction)
 		g.Post("/economy/offers", handlers.AnyRulesWrite, h.OpenOffer)
+		g.Post("/rulings/backpack-volume", handlers.AnyRulesWrite, h.DeclareBackpackVolume)
 		g.Post("/crafting/rulings", handlers.AnyRulesWrite, h.RecordCraftRuling)
 		g.Post("/action/confirm", handlers.AnyRulesWrite, h.ConfirmAction)
 	})
 	owner, err := auth.GenerateToken(testUserID, secret, time.Hour)
 	must(err)
-	stranger, err := q.CreateUser(ctx, "isolated-ink-crafting-outsider")
+	stranger, err := q.CreateUser(ctx, t.Name()+"-outsider")
 	must(err)
 	foreign, err := auth.GenerateToken(dbutil.FromPgtype(stranger.ID), secret, time.Hour)
 	must(err)
@@ -109,16 +119,44 @@ func TestIntegrationNativeAcolyteCraftsInk(t *testing.T) {
 	if p := preview(ink); p.Available {
 		t.Fatalf("untagged starting tool enabled craft: %+v", p)
 	}
-	var offer game.EconomyRecord
-	body := encodeJSON(t, game.OfferFacts{LocationID: location, Direction: srd521.OfferSells, Identity: srd521.CalligraphersSuppliesIdentity})
-	must(json.Unmarshal(call(http.MethodPost, prefix+"/economy/offers", body, owner, 200).Body.Bytes(), &offer))
-	buy := request(preview(coinQuery(srd521.TradeBuy, offer.ID.String(), "paid", "10gp")))
-	confirm(buy)
+	buy := func(product, paid string) uuid.UUID {
+		t.Helper()
+		var offer game.EconomyRecord
+		body := encodeJSON(t, game.OfferFacts{LocationID: location, Direction: srd521.OfferSells, Identity: product})
+		must(json.Unmarshal(call(http.MethodPost, prefix+"/economy/offers", body, owner, 200).Body.Bytes(), &offer))
+		action := request(preview(coinQuery(srd521.TradeBuy, offer.ID.String(), "paid", paid)))
+		confirm(action)
+		var item uuid.UUID
+		must(testPool.QueryRow(ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties#>>'{srd521_acquisition,receipt}'=$3 AND properties->>'srd521_item'=$4`, campaign, actor, action.ActionID.String(), product).Scan(&item))
+		return item
+	}
+	tool := buy(srd521.CalligraphersSuppliesIdentity, "10gp")
+	var bag uuid.UUID
+	if exerciseCustody {
+		bag = buy(srd521.BackpackIdentity, "2gp")
+		body := encodeJSON(t, map[string]any{"actor_id": actor, "item_id": tool, "unit_volume_milli_cuft": 100})
+		call(http.MethodPost, prefix+"/rulings/backpack-volume", body, owner, http.StatusNoContent)
+	}
+	pack := func(items ...uuid.UUID) {
+		t.Helper()
+		confirm(request(preview(backpackQuery(bag, items...))))
+	}
+	custodyRefusal := func(query string) {
+		t.Helper()
+		p := preview(query)
+		if p.Available || p.ExpectedRevision != "" || !strings.Contains(p.Reason, "does not carry Calligrapher") {
+			t.Fatalf("packed crafting tool wasn't refused: %+v", p)
+		}
+	}
+	staleConfirm := func(action engine.PreparedAction) {
+		t.Helper()
+		call(http.MethodPost, prefix+"/action/confirm", encodeJSON(t, action), owner, http.StatusConflict)
+	}
 	if p := preview(ink); p.Available {
 		t.Fatalf("unsigned materials enabled craft: %+v", p)
 	}
 
-	body = encodeJSON(t, engine.CraftRulingDeclaration{ActorID: actor, Product: srd521.InkIdentity, Kind: srd521.RulingMaterialAvailability, Value: json.RawMessage("true")})
+	body := encodeJSON(t, engine.CraftRulingDeclaration{ActorID: actor, Product: srd521.InkIdentity, Kind: srd521.RulingMaterialAvailability, Value: json.RawMessage("true")})
 	call(http.MethodPost, prefix+"/crafting/rulings", body, "", 401)
 	call(http.MethodPost, prefix+"/crafting/rulings", body, foreign, 404)
 	var ruling game.CraftRuling
@@ -127,6 +165,20 @@ func TestIntegrationNativeAcolyteCraftsInk(t *testing.T) {
 		t.Fatalf("underpayment enabled craft: %+v", p)
 	}
 	start := request(preview(ink))
+	if exerciseCustody {
+		pack(tool)
+		custodyRefusal(ink)
+		staleConfirm(start)
+		var untouched bool
+		must(testPool.QueryRow(ctx, `SELECT status='open' AND project_id IS NULL FROM srd521_crafting_rulings WHERE id=$1`, ruling.ID).Scan(&untouched))
+		var wrote bool
+		must(testPool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM srd521_coin_receipts WHERE action_id=$1)`, start.ActionID).Scan(&wrote))
+		if !untouched || wrote {
+			t.Fatal("packed start consumed a ruling or charged for a project")
+		}
+		pack()
+		start = request(preview(ink))
+	}
 	call(http.MethodPost, prefix+"/action/confirm", encodeJSON(t, start), "", 401)
 	confirm(start)
 	confirm(start)
@@ -150,7 +202,19 @@ func TestIntegrationNativeAcolyteCraftsInk(t *testing.T) {
 	if countInk() != 0 {
 		t.Fatal("Ink created before workday")
 	}
-	work := request(preview(workQuery(project, day, 8)))
+	query := workQuery(project, day, 8)
+	work := request(preview(query))
+	if exerciseCustody {
+		pack(tool)
+		custodyRefusal(query)
+		staleConfirm(work)
+		must(testPool.QueryRow(ctx, `SELECT count(*) FROM srd521_crafting_workdays WHERE project_id=$1`, project).Scan(&n))
+		if n != 0 || countInk() != 0 {
+			t.Fatal("packed workday changed the project or created an item")
+		}
+		pack()
+		work = request(preview(query))
+	}
 	confirm(work)
 	confirm(work)
 	must(testPool.QueryRow(ctx, `SELECT count(*) FROM srd521_crafting_workdays WHERE project_id=$1 AND character_id=$2 AND day=$3 AND hours=8 AND action_id=$4`, project, actor, day, work.ActionID).Scan(&n))
