@@ -93,9 +93,8 @@ The existing basic Potion and ally-aid commands are unchanged.
 
 ### Drink the purchased Greater Potion on the Web
 
-In the character’s inventory, open **Greater Potion of Healing**, select
-the bottle under **Drink Greater Potion of Healing**, and choose **Preview
-greater potion**. The server decides whether this exact item can be used; a
+In the character’s inventory, choose **Preview greater potion …** for the
+bottle you want to drink. The server decides whether this exact item can be used; a
 matching display name is not proof of purchase or eligibility. If the preview
 is available, choose **Confirm greater potion** or **Cancel greater potion**.
 The same self-use and outside-encounter limits apply.
