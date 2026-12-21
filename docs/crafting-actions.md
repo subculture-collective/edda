@@ -1,7 +1,7 @@
 # Crafting projects (#2114, #2115, #2116, #2119)
 
 One durable record covers a crafting project: one start, a fixed number of
-workdays, one payment and one completion that creates one item. Three procedures use it: Crafting Nonmagical Items, Brewing Potions of Healing, and Crafting Magic Items. Source: SRD
+workdays, one payment and one completion that creates one item. The ledger serves nonmagical crafting, Potion of Healing brewing, magic-item crafting, and the bounded cantrip project below. Source: SRD
 5.2.1 pp. 91–94, 99 and 103, with p. 207 for the 8-hour working day. The project
 record, the payment point and the bounds under [Edda
 adaptations](#edda-adaptations) are not SRD text.
@@ -24,7 +24,7 @@ character.
 | Potion of Resistance | `magic-item-crafting` | Herbalism Kit or Alchemist's Supplies | 100 GP | 5 |
 | Wand of Magic Detection | `magic-item-crafting` | Woodcarver's Tools | 200 GP | 10 |
 
-Nothing else can be made. A catalogue record or a tool's Craft entry makes no
+Apart from the cantrip project below, nothing else can be made. A catalogue record or a tool's Craft entry makes no
 other item craftable; every other Craft entry belongs to the Craft roster spike
 (#2121). A procedure is code in `internal/rules/srd521/crafting_procedures.go`.
 It only describes a project for the ledger.
@@ -40,6 +40,33 @@ It only describes a project for the ledger.
   time that is not a whole day needs a GM day count.
 - **Brewing.** The specific clause replaces the general formula: 25 GP, one
   day, no assistant, no availability ruling and no check.
+
+## Scribe an Eldritch Blast scroll
+
+Start as an admitted level-1 Human Soldier Warlock. Choose **Arcana**
+proficiency and **Eldritch Blast** during creation, and confirm your starting
+equipment. The project uses your own known cantrip; being on the Warlock spell
+list isn't enough. It takes **15 GP** from your actual coin holding at the
+start and **one eight-hour workday on the current campaign day**. Work alone.
+Eldritch Blast has Verbal and Somatic components but no Material component;
+this project requires no tool, helper, or separate component.
+
+- **Web:** In the character's action menu, choose **Start a crafting project
+  → Spell Scroll (Eldritch Blast)**. Enter `15gp` as the paid coins, preview,
+  then confirm. In **Crafting workdays**, select **Work on Spell Scroll
+  (Eldritch Blast)**, enter the current campaign day, and preview and confirm
+  the eight-hour workday.
+- **Trusted TUI:** Run `/craft` to get the recipe number, then `/make N 15gp`.
+  Review and use `/confirm-craft` or `/cancel-craft`. Run `/craft` again to
+  get the project number, then `/workday P DAY` using the current campaign
+  day. Review before confirming. `N` and `P` are the numbers shown in
+  `/craft`. If delivery is uncertain and that action is still pending,
+  `/confirm-craft` retries the same action instead of starting a new one.
+
+Completion creates one cantrip scroll and records the scribe's class, level,
+spell save DC, and spell attack bonus. **Scribing does not let you cast from
+the scroll.** It spends no spell slot, doesn't advance the campaign clock, and
+does not support other cantrips or scroll levels.
 
 ## The project
 
