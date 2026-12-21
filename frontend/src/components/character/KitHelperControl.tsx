@@ -126,9 +126,9 @@ function KitHelperForm({ campaignId, actorId, location, checkingLocation, refres
       <p role="status">Kit helper ruling recorded. No use was spent. This Web control records permission only; it does not administer aid.</p>
       <label>Terminal command for this Kit and helper
         <input className={field} readOnly onFocus={event => event.currentTarget.select()}
-          value={`/as ${actorId} /healers-kit ${recorded.kit.id} ${recorded.helper.id}`} />
+          value={`/as ${actorId} /purchased-healers-kit ${recorded.kit.id} ${recorded.helper.id}`} />
       </label>
-      <p>In the trusted terminal, run this command to review the action. Then use <code>/confirm-healers-kit</code> to apply it or <code>/cancel-healers-kit</code> to cancel.</p>
+      <p>In the trusted terminal, run this command to review the action. Then use <code>/confirm-purchased-healers-kit</code> to apply it or <code>/cancel-purchased-healers-kit</code> to cancel.</p>
     </div>}
     {recorded && !draft && !busy && !available(recorded) && <p role="status">The recorded Kit helper choice is no longer current. Review the refreshed choices before using aid.</p>}
     {save.isError && <p role="alert">{refusal}</p>}

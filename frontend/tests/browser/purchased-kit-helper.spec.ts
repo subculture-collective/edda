@@ -106,9 +106,9 @@ for (const width of [390, 1440]) {
     await confirm.click();
     await expect(panel.getByRole('status')).toContainText('Kit helper ruling recorded. No use was spent');
     await expect(panel).not.toContainText(token);
-    await expect(handoff).toHaveValue(`/as ${actor} /healers-kit ${kit} ${helper}`);
-    await expect(panel).toContainText('/confirm-healers-kit');
-    await expect(panel).toContainText('/cancel-healers-kit');
+    await expect(handoff).toHaveValue(`/as ${actor} /purchased-healers-kit ${kit} ${helper}`);
+    await expect(panel).toContainText('/confirm-purchased-healers-kit');
+    await expect(panel).toContainText('/cancel-purchased-healers-kit');
     await handoff.focus();
     expect(await handoff.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, (await handoff.inputValue()).length]);
 
