@@ -250,6 +250,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Get("/transport/vessels/{vessel}/deckhands", actionH.VesselDeckhands)
 						campaign.Get("/transport/vessels/{vessel}/deck-identity", actionH.VesselDeckIdentity)
 						campaign.Put("/transport/vessels/{vessel}/deck-identity", handlers.AnyRulesWrite, actionH.VesselDeckIdentity)
+						campaign.Get("/transport/vessels/{vessel}/gangway-access", actionH.VesselGangwayAccess)
+						campaign.Put("/transport/vessels/{vessel}/gangway-access", handlers.AnyRulesWrite, actionH.VesselGangwayAccess)
 						campaign.Put("/transport/vessels/{vessel}/deckhands", handlers.AnyRulesWrite, actionH.VesselDeckhands)
 						campaign.Delete("/transport/vessels/{vessel}/deckhands", handlers.AnyRulesWrite, actionH.VesselDeckhands)
 						campaign.Post("/transport/vessels/{vessel}/damage", handlers.AnyRulesWrite, actionH.DamageVessel)

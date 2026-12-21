@@ -155,6 +155,8 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"DELETE /transport/vessels/{vessel}/deckhands": handlers.AnyRulesWrite,
 
 	"PUT /transport/vessels/{vessel}/deck-identity": handlers.AnyRulesWrite,
+
+	"PUT /transport/vessels/{vessel}/gangway-access": handlers.AnyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign

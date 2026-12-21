@@ -48,6 +48,13 @@ controls](coin-actions.md#player-controls) and confirm the trade. For aid at
 the trusted TUI](zero-hp.md#author-purchased-potion-aid-on-the-web-administer-it-in-the-tui).
 Authorizing a helper doesn't heal the character or use the Potion.
 
+## Check the campaign policy in the trusted TUI
+
+As the campaign owner, run `/gm magic-item-policy` without `/as`. It checks
+the current campaign, not a character or scene. The terminal reports whether
+the policy is on, off, or unavailable. It doesn't show an ID or price,
+change the policy, or confirm, cancel, or replace a pending GM action.
+
 ## Manage an offer in the trusted TUI
 
 As the authorized campaign owner, run `/as NAME /gm potion-offer sells` to

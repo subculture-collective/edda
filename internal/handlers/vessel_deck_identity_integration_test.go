@@ -39,6 +39,8 @@ VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain
 	router.Put("/campaigns/{id}/transport/vessels/{vessel}/berth-location", h.VesselBerthLocation)
 	router.Get("/campaigns/{id}/transport/vessels/{vessel}/deck-identity", h.VesselDeckIdentity)
 	router.Put("/campaigns/{id}/transport/vessels/{vessel}/deck-identity", h.VesselDeckIdentity)
+	router.Get("/campaigns/{id}/transport/vessels/{vessel}/gangway-access", h.VesselGangwayAccess)
+	router.Put("/campaigns/{id}/transport/vessels/{vessel}/gangway-access", h.VesselGangwayAccess)
 	token, err := auth.GenerateToken(testUserID, secret, time.Hour)
 	f.must(err)
 	call := func(method, path, body, credential string, want int) string {
@@ -53,7 +55,7 @@ VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain
 		if resp.Code != want {
 			t.Fatalf("%s %s: %d want %d: %s", method, path, resp.Code, want, resp.Body)
 		}
-		if credential != "" && strings.Contains(path, "deck-identity") && resp.Header().Get("Cache-Control") != "private, no-store" {
+		if credential != "" && (strings.Contains(path, "deck-identity") || strings.Contains(path, "gangway-access")) && resp.Header().Get("Cache-Control") != "private, no-store" {
 			t.Fatal("missing private cache policy")
 		}
 		return resp.Body.String()
@@ -82,6 +84,20 @@ VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain
 	d := func(v game.Transport, deck uuid.UUID, affirm bool) string {
 		return fmt.Sprintf(`{"actor_id":%q,"shore_id":%q,"deck_id":%q,"vessel_revision":%d,"physical_deck":%v}`, f.actor, f.market, deck, v.Revision, affirm)
 	}
+	gangwayPath := "/transport/vessels/" + v.ID.String() + "/gangway-access"
+	gangwayRead := gangwayPath + "?actor_id=" + f.actor.String()
+	var access engine.VesselGangwayView
+	checkGangway := func(wantScope bool) {
+		t.Helper()
+		access = engine.VesselGangwayView{}
+		f.must(json.Unmarshal([]byte(call("GET", gangwayRead, "", token, 200)), &access))
+		if (access.Scope != nil) != wantScope || access.Policy != nil {
+			t.Fatalf("wrong inert gangway read: %+v", access)
+		}
+	}
+	checkGangway(false)
+	call("GET", gangwayRead, "", "", 401)
+	call("GET", gangwayPath+"?actor_id="+uuid.NewString(), "", token, 404)
 	call("GET", read, "", "", 401)
 	call("GET", path+"?actor_id="+uuid.NewString(), "", token, 404)
 	call("PUT", path, d(v, deck, true), token, 404) // known campaign row, no actor arrival
@@ -108,8 +124,41 @@ VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain
 	if f.snapshot() != before {
 		t.Fatal("identity changed shared scene, travel, transport or history")
 	}
+	checkGangway(true)
+	if access.Scope.DeckID != deck || access.Scope.ShoreID != f.market || access.Scope.VesselRevision != v.Revision {
+		t.Fatalf("incorrect exact gangway endpoints: %+v", access.Scope)
+	}
+	gangway := func(expected int, event, endpoint uuid.UUID, present, shoreToDeck, deckToShore bool) string {
+		return fmt.Sprintf(`{"vessel_id":%q,"actor_id":%q,"shore_id":%q,"deck_id":%q,"vessel_revision":%d,"event_id":%q,"expected_policy_revision":%d,"gangway_present":%v,"shore_to_deck":%v,"deck_to_shore":%v}`, v.ID, f.actor, f.market, endpoint, v.Revision, event, expected, present, shoreToDeck, deckToShore)
+	}
+	edgeCount := f.count("SELECT count(*) FROM location_connections WHERE campaign_id=$1", f.campaign)
+	accessBefore := f.snapshot()
+	call("PUT", gangwayPath, gangway(0, uuid.New(), unknown, true, true, false), token, 409)
+	call("PUT", gangwayPath, gangway(0, uuid.New(), deck, false, true, false), token, 422)
+	event := uuid.New()
+	open := gangway(0, event, deck, true, true, false)
+	first := call("PUT", gangwayPath, open, token, 200)
+	if first != call("PUT", gangwayPath, open, token, 200) || first != call("GET", gangwayRead, "", token, 200) {
+		t.Fatal("exact one-way access replay/readback changed")
+	}
+	f.must(json.Unmarshal([]byte(first), &access))
+	if access.Policy == nil || !access.Policy.Present || !access.Policy.ShoreToDeck || access.Policy.DeckToShore || access.Policy.Revision != 1 {
+		t.Fatalf("one-way access lost: %+v", access.Policy)
+	}
+	call("PUT", gangwayPath, gangway(0, uuid.New(), deck, true, false, true), token, 409)
+	call("PUT", gangwayPath, gangway(1, event, deck, true, false, true), token, 409)
+	closed := call("PUT", gangwayPath, gangway(1, uuid.New(), deck, true, false, false), token, 200)
+	f.must(json.Unmarshal([]byte(closed), &access))
+	if access.Policy == nil || !access.Policy.Present || access.Policy.ShoreToDeck || access.Policy.DeckToShore || access.Policy.Revision != 2 {
+		t.Fatalf("closed policy not preserved: %+v", access.Policy)
+	}
+	call("PUT", gangwayPath, open, token, 409)
+	if f.snapshot() != accessBefore || f.count("SELECT count(*) FROM location_connections WHERE campaign_id=$1", f.campaign) != edgeCount {
+		t.Fatal("gangway authority mutated shared state, history, or route")
+	}
 	call("PUT", "/transport/vessels/"+other.ID.String()+"/deck-identity", d(other, deck, true), token, 409)
 	call("POST", "/transport/vessels/"+v.ID.String()+"/berth", `{"berthed":false}`, token, 200)
+	checkGangway(false)
 	f.must(json.Unmarshal([]byte(call("GET", read, "", token, 200)), &view))
 	if view.Scope != nil || view.Deck != nil || len(view.Visited) != 0 {
 		t.Fatal("stale deck exposed")
@@ -130,7 +179,10 @@ VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain
 		t.Fatalf("old deck must be historical only at end of berth transition: %+v", view)
 	}
 	call("PUT", path, d(v, unknown, true), token, 409)
+	checkGangway(false)
 	reaffirmed := call("PUT", path, d(v, deck, true), token, 200)
+	checkGangway(true)
+	call("PUT", gangwayPath, open, token, 409)
 	view = engine.VesselDeckIdentityView{}
 	f.must(json.Unmarshal([]byte(reaffirmed), &view))
 	if view.Deck == nil || view.Deck.ID != deck || view.PriorDeck != nil || reaffirmed != call("GET", read, "", token, 200) {

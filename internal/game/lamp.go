@@ -166,10 +166,30 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	if err != nil {
 		return nil, err
 	}
+	// Ownership and outer cargo are not enough to expose a flame, fuel,
+	// or ignition tool. Read the real Backpack placement under the same
+	// locks as the selected Lamp plan. Passive illumination is unchanged.
+	gear, err := readGear(ctx, db, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
+	}
 	plan := &LampPlan{Lamp: id, Ignite: ignite}
 	spellLight := readLightEffect(pc.Stats)
 	var selected carriedFlame
 	for _, i := range inv {
+		packed, err := packedOwner(gear, i.ID)
+		if err != nil {
+			return nil, err
+		}
+		if packed != uuid.Nil {
+			if i.ID == id {
+				p.Reason = "Remove the light source from its Backpack first."
+				return a, nil
+			}
+			// Do not select a packed tool or fuel in place of an accessible
+			// one, even when the packed row sorts first.
+			continue
+		}
 		if flame, ok := carriedFlameFor(i.Identity); ok && i.ID == id && i.Quantity == 1 {
 			selected, plan.Slug, plan.Before = flame, flame.Slug, i.Fuel
 		}
@@ -193,18 +213,6 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		return a, nil
 	}
 	if hood {
-		gear, err := readGear(ctx, db, campaign.ID, pc.ID, lock)
-		if err != nil {
-			return nil, err
-		}
-		packed, err := packedOwner(gear, id)
-		if err != nil {
-			return nil, err
-		}
-		if packed != uuid.Nil {
-			p.Reason = "Remove the Hooded Lantern from its Backpack first."
-			return a, nil
-		}
 		if selected.Slug != "hooded-lantern" || plan.Before.HoodLowered == (mode == "lower") {
 			p.Reason = "Choose a Hooded Lantern whose hood is in the opposite position."
 			return a, nil

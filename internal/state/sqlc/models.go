@@ -710,6 +710,20 @@ type Srd521VesselDeckhandAssignment struct {
 	ActorRevision  pgtype.Timestamptz
 }
 
+type Srd521VesselGangwayAccess struct {
+	CampaignID     pgtype.UUID
+	VesselID       pgtype.UUID
+	VesselRevision int32
+	PolicyRevision int32
+	ActorID        pgtype.UUID
+	ShoreID        pgtype.UUID
+	DeckID         pgtype.UUID
+	EventID        pgtype.UUID
+	GangwayPresent bool
+	ShoreToDeck    bool
+	DeckToShore    bool
+}
+
 type TacticalMindWindow struct {
 	ActorID         pgtype.UUID
 	OwnerID         pgtype.UUID
