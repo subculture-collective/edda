@@ -20,6 +20,8 @@ import (
 
 // MartialTarget is a server-only, explicitly ordinary fixture target.
 type MartialTarget struct {
+	BanditAdmission *BanditAdmissionJoin `json:"-"`
+
 	Horse  *combat.HorseFacts `json:",omitempty"`
 	ID     uuid.UUID
 	Name   string
@@ -158,7 +160,7 @@ type StoredAction struct {
 // PrepareStoredAction is shared by API preparation and transactional confirmation.
 // The narrow fixture is a one-handed longsword against a colocated, previously
 // encountered unarmored target explicitly assigned to this actor at five feet.
-func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock, zeroHP bool) (*StoredAction, error) {
+func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock, zeroHP bool, initiative ...bool) (*StoredAction, error) {
 	if intent.Kind == srd521.TacticalMind {
 		return prepareTacticalMind(ctx, database, campaign, pc, intent, lock)
 	}
@@ -286,7 +288,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	weapon := srd521.AttackWeapon(table, options)
 	result.Weapon = item.ID
 	result.DrawnDagger = !equipped && item.ID == "dagger" && options.Throw
-	result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock)
+	result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock, initiative...)
 	if err != nil {
 		return nil, err
 	}
@@ -676,7 +678,7 @@ func fixtureSpace(data []byte) combat.Space {
 	return space
 }
 
-func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]MartialTarget, error) {
+func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool, initiative ...bool) ([]MartialTarget, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
@@ -773,6 +775,15 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	targets.Close()
+	bandit, err := readAdmittedBandit(ctx, database, campaign, pc, lock, len(initiative) == 1 && initiative[0])
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range bandit {
+		if !slices.ContainsFunc(result, func(existing MartialTarget) bool { return existing.ID == t.ID }) {
+			result = append(result, t)
+		}
+	}
 	if result, err = keepControlledSummons(ctx, database, campaign, pc, result); err != nil {
 		return nil, err
 	}

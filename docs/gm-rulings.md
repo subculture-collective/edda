@@ -785,6 +785,14 @@ TUI: /gm ice enter|stay|leave|outside step|approach|retreat,
 
 ### Complete tracked food day (SRD 5.2.1, p. 185)
 
+To record measured intake for a new Human Acolyte Cleric, choose **Supported
+SRD slice** during Web campaign creation. On character confirmation, set
+**Human size (optional)** to **Small** or **Medium** before selecting **Begin
+adventure**. **Leave unspecified** does not assign a size or enable measured
+hydration for that character. Terminal campaign setup does not offer this
+size choice. Setting a size does not start tracking or provide food, water,
+or equipment.
+
 One explicitly tracked living Small or Medium player actor in a known
 scene outside encounters can settle the current actual campaign day. The
 GM declares all food eaten for that day and stable size, then reviews and
@@ -820,7 +828,7 @@ creatures, automatically consume provisions, simulate fractional remnant
 inventory, or authorize prior-day backfills. Explicit history/clock reset
 is not supported for an active tracked food chronology.
 
-Web: GM rulings → Daily food settlement. TUI: /gm food 0,
+Web: GM rulings → Daily food and water settlement. TUI: /gm food 0,
 /gm food 1|2|3 NUMBER discard, or /gm food 4 NUMBER; then /confirm-gm
 or /cancel-gm. Refresh /gm for the last private receipt.
 

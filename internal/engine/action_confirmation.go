@@ -437,6 +437,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
+		if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, target); err != nil {
+			return nil, err
+		}
 		if prepared.Dragon != nil {
 			encounter.JoinDragon(*prepared.Dragon)
 		}

@@ -158,6 +158,9 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /transport/vessels/{vessel}/deck-identity": handlers.AnyRulesWrite,
 
 	"PUT /transport/vessels/{vessel}/gangway-access": handlers.AnyRulesWrite,
+
+	"PUT /rulings/bandit-admission":  handlers.AnyRulesWrite,
+	"PUT /rulings/bandit-disclosure": handlers.AnyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign

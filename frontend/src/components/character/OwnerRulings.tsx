@@ -8,6 +8,7 @@ import { MedicineHelperControl } from './MedicineHelperControl';
 import { OwnedMagicValueControl } from './OwnedMagicValueControl';
 import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
+import { BanditAdmissionControl } from './BanditAdmissionControl';
 import { VesselBerthControl } from './VesselBerthControl';
 import { VesselDeckIdentityControl } from './VesselDeckIdentityControl';
 import { VesselGangwayAccessControl } from './VesselGangwayAccessControl';
@@ -118,6 +119,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
     {open && <OwnedMagicValueControl campaignId={campaign.id} actorId={actor} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
+    {open && sheet?.scope === "cleric-1-cure-wounds-self-fixture" && <BanditAdmissionControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <MagicOfferReadback key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && circle && <CircleFloorControl key={campaign.id + ':' + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
     {open && sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&

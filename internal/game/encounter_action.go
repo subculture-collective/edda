@@ -531,7 +531,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	// A player at 0 HP can still end its encounter turn, or decline a pending
 	// Reaction that the turn cannot continue without.
-	result, err := prepareStoredActionBase(ctx, database, campaign, pc, base, lock, intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterDecline)
+	result, err := prepareStoredActionBase(ctx, database, campaign, pc, base, lock, intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterDecline, intent.Kind == combat.EncounterStart)
 	if err != nil {
 		return nil, err
 	}
@@ -539,9 +539,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			result.Preview.Available = false
 		} else {
-			result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock)
+			result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock, true)
 			if err != nil {
 				return nil, err
+			}
+			if slices.ContainsFunc(result.Targets, func(t MartialTarget) bool { return t.BanditAdmission != nil }) {
+				encoded, err := json.Marshal([]any{result.Preview.ExpectedRevision, result.Targets})
+				if err != nil {
+					return nil, err
+				}
+				result.Preview.ExpectedRevision = fmt.Sprintf("bandit-initiative-v1:%x", sha256.Sum256(encoded))
 			}
 		}
 	}
