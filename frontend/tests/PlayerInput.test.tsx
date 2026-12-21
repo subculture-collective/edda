@@ -10,7 +10,10 @@ it('retains a rejected draft and clears it only after acceptance', async () => {
   await waitFor(() => expect(input).toBeEnabled());
   expect(input).toHaveValue('Open the gate');
   expect(send).toHaveBeenCalledTimes(1);
+  await user.click(input);
+  expect(input).toHaveFocus();
   await user.keyboard('{Enter}');
+  expect(send).toHaveBeenNthCalledWith(2, 'Open the gate');
   await waitFor(() => expect(input).toHaveValue(''));
   expect(send).toHaveBeenCalledTimes(2);
 });
