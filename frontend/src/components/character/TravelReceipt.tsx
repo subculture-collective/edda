@@ -19,7 +19,7 @@ export function TravelReceipt({ receipt }: { readonly receipt: ExtendedReceipt }
     <p>Travelled from {receipt.from} to {receipt.to} at a {plan.pace} pace.</p>
     {!!plan.special_hours && <p>Sustained Speed {plan.special_speed} feet, {plan.special_mph?.toFixed(1)} mph normal rate; exact {plan.special_hours}-hour leg.{plan.terrain_exception && ' Full-leg Difficult Terrain exception.'}</p>}
     <p>{(plan.distance_feet / 5280).toFixed(2)} miles ({plan.distance_feet} feet), {plan.terrain} terrain, {plan.good_road ? 'good road' : 'no road'}: {duration(plan.seconds)}.</p>
-    <p>Campaign time {formatCampaignSeconds(receipt.time_before)} → {formatCampaignSeconds(receipt.time_after)}. {dayChanged ? `Departure day travel ${duration(receipt.day_travel_before)}; arrival day travel ${duration(receipt.day_travel_after)}.` : `Travel today ${duration(receipt.day_travel_before)} → ${duration(receipt.day_travel_after)}.`}</p>
+    <p>Campaign time {formatCampaignSeconds(receipt.time_before)} → {formatCampaignSeconds(receipt.time_after)}. {dayChanged ? `Departure day total before this leg: ${duration(receipt.day_travel_before)}. Arrival day total after this leg: ${duration(receipt.day_travel_after)}.` : `Travel today ${duration(receipt.day_travel_before)} → ${duration(receipt.day_travel_after)}.`}</p>
     <p>Pace effect while travelling: {plan.effects.join('; ')}.</p>
     {receipt.check ? <><p>{plan.check_label}</p><CheckReceipt receipt={receipt.check} /></> : <p>{receipt.extended_travel ? 'No declared departure check.' : 'No checks were made during the segment.'}</p>}
     {receipt.foraging && <p>{receipt.foraging.rations_granted > 0 ? `Foraging granted ${receipt.foraging.rations_granted} ration units.` : 'No ration yield found.'}</p>}
