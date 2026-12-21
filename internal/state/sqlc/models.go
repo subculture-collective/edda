@@ -568,6 +568,17 @@ type Srd521HearingContact struct {
 	SourceVersion     string
 }
 
+type Srd521KitHelperRuling struct {
+	Token        pgtype.UUID
+	CampaignID   pgtype.UUID
+	ActorID      pgtype.UUID
+	ItemID       pgtype.UUID
+	NpcID        pgtype.UUID
+	LocationID   pgtype.UUID
+	Revision     string
+	DistanceFeet int32
+}
+
 type Srd521MagicMaterialCheck struct {
 	CampaignID  pgtype.UUID
 	ActionID    pgtype.UUID

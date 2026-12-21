@@ -96,6 +96,10 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		// private. The shared public history only needs the mechanical result.
 		r.Reason = "An authorized ally administered one Potion of Healing."
 		r.Healing.ItemID, r.Healing.TargetID, r.Healing.Target = "", "", ""
+	} else if prepared.HealersKit != nil && game.IsPurchasedKitHelper(*helper) {
+		// Keep the purchased item's private helper binding out of the
+		// shared/native receipt. No change to legacy Kit, Medicine or Potion.
+		r.Reason = fmt.Sprintf("An authorized ally used one use of your Healer’s Kit. Stable at 0 HP, still Unconscious; no Medicine check or Death Saving Throw. %d uses remain.", r.HealersKit.UsesAfter)
 	} else {
 		r.HelperID, r.Helper = helper.ID.String(), helper.Name
 	}

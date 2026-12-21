@@ -234,6 +234,35 @@ The purchased authorization is for that copy and helper only; refresh the
 web ruling if the patient, helper, scene or item changes. This does not
 enable unassisted use or higher Potion tiers.
 
+### Author purchased Healer’s Kit aid on the Web; apply it in the trusted TUI
+
+1. While the patient can trade, [buy the ordinary listed Healer’s
+   Kit](coin-actions.md#player-controls) for **500 Copper Pieces (5 GP)** with
+   that character’s own coins. The patient must still carry that exact Kit
+   with a use remaining. A helper’s Kit, NPC inventory, or a Kit without the
+   matching purchase receipt does not qualify.
+2. For a living, Unconscious, unstable patient at 0 HP outside an encounter,
+   open **GM rulings → Healer’s Kit helper ruling**. Choose that Kit and a
+   disclosed helper in the same scene. Verify a clear path of 0–5 feet and
+   that the helper is conscious, willing, and able to use the Kit on this
+   patient. Choose **Review Kit helper ruling**, then **Confirm Kit helper
+   ruling**. This records private permission for the exact selection.
+   The Web form does not display the private authorization token or ask you
+   to copy it. Recording permission spends no Kit use and does not stabilize
+   the patient.
+3. Copy the displayed command into the trusted TUI:
+   `/as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID`. Review the exact
+   actor, Kit and helper, then use `/confirm-purchased-healers-kit` or
+   `/cancel-purchased-healers-kit`. Confirmation spends one use and leaves
+   the patient **Stable at 0 HP**, with no roll and no healing. Cancellation
+   spends nothing. This does not enable encounter aid.
+
+If delivery is uncertain and the same terminal session still has the exact
+action pending, use `/confirm-purchased-healers-kit` again to retry that
+request, not to start a fresh preview. This does not promise recovery across
+a restart. The legacy `/healers-kit` command remains a separate path; it
+does not use this purchased Kit permission.
+
 ### TUI selection, cancellation and retry
 
 Replace `POTION-ID` and `ALLY-ID` with the IDs shown by the private TUI

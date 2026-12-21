@@ -42,6 +42,10 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	var purchased []HealingTarget
 	var exactPurchase bool
 	kitID, kit := healersKitID(intent.EntryID)
+	purchasedKitID, purchasedKit := purchasedHealersKitID(intent.EntryID)
+	if purchasedKit {
+		kitID, kit = purchasedKitID, true
+	}
 	potion := !kit && intent.EntryID != srd521.AllyAidMedicine
 	if !potion {
 		if saves.Stable {
@@ -106,11 +110,26 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		}
 		item = []any{itemID, properties, updated, result.Quantity}
 	}
-	if exactPurchase {
+	if purchasedKit {
+		exact, err := verifyKitTrade(ctx, database, campaign.ID, pc.ID, kitID, result.HealersKit.Properties)
+		if err != nil {
+			return nil, err
+		}
+		if !exact {
+			p.Reason = "Choose a Kit with a verified listed-price purchase."
+			return result, nil
+		}
+		// This entry never borrows authority from legacy helper rulings.
+		result.HealingTargets, err = readPurchasedKitHelpers(ctx, database, campaign, pc, kitID, lock)
+		if err != nil {
+			return nil, err
+		}
+	} else if exactPurchase {
 		result.HealingTargets = purchased
 	} else if result.HealingTargets, err = readAllies(ctx, database, campaign, pc, AidPlayerProfile, lock); err != nil {
 		return nil, err
 	}
+
 	if intent.EntryID == srd521.AllyAidMedicine {
 		public, err := readPublicMedicineHelpers(ctx, database, campaign, pc, lock)
 		if err != nil {

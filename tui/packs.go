@@ -17,6 +17,8 @@ import (
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 )
 
+const purchasedKitSuffix = ":purchased-healers-kit"
+
 type packRequest struct {
 	engine.PreparedAction
 	campaign uuid.UUID
@@ -34,6 +36,9 @@ type toolEngine interface {
 func (r *packRequest) command() string {
 
 	if r.Intent.Kind == srd521.AllyAid {
+		if strings.HasSuffix(r.Intent.EntryID, purchasedKitSuffix) {
+			return "purchased-healers-kit"
+		}
 		if strings.HasSuffix(r.Intent.EntryID, game.HealersKitSuffix) {
 			return "healers-kit"
 		}
@@ -145,6 +150,8 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if m.p.Intent.Kind == srd521.AllyAid {
 			switch {
+			case strings.HasSuffix(m.p.Intent.EntryID, purchasedKitSuffix):
+				command, what, usage = "purchased-healers-kit", "helping ally", "/as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID"
 			case strings.HasSuffix(m.p.Intent.EntryID, game.HealersKitSuffix):
 				command, what, usage = "healers-kit", "helping ally", "/healers-kit KIT-ID ALLY-ID"
 			case m.p.Intent.EntryID == srd521.AllyAidMedicine:
@@ -232,7 +239,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -302,6 +309,34 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.turnBusy = true
 			return func() tea.Msg {
 				p, err := reader.PreviewAllyAid(ctx, campaign, entry)
+				return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+			}, true
+		}
+		if f[0] == "/purchased-healers-kit" {
+			actor, named := engine.ActorFromContext(ctx)
+			if !named || actor == uuid.Nil || len(f) != 3 {
+				a.systemSay("Use /as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID.")
+				return nil, true
+			}
+			kit, kitErr := uuid.Parse(f[1])
+			target, targetErr := uuid.Parse(f[2])
+			if kitErr != nil || targetErr != nil || kit == uuid.Nil || target == uuid.Nil {
+				a.systemSay("Use /as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID.")
+				return nil, true
+			}
+			reader, ok := a.engine.(interface {
+				PreviewPurchasedHealersKitAid(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if !ok {
+				a.systemSay("Purchased Kit aid is unavailable.")
+				return nil, true
+			}
+			a.turnBusy = true
+			return func() tea.Msg {
+				p, err := reader.PreviewPurchasedHealersKitAid(ctx, campaign, kit)
+				if p != nil && (p.Intent.ActorID != actor || p.Intent.Kind != srd521.AllyAid || p.Intent.EntryID != kit.String()+purchasedKitSuffix) {
+					return weaponAttackPreparedMsg{packPreparedMsg{campaign, nil, engine.ErrActionRefresh}, target}
+				}
 				return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
 			}, true
 		}
