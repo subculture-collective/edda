@@ -193,23 +193,35 @@ func craftWorkers(participants []craftParticipant) []srd521.CraftWorker {
 	return out
 }
 
-// craftOwned returns the catalogue identities of the items a character carries.
-func craftOwned(ctx context.Context, database statedb.DBTX, campaignID, characterID uuid.UUID, lock bool) ([]string, error) {
-	locking := ""
-	if lock {
-		locking = " FOR UPDATE"
+// craftOwned returns exact crafting-tool identities the character can use now:
+// an owned tool stowed in a Backpack or loaded on a carrier isn't ready to use.
+func craftOwned(ctx context.Context, database statedb.DBTX, campaignID, characterID uuid.UUID, lock bool, tools []string) ([]string, error) {
+	if len(tools) == 0 {
+		return nil, nil
 	}
-	rows, err := database.Query(ctx, `SELECT properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY id`+locking, campaignID, characterID)
+	transports, err := ReadTransports(ctx, database, campaignID, lock)
 	if err != nil {
 		return nil, err
 	}
-	properties, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
+	gear, err := readGear(ctx, database, campaignID, characterID, lock)
 	if err != nil {
 		return nil, err
 	}
-	out := []string{}
-	for _, p := range properties {
-		if identity := readItemIdentity(p); !identity.Unreadable && identity.Identity != "" {
+	return accessibleCraftTools(transports, gear, tools)
+}
+
+func accessibleCraftTools(transports []Transport, gear []gearRecord, tools []string) ([]string, error) {
+	var out []string
+	for _, item := range gear {
+		identity := readItemIdentity(item.Properties)
+		if identity.Unreadable || identity.Identity == "" || !slices.Contains(tools, identity.Identity) || carrierOf(transports, item.ID) != nil {
+			continue
+		}
+		bag, err := packedOwner(gear, item.ID)
+		if err != nil {
+			return nil, err
+		}
+		if bag == uuid.Nil {
 			out = append(out, identity.Identity)
 		}
 	}
@@ -274,7 +286,7 @@ func (e *economyPreparation) craftStart(ctx context.Context) error {
 	if missing || slices.ContainsFunc(workers, func(p craftParticipant) bool { return !p.able() }) {
 		return e.refuse("Every participant must be an active, conscious character of this campaign.")
 	}
-	owned, err := craftOwned(ctx, e.database, e.campaign.ID, e.pc.ID, e.lock)
+	owned, err := craftOwned(ctx, e.database, e.campaign.ID, e.pc.ID, e.lock, procedure.Tools)
 	if err != nil {
 		return err
 	}
@@ -474,7 +486,11 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 	if missing || slices.ContainsFunc(workers, func(p craftParticipant) bool { return !p.able() }) {
 		return refuse("Every participant must be an active, conscious character of this campaign.")
 	}
-	owned, err := craftOwned(ctx, database, campaign.ID, pc.ID, lock)
+	var tools []string
+	if d.Tool != "" {
+		tools = []string{d.Tool}
+	}
+	owned, err := craftOwned(ctx, database, campaign.ID, pc.ID, lock, tools)
 	if err != nil {
 		return nil, err
 	}
@@ -552,7 +568,11 @@ func ReadSheetCrafting(ctx context.Context, database statedb.DBTX, campaignID uu
 	if err != nil {
 		return nil, err
 	}
-	owned, err := craftOwned(ctx, database, campaignID, pc.ID, false)
+	var tools []string
+	for _, procedure := range CraftProcedures() {
+		tools = append(tools, procedure.Tools...)
+	}
+	owned, err := craftOwned(ctx, database, campaignID, pc.ID, false, tools)
 	if err != nil {
 		return nil, err
 	}

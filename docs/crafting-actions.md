@@ -31,8 +31,9 @@ other item craftable; every other Craft entry belongs to the Craft roster spike
 It only describes a project for the ledger.
 
 - **Tool.** The crafter must carry the tool, matched by its catalogue identity,
-  and every participant must be proficient with it. A helper needs no second
-  tool. The proficiency is the `tool` of the character's saved creation record.
+  and every participant must be proficient with it. Unpack the tool or
+  unload it from cargo before starting or recording work. A helper needs no
+  second tool. The proficiency is the `tool` of the character's saved creation record.
 - **Nonmagical items.** The required tool is read from the catalogue's printed
   Craft entries. The raw materials cost half the listed price. The time is the
   listed price in GP divided by 10, rounded up to a day, then divided by the
