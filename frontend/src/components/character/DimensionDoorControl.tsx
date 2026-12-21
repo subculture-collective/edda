@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
@@ -12,7 +12,14 @@ type Scene = {
   location_id: string | null;
   dimension_door?: { revision?: string; destinations?: Place[]; companions?: Place[]; incoming?: Invite[] };
 };
-type Draft = { endpoint: 'dimension-door' | 'dimension-door-consent'; body: Record<string, unknown>; summary: string };
+type Draft = { endpoint: 'dimension-door'; body: Record<string, unknown>; summary: string } |
+  { endpoint: 'dimension-door-consent'; summary: string; invite: Invite;
+    body: { actor_id: string; caster_id: string; offer_id: string; willing: boolean } };
+type ConsentResult = { outcome: 'changed' | 'acknowledged' | 'unconfirmed'; current?: boolean };
+function sameInvite(a: Invite, b: Invite) {
+  return a.offer_id === b.offer_id && a.caster_id === b.caster_id && a.label === b.label && a.arrival === b.arrival &&
+    a.offset.length === b.offset.length && a.offset.every((distance, i) => distance === b.offset[i]);
+}
 const describeOffset = (v: number[]) => `${v[0]} east, ${v[1]} north, ${v[2]} up (feet)`;
 function OffsetFields({ prefix, label, limit }: { prefix: string; label: string; limit: number }) {
   return <fieldset className="grid grid-cols-3 gap-2"><legend>{label}</legend>
@@ -39,29 +46,101 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
   const [companion, setCompanion] = useState('');
   const [resolve, setResolve] = useState(false);
   const [responder, setResponder] = useState('');
+  const [mustReselect, setMustReselect] = useState(false);
+  const sending = useRef(false);
+  const consentRequest = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => consentRequest.current?.abort(), []);
+  const [consentResult, setConsentResult] = useState<ConsentResult>();
+  const [unchecked, setUnchecked] = useState<Record<string, string>>({});
+  function markUnreadable(d: Extract<Draft, { endpoint: 'dimension-door-consent' }>, readable: boolean) {
+    const { actor_id, caster_id, offer_id } = d.body;
+    const exact = caster_id + ':' + offer_id;
+    setUnchecked(prior => {
+      if (!readable) return { ...prior, [actor_id]: exact };
+      return prior[actor_id] === exact ? { ...prior, [actor_id]: '' } : prior;
+    });
+  }
   const path = (name: string) => buildCampaignPath(campaignId, 'rulings', name);
   const scene = useQuery({
     queryKey: ['campaign', campaignId, 'gm-scene', actorId],
-    queryFn: () => apiFetch<Scene>(path('scene') + '?actor_id=' + encodeURIComponent(actorId)),
+    queryFn: () => apiFetch<Scene>(path('scene') + '?actor_id=' + encodeURIComponent(actorId), { cache: 'no-store' }),
     retry: false, gcTime: 0,
   });
+  const facts = scene.data?.actor_id === actorId ? scene.data.dimension_door : undefined;
+  const companions = facts?.companions ?? [];
+  const listedResponder = responder ? companions.find(p => p.id === responder) : undefined;
+  if (responder && !mustReselect && scene.isSuccess && !scene.isFetching && scene.data.actor_id === actorId && !listedResponder) {
+    setMustReselect(true);
+    if (draft?.endpoint === 'dimension-door-consent' && draft.body.actor_id === responder) setDraft(undefined);
+  }
+  const responseActor = mustReselect ? undefined : listedResponder;
+  const activeResponder = responder ? responseActor?.id : actorId;
   const responderScene = useQuery({
     queryKey: ['campaign', campaignId, 'gm-scene', responder],
-    queryFn: () => apiFetch<Scene>(path('scene') + '?actor_id=' + encodeURIComponent(responder)),
-    enabled: Boolean(responder && responder !== actorId), retry: false, gcTime: 0,
+    queryFn: () => apiFetch<Scene>(path('scene') + '?actor_id=' + encodeURIComponent(responder), { cache: 'no-store' }),
+    enabled: Boolean(responseActor && responseActor.id !== actorId), retry: false, gcTime: 0,
   });
+  async function readInvitation(d: Extract<Draft, { endpoint: 'dimension-door-consent' }>, signal: AbortSignal) {
+    const reply = await apiFetch<Scene>(path('scene') + '?' + new URLSearchParams({ actor_id: d.body.actor_id }), { cache: 'no-store', signal });
+    if (reply.actor_id !== d.body.actor_id || !reply.location_id) throw new Error('Offer scope not confirmed');
+    const match = reply.dimension_door?.incoming?.find(invite => sameInvite(invite, d.invite));
+    return { reply, match: match && typeof match.willing === 'boolean' ? match : undefined };
+  }
   const record = useMutation({
-    mutationFn: (d: Draft) => apiFetch<null>(path(d.endpoint), { method: 'POST', body: d.body }),
+    mutationFn: async (d: Draft) => {
+      if (d.endpoint === 'dimension-door') {
+        await apiFetch<null>(path(d.endpoint), { method: 'POST', body: d.body });
+        return;
+      }
+      const request = new AbortController();
+      const { signal } = request;
+      consentRequest.current = request;
+      const savedKey = ['campaign', campaignId, 'gm-scene', d.body.actor_id];
+      if (d.body.actor_id !== actorId) {
+        // Revalidate the explicit companion choice, never fall back to the
+        // current character's invitations after a companion disappears.
+        const author = await apiFetch<Scene>(path('scene') + '?' + new URLSearchParams({ actor_id: actorId }),
+          { cache: 'no-store', signal }).catch(() => undefined);
+        if (signal.aborted) return;
+        if (author?.actor_id === actorId) client.setQueryData(['campaign', campaignId, 'gm-scene', actorId], author);
+        if (author?.actor_id !== actorId || !author.dimension_door?.companions?.some(choice => choice.id === d.body.actor_id)) {
+          if (author?.actor_id === actorId) setMustReselect(true);
+          markUnreadable(d, false);
+          setConsentResult({ outcome: 'changed' });
+          return;
+        }
+      }
+      const fresh = await readInvitation(d, signal).catch(() => undefined);
+      if (signal.aborted) return;
+      if (!fresh?.match || fresh.match.willing !== d.invite.willing) {
+        if (fresh) client.setQueryData(savedKey, fresh.reply);
+        markUnreadable(d, !!fresh);
+        setConsentResult({ outcome: 'changed', current: fresh?.match?.willing });
+        return;
+      }
+      let outcome: ConsentResult['outcome'] = 'acknowledged';
+      try { await apiFetch<null>(path(d.endpoint), { method: 'POST', body: d.body, signal }); }
+      catch { outcome = 'unconfirmed'; }
+      const current = await readInvitation(d, signal).catch(() => undefined);
+      if (signal.aborted) return;
+      if (current) client.setQueryData(savedKey, current.reply);
+      markUnreadable(d, !!current);
+      setConsentResult({ outcome, current: current?.match?.willing });
+    },
     retry: false,
-    onSuccess: () => { setDraft(undefined); void client.invalidateQueries({ queryKey: ['campaign', campaignId] }); },
+    onSuccess: (_, d) => {
+      setDraft(undefined);
+      if (d.endpoint === 'dimension-door') void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
+    },
+    onSettled: () => { sending.current = false; consentRequest.current = undefined; },
   });
-  const facts = scene.data?.actor_id === actorId ? scene.data.dimension_door : undefined;
   if (!facts) return null;
   const destinations = facts.destinations ?? [];
-  const companions = facts.companions ?? [];
   const needsDestination = Boolean(facts.revision && !destinations.length);
-  const responseActor = companions.find(p => p.id === responder);
-  const incoming = !responseActor ? facts.incoming : responderScene.data?.actor_id === responseActor.id ? responderScene.data.dimension_door?.incoming : undefined;
+  const incoming = !responder ? facts.incoming : responseActor && responderScene.data?.actor_id === responseActor.id
+    ? responderScene.data.dimension_door?.incoming : undefined;
+  const blockedOffer = activeResponder && unchecked[activeResponder];
+  const displayedDraft = draft?.endpoint !== 'dimension-door-consent' || activeResponder === draft.body.actor_id ? draft : undefined;
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -76,6 +155,7 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
       (companion && (!passenger || !near))) return;
     if (resolve && (!values.has('door-survey') || passenger && !values.has('end-survey'))) return;
     record.reset();
+    setConsentResult(undefined);
     setDraft({
       endpoint: 'dimension-door',
       summary: `Map ${arrival.name}: ${describeOffset(offset)}.${passenger && near ? ` Ask ${passenger.name} separately to arrive at ${near.name}.` : ' No companion.'} No spell is cast by recording this offer.${resolve ? ' Arrival is resolved only at commitment.' : ''}`,
@@ -91,11 +171,13 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
     });
   }
   function respond(invite: Invite, willing: boolean) {
+    if (!activeResponder || blockedOffer || !incoming?.some(current => sameInvite(current, invite))) return;
     record.reset();
+    setConsentResult(undefined);
     setDraft({
-      endpoint: 'dimension-door-consent',
+      endpoint: 'dimension-door-consent', invite,
       summary: willing ? `${responseActor ? 'As ' + responseActor.name + ': ' : ''}Accept ${invite.label}’s offer to arrive at ${invite.arrival} (${describeOffset(invite.offset)} from the caster’s origin).` : `Decline ${invite.label}’s exact Dimension Door offer.`,
-      body: { actor_id: responseActor?.id ?? actorId, caster_id: invite.caster_id, offer_id: invite.offer_id, willing },
+      body: { actor_id: activeResponder, caster_id: invite.caster_id, offer_id: invite.offer_id, willing },
     });
   }
   return <section aria-label="Dimension Door mapped travel" className="my-3 space-y-2">
@@ -123,22 +205,45 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
       </div>}
       <button className={btn} type="submit" disabled={record.isPending}>Review mapped offer</button>
     </form>}
-    {companions.length > 0 && <label>Respond as a separate controlled character<select className={field} value={responder} onChange={e => { setResponder(e.target.value); setDraft(undefined); }}>
-      <option value="">Current character</option>{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+    {(companions.length > 0 || responder) && <label>Respond as a separate controlled character<select className={field} value={mustReselect ? 'reselect' : responder} disabled={record.isPending || scene.isFetching} onChange={e => { setMustReselect(false); setResponder(e.target.value); setDraft(undefined); setConsentResult(undefined); record.reset(); }}>
+      <option value="">Current character</option>
+      {mustReselect && <option value="reselect" disabled>Choose the responding character again</option>}{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select></label>}
+    {responder && <button type="button" className={btn} disabled={record.isPending || scene.isFetching}
+      onClick={() => void scene.refetch()}>Refresh companion choices</button>}
+    {mustReselect && <p role="alert">The selected companion is no longer available for this review. Explicitly choose a character again.</p>}
     {responseActor && responderScene.isPending && <p role="status">Loading that character’s own offers…</p>}
     {responseActor && responderScene.isError && <p role="alert">This character’s offers are unavailable.</p>}
     {responseActor && responderScene.isSuccess && !incoming?.length && <p role="status">No current offers for {responseActor.name}.</p>}
-    {(incoming ?? []).map(x => <div key={x.offer_id}>
+    {activeResponder && blockedOffer && <button className={btn} type="button" disabled={record.isPending}
+      onClick={async () => {
+        const query = responseActor ? responderScene : scene;
+        const result = await query.refetch();
+        if (result.isSuccess && result.data.actor_id === activeResponder) {
+          setUnchecked(prior => prior[activeResponder] === blockedOffer ? { ...prior, [activeResponder]: '' } : prior);
+        }
+      }}>Check this character’s current offers</button>}
+    {(blockedOffer ? [] : incoming ?? []).map(x => <div key={x.offer_id}>
       <p>{x.label} offered passage to {x.arrival}. {x.willing ? 'Accepted.' : 'Not accepted.'}</p>
-      {!x.willing && <button className={btn} onClick={() => respond(x, true)}>Review accepting this offer</button>}
-      <button className={btn} onClick={() => respond(x, false)}>Review declining this offer</button>
+      {!x.willing && <button className={btn} disabled={record.isPending} onClick={() => respond(x, true)}>Review accepting this offer</button>}
+      <button className={btn} disabled={record.isPending} onClick={() => respond(x, false)}>Review declining this offer</button>
     </div>)}
-    {draft && <div><p>{draft.summary}</p>
-      <button className={btn} onClick={() => record.mutate(draft)} disabled={record.isPending}>Confirm Dimension Door ruling</button>
+    {displayedDraft && <div><p>{displayedDraft.summary}</p>
+      <button className={btn} onClick={() => {
+        if (sending.current) return;
+        sending.current = true;
+        record.mutate(displayedDraft);
+      }} disabled={record.isPending}>Confirm Dimension Door ruling</button>
       <button className={btn} onClick={() => setDraft(undefined)} disabled={record.isPending}>Cancel Dimension Door ruling</button>
     </div>}
-    {record.isSuccess && <p role="status">Recorded. The caster must still preview and confirm the spell separately.</p>}
+    {consentResult && <p role="status">{consentResult.outcome === 'acknowledged'
+      ? 'The server acknowledged the reviewed response. No spell was cast.'
+      : consentResult.outcome === 'changed' ? 'The exact offer or response changed or could not be checked. Nothing was sent.'
+        : 'Delivery was not confirmed. No retry was sent.'}{' '}
+      {consentResult.current === true ? 'The current offer shows accepted.'
+        : consentResult.current === false ? 'The current offer does not show accepted.'
+          : 'No current status was confirmed for that exact offer.'}</p>}
+    {record.isSuccess && !consentResult && <p role="status">Recorded. The caster must still preview and confirm the spell separately.</p>}
     {record.isError && <p role="alert">The point or offer is no longer available. Refresh and review the exact facts.</p>}
   </section>;
 }

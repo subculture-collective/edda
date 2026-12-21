@@ -109,9 +109,8 @@ var afflictions = map[string]Affliction{
 	BlindnessDeafnessSpell: {Source: BlindnessDeafnessSource, Ability: "constitution", Seconds: 60, Repeat: true},
 	CharmPersonSpell:       {Source: CharmPersonSource, Ability: "wisdom", Seconds: 3600, DamageEnds: true, Humanoid: true, Creator: true},
 	CharmMonsterSpell:      {Source: CharmMonsterSource, Ability: "wisdom", Seconds: 3600, DamageEnds: true, Creator: true},
-	// Power Word Stun's Stunned lasts until a save ends it; an encounter that
-	// runs an hour ends it too.
-	PowerWordStunSpell: {Source: PowerWordStunSource, Ability: "constitution", Seconds: 3600, Repeat: true, NoSave: true},
+	// Power Word Stun's condition has no fixed duration; it saves each turn.
+	PowerWordStunSpell: {Source: PowerWordStunSource, Ability: "constitution", Repeat: true, NoSave: true},
 	// Flesh to Stone: Restrained for up to a minute of concentration; a creature
 	// that saves has its Speed taken until the start of the caster's next turn.
 	// The Restrained creature saves at the end of each of its turns; see
@@ -127,6 +126,7 @@ func AfflictionByID(id string) (Affliction, bool) {
 
 // AfflictionSeconds is how long an affliction cast with slot lasts: the
 // spell's own span, or for the Dominate spells the span their slot gives.
+// Zero means no fixed duration for Power Word Stun.
 func AfflictionSeconds(spell string, slot int) int {
 	if IsDominateSpell(spell) {
 		return DominateSeconds(spell, slot)

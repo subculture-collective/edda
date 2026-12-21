@@ -172,6 +172,14 @@ it. It stays open until a start relies on it; that start attaches it to its
 project, and it covers no later project. A start leaves an open ruling it does
 not need. The ledger infers no ruling.
 
+From the trusted TUI, the campaign owner can run
+`/as NAME /gm ink-material status` to check the exact character's private Ink
+material ruling, or `/as NAME /gm ink-material review` to review a new positive
+ruling. Use `/confirm-gm` or `/cancel-gm`. This does not replace an open ruling,
+verify tool possession or proficiency, start a project, or spend coins. If
+delivery is uncertain, check the saved status rather than retrying the write.
+This command does not author rulings for other recipes.
+
 Until a ruling is disclosed, the public history says only that a crafting ruling
 was recorded. A day count set by an undisclosed ruling is also left out of the
 player's preview, sheet and `/craft` list until the project completes. Disclosing

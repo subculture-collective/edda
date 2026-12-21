@@ -14,7 +14,8 @@ import (
 )
 
 // equipmentActivationKey keeps the legacy fixture identities strict and
-// admits only genuine purchases of the already-supported Leather and Shield.
+// recognizes the purchased shapes for supported Leather and Shield. A bought
+// Shield needs separate verification of its settled receipt before use.
 func equipmentActivationKey(raw []byte) string {
 	var props map[string]json.RawMessage
 	if json.Unmarshal(raw, &props) != nil {
@@ -148,6 +149,17 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		return r, nil
 	}
 	key := equipmentActivationKey(selected.Properties)
+	if key == "shield" && readItemIdentity(selected.Properties).Bought {
+		verified, err := verifyPurchasedShield(ctx, database, campaign.ID, pc.ID, id, selected.Properties)
+		if err != nil {
+			return nil, err
+		}
+		if !verified {
+			p.ExpectedRevision = ""
+			p.Reason = "The bought Shield has no matching paid purchase receipt."
+			return r, nil
+		}
+	}
 	if intent.Kind == srd521.EquipmentEquip {
 		gear, err := readGear(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
