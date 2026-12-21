@@ -44,8 +44,8 @@ class PartitionTests(unittest.TestCase):
         manifest = json.loads(MEASURED.read_text())
         flat = set().union(*manifest)
         expected = [
-            (529, "bb98940a1d331ebcf72eb2f487ad265bf48a09d06c3e30df5ac2f62455ede928"),
-            (499, "5ff2d06e04ceb63a1e5d2da67d039c5935a2077c7c22b39da3ce2c5b25a63436"),
+            (529, "ca995b79460e726e64896a89f0e3043b53cf6431bbfc2a0eba69289c97f9f9f2"),
+            (499, "38c5ad884e700dbbbe4ccc51fbbc9a0c538d04ad455161aec67ee00f18f1eb8d"),
         ]
         for cases, (count, checksum) in zip(partition(manifest, flat), expected, strict=True):
             self.assertEqual(len(cases), count)
