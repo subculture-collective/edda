@@ -788,14 +788,15 @@ TUI: /gm ice enter|stay|leave|outside step|approach|retreat,
 One explicitly tracked living Small or Medium player actor in a known
 scene outside encounters can settle the current actual campaign day. The
 GM declares all food eaten for that day and stable size, then reviews and
-confirms. An actual day-ration package from a completed equipment-pack
-unpack must name its generated inventory stack and owner in the unpack
-receipt. The owner chooses none, quarter, half, three quarters or a full
-day package. A partial package must explicitly discard the remainder;
-exactly one owned package is consumed, without deriving edible weight
-from gross carrying weight. Older unbound or merely named Rations,
-unqualified foraged/purchased amounts and inaccessible cargo are not
-eligible for this particular owner.
+confirms. A carried day-ration can come from a completed equipment-pack
+unpack whose receipt names the generated stack and owner, or from a listed
+ordinary market purchase of Rations whose receipt names the exact owned
+item. Both appear in the same settlement choices. The owner chooses none,
+quarter, half, three quarters or a full day package. A partial package
+must explicitly discard the remainder; exactly one owned package is
+consumed, without deriving edible weight from gross carrying weight.
+Merely named, unverified, foraged or inaccessible items are not eligible
+for this settlement.
 
 The day closes at the next actual midnight. A positive amount below half
 requires a DC 10 Constitution saving throw; exactly half needs no save.
@@ -822,6 +823,26 @@ is not supported for an active tracked food chronology.
 Web: GM rulings → Daily food settlement. TUI: /gm food 0,
 /gm food 1|2|3 NUMBER discard, or /gm food 4 NUMBER; then /confirm-gm
 or /cancel-gm. Refresh /gm for the last private receipt.
+
+### Record completed water intake with a Waterskin
+
+The campaign owner may choose a carried Waterskin from a verified pack
+unpack or a verified ordinary market purchase in the same daily-intake
+form. Record only drinking that already happened at the actor's current
+location: name the known potable source there, enter the measured pints
+available for this drinking, and record each fully drunk fill (1–4 pints).
+The Waterskin must have started and ended empty. Confirming closes the
+actual day without consuming the Waterskin. Resending the same declaration
+returns the private receipt without recording the intake again.
+
+Web: GM rulings → Daily food and water settlement. TUI: refresh `/gm`
+to see the numbered Waterskins. For example, if no food is tracked,
+`/gm water skip 8 1 spring 8 4,4 empty` records two fully drunk
+four-pint fills using Waterskin 1; then use `/confirm-gm` or `/cancel-gm`.
+If both food and water are tracked, settle both together. This records
+completed intake only, not stored water, source stock, ongoing potable
+access, or environmental exposure.
+
 ### Sending: known contact and private reply
 
 An entitled Wizard can use `PUT /campaigns/{id}/character/spell-sending`
