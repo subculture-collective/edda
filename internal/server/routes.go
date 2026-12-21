@@ -235,6 +235,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/economy/magic-item-policy", handlers.AnyRulesWrite, actionH.OpenMagicPolicy)
 						campaign.Get("/economy/magic-item-policy", actionH.ReadMagicPolicy)
 						campaign.Get("/economy/magic-item-guide", actionH.MagicItemGuide)
+						campaign.Get("/economy/magic-item-offer", actionH.ReadMagicOffer)
 						campaign.Post("/transport/animals", handlers.AnyRulesWrite, actionH.DeclareTransport(srd521.TransportAnimal))
 						campaign.Post("/transport/drawn-vehicles", handlers.AnyRulesWrite, actionH.DeclareTransport(srd521.TransportDrawnVehicle))
 						campaign.Post("/transport/vessels", handlers.AnyRulesWrite, actionH.DeclareTransport(srd521.TransportVessel))
