@@ -1931,7 +1931,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if target != nil {
 			hp, maxHP, targetName = target.HP, target.MaxHP, target.Name
 		}
-		cast, err := srd521.ResolveCureWoundsTarget(sheet, hp, maxHP, dice)
+		healee := pc.ID
+		if target != nil {
+			healee = target.ID
+		}
+		healDice, err := beaconDice(ctx, tx, campaignID, healee, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		cast, err := srd521.ResolveCureWoundsTarget(sheet, hp, maxHP, healDice)
 		if err != nil {
 			return nil, err
 		}
@@ -1981,7 +1989,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if target != nil {
 			hp, maxHP, targetName = target.HP, target.MaxHP, target.Name
 		}
-		healing, err := srd521.ResolveHealingPotion(hp, maxHP, dice)
+		healee := pc.ID
+		if target != nil {
+			healee = target.ID
+		}
+		healDice, err := beaconDice(ctx, tx, campaignID, healee, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		healing, err := srd521.ResolveHealingPotion(hp, maxHP, healDice)
 		if err != nil {
 			return nil, err
 		}

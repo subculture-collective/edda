@@ -515,6 +515,16 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		// Legacy unsupported builds can still roll the existing Death Save;
 		// only an exact source projection can add Champion's feature.
 		sheet, _ := srd521.Project(stats, level, hp, maxHP, xp)
+		beacon, err := game.BeaconOfHopeCastID(ctx, tx, campaignID, actorID, now)
+		if err != nil {
+			return nil, err
+		}
+		if beacon != "" {
+			if sheet == nil {
+				sheet = &srd521.CharacterSheet{}
+			}
+			sheet.BeaconOfHope = true
+		}
 		r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...)
 	}
 	if err != nil {

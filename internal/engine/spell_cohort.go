@@ -205,7 +205,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell:
+		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell, srd521.BeaconOfHopeSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
@@ -833,8 +833,16 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if r.Dice, r.Total, err = roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.HealingDice(sheet, dice)); err != nil {
 			return nil, err
 		}
-		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, nil); err != nil {
+		_, maximum, err := roll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.BeaconDice(true, dice))
+		if err != nil {
 			return nil, err
+		}
+		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, maximum, nil); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.BeaconOfHopeSpell:
+		for _, t := range targets {
+			result(t, "Advantage on Wisdom saving throws and Death Saving Throws, and maximum Hit Points from healing, while you concentrate (up to 1 minute)")
 		}
 	case spell.ID == srd521.ResilientSphereSpell:
 		// Admission and its optional save were bound to the saved concentration above.
@@ -853,7 +861,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil {
 			return nil, err
 		}
-		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, func(t game.CohortTarget, entry *srd521.CohortResult) error {
+		_, maximum, err := srd521.PrayerOfHealingRoll(r.SlotLevel, sheet.Spellcasting.Modifier.Value, srd521.BeaconDice(true, dice))
+		if err != nil {
+			return nil, err
+		}
+		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, maximum, func(t game.CohortTarget, entry *srd521.CohortResult) error {
 			if err := exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.PrayerLockKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, lock, t.ID, campaignID); err != nil {
 				return err
 			}
@@ -1247,12 +1259,13 @@ func prayerRestBenefit(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID,
 	return benefit, nil
 }
 
-// healSpellRecipients restores a healing spell's one roll to each target. A
+// healSpellRecipients restores a healing spell's one roll to each target; a
+// target under Beacon of Hope regains maximum, the roll's largest result. A
 // Life Domain Cleric's Disciple of Life adds 2 plus the slot's level to each
 // creature a slot spell heals, and its Blessed Healer then restores the same
 // to the Cleric once, when a slot spell restored Hit Points to at least one
 // other creature. A cast with no slot gets neither.
-func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice, each func(game.CohortTarget, *srd521.CohortResult) error) error {
+func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice, maximum int, each func(game.CohortTarget, *srd521.CohortResult) error) error {
 	slot := 0
 	if r.SlotsAfter < r.SlotsBefore {
 		slot = r.SlotLevel
@@ -1260,9 +1273,20 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	extra := srd521.DiscipleOfLifeBonus(sheet, slot)
 	others := 0
 	for _, t := range targets {
-		entry, err := healCohortTarget(ctx, tx, campaignID, t, r.Total+extra, encounter, dice)
+		total := r.Total
+		beacon, err := game.BeaconOfHopeCastID(ctx, tx, campaignID, t.ID, r.TimeAfter)
 		if err != nil {
 			return err
+		}
+		if beacon != "" {
+			total = maximum
+		}
+		entry, err := healCohortTarget(ctx, tx, campaignID, t, total+extra, encounter, dice)
+		if err != nil {
+			return err
+		}
+		if beacon != "" {
+			entry.Outcome += "; Beacon of Hope gives the maximum"
 		}
 		restored := entry.HPAfter != nil && entry.HPBefore != nil && *entry.HPAfter > *entry.HPBefore
 		if t.Kind == "creature" {

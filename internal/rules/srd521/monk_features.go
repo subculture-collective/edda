@@ -224,7 +224,7 @@ func ResolveMetabolism(b *Build, sheet *CharacterSheet, dice Dice) (*UncannyMeta
 		return nil, fmt.Errorf("Uncanny Metabolism unavailable: %s", reason)
 	}
 	sides := MartialArtsDie(sheet.MonkLevel)
-	roll := dice.Intn(sides)
+	roll := BeaconDice(sheet.BeaconOfHope, dice).Intn(sides)
 	if roll < 0 || roll >= sides {
 		return nil, fmt.Errorf("invalid Martial Arts die")
 	}

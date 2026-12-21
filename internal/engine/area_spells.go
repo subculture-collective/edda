@@ -99,7 +99,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Advantage = true
 			s.Notes = append(s.Notes, srd521.MagicResistanceAdvantage)
 		}
-		return s, nil
+		return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}
 	var level, hp, maxHP, xp int
 	var stats []byte
@@ -172,7 +172,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Notes = append(s.Notes, srd521.HolyWardAdvantage)
 		}
 	}
-	return s, nil
+	return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
 }
 
 // hurt is what damage did to one creature.

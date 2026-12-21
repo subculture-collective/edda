@@ -43,7 +43,13 @@ func resolveLandsAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	current, _ := srd521.LandsAidUses(sheet)
 	envelope.Build.Features.WildShapeSpent++
 	receipt := &srd521.LandsAidReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.FeatureLandsAid, DC: srd521.LandsAidDC(sheet), UsesBefore: current, UsesAfter: current - 1, Results: []srd521.ChannelResult{}, SourceIDs: prepared.Preview.SourceIDs}
-	damageDice, healDice, damageTotal, healTotal, err := srd521.LandsAidRolls(level, dice, healing)
+	healSource := dice
+	if healing {
+		if healSource, err = beaconDice(ctx, tx, campaignID, heal, prepared.Clock, dice); err != nil {
+			return nil, "", err
+		}
+	}
+	damageDice, healDice, damageTotal, healTotal, err := srd521.LandsAidRolls(level, dice, healSource, healing)
 	if err != nil {
 		return nil, "", err
 	}

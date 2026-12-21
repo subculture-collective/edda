@@ -212,6 +212,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, BoomingVoiceAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(ThaumaturgySpell))
 	}
+	if BeaconOfHopeAppliesTo(sheet.BeaconOfHope, check) {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, BeaconOfHopeAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(BeaconOfHopeSpell))
+	}
 	if EldritchMindApplies(sheet, check) {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)

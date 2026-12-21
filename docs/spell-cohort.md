@@ -485,6 +485,16 @@ damage to its target, when the two are in different scenes or the target's rulin
 places it more than 60 feet away, so it does not resume when they come back
 together. A separation that no damage follows is read live, as before.
 
+## Paladin tracker spells (later items)
+
+Part of the Paladin tracker (#2156). Source: SRD 5.2.1 PDF, adapted. Beacon of
+Hope is a Cleric spell, so the Cleric fixture casts it. The Oath of Devotion's
+always-prepared grant is not given.
+
+| Spell | Resolves as |
+|---|---|
+| Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
+
 ## Obscured areas and sight
 
 A zone's obscurement is read by the shared sight rule (`srd521.CanSee` and

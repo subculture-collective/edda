@@ -115,6 +115,9 @@ type CharacterSheet struct {
 	// BoomingVoice marks a live Thaumaturgy voice: Advantage on Charisma
 	// (Intimidation) checks.
 	BoomingVoice bool `json:"booming_voice,omitempty"`
+	// BeaconOfHope marks a live Beacon of Hope: Advantage on Wisdom and Death
+	// Saving Throws, and maximum healing.
+	BeaconOfHope bool `json:"beacon_of_hope,omitempty"`
 	// RaiseDeadPenalty is the penalty a revived character takes on every D20
 	// Test until its Long Rests remove it.
 	RaiseDeadPenalty int `json:"raise_dead_penalty,omitempty"`

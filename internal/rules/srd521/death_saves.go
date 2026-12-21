@@ -207,16 +207,17 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 // and a natural 20 keep their effects.
 // bonus is any fixed saving throw bonus, such as Warding Bond's.
 func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
-	return resolveDeathSave(saves, maxHP, bless, dice, false, nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, false, false, nil, bonus...)
 }
 
 // ResolveChampionDeathSave consumes only the sheet's qualified Defy Death
-// capability. A die role without a Heroic Inspiration adapter stays that way.
+// capability and its live Beacon of Hope. A die role without a Heroic
+// Inspiration adapter stays that way.
 func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
-	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, nil, bonus...)
 }
 
-func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy bool, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
+func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy, beacon bool, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -227,17 +228,23 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 	if defy {
 		advantage = []string{"Defy Death"}
 	}
+	if beacon {
+		advantage = append(advantage, BeaconOfHopeAdvantage)
+	}
 	natural, rolledDice, mode, err := rollNaturalD20(advantage, disadvantage, dice)
 	if err != nil {
 		return nil, err
 	}
 	r := &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPDeathSave, Die: natural, MaxHP: maxHP, Before: saves, After: saves, SourceIDs: []string{prefix + "damage/death-saving-throws", prefix + "rules-glossary/death-saving-throw"}}
-	if defy || len(disadvantage) > 0 {
+	if len(advantage) > 0 || len(disadvantage) > 0 {
 		r.DeathSaveDice, r.DeathSaveMode, r.AdvantageFrom, r.DisadvantageFrom = rolledDice, mode, advantage, disadvantage
 		r.SourceIDs = append(r.SourceIDs, prefix+"d20-tests/advantage-disadvantage")
 	}
 	if defy {
 		r.SourceIDs = append(r.SourceIDs, DefyDeathSource)
+	}
+	if beacon {
+		r.SourceIDs = append(r.SourceIDs, SourceID(BeaconOfHopeSpell))
 	}
 	if r.Bless, err = rollBless(bless, dice); err != nil {
 		return nil, err
@@ -289,7 +296,7 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 	default:
 		r.Reason += " (" + r.After.counts() + ")."
 	}
-	if defy {
+	if defy || beacon {
 		r.Reason += deathSaveDiceNote(r)
 	}
 	return r, nil

@@ -52,7 +52,7 @@ func confirmCoverageEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 // Deafened and Poisoned conditions on it, from every source.
 func confirmHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice) error {
 	r.Total = srd521.HealAmount(r.SlotLevel)
-	return healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, func(t game.CohortTarget, entry *srd521.CohortResult) error {
+	return healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, r.Total, func(t game.CohortTarget, entry *srd521.CohortResult) error {
 		ended, err := EndConditionsByEffect(ctx, tx, campaignID, t.ID, nil, srd521.ConditionEndEvent{Source: srd521.HealSource, Conditions: srd521.HealEndedConditions()})
 		if err != nil {
 			return err
