@@ -32,6 +32,7 @@ import { getCampaignCharacterInventory } from '../../api/characters';
 import { buildCampaignPath } from '../../api/routes';
 import { BurningHazardControl } from './BurningHazardControl';
 import type { CampaignResponse, CharacterSheetProjection } from '../../api/types';
+import { BookStudyControl } from './BookStudyControl';
 import { DeepWaterSwim } from './DeepWaterSwim';
 import { NutritionDayControl } from './NutritionDayControl';
 import { ScaledTravel } from './ScaledTravel';
@@ -105,6 +106,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
+    {open && <BookStudyControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && zeroHP && <PotionHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.stable && !sheet.death_saves.dead &&
       <KitHelperControl key={"kit:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}

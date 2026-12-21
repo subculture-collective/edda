@@ -15,7 +15,15 @@ No model tool writes them.
 
 ## Consulting a book
 
-The campaign owner declares this ruling over HTTP. Supply the character
+On the Web character sheet, the campaign owner can open **GM rulings →
+Book Study ruling** and choose an exact purchased ordinary Book belonging to
+that character. Verify it is accurate nonfiction on the exact public topic,
+choose the skill and DC, then review and confirm. This records one ruling;
+it does not roll the check. If delivery is uncertain, check campaign history
+and current Consult availability. Neither a current Consult option nor its
+absence proves which request was saved; the control does not retry the write.
+
+The owner can also use the existing HTTP route. Supply the character
 and inventory UUIDs in `actor_id` and `item_id`. Choose one carried ordinary
 Book. Set `accurate` and `nonfiction` to true only after verifying both.
 Use the same public identifier for the book's `subject` and the question's
