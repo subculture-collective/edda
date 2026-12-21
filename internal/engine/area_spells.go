@@ -240,6 +240,9 @@ func damageAreaCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUI
 		h.Note += " " + damage.ZeroHP.Reason
 		h.Killed = damage.ZeroHP.After.Dead
 	}
+	if damage.Woke {
+		h.Note += " The damage wakes you."
+	}
 	return h, nil
 }
 

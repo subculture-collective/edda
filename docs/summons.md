@@ -71,9 +71,9 @@ Deer, Eagle, Frog, Giant Fire Beetle, Goat, Hawk, Hyena, Jackal, Lizard,
 Octopus, Owl, Piranha, Rat, Raven, Scorpion, Seahorse, Spider, Vulture and
 Weasel), the Imp and the Pseudodragon. A table holds each block's printed
 values; the record loads only when it matches them and every mechanic key it
-requires is either run or listed as deferred. The Octopus's Ink Cloud, the
-Imp's Invisibility and the Pseudodragon's Sting are retained data and run
-nowhere.
+requires is either run or listed as deferred. The Octopus's Ink Cloud runs
+nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
+[roster foe](familiar-creature-actions.md).
 
 - `ResolveCreatureAttack` rolls one attack at an actual Armor Class. It reads
   only facts the caller states: an ally ruled within 5 feet for Pack Tactics,
@@ -126,8 +126,9 @@ nowhere.
 
 - Wild Companion, Find Steed, the Summon spells and Animate Objects. Each needs
   its own stat blocks and placement rulings.
-- Pact of the Chain's familiar forms, the Imp's Invisibility (#1674), the
-  Pseudodragon's Sting (#1678), the Octopus's Ink Cloud (#1717).
+- Pact of the Chain's familiar forms and the Octopus's Ink Cloud (#1717). The
+  Imp's Invisibility and the Pseudodragon's Sting run only for a
+  [roster foe](familiar-creature-actions.md), not for a familiar.
 - Concentration-bound summons: no supported spell makes one yet.
 - The Skeleton's Shortbow is a rule function only: Edda has no ruled distance
   between two NPCs, so an ally attacks only within 5 feet.

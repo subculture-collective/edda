@@ -2275,8 +2275,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		// The player's action may have broken a foe's Invisibility.
+		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
+			return nil, err
+		}
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
+			return nil, err
+		}
+		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
 			return nil, err
 		}
 		// Damage due at the end of a turn that just ended resolves before the
@@ -2351,10 +2358,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if deathSave != nil {
 			payload["death_save"] = deathSave
 		}
+		stung := 0
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
 			encounter.EndSpellConditions()
 			closeGhastStench(encounter)
+			var woken bool
+			if stung, woken = encounter.SettleStung(); woken {
+				narrative += " An ally wakes you."
+			}
 			for _, actor := range encounter.Actors {
 				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {
@@ -2439,6 +2451,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative += " " + expiry.Reason
 			}
 		}
+		// With nobody left to wake the player, the Sting's hour passes.
+		if stung > 0 {
+			now, err := game.ReadSpellClock(ctx, tx, campaignID)
+			if err != nil {
+				return nil, err
+			}
+			if stung > now {
+				if err := saveSpellClock(ctx, tx, campaignID, stung); err != nil {
+					return nil, err
+				}
+				narrative += " With no one to wake you, you sleep until the Sting's hour has passed."
+			}
+		}
 		// A duration that ended with the round also ends the Emanation.
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
@@ -2474,6 +2499,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(emanation.lifeDrains) > 0 {
 			payload["life_drains"] = emanation.lifeDrains
+		}
+		if len(emanation.creatureActions) > 0 {
+			payload["creature_actions"] = emanation.creatureActions
 		}
 		narrative += emanation.areaNarrative()
 		if len(emanation.saves) > 0 {

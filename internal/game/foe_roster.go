@@ -20,9 +20,16 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 	if target.Foe.Slug == srd521.FoeMummy {
 		return []string{fmt.Sprintf("%s: %s Mummy, AC %d; initiative %+d; speed %d feet.", target.Name, target.Foe.Size, m.AC, m.Initiative.Modifier, m.Speeds["walk"]), mummyGlarePreview}
 	}
-	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, m.Name, m.AC, m.Initiative.Modifier, m.Speeds["walk"])}
+	speed, other, shifted := srd521.QuasitFormSpeed(target.Foe.Form)
+	if !shifted {
+		speed = m.Speeds["walk"]
+	}
+	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, m.Name, m.AC, m.Initiative.Modifier, speed)}
+	if shifted {
+		options = append(options, fmt.Sprintf("%s is in the form of a %s (%s).", target.Name, target.Foe.Form, other))
+	}
 	reach, _ := target.Foe.FoeReach()
-	if note := beyondRangeNote(target.Name, target.Space, reach, "range", m.Speeds["walk"]); note != "" {
+	if note := beyondRangeNote(target.Name, target.Space, reach, "range", speed); note != "" {
 		options = append(options, note)
 	}
 	for _, id := range target.Foe.Attacks() {
@@ -46,11 +53,13 @@ func foeTraitOptions(slug string) []string {
 	case srd521.FoeGhast:
 		return []string{"It claws while you are not Paralyzed, and bites once you are. A Claw that hits forces a Constitution saving throw.", "It has Necrotic Resistance and Poison Immunity, and its Stench can poison a creature that starts its turn within 5 feet."}
 	case srd521.FoeQuasit:
-		return []string{"Magic Resistance: the Quasit has Advantage on saving throws against magic. A Rend hit poisons its target until the start of the Quasit’s next turn, without a saving throw."}
+		return []string{"Magic Resistance: the Quasit has Advantage on saving throws against magic. A Rend hit poisons its target until the start of the Quasit’s next turn, without a saving throw.", "Instead of attacking it may cast Invisibility on itself, use Scare (1/Day; a DC 10 Wisdom saving throw) within 20 feet, or Shape-Shift into a bat, centipede or toad."}
 	case srd521.FoeSprite:
-		return []string{"The Sprite's printed Fly Speed is 40 feet; this encounter does not run flight paths. Enchanting Bow, Heart Sight and Invisibility are unavailable."}
+		return []string{"The Sprite's printed Fly Speed is 40 feet; this encounter does not run flight paths. An Enchanting Bow hit Charms its target until the start of the Sprite's next turn, without a saving throw.", "Instead of attacking it may cast Invisibility on itself or use Heart Sight (a DC 10 Charisma saving throw) on a creature it sees within 5 feet."}
 	case srd521.FoeImp:
-		return []string{"Magic Resistance: it has Advantage on saving throws against spells."}
+		return []string{"Magic Resistance: it has Advantage on saving throws against spells.", "Instead of attacking it may cast Invisibility on itself."}
+	case srd521.FoePseudodragon:
+		return []string{"Magic Resistance: it has Advantage on saving throws against spells.", "While you are not Poisoned it stings instead of biting: a DC 12 Constitution saving throw."}
 	case srd521.FoeCultistFanatic:
 		return []string{"Spellcasting (Hold Person, 1/Day): it casts Hold Person on you as its Action at the start of its turn if you see it within 60 feet and are not Paralyzed; you make a Wisdom saving throw against DC 12. You may answer the casting with Counterspell."}
 	case srd521.FoeWight:
@@ -81,14 +90,29 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	if turn.FoeHoldPersonNow() {
 		return []string{fmt.Sprintf("The %s casts Hold Person on %s as its Action (1/Day). You may answer the casting with Counterspell; otherwise you make a Wisdom saving throw against DC 12 or have the Paralyzed condition. It does not attack this turn.", m.Name, pc.Name)}, nil
 	}
+	approached, special, err := turn.FoeSpecial()
+	if err != nil {
+		return nil, err
+	}
+	if special != "" {
+		options := []string{}
+		if approached > 0 {
+			options = append(options, fmt.Sprintf("The %s first moves %d feet toward %s, ending %d feet away.", m.Name, approached, pc.Name, *turn.Space.DistanceFeet))
+		}
+		return append(options, foeSpecialPreview(m.Name, pc.Name, special, turn.NPCTactic)), nil
+	}
 	closed, id, err := turn.FoeTurn()
 	if err != nil {
 		return nil, err
 	}
+	closed += approached
 	distance := *turn.Space.DistanceFeet
 	options := []string{}
 	if turn.Active().BefuddlementCast != "" && turn.PlayerSeesFoe() && !turn.Unseen(turn.Active().ID) {
 		options = append(options, "Befuddlement prevents this foe's spellcasting; its ordinary actions remain available.")
+	}
+	if turn.NPCTactic == srd521.FoeTacticScare && turn.Foe.Slug == srd521.FoeQuasit && turn.Active().UseSpent(srd521.FoeTacticScare) {
+		options = append(options, "Scare is used: it returns only when this Quasit completes a Long Rest.")
 	}
 	if closed > 0 {
 		options = append(options, fmt.Sprintf("The %s first moves %d feet toward %s, ending %d feet away.", m.Name, closed, pc.Name, distance))
@@ -116,6 +140,22 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 		return append(options, fmt.Sprintf("End turn resolves %d %s attacks (Multiattack): %s", n, m.Name, a.Text)), nil
 	}
 	return append(options, fmt.Sprintf("End turn resolves one %s %s", m.Name, a.Text)), nil
+}
+
+// foeSpecialPreview describes a familiar creature's special action
+// (docs/familiar-creature-actions.md). The end of the turn resolves it.
+func foeSpecialPreview(foe, target, action, tactic string) string {
+	switch action {
+	case srd521.FoeSting:
+		return fmt.Sprintf("End turn: the %s stings %s: a DC 12 Constitution saving throw. A failure deals 2d4 Poison damage and gives the Poisoned condition for 1 hour; a failure by 5 or more also gives Unconscious until damage or a creature within 5 feet wakes %[2]s.", foe, target)
+	case srd521.FoeTacticScare:
+		return fmt.Sprintf("End turn: the %s uses Scare (1/Day): %s makes a DC 10 Wisdom saving throw or has the Frightened condition, repeating the save at the end of each of its turns for up to 1 minute.", foe, target)
+	case srd521.FoeTacticHeartSight:
+		return fmt.Sprintf("End turn: the %s uses Heart Sight: %s makes a DC 10 Charisma saving throw or the %[1]s learns its emotions and alignment.", foe, target)
+	case srd521.FoeTacticInvisibility:
+		return fmt.Sprintf("End turn: the %s casts Invisibility on itself. It does not attack this turn.", foe)
+	}
+	return fmt.Sprintf("End turn: the %s shape-shifts (%s). Its statistics and Hit Points stay the same, and it does not attack this turn.", foe, srd521.ShapeShiftForm(tactic))
 }
 
 // CounterspellSlot is the lowest slot level at which the caster could cast

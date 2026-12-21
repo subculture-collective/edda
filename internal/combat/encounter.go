@@ -184,6 +184,11 @@ type EncounterActor struct {
 	SpellInvisible string `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
+	// FoeInvisibility is the Invisibility a roster foe cast on itself and
+	// concentrates on. FoeInvisibilityHits are the damage instances whose
+	// Concentration saves are not yet rolled.
+	FoeInvisibility     *srd521.Concentration `json:"foe_invisibility,omitempty"`
+	FoeInvisibilityHits []int                 `json:"foe_invisibility_hits,omitempty"`
 	// Smite is the player's open Divine Smite window (smite.go).
 	Smite *SmiteWindow `json:"smite,omitempty"`
 	// Savage is the player's open Savage Attacker choice (savage.go): a hit's
@@ -1241,6 +1246,9 @@ func (e *Encounter) ResetBudget() {
 func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 	for i := range e.Actors {
 		if e.Actors[i].ID == id {
+			if a := &e.Actors[i]; a.FoeInvisibility != nil && hp < a.HP {
+				a.FoeInvisibilityHits = append(a.FoeInvisibilityHits, a.HP-hp)
+			}
 			e.Actors[i].HP = hp
 		}
 	}
@@ -1348,6 +1356,9 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 	conditions := a.Conditions
 	if a.SpellInvisible != "" {
 		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(a.SpellInvisible))
+	}
+	if a.FoeInvisibility != nil && a.HP > 0 {
+		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(srd521.InvisibilitySourceOf(a.FoeInvisibility.Spell)))
 	}
 	if a.Courage && !conditions.IsIncapacitated() {
 		conditions = srd521.SuppressFrightened(conditions)

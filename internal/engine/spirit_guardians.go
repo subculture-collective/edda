@@ -203,6 +203,7 @@ type emanationRun struct {
 	stenchSaves      []ghastStenchReceipt
 	mummyGlareSaves  []mummyGlareReceipt
 	lifeDrains       []*srd521.LifeDrainReceipt
+	creatureActions  []creatureActionReceipt
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string

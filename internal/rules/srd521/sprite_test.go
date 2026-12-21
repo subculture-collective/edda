@@ -15,7 +15,7 @@ func TestSpriteNeedleSwordAndPinnedStatistics(t *testing.T) {
 	if _, err := ResolveFoeAttack(sprite, SpriteNeedleSword, 15, 6, IncomingAttack{}, &attackDice{}); err == nil {
 		t.Fatal("Needle Sword exceeded five feet")
 	}
-	for _, id := range []string{"enchanting-bow", "heart-sight", "invisibility"} {
+	for _, id := range []string{"heart-sight", "invisibility"} {
 		if _, _, err := sprite.FoeAttack(id); err == nil {
 			t.Fatalf("unqualified action offered: %s", id)
 		}

@@ -14,7 +14,10 @@ spellcasting Humanoids.
 | `ghoul` | Ghoul (PDF p. 288) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise two Bites (Piercing and Necrotic) |
 | `ghast` | Ghast (PDF p. 287) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise one Bite (Piercing and Necrotic); [Stench](ghast-stench.md); Necrotic Resistance, Poison Immunity |
 | `wight` | [Wight](wight.md) (PDF p. 341) | Undead | Two Necrotic Sword or Necrotic Bow attacks; Life Drain in place of one Sword attack; Sunlight Sensitivity |
-| `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance |
+| `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance; Invisibility |
+| `quasit` | Quasit (PDF p. 317) | Fiend | Rend; Magic Resistance; Invisibility, Scare and Shape-Shift |
+| `sprite` | Sprite (PDF p. 329) | Fey | Needle Sword within 5 feet, Enchanting Bow beyond; Invisibility and Heart Sight |
+| `pseudodragon` | Pseudodragon (PDF p. 316) | Dragon | Sting while you are not Poisoned, otherwise two Bites; Magic Resistance |
 | `cultist-fanatic` | Cultist Fanatic (PDF p. 278) | Humanoid | Hold Person on you as its Action; Pact Blade (Slashing and Necrotic) |
 | `animated-armor` | Animated Armor (PDF p. 259) | Construct | Two Slams |
 
@@ -34,7 +37,9 @@ A living, already encountered NPC in the player's location carries an
 
 `version` is the revision `srd521.FoeRecord` returns. A ruling with an unknown
 slug or a stale revision is not offered as a target. The other target facts
-(`tactic`, `encounter_group`, `side`) work as for the Bandit.
+(`tactic`, `encounter_group`, `side`) work as for the Bandit. An Imp, Quasit or
+Sprite also takes a `tactic` that names one of its
+[special actions](familiar-creature-actions.md).
 
 ## In the encounter
 
@@ -153,7 +158,7 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
 
 ## Not covered
 
-- The Imp's Invisibility and Shape-Shift, the Cultist's Light, Thaumaturgy,
+- The Imp's Shape-Shift, the Cultist's Light, Thaumaturgy,
   Command and Spiritual Weapon, and the Ghoul's Multiattack as a separate
   action are retained and never run. The Ghoul picks Claw or Bite itself.
 - The Priest Acolyte's Mace, Light, Thaumaturgy, Bless and Sanctuary, and the

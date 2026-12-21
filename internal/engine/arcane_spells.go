@@ -248,7 +248,13 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if s, found := srd521.CohortSpellByID(a.Spell); found {
 		label = s.Label
 	}
-	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(a.Spell)}}
+	// A creature's action, such as Scare, is its own source; a spell's is the
+	// spell's record.
+	source := srd521.SourceID(a.Spell)
+	if a.Source == srd521.QuasitScareSource {
+		source = a.Source
+	}
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{source}}
 	if a.Spell == srd521.FleshToStoneSpell {
 		return r.stoneRepeat(ctx, encounter, a, receipt, ok)
 	}
@@ -260,7 +266,11 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		encounter.EndAffliction(a.TargetID, a.CastID)
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save: %s ends on it.", name, abilityLabel(a.Ability), label)
 	} else {
-		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save and the spell stays on it.", name, abilityLabel(a.Ability))
+		held := "the spell"
+		if a.Source == srd521.QuasitScareSource {
+			held = label
+		}
+		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save and %s stays on it.", name, abilityLabel(a.Ability), held)
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil

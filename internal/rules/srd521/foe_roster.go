@@ -73,6 +73,7 @@ const (
 	FoeAnimatedArmor  = "animated-armor"
 	FoeMummy          = "mummy"
 	FoeSprite         = "sprite"
+	FoePseudodragon   = "pseudodragon"
 	FoeWight          = "wight"
 )
 
@@ -92,11 +93,13 @@ type FoeStatBlock struct {
 	Slug    string `json:"slug"`
 	Version string `json:"version"`
 	Size    string `json:"size,omitempty"`
+	// Form is a Quasit's current Shape-Shift form, or "" in its true form.
+	Form string `json:"form,omitempty"`
 }
 
 // FoeRosterSlugs lists the roster.
 func FoeRosterSlugs() []string {
-	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeVenomousSnake, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite, FoeWight}
+	return []string{FoeSkeleton, FoeLemure, FoePriestAcolyte, FoeZombie, FoeGhoul, FoeGhast, FoeImp, FoeQuasit, FoeVenomousSnake, FoeCultistFanatic, FoeAnimatedArmor, FoeMummy, FoeSprite, FoeWight, FoePseudodragon}
 }
 
 // foeImplemented are the mechanic keys each roster profile plays or retains.
@@ -108,11 +111,9 @@ var foeImplemented = map[string][]string{
 		"action/multiattack", "multiattack/additional-action", "action/melee-attack", "effect/bludgeoning-damage", "effect/necrotic-damage", "requirement/target-creature",
 		"effect/curse", "effect/no-hit-point-recovery", "effect/hit-point-maximum-no-reset", "effect/hit-point-maximum-reduction", "effect/die-at-zero-hit-points"},
 	FoeQuasit: {"monster/stat-block", "monster/skills", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "trait/magic-resistance", "save/advantage-against-magic", "action/melee-attack", "effect/slashing-damage", "condition/poisoned",
-		// Invisibility, Scare, and Shape-Shift remain retained source data.
 		"action/special", "action/spellcasting", "spell/invisibility", "spellcasting/no-components", "spellcasting/charisma-ability", "action/saving-throw", "limit/per-day", "save/wis", "target/creature", "condition/frightened", "save/repeat", "save/automatic-success", "effect/shape-shift", "effect/shapechange-form-limits", "effect/equipment-not-transformed"},
 	FoeSprite: {"monster/stat-block", "monster/skills", "action/melee-attack", "effect/piercing-damage",
-		// Fly Speed, Enchanting Bow, Heart Sight and self Invisibility are
-		// retained source data, not executable capabilities of this profile.
+		// The Fly Speed is retained source data.
 		"movement/fly", "action/ranged-attack", "damage/fixed", "condition/charmed", "action/saving-throw", "save/cha", "target/creature", "save/automatic-failure", "effect/know-emotions-and-alignment",
 		"action/special", "action/spellcasting", "spell/invisibility", "spellcasting/no-components", "spellcasting/charisma-ability"},
 
@@ -192,8 +193,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 			return Monster{}, "", fmt.Errorf("unsupported Venomous Snake Bite")
 		}
 		return c.Record, c.Version, nil
-	case FoeImp:
-		c, err := SmallCreature(FoeImp)
+	case FoeImp, FoePseudodragon:
+		c, err := SmallCreature(slug)
 		return c.Record, c.Version, err
 	case FoeGhoul, FoeGhast:
 		data = monsters160JSON
@@ -296,7 +297,8 @@ func (p FoeStatBlock) Record() (Monster, error) {
 	if err != nil {
 		return Monster{}, err
 	}
-	if p.Version != version || p.Slug == FoeMummy && !slices.Contains(m.Sizes, p.Size) || p.Slug != FoeMummy && p.Size != "" {
+	if p.Version != version || p.Slug == FoeMummy && !slices.Contains(m.Sizes, p.Size) || p.Slug != FoeMummy && p.Size != "" ||
+		p.Form != "" && (p.Slug != FoeQuasit || p.Form == QuasitTrueForm || quasitForms[p.Form].walk == 0) {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
 	}
 	return m, nil
@@ -316,7 +318,8 @@ var foeAttacks = map[string][]string{
 	FoeVenomousSnake:  {"bite"},
 	FoeCultistFanatic: {"pact-blade"},
 	FoeAnimatedArmor:  {"slam"},
-	FoeSprite:         {SpriteNeedleSword},
+	FoeSprite:         {SpriteNeedleSword, SpriteEnchantingBow},
+	FoePseudodragon:   {"bite"},
 	FoeWight:          {WightSword, WightBow},
 }
 
@@ -327,6 +330,7 @@ var foeMultiattack = map[string]map[string]int{
 	FoeGhoul:         {"bite": 2},
 	FoeAnimatedArmor: {"slam": 2},
 	FoeWight:         {WightSword: 2, WightBow: 2},
+	FoePseudodragon:  {"bite": 2},
 }
 
 // AttackCount is how many attacks the foe makes with its Attack action when
@@ -378,7 +382,12 @@ func FoeAttackLegal(a MonsterAction, distanceFeet int) bool {
 	if w.Kind == "melee" {
 		return distanceFeet <= w.Reach
 	}
-	return distanceFeet > 5 && distanceFeet <= w.Range
+	reach := w.Range
+	// The Enchanting Bow is also played at long range, with Disadvantage.
+	if a.ID == SpriteEnchantingBow {
+		reach = w.LongRange
+	}
+	return distanceFeet > 5 && distanceFeet <= reach
 }
 
 // ResolveFoeAttack rolls one played attack of a roster foe at a target within
@@ -395,7 +404,15 @@ func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet 
 		return nil, fmt.Errorf("%s %s can't reach the target", m.Name, a.Name)
 	}
 	w := a.Attack
-	r, err := resolveAttackRollN("srd-5.2.1", a.Name, derived(term(m.Name+" "+a.Name+" attack", w.Bonus, "monsters/"+p.Slug)), w.Damage.Modifier, w.Damage.Dice, w.Damage.Sides, w.DamageType, armorClass, target, dice)
+	if actionID == SpriteEnchantingBow && distanceFeet > w.Range {
+		target.Disadvantage = append(slices.Clone(target.Disadvantage), "Long range")
+	}
+	// Fixed damage, such as the Enchanting Bow's 1, has no dice.
+	damage := w.Damage.Modifier
+	if w.Damage.Dice == 0 {
+		damage = w.Damage.Average
+	}
+	r, err := resolveAttackRollN("srd-5.2.1", a.Name, derived(term(m.Name+" "+a.Name+" attack", w.Bonus, "monsters/"+p.Slug)), damage, w.Damage.Dice, w.Damage.Sides, w.DamageType, armorClass, target, dice)
 	if err != nil {
 		return nil, err
 	}

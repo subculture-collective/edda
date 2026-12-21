@@ -32,6 +32,9 @@ type MartialTarget struct {
 	Beast  *srd521.BeastProfile
 	// Foe is a roster stat block (docs/foe-roster.md).
 	Foe *srd521.FoeStatBlock `json:",omitempty"`
+	// SpentUses names the roster foe's per-day actions it has used and not
+	// yet recovered.
+	SpentUses []string `json:",omitempty"`
 	// Group is the declared encounter group: starting an encounter with one
 	// member brings in every legal member of its group.
 	Group string `json:",omitempty"`
@@ -684,16 +687,23 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		locking = " FOR UPDATE"
 	}
 	result := []MartialTarget{}
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, dbutil.ToPgtype(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
 	defer targets.Close()
 	for targets.Next() {
 		var target MartialTarget
-		var facts, wisdom, physical, summoned []byte
-		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned); err != nil {
+		var facts, wisdom, physical, summoned, scare, rest []byte
+		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned, &scare, &rest); err != nil {
 			return nil, err
+		}
+		if srd521.CreatureUseSpent(scare, rest, now) {
+			target.SpentUses = []string{srd521.FoeTacticScare}
 		}
 		// A summon is checked against the clock once the rows are read.
 		target.summoned = summoned
@@ -750,8 +760,8 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 			Group  string `json:"encounter_group"`
 			Side   string `json:"side"`
 		}
-		if err := json.Unmarshal(facts, &tactic); err == nil && tactic.Tactic == "withdraw" {
-			target.Tactic = "withdraw"
+		if err := json.Unmarshal(facts, &tactic); err == nil && (tactic.Tactic == "withdraw" || target.Foe != nil && srd521.FoeTacticPlays(target.Foe.Slug, tactic.Tactic)) {
+			target.Tactic = tactic.Tactic
 		}
 		target.Group, target.Ally = tactic.Group, tactic.Side == "ally"
 		if len(profile.Horse) > 0 {

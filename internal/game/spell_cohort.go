@@ -2339,6 +2339,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	result.Cohort = plan
+	// A caster Charmed by a creature can't attack it with a spell.
+	var charmed *combat.Encounter
+	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks {
+		var err error
+		if charmed, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
+			return nil, err
+		}
+	}
 	for _, t := range plan.Targets {
 		label := t.Name
 		switch t.Kind {
@@ -2379,6 +2387,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID], plan.DispelHigher) {
 			target.UnavailableReason = "This fixture cannot resolve all spell effects on that target."
+		}
+		if charmed.PlayerCharmedBy(t.ID) {
+			target.UnavailableReason = "You are Charmed by this creature and can't attack it."
 		}
 		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" || t.Kind == "script-effect" || t.Kind == "depiction-effect") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance

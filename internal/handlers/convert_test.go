@@ -329,3 +329,10 @@ func TestPrismaticAndKnockRulingsStayPrivate(t *testing.T) {
 		}
 	}
 }
+
+func TestHeartSightKnowledgeStaysWithTheSprite(t *testing.T) {
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_heart_sight":{"alignment":"private"},"visible":"known"}`)})
+	if data := string(mustJSON(t, npc.Properties)); strings.Contains(data, "private") || !strings.Contains(data, "known") {
+		t.Fatalf("wrong public record %s", data)
+	}
+}

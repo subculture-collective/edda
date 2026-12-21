@@ -240,6 +240,8 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 		delete(object, "arcane_lock")
 		delete(object, "arcane_lock_suppressed_until")
 	}
+	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
+	delete(properties, srd521.HeartSightKey)
 	delete(properties, game.GlassBottleKey)
 	delete(properties, srd521.SummonDragonNPCKey)
 	if target, ok := properties["srd521_target"].(map[string]any); ok {

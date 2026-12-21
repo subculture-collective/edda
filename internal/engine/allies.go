@@ -149,6 +149,8 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 		if err != nil {
 			return nil, err
 		}
+		// Its attack roll ends the attacker's Invisibility.
+		encounter.RevealFoe(attacker)
 		if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
 			return nil, err
 		}
@@ -272,6 +274,8 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	switch foe := encounter.EngagedFoe(ally.ID); {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
+	case encounter.WakeByAlly(ally.ID):
+		note = " " + ally.Name + " takes an action to wake you."
 	case ally.IsDragonSpirit():
 		var err error
 		receipts, note, err = resolveDragonTurn(ctx, tx, campaignID, encounter, dice)

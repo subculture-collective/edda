@@ -61,11 +61,15 @@ type ConditionInstance struct {
 	Hand      string `json:"hand,omitempty"`
 	ReachFeet int    `json:"reach_feet,omitempty"`
 	EscapeDC  int    `json:"escape_dc,omitempty"`
+	// Until is the campaign second at which a timed instance ends, or 0.
+	Until int `json:"until,omitempty"`
 }
 
 // Validate refuses an instance the supported rules cannot hold.
 func (i ConditionInstance) Validate() error {
 	switch {
+	case i.Until < 0:
+		return fmt.Errorf("the %s condition has an invalid end time", i.Condition)
 	case i.ID == "":
 		return fmt.Errorf("a condition instance needs an ID")
 	case !instanceConditions[i.Condition]:

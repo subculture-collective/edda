@@ -76,6 +76,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if cast {
 		resume = nil
 	}
+	// Damage since the last turn may have broken a foe's Invisibility.
+	if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
+		return nil, nil, err
+	}
 	// A foe that fell as its turn started, to Searing Smite's burn, takes no
 	// turn.
 	if encounter.Multi() && encounter.Active().HP <= 0 {
@@ -219,6 +223,20 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return stepErr
 	})
 	defer encounter.OnApproachStep(nil)
+	// A familiar creature's special action takes the place of its attack.
+	if resume == nil && encounter.Foe != nil {
+		acted, err := emanation.foeSpecial(ctx, encounter)
+		if err != nil {
+			return nil, nil, cmp.Or(stepErr, err)
+		}
+		// A save on the way can defeat the foe and end the encounter.
+		if encounter.Status != "active" {
+			return receipts, effects, nil
+		}
+		if acted {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	var bandit *srd521.BanditProfile
 	foeAttack := ""
 	// A resumed action has already moved and spent its Action.
@@ -432,6 +450,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if err := applyQuasitRend(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
 			return nil, nil, err
 		}
+		if err := applySpriteBow(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
+			return nil, nil, err
+		}
+		if damage.Woke {
+			emanation.areaNotes = append(emanation.areaNotes, "The damage wakes you.")
+		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
 		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))); err != nil {
 			return nil, nil, err
@@ -488,6 +512,10 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + attack.Target + " is Poisoned until the start of the Quasit's next turn."
 		case srd521.QuasitRendImmune:
 			narrative += " " + attack.Target + " is immune to Poisoned."
+		case srd521.SpriteBowCharmed:
+			narrative += " " + cmp.Or(attack.Target, "You") + " is Charmed until the start of the Sprite's next turn."
+		case srd521.SpriteBowImmune:
+			narrative += " " + cmp.Or(attack.Target, "You") + " is immune to Charmed."
 		}
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
@@ -611,6 +639,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, err
 	}
+	// Its attack roll ends the attacker's Invisibility.
+	encounter.RevealFoe(npc.ID)
 	if err := enfeebleDamage(encounter, npc.ID, attack, dice); err != nil {
 		return nil, 0, err
 	}

@@ -49,6 +49,9 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 	if err = ExpireAid(ctx, database, campaignID); err != nil {
 		return day, hour, minute, err
 	}
+	if err = ExpireTimedConditions(ctx, database, campaignID); err != nil {
+		return day, hour, minute, err
+	}
 	return day, hour, minute, ExpireCastingEffects(ctx, database, campaignID)
 }
 
@@ -93,6 +96,37 @@ WHERE p.id = r.id AND p.campaign_id = $1
 // writer of that clock calls it in the same transaction.
 func ExpireAid(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
 	_, err := database.Exec(ctx, expireAidSQL, ToPgUUID(campaignID))
+	return err
+}
+
+// expireTimedConditionsSQL removes every condition instance whose Until the
+// campaign clock has passed, such as a Sting's Poisoned. A character's other
+// conditions stay.
+const expireTimedConditionsSQL = `
+WITH now AS (
+  SELECT (t.day-1)::bigint*86400 + t.hour*3600 + t.minute*60 + t.second AS s
+  FROM campaign_time t WHERE t.campaign_id = $1
+), kept AS (
+  SELECT p.id, jsonb_agg(i.value ORDER BY i.n) FILTER (WHERE COALESCE((i.value->>'until')::bigint > now.s, true)) AS instances
+  FROM player_characters p CROSS JOIN now
+  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.stats#>'{srd521_conditions,instances}') = 'array'
+    THEN p.stats#>'{srd521_conditions,instances}' ELSE '[]'::jsonb END) WITH ORDINALITY i(value, n)
+  WHERE p.campaign_id = $1
+  GROUP BY p.id
+  HAVING bool_or(COALESCE((i.value->>'until')::bigint <= now.s, false))
+)
+UPDATE player_characters p
+SET stats = CASE WHEN kept.instances IS NULL THEN p.stats #- '{srd521_conditions,instances}'
+      ELSE jsonb_set(p.stats, '{srd521_conditions,instances}', kept.instances) END,
+    updated_at = clock_timestamp()
+FROM kept
+WHERE p.id = kept.id AND p.campaign_id = $1
+`
+
+// ExpireTimedConditions ends the timed conditions the saved campaign clock has
+// passed. Every writer of that clock calls it in the same transaction.
+func ExpireTimedConditions(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
+	_, err := database.Exec(ctx, expireTimedConditionsSQL, ToPgUUID(campaignID))
 	return err
 }
 
