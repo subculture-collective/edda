@@ -325,6 +325,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return err
 	}
 	switch {
+	case spell.ID == srd521.EnthrallSpell: // admission and recipient links were committed above.
+
+	case slow != nil && slow.Failed:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
 	case spell.ID == srd521.DaylightSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})
 		if plan.Daylight.Darkness != "" {
@@ -334,10 +338,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.DarknessSpell))
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: fmt.Sprintf("your Darkness (level %d slot) is dispelled", plan.Daylight.DarknessSlot)})
 		}
-	case spell.ID == srd521.EnthrallSpell: // admission and recipient links were committed above.
-
-	case slow != nil && slow.Failed:
-		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
 		if r.After == nil || len(targets) != 1 {
 			return nil, ErrActionRefresh
