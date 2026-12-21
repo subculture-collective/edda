@@ -80,6 +80,20 @@ status does not prove which request took effect, and the Web controls
 do not retry writes. This flow does not add general foe admission or a
 terminal command.
 
+### Shield of Faith during that encounter
+
+On the Human Acolyte Cleric’s turn, choose **Shield of Faith** under
+**Character action** and select **Preview action**. The already-disclosed
+Bandit admitted for this Cleric can appear under **Spell target** when it
+is the one opponent that actually joined this encounter, is within
+60 feet, and remains in clear sight without total cover. Select it and
+choose **Confirm action** to spend a Bonus Action and one level 1 spell
+slot. If the Bandit isn’t offered, don’t assume it is eligible.
+
+The action help still describes self-casting; use the current preview’s
+target choices. This does not change self-casting, the separate
+out-of-combat recipient ruling, or eligibility in other encounters.
+
 ## Owner controls
 
 Open **GM rulings** on the web character sheet. Select the ruling, enter
