@@ -242,12 +242,14 @@ enable unassisted use or higher Potion tiers.
    with a use remaining. A helper’s Kit, NPC inventory, or a Kit without the
    matching purchase receipt does not qualify.
 2. For a living, Unconscious, unstable patient at 0 HP outside an encounter,
-   open **GM rulings → Purchased Healer’s Kit helper**. Choose that Kit and a
+   open **GM rulings → Healer’s Kit helper ruling**. Choose that Kit and a
    disclosed helper in the same scene. Verify a clear path of 0–5 feet and
    that the helper is conscious, willing, and able to use the Kit on this
    patient. Choose **Review Kit helper ruling**, then **Confirm Kit helper
-   ruling**. This records private permission for the exact selection; it
-   issues no token, spends no use, and does not stabilize the patient.
+   ruling**. This records private permission for the exact selection.
+   The Web form does not display the private authorization token or ask you
+   to copy it. Recording permission spends no Kit use and does not stabilize
+   the patient.
 3. Copy the displayed command into the trusted TUI:
    `/as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID`. Review the exact
    actor, Kit and helper, then use `/confirm-purchased-healers-kit` or
