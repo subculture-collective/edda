@@ -165,7 +165,15 @@ func TestTUIAsCommandsNeverBecomeTurns(t *testing.T) {
 			engine.GameEngine
 			actorEngine
 		}{m, m})
-		send("/as Iona " + command)
+		selector := "Iona"
+		if command == "/purchased-healers-kit" {
+			send("/as Iona " + command)
+			if len(m.names) != 0 || app.turnBusy {
+				t.Fatal("Kit accepted a name or started a turn")
+			}
+			selector = m.iona.String()
+		}
+		send("/as " + selector + " " + command)
 		// A turn would leave the app waiting for the model.
 		if len(m.names) != 1 || app.turnBusy {
 			t.Errorf("%s: names = %q, waiting for a turn = %v", command, m.names, app.turnBusy)
