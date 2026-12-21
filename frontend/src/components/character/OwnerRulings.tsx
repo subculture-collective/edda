@@ -2,6 +2,7 @@ import { TerrainDiscoveryControl } from './TerrainDiscoveryControl';
 import { GazeControl } from './GazeControl';
 import { SpectralPackControl } from './SpectralPackControl';
 import { PotionHelperControl } from './PotionHelperControl';
+import { KitHelperControl } from './KitHelperControl';
 import { MedicineHelperControl } from './MedicineHelperControl';
 import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
@@ -100,6 +101,8 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
     {open && zeroHP && <PotionHelperControl campaignId={campaign.id} actorId={actor} />}
+    {open && sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.stable && !sheet.death_saves.dead &&
+      <KitHelperControl key={"kit:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <MagicTradePolicyControl campaignId={campaign.id} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
