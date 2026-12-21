@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func TestIntegrationGeas(t *testing.T) {
 	before := campaignSnapshot(t, e.campaign)
 	p := e.prepare(e.spell("geas", 5))
 	preview := e.encode(p)
-	if !p.Available || len(p.Targets) != 1 || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before || !strings.Contains(preview, "Your command: Guard the bridge") || strings.Contains(preview, "understands") && strings.Contains(preview, `"suicidal"`) {
+	if !p.Available || len(p.Targets) != 1 || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before || !strings.Contains(preview, "Your command: Guard the bridge") || strings.Contains(preview, `"understands"`) || strings.Contains(preview, `"suicidal"`) {
 		t.Fatalf("preview: %s", preview)
 	}
 
@@ -76,7 +77,23 @@ func TestIntegrationGeas(t *testing.T) {
 	// d20 3 + Wisdom 1 fails DC 15.
 	e.dice.face = 3
 	e.refill()
-	cast := e.cast("geas", 5, warden)
+	request := e.request(e.spell("geas", 5), warden)
+	// A failed write of the Geas or of the history leaves nothing behind.
+	before = campaignSnapshot(t, e.campaign)
+	for _, stage := range [][2]string{{"npcs", "UPDATE"}, {"session_logs", "INSERT"}} {
+		restore := rejectWrite(t, stage[0], stage[1])
+		_, err := e.engine().ConfirmAction(context.Background(), e.campaign, request)
+		restore()
+		if err == nil || !strings.Contains(err.Error(), "injected stage failure") || campaignSnapshot(t, e.campaign) != before || e.geas(warden) != "" {
+			t.Fatalf("%v: %v", stage, err)
+		}
+	}
+	// The same action ID returns the saved receipt without another roll.
+	cast := receiptAs[srd521.CohortCastReceipt](t, e.confirmTwice(request))
+	// The preview's revision is stale after the cast.
+	stale := request
+	stale.ActionID = uuid.New()
+	e.refused(stale)
 	stored := e.geas(warden)
 	effect, ok := srd521.LiveGeas([]byte(`{"srd521_geas":`+stored+`}`), cast.TimeAfter)
 	if !ok || effect.ExpiresAt != cast.TimeAfter+30*86400 || effect.CasterID != e.mira.String() || cast.TimeAfter-cast.TimeBefore != 60 || e.concentrating() != "" || !strings.Contains(cast.Results[0].Outcome, "for 30 days") {
