@@ -604,6 +604,17 @@ type Srd521KitHelperRuling struct {
 	DistanceFeet int32
 }
 
+type Srd521LocalRoute struct {
+	ID            pgtype.UUID
+	CampaignID    pgtype.UUID
+	ActorID       pgtype.UUID
+	OriginID      pgtype.UUID
+	DestinationID pgtype.UUID
+	Name          string
+	Basis         string
+	Facts         []byte
+}
+
 type Srd521MagicMaterialCheck struct {
 	CampaignID  pgtype.UUID
 	ActionID    pgtype.UUID

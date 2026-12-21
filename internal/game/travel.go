@@ -249,6 +249,20 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	if err != nil {
 		return nil, err
 	}
+
+	if (encounter == nil || encounter.Status != "active") && slices.Contains(srd521.TravelPaces, intent.EntryID) && localRouteActor(campaign, pc) {
+		party, err := ReadTravelParty(ctx, database, campaign.ID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if party == nil {
+			owned, err := readLocalRouteEdges(ctx, database, campaign, pc, lock)
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, owned...)
+		}
+	}
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, intent, result.Clock, encounter, rows})
 	if err != nil {
 		return nil, err
