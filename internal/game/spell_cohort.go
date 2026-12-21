@@ -444,6 +444,15 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.IsCohortCast() && (s.Cohort.Choice == srd521.MisleadReview || s.Cohort.Choice == srd521.MisleadSense) {
 		return nil
 	}
+	if s.IsCohortCast() && s.Cohort.Spell.ID == srd521.IllusoryScriptSpell && s.Cohort.Choice == srd521.ScriptDismiss {
+		if encounter.Active().ID != actor || !encounter.Active().Player {
+			return errors.New("Wait for the active actor's turn.")
+		}
+		if encounter.Active().IsIncapacitated() {
+			return errors.New("You cannot dismiss while Incapacitated.")
+		}
+		return nil // Dismissal ends the caster's existing script; it is not a cast.
+	}
 	if reason := encounter.RageCastReason(); reason != "" {
 		return errors.New(reason)
 	}
@@ -1118,6 +1127,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	if plan.Spell.ID == srd521.ClairvoyanceSpell && srd521.ClairvoyanceFollowUp(plan.Choice) {
 		return
+	}
+	if plan.Spell.ID == srd521.IllusoryScriptSpell && plan.Choice == srd521.ScriptDismiss {
+		return // Only dismissal, not the new minute-long cast.
 	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason

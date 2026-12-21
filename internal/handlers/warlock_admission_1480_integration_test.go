@@ -30,6 +30,14 @@ func newNativeWarlock(t *testing.T) *classTable {
 }
 
 func newNativeWarlockWithInvocation(t *testing.T, invocation string) *classTable {
+	return newNativeWarlockLoadout(t, invocation, "expeditious-retreat", "charm-person")
+}
+
+func newNativeWarlockPrepared(t *testing.T, first, second string) *classTable {
+	return newNativeWarlockLoadout(t, "armor-of-shadows", first, second)
+}
+
+func newNativeWarlockLoadout(t *testing.T, invocation, first, second string) *classTable {
 	t.Helper()
 	ctx := t.Context()
 	q := statedb.New(testPool)
@@ -43,6 +51,11 @@ func newNativeWarlockWithInvocation(t *testing.T, invocation string) *classTable
 		t.Fatal(err)
 	}
 	draft := strings.Replace(`{"name":"Native Warlock","profile":{"genre":"fantasy","tone":"hopeful","themes":[]},"character_profile":{"name":"Native Warlock","concept":"Human Warlock","background":"Soldier","rules_choices":{"origin":"Human","class":"Warlock","background":"Soldier","warlock":{"alignment":"Lawful Good","class_skills":["arcana","deception"],"invocation":"armor-of-shadows","cantrips":["eldritch-blast","mage-hand"],"prepared":["expeditious-retreat","charm-person"]}}},"rules_version":"srd-5.2.1","rules_mode":"crunch"}`, `"invocation":"armor-of-shadows"`, `"invocation":"`+invocation+`"`, 1)
+	selections, err := json.Marshal([]string{first, second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft = strings.Replace(draft, `["expeditious-retreat","charm-person"]`, string(selections), 1)
 	post := func(payload string, signedIn bool) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/campaigns/start/world", strings.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")
