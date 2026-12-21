@@ -109,6 +109,15 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 }
 
 func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
+	if part.Type == "thunder" {
+		silent, err := game.InSilence(ctx, tx, campaignID, creatureID)
+		if err != nil {
+			return 0, nil, err
+		}
+		if silent {
+			return 0, srd521.SilenceImmunity(part.Amount), nil
+		}
+	}
 	resistances := slices.Clone(t.resistances)
 	if t.block != nil {
 		var own []srd521.ResistanceSource

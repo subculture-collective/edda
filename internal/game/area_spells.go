@@ -188,6 +188,10 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if area.FromCaster {
 		reach = 0
 	}
+	// The spectral pack moves; the casting range doesn't hold it.
+	if spell.ID == srd521.ConjureAnimalsSpell {
+		reach = packMeasureFeet
+	}
 	if r.Profile != areaProfile || r.Location != *location || r.Hidden == nil || *r.Hidden || r.ClearPath == nil || !*r.ClearPath || r.Distance == nil || *r.Distance < 0 || *r.Distance > reach || r.Size == nil || !area.AllowsSize(*r.Size, spell.Level, slot) {
 		return r, false
 	}

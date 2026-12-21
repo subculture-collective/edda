@@ -34,7 +34,7 @@ func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	}
 	var spell string
 	switch {
-	case encounter.Budget.BonusAction && srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)):
+	case encounter.Budget.BonusAction && !encounter.Silenced(foe.ID) && srd521.FoeCastsHealingWord(*encounter.Foe, foe.HP, foe.MaxHP, foe.UseSpent(srd521.FoeHealingWord)):
 		spell = srd521.HealingWordSpell
 		encounter.Budget.BonusAction = false
 		foe.SpentUses = append(foe.SpentUses, srd521.FoeHealingWord)

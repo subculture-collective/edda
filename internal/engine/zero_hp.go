@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -161,6 +162,27 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if err != nil {
 		return nil, err
 	}
+	var silenced *srd521.ResistanceReceipt
+	// A Warding Bond's shared damage is the same damage again, not new Thunder.
+	if !shared && (part.Type == "thunder" || slices.ContainsFunc(extra, func(p srd521.DamagePart) bool { return p.Type == "thunder" })) {
+		silent, err := game.InSilence(ctx, tx, campaignID, actorID)
+		if err != nil {
+			return nil, err
+		}
+		if silent {
+			removed := 0
+			if part.Type == "thunder" {
+				removed, part.Amount = part.Amount, 0
+			}
+			extra = slices.Clone(extra)
+			for i := range extra {
+				if extra[i].Type == "thunder" {
+					removed, extra[i].Amount = removed+extra[i].Amount, 0
+				}
+			}
+			silenced = srd521.SilenceImmunity(removed)
+		}
+	}
 	if !shared {
 		// A bond whose two creatures have come apart ends for good here: it does
 		// not resume when they are within 60 feet again.
@@ -263,6 +285,13 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		return nil, err
 	}
 	resisted = srd521.WithReduction(resisted, reduction, damage)
+	if silenced != nil {
+		if resisted == nil {
+			resisted = silenced
+		} else {
+			resisted.Reason = silenced.Reason + " " + resisted.Reason
+		}
+	}
 	// Temporary Hit Points take the damage first; only the rest reaches HP.
 	pool, err := srd521.DecodeTempHP(stats)
 	if err != nil {

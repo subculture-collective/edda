@@ -366,6 +366,13 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	}
 	if pack := game.ReadLivePack(ctx, e.baseDB, campaign, pc, sphereClock); pack != nil {
 		scene.SpectralPackCast = &pack.Cast
+		if sphereEncounter != nil && sphereEncounter.Status == "active" {
+			for _, a := range sphereEncounter.Actors {
+				if !a.Player {
+					scene.SpectralPackCreatures = append(scene.SpectralPackCreatures, game.RulingExit{ID: a.ID, Name: a.Name})
+				}
+			}
+		}
 	}
 	scene.FlamingSphereRevision = game.FlamingSphereRevision(pc, game.FlamingSpherePose(pc, sphereEncounter, sphereObjects, sphereTargets, sphereClock))
 	if scene.FlamingSphereRevision != "" {

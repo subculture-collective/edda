@@ -78,7 +78,7 @@ func (e *Encounter) FoeAttackNow() string {
 // Humanoid (Edda records no species) and is not already held or down.
 func (e *Encounter) FoeHoldPersonNow() bool {
 	foe := e.Active()
-	if e.Foe == nil || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || e.Unseen(foe.ID) || !e.Space.SeenWithin(srd521.CounterspellRangeFeet) {
+	if e.Foe == nil || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || e.Silenced(foe.ID) || e.Unseen(foe.ID) || !e.Space.SeenWithin(srd521.CounterspellRangeFeet) {
 		return false
 	}
 	player := e.player()

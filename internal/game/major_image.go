@@ -241,6 +241,9 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 		return result, nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
+	if err == nil {
+		conditions, err = WithSilence(ctx, db, campaign.ID, pc.ID, conditions)
+	}
 	if err != nil || conditions.IsIncapacitated() || ((study || touch || spell == srd521.SilentImageSpell) && conditions.Has(srd521.ConditionBlinded)) {
 		return result, nil
 	}

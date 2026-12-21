@@ -390,6 +390,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmCoverage4(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case srd521.ConjuredChoice(plan.Choice):
+		if err := confirmConjured(ctx, tx, campaignID, pc, encounter, plan, first, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.ConjureAnimalsSpell:
 		if err := confirmConjureAnimals(ctx, tx, campaignID, pc, encounter, plan, request, r); err != nil {
 			return nil, err

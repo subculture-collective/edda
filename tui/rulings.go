@@ -96,7 +96,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
+const gmHelp = bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -285,6 +285,12 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			for i, x := range d.Incoming {
 				text += fmt.Sprintf("Offer %d from %s to %s. Accepted: %t. /gm dimension-consent %d accept|decline then /confirm-gm. ", i+1, x.Label, x.Arrival, x.Willing, i+1)
+			}
+		}
+		if g.scene.SpectralPackCast != nil {
+			text += "Spectral pack move: /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...], naming who is within 10 feet of the destination and seen. "
+			for i, x := range g.scene.SpectralPackCreatures {
+				text += fmt.Sprintf("pack creature %d: %s; ", i+1, x.Name)
 			}
 		}
 		if g.scene.FlamingSphereRevision != "" {
@@ -501,6 +507,36 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				break
 			}
 			summary = fmt.Sprintf("Record a confirmed spectral pack distance of %d feet. This does not cast the spell.", feet)
+			g.pending = func() tea.Msg { return gmSavedMsg{svc.DeclareSpectralPack(ctx, campaign, owner, d)} }
+		case fields[1] == "pack-move" && len(fields) >= 5 && fields[4] == "visible-clear-unoccupied" && s.Location != nil && s.SpectralPackRevision != "" && s.SpectralPackCast != nil:
+			svc, ok := a.engine.(interface {
+				DeclareSpectralPack(context.Context, uuid.UUID, uuid.UUID, game.PackRuling) error
+			})
+			travel, travelErr := strconv.Atoi(fields[2])
+			feet, feetErr := strconv.Atoi(fields[3])
+			if !ok || travelErr != nil || feetErr != nil {
+				break
+			}
+			yes := true
+			d := game.PackRuling{Actor: s.Actor, Scene: *s.Location, Revision: s.SpectralPackRevision, Cast: s.SpectralPackCast, Distance: &feet, Travel: &travel, Visible: &yes, Clear: &yes, Unoccupied: &yes, Creatures: []uuid.UUID{}}
+			names := []string{}
+			for _, raw := range fields[5:] {
+				n, err := strconv.Atoi(raw)
+				if err != nil || n < 1 || n > len(s.SpectralPackCreatures) {
+					d.Creatures = nil // An unknown number refuses the whole ruling.
+					break
+				}
+				d.Creatures = append(d.Creatures, s.SpectralPackCreatures[n-1].ID)
+				names = append(names, s.SpectralPackCreatures[n-1].Name)
+			}
+			if !d.Valid() {
+				break
+			}
+			within := "nobody"
+			if len(names) > 0 {
+				within = strings.Join(names, ", ")
+			}
+			summary = fmt.Sprintf("Record a spectral pack destination %d feet away after a %d foot move, with %s within 10 feet of it. This does not move the pack.", feet, travel, within)
 			g.pending = func() tea.Msg { return gmSavedMsg{svc.DeclareSpectralPack(ctx, campaign, owner, d)} }
 		case fields[1] == "dispel-image" && len(fields) == 6 && s.Location != nil:
 			svc, ok := a.engine.(interface {

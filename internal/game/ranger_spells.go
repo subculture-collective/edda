@@ -41,7 +41,8 @@ func init() {
 		srd521.HexSpell:              "A Bonus Action: curse one creature you can see within 90 feet, for up to 1 hour of concentration (4 hours with a level 2 slot, 8 hours with level 3 or 4, 24 hours with level 5 or higher). Every attack roll of yours that hits it, a spell attack included, deals 1d6 more Necrotic damage, two dice on a Critical Hit, with no once-per-turn limit; a higher slot adds no dice. You also choose one ability, and the creature has Disadvantage on ability checks with it. When the cursed creature drops to 0 Hit Points, a Bonus Action on a later turn curses a new creature (no slot, the same ability and duration). Edda rolls no ability check for a creature, so the Disadvantage is shown, not rolled.",
 		srd521.AlarmSpell:            "Ward a door, a window or a ruled area no larger than a 20-foot Cube within 30 feet for 8 hours, as a 1-minute casting or a Ritual. Whenever a creature touches or enters it, you are alerted: an audible handbell within 60 feet of the area for 10 seconds, or a mental ping that wakes you within 1 mile of it. The creatures the ruling names are designated not to set it off. Outside encounters only; the alert itself is not played.",
 		srd521.EntangleSpell:         "A ruled 20-foot square within 90 feet becomes Difficult Terrain for up to 1 minute of concentration. Each creature in it when you cast, other than you, makes a Strength saving throw or is Restrained until the spell ends; a Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only; a creature entering later is not restrained.",
-		srd521.SpikeGrowthSpell:      "A ruled 20-foot-radius Sphere within 150 feet becomes Difficult Terrain for up to 10 minutes of concentration. The damage for moving through it, and the Search needed to notice the camouflaged ground, are not played.",
+		srd521.SilenceSpell:          "No sound in a ruled 20-foot-radius Sphere within 120 feet for up to 10 minutes of concentration. Anything ruled entirely inside has Immunity to Thunder damage, creatures there are Deafened, and no spell with a Verbal component can be cast there. It can be cast as a Ritual.",
+		srd521.SpikeGrowthSpell:      "A ruled 20-foot-radius Sphere within 150 feet becomes Difficult Terrain for up to 10 minutes of concentration. A creature ruled inside takes 2d4 Piercing damage for every 5 feet it travels in an encounter. The Search needed to notice the camouflaged ground is not played.",
 		srd521.PoisonSpraySpell:      "A ranged spell attack within 30 feet: 1d12 Poison damage, one more die at total levels 5, 11 and 17. A miss deals nothing and no saving throw is made. Disadvantage within 5 feet of a foe. A Ranger needs the Druidic Warrior style for this Druid cantrip.",
 	} {
 		cohortRules[id] = text
@@ -216,6 +217,11 @@ func prepareRanger(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return nil
 	}
 	switch spell.ID {
+	case srd521.ConjureWoodlandBeingsSpell:
+		plan.Targets = []CohortTarget{self}
+		if _, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot); !ok {
+			return "Conjure Woodland Beings needs a ruled 10-foot Emanation around you.", nil
+		}
 	case srd521.EnsnaringStrikeSpell:
 		var blocked string
 		var err error

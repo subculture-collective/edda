@@ -536,6 +536,9 @@ type Encounter struct {
 	minorElementalsGround *srd521.Concentration
 	// onStep observes approach steps and is never saved.
 	onStep func() error
+	// travelled is the movement of committed steps that the area rules have not
+	// followed yet. It is never saved.
+	travelled []Travel
 	// stood names the NPC that stood up from Prone when its last turn started
 	// and is never saved.
 	stood string
@@ -870,6 +873,13 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			e.noteGhastStenchMove(e.other().ID, true)
 		}
 		e.Budget.Movement -= cost
+		// A jump leaves the ground: only the ground's own steps travel over it.
+		if kind != EncounterJump {
+			e.travel(actor, e.ruledMovementFeet())
+			if e.dragging() {
+				e.travel(e.other().ID, e.ruledMovementFeet())
+			}
+		}
 		if e.Active().WalkBeforeFlight > 0 {
 			e.Budget.SpecialMovement = true
 		}
@@ -976,6 +986,23 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 		}
 	}
 	return start - *e.Space.DistanceFeet, *e.Space.DistanceFeet <= within, nil
+}
+
+// Travel is one creature's own movement in feet.
+type Travel struct {
+	ID   uuid.UUID
+	Feet int
+}
+
+func (e *Encounter) travel(id uuid.UUID, feet int) {
+	e.travelled = append(e.travelled, Travel{id, feet})
+}
+
+// TakeTravel returns the movement not yet followed, once.
+func (e *Encounter) TakeTravel() []Travel {
+	out := e.travelled
+	e.travelled = nil
+	return out
 }
 
 // Advance ends a turn, resets its budget, and increments the round on wrap.
@@ -1115,6 +1142,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	}
 	e.Space = &space
 	e.Budget.Moved += feet
+	e.travel(a.ID, feet)
 	e.noteGhastStenchMove(a.ID, true)
 	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()

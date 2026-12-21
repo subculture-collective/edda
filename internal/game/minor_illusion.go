@@ -109,6 +109,9 @@ func prepareIllusionStudy(ctx context.Context, db statedb.DBTX, campaign domain.
 		return result, nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
+	if err == nil {
+		conditions, err = WithSilence(ctx, db, campaign.ID, pc.ID, conditions)
+	}
 	if err != nil || (!visual && conditions.Has(srd521.ConditionDeafened)) || (visual && conditions.Has(srd521.ConditionBlinded)) || conditions.IsIncapacitated() {
 		return result, nil
 	}

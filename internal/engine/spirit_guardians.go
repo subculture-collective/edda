@@ -254,6 +254,9 @@ func (r *emanationRun) stepped(ctx context.Context, encounter *combat.Encounter,
 	if activeEncounter(encounter) && encounter.OilSquare != nil && !encounter.Active().Player {
 		return fmt.Errorf("Oil square needs an authoritative NPC movement ruling")
 	}
+	if err := r.thorns(ctx, encounter); err != nil {
+		return err
+	}
 	if encounter.Emanation == nil {
 		return nil
 	}

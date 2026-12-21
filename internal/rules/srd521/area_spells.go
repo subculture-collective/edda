@@ -58,6 +58,8 @@ const (
 	StinkingCloudSource = prefix + "spells/stinking-cloud"
 	// EntangleSource is the trusted source of Entangle's Restrained instances.
 	EntangleSource = prefix + "spells/entangle"
+	// SilenceSource is the trusted source of Silence's Deafened instances.
+	SilenceSource = prefix + "spells/silence"
 	// AnimalFriendshipSource is the trusted source of Animal Friendship's
 	// Charmed instances.
 	AnimalFriendshipSource = prefix + "spells/animal-friendship"
@@ -83,6 +85,7 @@ var circleSpells = []CohortSpell{
 	{ID: AlarmSpell, Label: "Alarm", Level: 1, Casting: CastingMinute, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a bell and silver wire"},
 	{ID: EntangleSpell, Label: "Entangle", Level: 1, Casting: CastingAction, Concentration: 60, RangeFeet: 90, Somatic: true},
 	{ID: SpikeGrowthSpell, Label: "Spike Growth", Level: 2, Casting: CastingAction, Concentration: 600, RangeFeet: 150, Somatic: true, MaterialText: "seven thorns"},
+	{ID: SilenceSpell, Label: "Silence", Level: 2, Casting: CastingAction, Ritual: true, Concentration: 600, RangeFeet: 120, Somatic: true},
 	{ID: FireBoltSpell, Label: "Fire Bolt", Casting: CastingAction, RangeFeet: 120, Somatic: true},
 	{ID: RayOfFrostSpell, Label: "Ray of Frost", Casting: CastingAction, RangeFeet: 60, Somatic: true},
 	{ID: ShockingGraspSpell, Label: "Shocking Grasp", Casting: CastingAction, RangeFeet: 5, Somatic: true},
@@ -236,7 +239,11 @@ var areaSpells = map[string]AreaSpell{
 	WebSpell:           {Shape: "cube", SizeFeet: 20, Ability: "dexterity"},
 	EntangleSpell:      {Shape: "square", SizeFeet: 20, Ability: "strength"},
 	SpikeGrowthSpell:   {Shape: "sphere", SizeFeet: 20},
+	SilenceSpell:       {Shape: "sphere", SizeFeet: 20},
 	AlarmSpell:         {Shape: "cube", SizeFeet: 20, UpTo: true},
+	// The conjured areas force their saves later, from their zone.
+	ConjureAnimalsSpell:        {Shape: "emanation", SizeFeet: 10, Ability: "dexterity", Damage: []DamageDice{{"slashing", 3, 10}}},
+	ConjureWoodlandBeingsSpell: {Shape: "emanation", SizeFeet: 10, FromCaster: true, Ability: "wisdom", Damage: []DamageDice{{"force", 5, 8}}, HalfOnSave: true},
 	// Wind Wall's length is up to 50 feet; its damage is rolled once, when it
 	// appears. The ruling must state a continuous path along the ground.
 	WindWallSpell: {Shape: "wall", SizeFeet: WindWallLengthFeet, UpTo: true, Ability: "strength", Damage: []DamageDice{{"bludgeoning", 4, 8}}, HalfOnSave: true},
@@ -306,15 +313,19 @@ type ZoneRule struct {
 }
 
 var zoneRules = map[string]ZoneRule{
-	InsectPlagueSpell:  {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},
-	SleetStormSpell:    {Obscurement: ObscurementHeavy, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
-	FogCloudSpell:      {Obscurement: ObscurementHeavy},
-	StinkingCloudSpell: {Obscurement: ObscurementHeavy, Triggers: []string{ZoneTurnStart}},
-	WebSpell:           {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
+	ConjureAnimalsSpell:        {Triggers: []string{ZoneEnters, ZoneTurnEnd}},
+	ConjureWoodlandBeingsSpell: {Triggers: []string{ZoneEnters, ZoneTurnEnd}},
+	InsectPlagueSpell:          {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},
+	SleetStormSpell:            {Obscurement: ObscurementHeavy, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
+	FogCloudSpell:              {Obscurement: ObscurementHeavy},
+	StinkingCloudSpell:         {Obscurement: ObscurementHeavy, Triggers: []string{ZoneTurnStart}},
+	WebSpell:                   {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
 	// Entangle restrains only the creatures in the area when it is cast, and
 	// Spike Growth only changes the ground: neither saves again.
 	EntangleSpell:    {Difficult: true},
 	SpikeGrowthSpell: {Difficult: true},
+	// Silence only keeps membership: who is Deafened inside it.
+	SilenceSpell: {},
 	// Black Tentacles saves on entering and at the end of a creature's turn.
 	BlackTentaclesSpell: {Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},
 }
@@ -623,9 +634,11 @@ type AreaSaveReceipt struct {
 	Spell        string `json:"spell"`
 	CreatureID   string `json:"creature_id"`
 	Creature     string `json:"creature"`
-	// Trigger is "enters", "turn-start", "turn-end" or "repeat".
+	// Trigger is "enters", "turn-start", "turn-end" or "repeat", or "moves"
+	// for damage taken by traveling, which has no save.
 	Trigger   string   `json:"trigger"`
 	Success   bool     `json:"success"`
+	Feet      int      `json:"feet,omitempty"`
 	Dice      []int    `json:"dice,omitempty"`
 	Damage    int      `json:"damage,omitempty"`
 	Reason    string   `json:"reason"`

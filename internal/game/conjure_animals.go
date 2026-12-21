@@ -16,7 +16,11 @@ import (
 	"github.com/google/uuid"
 )
 
+// packMeasureFeet bounds a measured distance to the pack.
+const packMeasureFeet = 10000
+
 const (
+	PackMoveKey      = "srd521_spectral_pack_move"
 	PackPlacementKey = "srd521_spectral_pack_placement"
 	PackRangeKey     = "srd521_spectral_pack_range"
 	PackMarkKey      = "srd521_spectral_pack"
@@ -32,17 +36,34 @@ type PackRuling struct {
 	Visible    *bool      `json:"visible,omitempty"`
 	Clear      *bool      `json:"clear_path,omitempty"`
 	Form       string     `json:"form,omitempty"`
+	// Travel is a pack move's length, and Creatures the creatures within 10
+	// feet of its destination that the caster can see.
+	Travel    *int        `json:"travel_feet,omitempty"`
+	Creatures []uuid.UUID `json:"creature_ids"`
 }
 
 func (r PackRuling) Valid() bool {
 	if r.Actor == uuid.Nil || r.Scene == uuid.Nil || r.Revision == "" || r.Distance == nil || *r.Distance < 0 {
 		return false
 	}
-	if r.Cast != nil {
-		return *r.Cast != uuid.Nil && *r.Distance <= 10000 && r.Unoccupied == nil && r.Visible == nil && r.Clear == nil && r.Form == ""
+	destination := r.Unoccupied != nil && *r.Unoccupied && r.Visible != nil && *r.Visible && r.Clear != nil && *r.Clear
+	switch {
+	case r.Travel != nil:
+		seen := map[uuid.UUID]bool{}
+		for _, id := range r.Creatures {
+			if id == uuid.Nil || seen[id] {
+				return false
+			}
+			seen[id] = true
+		}
+		return r.Cast != nil && *r.Cast != uuid.Nil && *r.Travel >= 1 && *r.Travel <= srd521.ConjurePackMoveFeet &&
+			*r.Distance <= packMeasureFeet && destination && r.Form == "" && r.Creatures != nil
+	case r.Creatures != nil:
+		return false
+	case r.Cast != nil:
+		return *r.Cast != uuid.Nil && *r.Distance <= packMeasureFeet && r.Unoccupied == nil && r.Visible == nil && r.Clear == nil && r.Form == ""
 	}
-	return *r.Distance <= srd521.ConjureAnimalsRange && r.Unoccupied != nil && *r.Unoccupied && r.Visible != nil && *r.Visible &&
-		r.Clear != nil && *r.Clear && slices.Contains([]string{"wolves", "serpents", "birds"}, r.Form)
+	return *r.Distance <= srd521.ConjureAnimalsRange && destination && slices.Contains([]string{"wolves", "serpents", "birds"}, r.Form)
 }
 
 type PackMark struct {
@@ -109,7 +130,7 @@ func ReadLivePack(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc d
 		Intent   ActionIntent `json:"intent"`
 	}
 	raw, ok := strings.CutPrefix(input, "Prepared action: ")
-	if !ok || json.Unmarshal([]byte(raw), &req) != nil || req.ActionID != m.Cast || req.Intent.ActorID != pc.ID || req.Intent.EntryID != srd521.ConjureAnimalsSpell || req.Intent.Kind != srd521.SpellCast || req.Intent.SlotLevel != 3 {
+	if !ok || json.Unmarshal([]byte(raw), &req) != nil || req.ActionID != m.Cast || req.Intent.ActorID != pc.ID || req.Intent.EntryID != srd521.ConjureAnimalsSpell || req.Intent.Kind != srd521.SpellCast || req.Intent.SlotLevel < 3 {
 		return nil
 	}
 	return &m

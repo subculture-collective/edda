@@ -2265,6 +2265,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.refresh(ctx, encounter); err != nil {
 			return nil, err
 		}
+		// Movement a feature granted outside a step still crosses Spike Growth.
+		if err := emanation.thorns(ctx, encounter); err != nil {
+			return nil, err
+		}
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
@@ -2466,6 +2470,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		// A duration that ended with the round also ends the Emanation.
 		if err := emanation.refresh(ctx, encounter); err != nil {
+			return nil, err
+		}
+		if err := emanation.thorns(ctx, encounter); err != nil {
 			return nil, err
 		}
 		if err := emanation.syncAreas(ctx, encounter); err != nil {

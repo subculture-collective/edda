@@ -95,6 +95,9 @@ func ReadPrivateHearingTargets(ctx context.Context, database statedb.DBTX, campa
 	if err != nil {
 		return nil, err
 	}
+	if conditions, err = WithSilence(ctx, database, campaign.ID, pc.ID, conditions); err != nil {
+		return nil, err
+	}
 	if conditions.Has(srd521.ConditionDeafened) || conditions.IsUnconscious() {
 		return out, nil
 	}

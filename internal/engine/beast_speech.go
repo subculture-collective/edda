@@ -118,7 +118,10 @@ func (e *Engine) beastSpeechContext(ctx context.Context, tx pgx.Tx, campaign, ow
 		if !ok {
 			return s, ErrActionRefresh
 		}
-		if s.conditions, err = srd521.DecodeConditions(s.pc.Stats); err != nil || s.conditions.IsIncapacitated() || s.conditions.Has(srd521.ConditionBlinded) || s.conditions.Has(srd521.ConditionDeafened) {
+		if s.conditions, err = srd521.DecodeConditions(s.pc.Stats); err == nil {
+			s.conditions, err = game.WithSilence(ctx, tx, campaign, s.pc.ID, s.conditions)
+		}
+		if err != nil || s.conditions.IsIncapacitated() || s.conditions.Has(srd521.ConditionBlinded) || s.conditions.Has(srd521.ConditionDeafened) {
 			return s, ErrActionRefresh
 		}
 		if s.sheet, err = srd521.Project(s.pc.Stats, s.pc.Level, s.pc.HP, s.pc.MaxHP, s.pc.Experience); err != nil {

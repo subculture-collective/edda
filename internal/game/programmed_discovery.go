@@ -173,6 +173,9 @@ func prepareProgrammedDiscovery(ctx context.Context, db statedb.DBTX, campaign d
 		return r, nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)
+	if err == nil {
+		conditions, err = WithSilence(ctx, db, campaign.ID, pc.ID, conditions)
+	}
 	if err != nil || conditions.IsIncapacitated() {
 		return r, nil
 	}

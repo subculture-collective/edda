@@ -48,6 +48,12 @@ func TestFoeHoldPersonNow(t *testing.T) {
 	if !e.FoeHoldPersonNow() {
 		t.Fatal("a Cultist 30 feet away casts Hold Person")
 	}
+	// Hold Person has a Verbal component: no casting from inside a Silence.
+	e.Zone = &SpellZone{Spell: srd521.SilenceSpell, Members: []uuid.UUID{foe}}
+	if e.FoeHoldPersonNow() {
+		t.Fatal("cast inside a Silence")
+	}
+	e.Zone = nil
 	// Out of 60 feet, not seen, spent, held or Action gone: no cast.
 	far := *e.Space.DistanceFeet + 31
 	e.Space.DistanceFeet = &far
