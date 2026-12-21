@@ -135,6 +135,19 @@ func TestIntegrationBasicMagicOfferOwnerReadback(t *testing.T) {
 			t.Fatalf("bad identity %q: %d %s", bad, rec.Code, rec.Body)
 		}
 	}
+	// Paused and completed are Edda's two inactive campaign states. Keeping
+	// the actor and actual open record unchanged must not make either readable.
+	for _, status := range []string{"paused", "completed"} {
+		_, err := testPool.Exec(f.ctx, "UPDATE campaigns SET status=$1 WHERE id=$2", status, f.campaign)
+		f.must(err)
+		rec := call(ownerToken, http.MethodGet, path, "")
+		if rec.Code != http.StatusNotFound || rec.Body.String() != missing.Body.String() ||
+			rec.Header().Get("Cache-Control") != "no-store" || strings.Contains(rec.Body.String(), sells.String()) {
+			t.Fatalf("%s campaign: %d %s, wanted same no-store not found as missing selection", status, rec.Code, rec.Body)
+		}
+	}
+	_, err = testPool.Exec(f.ctx, "UPDATE campaigns SET status='active' WHERE id=$1", f.campaign)
+	f.must(err)
 	remove(policy)
 	get(path, active(sells))
 	remove(sells)

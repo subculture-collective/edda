@@ -42,7 +42,7 @@ func (e *Engine) ReadMagicOffer(ctx context.Context, campaign, owner, actor, sce
 	) FROM campaigns c JOIN player_characters pc ON pc.campaign_id=c.id
 	  JOIN locations loc ON loc.id=pc.current_location_id AND loc.campaign_id=c.id
 	  WHERE c.id=$1 AND c.created_by=$2 AND pc.user_id=$2 AND pc.id=$3
-	    AND loc.id=$4 AND pc.status='active' AND c.rules_version=$7`,
+	    AND loc.id=$4 AND pc.status='active' AND c.status='active' AND c.rules_version=$7`,
 		campaign, owner, actor, scene, game.RecordOffer, subject, string(domain.RulesVersionSRD521)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrRulingNotFound
