@@ -47,6 +47,10 @@ covers which character each preview selects.
 ## Reading campaign records
 
 Inventory shows the current character’s player-visible item properties.
+To copy an item ID for another active character you own, use
+`/as ACTOR-UUID /inventory`. Use the UUID, not the character name. This private,
+read-only list shows names, quantities, and item IDs; it does not switch
+characters or confirm that an item is accessible for a particular action.
 In Quests, press `t` to cycle through quest types and `s` to cycle through
 statuses. Both filters apply together. Press `c` to clear them or `d` to
 show or hide notes and history for matching quests. Times are in UTC.

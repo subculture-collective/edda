@@ -66,7 +66,7 @@ func ApplyLight(ctx context.Context, database statedb.DBTX, campaign, actor uuid
 	if err != nil {
 		return nil
 	}
-	objects, err := readLightObjects(ctx, database, campaign, actor, false)
+	objects, err := readLightObjectCandidates(ctx, database, campaign, actor, false)
 	if err != nil {
 		return err
 	}
@@ -201,17 +201,26 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		current = nil
 	}
 	if intent.Kind == srd521.SpellCast || current != nil {
-		result.LightObjects, err = readLightObjects(ctx, database, campaign.ID, pc.ID, lock)
+		readObjects := readLightObjects
+		if intent.Kind == srd521.DismissLight {
+			// Dismissal ends the source at a distance; it does not touch the object.
+			readObjects = readLightObjectCandidates
+		}
+		result.LightObjects, err = readObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return nil, err
 		}
 	}
-	currentItem, reachable := "", false
+	currentItem, reachable, stowed := "", false, false
 	if current != nil {
 		currentItem = "an object you no longer carry"
 		if id, err := uuid.Parse(current.ItemID); err == nil {
 			if object := result.LightObject(id); object != nil {
 				currentItem, reachable = object.Name, true
+			} else if name, held, err := lightItemName(ctx, database, campaign.ID, pc.ID, id, lock); err != nil {
+				return nil, err
+			} else if held {
+				currentItem, stowed = name, true
 			}
 		}
 	}
@@ -235,6 +244,8 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		switch {
 		case current == nil:
 			p.Reason = "No active Light to cover or uncover."
+		case !reachable && stowed:
+			p.Reason = "The lit object is not within reach. Unpack it or unload it first."
 		case !reachable:
 			p.Reason = "You no longer carry the object and cannot reach it unattended."
 		case current.Covered && covered:
@@ -292,7 +303,49 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	return result, nil
 }
 
+// readLightObjects is the touch action's availability basis. Only objects
+// carried within reach can be cast on or have their cover changed; authoritative
+// scene rulings for unattended objects remain separate.
 func readLightObjects(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]LightObject, error) {
+	objects, err := readLightObjectCandidates(ctx, database, campaign, actor, lock)
+	if err != nil || !slices.ContainsFunc(objects, func(o LightObject) bool { return o.Carried }) {
+		return objects, err
+	}
+	transports, err := ReadTransports(ctx, database, campaign, lock)
+	if err != nil {
+		return nil, err
+	}
+	gear, err := readGear(ctx, database, campaign, actor, lock)
+	if err != nil {
+		return nil, err
+	}
+	return touchableLightObjects(objects, transports, gear)
+}
+
+func touchableLightObjects(objects []LightObject, transports []Transport, gear []gearRecord) ([]LightObject, error) {
+	out := make([]LightObject, 0, len(objects))
+	for _, object := range objects {
+		if !object.Carried {
+			out = append(out, object)
+			continue
+		}
+		if carrierOf(transports, object.ID) != nil {
+			continue
+		}
+		bag, err := packedOwner(gear, object.ID)
+		if err != nil {
+			return nil, err
+		}
+		if bag == uuid.Nil {
+			out = append(out, object)
+		}
+	}
+	return out, nil
+}
+
+// readLightObjectCandidates retains the existing inventory/scene facts for
+// the sheet's passive naming. Touch actions additionally check actual custody.
+func readLightObjectCandidates(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]LightObject, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
