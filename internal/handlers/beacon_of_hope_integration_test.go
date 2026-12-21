@@ -53,6 +53,16 @@ func TestIntegrationBeaconOfHope(t *testing.T) {
 	}
 
 	request := e.request(e.spell("beacon-of-hope", 3), e.mira, e.bram, dummy)
+	// A failed write of the caster or of the history leaves nothing behind.
+	before = campaignSnapshot(t, e.campaign)
+	for _, stage := range [][2]string{{"player_characters", "UPDATE"}, {"session_logs", "INSERT"}} {
+		restore := rejectWrite(t, stage[0], stage[1])
+		_, err := e.engine().ConfirmAction(context.Background(), e.campaign, request)
+		restore()
+		if err == nil || !strings.Contains(err.Error(), "injected stage failure") || campaignSnapshot(t, e.campaign) != before {
+			t.Fatalf("%v: %v", stage, err)
+		}
+	}
 	cast := receiptAs[srd521.CohortCastReceipt](t, e.confirm(request))
 	if cast.After == nil || cast.After.Spell != "beacon-of-hope" || len(cast.After.RecipientIDs) != 3 || cast.After.ExpiresAt-cast.After.StartedAt != 60 || len(cast.Results) != 3 || cast.SlotsAfter != cast.SlotsBefore-1 {
 		t.Fatalf("cast: %+v", cast)
