@@ -109,7 +109,7 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
     {open && localRoute}
-    {open && <BookStudyControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
+    {open && <BookStudyControl key={"book-study:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && zeroHP && <PotionHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.stable && !sheet.death_saves.dead &&
       <KitHelperControl key={"kit:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
@@ -120,20 +120,20 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
     {open && <OwnedMagicValueControl campaignId={campaign.id} actorId={actor} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
-    {open && sheet?.scope === "cleric-1-cure-wounds-self-fixture" && <BanditAdmissionControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
-    {open && <MagicOfferReadback key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
-    {open && circle && <CircleFloorControl key={campaign.id + ':' + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
+    {open && sheet?.scope === "cleric-1-cure-wounds-self-fixture" && <BanditAdmissionControl key={"bandit-admission:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
+    {open && <MagicOfferReadback key={"magic-offer:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
+    {open && circle && <CircleFloorControl key={"circle-floor:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
     {open && sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&
       sheet.crafting?.options.some(option => option.product === inkCraftProduct) &&
-      <InkMaterialControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
+      <InkMaterialControl key={"ink-material:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <SpectralPackControl key={"pack:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
-    {open && <DimensionDoorControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor} />}
+    {open && <DimensionDoorControl key={"dimension-door:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <DispelDepictionControl key={"dispel-image:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <ScriptReadControl key={"script-read:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}
     {open && <TravelMountControl campaignId={campaign.id} actorId={actor} />}
-    <ScaledTravel key={campaign.id + actor} campaignId={campaign.id} actorId={actor} />
+    <ScaledTravel key={"segment-travel:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id+actor+"mounted"} campaignId={campaign.id} actorId={actor} mode="mounted"/>
     <ScaledTravel key={campaign.id + actor + "special"} campaignId={campaign.id} actorId={actor} mode="special" />
