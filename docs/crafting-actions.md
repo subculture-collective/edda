@@ -8,9 +8,9 @@ adaptations](#edda-adaptations) are not SRD text.
 
 **No supported character build records a Smith's Tools, Woodcarver's Tools or
 Herbalism Kit proficiency.** Human Soldier Fighter records Dice Set and Human
-Acolyte Cleric records Calligrapher's Supplies, so a character made by either
-build cannot start a project. The tests seed the proficiency on an isolated
-character.
+Acolyte Cleric records Calligrapher's Supplies. The older tool-bound projects
+are tested with isolated proficiencies; an ordinary Acolyte can craft Ink as
+described below.
 
 ## Products
 
@@ -19,6 +19,7 @@ character.
 | Light Hammer | `nonmagical-crafting` | Smith's Tools | 1 GP | 1 |
 | Longbow | `nonmagical-crafting` | Woodcarver's Tools | 25 GP | 5 |
 | Plate Armor | `nonmagical-crafting` | Smith's Tools | 750 GP | 150 |
+| Ink (one bottle) | `nonmagical-crafting` | Calligrapher's Supplies | 5 GP | 1 |
 | Potion of Healing (basic) | `potion-brewing` | Herbalism Kit | 25 GP | 1 |
 | Armor, +1 (Plate Armor) | `magic-item-crafting` | Smith's Tools | 3500 GP, or 2000 GP plus the crafted base | 50 |
 | Potion of Resistance | `magic-item-crafting` | Herbalism Kit or Alchemist's Supplies | 100 GP | 5 |
@@ -40,6 +41,27 @@ It only describes a project for the ledger.
   time that is not a whole day needs a GM day count.
 - **Brewing.** The specific clause replaces the general formula: 25 GP, one
   day, no assistant, no availability ruling and no check.
+
+## Craft one bottle of Ink
+
+An admitted Human Acolyte Cleric has Calligrapher's Supplies proficiency.
+The name-only background item doesn't satisfy the exact tool requirement.
+Buy a catalogue-identified set for **10 GP** through an active local GM sale
+offer, then have the GM record that raw materials are available for this
+character and Ink. The project itself costs **5 GP** and takes one **eight-hour
+workday** when working alone (SRD 5.2.1 pp. 93, 98 and 103).
+
+- **Web:** Choose **Start a crafting project → Make Ink**, enter `5gp`, then
+  preview and confirm. Choose **Work on Ink** in **Crafting workdays**,
+  enter the current campaign day, then preview and confirm.
+- **Trusted TUI:** Run `/craft` to find the Ink recipe number, then
+  `/make N 5gp` and `/confirm-craft`. Run `/craft` again to find the project,
+  then `/workday P` and `/confirm-craft`; the omitted day means the current
+  campaign day. Before confirmation, `/cancel-craft` discards the preview.
+
+The material ruling covers one project. One completed project produces one
+owned catalogue Ink bottle; replay does not debit or create another.
+This doesn't enable other Calligrapher's Supplies recipes.
 
 ## Scribe an Eldritch Blast scroll
 
@@ -84,8 +106,8 @@ cost and the tool. They never change afterwards.
   unused, with the catalogue identity in `srd521_item` and
   `srd521_acquisition.crafting_receipt`. The sale rule refuses such an item.
   The brewed potion also gets `srd521_id: potion-of-healing`, so the existing
-  potion actions read it. No other crafted item enables a property, mastery or
-  effect.
+  potion actions read it. Crafting Ink creates only the ordinary item identity, with no extra mastery,
+  spell or special effect.
 
 The tool and every proficiency are checked again at each workday.
 

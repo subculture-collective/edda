@@ -207,6 +207,45 @@ func describeCraft(t *testing.T, product string, workers []CraftWorker, owned []
 	return d, ""
 }
 
+func TestCalligrapherInkCrafting(t *testing.T) {
+	build, err := SupportedBuildForConcept("Human Cleric", "Acolyte")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := craftWorker("actor", build.Tool)
+	available := map[string]CraftRulingValue{RulingMaterialAvailability: {Flag: true}}
+	procedure, ok := CraftProcedureFor(CraftProcedures(), InkIdentity)
+	if !ok || procedure.ID != ProcedureNonmagicalCrafting {
+		t.Fatalf("Ink must use the existing nonmagical procedure: %+v", procedure)
+	}
+	d, reason := describeCraft(t, InkIdentity, []CraftWorker{actor}, []string{CalligraphersSuppliesIdentity}, available)
+	if reason != "" || d.Product != (CraftProduct{Identity: InkIdentity, Name: "Ink", ItemType: "misc"}) ||
+		d.CostCP != 500 || d.Days != 1 || d.Tool != CalligraphersSuppliesIdentity ||
+		!slices.Equal(d.Rulings, []string{RulingMaterialAvailability}) ||
+		!slices.Equal(d.SourceIDs, []string{NonmagicalCraftingSourceID, CalligraphersSuppliesIdentity, InkIdentity}) {
+		t.Fatalf("expected one canonical Ink bottle for 5 GP and one workday: %+v (%s)", d, reason)
+	}
+	for _, tc := range []struct {
+		name    string
+		workers []CraftWorker
+		owned   []string
+		rulings map[string]CraftRulingValue
+		reason  string
+	}{
+		{"wrong proficiency", []CraftWorker{craftWorker("actor", "Dice Set")}, []string{CalligraphersSuppliesIdentity}, available, "no recorded proficiency"},
+		{"wrong tool", []CraftWorker{actor}, []string{SmithsToolsIdentity}, available, "does not carry"},
+		{"missing availability", []CraftWorker{actor}, []string{CalligraphersSuppliesIdentity}, nil, "has not recorded"},
+		{"fractional shared day", []CraftWorker{actor, craftWorker("helper", build.Tool)}, []string{CalligraphersSuppliesIdentity}, available, "0.5 days"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, reason := describeCraft(t, InkIdentity, tc.workers, tc.owned, tc.rulings)
+			if !strings.Contains(reason, tc.reason) {
+				t.Fatalf("refused with %q, want %q", reason, tc.reason)
+			}
+		})
+	}
+}
+
 // TestNonmagicalCrafting covers the fixtures of #2115.
 func TestNonmagicalCrafting(t *testing.T) {
 	smith, carver := craftWorker("a", "Smith's Tools"), craftWorker("a", "Woodcarver's Tools")
