@@ -11,7 +11,8 @@ import (
 // Affliction is one creature's condition from a spell that lasts a fixed span
 // without Concentration (Blindness/Deafness, Charm Person, Charm Monster). The
 // condition instance itself is on the actor; this record says what ends it.
-// EndsRound and EndsTurn name the turn at which the span has run out.
+// EndsRound and EndsTurn name the turn at which a fixed span runs out.
+// Power Word Stun has no round deadline; its repeating save can end it.
 type Affliction struct {
 	CastID     string    `json:"cast_id"`
 	Spell      string    `json:"spell"`
@@ -47,11 +48,30 @@ func (a Affliction) OfCast(cast string) bool {
 	return a.CastID == cast || strings.HasPrefix(a.CastID, cast+":")
 }
 
+// powerWordStunSaveOnly matches the live Stunned branch of the native spell.
+// The high-HP Speed reduction uses a different owner and does not make this
+// record. Exact older records had an artificial deadline; ignore that
+// deadline without interpreting a different effect as an untimed affliction.
+func (a Affliction) powerWordStunSaveOnly() bool {
+	if a.Spell != srd521.PowerWordStunSpell || a.Source != srd521.PowerWordStunSource ||
+		a.Ability != "constitution" || a.DC <= 0 || a.CasterID == uuid.Nil || a.TargetID == uuid.Nil ||
+		a.DamageEnds || a.Concentration || a.FoeCast || a.Petrified != "" || a.Successes != 0 || a.Failures != 0 {
+		return false
+	}
+	id, err := uuid.Parse(a.CastID)
+	return err == nil && id != uuid.Nil && id.String() == a.CastID &&
+		a.InstanceID == srd521.PowerWordStunSpell+":"+a.CastID
+}
+
 // StartAffliction records one affliction the engine has applied, which lasts
 // rounds from now. A newer one for the same cast and creature replaces the older.
 func (e *Encounter) StartAffliction(a Affliction, rounds int) {
 	e.Afflictions = slices.DeleteFunc(e.Afflictions, func(o Affliction) bool { return o.CastID == a.CastID && o.TargetID == a.TargetID })
-	a.EndsRound, a.EndsTurn = e.Round+rounds, e.Turn
+	if a.powerWordStunSaveOnly() {
+		a.EndsRound, a.EndsTurn = 0, 0
+	} else {
+		a.EndsRound, a.EndsTurn = e.Round+rounds, e.Turn
+	}
 	e.Afflictions = append(e.Afflictions, a)
 }
 
@@ -119,6 +139,9 @@ func (e *Encounter) PetrifyForever(target uuid.UUID, castID string) bool {
 func (e *Encounter) ExpireAfflictions() []Affliction {
 	var due []Affliction
 	for _, a := range e.Afflictions {
+		if a.powerWordStunSaveOnly() {
+			continue
+		}
 		if e.Round > a.EndsRound || (e.Round == a.EndsRound && e.Turn >= a.EndsTurn) {
 			due = append(due, a)
 		}
