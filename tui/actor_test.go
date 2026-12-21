@@ -166,10 +166,10 @@ func TestTUIAsCommandsNeverBecomeTurns(t *testing.T) {
 			actorEngine
 		}{m, m})
 		selector := "Iona"
-		if command == "/purchased-healers-kit" {
+		if command == "/purchased-healers-kit" || command == "/drink-greater-potion" {
 			send("/as Iona " + command)
-			if len(m.names) != 0 || app.turnBusy {
-				t.Fatal("Kit accepted a name or started a turn")
+			if len(m.names) != 0 || len(m.inputs) != 0 || app.turnBusy {
+				t.Fatalf("%s accepted a name or started a turn", command)
 			}
 			selector = m.iona.String()
 		}
