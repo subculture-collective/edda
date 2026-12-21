@@ -15,7 +15,7 @@ import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
 import {TravelMountControl} from './TravelMountControl';
-import { useContext, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SeemingControl } from './SeemingControl';
 import { DisguiseSelfControl } from './DisguiseSelfControl';
@@ -84,6 +84,7 @@ interface Draft {
   method: 'POST' | 'PUT';
   body: Record<string, unknown>;
   summary: string;
+  route?: { origin: string; destination: string; name: string };
 }
 const terrains = ['arctic', 'coastal', 'desert', 'forest', 'grassland', 'hill', 'mountain', 'swamp', 'underdark', 'urban'];
 const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
@@ -155,17 +156,35 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
   const [tracking, setTracking] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const sending = useRef(false);
+  const pendingRoute = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => pendingRoute.current?.abort(), []);
   const path = (...segments: string[]) => buildCampaignPath(campaign, ...segments);
+  const readScene = (signal?: AbortSignal) => apiFetch<Scene>(path('rulings', 'scene') + '?' + new URLSearchParams({ actor_id: actor }), {
+    cache: 'no-store', signal,
+  });
   const scene = useQuery({
     queryKey: ['campaign', campaign, 'gm-scene', actor],
-    queryFn: () => apiFetch<Scene>(path('rulings', 'scene') + '?actor_id=' + encodeURIComponent(actor)),
+    queryFn: () => readScene(),
     retry: false, gcTime: 0,
   });
   const gear=useQuery({queryKey:['campaign',campaign,'inventory'],queryFn:()=>getCampaignCharacterInventory(campaign),enabled:kind==='backpack-volume'});
   const save = useMutation({
-    mutationFn: (d: Draft) => apiFetch<{kind?:string;reason?:string}|null>(d.path, { method: d.method, body: d.body }),
+    mutationFn: async (d: Draft) => {
+      if (!d.route) return apiFetch<{kind?:string;reason?:string}|null>(d.path, { method: d.method, body: d.body });
+      // This Web form authors only a route from the actor's present scene.
+      // The existing native owner route writer itself is not actor-scoped.
+      const request = new AbortController();
+      pendingRoute.current = request;
+      const latest = await readScene(request.signal).catch(() => undefined);
+      if (request.signal.aborted || latest?.actor_id !== actor || latest.location_id !== d.route.origin ||
+        !Array.isArray(latest.exits)) return 'route-not-sent';
+      const matches = latest.exits.filter(exit => exit?.id === d.route?.destination);
+      if (matches.length !== 1 || matches[0].name !== d.route.name) return 'route-not-sent';
+      return apiFetch<{kind?:string;reason?:string}|null>(d.path, { method: d.method, body: d.body, signal: request.signal });
+    },
     retry: false,
     onSettled: () => {
+      pendingRoute.current = undefined;
       sending.current = false;
       setForest(false); setTracking(false); setScale(''); setPaceCheck('');
       setDraft(undefined);
@@ -210,6 +229,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
         summary: `Declare ${door} for ${name}, ${state}, known and unlocked, ${feet} feet away.` });
     } else if (kind === 'route' && to && location_id) {
       setDraft({ method: 'PUT', path: path('locations', location_id, 'routes', to.id),
+        route: { origin: location_id, destination: to.id, name: to.name },
         body: { profile: 'travel-route-v1', distance_feet: feet, terrain, good_road: road,
           ...(check && { forest_check: check }), ...(check === 'track-known-trail' && { tracking_dc: dc }),
           ...(elevation!=='' && !exactScale && { altitude_feet: Number(elevation) }), ...(special && { special_hours: specialHours }), ...(exactScale && !special && { scale: exactScale }), ...(exactScale && !special && paceSkill && { pace_check: { skill: paceSkill, dc: paceDC } }) },
@@ -292,7 +312,8 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     }
   }
   return <div className="mt-3 space-y-3 text-sm">
-    {save.isSuccess && <p role="status">Ruling recorded.{(save.data?.kind==='air-ruling'||save.data?.kind==='weather-ruling')&&save.data.reason&&' '+save.data.reason}</p>}
+    {save.isSuccess && save.data === 'route-not-sent' && <p role="alert">The actor’s scene or exact known exit could not be confirmed. No route ruling was sent. Review again.</p>}
+    {save.isSuccess && save.data !== 'route-not-sent' && <p role="status">Ruling recorded.{(save.data?.kind==='air-ruling'||save.data?.kind==='weather-ruling')&&save.data.reason&&' '+save.data.reason}</p>}
     {save.isError && <p role="alert">Ruling unconfirmed. Check history before trying again.</p>}
     {draft ? <>
       <p className="wrap-anywhere">{draft.summary}</p>
