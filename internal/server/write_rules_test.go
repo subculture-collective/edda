@@ -32,6 +32,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /missile-wand/dawn":                   handlers.AnyRulesWrite,
 	"POST /character/fall":                     handlers.AnyRulesWrite,
 	"POST /character/book-check":               handlers.AnyRulesWrite,
+	"POST /character/book-study-review":        handlers.AnyRulesWrite,
 	"PUT /character/legend-lore":               handlers.AnyRulesWrite,
 	"PUT /character/identify-touch":            handlers.AnyRulesWrite,
 	"PUT /character/contact-plane":             handlers.AnyRulesWrite,
