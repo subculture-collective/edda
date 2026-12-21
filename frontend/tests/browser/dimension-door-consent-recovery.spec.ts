@@ -12,13 +12,15 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     let offer = initial;
     let lookupAvailable = true;
+    let companionAvailable = true;
     const posts: unknown[] = [];
     await page.route(root, r => r.fulfill({ json: { ...campaign(), rules_version: 'srd-5.2.1' } }));
     await page.route(root + '/character', r => r.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: fixture.sheet } }));
     await page.route(root + '/character/action-preview?*', r => r.fulfill({ json: { available: false } }));
     await page.route(root + '/rulings/scene?actor_id=hero', r => r.fulfill({ json: {
       actor_id: 'hero', name: 'Mira', location_id: 'gate', exits: [],
-      dimension_door: { companions: [{ id: 'companion', name: 'Companion' }] },
+      dimension_door: { companions: companionAvailable ? [{ id: 'companion', name: 'Companion' }] : [],
+        incoming: [{ ...initial, caster_id: 'other-caster', label: 'Current actor invitation' }] },
     } }));
     await page.route(root + '/rulings/scene?actor_id=companion', r => {
       expect(r.request().headers().authorization).toBe('Bearer fixture-token');
@@ -67,11 +69,26 @@ for (const width of [390, 1440]) {
     await expect(decline).toHaveCount(0);
     await expect(confirm).toHaveCount(0);
     expect(posts).toHaveLength(2);
+    const select = control.getByLabel('Respond as a separate controlled character');
+    await select.selectOption('');
+    await expect(control.getByText('Current actor invitation', { exact: false })).toBeVisible();
+    await select.selectOption('companion');
+    await expect(decline).toHaveCount(0);
     lookupAvailable = true;
     await control.getByRole('button', { name: 'Check this character’s current offers' }).click();
     await expect(control.getByText('Not accepted.', { exact: false })).toBeVisible();
     await expect(confirm).toHaveCount(0);
+    await accept.click();
+    companionAvailable = false;
+    await confirm.click();
+    await expect(control.getByRole('alert').filter({ hasText: 'selected companion is no longer available' })).toBeVisible();
+    await expect(control.getByText('Current actor invitation', { exact: false })).toHaveCount(0);
+    await expect(accept).toHaveCount(0);
+    await expect(decline).toHaveCount(0);
+    await expect(confirm).toHaveCount(0);
     expect(posts).toHaveLength(2);
+    await select.selectOption('');
+    await expect(control.getByText('Current actor invitation', { exact: false })).toBeVisible();
     expect(game.actions).toEqual([]);
   });
 }
