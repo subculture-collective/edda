@@ -46,6 +46,7 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
   const [companion, setCompanion] = useState('');
   const [resolve, setResolve] = useState(false);
   const [responder, setResponder] = useState('');
+  const [mustReselect, setMustReselect] = useState(false);
   const sending = useRef(false);
   const consentRequest = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => consentRequest.current?.abort(), []);
@@ -67,7 +68,12 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
   });
   const facts = scene.data?.actor_id === actorId ? scene.data.dimension_door : undefined;
   const companions = facts?.companions ?? [];
-  const responseActor = responder ? companions.find(p => p.id === responder) : undefined;
+  const listedResponder = responder ? companions.find(p => p.id === responder) : undefined;
+  if (responder && !mustReselect && scene.isSuccess && !scene.isFetching && scene.data.actor_id === actorId && !listedResponder) {
+    setMustReselect(true);
+    if (draft?.endpoint === 'dimension-door-consent' && draft.body.actor_id === responder) setDraft(undefined);
+  }
+  const responseActor = mustReselect ? undefined : listedResponder;
   const activeResponder = responder ? responseActor?.id : actorId;
   const responderScene = useQuery({
     queryKey: ['campaign', campaignId, 'gm-scene', responder],
@@ -98,6 +104,7 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
         if (signal.aborted) return;
         if (author?.actor_id === actorId) client.setQueryData(['campaign', campaignId, 'gm-scene', actorId], author);
         if (author?.actor_id !== actorId || !author.dimension_door?.companions?.some(choice => choice.id === d.body.actor_id)) {
+          if (author?.actor_id === actorId) setMustReselect(true);
           markUnreadable(d, false);
           setConsentResult({ outcome: 'changed' });
           return;
@@ -198,11 +205,13 @@ export function DimensionDoorControl({ campaignId, actorId }: { campaignId: stri
       </div>}
       <button className={btn} type="submit" disabled={record.isPending}>Review mapped offer</button>
     </form>}
-    {(companions.length > 0 || responder) && <label>Respond as a separate controlled character<select className={field} value={responder} disabled={record.isPending} onChange={e => { setResponder(e.target.value); setDraft(undefined); setConsentResult(undefined); record.reset(); }}>
+    {(companions.length > 0 || responder) && <label>Respond as a separate controlled character<select className={field} value={mustReselect ? 'reselect' : responder} disabled={record.isPending || scene.isFetching} onChange={e => { setMustReselect(false); setResponder(e.target.value); setDraft(undefined); setConsentResult(undefined); record.reset(); }}>
       <option value="">Current character</option>
-      {responder && !responseActor && <option value={responder} disabled>Selected character no longer available</option>}{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      {mustReselect && <option value="reselect" disabled>Choose the responding character again</option>}{companions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select></label>}
-    {responder && !responseActor && <p role="alert">The selected companion is no longer available. Explicitly choose a character again.</p>}
+    {responder && <button type="button" className={btn} disabled={record.isPending || scene.isFetching}
+      onClick={() => void scene.refetch()}>Refresh companion choices</button>}
+    {mustReselect && <p role="alert">The selected companion is no longer available for this review. Explicitly choose a character again.</p>}
     {responseActor && responderScene.isPending && <p role="status">Loading that character’s own offers…</p>}
     {responseActor && responderScene.isError && <p role="alert">This character’s offers are unavailable.</p>}
     {responseActor && responderScene.isSuccess && !incoming?.length && <p role="status">No current offers for {responseActor.name}.</p>}

@@ -87,6 +87,32 @@ for (const width of [390, 1440]) {
     await expect(decline).toHaveCount(0);
     await expect(confirm).toHaveCount(0);
     expect(posts).toHaveLength(2);
+    companionAvailable = true;
+    await control.getByRole('button', { name: 'Refresh companion choices' }).click();
+    await expect(select.locator('option[value="companion"]')).toHaveCount(1);
+    await expect(select).toHaveValue('reselect');
+    await expect(control.getByText('Current actor invitation', { exact: false })).toHaveCount(0);
+    await expect(accept).toHaveCount(0);
+    await expect(confirm).toHaveCount(0);
+    await select.selectOption('companion');
+    await control.getByRole('button', { name: 'Check this character’s current offers' }).click();
+    await expect(accept).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+
+    // A fresh companion list can also invalidate an untouched draft outside
+    // the consent transaction. Restoring the row must not restore the draft.
+    await accept.click();
+    await expect(confirm).toBeVisible();
+    companionAvailable = false;
+    const refreshChoices = control.getByRole('button', { name: 'Refresh companion choices' });
+    await refreshChoices.click();
+    await expect(select).toHaveValue('reselect');
+    companionAvailable = true;
+    await refreshChoices.click();
+    await expect(select.locator('option[value="companion"]')).toHaveCount(1);
+    await expect(confirm).toHaveCount(0);
+    await expect(accept).toHaveCount(0);
+    expect(posts).toHaveLength(2);
     await select.selectOption('');
     await expect(control.getByText('Current actor invitation', { exact: false })).toBeVisible();
     expect(game.actions).toEqual([]);
