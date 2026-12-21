@@ -2,7 +2,9 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -43,13 +45,14 @@ func deckhandNPC(ctx context.Context, db statedb.DBTX, campaign, scene, npc uuid
 		locking = " FOR UPDATE OF n"
 	}
 	var revision time.Time
+	var name string
 	var props, stats []byte
-	err := db.QueryRow(ctx, `SELECT n.updated_at,n.properties,n.stats FROM npcs n
+	err := db.QueryRow(ctx, `SELECT n.updated_at,n.name,n.properties,n.stats FROM npcs n
  JOIN locations l ON l.id=n.location_id AND l.campaign_id=n.campaign_id
  WHERE n.campaign_id=$1 AND l.id=$2 AND n.id=$3 AND n.alive AND (n.hp IS NULL OR n.hp>0)
  AND EXISTS(SELECT 1 FROM session_logs h WHERE h.campaign_id=n.campaign_id AND n.id=ANY(h.npcs_involved))`+locking,
-		campaign, scene, npc).Scan(&revision, &props, &stats)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (!faithDisclosedCreature(props) || !medicineHelperConscious(props) || !medicineHelperConscious(stats))) {
+		campaign, scene, npc).Scan(&revision, &name, &props, &stats)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (strings.TrimSpace(name) == "" || !faithDisclosedCreature(props) || !medicineHelperConscious(props) || !medicineHelperConscious(stats))) {
 		return time.Time{}, ErrDeckhandUnavailable
 	}
 	return revision, err
@@ -120,4 +123,41 @@ func preparePaidDeckhand(ctx context.Context, db statedb.DBTX, c domain.Campaign
 		return nil, ErrDeckhandUnavailable
 	}
 	return &PaidDeckhandAgreement{DeckhandOffer: *o, ChargeID: record.ID, StartsAt: now, EndsAt: now + deckhandDaySeconds}, nil
+}
+
+// DeckhandReview is the owner-only, exact current quote. The one-day paid term
+// has not started. No stored NPC identifiers, attestations or timestamps escape.
+type DeckhandReview struct {
+	Name            string `json:"npc_name"`
+	Role            string `json:"role"`
+	PriceCP         int64  `json:"price_cp"`
+	DurationSeconds int    `json:"duration_seconds"`
+}
+
+func ReviewDeckhandCharge(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc domain.PlayerCharacter, scene, charge uuid.UUID) (DeckhandReview, error) {
+	var record EconomyRecord
+	record.ID = charge
+	err := db.QueryRow(ctx, `SELECT character_id,facts FROM srd521_economy_records WHERE campaign_id=$1 AND id=$2 AND character_id=$3 AND kind=$4 AND status='open' FOR UPDATE`, c.ID, charge, pc.ID, RecordCharge).Scan(&record.CharacterID, &record.Facts)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DeckhandReview{}, ErrDeckhandUnavailable
+	}
+	if err != nil {
+		return DeckhandReview{}, err
+	}
+	var facts ChargeFacts
+	if err = json.Unmarshal(record.Facts, &facts); err != nil {
+		return DeckhandReview{}, err
+	}
+	if facts.Deckhand == nil || facts.Deckhand.Scene != scene {
+		return DeckhandReview{}, ErrDeckhandUnavailable
+	}
+	agreement, err := preparePaidDeckhand(ctx, db, c, pc, record, facts, true)
+	if err != nil {
+		return DeckhandReview{}, err
+	}
+	var name string
+	if err = db.QueryRow(ctx, `SELECT name FROM npcs WHERE campaign_id=$1 AND id=$2`, c.ID, agreement.NPC).Scan(&name); err != nil {
+		return DeckhandReview{}, err
+	}
+	return DeckhandReview{Name: strings.TrimSpace(name), Role: agreement.Role, PriceCP: facts.PriceCP, DurationSeconds: deckhandDaySeconds}, nil
 }

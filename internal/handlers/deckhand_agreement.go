@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
 
@@ -43,4 +44,34 @@ func (h *ActionHandlers) OpenDeckhandAgreement(w http.ResponseWriter, r *http.Re
 	writeJSON(w, http.StatusCreated, struct {
 		ChargeID uuid.UUID `json:"charge_id"`
 	}{id})
+}
+
+func (h *ActionHandlers) ReadDeckhandAgreement(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	campaign, owner, _, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	args := r.URL.Query()
+	charge, chargeErr := uuid.Parse(chi.URLParam(r, "record"))
+	actor, actorErr := uuid.Parse(args.Get("actor_id"))
+	scene, sceneErr := uuid.Parse(args.Get("location_id"))
+	if len(args) != 2 || len(args["actor_id"]) != 1 || len(args["location_id"]) != 1 ||
+		chargeErr != nil || actorErr != nil || sceneErr != nil || charge == uuid.Nil || actor == uuid.Nil || scene == uuid.Nil {
+		writeError(w, http.StatusBadRequest, "choose one exact actor, location and work agreement")
+		return
+	}
+	service, ok := h.Engine.(interface {
+		ReadDeckhandAgreement(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (game.DeckhandReview, error)
+	})
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "GM rulings unavailable")
+		return
+	}
+	review, err := service.ReadDeckhandAgreement(r.Context(), campaign, owner, actor, scene, charge)
+	if err != nil {
+		h.writeRulingError(w, err, "work agreement unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, review)
 }

@@ -32,3 +32,26 @@ func (e *Engine) OpenDeckhandAgreement(ctx context.Context, campaign, owner, act
 	}
 	return record.ID, nil
 }
+
+func (e *Engine) ReadDeckhandAgreement(ctx context.Context, campaign, owner, actor, scene, charge uuid.UUID) (game.DeckhandReview, error) {
+	if owner == uuid.Nil || actor == uuid.Nil || scene == uuid.Nil || charge == uuid.Nil {
+		return game.DeckhandReview{}, ErrRulingNotFound
+	}
+	tx, done, err := e.beginRuling(ctx, campaign, owner)
+	if err != nil {
+		return game.DeckhandReview{}, err
+	}
+	defer done()
+	c, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, actor, owner, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return game.DeckhandReview{}, ErrRulingNotFound
+	}
+	if err != nil {
+		return game.DeckhandReview{}, err
+	}
+	review, err := game.ReviewDeckhandCharge(ctx, tx, c, pc, scene, charge)
+	if errors.Is(err, game.ErrDeckhandUnavailable) {
+		return game.DeckhandReview{}, ErrRulingNotFound
+	}
+	return review, err
+}

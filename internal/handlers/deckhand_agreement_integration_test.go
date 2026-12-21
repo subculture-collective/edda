@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
@@ -38,6 +39,7 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 	router.Route("/campaigns/{id}", func(r chi.Router) {
 		routes := c.CampaignRoutes(r)
 		routes.Post("/economy/deckhand-agreements", handlers.AnyRulesWrite, a.OpenDeckhandAgreement)
+		routes.Get("/economy/deckhand-agreements/{record}", a.ReadDeckhandAgreement)
 		routes.Post("/action/confirm", handlers.AnyRulesWrite, a.ConfirmAction)
 	})
 	call := func(path string, data []byte, signed bool) *httptest.ResponseRecorder {
@@ -79,7 +81,12 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 	}
 	author(offer(200, true), false, http.StatusUnauthorized)
 	author(offer(200, true), true, http.StatusNotFound)
-	_, err = testPool.Exec(t.Context(), `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved) VALUES($1,1,'Meet','game_action','The deckhand greets you.',ARRAY[$2]::uuid[])`, f.campaign, npc)
+	f.must(game.NewNPCService(q).LogNPCDialogue(t.Context(), domain.NPCDialogueLogEntry{CampaignID: f.campaign, LocationID: f.market, NPCID: npc, FormattedDialogue: "Iona of Salt: Welcome."}))
+
+	_, err = testPool.Exec(t.Context(), "UPDATE npcs SET name=$1 WHERE id=$2", "   ", npc)
+	f.must(err)
+	author(offer(200, true), true, http.StatusNotFound)
+	_, err = testPool.Exec(t.Context(), "UPDATE npcs SET name=$1 WHERE id=$2", "Iona of Salt", npc)
 	f.must(err)
 	author(offer(199, true), true, http.StatusNotFound)
 	author(offer(200, false), true, http.StatusNotFound)
@@ -93,6 +100,23 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 	f.refused(staleRequest, engine.ErrActionRefresh)
 	f.withdraw(stale)
 	id := author(offer(200, true), true, http.StatusCreated)
+	read := func(id uuid.UUID, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		before := f.snapshot()
+		req := httptest.NewRequest(http.MethodGet, "/campaigns/"+f.campaign.String()+"/economy/deckhand-agreements/"+id.String()+"?actor_id="+f.actor.String()+"&location_id="+f.market.String(), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != want || rec.Header().Get("Cache-Control") != "no-store" || f.snapshot() != before {
+			t.Fatalf("read %d %s want %d/no writes", rec.Code, rec.Body, want)
+		}
+		return rec
+	}
+	view := read(id, http.StatusOK)
+	if strings.TrimSpace(view.Body.String()) != `{"npc_name":"Iona of Salt","role":"deckhand","price_cp":200,"duration_seconds":86400}` {
+		t.Fatalf("private review: %s", view.Body)
+	}
+
 	f.wantHolding(srd521.Coins{GP: 20})
 	request := f.request(f.ready(coinQuery(srd521.CoinPayment, id.String(), "paid", "2gp")), uuid.Nil)
 	f.rollsBack(request, coinStages...)
@@ -110,6 +134,7 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 	if again.Code != http.StatusOK || again.Body.String() != rec.Body.String() {
 		t.Fatalf("replay: %d %s", again.Code, again.Body)
 	}
+	read(id, http.StatusNotFound)
 	f.wantHolding(srd521.Coins{GP: 18})
 	var raw []byte
 	f.must(testPool.QueryRow(t.Context(), `SELECT operands->'deckhand_agreement' FROM srd521_coin_receipts WHERE action_id=$1`, request.ActionID).Scan(&raw))
@@ -120,6 +145,7 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 	}
 	overlapping := author(offer(300, true), true, http.StatusCreated)
 	f.unavailable(coinQuery(srd521.CoinPayment, overlapping.String(), "paid", "3gp"), "Work agreement unavailable")
+	read(overlapping, http.StatusNotFound)
 	f.wantHolding(srd521.Coins{GP: 18})
 	f.withdraw(overlapping)
 	f.setDay(2)
