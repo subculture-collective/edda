@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -12,65 +13,77 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// prismaticColors name the eight rays by their d8 face.
-var prismaticColors = []string{"", "Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet", "the eighth ray"}
+var prismaticColors = []string{"", "Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet"}
 
-// confirmPrismaticSpray rolls each ruled creature's own d8 ray and its
-// Dexterity save (#1387). Rays 1 to 5 deal 12d6 of their type, half on a
-// success; the d8 is each creature's own and the caster chooses none. Rays 6, 7
-// and 8 are #1388, #1389 and #1390 and are not played: a creature that rolls
-// one is unaffected and rolls no save.
+// Each creature rolls its own rays and one Dexterity save, including when
+// an eight produces a pair. No condition from the first ray changes the save.
 func confirmPrismaticSpray(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
-	ruled := plan.Area
-	if ruled == nil {
+	if plan.Area == nil || !activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
-	for _, t := range ruled.Creatures {
-		ray, err := srd521.RollPrismaticRay(dice)
+	for _, t := range plan.Area.Creatures {
+		roll, err := srd521.RollPrismaticSpray(dice)
 		if err != nil {
 			return err
-		}
-		label := fmt.Sprintf("ray %d (%s)", ray.Face, prismaticColors[ray.Face])
-		if ray.DamageType == "" {
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: label + " is not played yet (#1388, #1389, #1390): it is unaffected"})
-			continue
 		}
 		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "dexterity", t.Cover, dc, encounter)
 		if err != nil {
 			return err
 		}
-		// Heightened Spell: the named creature saves with Disadvantage. Careful
-		// Spell: a protected creature succeeds without a roll and takes nothing.
 		heightened := plan.Metamagic.Names("heightened-spell", t.ID)
 		saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
 		careful := plan.Metamagic.Names("careful-spell", t.ID)
-		ok := careful
-		if !careful {
-			if ok, err = saver.Save.Resolve(dice); err != nil {
-				return err
-			}
-		}
-		var parts []srd521.DamagePart
-		if amount := srd521.PrismaticRayDamage(ray.Total, ok); amount > 0 && !careful {
-			parts = append(parts, srd521.DamagePart{Type: ray.DamageType, Amount: amount})
-		}
-		h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, "area-"+request.ActionID.String(), encounter, dice)
+		saver.Save.AutoSucceed = saver.Save.AutoSucceed || careful
+		save, err := saver.Save.Roll(dice)
 		if err != nil {
 			return err
 		}
-		outcome := label + ": " + saveWord(ok, "dexterity")
+		roll.SaveDice = save.Dice
+		outcome := saveWord(save.Success, "dexterity")
 		switch {
 		case careful:
 			outcome += " (Careful Spell)"
 		case heightened:
 			outcome += " (Heightened Spell, with Disadvantage)"
 		}
-		if len(parts) == 0 {
-			outcome += ": no damage"
-		} else {
-			outcome += fmt.Sprintf(": takes %s damage", damageList(parts))
+		result := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Prismatic: roll}
+		var labels, effects []string
+		killed := false
+		for i, ray := range roll.Rays {
+			labels = append(labels, fmt.Sprintf("ray %d (%s)", ray.Face, prismaticColors[ray.Face]))
+			rayID := fmt.Sprintf("%s:%s:%d", request.ActionID, t.ID, i)
+			effect := "no effect"
+			switch {
+			case killed:
+				effect = "the creature has already died"
+			case ray.DamageType != "":
+				amount := srd521.PrismaticRayDamage(ray.Total, save.Success)
+				effect = "no damage"
+				if !careful {
+					parts := []srd521.DamagePart{{Type: ray.DamageType, Amount: amount}}
+					h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, "area-"+rayID, encounter, dice)
+					if err != nil {
+						return err
+					}
+					killed = h.Killed
+					if result.HPBefore == nil {
+						result.HPBefore = h.HPBefore
+					}
+					result.HPAfter = h.HPAfter
+					effect = "takes " + damageList(parts) + " damage" + h.Note
+				}
+			case !save.Success && ray.Face == 6:
+				effect, err = confirmPrismaticIndigo(ctx, tx, campaignID, pc, t, encounter, rayID, dc, dice)
+			case !save.Success && ray.Face == 7:
+				effect, err = confirmPrismaticViolet(ctx, tx, campaignID, pc, t, encounter, rayID, dc, dice, plan.Area.Violet)
+			}
+			if err != nil {
+				return err
+			}
+			effects = append(effects, effect)
 		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + h.Note, HPBefore: h.HPBefore, HPAfter: h.HPAfter})
+		result.Outcome = strings.Join(labels, " and ") + ": " + outcome + ": " + strings.Join(effects, ", then ")
+		r.Results = append(r.Results, result)
 	}
 	return nil
 }

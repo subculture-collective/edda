@@ -13,6 +13,7 @@ import (
 // small saved effect. They are cohort spells: a Sorcerer or Wizard whose printed
 // list names one casts it through the spell cohort path with no other change.
 const (
+	KnockSpell            = "knock"
 	AugurySpell           = "augury"
 	DancingLightsSpell    = "dancing-lights"
 	DancingLightsMove     = "move-lights"
@@ -89,6 +90,7 @@ const DivinationAnswerMax = 200
 
 // arcaneWave3Spells are the third wave's casting contracts.
 var arcaneWave3Spells = []CohortSpell{
+	{ID: KnockSpell, Label: "Knock", Level: 2, Casting: CastingAction, RangeFeet: 60},
 	{ID: DancingLightsSpell, Label: "Dancing Lights", Casting: CastingAction, RangeFeet: DancingLightsRange, Concentration: DancingLightsSeconds, Somatic: true, MaterialText: "a bit of phosphorus"},
 	{ID: MageHandSpell, Label: "Mage Hand", Casting: CastingAction, RangeFeet: MageHandRange, Somatic: true},
 	{ID: SeemingSpell, Label: "Seeming", Level: 5, Casting: CastingAction, RangeFeet: 30, Somatic: true, MaxTargets: SeemingMaxWitnesses},
@@ -127,7 +129,7 @@ var arcaneWave3Spells = []CohortSpell{
 // answer or a small saved effect, not damage or a condition.
 func IsArcaneUtility(id string) bool {
 	switch id {
-	case TeleportCircleSpell, DancingLightsSpell, MageHandSpell, SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
+	case KnockSpell, TeleportCircleSpell, DancingLightsSpell, MageHandSpell, SeemingSpell, DisguiseSelfSpell, ClairvoyanceSpell, SilentImageSpell, MisleadSpell, MajorImageSpell, ProgrammedIllusionSpell, MinorIllusionSpell, PrivateSanctumSpell, IllusoryScriptSpell, ScryingSpell, MagicMouthSpell, InstantSummonsSpell, GlibnessSpell, SpeakDeadSpell, ContactOtherPlaneSpell, IdentifySpell, LegendLoreSpell, PrestidigitationSpell, AugurySpell, DivinationSpell, ContinualFlameSpell:
 		return true
 	}
 	return IsPaladinWave3Utility(id)

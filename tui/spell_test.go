@@ -2486,3 +2486,11 @@ func TestTUIMagicAuraMaskCancelConfirmRetry(t *testing.T) {
 		t.Fatalf("source entry or targets changed: %+v", got)
 	}
 }
+
+func TestTUIKnock(t *testing.T) {
+	testSingleSpellChoice(t, "knock", 2)
+}
+
+func TestTUIPrismaticSpray(t *testing.T) {
+	testSingleSpellChoice(t, "prismatic-spray", 7)
+}

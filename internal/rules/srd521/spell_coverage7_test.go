@@ -320,3 +320,18 @@ func TestLevitateAltitude(t *testing.T) {
 		t.Errorf("ending: %d %v", landed, falls)
 	}
 }
+
+func TestPrismaticPair(t *testing.T) {
+	stream := slices.Concat(slices.Repeat([]int{8}, 40), []int{2, 8, 8, 7})
+	d := &seqDice{faces: slices.Concat(stream, slices.Repeat([]int{4}, 12))}
+	r, err := RollPrismaticSpray(d)
+	if err != nil || !slices.Equal(r.Selections, stream) || len(r.Rays) != 2 || r.Rays[0].Total != 48 || r.Rays[1].Face != 7 || d.i != len(d.faces) {
+		t.Fatalf("pair %+v %v", r, err)
+	}
+	if r, err := RollPrismaticSpray(&seqDice{faces: slices.Repeat([]int{8}, 4096)}); err == nil || r != nil {
+		t.Fatal("a broken provider returned a partial pair")
+	}
+	if r, err := RollPrismaticSpray(&seqDice{faces: []int{8, 6, 6}}); err != nil || len(r.Rays) != 2 || r.Rays[0].Face != 6 || r.Rays[1].Face != 6 {
+		t.Fatalf("repeated ray: %+v %v", r, err)
+	}
+}

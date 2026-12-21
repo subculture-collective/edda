@@ -29,6 +29,9 @@ type Affliction struct {
 	// Concentration marks a spell that lasts only while the caster concentrates
 	// on this cast.
 	Concentration bool `json:"concentration,omitempty"`
+	// Persistent keeps an instantaneous effect active until its own save or
+	// ending rule resolves it. It has no spell-duration deadline.
+	Persistent bool `json:"persistent,omitempty"`
 	// FoeCast marks a spell a roster foe cast on the player: it lasts while
 	// the foe concentrates, so its defeat ends it. It is not the player's
 	// Concentration, which never ends it.
@@ -154,7 +157,7 @@ func (e *Encounter) ExpireAfflictions() []Affliction {
 	e.Afflictions = slices.DeleteFunc(e.Afflictions, e.powerWordStunOrphan)
 	var due []Affliction
 	for _, a := range e.Afflictions {
-		if a.powerWordStunSaveOnly() {
+		if a.powerWordStunSaveOnly() || a.Persistent {
 			continue
 		}
 		if e.Round > a.EndsRound || (e.Round == a.EndsRound && e.Turn >= a.EndsTurn) {

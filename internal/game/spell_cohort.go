@@ -1247,6 +1247,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 }
 
 var cohortRules = map[string]string{
+	srd521.KnockSpell:                     "Choose a visible object within 60 feet. Open one mundane lock, bar or obstruction, or suppress Arcane Lock for 10 minutes. The knock is audible up to 300 feet from the target.",
 	srd521.ArcaneSwordSpell:               "A spectral sword hovers at an authorized point within 90 feet while you concentrate, up to 1 minute. Its first melee spell attack reaches 5 feet from the sword, for 4d12 plus your spellcasting modifier Force on a hit. Retain the 250+ GP miniature sword. On later encounter turns choose a visible destination within 30 feet of the sword and repeat its attack as a Bonus Action.",
 	srd521.HallucinatoryTerrainSpell:      "In ten minutes, alter a known natural 150-foot cube within 300 feet to look, sound, and smell like another natural terrain for 24 hours. No tactile, travel, equipment, structure or creature changes. An authorized witness in the cube only perceives its qualified senses.",
 	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
@@ -1654,6 +1655,26 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.SummonDragonSpell:
 		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, now, lock)
+	case spell.ID == srd521.KnockSpell:
+		conditions, conditionErr := casterConditions(ctx, database, campaign, pc)
+		if conditionErr != nil {
+			err = conditionErr
+			break
+		}
+		if conditions.Has(srd521.ConditionBlinded) {
+			blocked = "Knock requires a visible object."
+			break
+		}
+		plan.MaxTargets = 1
+		plan.Targets, err = readCohortObjects(ctx, database, campaign, pc, nil, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
+		if err == nil {
+			plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+				return t.Object == nil || !knockable(t.Object, now)
+			})
+			if len(plan.Targets) == 0 {
+				blocked = "No visible object within 60 feet has a ruled lock, bar or obstruction for Knock."
+			}
+		}
 	case spell.ID == srd521.ArcaneEyeSpell:
 		blocked, err = prepareArcaneEye(ctx, database, campaign, pc, plan, casting, now)
 	case spell.ID == srd521.PrivateSanctumSpell:

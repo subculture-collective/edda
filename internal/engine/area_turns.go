@@ -581,6 +581,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 	if err := r.ghastStenchTurnStart(ctx, encounter); err != nil {
 		return err
 	}
+	if err := r.violetTurn(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	creature := encounter.Active().ID
 	expired := encounter.ExpireAfflictions()
 	if err := recordCharmEnded(ctx, r.tx, r.campaignID, expired); err != nil {

@@ -443,6 +443,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.Dragon != nil {
 			encounter.JoinDragon(*prepared.Dragon)
 		}
+		if err := materializePrismaticIndigo(ctx, tx, campaignID, encounter, dice); err != nil {
+			return nil, err
+		}
 		if !conditions.IsZero() {
 			if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
 				return nil, err

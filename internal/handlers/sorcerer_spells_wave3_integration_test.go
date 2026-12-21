@@ -72,6 +72,9 @@ func (f *featureTable) bystander(name string) uuid.UUID {
 // ruleArea gives the caster a ruled area for spell that names creatures.
 func (f *featureTable) ruleArea(spell string, size int, creatures ...uuid.UUID) {
 	f.t.Helper()
+	if spell == srd521.PrismaticSpraySpell {
+		f.ruleViolet()
+	}
 	ruling := map[string]any{"profile": "spell-area-v1", "location_id": f.location(), "hidden": false, "distance_feet": 0, "clear_path": true, "size_feet": size, "creature_ids": creatures, "half_cover_ids": []uuid.UUID{}, "three_quarters_cover_ids": []uuid.UUID{}, "object_ids": []uuid.UUID{}}
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas}',COALESCE(stats->'srd521_spell_areas','{}'::jsonb)||jsonb_build_object($2::text,$3::jsonb)) WHERE id=$1`, f.actor, spell, encodeJSON(f.t, ruling))
 }
@@ -219,9 +222,7 @@ var hexPattern = regexp.MustCompile(`[0-9a-f]{8,}`)
 
 // #1387: Prismatic Spray. Each creature in the ruled 60-foot Cone rolls its own
 // d8 and Dexterity save; rays 1 to 5 deal 12d6 of their type (half on a
-// success), and a higher slot adds nothing. A creature that rolls 6, 7 or 8 is
-// unaffected here (#1388, #1389, #1390), rolls no save and costs the cast no
-// more. The preview picks no ray.
+// success), and a higher slot adds nothing. The preview picks no ray.
 func TestIntegrationPrismaticSprayRollsEachCreaturesRay(t *testing.T) {
 	f := newCoverage7Table(t, srd521.PrismaticSpraySpell)
 	spray := func(slot int) game.ActionIntent { return castIntent(srd521.PrismaticSpraySpell, slot) }
@@ -275,12 +276,12 @@ func TestIntegrationPrismaticSprayRollsEachCreaturesRay(t *testing.T) {
 		f.endTurnAnyway()
 	}
 
-	// Rays 6, 7 and 8 are not played: no save and no damage, only their d8s.
+	// A successful save prevents both riders of the eighth ray.
 	f.refill()
 	hp, bhp := f.hpOf(f.target), f.hpOf(bystander)
-	other := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(spray(7)), f.actor), 6, 8))
-	if len(other.Results) != 2 || !strings.Contains(other.Results[0].Outcome, "ray 6 (Indigo) is not played yet") || !strings.Contains(other.Results[1].Outcome, "ray 8 (the eighth ray) is not played yet") || f.hpOf(f.target) != hp || f.hpOf(bystander) != bhp {
-		t.Fatalf("unplayed: %+v", other.Results)
+	other := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(spray(7)), f.actor), 6, 20, 8, 6, 7, 20))
+	if len(other.Results) != 2 || !slices.Equal(other.Results[1].Prismatic.Selections, []int{8, 6, 7}) || len(f.encounter().Violet) != 0 || f.foe().Has(srd521.ConditionRestrained) || f.hpOf(f.target) != hp || f.hpOf(bystander) != bhp {
+		t.Fatalf("saved riders: %+v", other.Results)
 	}
 }
 

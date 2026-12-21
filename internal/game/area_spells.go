@@ -109,6 +109,11 @@ type ObjectFacts struct {
 	Attended   *bool       `json:"attended"`
 	// Magical is optional: Shatter damages only an object that states it is not.
 	Magical *bool `json:"magical,omitempty"`
+	// Access lists only the explicitly ruled barriers that prevent access.
+	// Knock opens one mundane barrier, or suppresses an Arcane Lock briefly.
+	Access                    []string `json:"access_preventers,omitempty"`
+	ArcaneLock                *bool    `json:"arcane_lock,omitempty"`
+	ArcaneLockSuppressedUntil *int     `json:"arcane_lock_suppressed_until,omitempty"`
 }
 
 // Ignites reports a flammable object that is neither worn nor carried.
@@ -205,6 +210,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 
 // CohortArea is a ruled area with its resolved creatures and objects.
 type CohortArea struct {
+	Violet    uuid.UUID
 	Ruling    AreaRuling
 	Creatures []CohortTarget
 	Objects   []CohortTarget
@@ -332,7 +338,7 @@ func readCohortObjects(ctx context.Context, database statedb.DBTX, campaign doma
 			return nil, err
 		}
 		var f ObjectFacts
-		if !exactFieldsWith(t.Raw, []string{"profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "armor_class", "flammable", "attended"}, "magical") || json.Unmarshal(t.Raw, &f) != nil {
+		if !exactFieldsWith(t.Raw, []string{"profile", "actor_ids", "location_id", "hidden", "distance_feet", "line_of_sight", "cover", "armor_class", "flammable", "attended"}, "magical", "access_preventers", "arcane_lock", "arcane_lock_suppressed_until") || json.Unmarshal(t.Raw, &f) != nil {
 			continue
 		}
 		space := combat.Space{DistanceFeet: f.Distance, LineOfSight: f.Sight, Cover: f.Cover}
@@ -850,10 +856,15 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				return "Slow needs an active encounter: its repeated saves and turn limits are tracked only there.", nil
 			}
 		}
-		needDefense := area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength" || area.Ability == "charisma"
+		needDefense := spell.ID == srd521.PrismaticSpraySpell || area.Ability == "constitution" || area.Ability == "wisdom" || area.Ability == "strength" || area.Ability == "charisma"
 		var reason string
 		if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, needDefense, lock); err != nil || plan.Area == nil {
 			return reason, err
+		}
+		if spell.ID == srd521.PrismaticSpraySpell {
+			if reason, err := preparePrismatic(ctx, database, campaign.ID, pc.Stats, plan.Area, lock); reason != "" || err != nil {
+				return reason, err
+			}
 		}
 		switch {
 		case restrains(spell.ID) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {

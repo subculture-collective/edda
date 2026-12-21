@@ -41,7 +41,7 @@ const (
 	// PrismaticSpraySpell is a level 7 Action, Self, instantaneous: each
 	// creature in a 60-foot Cone makes a Dexterity saving throw and a d8 picks
 	// its own ray (#1387). Rays 1 to 5 deal 12d6 of their type, half on a
-	// success. Ray 6, 7 and 8 are #1388, #1389 and #1390 and are not played.
+	// success. Rays 6 and 7 impose conditions. Ray 8 selects two rays.
 	PrismaticSpraySpell  = "prismatic-spray"
 	PrismaticSpraySource = prefix + "spells/prismatic-spray"
 	// PrismaticRaySides is the d8 each creature rolls for its ray, and
@@ -194,7 +194,7 @@ func DominateSeconds(spell string, slot int) int {
 func IsDominateSpell(id string) bool { return id == DominatePersonSpell || id == DominateMonsterSpell }
 
 // PrismaticRay is the ray one d8 face picks: the damage type of rays 1 to 5,
-// and false for 6, 7 and 8, which are not played.
+// and false for 6, 7 and 8, which have no direct damage dice.
 func PrismaticRay(face int) (string, bool) {
 	t, ok := PrismaticRays[face]
 	return t, ok
@@ -217,14 +217,63 @@ func RollPrismaticRay(dice Dice) (PrismaticRayRoll, error) {
 	if err != nil {
 		return PrismaticRayRoll{}, err
 	}
-	r := PrismaticRayRoll{Face: faces[0]}
+	return rollRayDamage(faces[0], dice)
+}
+
+func rollRayDamage(face int, dice Dice) (PrismaticRayRoll, error) {
+	r := PrismaticRayRoll{Face: face}
 	t, ok := PrismaticRay(r.Face)
 	if !ok {
 		return r, nil
 	}
 	r.DamageType = t
+	var err error
 	if r.Dice, r.Total, err = RollCohortDice(PrismaticRayDice, PrismaticRayDie, dice); err != nil {
 		return PrismaticRayRoll{}, err
+	}
+	return r, nil
+}
+
+// PrismaticRoll preserves the selection stream (including rejected eights)
+// and the individual damage rolls. Both rays share one Dexterity save.
+type PrismaticRoll struct {
+	Selections []int              `json:"selections"`
+	Rays       []PrismaticRayRoll `json:"rays"`
+	SaveDice   []int              `json:"save_dice,omitempty"`
+}
+
+func RollPrismaticSpray(dice Dice) (*PrismaticRoll, error) {
+	first, err := RollPrismaticRay(dice)
+	if err != nil {
+		return nil, err
+	}
+	r := &PrismaticRoll{Selections: []int{first.Face}}
+	if first.Face != 8 {
+		r.Rays = []PrismaticRayRoll{first}
+		return r, nil
+	}
+	// A broken provider that returns only eights must fail the entire
+	// confirmation. Never turn an incomplete pair into a one-ray result.
+	var faces []int
+	for len(faces) < 2 {
+		if len(r.Selections) >= 4096 {
+			return nil, fmt.Errorf("prismatic ray dice source failed to produce two rays")
+		}
+		_, face, err := RollCohortDice(1, PrismaticRaySides, dice)
+		if err != nil {
+			return nil, err
+		}
+		r.Selections = append(r.Selections, face)
+		if face != 8 {
+			faces = append(faces, face)
+		}
+	}
+	for _, face := range faces {
+		ray, err := rollRayDamage(face, dice)
+		if err != nil {
+			return nil, err
+		}
+		r.Rays = append(r.Rays, ray)
 	}
 	return r, nil
 }

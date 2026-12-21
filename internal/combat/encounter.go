@@ -294,6 +294,7 @@ func (e *Encounter) Public() *Encounter {
 	}
 	copy.Mocked = slices.DeleteFunc(slices.Clone(e.Mocked), func(id uuid.UUID) bool { return slices.Contains(e.PrivateMocked, id) })
 	copy.PrivateMocked = nil
+	copy.Violet = nil
 	copy.Mount = nil
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
@@ -498,6 +499,7 @@ type Encounter struct {
 	Sleep  *SleepEffect     `json:"sleep,omitempty"`
 	Hold   *HoldEffect      `json:"hold,omitempty"`
 	Timed  []TimedCondition `json:"timed,omitempty"`
+	Violet []VioletRay      `json:"prismatic_violet,omitempty"`
 	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
 	Afflictions []Affliction `json:"afflictions,omitempty"`
 	// TurnEffects are the effects that act when a creature's turn starts or

@@ -238,10 +238,11 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if err != nil {
 		return err
 	}
-	ok, err := saver.Save.Resolve(r.dice)
+	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
 	}
+	ok := save.Success
 	name := actorName(encounter, a.TargetID)
 	label := a.Spell
 	if s, found := srd521.CohortSpellByID(a.Spell); found {
@@ -250,6 +251,10 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(a.Spell)}}
 	if a.Spell == srd521.FleshToStoneSpell {
 		return r.stoneRepeat(ctx, encounter, a, receipt, ok)
+	}
+	if a.Spell == srd521.PrismaticSpraySpell {
+		receipt.Dice = save.Dice
+		return r.prismaticIndigoRepeat(ctx, encounter, a, receipt, ok)
 	}
 	if ok {
 		encounter.EndAffliction(a.TargetID, a.CastID)

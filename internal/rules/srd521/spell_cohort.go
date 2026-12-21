@@ -898,6 +898,7 @@ type CohortCastReceipt struct {
 
 // CohortResult is the cast's outcome for one target.
 type CohortResult struct {
+	Prismatic     *PrismaticRoll       `json:"prismatic,omitempty"`
 	TargetID      string               `json:"target_id,omitempty"`
 	Target        string               `json:"target"`
 	Outcome       string               `json:"outcome"`
