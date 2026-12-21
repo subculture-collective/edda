@@ -243,6 +243,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/transport/vessels", handlers.AnyRulesWrite, actionH.DeclareTransport(srd521.TransportVessel))
 						campaign.Post("/transport/barding", handlers.AnyRulesWrite, actionH.DeclareBarding)
 						campaign.Post("/transport/vessels/{vessel}/berth", handlers.AnyRulesWrite, actionH.SetVesselBerth)
+						campaign.Get("/transport/vessels/{vessel}/berth-location", actionH.VesselBerthLocation)
+						campaign.Put("/transport/vessels/{vessel}/berth-location", handlers.AnyRulesWrite, actionH.VesselBerthLocation)
 						campaign.Post("/transport/vessels/{vessel}/damage", handlers.AnyRulesWrite, actionH.DamageVessel)
 						campaign.Delete("/transport/records/{record}", handlers.AnyRulesWrite, actionH.WithdrawTransport)
 						campaign.Get("/crafting/rulings", actionH.ListCraftRulings)
