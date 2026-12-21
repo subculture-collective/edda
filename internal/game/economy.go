@@ -32,6 +32,7 @@ type EconomySale struct {
 
 // EconomyPlan is everything a confirmation commits.
 type EconomyPlan struct {
+	Deckhand *PaidDeckhandAgreement `json:",omitempty"`
 	// Holding and After are set only when coins move.
 	Holding *CoinHolding
 	After   *srd521.Coins
@@ -278,6 +279,16 @@ func (e *economyPreparation) chargePayment(ctx context.Context) error {
 		var facts ChargeFacts
 		if err := json.Unmarshal(record.Facts, &facts); err != nil {
 			return err
+		}
+		if facts.Deckhand != nil {
+			agreement, err := preparePaidDeckhand(ctx, e.database, e.campaign, e.pc, record, facts, e.lock)
+			if errors.Is(err, ErrDeckhandUnavailable) {
+				return e.refuse("Work agreement unavailable.")
+			}
+			if err != nil {
+				return err
+			}
+			e.plan.Deckhand = agreement
 		}
 		if offer := facts.Service; offer != nil {
 			if e.pc.CurrentLocationID == nil || *e.pc.CurrentLocationID != offer.LocationID {

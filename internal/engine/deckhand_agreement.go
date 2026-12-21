@@ -1,0 +1,34 @@
+package engine
+
+import (
+	"context"
+	"errors"
+
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func (e *Engine) OpenDeckhandAgreement(ctx context.Context, campaign, owner, actor uuid.UUID, offer game.DeckhandOffer) (uuid.UUID, error) {
+	if owner == uuid.Nil || actor == uuid.Nil {
+		return uuid.Nil, ErrRulingNotFound
+	}
+	record, err := e.openEconomyRecord(ctx, campaign, owner, game.RecordCharge, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
+		c, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, actor, owner, true)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, "", nil, ErrRulingNotFound
+		}
+		if err != nil {
+			return nil, "", nil, err
+		}
+		facts, err := game.BindDeckhandOffer(ctx, tx, c, pc, offer)
+		if errors.Is(err, game.ErrDeckhandUnavailable) {
+			return nil, "", nil, ErrRulingNotFound
+		}
+		return &actor, "", facts, err
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return record.ID, nil
+}

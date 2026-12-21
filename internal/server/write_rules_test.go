@@ -111,6 +111,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/alignment-approval":        handlers.AnyRulesWrite,
 	"PUT /backgrounds":                         handlers.AnyRulesWrite,
 	"POST /economy/charges":                    handlers.AnyRulesWrite,
+	"POST /economy/deckhand-agreements":        handlers.AnyRulesWrite,
 	"PUT /economy/settlement":                  handlers.AnyRulesWrite,
 	"POST /economy/offers":                     handlers.AnyRulesWrite,
 	"POST /economy/valuables":                  handlers.AnyRulesWrite,
