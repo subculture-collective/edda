@@ -208,8 +208,8 @@ record a new current ruling.
 
 ### Author purchased Potion aid on the web; administer it in the TUI
 
-1. While the patient can trade, enable magic-item trading and open a
-   GM-priced sell offer for the **basic Potion of Healing**. Buy that copy
+1. While the patient can trade, [enable magic-item trading and open a basic
+   Potion of Healing sell offer](basic-potion-market.md). Buy that copy
    with the patient's own coins. Keep it in accessible carried inventory;
    a Potion packed in a Backpack or loaded as animal or vehicle cargo does
    not qualify.
