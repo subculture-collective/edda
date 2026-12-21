@@ -32,6 +32,17 @@ Use the same public identifier for the book's `subject` and the question's
 The topic, skill and DC appear in history. A new declaration replaces
 the character's pending ruling and invalidates the previous preview.
 
+In the trusted terminal, use `/as NAME /gm book-study list` to list this
+character's exact owned purchased Books. Then use, for example,
+`/as NAME /gm book-study review 1 arcana 15 occult-lore accurate-nonfiction`.
+Only attest accurate nonfiction after verifying it. Review the public topic,
+skill and DC, and whether the existing pending ruling will be replaced.
+Use `/confirm-gm` or `/cancel-gm`. A changed ruling or selected Book needs a
+fresh list and review. If delivery is uncertain, check history and list again;
+the terminal does not retry the write. The existing terminal Consult action
+still uses the default character; selecting another character for authoring
+does not change or add a Consult command.
+
 Outside combat, select Consult in inventory or use `/consult` with the
 item UUID in the terminal. Previewing or cancelling leaves the ruling
 available. Confirming rolls one Intelligence check with +5 for the

@@ -212,7 +212,7 @@ func readNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor 
 	if err != nil {
 		return nil, err
 	}
-	bought, err := readPurchasedNutritionRations(ctx, db, campaign, actor, lock)
+	bought, err := readPurchasedNutritionItems(ctx, db, campaign, actor, lock, "rations")
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +404,11 @@ func PrepareNutritionPlan(ctx context.Context, db statedb.DBTX, c domain.Campaig
 	if err != nil {
 		return nil, err
 	}
+	boughtSkins, err := readPurchasedNutritionItems(ctx, db, c.ID, pc.ID, lock, "waterskin")
+	if err != nil {
+		return nil, err
+	}
+	skins = append(skins, boughtSkins...)
 	covered, partial, err := GoodberryDayCoverage(ctx, db, c.ID, pc.ID, day)
 	if err != nil {
 		return nil, err

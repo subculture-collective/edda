@@ -64,7 +64,7 @@ func (v recordViews) notify(notice string) {
 // failed one counts too: its effects may have been saved before the failure.
 func changesRecords(msg tea.Msg) bool {
 	switch msg.(type) {
-	case msgs.RefreshRecordsMsg, gmSavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
+	case msgs.RefreshRecordsMsg, gmSavedMsg, gmBookStudySavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
 		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
 		explorationConfirmedMsg, coinConfirmedMsg, packConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
 		saveDamageConfirmedMsg:

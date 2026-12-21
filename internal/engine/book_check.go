@@ -15,6 +15,10 @@ import (
 // DeclareBookCheck records one public, owner-adjudicated check. A new
 // declaration supersedes an earlier question and invalidates its preview.
 func (e *Engine) DeclareBookCheck(ctx context.Context, campaign, owner uuid.UUID, b game.BookRuling) error {
+	return e.declareBookCheck(ctx, campaign, owner, b, nil)
+}
+
+func (e *Engine) declareBookCheck(ctx context.Context, campaign, owner uuid.UUID, b game.BookRuling, expected *expectedBookStudy) error {
 	if owner == uuid.Nil {
 		return ErrRulingNotFound
 	}
@@ -26,7 +30,11 @@ func (e *Engine) DeclareBookCheck(ctx context.Context, campaign, owner uuid.UUID
 	if _, ok := b.BookStudy.Roll(); !ok {
 		return RulingRefusal{Reason: "Declare an accurate nonfiction source, matching topic, supported Intelligence skill and public DC."}
 	}
-	if err := rulingCharacter(ctx, tx, campaign, owner, b.Actor); err != nil {
+	if expected != nil {
+		if err := checkReviewedBookStudy(ctx, tx, campaign, owner, b, *expected); err != nil {
+			return err
+		}
+	} else if err := rulingCharacter(ctx, tx, campaign, owner, b.Actor); err != nil {
 		return err
 	}
 	var raw []byte

@@ -582,7 +582,11 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	creature := encounter.Active().ID
-	for _, a := range encounter.ExpireAfflictions() {
+	expired := encounter.ExpireAfflictions()
+	if err := recordCharmEnded(ctx, r.tx, r.campaignID, expired); err != nil {
+		return err
+	}
+	for _, a := range expired {
 		label := a.Spell
 		if s, ok := srd521.CohortSpellByID(a.Spell); ok {
 			label = s.Label
