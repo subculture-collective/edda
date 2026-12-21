@@ -15,7 +15,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     let location = scene;
     let revision = 7;
-    let mode: 'eligible' | 'bound' | 'neutral' | 'foreign' = 'eligible';
+    let mode: 'eligible' | 'bound' | 'neutral' | 'foreign' | 'mismatched' = 'eligible';
     let lose = true;
     const operations: string[] = [];
     const operands = () => ({ actor_id: actor, location_id: location, vessel_revision: revision });
@@ -44,7 +44,7 @@ for (const width of [390, 1440]) {
         expect(requestURL.searchParams.toString()).toBe('actor_id=' + actor);
         if (mode === 'neutral') return route.fulfill({ json: { binding: null } });
         if (mode === 'foreign') return route.fulfill({ status: 404, json: { error: 'private undisclosed vessel' } });
-        return route.fulfill({ json: { vessel_id: vessel, vessel_name: 'The Lantern', actor_id: actor, current_scene_id: location,
+        return route.fulfill({ json: { vessel_id: mode === 'mismatched' ? atSea : vessel, vessel_name: 'The Lantern (Sailing Ship)', actor_id: actor, current_scene_id: location,
           vessel_revision: revision, binding: mode === 'bound' ? operands() : null } });
       }
       expect(req.method()).toBe('PUT');
@@ -77,11 +77,18 @@ for (const width of [390, 1440]) {
     await expect(panel.getByRole('status')).toContainText('Nothing was sent');
     await expect(panel).not.toContainText('private undisclosed vessel');
 
+    mode = 'mismatched';
+    await check.click();
+    await expect(panel.getByRole('status')).toContainText('No current eligible vessel and actor scene were confirmed');
+    await expect(review).toHaveCount(0);
+    expect(operations.filter(method => method === 'PUT')).toEqual([]);
+
     mode = 'eligible';
     await check.click();
     await expect(panel.getByRole('status')).toContainText('No current berth binding was confirmed');
     await review.click();
     await expect(panel.getByRole('group')).toContainText(scene);
+    await expect(panel.getByRole('group')).toContainText('The Lantern (Sailing Ship)');
     await panel.getByRole('button', { name: 'Cancel berth binding' }).click();
     expect(operations.filter(method => method === 'PUT')).toEqual([]);
 

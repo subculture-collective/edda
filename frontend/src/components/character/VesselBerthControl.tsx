@@ -24,7 +24,7 @@ export function VesselBerthControl({ campaignId, actorId, vessels }: {
 }
 
 function sameScope(a: Scope, b: Scope) {
-  return a.vessel === b.vessel && a.name === b.name && matchesBinding(a, b);
+  return a.vessel === b.vessel && matchesBinding(a, b);
 }
 
 function matchesBinding(binding: Binding, scope: Scope) {
@@ -54,10 +54,10 @@ function BerthForm({ campaignId, actorId, vessels }: {
     if (scene.actor_id !== actorId || !isID(scene.location_id)) return undefined;
     const current = await apiFetch<Readback>(vesselPath(chosen.id) + actor, init);
     const revision = current.vessel_revision;
-    if (current.vessel_id !== chosen.id || current.vessel_name !== chosen.name || current.actor_id !== actorId ||
+    if (current.vessel_id !== chosen.id || typeof current.vessel_name !== 'string' || !current.vessel_name.trim() || current.actor_id !== actorId ||
       current.current_scene_id !== scene.location_id || typeof revision !== 'number' ||
       !Number.isSafeInteger(revision) || revision < 1) return undefined;
-    const scope = { vessel: chosen.id, name: chosen.name, actor_id: actorId, location_id: scene.location_id, vessel_revision: revision };
+    const scope = { vessel: chosen.id, name: current.vessel_name, actor_id: actorId, location_id: scene.location_id, vessel_revision: revision };
     if (current.binding === null) return { scope, bound: false };
     if (current.binding && matchesBinding(current.binding, scope)) return { scope, bound: true };
     return undefined;
