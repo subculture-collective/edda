@@ -40,7 +40,7 @@ var actorCommands = map[string]bool{
 	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false, "/spell": false,
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/jump": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/scroll-light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
-	"/unpack": false, "/item": false, "/ally-aid": false,
+	"/unpack": false, "/item": false, "/ally-aid": false, "/purchased-healers-kit": false,
 	"/utilize": false,
 	"/coins":   false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
@@ -76,6 +76,10 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			a.systemSay("Choosing a character is unavailable.")
 			return a, nil, true
 		}
+		if cmd, _, _ := strings.Cut(msg.command, " "); cmd == "/purchased-healers-kit" && msg.actor.ID.String() != msg.name {
+			a.systemSay("That exact active character is unavailable.")
+			return a, nil, true
+		}
 		// A list's follow-up hint, such as "/light red 2", leaves /as out.
 		a.systemSay(fmt.Sprintf("Acting as %s for this command only. Start a follow-up preview with /as %s too.", msg.actor.Name, msg.name))
 		// The preview commands capture this context, so only this command acts
@@ -105,6 +109,14 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		if command != "" {
 			words := strings.Fields(command)
 			noArguments, known := actorCommands[words[0]]
+			if words[0] == "/purchased-healers-kit" {
+				id, err := uuid.Parse(name)
+				if err != nil || id == uuid.Nil || id.String() != name {
+					a.systemSay("Use /as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID.")
+					return a, nil, true
+				}
+			}
+
 			if !known || (noArguments && len(words) > 1) || name == "" {
 				a.systemSay(actorUsage)
 				return a, nil, true
