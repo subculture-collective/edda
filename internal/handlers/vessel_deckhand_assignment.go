@@ -19,7 +19,7 @@ func (h *ActionHandlers) VesselDeckhands(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s, ok := h.Engine.(interface {
-		ReadVesselDeckhands(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) ([]engine.VesselDeckhandView, error)
+		ReadVesselDeckhands(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (*engine.VesselDeckhandList, error)
 		ChangeVesselDeckhand(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, engine.VesselDeckhandRequest, bool) error
 	})
 	if !ok {
@@ -37,9 +37,7 @@ func (h *ActionHandlers) VesselDeckhands(w http.ResponseWriter, r *http.Request)
 			h.writeRulingError(w, err, "vessel or assignment unavailable")
 			return
 		}
-		writeJSON(w, http.StatusOK, struct {
-			Deckhands []engine.VesselDeckhandView `json:"deckhands"`
-		}{out})
+		writeJSON(w, http.StatusOK, out)
 		return
 	}
 	var request engine.VesselDeckhandRequest

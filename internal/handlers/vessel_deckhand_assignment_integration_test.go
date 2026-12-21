@@ -60,8 +60,11 @@ func testVesselDeckhandAssignment(t *testing.T, f *coinFixture, token string, np
 	id := uuid.New()
 	r := engine.VesselDeckhandRequest{ActorID: f.actor, SceneID: f.market, Revision: v.Revision, PaymentID: payment, EventID: id, AssignmentID: id}
 	call("GET", v.ID, nil, "", 401)
-	if out := call("GET", v.ID, nil, token, 200); !strings.Contains(out, payment.String()) || strings.Contains(out, "assignment_id") {
-		t.Fatalf("missing private eligible offer: %s", out)
+	var view engine.VesselDeckhandList
+	f.must(json.Unmarshal([]byte(call("GET", v.ID, nil, token, 200)), &view))
+	if view.Scope == nil || *view.Scope != (engine.VesselDeckhandScope{VesselID: v.ID, ActorID: f.actor, SceneID: f.market, Revision: v.Revision}) ||
+		len(view.Deckhands) != 1 || view.Deckhands[0].PaymentID != payment || view.Deckhands[0].AssignmentID != nil {
+		t.Fatalf("missing exact scoped private eligible offer: %+v", view)
 	}
 	wrong := r
 	wrong.PaymentID = uuid.New()
@@ -88,17 +91,18 @@ func testVesselDeckhandAssignment(t *testing.T, f *coinFixture, token string, np
 	otherScene := f.location("Other dock")
 	_, err := testPool.Exec(t.Context(), `UPDATE player_characters SET current_location_id=$1,updated_at=clock_timestamp() WHERE id=$2`, otherScene, f.actor)
 	f.must(err)
-	if out := strings.TrimSpace(call("GET", v.ID, nil, token, 200)); out != `{"deckhands":[]}` {
+	if out := strings.TrimSpace(call("GET", v.ID, nil, token, 200)); out != `{"scope":null,"deckhands":[]}` {
 		t.Fatalf("previous scene appeared: %s", out)
 	}
 	_, err = testPool.Exec(t.Context(), `UPDATE player_characters SET current_location_id=$1,updated_at=clock_timestamp() WHERE id=$2`, f.market, f.actor)
 	f.must(err)
-	if out := strings.TrimSpace(call("GET", v.ID, nil, token, 200)); out != `{"deckhands":[]}` {
-		t.Fatalf("older assignment revived: %s", out)
+	f.must(json.Unmarshal([]byte(call("GET", v.ID, nil, token, 200)), &view))
+	if view.Scope == nil || len(view.Deckhands) != 0 {
+		t.Fatal("older assignment revived")
 	}
 	_, err = e.SetVesselBerth(t.Context(), f.campaign, testUserID, v.ID, game.VesselBerth{Berthed: false})
 	f.must(err)
-	if out := strings.TrimSpace(call("GET", v.ID, nil, token, 200)); out != `{"deckhands":[]}` {
+	if out := strings.TrimSpace(call("GET", v.ID, nil, token, 200)); out != `{"scope":null,"deckhands":[]}` {
 		t.Fatalf("stale assignment: %s", out)
 	}
 	release := r
@@ -111,8 +115,9 @@ func testVesselDeckhandAssignment(t *testing.T, f *coinFixture, token string, np
 		t.Fatalf("explicit reassignment failed: %s", out)
 	}
 	f.setDay(3)
-	if out := strings.TrimSpace(call("GET", other.ID, nil, token, 200)); out != `{"deckhands":[]}` {
-		t.Fatalf("expired agreement: %s", out)
+	f.must(json.Unmarshal([]byte(call("GET", other.ID, nil, token, 200)), &view))
+	if view.Scope == nil || view.Scope.VesselID != other.ID || len(view.Deckhands) != 0 {
+		t.Fatal("expired agreement remained eligible")
 	}
 	expired := rival
 	expired.EventID = uuid.New()

@@ -27,6 +27,20 @@ type VesselDeckhandView struct {
 	AssignmentID *uuid.UUID `json:"assignment_id,omitempty"`
 }
 
+// VesselDeckhandScope comes from the same locked read as the roster. The
+// location is the current actor-bound berth attestation, not occupancy.
+type VesselDeckhandScope struct {
+	VesselID uuid.UUID `json:"vessel_id"`
+	ActorID  uuid.UUID `json:"actor_id"`
+	SceneID  uuid.UUID `json:"location_id"`
+	Revision int       `json:"vessel_revision"`
+}
+
+type VesselDeckhandList struct {
+	Scope     *VesselDeckhandScope `json:"scope"`
+	Deckhands []VesselDeckhandView `json:"deckhands"`
+}
+
 func vesselDeckhandScope(ctx context.Context, tx pgx.Tx, campaign, owner, vessel, actor uuid.UUID) (domain.Campaign, domain.PlayerCharacter, *game.Transport, error) {
 	if owner == uuid.Nil || actor == uuid.Nil || vessel == uuid.Nil {
 		return domain.Campaign{}, domain.PlayerCharacter{}, nil, ErrRulingNotFound
@@ -61,7 +75,7 @@ func vesselDeckhandBerth(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc 
 	return scene, err
 }
 
-func (e *Engine) ReadVesselDeckhands(ctx context.Context, campaign, owner, vessel, actor uuid.UUID) ([]VesselDeckhandView, error) {
+func (e *Engine) ReadVesselDeckhands(ctx context.Context, campaign, owner, vessel, actor uuid.UUID) (*VesselDeckhandList, error) {
 	tx, done, err := e.beginRuling(ctx, campaign, owner)
 	if err != nil {
 		return nil, err
@@ -71,7 +85,7 @@ func (e *Engine) ReadVesselDeckhands(ctx context.Context, campaign, owner, vesse
 	if err != nil {
 		return nil, err
 	}
-	out := []VesselDeckhandView{}
+	out := &VesselDeckhandList{Deckhands: []VesselDeckhandView{}}
 	scene, err := vesselDeckhandBerth(ctx, tx, campaign, pc, t)
 	if errors.Is(err, ErrRulingNotFound) {
 		return out, nil
@@ -79,6 +93,7 @@ func (e *Engine) ReadVesselDeckhands(ctx context.Context, campaign, owner, vesse
 	if err != nil {
 		return nil, err
 	}
+	out.Scope = &VesselDeckhandScope{VesselID: t.ID, ActorID: pc.ID, SceneID: scene, Revision: t.Revision}
 	rows, err := tx.Query(ctx, `SELECT action_id FROM srd521_coin_receipts WHERE campaign_id=$1 AND character_id=$2 AND operands ? 'deckhand_agreement' ORDER BY action_id`, campaign, actor)
 	if err != nil {
 		return nil, err
@@ -109,7 +124,7 @@ func (e *Engine) ReadVesselDeckhands(ctx context.Context, campaign, owner, vesse
 			}
 			v.AssignmentID = &id
 		}
-		out = append(out, v)
+		out.Deckhands = append(out.Deckhands, v)
 	}
 	return out, nil
 }
