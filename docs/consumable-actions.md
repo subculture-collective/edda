@@ -90,3 +90,18 @@ It does not cover an ally’s potion, aid at 0 HP, or any other potion tier.
    after a restart.
 
 The existing basic Potion and ally-aid commands are unchanged.
+
+### Drink the purchased Greater Potion on the Web
+
+In the character’s inventory, open **Greater Potion of Healing**, select
+the bottle under **Drink Greater Potion of Healing**, and choose **Preview
+greater potion**. The server decides whether this exact item can be used; a
+matching display name is not proof of purchase or eligibility. If the preview
+is available, choose **Confirm greater potion** or **Cancel greater potion**.
+The same self-use and outside-encounter limits apply.
+
+If confirmation is uncertain, the Web does not send another attempt on its
+own. **Retry greater potion** resends the same pending action, not a new
+dose. On reload the panel checks for an already-saved receipt and, if found,
+shows it under **Saved greater potion result**. It does not take another dose
+just to recover that result.
