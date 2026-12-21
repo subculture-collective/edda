@@ -10,8 +10,8 @@ const isID = (id: unknown): id is string => typeof id === 'string' &&
 
 type Scope = { vessel_id: string; actor_id: string; location_id: string; vessel_revision: number };
 type Scene = { id: string; name: string };
-type View = { scope: Scope; visited_scenes: Scene[]; deck: Scene | null };
-type Draft = { scope: Scope; scene: Scene };
+type View = { scope: Scope; visited_scenes: Scene[]; deck: Scene | null; prior_deck?: Scene; prior_identity_unavailable?: boolean };
+type Draft = { scope: Scope; scene: Scene; historical: boolean };
 
 function sameScope(a: Scope, b: Scope) {
   return a.vessel_id === b.vessel_id && a.actor_id === b.actor_id &&
@@ -38,7 +38,12 @@ function decode(value: unknown, actorId: string, vesselId: string): View | undef
   }
   const deck = v.deck;
   if (deck !== null && (!isScene(deck) || !scenes.some(scene => sameScene(scene, deck)))) return undefined;
-  return { scope: s, visited_scenes: scenes, deck };
+  const prior = v.prior_deck;
+  const unavailable = v.prior_identity_unavailable;
+  if (prior !== undefined && (!isScene(prior) || !scenes.some(scene => sameScene(scene, prior)))) return undefined;
+  if (unavailable !== undefined && unavailable !== true) return undefined;
+  if ((deck && (prior || unavailable)) || (prior && unavailable)) return undefined;
+  return { scope: s, visited_scenes: scenes, deck, prior_deck: prior, prior_identity_unavailable: unavailable };
 }
 
 export function VesselDeckIdentityControl({ campaignId, actorId, vessels }: {
@@ -64,7 +69,8 @@ function DeckForm({ campaignId, actorId, vessels }: {
   useEffect(() => () => pending.current?.abort(), []);
 
   const vessel = vessels.find(v => v.id === vesselId);
-  const scene = view?.visited_scenes.find(s => s.id === sceneId);
+  const choices = view?.prior_deck ? [view.prior_deck] : view?.visited_scenes ?? [];
+  const scene = choices.find(s => s.id === sceneId);
   const path = (id: string) => buildCampaignPath(campaignId, 'transport', 'vessels', id, 'deck-identity');
   const query = '?' + new URLSearchParams({ actor_id: actorId });
   async function read(id: string, signal: AbortSignal) {
@@ -90,7 +96,8 @@ function DeckForm({ campaignId, actorId, vessels }: {
       }
       setView(fresh);
       if (!reviewed) return;
-      if (!sameScope(fresh.scope, reviewed.scope) || fresh.deck ||
+      if (!sameScope(fresh.scope, reviewed.scope) || fresh.deck || fresh.prior_identity_unavailable ||
+        reviewed.historical !== !!fresh.prior_deck || (fresh.prior_deck && !sameScene(fresh.prior_deck, reviewed.scene)) ||
         !fresh.visited_scenes.some(choice => sameScene(choice, reviewed.scene))) {
         setMessage('The vessel, shore, revision, or visited scene changed. Nothing was sent. Check and review again.');
         return;
@@ -138,16 +145,19 @@ function DeckForm({ campaignId, actorId, vessels }: {
     {message && <p role="status">{message}</p>}
     {view?.deck && <p>Current designated physical deck: {view.deck.name}.</p>}
     {view && !view.deck && <p>No current physical deck designation was confirmed at this berth revision.</p>}
-    {view && !view.deck && !view.visited_scenes.length && <p>No eligible previously visited scenes were confirmed.</p>}
-    {view && !view.deck && !!view.visited_scenes.length && <label>Previously visited scene
+    {view?.prior_deck && <p>Previously designated physical deck: {view.prior_deck.name}. This is not current for this berth revision. Only the same deck can be re-attested.</p>}
+    {view?.prior_identity_unavailable && <p>A prior deck identity exists but is not independently confirmed for this actor. No replacement is available.</p>}
+    {view && !view.deck && !view.prior_identity_unavailable && !choices.length && <p>No eligible previously visited scenes were confirmed.</p>}
+    {view && !view.deck && !view.prior_identity_unavailable && !!choices.length && <label>Previously visited scene
       <select className={picker} value={sceneId} disabled={busy || !!draft} onChange={event => setSceneId(event.target.value)}>
         <option value="" disabled>Choose a visited scene</option>
-        {view.visited_scenes.map(choice => <option key={choice.id} value={choice.id}>{choice.name} ({choice.id.slice(-8)})</option>)}
+        {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.name} ({choice.id.slice(-8)})</option>)}
       </select>
     </label>}
-    {view && scene && !view.deck && !draft && <button className={button} type="button" disabled={busy}
-      onClick={() => setDraft({ scope: view.scope, scene })}>Review deck designation</button>}
+    {view && scene && !view.deck && !view.prior_identity_unavailable && !draft && <button className={button} type="button" disabled={busy}
+      onClick={() => setDraft({ scope: view.scope, scene, historical: !!view.prior_deck })}>{view.prior_deck ? "Review same-deck re-attestation" : "Review deck designation"}</button>}
     {draft && vessel && <div role="group" aria-label="Review irrevocable physical deck designation" className="space-y-2">
+      {draft.historical && <p>Re-attest the same physical deck at the current berth revision. This does not replace it.</p>}
       <p>Confirm that {draft.scene.name} ({draft.scene.id}) is the actual physical deck of {vessel.name} ({draft.scope.vessel_id}). The deck identity cannot be replaced once saved.</p>
       <p>Actor {draft.scope.actor_id}, current shore scene {draft.scope.location_id}, vessel revision {draft.scope.vessel_revision}.</p>
       <button className={button} type="button" disabled={busy}

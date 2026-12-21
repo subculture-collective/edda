@@ -114,4 +114,27 @@ VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain
 	if view.Scope != nil || view.Deck != nil || len(view.Visited) != 0 {
 		t.Fatal("stale deck exposed")
 	}
+	// Another scene becomes genuinely visited, but is not a replacement
+	// for the previously designated physical deck at a new berth revision.
+	_, err = testPool.Exec(t.Context(), `INSERT INTO location_connections(from_location_id,to_location_id,bidirectional,campaign_id,srd521_route)
+VALUES($1,$2,true,$3,'{"profile":"travel-route-v1","distance_feet":5280,"terrain":"grassland","good_road":true}')`, f.market, unknown, f.campaign)
+	f.must(err)
+	travel(unknown)
+	travel(f.market)
+	vesselPath := "/transport/vessels/" + v.ID.String()
+	f.must(json.Unmarshal([]byte(call("POST", vesselPath+"/berth", `{"berthed":true}`, token, 200)), &v))
+	call("PUT", vesselPath+"/berth-location", fmt.Sprintf(`{"actor_id":%q,"location_id":%q,"vessel_revision":%d}`, f.actor, f.market, v.Revision), token, 200)
+	view = engine.VesselDeckIdentityView{}
+	f.must(json.Unmarshal([]byte(call("GET", read, "", token, 200)), &view))
+	if view.Scope == nil || view.Scope.Revision != v.Revision || view.Deck != nil || view.PriorDeck == nil || view.PriorDeck.ID != deck || len(view.Visited) != 2 {
+		t.Fatalf("old deck must be historical only at end of berth transition: %+v", view)
+	}
+	call("PUT", path, d(v, unknown, true), token, 409)
+	reaffirmed := call("PUT", path, d(v, deck, true), token, 200)
+	view = engine.VesselDeckIdentityView{}
+	f.must(json.Unmarshal([]byte(reaffirmed), &view))
+	if view.Deck == nil || view.Deck.ID != deck || view.PriorDeck != nil || reaffirmed != call("GET", read, "", token, 200) {
+		t.Fatalf("same scene did not become current after explicit re-attestation: %+v", view)
+	}
+
 }

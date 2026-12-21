@@ -16,9 +16,11 @@ type VesselDeckScene struct {
 }
 
 type VesselDeckIdentityView struct {
-	Scope   *VesselDeckhandScope `json:"scope"`
-	Visited []VesselDeckScene    `json:"visited_scenes"`
-	Deck    *VesselDeckScene     `json:"deck"`
+	Scope                    *VesselDeckhandScope `json:"scope"`
+	Visited                  []VesselDeckScene    `json:"visited_scenes"`
+	Deck                     *VesselDeckScene     `json:"deck"`
+	PriorDeck                *VesselDeckScene     `json:"prior_deck,omitempty"`
+	PriorIdentityUnavailable bool                 `json:"prior_identity_unavailable,omitempty"`
 }
 
 type VesselDeckIdentityDeclaration struct {
@@ -111,8 +113,15 @@ func (e *Engine) vesselDeckIdentity(ctx context.Context, campaign, owner, vessel
 		return nil, err
 	}
 	if d == nil {
-		if savedRevision == t.Revision {
-			out.Deck = find(savedDeck)
+		if savedDeck != uuid.Nil {
+			if prior := find(savedDeck); prior == nil {
+				// Never reveal a scene that the selected actor cannot verify.
+				out.PriorIdentityUnavailable = true
+			} else if savedRevision == t.Revision {
+				out.Deck = prior
+			} else {
+				out.PriorDeck = prior
+			}
 		}
 		return out, nil
 	}

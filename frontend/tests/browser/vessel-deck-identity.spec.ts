@@ -9,6 +9,7 @@ const moved = '33333333-3333-4333-8333-333333333333';
 const vessel = '44444444-4444-4444-8444-444444444444';
 const party = '55555555-5555-4555-8555-555555555555';
 const atSea = '66666666-6666-4666-8666-666666666666';
+const other = { id: "88888888-8888-4888-8888-888888888888", name: "Other platform" };
 const deck = { id: '77777777-7777-4777-8777-777777777777', name: 'Salt platform' };
 
 for (const width of [390, 1440]) {
@@ -20,6 +21,7 @@ for (const width of [390, 1440]) {
     let mode: 'neutral' | 'foreign' | 'mismatch' | 'eligible' = 'neutral';
     let visited = [deck];
     let saved: typeof deck | null = null;
+    let savedRevision = 0;
     const operations: string[] = [];
     const row = { row: 'Rowboat', hit_points: 50, hit_points_maximum: 50, berth: 'berthed' };
     await page.route(root, route => route.fulfill({ json: { ...campaign(), rules_version: 'srd-5.2.1' } }));
@@ -40,7 +42,8 @@ for (const width of [390, 1440]) {
       expect(req.headers().authorization).toBe('Bearer fixture-token');
       operations.push(req.method());
       const payload = () => ({ scope: { vessel_id: vessel, actor_id: mode === 'mismatch' ? party : actor,
-        location_id: location, vessel_revision: revision }, visited_scenes: visited, deck: saved });
+        location_id: location, vessel_revision: revision }, visited_scenes: visited, deck: savedRevision === revision ? saved : null,
+        prior_deck: saved && savedRevision !== revision ? saved : undefined });
       if (req.method() === 'GET') {
         expect(url.searchParams.toString()).toBe('actor_id=' + actor);
         if (mode === 'neutral') return route.fulfill({ json: { scope: null, visited_scenes: [], deck: null } });
@@ -52,6 +55,7 @@ for (const width of [390, 1440]) {
       expect(req.postDataJSON()).toEqual({ actor_id: actor, shore_id: shore, deck_id: deck.id,
         vessel_revision: revision, physical_deck: true });
       saved = deck;
+      savedRevision = revision;
       return width === 390 ? route.abort('failed') : route.fulfill({ json: payload() });
     });
     await signIn(page);
@@ -116,5 +120,19 @@ for (const width of [390, 1440]) {
     await check.click();
     await expect(panel).toContainText('Current designated physical deck: Salt platform.');
     expect(operations.filter(x => x === 'PUT')).toHaveLength(1);
+
+    revision++;
+    visited = [deck, other];
+    await check.click();
+    await expect(panel).toContainText('Previously designated physical deck: Salt platform.');
+    await expect(panel).not.toContainText('Current designated physical deck: Salt platform.');
+    await expect(scenePicker.locator('option')).toHaveCount(2);
+    await expect(scenePicker).not.toContainText(other.name);
+    await scenePicker.selectOption(deck.id);
+    await panel.getByRole('button', { name: 'Review same-deck re-attestation' }).click();
+    await expect(draft).toContainText('This does not replace it.');
+    await agree.click();
+    await expect(panel).toContainText('Current designated physical deck: Salt platform.');
+    expect(operations.filter(x => x === 'PUT')).toHaveLength(2);
   });
 }
