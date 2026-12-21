@@ -52,8 +52,13 @@ func TestSpellNeedsVerbal(t *testing.T) {
 		{ID: "cure-wounds", Components: []string{"verbal", "somatic"}},
 		{ID: "silent", Components: []string{"somatic"}},
 		{ID: "undescribed"},
+		{ID: IllusoryScriptSpell, Components: []string{"somatic", "material"}},
+		{ID: ExpeditiousRetreatSpell, Components: []string{"verbal", "somatic"}},
 	}}}
-	for spell, want := range map[string]bool{"cure-wounds": true, "silent": false, "undescribed": true, "unknown": true} {
+	for spell, want := range map[string]bool{"cure-wounds": true, "silent": false, "undescribed": true, "unknown": true,
+		IllusoryScriptSpell: false, IllusoryScriptSpell + ":" + ScriptDismiss: false,
+		IllusoryScriptSpell + ":dismiss": true, IllusoryScriptSpell + ":" + ScriptDismiss + ":other": true,
+		ExpeditiousRetreatSpell: true} {
 		if got := SpellNeedsVerbal(sheet, spell); got != want {
 			t.Errorf("%s: %v", spell, got)
 		}

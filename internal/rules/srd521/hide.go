@@ -73,6 +73,11 @@ func HideReason(s HideScene) string {
 // component. A spell the sheet does not describe is treated as Verbal, so the
 // condition ends rather than outlast an unknown cast.
 func SpellNeedsVerbal(sheet *CharacterSheet, spell string) bool {
+	// This exact follow-up dismisses an existing writing effect; it is
+	// not a new spell or a spoken command.
+	if spell == IllusoryScriptSpell+":"+ScriptDismiss {
+		return false
+	}
 	if sheet == nil || sheet.Spellcasting == nil {
 		return true
 	}

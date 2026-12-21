@@ -69,16 +69,25 @@ func TestIntegrationNativeIllusoryScriptDismissDuringEncounter(t *testing.T) {
 		return mark
 	}
 	original := read()
+	call("POST", "/confirm", c.request(game.ActionIntent{Kind: srd521.ShortRest}, uuid.Nil), http.StatusOK)
 	foe := c.foe(60, "none")
 	c.dice.values, c.dice.calls = []int{14, 0}, 0
 	call("POST", "/confirm", c.request(game.ActionIntent{Kind: combat.EncounterStart}, foe), http.StatusOK)
 	if c.dice.calls != 2 {
 		t.Fatal("native initiative did not roll both sides")
 	}
+	// The original fixture owns known combat geometry; only the actual
+	// signed Hide action rolls and creates a Hidden instance.
+	c.exec(`UPDATE npcs SET properties=jsonb_set(jsonb_set(properties,'{srd521_target,line_of_sight}','false'),'{srd521_target,cover}','"three-quarters"') WHERE id=$1`, foe)
+	c.dice.values, c.dice.calls = []int{17}, 0
+	call("POST", "/confirm", c.request(game.ActionIntent{Kind: combat.EncounterHide}, uuid.Nil), http.StatusOK)
+	if c.dice.calls != 1 {
+		t.Fatal("native Hide did not roll")
+	}
 	before, err := game.ReadEncounter(ctx, testPool, c.campaign)
 	c.must(err)
-	if before == nil || before.Active().ID != c.actor || !before.Budget.Action {
-		t.Fatal("ordinary encounter does not have expected active character budget")
+	if before == nil || before.Active().ID != c.actor || before.Budget.Action || before.Active().Hidden == nil {
+		t.Fatal("ordinary encounter does not have a successful live Hide and spent Action")
 	}
 	dismiss := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.IllusoryScriptSpell + ":" + srd521.ScriptDismiss}
 	preview := c.prepare(dismiss)
@@ -96,13 +105,36 @@ func TestIntegrationNativeIllusoryScriptDismissDuringEncounter(t *testing.T) {
 	if after == nil || !reflect.DeepEqual(after.Budget, before.Budget) || after.Turn != before.Turn || after.Round != before.Round {
 		t.Fatal("dismissal spent or moved a turn")
 	}
+	// Private spell history intentionally omits the spell payload. Check
+	// the authorized saved result as well as authoritative reloaded state.
+	receipt, err := e.GetActionReceipt(ctx, c.campaign, req.ActionID)
+	c.must(err)
+	if receipt.Result == nil || len(receipt.Result.AppliedToolCalls) != 1 {
+		t.Fatal("missing exact saved action")
+	}
+	var payload struct {
+		Encounter *combat.Encounter `json:"encounter"`
+	}
+	c.must(json.Unmarshal(receipt.Result.AppliedToolCalls[0].Result, &payload))
+	if payload.Encounter == nil || payload.Encounter.Active().Hidden == nil ||
+		!reflect.DeepEqual(payload.Encounter.Active().Hidden, before.Active().Hidden) ||
+		!reflect.DeepEqual(after.Active().Hidden, before.Active().Hidden) {
+		t.Fatal("dismissal ended the existing Hide")
+	}
 	if m := read(); !m.Dismissed || m.CastID != original.CastID || m.Script.Original != private {
 		t.Fatal("dismissal changed unrelated source or original writing")
 	}
 	var spent int
-	c.must(testPool.QueryRow(ctx, `SELECT (stats#>>'{srd521,features,pact_slots_spent}')::int FROM player_characters WHERE id=$1`, c.actor).Scan(&spent))
-	if spent != 1 {
+	c.must(testPool.QueryRow(ctx, `SELECT COALESCE((stats#>>'{srd521,features,pact_slots_spent}')::int,0) FROM player_characters WHERE id=$1`, c.actor).Scan(&spent))
+	if spent != 0 {
 		t.Fatal("dismissal spent another slot")
+	}
+	verbal := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.ExpeditiousRetreatSpell, SlotLevel: 1}
+	call("POST", "/confirm", c.request(verbal, c.actor), http.StatusOK)
+	control, err := game.ReadEncounter(ctx, testPool, c.campaign)
+	c.must(err)
+	if control == nil || control.Active().Hidden != nil {
+		t.Fatal("actual verbal nonattack control failed to end Hide")
 	}
 	var history string
 	c.must(testPool.QueryRow(ctx, `SELECT COALESCE(string_agg(llm_response||COALESCE(tool_calls::text,''),' '),'') FROM session_logs WHERE campaign_id=$1`, c.campaign).Scan(&history))
