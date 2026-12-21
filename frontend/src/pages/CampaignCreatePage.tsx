@@ -119,6 +119,7 @@ export function CampaignCreatePage() {
   const [trinket, setTrinket] = useState<CreationTrinketChoice>(noCreationTrinket);
   // Package B is what the supported Cleric always started with.
   const [equipment, setEquipment] = useState<ClericEquipment>('b');
+  const [humanSize, setHumanSize] = useState<'' | 'small' | 'medium'>('');
 
   const [isStartingCampaignInterview, setIsStartingCampaignInterview] = useState(false);
   const [isSteppingCampaignInterview, setIsSteppingCampaignInterview] = useState(false);
@@ -339,7 +340,7 @@ export function CampaignCreatePage() {
         const response = await startCharacterInterview(campaignProfile, rulesMode === 'crunch' ? 'srd-5.2.1' : 'legacy');
         setCharacterInterviewSessionId(response.session_id);
         setCharacterInterviewTranscript([createTranscriptEntry('assistant', response.message)]);
-        if (response.done && response.profile) { setCharacterInterviewSessionId(null); setCharacterProfile(response.profile); setWizardStep('confirmation'); }
+        if (response.done && response.profile) { setCharacterInterviewSessionId(null); setHumanSize(''); setCharacterProfile(response.profile); setWizardStep('confirmation'); }
       } catch (error) {
         setCharacterInterviewError(mutationErrorMessage(error));
       } finally {
@@ -374,7 +375,7 @@ export function CampaignCreatePage() {
       }
 
       setCharacterInterviewSessionId(null);
-      setCharacterProfile(response.profile);
+      setHumanSize(''); setCharacterProfile(response.profile);
       setWizardStep('confirmation');
     } catch (error) {
       setCharacterInterviewError(mutationErrorMessage(error));
@@ -384,6 +385,7 @@ export function CampaignCreatePage() {
   }
 
   function handleGuidedCharacterSubmit(value: CharacterGuidedFormData) {
+    setHumanSize('');
     setCharacterGuidedForm(value);
     setCharacterGuidedError(null);
     const profile = buildCharacterProfileFromGuidedAttributes(value);
@@ -429,6 +431,7 @@ export function CampaignCreatePage() {
         character_profile: isSRDCleric(characterProfile)
           ? { ...characterProfile, rules_choices: { origin: 'Human', class: 'Cleric', background: 'Acolyte', equipment } }
           : characterProfile,
+        ...(rulesMode === 'crunch' && isSRDCleric(characterProfile) && humanSize ? { human_size: humanSize } : {}),
         rules_mode: rulesMode ?? undefined,
         rules_version: rulesMode === 'crunch' ? 'srd-5.2.1' : undefined,
         spawn_package: buildCharacterSpawnPackage(characterProfile, campaignProfile, campaignSummary),
@@ -676,6 +679,19 @@ export function CampaignCreatePage() {
             errorMessage={confirmationError}
           >
             {isSRDCleric(characterProfile) && <CreationEquipment value={equipment} disabled={isBuildingWorld} onChange={setEquipment} />}
+            {rulesMode === 'crunch' && isSRDCleric(characterProfile) && <label className="block text-sm">
+              Human size (optional)
+              <select className="ml-2 rounded-md border border-pewter bg-ink px-2 py-1" value={humanSize} disabled={isBuildingWorld}
+                onChange={event => {
+                  const selected = event.target.value;
+                  setHumanSize(selected === 'small' || selected === 'medium' ? selected : '');
+                }}>
+                <option value="">Leave unspecified</option>
+                <option value="small">Small</option>
+                <option value="medium">Medium</option>
+              </select>
+            </label>}
+
             {rulesMode === 'crunch' && supportsSRDBuild(characterProfile) && <CreationTrinket disabled={isBuildingWorld} onChange={setTrinket} />}
           </ConfirmationPanel>
         );

@@ -61,7 +61,7 @@ export function stepCharacterInterview(sessionId: string, input: string): Promis
   });
 }
 
-export function buildCampaignWorld(request: BuildWorldRequest): Promise<BuildWorldResponse> {
+export function buildCampaignWorld(request: BuildWorldRequest & { human_size?: 'small' | 'medium' }): Promise<BuildWorldResponse> {
   return apiFetch<BuildWorldResponse>(buildStartupPath('world'), {
     method: 'POST',
     body: request,

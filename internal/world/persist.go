@@ -85,6 +85,10 @@ func PersistCharacterProfile(
 // PersistSupportedCharacter saves the supported SRD creation fixture
 // with its derived vitals and catalogue identifier for action handling.
 func PersistSupportedCharacter(ctx context.Context, queries statedb.Querier, campaignID, userID uuid.UUID, profile *CharacterProfile, build *srd521.SupportedBuild, startingLocationID *uuid.UUID) (statedb.PlayerCharacter, error) {
+	return persistSupportedCharacter(ctx, queries, campaignID, userID, profile, build, startingLocationID, "")
+}
+
+func persistSupportedCharacter(ctx context.Context, queries statedb.Querier, campaignID, userID uuid.UUID, profile *CharacterProfile, build *srd521.SupportedBuild, startingLocationID *uuid.UUID, size humanStartingSize) (statedb.PlayerCharacter, error) {
 	if profile == nil {
 		return statedb.PlayerCharacter{}, fmt.Errorf("persist supported SRD character: nil profile")
 	}
@@ -96,6 +100,9 @@ func PersistSupportedCharacter(ctx context.Context, queries statedb.Querier, cam
 	var envelope map[string]any
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		return statedb.PlayerCharacter{}, fmt.Errorf("parse SRD stats: %w", err)
+	}
+	if size != "" {
+		envelope[srd521.SizeKey] = string(size)
 	}
 	envelope["concept"] = profile.Concept
 	envelope["personality"] = profile.Personality

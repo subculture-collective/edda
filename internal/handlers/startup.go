@@ -291,7 +291,10 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req api.WorldBuildRequest
+	var req struct {
+		api.WorldBuildRequest
+		HumanSize json.RawMessage `json:"human_size"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -321,6 +324,16 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var humanSize *string
+	if len(req.HumanSize) != 0 {
+		var selected string
+		if err := json.Unmarshal(req.HumanSize, &selected); err != nil || selected == "" {
+			writeError(w, http.StatusBadRequest, world.ErrStartingHumanSize.Error())
+			return
+		}
+		humanSize = &selected
+	}
+
 	if version == domain.RulesVersionSRD521 {
 		_, err = world.ValidateRulesCharacter(req.CharacterProfile)
 		if err != nil {
@@ -334,6 +347,7 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		Summary:          strings.TrimSpace(req.Summary),
 		Profile:          req.Profile,
 		CharacterProfile: req.CharacterProfile,
+		HumanSize:        humanSize,
 		SpawnPackage:     spawnPackage,
 		RulesMode:        strings.TrimSpace(req.RulesMode),
 		RulesVersion:     version,
@@ -345,7 +359,7 @@ func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, message)
 		return
 	}
-	if errors.Is(err, domain.ErrCharacterNameRequired) || errors.Is(err, domain.ErrCharacterNameTooLong) {
+	if errors.Is(err, domain.ErrCharacterNameRequired) || errors.Is(err, domain.ErrCharacterNameTooLong) || errors.Is(err, world.ErrStartingHumanSize) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

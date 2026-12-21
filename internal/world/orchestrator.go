@@ -34,11 +34,13 @@ type OrchestratorInput struct {
 	Summary          string             // campaign description/summary
 	Profile          *CampaignProfile
 	CharacterProfile *CharacterProfile
-	SpawnPackage     *CharacterSpawnPackage
-	RulesMode        string
-	RulesVersion     domain.RulesVersion
-	Pool             db.DBTX
-	UserID           uuid.UUID
+	// HumanSize is an explicit final startup choice, never interview output.
+	HumanSize    *string
+	SpawnPackage *CharacterSpawnPackage
+	RulesMode    string
+	RulesVersion domain.RulesVersion
+	Pool         db.DBTX
+	UserID       uuid.UUID
 	// Trinket takes the user's saved creation trinket roll; nil takes none.
 	// It needs Pool.
 	Trinket *TrinketSelection
@@ -110,6 +112,11 @@ func (o *Orchestrator) Run(ctx context.Context, input OrchestratorInput, progres
 			spawn.Items = nil
 			input.SpawnPackage = &spawn
 		}
+	}
+
+	size, err := startingHumanSize(input.HumanSize, supportedBuild)
+	if err != nil {
+		return nil, err
 	}
 
 	logger().Info("orchestrator started",
@@ -194,7 +201,7 @@ func (o *Orchestrator) Run(ctx context.Context, input OrchestratorInput, progres
 		}
 		var characterRow statedb.PlayerCharacter
 		if input.RulesVersion == domain.RulesVersionSRD521 {
-			characterRow, err = PersistSupportedCharacter(ctx, queries, campaignUUID, input.UserID, input.CharacterProfile, supportedBuild, locPtr)
+			characterRow, err = persistSupportedCharacter(ctx, queries, campaignUUID, input.UserID, input.CharacterProfile, supportedBuild, locPtr, size)
 		} else {
 			characterRow, err = PersistCharacterProfile(ctx, queries, campaignUUID, input.UserID, input.CharacterProfile, locPtr)
 		}
