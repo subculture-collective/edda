@@ -19,7 +19,18 @@ type VesselBerthBinding struct {
 	Revision   int       `json:"vessel_revision"`
 }
 
-func (e *Engine) VesselBerthLocation(ctx context.Context, campaign, owner, vessel, actor uuid.UUID) (*VesselBerthBinding, error) {
+// VesselBerthView supplies operands for an owner attestation. CurrentSceneID
+// describes the actor, never an inferred physical location of the vessel.
+type VesselBerthView struct {
+	VesselID       uuid.UUID           `json:"vessel_id"`
+	VesselName     string              `json:"vessel_name"`
+	ActorID        uuid.UUID           `json:"actor_id"`
+	CurrentSceneID uuid.UUID           `json:"current_scene_id"`
+	Revision       int                 `json:"vessel_revision"`
+	Binding        *VesselBerthBinding `json:"binding"`
+}
+
+func (e *Engine) VesselBerthLocation(ctx context.Context, campaign, owner, vessel, actor uuid.UUID) (*VesselBerthView, error) {
 	return e.vesselBerthLocation(ctx, campaign, owner, vessel, actor, nil)
 }
 
@@ -27,10 +38,14 @@ func (e *Engine) BindVesselBerthLocation(ctx context.Context, campaign, owner, v
 	if binding.LocationID == uuid.Nil || binding.Revision < 1 {
 		return nil, RulingRefusal{Reason: "Choose a known current scene and an exact vessel revision."}
 	}
-	return e.vesselBerthLocation(ctx, campaign, owner, vessel, binding.ActorID, &binding)
+	view, err := e.vesselBerthLocation(ctx, campaign, owner, vessel, binding.ActorID, &binding)
+	if err != nil {
+		return nil, err
+	}
+	return view.Binding, nil
 }
 
-func (e *Engine) vesselBerthLocation(ctx context.Context, campaign, owner, vessel, actor uuid.UUID, binding *VesselBerthBinding) (*VesselBerthBinding, error) {
+func (e *Engine) vesselBerthLocation(ctx context.Context, campaign, owner, vessel, actor uuid.UUID, binding *VesselBerthBinding) (*VesselBerthView, error) {
 	if owner == uuid.Nil || actor == uuid.Nil || vessel == uuid.Nil {
 		return nil, ErrRulingNotFound
 	}
@@ -65,6 +80,7 @@ func (e *Engine) vesselBerthLocation(ctx context.Context, campaign, owner, vesse
 		}
 		return nil, conflict("The vessel must already be berthed.")
 	}
+	view := &VesselBerthView{VesselID: t.ID, VesselName: t.Title(), ActorID: actor, CurrentSceneID: *pc.CurrentLocationID, Revision: t.Revision}
 	if binding != nil {
 		if *pc.CurrentLocationID != binding.LocationID {
 			return nil, ErrRulingNotFound
@@ -81,7 +97,10 @@ VALUES ($1,$2,$3,$4,$5) ON CONFLICT (vessel_id,vessel_revision) DO NOTHING`, cam
 	err = tx.QueryRow(ctx, `SELECT actor_id,location_id,vessel_revision FROM srd521_vessel_berth_bindings
 WHERE campaign_id=$1 AND vessel_id=$2 AND actor_id=$3 AND vessel_revision=$4`, campaign, vessel, actor, t.Revision).
 		Scan(&observed.ActorID, &observed.LocationID, &observed.Revision)
-	if binding == nil && (errors.Is(err, pgx.ErrNoRows) || err == nil && observed.LocationID != *pc.CurrentLocationID) {
+	if binding == nil && errors.Is(err, pgx.ErrNoRows) {
+		return view, nil
+	}
+	if binding == nil && err == nil && observed.LocationID != *pc.CurrentLocationID {
 		return nil, nil
 	}
 	if err != nil {
@@ -95,5 +114,6 @@ WHERE campaign_id=$1 AND vessel_id=$2 AND actor_id=$3 AND vessel_revision=$4`, c
 			return nil, err
 		}
 	}
-	return &observed, nil
+	view.Binding = &observed
+	return view, nil
 }

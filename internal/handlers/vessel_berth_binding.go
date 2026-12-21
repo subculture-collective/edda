@@ -18,34 +18,43 @@ func (h *ActionHandlers) VesselBerthLocation(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	service, ok := h.Engine.(interface {
-		VesselBerthLocation(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (*engine.VesselBerthBinding, error)
+		VesselBerthLocation(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (*engine.VesselBerthView, error)
 		BindVesselBerthLocation(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, engine.VesselBerthBinding) (*engine.VesselBerthBinding, error)
 	})
 	if !ok {
 		writeError(w, http.StatusServiceUnavailable, "GM rulings unavailable")
 		return
 	}
-	var result *engine.VesselBerthBinding
-	var err error
+	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method == http.MethodGet {
 		actor, parseErr := uuid.Parse(r.URL.Query().Get("actor_id"))
 		if parseErr != nil || actor == uuid.Nil {
 			writeError(w, http.StatusBadRequest, "actor_id is required")
 			return
 		}
-		result, err = service.VesselBerthLocation(r.Context(), campaign, owner, vessel, actor)
-	} else {
-		var binding engine.VesselBerthBinding
-		if !decodeRuling(w, r, &binding) {
+		view, err := service.VesselBerthLocation(r.Context(), campaign, owner, vessel, actor)
+		if err != nil {
+			h.writeRulingError(w, err, "vessel not found")
 			return
 		}
-		result, err = service.BindVesselBerthLocation(r.Context(), campaign, owner, vessel, binding)
+		if view != nil {
+			writeJSON(w, http.StatusOK, view)
+			return
+		}
+		writeJSON(w, http.StatusOK, struct {
+			Binding *engine.VesselBerthBinding `json:"binding"`
+		}{nil})
+		return
 	}
+	var binding engine.VesselBerthBinding
+	if !decodeRuling(w, r, &binding) {
+		return
+	}
+	result, err := service.BindVesselBerthLocation(r.Context(), campaign, owner, vessel, binding)
 	if err != nil {
 		h.writeRulingError(w, err, "vessel not found")
 		return
 	}
-	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, http.StatusOK, struct {
 		Binding *engine.VesselBerthBinding `json:"binding"`
 	}{result})

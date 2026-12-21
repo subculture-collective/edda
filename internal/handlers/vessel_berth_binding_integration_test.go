@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -42,6 +43,9 @@ func TestIntegrationOwnedVesselBerthLocation(t *testing.T) {
 		}
 		out := httptest.NewRecorder()
 		r.ServeHTTP(out, req)
+		if want == 200 && strings.Contains(path, "/berth-location") && out.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatal("berth response must not be cached")
+		}
 		if out.Code != want {
 			t.Fatalf("%s %s: %d, want %d: %s", method, path, out.Code, want, out.Body.String())
 		}
@@ -71,12 +75,21 @@ func TestIntegrationOwnedVesselBerthLocation(t *testing.T) {
 	call("PUT", write, body(f.actor, other.market, vessel.Revision), token, 404)
 	call("PUT", write, body(f.actor, uuid.New(), vessel.Revision), token, 404)
 	call("PUT", write, body(f.actor, f.market, vessel.Revision-1), token, 409)
-	binding := body(f.actor, f.market, vessel.Revision)
+	var view engine.VesselBerthView
+	f.must(json.Unmarshal([]byte(call("GET", read, "", token, 200)), &view))
+	if view.Binding != nil || view.VesselID != vessel.ID || view.ActorID != f.actor || view.CurrentSceneID != f.market || view.Revision != vessel.Revision || view.VesselName != vessel.Title() {
+		t.Fatalf("wrong initial binding operands: %+v", view)
+	}
+	binding := body(view.ActorID, view.CurrentSceneID, view.Revision)
 	var before string
 	f.must(testPool.QueryRow(t.Context(), `SELECT to_jsonb(t)::text FROM srd521_transports t WHERE id=$1`, vessel.ID).Scan(&before))
 	created := call("PUT", write, binding, token, 200)
-	if !strings.Contains(created, f.market.String()) || created != call("PUT", write, binding, token, 200) || created != call("GET", read, "", token, 200) {
+	if !strings.Contains(created, f.market.String()) || created != call("PUT", write, binding, token, 200) {
 		t.Fatal("expected exact idempotent binding and readback")
+	}
+	f.must(json.Unmarshal([]byte(call("GET", read, "", token, 200)), &view))
+	if view.Binding == nil || view.Binding.LocationID != f.market || view.Binding.ActorID != f.actor || view.Binding.Revision != vessel.Revision {
+		t.Fatalf("wrong active binding: %+v", view.Binding)
 	}
 	var after string
 	f.must(testPool.QueryRow(t.Context(), `SELECT to_jsonb(t)::text FROM srd521_transports t WHERE id=$1`, vessel.ID).Scan(&after))
@@ -90,6 +103,9 @@ func TestIntegrationOwnedVesselBerthLocation(t *testing.T) {
 	absent()
 	call("PUT", write, binding, token, 409)
 	call("POST", path+"/berth", `{"berthed":true}`, token, 200)
-	absent()
+	f.must(json.Unmarshal([]byte(call("GET", read, "", token, 200)), &view))
+	if view.Binding != nil || view.Revision <= vessel.Revision {
+		t.Fatalf("stale binding still visible: %+v", view)
+	}
 	call("PUT", write, binding, token, 409)
 }
