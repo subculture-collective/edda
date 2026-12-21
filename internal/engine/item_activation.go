@@ -27,6 +27,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if plan != nil && plan.Goodberry != nil {
 		return confirmGoodberry(ctx, tx, campaignID, pc, prepared, request)
 	}
+	if plan != nil && plan.GreaterPotion != nil {
+		return confirmGreaterPotion(ctx, tx, campaignID, pc, prepared, dice)
+	}
 	if plan == nil {
 		return nil, ErrActionRefresh
 	}

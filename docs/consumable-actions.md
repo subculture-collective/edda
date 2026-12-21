@@ -68,3 +68,39 @@ inventory refresh and transcript receipts. They prove UI behavior separately
 from database durability; 390 pixels is a viewport, not a physical phone.
 The existing shared Go/API result remains available to TUI consumers; this change
 does not add a terminal target-selection screen.
+
+## Drink a purchased Greater Potion in the trusted TUI
+
+This is self-use only, outside an active encounter. The character must be
+conscious, injured, and carrying their own single dose of the exact Greater
+Potion of Healing variant from a valid [magic-item purchase](coin-actions.md#magic-items).
+It does not cover an ally’s potion, aid at 0 HP, or any other potion tier.
+
+1. Preview with `/as ACTOR-UUID /drink-greater-potion ITEM-ID` using the
+   character's and the purchased potion's exact IDs. Nothing is rolled or
+   consumed in preview.
+2. Use `/confirm-drink-greater-potion` without an `/as` prefix, or
+   `/cancel-drink-greater-potion` to leave the potion unused. Drinking is a
+   Bonus Action: roll **4d4 + 4**, restore no more than the character’s missing
+   Hit Points, and consume one dose. The result reports the healing; it does
+   not show the price or private purchase receipt.
+3. If delivery is uncertain and the same terminal session still has this
+   action pending, `/confirm-drink-greater-potion` retries that exact action.
+   Do not start a new preview just to retry. This does not promise recovery
+   after a restart.
+
+The existing basic Potion and ally-aid commands are unchanged.
+
+### Drink the purchased Greater Potion on the Web
+
+In the character’s inventory, choose **Preview greater potion …** for the
+bottle you want to drink. The server decides whether this exact item can be used; a
+matching display name is not proof of purchase or eligibility. If the preview
+is available, choose **Confirm greater potion** or **Cancel greater potion**.
+The same self-use and outside-encounter limits apply.
+
+If confirmation is uncertain, the Web does not send another attempt on its
+own. **Retry greater potion** resends the same pending action, not a new
+dose. On reload the panel checks for an already-saved receipt and, if found,
+shows it under **Saved greater potion result**. It does not take another dose
+just to recover that result.

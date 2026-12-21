@@ -26,6 +26,7 @@ type ItemPlan struct {
 	OilSquare     *OilSquarePlan
 	Lamp          *LampPlan
 	Goodberry     *GoodberryPlan
+	GreaterPotion *GreaterPotionPlan
 	Book          *BookConsultation
 	Writing       *WritingPlan
 	Tool          *srd521.ToolRoll
@@ -75,6 +76,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	if strings.HasSuffix(intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(intent.EntryID, srd521.OilSquareIgnite) {
 		return prepareOilSquare(ctx, database, campaign, pc, intent, result, lock)
+	}
+	if raw, found := strings.CutSuffix(intent.EntryID, DrinkGreaterPotionSuffix); found {
+		return prepareGreaterPotion(ctx, database, campaign, pc, intent, result, raw, lock)
 	}
 	rawBerry, giveBerry := strings.CutSuffix(intent.EntryID, ":give")
 	rawBerry, eatBerry := strings.CutSuffix(rawBerry, ":eat")

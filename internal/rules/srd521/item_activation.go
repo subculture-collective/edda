@@ -229,6 +229,7 @@ type ItemReceipt struct {
 	HeldSummons    *HeldSummonsReceipt   `json:"held_summons,omitempty"`
 	OilSquare      *OilSquareReceipt     `json:"oil_square,omitempty"`
 	Lamp           *LampReceipt          `json:"lamp,omitempty"`
+	GreaterPotion  *GreaterPotionReceipt `json:"greater_potion,omitempty"`
 	Goodberry      *GoodberryReceipt     `json:"goodberry,omitempty"`
 	Utilize        *CheckReceipt         `json:"utilize,omitempty"`
 	Task           string                `json:"task,omitempty"`

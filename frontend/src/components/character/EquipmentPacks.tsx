@@ -24,10 +24,11 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="ammo store" />
     <InventoryAction {...props} mode="ammo recovery" />
     <InventoryAction {...props} mode="healers kit" />
+    <InventoryAction {...props} mode="greater potion" />
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'healers kit' }) {
+function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'healers kit' | 'greater potion' }) {
   const unpack = mode === 'unpack';
   const targeted = mode === 'berry give' || mode === 'healers kit';
   const targetLabel = mode === 'healers kit' ? 'Helping ally' : 'Co-located recipient';
@@ -41,6 +42,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     'ammo store': ['ammo-store', 'Ammunition stores', 'Store ammunition'],
     'ammo recovery': ['ammo-recover', 'Battlefield ammunition', 'Recover ammunition'],
     'healers kit':['healers-kit','Healer’s Kit','Use Healer’s Kit'],
+    'greater potion':['greater-potion','Greater Potion of Healing','Drink Greater Potion of Healing'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
     armor: ['armor', 'Leather Armor', 'Change armor'],
@@ -58,6 +60,14 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
       if (slug !== 'arrows' && slug !== 'bolts' && item.properties.srd521_ammunition_unit !== 'piece') return [];
       if (typeof item.properties.srd521_ammo_store === 'string') return [{ entry: item.id + ':remove', label: 'Remove ' + item.name + ' from store' }];
       return owned.filter(store => store.quantity === 1 && itemSlug(store) === (slug === 'arrows' ? 'quiver' : slug === 'bolts' ? 'case-crossbow-bolt' : 'pouch')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
+    }
+    if (mode === 'greater potion') {
+      // Only a candidate for preview. The server verifies the actual signed
+      // purchase receipt, access, current HP, and encounter state.
+      return item.properties.srd521_item === 'srd-5.2.1:content/items/potion-of-healing/variant/greater' &&
+        item.properties.srd521_id === undefined && item.name === 'Potion of Healing (greater)' &&
+        item.item_type === 'consumable' && item.rarity === 'uncommon' && item.quantity === 1 && !item.equipped
+        ? [{ entry: item.id + ':drink-greater-potion', label: item.name }] : [];
     }
     if (mode === 'healers kit') {
       const p = item.properties;
