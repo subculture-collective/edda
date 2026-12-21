@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const magicOfferHelp = "/as NAME /gm potion-offer sells|buys (check the basic Potion of Healing offer; read only)"
+const magicOfferHelp = "/as NAME /gm potion-offer sells|buys (check the basic Potion of Healing offer)"
 
 type magicOfferReader interface {
 	ReadMagicOffer(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string, string) (*uuid.UUID, error)
@@ -24,6 +24,9 @@ type gmMagicOfferMsg struct {
 
 func (a *App) gmMagicOffer(ctx context.Context, campaign, owner uuid.UUID, gm gmEngine, args []string) tea.Cmd {
 	actor, named := engine.ActorFromContext(ctx)
+	if named && actor != uuid.Nil && len(args) > 0 && args[0] == "withdraw" {
+		return a.reviewMagicOfferWithdrawal(ctx, campaign, owner, actor, gm, args[1:])
+	}
 	if !named || actor == uuid.Nil || len(args) != 1 ||
 		(args[0] != srd521.OfferSells && args[0] != srd521.OfferBuys) {
 		a.systemSay("Choose one character explicitly. " + magicOfferHelp)
