@@ -1,5 +1,6 @@
 import { TerrainDiscoveryControl } from './TerrainDiscoveryControl';
 import { GazeControl } from './GazeControl';
+import { InkMaterialControl, inkCraftProduct } from './InkMaterialControl';
 import { SpectralPackControl } from './SpectralPackControl';
 import { PotionHelperControl } from './PotionHelperControl';
 import { KitHelperControl } from './KitHelperControl';
@@ -116,6 +117,9 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
     {open && <MagicOfferReadback key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && circle && <CircleFloorControl key={campaign.id + ':' + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
+    {open && sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&
+      sheet.crafting?.options.some(option => option.product === inkCraftProduct) &&
+      <InkMaterialControl key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <SpectralPackControl key={"pack:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <DimensionDoorControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor} />}
     {open && <DispelDepictionControl key={"dispel-image:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
