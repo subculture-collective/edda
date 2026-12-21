@@ -5,6 +5,7 @@ import { PotionHelperControl } from './PotionHelperControl';
 import { MedicineHelperControl } from './MedicineHelperControl';
 import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
+import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
 import {TravelMountControl} from './TravelMountControl';
@@ -102,6 +103,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
     {open && <MagicTradePolicyControl campaignId={campaign.id} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
+    {open && <MagicOfferReadback key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && circle && <CircleFloorControl key={campaign.id + ':' + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
     {open && <SpectralPackControl key={"pack:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <DimensionDoorControl key={campaign.id+actor} campaignId={campaign.id} actorId={actor} />}
