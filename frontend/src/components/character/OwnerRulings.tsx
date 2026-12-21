@@ -4,6 +4,7 @@ import { SpectralPackControl } from './SpectralPackControl';
 import { PotionHelperControl } from './PotionHelperControl';
 import { KitHelperControl } from './KitHelperControl';
 import { MedicineHelperControl } from './MedicineHelperControl';
+import { OwnedMagicValueControl } from './OwnedMagicValueControl';
 import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
 import { VesselBerthControl } from './VesselBerthControl';
@@ -110,6 +111,7 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
     {open && !!sheet?.transports?.vessels.length && <VesselDeckIdentityControl campaignId={campaign.id} actorId={actor} vessels={sheet.transports.vessels} />}
     {open && !!sheet?.transports?.vessels.length && <VesselGangwayAccessControl campaignId={campaign.id} actorId={actor} vessels={sheet.transports.vessels} />}
     {open && <MagicTradePolicyControl campaignId={campaign.id} />}
+    {open && <OwnedMagicValueControl campaignId={campaign.id} actorId={actor} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
     {open && <MagicOfferReadback key={campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
