@@ -1150,6 +1150,20 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			outcome += "; " + dispelled
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Darkness", Outcome: outcome})
+		if plan.Daylight != nil {
+			// Sunlight's Darkness rule: the casting is spent and nothing stays.
+			if r.After == nil {
+				return ErrActionRefresh
+			}
+			if err := removeOwnDarkness(ctx, tx, campaignID, pc.ID, r.After.ID, ""); err != nil {
+				return err
+			}
+			r.After = nil
+			if encounter != nil && encounter.Zone != nil && encounter.Zone.Spell == srd521.DarknessSpell {
+				endZone(encounter)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Darkness", Outcome: "your Daylight dispels it at once"})
+		}
 	case srd521.FogCloudSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Fog Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of fog fills the ruled area for up to 1 hour or until a strong wind disperses it; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.StinkingCloudSpell:

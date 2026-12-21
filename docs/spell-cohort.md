@@ -494,6 +494,7 @@ always-prepared grant is not given.
 | Spell | Resolves as |
 |---|---|
 | Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
+| Daylight (#934) | Magic action, V S, level 3, 1 hour, no Concentration. The GM's `srd521_daylight_ruling` (`daylight-v1`) states the origin within 60 feet with a clear path, who is within 60 feet of it (`bright_ids`) and who is in the 60 feet beyond (`dim_ids`). With `object_id` the origin is a ruled object nobody wears or carries, and `covered` says whether something opaque blocks its light; the ruling is read each time, so covering it later puts the light out. In an encounter with a scene-light ruling the named creatures' spaces are raised to Bright or Dim Light, never lowered. The receipt calls it sunlight; no Edda rule reads sunlight yet. **Darkness:** `darkness_overlap` says whether the sunlight's area overlaps the caster's own Darkness. An overlapped Darkness made with a slot of level 3 or lower is dispelled, one cast into live sunlight ends at once, and a level 4 or higher slot's Darkness stays. Without that ruling either casting is unavailable. Edda tracks only the caster's latest Daylight and no other caster's Darkness. |
 
 ## Obscured areas and sight
 
@@ -689,8 +690,8 @@ casts it through the cohort path. Nothing here grants production casting.
 | See Invisibility (2), True Seeing (6) | Real sight in an encounter, read by the shared sight rule. See Invisibility lists a `see-invisibility` sense and True Seeing a `truesight` sense of 120 feet on the sheet. The encounter reads them each time it settles (`SceneLight.SeesInvisible` and `Truesight`, with no light ruling needed): the creature sees Invisible creatures as if they were visible, so an Invisible foe no longer gives it Disadvantage to attack or gives the foe Advantage; Truesight does so within its range only, and also sees in Darkness and in magical Darkness, as Devil's Sight does, but not through fog. A foe with Truesight in its stat block sees an Invisible player. The Invisible condition itself stays and everyone else still can't see it; Blinded sees nothing. **Not played:** visual illusions, true forms of transformed creatures and the Ethereal Plane. |
 
 **Not done.** Spiritual Weapon needs a Bonus Action repeat variant of the Vampiric Touch path
-and the spellcasting modifier on a spell's damage. Daylight needs the Dispel and overlap rules
-of #355.
+and the spellcasting modifier on a spell's damage. Daylight is listed under
+[Paladin tracker spells (later items)](#paladin-tracker-spells-later-items).
 
 Tests: `spell_coverage2_test.go`, `combat/riders_test.go`, `combat/scene_light_test.go` and
 `spell_coverage2_integration_test.go`.

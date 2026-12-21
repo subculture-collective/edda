@@ -85,14 +85,23 @@ func endSunburstDarkness(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc 
 	default:
 		return ErrActionRefresh
 	}
-	// Guard both concentration and its area source. The normal cast saved its
-	// costs first; preserve all unrelated fields and condition instances.
-	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=((stats #- ARRAY['srd521','casting','concentration']::text[]) #- ARRAY['srd521','casting','spell_cohort','area']::text[]) - $4::text,updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3 AND stats#>>'{srd521,casting,concentration,spell}'='darkness' AND stats#>>'{srd521,casting,spell_cohort,area,cast_id}'=$3`, campaign, pc.ID, overlap.CastID, game.SunburstOverlapKey); err != nil {
-		return fmt.Errorf("end current source Darkness: %w", err)
+	if err := removeOwnDarkness(ctx, tx, campaign, pc.ID, overlap.CastID, game.SunburstOverlapKey); err != nil {
+		return err
 	}
 	endZone(e)
 	r.After = nil
 	r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.DarknessSpell))
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Sunburst", Outcome: fmt.Sprintf("The fully contained spell-created Darkness ends (original slot %d, no spell-level cap). Nonspell darkness and unrelated effects are unchanged.", overlap.SourceSlot)})
+	return nil
+}
+
+// removeOwnDarkness drops the caster's saved Darkness concentration and its
+// area, and any ruling under drop. Guard both against the exact cast; the
+// casting saved its costs first, so unrelated fields and condition instances
+// are preserved.
+func removeOwnDarkness(ctx context.Context, tx pgx.Tx, campaign, caster uuid.UUID, cast, drop string) error {
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=((stats #- ARRAY['srd521','casting','concentration']::text[]) #- ARRAY['srd521','casting','spell_cohort','area']::text[]) - $4::text,updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3 AND stats#>>'{srd521,casting,concentration,spell}'='darkness' AND stats#>>'{srd521,casting,spell_cohort,area,cast_id}'=$3`, campaign, caster, cast, drop); err != nil {
+		return fmt.Errorf("end current source Darkness: %w", err)
+	}
 	return nil
 }

@@ -200,6 +200,18 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				excluded = append(excluded, c.ID.String())
 			}
 			fixture.Alarms = srd521.AddAlarm(fixture.Alarms, srd521.AlarmWard{CastID: request.ActionID.String(), Mode: srd521.AlarmMode(plan.Choice), SizeFeet: *ruled.Ruling.Size, Excluded: excluded, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.AlarmSeconds}, r.TimeAfter)
+		case srd521.DaylightSpell:
+			if plan.Daylight == nil || plan.Daylight.Ruling == nil || pc.CurrentLocationID == nil {
+				return nil, ErrActionRefresh
+			}
+			object := ""
+			if id := plan.Daylight.Ruling.Object; id != nil {
+				object = id.String()
+			}
+			fixture.Daylight = &srd521.DaylightEffect{CastID: request.ActionID.String(), LocationID: pc.CurrentLocationID.String(), ObjectID: object, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.DaylightSeconds}
+			if plan.Daylight.Darkness != "" {
+				casting.Concentration, fixture.Area = nil, nil
+			}
 		case srd521.ProduceFlameSpell:
 			// A new flame ends the caster's earlier one.
 			if plan.Choice == "" {
@@ -313,6 +325,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return err
 	}
 	switch {
+	case spell.ID == srd521.DaylightSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})
+		if plan.Daylight.Darkness != "" {
+			if encounter != nil && encounter.Zone != nil && encounter.Zone.CastID == plan.Daylight.Darkness {
+				endZone(encounter)
+			}
+			r.SourceIDs = append(r.SourceIDs, srd521.SourceID(srd521.DarknessSpell))
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: fmt.Sprintf("your Darkness (level %d slot) is dispelled", plan.Daylight.DarknessSlot)})
+		}
 	case spell.ID == srd521.EnthrallSpell: // admission and recipient links were committed above.
 
 	case slow != nil && slow.Failed:
