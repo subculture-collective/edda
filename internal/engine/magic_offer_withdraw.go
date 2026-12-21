@@ -29,17 +29,7 @@ func (e *Engine) WithdrawBasicMagicOffer(ctx context.Context, campaign, owner, a
 		return err
 	}
 	defer done()
-	var locked uuid.UUID
-	err = tx.QueryRow(ctx, `SELECT pc.id FROM player_characters pc
-   JOIN campaigns c ON c.id=pc.campaign_id
-   JOIN locations l ON l.id=pc.current_location_id AND l.campaign_id=c.id
-   WHERE c.id=$1 AND c.created_by=$2 AND c.status='active'
-     AND pc.id=$3 AND pc.user_id=$2 AND pc.status='active' AND l.id=$4
-   FOR UPDATE OF pc`, campaign, owner, actor, scene).Scan(&locked)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrRulingNotFound
-	}
-	if err != nil {
+	if err := lockBasicMagicOfferScene(ctx, tx, campaign, owner, actor, scene); err != nil {
 		return err
 	}
 
@@ -54,4 +44,24 @@ func (e *Engine) WithdrawBasicMagicOffer(ctx context.Context, campaign, owner, a
 		return ErrRulingNotFound
 	}
 	return recordRuling(ctx, tx, campaign, "gm_economy", map[string]string{"kind": game.RecordOffer, "change": "withdrawn"}, "GM ruling: withdrew a trade offer.")
+}
+
+// lockBasicMagicOfferScene revalidates the selected live scene inside a native
+// ruling transaction. It must be held until the transaction commits.
+func lockBasicMagicOfferScene(ctx context.Context, tx pgx.Tx, campaign, owner, actor, scene uuid.UUID) error {
+	var locked uuid.UUID
+	err := tx.QueryRow(ctx, `SELECT pc.id FROM player_characters pc
+   JOIN campaigns c ON c.id=pc.campaign_id
+   JOIN locations l ON l.id=pc.current_location_id AND l.campaign_id=c.id
+   WHERE c.id=$1 AND c.created_by=$2 AND c.status='active'
+     AND pc.id=$3 AND pc.user_id=$2 AND pc.status='active' AND l.id=$4
+   FOR UPDATE OF pc`, campaign, owner, actor, scene).Scan(&locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRulingNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

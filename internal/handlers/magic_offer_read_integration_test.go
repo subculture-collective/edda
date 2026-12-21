@@ -5,6 +5,7 @@ package handlers_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -48,6 +49,7 @@ func TestIntegrationBasicMagicOfferOwnerReadback(t *testing.T) {
 	router.Route("/campaigns/{id}", func(r chi.Router) {
 		campaign := owner.CampaignRoutes(r)
 		campaign.Get("/economy/magic-item-offer", actions.ReadMagicOffer)
+		campaign.Post("/economy/magic-item-offer", handlers.AnyRulesWrite, actions.OpenBasicPotionOffer)
 		campaign.Delete("/economy/magic-item-offer/{record}", handlers.AnyRulesWrite, actions.WithdrawBasicMagicOffer)
 		campaign.Post("/action/confirm", handlers.AnyRulesWrite, actions.ConfirmAction)
 		campaign.Post("/economy/offers", handlers.AnyRulesWrite, actions.OpenOffer)
@@ -105,6 +107,20 @@ func TestIntegrationBasicMagicOfferOwnerReadback(t *testing.T) {
 	const absent = `{"active":false}`
 	path := query(f.actor, f.market, srd521.OfferSells, potion)
 	get(path, absent)
+	guardedBody := func(actor, scene uuid.UUID, direction, identity, price string) string {
+		return fmt.Sprintf(`{"actor_id":%q,"location_id":%q,"direction":%q,"identity":%q,"price_cp":%s}`, actor, scene, direction, identity, price)
+	}
+	guarded := func(token, body string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		before := f.snapshot()
+		rec := call(token, http.MethodPost, "magic-item-offer", body)
+		if rec.Code != status || (status != http.StatusCreated && f.snapshot() != before) {
+			t.Fatalf("guarded create: %d %s; want %d and rejection inert", rec.Code, rec.Body, status)
+		}
+		return rec
+	}
+	basicBody := guardedBody(f.actor, f.market, srd521.OfferSells, potion, "5400")
+	guarded(ownerToken, basicBody, http.StatusConflict)
 	policy := post("magic-item-policy", "{}")
 	different := open(f.market, srd521.OfferSells, stronger, 21000)
 	buys := open(f.market, srd521.OfferBuys, potion, 3850)
@@ -250,7 +266,31 @@ func TestIntegrationBasicMagicOfferOwnerReadback(t *testing.T) {
 	}
 	get(path, absent)
 	post("magic-item-policy", "{}")
-	replacement := open(f.market, srd521.OfferSells, potion, 5400)
+	for _, price := range []string{"null", "0", "-1", "1.5", `"5400"`, fmt.Sprint(srd521.MaxCoinPriceCP + 1)} {
+		guarded(ownerToken, guardedBody(f.actor, f.market, srd521.OfferSells, potion, price), http.StatusUnprocessableEntity)
+	}
+	guarded(ownerToken, guardedBody(f.actor, f.market, srd521.OfferSells, stronger, "5400"), http.StatusUnprocessableEntity)
+	guarded(ownerToken, guardedBody(f.actor, f.market, "trade", potion, "5400"), http.StatusUnprocessableEntity)
+	guarded(ownerToken, guardedBody(f.actor, elsewhere, srd521.OfferSells, potion, "5400"), http.StatusNotFound)
+	guarded(ownerToken, guardedBody(uuid.New(), f.market, srd521.OfferSells, potion, "5400"), http.StatusNotFound)
+	guarded(foreignToken, basicBody, http.StatusNotFound)
+	rec := guarded(ownerToken, basicBody, http.StatusCreated)
+	var result struct {
+		Offer uuid.UUID `json:"offer_id"`
+	}
+	f.must(json.Unmarshal(rec.Body.Bytes(), &result))
+	if result.Offer == uuid.Nil || rec.Header().Get("Cache-Control") != "no-store" ||
+		strings.TrimSpace(rec.Body.String()) != fmt.Sprintf(`{"offer_id":%q}`, result.Offer) {
+		t.Fatalf("guarded create disclosed unexpected data: %d %s", rec.Code, rec.Body)
+	}
+	var price int64
+	var logText, logArgs string
+	f.must(testPool.QueryRow(t.Context(), `SELECT (facts->>'price_cp')::bigint FROM srd521_economy_records WHERE id=$1 AND status='open'`, result.Offer).Scan(&price))
+	f.must(testPool.QueryRow(t.Context(), `SELECT llm_response,tool_calls::text FROM session_logs WHERE campaign_id=$1 ORDER BY turn_number DESC LIMIT 1`, f.campaign).Scan(&logText, &logArgs))
+	if price != 5400 || logText != "GM ruling: opened a trade offer." || strings.Contains(logArgs, "5400") || strings.Contains(logArgs, potion) || strings.Contains(logArgs, result.Offer.String()) {
+		t.Fatalf("price or public history incorrect: %d %q %s", price, logText, logArgs)
+	}
+	guarded(ownerToken, guardedBody(f.actor, f.market, srd521.OfferSells, potion, "7777"), http.StatusConflict)
 	deny(ownerToken, deletePath)
-	get(path, active(replacement))
+	get(path, active(result.Offer))
 }
