@@ -68,13 +68,13 @@ func (a *App) reviewMagicOfferWithdrawal(ctx context.Context, campaign, owner, a
 	}
 }
 
-func (a *App) magicWithdrawalScope(campaign, owner uuid.UUID) bool {
+func (a *App) magicOfferScope(campaign, owner uuid.UUID) bool {
 	return owner != uuid.Nil && campaign != uuid.Nil &&
 		campaign == dbutil.FromPgtype(a.campaign.ID) && owner == a.records.gm.owner && owner == dbutil.FromPgtype(a.campaign.CreatedBy)
 }
 
 func (a *App) showMagicOfferReview(m gmMagicOfferReviewMsg) {
-	if !a.magicWithdrawalScope(m.exact.campaign, m.exact.owner) {
+	if !a.magicOfferScope(m.exact.campaign, m.exact.owner) {
 		return
 	}
 	a.turnBusy = false
@@ -83,7 +83,7 @@ func (a *App) showMagicOfferReview(m gmMagicOfferReviewMsg) {
 		return
 	}
 	g := &a.records.gm
-	if g.pending != nil || g.magicOfferWithdrawal != nil {
+	if g.pending != nil || g.magicOfferWithdrawal != nil || g.magicOfferCreation != nil {
 		a.systemSay("Use /confirm-gm or /cancel-gm for the pending ruling first.")
 		return
 	}
@@ -99,7 +99,7 @@ func (a *App) submitPendingMagicOffer(ctx context.Context, fields []string) (tea
 	if draft == nil {
 		return nil, false
 	}
-	if !a.magicWithdrawalScope(draft.campaign, draft.owner) {
+	if !a.magicOfferScope(draft.campaign, draft.owner) {
 		g.magicOfferWithdrawal = nil
 		a.systemSay("The Potion offer selection is no longer current. Check it and review again.")
 		return nil, true
@@ -141,7 +141,7 @@ func (a *App) submitPendingMagicOffer(ctx context.Context, fields []string) (tea
 }
 
 func (a *App) showMagicOfferWithdrawal(msg gmMagicOfferWithdrawnMsg) {
-	if !a.magicWithdrawalScope(msg.read.campaign, msg.read.owner) {
+	if !a.magicOfferScope(msg.read.campaign, msg.read.owner) {
 		return
 	}
 	switch {

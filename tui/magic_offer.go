@@ -24,6 +24,9 @@ type gmMagicOfferMsg struct {
 
 func (a *App) gmMagicOffer(ctx context.Context, campaign, owner uuid.UUID, gm gmEngine, args []string) tea.Cmd {
 	actor, named := engine.ActorFromContext(ctx)
+	if named && actor != uuid.Nil && len(args) > 0 && args[0] == "create" {
+		return a.reviewMagicOfferCreation(ctx, campaign, owner, actor, gm, args[1:])
+	}
 	if named && actor != uuid.Nil && len(args) > 0 && args[0] == "withdraw" {
 		return a.reviewMagicOfferWithdrawal(ctx, campaign, owner, actor, gm, args[1:])
 	}
