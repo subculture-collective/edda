@@ -41,6 +41,10 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 		routes.Post("/economy/deckhand-agreements", handlers.AnyRulesWrite, a.OpenDeckhandAgreement)
 		routes.Get("/economy/deckhand-agreements/{record}", a.ReadDeckhandAgreement)
 		routes.Post("/action/confirm", handlers.AnyRulesWrite, a.ConfirmAction)
+		routes.Get("/transport/vessels/{vessel}/deckhands", a.VesselDeckhands)
+		routes.Put("/transport/vessels/{vessel}/deckhands", handlers.AnyRulesWrite, a.VesselDeckhands)
+		routes.Delete("/transport/vessels/{vessel}/deckhands", handlers.AnyRulesWrite, a.VesselDeckhands)
+		routes.Delete("/transport/records/{record}", handlers.AnyRulesWrite, a.WithdrawTransport)
 	})
 	call := func(path string, data []byte, signed bool) *httptest.ResponseRecorder {
 		t.Helper()
@@ -155,4 +159,5 @@ func TestIntegrationNamedDeckhandDay(t *testing.T) {
 		t.Fatalf("expired agreement blocked new day: %d %s", rec.Code, rec.Body)
 	}
 	f.wantHolding(srd521.Coins{GP: 16})
+	testVesselDeckhandAssignment(t, f, token, npc, nextRequest.ActionID, router)
 }

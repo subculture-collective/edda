@@ -1,3 +1,4 @@
+import { VesselDeckhandControl } from './VesselDeckhandControl';
 import { useEffect, useRef, useState } from 'react';
 import { APIError, apiFetch } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
@@ -127,6 +128,8 @@ function BerthForm({ campaignId, actorId, vessels }: {
     {view && !busy && <p role="status">{view.bound
       ? `${view.scope.name} has a current berth binding for the actor’s current scene at vessel revision ${view.scope.vessel_revision}.`
       : 'No current berth binding was confirmed for this scene.'}</p>}
+    {view?.bound && !busy && <VesselDeckhandControl campaignId={campaignId} vesselName={view.scope.name}
+      scope={{ vessel_id: view.scope.vessel, actor_id: view.scope.actor_id, location_id: view.scope.location_id, vessel_revision: view.scope.vessel_revision }} />}
     {view && !view.bound && !draft && !busy && <button className={button} type="button"
       onClick={() => setDraft(view.scope)}>Review berth binding</button>}
     {draft && <div role="group" aria-label="Review exact vessel berth binding" className="space-y-2">
