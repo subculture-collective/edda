@@ -143,6 +143,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /character/teleportation-circle/floors": handlers.AnyRulesWrite,
 	"POST /rulings/faith-recipients":              handlers.AnyRulesWrite,
 	"POST /rulings/medicine-helper":               handlers.AnyRulesWrite,
+	"POST /rulings/potion-helper":                 handlers.AnyRulesWrite,
 }
 
 // campaignWrites walks router and returns "METHOD pattern" for each campaign
@@ -179,6 +180,14 @@ func TestCampaignWriteRoutesDeclareRules(t *testing.T) {
 	router := chi.NewRouter()
 	routes := registerAPIRoutes(logger, router, &handlers.CampaignHandlers{Logger: logger}, &handlers.CharacterHandlers{}, &handlers.WorldHandlers{}, &handlers.ActionHandlers{},
 		handlers.NewStartupHandlers(nil, nil, logger, nil), nil, uuid.New(), config.Config{}, nil, nil, nil)
+
+	policyPath := campaignBase + "/economy/magic-item-policy"
+	if !router.Match(chi.NewRouteContext(), http.MethodGet, strings.ReplaceAll(policyPath, "{id}", uuid.NewString())) {
+		t.Fatalf("authenticated policy read not registered: %s", policyPath)
+	}
+	if _, ok := routes.DeclaredRule(http.MethodGet, "/economy/magic-item-policy"); ok {
+		t.Fatal("policy read has a write rule")
+	}
 
 	if missing := undeclaredWrites(t, router, campaignBase, routes); len(missing) > 0 {
 		t.Fatalf("campaign write routes registered without a write rule (register them through handlers.CampaignRoutes): %q", missing)

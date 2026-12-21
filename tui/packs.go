@@ -120,6 +120,12 @@ type packConfirmedMsg struct {
 
 func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 	switch m := msg.(type) {
+	case potionAidDiscovery:
+		if m.campaign == dbutil.FromPgtype(a.campaign.ID) {
+			a.turnBusy = false
+			a.showPotionAid(m)
+		}
+		return nil, true
 	case weaponAttackPreparedMsg:
 		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
 			return nil, true
@@ -267,6 +273,17 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			a.systemSay("Use /crush-summons SAPPHIRE-ID.")
 			return nil, true
+		}
+
+		if len(f) == 2 && f[0] == "/ally-aid" && f[1] == "potion" {
+			reader, ok := a.engine.(potionAidEngine)
+			owner := a.records.gm.owner
+			if !ok || owner == uuid.Nil || owner != dbutil.FromPgtype(a.campaign.CreatedBy) {
+				a.showPotionAid(potionAidDiscovery{})
+				return nil, true
+			}
+			a.turnBusy = true
+			return func() tea.Msg { return inspectPotionAid(ctx, reader, campaign, owner) }, true
 		}
 
 		if f[0] == "/ally-aid" {

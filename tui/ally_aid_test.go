@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -118,5 +119,97 @@ func TestTUIAllyAidDiscoveryCancelAndExactRetry(t *testing.T) {
 	send("/confirm-ally-aid")
 	if len(m.requests) != 3 || m.requests[2].Intent.ActorID != m.newest || m.requests[2].Intent.EntryID != srd521.AllyAidMedicine || m.requests[2].TargetID != m.ally {
 		t.Fatalf("actor context or Medicine binding lost: %+v", m.requests)
+	}
+}
+
+type purchasedAidMock struct {
+	allyAidPackMock
+	owner        uuid.UUID
+	requestsRead []uuid.UUID
+	sceneReads   int
+	wrong        bool
+}
+
+func (m *purchasedAidMock) RulingScene(_ context.Context, _ uuid.UUID, owner, actor uuid.UUID) (*game.RulingScene, error) {
+	m.sceneReads++
+	if owner != m.owner || actor != uuid.Nil {
+		return nil, engine.ErrRulingNotFound
+	}
+	return &game.RulingScene{Actor: m.newest}, nil
+}
+
+func (m *purchasedAidMock) ListPotionHelpers(_ context.Context, _ uuid.UUID, owner, actor uuid.UUID) (*game.PotionHelperScene, error) {
+	m.requestsRead = append(m.requestsRead, actor)
+	if owner != m.owner {
+		return nil, engine.ErrRulingNotFound
+	}
+	view := &game.PotionHelperScene{ActorID: actor, LocationID: uuid.New()}
+	if m.wrong {
+		view.ActorID = uuid.New()
+	}
+	if actor == m.named {
+		view.Potions = []game.PotionHelperPotion{{ID: m.potion, Name: "Potion of Healing", Revision: "private authoring revision"}, {ID: uuid.Nil, Name: "Do not display invalid item"}}
+		view.Helpers = []game.PotionHelperChoice{{ID: m.unavailable, Name: "Unapproved GM candidate"}}
+	}
+	return view, nil
+}
+
+func TestTUIPurchasedPotionDiscoveryBindsOwnerAndSelectedActor(t *testing.T) {
+	m := &purchasedAidMock{owner: uuid.New(), allyAidPackMock: allyAidPackMock{newest: uuid.New(), named: uuid.New(), ally: uuid.New(), unavailable: uuid.New(), potion: uuid.New()}}
+	campaign := testCampaign
+	campaign.CreatedBy = dbutil.ToPgtype(m.owner)
+	campaign.RulesVersion = "srd-5.2.1"
+	campaign.Status = "active"
+	a := NewAppWithEngine(testCfg, campaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 100})
+	a = model.(App)
+	send := func(s string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: s})
+		a = model.(App)
+		for cmd != nil {
+			model, cmd = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	find := func(s string) bool { return strings.Contains(a.narrativeView().View(), s) }
+	send("/ally-aid potion")
+	if len(m.requestsRead) != 0 || !find("discovery is unavailable") {
+		t.Fatal("unauthorized read reached engine")
+	}
+	a.enableRulings(m.owner)
+	send("/ally-aid potion")
+	if m.sceneReads != 1 || len(m.requestsRead) != 1 || m.requestsRead[0] != m.newest || !find("No eligible purchased") {
+		t.Fatal("default current owner actor not respected")
+	}
+	m.wrong = true
+	send("/as Mira /ally-aid potion")
+	if find(m.potion.String()) {
+		t.Fatal("mismatched scoped discovery leaked items")
+	}
+	m.wrong = false
+	send("/as Mira /ally-aid potion")
+	if m.sceneReads != 1 || len(m.requestsRead) != 3 || m.requestsRead[2] != m.named || !find("Potion of Healing") || !find(m.potion.String()) {
+		t.Fatal("explicit actor did not show its owned potion")
+	}
+	for _, hidden := range []string{"private authoring revision", "Unapproved GM candidate", "Do not display invalid item", m.unavailable.String()} {
+		if find(hidden) {
+			t.Fatalf("disclosed %q", hidden)
+		}
+	}
+	if a.records.pack != nil || m.previews != 0 || len(m.requests) != 0 {
+		t.Fatal("discovery wrote or prepared aid")
+	}
+	send("/as Mira /ally-aid potion " + m.potion.String())
+	if !find(m.ally.String()) || find(m.unavailable.String()) {
+		t.Fatal("native preview did not pick only authorized helpers")
+	}
+	send("/as Mira /ally-aid potion " + m.potion.String() + " " + m.ally.String())
+	m.fail = true
+	send("/confirm-ally-aid")
+	m.fail = false
+	send("/confirm-ally-aid")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.ActorID != m.named || m.requests[0].TargetID != m.ally || a.records.pack != nil {
+		t.Fatalf("not exact retry %+v", m.requests)
 	}
 }

@@ -1,7 +1,9 @@
 import { TerrainDiscoveryControl } from './TerrainDiscoveryControl';
 import { GazeControl } from './GazeControl';
 import { SpectralPackControl } from './SpectralPackControl';
+import { PotionHelperControl } from './PotionHelperControl';
 import { MedicineHelperControl } from './MedicineHelperControl';
+import { MagicTradePolicyControl } from './MagicTradePolicyControl';
 import { FaithRecipientControl } from './FaithRecipientControl';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
@@ -85,8 +87,9 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
   if (!auth?.user?.id || auth.user.id !== campaign.created_by || campaign.status !== 'active' || campaign.rules_version !== 'srd-5.2.1') return null;
   const faith = sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&
     sheet.spellcasting?.spells.some(spell => spell.id === 'shield-of-faith' && spell.known && spell.prepared && spell.playable);
-  const medicine = sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.stable && !sheet.death_saves.dead &&
+  const zeroHP = sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.dead &&
     ['fighter-1-chain-mail-defense-read-only', 'fighter-1-unarmored-defense-fixture', 'cleric-1-cure-wounds-self-fixture'].includes(sheet.scope);
+  const medicine = zeroHP && !sheet.death_saves?.stable;
   const circle = sheet?.spellcasting?.spells.some(spell => spell.id === 'teleportation-circle' && spell.known && spell.prepared && spell.playable);
   const knownCircles = [...new Set((sheet?.capabilities ?? []).flatMap(cap => {
     const id = /^known-circle:([0-9a-f-]{36})$/.exec(cap.id)?.[1];
@@ -95,6 +98,8 @@ export function OwnerRulings({ campaign, actor, sheet }: { campaign: CampaignRes
   return <section aria-label="GM rulings" className="my-3">
     <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>GM rulings</button>
     {open && <RulingForm campaign={campaign.id} actor={actor} />}
+    {open && zeroHP && <PotionHelperControl campaignId={campaign.id} actorId={actor} />}
+    {open && <MagicTradePolicyControl campaignId={campaign.id} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
     {open && circle && <CircleFloorControl key={campaign.id + ':' + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}

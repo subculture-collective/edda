@@ -39,6 +39,8 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	p := result.Preview
 	var item []any
+	var purchased []HealingTarget
+	var exactPurchase bool
 	kitID, kit := healersKitID(intent.EntryID)
 	potion := !kit && intent.EntryID != srd521.AllyAidMedicine
 	if !potion {
@@ -80,13 +82,33 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		var props struct {
 			ID string `json:"srd521_id"`
 		}
-		if err == pgx.ErrNoRows || json.Unmarshal(properties, &props) != nil || props.ID != "potion-of-healing" {
+		if err == nil && json.Unmarshal(properties, &props) == nil && props.ID == "" {
+			if _, shape := readPotionPurchase(properties); shape {
+				exactPurchase, err = verifyPotionTrade(ctx, database, campaign.ID, pc.ID, itemID, properties)
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
+		if err == pgx.ErrNoRows || json.Unmarshal(properties, &props) != nil || (props.ID != "potion-of-healing" && !exactPurchase) {
 			p.Reason = "Only a Potion of Healing you carry can be administered to you."
 			return result, nil
 		}
+		if exactPurchase {
+			if intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.AllyAid, EntryID: itemID.String()}) {
+				p.Reason = "Choose one purchased basic potion and one authorized helper; no other operands apply."
+				return result, nil
+			}
+			purchased, err = readPurchasedPotionHelpers(ctx, database, campaign, pc, itemID, lock)
+			if err != nil {
+				return nil, err
+			}
+		}
 		item = []any{itemID, properties, updated, result.Quantity}
 	}
-	if result.HealingTargets, err = readAllies(ctx, database, campaign, pc, AidPlayerProfile, lock); err != nil {
+	if exactPurchase {
+		result.HealingTargets = purchased
+	} else if result.HealingTargets, err = readAllies(ctx, database, campaign, pc, AidPlayerProfile, lock); err != nil {
 		return nil, err
 	}
 	if intent.EntryID == srd521.AllyAidMedicine {
