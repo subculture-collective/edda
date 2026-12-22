@@ -909,6 +909,27 @@ preview, rollback, race, replay).
 and Faithful Steed are in [summoned creatures](summons.md#find-steed-918-921-and-faithful-steed-869).
 A prepared Paladin casts it; the terminal uses `/spell find-steed:celestial slot=2`.
 
+## Guardian of Faith (#950, #951)
+
+`guardian-of-faith` is a level 4 Cleric spell: an action, Verbal only, 30 feet,
+8 hours, no Concentration. The guardian is not a creature, so it has no Hit
+Points, Armor Class or attacks and nothing can harm it. It is saved on the
+caster with the damage it has dealt; casting it again replaces it.
+
+The GM's ruling, in the caster's stats, says where it goes and who is near it:
+`srd521_guardian_scene` is
+`{"profile":"guardian-scene-v1","location_id":...,"space":{"distance_feet":N,"line_of_sight":true,"unoccupied":true},"within_10_feet_ids":[...]}`.
+
+In an encounter at its location, an enemy that comes within 10 feet for the
+first time on a turn, or starts its turn there, makes a Dexterity save: 20
+Radiant damage, or 10 on a success, and only once a turn. Allies and you are
+never struck. It vanishes once the damage dealt reaches 60; the last strike is
+not reduced to fit. An enemy already beside it when it appears, or when the
+encounter starts, has not moved there. An enemy whose Dexterity save the GM has
+not ruled is noted and not struck. Outside an encounter it strikes nothing.
+
+The Oath of Devotion's always-prepared copy (Paladin level 13) is not admitted.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI

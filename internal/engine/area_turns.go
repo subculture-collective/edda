@@ -173,9 +173,12 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	for _, z := range encounter.ExpireGround() {
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends: its time has run out.", groundLabel(z)))
 	}
-	for _, g := range encounter.Ground {
+	r.syncGuardian(encounter, caster, now)
+	for _, g := range slices.Clone(encounter.Ground) {
 		members := []uuid.UUID{}
-		if ruling, ok := ruleFor(caster, g.Spell, g.Slot); ok {
+		if g.Spell == srd521.GuardianOfFaithSpell {
+			members = guardianMembers(encounter, caster)
+		} else if ruling, ok := ruleFor(caster, g.Spell, g.Slot); ok {
 			members = ruledMembers(encounter, ruling)
 		}
 		var entered []uuid.UUID
@@ -356,6 +359,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		return nil
 	}
 	zone.Saved[id.String()] = key
+	if zone.Spell == srd521.GuardianOfFaithSpell {
+		return r.guardianStrike(ctx, encounter, caster, zone, id, trigger)
+	}
 	dc, err := caster.saveDC()
 	if err != nil {
 		return err

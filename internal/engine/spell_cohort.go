@@ -399,6 +399,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmSteed(ctx, tx, campaignID, pc, plan, first, sheet, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.GuardianOfFaithSpell:
+		if err := confirmGuardian(ctx, tx, campaignID, pc, request, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.FindFamiliarSpell:
 		if err := confirmFamiliar(ctx, tx, campaignID, pc, plan, request, r); err != nil {
 			return nil, err
