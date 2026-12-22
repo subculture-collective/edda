@@ -123,7 +123,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Only prepared targets can cross the confirmation boundary. Every
 	// recipient is validated here, before any write.
-	isBless := request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == srd521.BlessSpell || request.Intent.EntryID == srd521.PaladinBlessEntry)
+	isBless := request.Intent.Kind == srd521.SpellCast && srd521.IsBlessEntry(request.Intent.EntryID)
 	var recipients []string
 	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
 	var designated []string

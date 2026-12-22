@@ -50,8 +50,8 @@ the saved receipt.
 From Cleric level 3 the domain's spells are always prepared: Aid, Bless, Cure
 Wounds and Lesser Restoration; at 5 Mass Healing Word and Revivify; at 7 Aura of
 Life and Death Ward; at 9 Greater Restoration and Mass Cure Wounds. Only those
-that are cohort spells can be cast (Bless is not one yet). #578 is not claimed:
-it waits for #621.
+that are cohort spells can be cast, and [Bless](bless-recipients.md) has its own
+casting. #578 is not claimed: it waits for #621.
 
 ## Healing features (#579, #581, #582)
 
@@ -126,8 +126,7 @@ See [Channel Divinity](channel-divinity.md).
 
 ## Not covered
 
-- #578 Life Domain spells as an item (waits for #621); Bless is not a cohort
-  spell, so it is listed and not cast.
+- #578 Life Domain spells as an item (waits for #621).
 - #577 Greater Divine Intervention and the Wish lock of #575: Wish does not exist
   here, so Divine Intervention is never locked for 2d4 Long Rests. The printed
   stress numbers of Wish (#591) are rules only in `wish_stress.go`, separate from

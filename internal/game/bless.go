@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -101,15 +103,16 @@ type pricedHolySymbol struct {
 	UpdatedAt time.Time
 }
 
-// readHolySymbol returns an owned Holy Symbol whose item record states an
-// integer value of at least 5 GP. A name, a description or a Spellcasting
-// Focus ruling is not a price.
+// readHolySymbol returns an owned Holy Symbol worth at least 5 GP. An item
+// record with no value of its own has the listed price, which is 5 GP for every
+// form of Holy Symbol. A name, a description or a Spellcasting Focus ruling is
+// not a Holy Symbol.
 func readHolySymbol(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (*pricedHolySymbol, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.HolySymbolID)
+	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=ANY($3::text[]) ORDER BY id`+locking, campaign, actor, []string{srd521.HolySymbolID, srd521.EquipmentIdentityForSlug(srd521.HolySymbolID)})
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +127,13 @@ func readHolySymbol(ctx context.Context, database statedb.DBTX, campaign, actor 
 		var properties struct {
 			Value json.RawMessage `json:"value_gp"`
 		}
-		if found == nil && json.Unmarshal(raw, &properties) == nil && json.Unmarshal(properties.Value, &symbol.Value) == nil && symbol.Value >= srd521.HolySymbolMinGP {
+		if json.Unmarshal(raw, &properties) != nil {
+			continue
+		}
+		if properties.Value == nil {
+			properties.Value = json.RawMessage(strconv.Itoa(srd521.HolySymbolMinGP))
+		}
+		if found == nil && json.Unmarshal(properties.Value, &symbol.Value) == nil && symbol.Value >= srd521.HolySymbolMinGP {
 			found = &symbol
 		}
 	}
@@ -212,7 +221,7 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose Bless with a level 1 slot."
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel < 1 || intent.SlotLevel > 5 {
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel < 1 || intent.SlotLevel > 9 {
 		return result, nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -225,15 +234,15 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	paladin := srd521.PaladinBlessEligible(&envelope.Build, sheet)
-	if paladin != (intent.EntryID == srd521.PaladinBlessEntry) || (!paladin && (!srd521.BlessEligible(&envelope.Build) || intent.SlotLevel != 1)) || pc.UserID != campaign.CreatedBy {
+	class, record := srd521.ClassBlessFor(&envelope.Build, sheet)
+	if record != srd521.IsClassBlessEntry(intent.EntryID) || record && class.Entry != intent.EntryID || (!record && (!srd521.BlessEligible(&envelope.Build) || intent.SlotLevel != 1)) || pc.UserID != campaign.CreatedBy {
 		preview.Reason = "Bless is not available to this caster."
 		return result, nil
 	}
 	limit, slots := srd521.BlessMaxRecipients, envelope.Build.Casting.Slots
-	if paladin {
-		if srd521.RangerSlots(srd521.PaladinLevel(sheet))[intent.SlotLevel-1] == 0 {
-			preview.Reason = "You have no Paladin slot of that level."
+	if record {
+		if class.Slots[intent.SlotLevel-1] == 0 {
+			preview.Reason = "You have no " + class.Class + " slot of that level."
 			return result, nil
 		}
 		limit, slots = intent.SlotLevel+2, srd521.CastSlotsLeft(sheet, intent.SlotLevel)
@@ -253,7 +262,7 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	preview.ExpectedRevision = fmt.Sprintf("bless-v1:%x", sha256.Sum256(encoded))
 	preview.CostStatus = "fixture-only"
-	if paladin {
+	if record {
 		preview.MaxTargets = limit
 	}
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
@@ -263,10 +272,10 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	preview.Options = []string{"Bless; Magic action; one level 1 slot; verbal and somatic components and your Holy Symbol worth at least 5 GP (not consumed). Choose one to three creatures within 30 feet with a clear path. Each adds 1d4 to every attack roll and saving throw while your concentration lasts, up to 60 seconds. Equal casts do not stack. Replaces your current concentration. Higher slots are unavailable."}
 	preview.Costs = []ActionCost{{ResourceID: "spell-slot-1", Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/rules-glossary/concentration", "srd-5.2.1:content/cleric/spellcasting"}
-	if paladin {
-		preview.Options = []string{fmt.Sprintf("Bless; one level %d Paladin slot and Magic action; choose one to %d known creatures within 30 feet with a clear path. Holy Symbol worth 5 GP or more, not consumed; d4 on attack rolls and saving throws while concentration lasts, up to 1 minute.", intent.SlotLevel, limit)}
+	if record {
+		preview.Options = []string{fmt.Sprintf("Bless; one level %d %s slot and Magic action; choose one to %d known creatures within 30 feet with a clear path. Holy Symbol worth 5 GP or more, not consumed; d4 on attack rolls and saving throws while concentration lasts, up to 1 minute.", intent.SlotLevel, class.Class, limit)}
 		preview.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
-		preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/paladin/spellcasting", "srd-5.2.1:content/rules-glossary/concentration"}
+		preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/" + strings.ToLower(class.Class) + "/spellcasting", "srd-5.2.1:content/rules-glossary/concentration"}
 	}
 	switch {
 	case !envelope.Build.Casting.Verbal || !envelope.Build.Casting.Somatic:

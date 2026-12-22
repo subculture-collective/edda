@@ -20,8 +20,61 @@ const (
 	HolySymbolID    = "holy-symbol"
 	HolySymbolMinGP = 5
 
+	// PaladinBlessEntry and ClericBlessEntry name Bless cast from a class
+	// record, with the class's own spell slots.
+	PaladinBlessEntry = "paladin-bless"
+	ClericBlessEntry  = "cleric-bless"
+
 	blessSource = prefix + "spells/bless"
 )
+
+// IsBlessEntry reports a spell-cast entry that casts Bless.
+func IsBlessEntry(id string) bool { return id == BlessSpell || IsClassBlessEntry(id) }
+
+// IsClassBlessEntry reports Bless cast from a class record.
+func IsClassBlessEntry(id string) bool { return id == PaladinBlessEntry || id == ClericBlessEntry }
+
+// ClassBless is the Bless a Paladin or Cleric class record has prepared: its
+// entry and the slots its class has at this level.
+type ClassBless struct {
+	Entry, Class string
+	Slots        [9]int
+}
+
+// ClassBlessFor returns the prepared Bless of a class record. A catalogue entry
+// alone never grants it.
+func ClassBlessFor(b *Build, sheet *CharacterSheet) (ClassBless, bool) {
+	switch {
+	case isPaladinCaster(b) && PaladinLevel(sheet) > 0 && b.Casting.SpellCohort.Profile == PaladinCastProfile &&
+		b.Casting.SpellCohort.Entitled && slices.Contains(b.Casting.SpellCohort.Spells, BlessSpell):
+		return ClassBless{PaladinBlessEntry, "Paladin", RangerSlots(PaladinLevel(sheet))}, true
+	case isClericCaster(b) && ClericLevel(sheet) > 0 && b.Casting.SpellCohort.Entitled &&
+		(slices.Contains(b.Casting.SpellCohort.Spells, BlessSpell) || slices.Contains(clericAlwaysPrepared(b, ClericLevel(sheet)), BlessSpell)):
+		return ClassBless{ClericBlessEntry, "Cleric", FullCasterSlots(ClericLevel(sheet))}, true
+	}
+	return ClassBless{}, false
+}
+
+// classBlessSpell is a class record's prepared Bless with every slot level the
+// class has.
+func classBlessSpell(c *CastingBuild, entry string, slots [9]int) Spell {
+	spell := blessSpell(c)
+	spell.ID, spell.SlotLevels = entry, []int{}
+	for l, n := range slots {
+		if n > 0 {
+			spell.SlotLevels = append(spell.SlotLevels, l+1)
+		}
+	}
+	return spell
+}
+
+// validClassBless reports a saved Concentration on Bless that a class record
+// with these slots and prepared spells can hold.
+func validClassBless(c *Concentration, slots [9]int, prepared []string) bool {
+	return c.Spell == BlessSpell && c.ID != "" && c.BlessSlot >= 1 && c.BlessSlot <= 9 && slots[c.BlessSlot-1] > 0 &&
+		slices.Contains(prepared, BlessSpell) && c.StartedAt >= 0 && c.ExpiresAt-c.StartedAt == BlessDurationSeconds &&
+		c.RecipientID == "" && c.Choice == "" && !c.Extended && validBlessCount(c.RecipientIDs, c.BlessSlot+2)
+}
 
 // BlessRoll is the d4 one Bless cast added to one attack roll or saving throw.
 // CastID names the single applied cast: equal casts never stack.
@@ -97,24 +150,24 @@ type BlessCast struct {
 	Now          int
 }
 
-// CastBless spends one level 1 slot and starts the 60-second Concentration that
+// CastBless spends one spell slot and starts the 60-second Concentration that
 // owns every recipient link. It mutates the detached build under the caller's
 // transaction and replaces the caster's earlier Concentration. It rolls
 // nothing: each d4 is rolled by the roll it changes.
 func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt, error) {
 	slot := max(1, cast.SlotLevel)
-	paladin := PaladinBlessEligible(b, sheet)
-	if (!BlessEligible(b) && !paladin) || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || cast.Now < 0 || cast.ActionID == "" {
+	class, record := ClassBlessFor(b, sheet)
+	if (!BlessEligible(b) && !record) || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || cast.Now < 0 || cast.ActionID == "" {
 		return nil, fmt.Errorf("Bless is not available to this caster")
 	}
 	limit := BlessMaxRecipients
 	available := b.Casting.Slots
 	source := prefix + "cleric/spellcasting"
-	if paladin {
-		if slot < 1 || slot > 5 || RangerSlots(PaladinLevel(sheet))[slot-1] == 0 {
-			return nil, fmt.Errorf("Bless requires a slot of your Paladin class")
+	if record {
+		if slot > 9 || class.Slots[slot-1] == 0 {
+			return nil, fmt.Errorf("Bless requires a spell slot of your class")
 		}
-		limit, available, source = slot+2, CastSlotsLeft(sheet, slot), prefix+"paladin/spellcasting"
+		limit, available, source = slot+2, CastSlotsLeft(sheet, slot), prefix+strings.ToLower(class.Class)+"/spellcasting"
 	} else if slot != 1 {
 		return nil, fmt.Errorf("the Cleric fixture casts Bless at level 1")
 	}
@@ -128,7 +181,7 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Before: c.Concentration, TimeBefore: cast.Now, TimeAfter: cast.Now, SlotsBefore: available, SlotsAfter: available - 1, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice,
 		SourceIDs: []string{blessSource, prefix + "rules-glossary/concentration", source}}
 	c.Concentration = &Concentration{ID: cast.ActionID, Spell: BlessSpell, CastSlotLevel: slot, RecipientIDs: slices.Clone(cast.RecipientIDs), StartedAt: cast.Now, ExpiresAt: cast.Now + BlessDurationSeconds}
-	if paladin {
+	if record {
 		spendFeatureSlot(b.Features, slot)
 		c.Concentration.BlessSlot = slot
 	} else {

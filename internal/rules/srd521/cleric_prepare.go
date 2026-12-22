@@ -57,12 +57,12 @@ func clericHeld(spells, domain []string) (cantrips, leveled int) {
 	return cantrips, leveled
 }
 
-// clericChoosable reports a spell a Cleric may prepare now: a cohort spell (or
-// Sanctuary, which can be scribed) on the printed list that is not always
+// clericChoosable reports a spell a Cleric may prepare now: a cohort spell,
+// Bless or Sanctuary (which can be scribed) on the printed list that is not always
 // prepared already, and a leveled one of a level the Cleric has slots for.
 func clericChoosable(id string, level int, domain []string, cantrip bool) error {
 	listed, onList := ClericListSpell(id)
-	if _, cohort := CohortSpellByID(id); (!cohort && id != SanctuarySpell) || !onList {
+	if _, cohort := CohortSpellByID(id); (!cohort && id != SanctuarySpell && id != BlessSpell) || !onList {
 		return fmt.Errorf("%s is not a Cleric spell the fixture can cast.", id)
 	}
 	if slices.Contains(domain, id) {

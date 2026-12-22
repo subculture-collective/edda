@@ -194,13 +194,18 @@ func TestIntegrationBlessRecipients(t *testing.T) {
 		return e.ID
 	}
 
-	// The priced Material component is explicit: a focus ruling, an unkeyed
-	// item, a cheaper or unstated price and a text price are refused.
-	for _, properties := range []string{`{}`, `{"srd521_id":"holy-symbol"}`, `{"srd521_id":"holy-symbol","value_gp":4}`, `{"srd521_id":"holy-symbol","value_gp":"5"}`, `{"srd521_id":"holy-symbol","value_gp":5.5}`} {
+	// The Material component is explicit: a focus ruling, an unkeyed item, a
+	// cheaper price and a text price are refused.
+	for _, properties := range []string{`{}`, `{"srd521_id":"holy-symbol","value_gp":4}`, `{"srd521_id":"holy-symbol","value_gp":"5"}`, `{"srd521_id":"holy-symbol","value_gp":5.5}`} {
 		exec(`UPDATE items SET properties=$2::jsonb WHERE id=$1`, symbol, properties)
 		if p := prepare(blessIntent(mira)); p.Available || !strings.Contains(p.Reason, "Holy Symbol") {
 			t.Fatalf("component accepted: %s %+v", properties, p)
 		}
+	}
+	// Without a price of its own a Holy Symbol has the listed one, 5 GP.
+	exec(`UPDATE items SET properties='{"srd521_id":"holy-symbol"}' WHERE id=$1`, symbol)
+	if p := prepare(blessIntent(mira)); !p.Available {
+		t.Fatalf("listed price refused: %+v", p)
 	}
 	exec(`UPDATE items SET properties='{"srd521_id":"holy-symbol","value_gp":5}' WHERE id=$1`, symbol)
 
@@ -540,5 +545,39 @@ func TestIntegrationPaladinBlessOwnSlotAndFourRecipients(t *testing.T) {
 	sheet := f.sheet()
 	if sheet.Concentration == nil || sheet.Concentration.BlessSlot != 2 || sheet.Concentration.CastSlotLevel != 2 {
 		t.Fatalf("reload: %+v", sheet.Concentration)
+	}
+}
+
+// A class record Cleric casts Bless with its own slots, and Shield of Faith on
+// itself; the Life Domain prepares Bless outside the count.
+func TestIntegrationClassClericBlessAndShieldOfFaith(t *testing.T) {
+	f := newResourceTable(t, "cleric", 5, 10)
+	f.entitleCasting([]string{srd521.ShieldOfFaithSpell}, nil)
+	f.spend(map[string]any{"subclass": srd521.LifeDomain})
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,spell_cohort,profile}',to_jsonb($2::text)) WHERE id=$1`, f.actor, srd521.ClericCastProfile)
+	f.item("Holy Symbol", `{"srd521_id":"holy-symbol"}`, true)
+	f.refused(castIntent(srd521.PaladinBlessEntry, 1), "not available to this caster")
+	f.refused(castIntent(srd521.ClericBlessEntry, 4), "no Cleric slot")
+	armor := f.sheet().Defenses["armor-class"].Value
+
+	p := f.cast(srd521.ClericBlessEntry, 3)
+	if !p.Available || p.MaxTargets != 5 {
+		t.Fatalf("Cleric Bless: %+v", p)
+	}
+	req := f.request(p, uuid.Nil)
+	req.TargetIDs = []uuid.UUID{f.actor}
+	f.roll(req)
+	bless, err := game.ReadBlessEffect(t.Context(), testPool, f.campaign, f.actor, f.clock())
+	if err != nil || bless == nil || bless.ID != req.ActionID || f.ledger().SlotsSpent[2] != 1 {
+		t.Fatalf("link %+v %v, slots %v", bless, err, f.ledger().SlotsSpent)
+	}
+
+	// Shield of Faith replaces it: the +2 applies and the old link is gone.
+	f.roll(f.request(f.cast(srd521.ShieldOfFaithSpell, 1), f.actor))
+	if bless, err = game.ReadBlessEffect(t.Context(), testPool, f.campaign, f.actor, f.clock()); err != nil || bless != nil {
+		t.Fatalf("Bless still applies: %+v %v", bless, err)
+	}
+	if got := f.sheet().Defenses["armor-class"].Value; got != armor+2 {
+		t.Fatalf("Shield of Faith AC %d, was %d", got, armor)
 	}
 }

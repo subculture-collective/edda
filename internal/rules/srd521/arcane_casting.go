@@ -249,7 +249,10 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
 		return false
 	}
-	if (id == ShieldOfFaithSpell || id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
+	if id == ShieldOfFaithSpell && !isPaladinCaster(b) && !isClericCaster(b) {
+		return false
+	}
+	if (id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
 		return false
 	}
 	if isWarlockCaster(b) {

@@ -215,7 +215,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.SpellCast {
-		if intent.EntryID == srd521.PaladinBlessEntry {
+		if srd521.IsClassBlessEntry(intent.EntryID) {
 			return prepareBless(ctx, database, campaign, pc, intent, lock)
 		}
 		cast := intent

@@ -384,7 +384,7 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 
 ## Not covered
 
-The Bless extension (#905, Bless runs on its own Cleric fixture path),
+The Bless extension (#905; [Bless](bless-recipients.md) itself is played),
 Banishment, Magic Circle and the other feature and level applications of #846
 stay in their own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
 and the [later items](spell-cohort.md#paladin-tracker-spells-later-items)

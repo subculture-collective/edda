@@ -1,21 +1,28 @@
-# Bless recipient fixture (#352)
+# Bless (#352)
 
-One explicitly entitled, prepared level-one Cleric casts Bless on one to three
-known creatures. Each affected attack roll and saving throw adds one recorded
-d4. This is an isolated implementation fixture: it adds no production
-eligibility, higher slot, Bane, ally AI or wider spell support.
+A Cleric or Paladin who has Bless prepared casts it on known creatures. Each
+affected attack roll and saving throw adds one recorded d4.
+
+- A **class record** casts it with its own spell slots of any level: three
+  creatures with a level 1 slot and one more for each slot level above 1. The
+  entry is `cleric-bless` or `paladin-bless`. A Life Domain Cleric always has it
+  prepared.
+- The first release's level 1 Cleric record casts `bless` with a level 1 slot,
+  and only with the test entitlement below. It becomes a class record at level 2
+  (see [character advancement](character-advancement.md)).
 
 ## Entry and authority
 
-- **Entitlement.** `stats.srd521.casting.isolated_bless = true`, together with
+- **Entitlement of the first Cleric record.** `stats.srd521.casting.isolated_bless = true`, together with
   the recorded Bless preparation. No public API writes it. Without it the sheet
   keeps Bless recorded and unplayable, which is the state of every created
   Cleric. The Shield of Faith entitlement does not grant it.
 - **Material component.** An owned item (quantity above zero) whose properties
-  state `"srd521_id": "holy-symbol"` and an integer `value_gp` of at least 5.
-  An item name, an unkeyed item, a text or fractional price and the
-  Spellcasting Focus ruling are refused. The item is not consumed. Character
-  creation does not write these properties.
+  state `"srd521_id": "holy-symbol"`, or the bought item's identity for it. An
+  item with no `value_gp` has the listed price, 5 GP for every form of Holy
+  Symbol; a recorded `value_gp` must be a whole number of at least 5. An item
+  name, an unkeyed item, a text or fractional price and the Spellcasting Focus
+  ruling are refused. The item is not consumed.
 - **Recipients.** The caster, plus other active characters the campaign owner
   controls and living, already encountered NPCs, all in the caster's current
   location. Each creature other than the caster needs a trusted
@@ -30,7 +37,7 @@ eligibility, higher slot, Bane, ally AI or wider spell support.
   offered creatures. A duplicate, a fourth, an unlisted ID or a `target_id`
   beside it rejects the whole cast before any write. `target_ids` is refused on
   every other action.
-- **Costs.** One level 1 slot and the Magic action (verbal, somatic). The
+- **Costs.** One spell slot and the Magic action (verbal, somatic). The
   encounter budget enforces one slotted spell per turn.
 
 ## Effect
