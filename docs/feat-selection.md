@@ -1,13 +1,12 @@
 # Feat selection and effects (#384, #389, #385, #386, #388, #390, #391, #392, #394, #395, #396, #397, #398, #399, #400, #401)
 
-An isolated, explicitly entitled test character selects SRD 5.2.1 feats for
-the grants its own class levels, background and species give (PDF pp. 83,
-86-88 and each class table). CC-BY-4.0 attribution and Edda's adaptations are
-in [SRD 5.2.1 conformance](srd-5.2.1-conformance.md). No creation, advancement
-or catalogue path writes the fixture, and it grants no class eligibility.
+A character takes SRD 5.2.1 feats for its background and for the class levels
+that give one (PDF pp. 83, 86-88 and each class table). They are saved on its
+[class record](#feats-on-a-class-record). CC-BY-4.0 attribution and Edda's
+adaptations are in [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
 
-A character a player makes takes feats too, on its class record. See
-[Feats on a class record](#feats-on-a-class-record).
+The sections from [The fixture](#the-fixture) on also describe an older test
+character that checks every feat grant. No player has one.
 
 ## Feats on a class record
 

@@ -118,9 +118,10 @@ Any supported character starts the fight from the terminal with
 `/fight TARGET-ID`, then `/confirm-fight`. `/fight` alone lists the creatures.
 Add a weapon's item ID after the target to choose it; without one, a character
 who needs a weapon to start uses the first equipped weapon that can. On the
-player's turn, `/fight approach`, `/fight retreat`, `/fight move`,
-`/fight end-turn` and `/fight decline` work the same way.
-`/champion-initiative` still works for a Champion Fighter.
+player's turn, `/fight approach`, `/fight retreat`, `/fight move` and
+`/fight end-turn` work the same way. When a creature gives the character an
+Opportunity Attack, `/fight react [WEAPON-ID]` takes it and `/fight decline` lets
+it go. `/champion-initiative` still works for a Champion Fighter.
 
 To withdraw an admission before initiative, select that admitted creature,
 check **Withdraw this exact admission**, then choose **Review foe withdrawal**

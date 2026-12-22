@@ -1,38 +1,44 @@
-# Supported level advancement
+# Level advancement
 
-Issue #73 adds one transition: the supported SRD 5.2.1 Fighter from level 1 to
-level 2 at 300 earned XP. The sheet offers fixed HP (6 + Constitution, minimum
-1) or a d10 roll + Constitution (minimum 1). Preview is inert; confirmation
-saves the choice and result, level, maximum HP, additional d10 Hit Die and
-history together. A replay after reload reads the saved result without another
-roll or increase. If the transaction fails, no result is committed or shown; a
-retry can roll again. Current HP and spent Second Wind uses do not reset.
+A character of any of the twelve classes can go from level 1 to level 20, one
+level at a time. That includes characters made in
+[guided creation](class-creation.md) and the Fighters and Clerics saved by
+Edda's first release, which join the class records described here at level 3 and
+level 2. Multiclassing works only in tests; see
+[multiclass entry](#multiclass-entry-431-509-555-636-822-1102-1219).
 
-The original #73 transition keeps Defense and the three recorded weapon
-mastery choices. The isolated Fighter fixtures below add other choices. Proficiency
-stays +2; the next XP threshold is 900. Action Surge has one use and supports explicit preview and confirmation on the
-Fighter’s owned active ordinary encounter turn; it grants one extra Action
-except Magic. Tactical Mind remains read only. Other level-one feature effects
-retain their existing boundaries. This progression fixture does not qualify
-full Fighter support.
+To gain a level:
 
-XP must already have been earned and recorded by a trusted source. The end of an
-encounter is that source (below); there is no XP award button, and narrative
-never grants XP. Legacy XP, skill points, abilities and tools are not
-converted; the legacy mutation guard still applies to versioned campaigns.
-There is no migration or production data mutation.
+1. **Earn the experience.** [Defeating foes](#xp-for-defeated-foes) in an
+   encounter gives it. Nothing else does: there is no award button, and the
+   story text never grants XP.
+2. **Make the choices that are still open.** A Ranger, for example, must settle
+   Deft Explorer before level 3. The sheet says when a level is waiting for a
+   choice. [Feats](#feats-from-the-background-and-from-levels) can stay open.
+3. **Pick Hit Points and the level's choices.** On the web, choose the class's
+   next level under **Advancement** in the action menu, with fixed or rolled Hit
+   Points, and fill in what the level adds. In the terminal, use
+   `/advance fixed` or `/advance roll` followed by the choices listed for the
+   class below.
+4. **Read the preview and confirm it.** A preview rolls and saves nothing.
+   Confirming saves the Hit Points, the choices and the level together, so a
+   failure saves none of them, and sending the same confirmation again returns
+   the saved result without another roll.
 
-Sources: the [pinned SRD 5.2.1](srd-5.2.1-conformance.md), level advancement and
-fixed HP p. 23, Fighter table and retain/replace fighting style p. 47, mastery,
-Action Surge and Tactical Mind p. 48. This is an adaptation under the attribution
-and license linked there.
+Gaining a level raises maximum Hit Points and adds a Hit Die. Current Hit
+Points, spent spell slots and spent class uses stay as they were. The roll or
+fixed value is saved without the Constitution modifier, so a later Constitution
+change moves maximum Hit Points by the change for every level.
 
-Rules tests exercise fixed/rolled HP, threshold and choice rejection and
-unsupported further advancement. Isolated PostgreSQL tests exercise rollback
-on history failure, idempotent receipt replay, reload, stale requests and
-unchanged unrelated stats/skill points. Browser fixtures exercise desktop and
-phone choice, preview, confirmation and refreshed level/HP. These tests do not
-qualify live providers, real device keyboards or deployment.
+The rules come from the [pinned SRD 5.2.1](srd-5.2.1-conformance.md): level
+advancement and fixed Hit Points on PDF p. 23, and each class's own table. This
+is an adaptation under the attribution and license linked there. Campaigns
+without the SRD rules keep their own experience, skill points and abilities.
+
+Every class is played from creation through a fight to level 20 in
+`TestIntegrationClassPlaythroughs`, using only the choices the sheet offers. Many
+sections below also describe older test characters, called fixtures, that check
+one level or one feature at a time.
 
 ## Feats from the background and from levels
 
@@ -91,8 +97,7 @@ confirmations.
 
 ## Barbarian admission and levels 1 through 20 (#461, #467–#486, #497)
 
-These isolated fixtures exercise one decision at a time. They grant no
-production class access. The source is SRD 5.2.1 pp. 23–30, adapted under
+The tests check one decision at a time. The source is SRD 5.2.1 pp. 23–30, adapted under
 [the project attribution](srd-5.2.1-conformance.md).
 
 **First class.** A level 1 creation fixture with `barbarian_admission` needs
@@ -104,21 +109,20 @@ the items and coins, and starts the Barbarian with 12 + Constitution modifier
 HP, Rage, Unarmored Defense and Weapon Mastery. A package on its own still
 only supplies equipment.
 
-**Advancing one level.** A feature fixture with `features.barbarian_choices`
-can take one adjacent step at the next XP threshold. Choose fixed or rolled
+**Advancing one level.** Choose fixed or rolled
 HP in the character menu or use `/advance fixed` or `/advance roll`. Review
 the new grants and costs before `/confirm-advance`. Use `/cancel-advance` to
-discard the preview without rolling. Each fixture keeps current HP, spent
+discard the preview without rolling. The Barbarian keeps current HP, spent
 Hit Dice and spent Rage uses. A level 5 Barbarian with one of three Rages
 spent has three of four left on reaching level 6.
 
-The fixture supplies its choices before the preview. At level 3 the player
-confirms Path of the Berserker and one new Primal Knowledge skill together
-with the HP decision. The subclass grants Frenzy at 3, Mindless Rage at 6,
+At level 3 the player confirms Path of the Berserker and one new Primal
+Knowledge skill together with the HP decision. A Barbarian who already knows
+every skill on the class list gets no Primal Knowledge choice. The subclass grants Frenzy at 3, Mindless Rage at 6,
 Retaliation at 10 and Intimidating Presence at 14. Levels 4 and 10 need one
 additional melee mastery each. The level 4, 8, 12 and 16 feat grants and
-level 19 Epic Boon grant appear on the sheet. Selecting those feats still
-uses the [feat selection fixture](feat-selection.md).
+level 19 Epic Boon grant appear on the sheet, where the player
+[chooses the feat](feat-selection.md#feats-on-a-class-record).
 
 **Primal Champion.** At level 20, Strength and Constitution each rise by 4
 to a maximum of 25. The sheet derives the increase from the saved base
@@ -135,10 +139,8 @@ throws. The character gets no new starting package.
 
 ## Fighter and Champion levels 1 through 20 (#732, #733, #749, #750, #754–#773)
 
-Each isolated fixture supports one adjacent level increase. Together they
-cover the Fighter table in SRD 5.2.1 pp. 47–49, with advancement and
+The tests cover the Fighter table in SRD 5.2.1 pp. 47–49, with advancement and
 multiclassing on pp. 22–25. See [attribution and adaptations](srd-5.2.1-conformance.md).
-Production admission and end-to-end qualification remain separate under #728.
 
 **Starting as a Fighter.** A level 1 creation fixture with `fighter_admission`
 requires a completed Human origin, matching scores and skills, one
@@ -165,12 +167,10 @@ armor. Replacing the base style leaves the Champion's additional style intact.
 | 4, 10, 16 | Choose one more eligible weapon kind | `/advance roll keep light_crossbow` |
 | 7 | Choose a distinct additional style | `/advance roll archery two-weapon-fighting` |
 
-Use underscores for spaces in weapon names. With choices already supplied
-by a fixture, `/advance fixed` or `/advance roll` previews them together.
-Review the choices, then use `/confirm-advance` or `/cancel-advance`. A
+Use underscores for spaces in weapon names. Review the choices, then use `/confirm-advance` or `/cancel-advance`. A
 cancelled preview rolls no dice. The sheet lists the feat grants at 4, 6,
-8, 12, 14 and 16 and the Epic Boon grant at 19. Select feats in the
-[feat selection fixture](feat-selection.md).
+8, 12, 14 and 16 and the Epic Boon grant at 19, where the player
+[chooses the feat](feat-selection.md#feats-on-a-class-record).
 
 **Champion.** The sheet adds Improved Critical and Remarkable Athlete at
 3, Additional Fighting Style at 7, Heroic Warrior at 10, Superior Critical
@@ -193,12 +193,11 @@ or background choices. Review the style and three masteries supplied in
 determines XP and Proficiency Bonus. This entry does not raise an existing
 Fighter level or add together multiple Extra Attack features.
 
-## Fighter, Bard, Cleric, Druid and Monk fixtures (#731, #507, #552, #633, #783)
+## Hit Points by class (#731, #507, #552, #633, #783)
 
-The same transaction takes an isolated Fighter, Bard, Cleric or Druid [class
-feature fixture](class-resources.md), or the isolated [Monk
-fixture](monk-and-unarmed-strike.md), up one level once, from any level 1 to 19. It needs
-the next level's XP (PDF p. 23). The Fighter gains one d10 Hit Die and either
+The same transaction takes a Fighter, Bard, Cleric, Druid or
+[Monk](monk-and-unarmed-strike.md) up one level at a time, from any level 1 to
+19. It needs the next level's XP (PDF p. 23). The Fighter gains one d10 Hit Die and either
 6 + Constitution or a d10 roll + Constitution; the others gain one d8 Hit Die
 and either 5 + Constitution or a d8 roll + Constitution (minimum 1; PDF pp. 31,
 36, 41, 47 and 49). Each class uses its own die; none uses the Barbarian's d12.
@@ -208,29 +207,22 @@ gave, and the projection adds the current Constitution modifier once per level.
 Proficiency Bonus, Hit Dice, class resources, capacities and the level's
 features are derived from the new level. Current HP and spent feature uses do
 not change. The Fighter, Bard and Cleric sections describe their level choices.
-The Cleric fixture without casting still tests HP and resources separately.
-These fixtures grant no production class eligibility. Older Barbarian
-fixtures without level choices and the Evasion Monk on the shared feature
-fixture cannot advance.
-
-These fixtures advance their first class. The web lists both HP choices once
-the character has earned enough XP. The terminal also supports the isolated
-Monk through `/advance fixed` and `/advance roll`. Review the preview, then use
-`/confirm-advance` or `/cancel-advance` for that choice.
+The web lists both HP choices once the character has earned enough XP. In the
+terminal, review the preview, then use `/confirm-advance` or `/cancel-advance`.
+Older test Barbarians without level choices, and the test Monk with Evasion on
+the shared feature record, cannot advance.
 
 Rules tests cover each class, both choices, the Constitution change, missing XP
 and choices, level 20, forged levels and invalid saved choices. Isolated
 PostgreSQL tests cover each class with rollback at every write, two racing
-confirmations, replay and refusal to advance again.
+confirmations and replay.
 
 ## Bard levels 1 through 20 (#508, #529–#549)
 
-The isolated Bard admission records three class skills, three musical
+Creating a Bard records three class skills, three musical
 instrument proficiencies, two cantrips and four level 1 spells. The player
 confirms starting equipment before gaining the d8 Hit Die, Spellcasting and
-Bardic Inspiration. Higher-level fixtures each exercise one transition. A
-saved advancement cannot be spent again. The older feature-only fixtures
-without casting still support the HP and resource checks in #507.
+Bardic Inspiration.
 
 An entitled caster needs the complete prior row and enough XP for the next
 one. Choose fixed HP or a d8 roll in the character menu. Select each required
@@ -257,8 +249,8 @@ save it.
 
 Use the [Bard spell choices](bard-features.md) to replace at most one
 cantrip, one prepared spell and one previously selected discovery per level.
-The separate [feat selection fixture](feat-selection.md) handles Ability
-Score Improvement and Epic Boon choices. [Countercharm](countercharm.md)
+[Feats](feat-selection.md#feats-on-a-class-record) are chosen on the sheet after
+the level. [Countercharm](countercharm.md)
 requires its own saved failed save.
 
 Entering Bard as a later class requires one new skill, one instrument and
@@ -269,9 +261,8 @@ without enabling casting. Combined slots never increase the level or count
 of the Bard selections.
 
 The level and class rules are adapted from SRD 5.2.1 PDF pp. 23–26 and
-31–35. See [attribution](srd-5.2.1-conformance.md). The entitlement, choice
-syntax and one-step fixtures are Edda conventions. These checks do not
-qualify a production Bard or enable higher-level character creation.
+31–35. See [attribution](srd-5.2.1-conformance.md). The choice syntax is an Edda
+convention.
 
 Entering Ranger as a later class (#983) requires one new Ranger skill, two
 Weapon Mastery kinds (`masteries`) and two prepared level 1 Ranger spells
@@ -289,13 +280,10 @@ the spells, and a Magician's bonus applies to Arcana and Nature. A Warden's
 Medium armor training lets it wear Medium armor; its Martial weapon training is
 recorded, not played.
 
-## Cleric levels 2 through 19 (#594–#611)
+## Cleric levels 2 through 20 (#594–#611)
 
-Each isolated Cleric can advance once from the preceding level with enough
-earned XP. The character needs the class feature and Cleric casting
-entitlements, a Divine Order and a complete set of spells and prior choices.
-The level 20 transition still depends on Greater Divine Intervention and
-Wish (#577).
+A Cleric needs enough earned XP, a Divine Order and a complete set of spells
+and earlier choices.
 
 Choose fixed HP (5) or roll a d8 on confirmation. Add Constitution with a
 minimum gain of 1. The character gains one Hit Die and keeps current HP,
@@ -319,17 +307,16 @@ Life Domain spells become always prepared at levels 3, 5, 7 and 9.
 If the Cleric already prepared one, choose another spell for the place
 it frees. A Thaumaturge keeps the extra cantrip outside the table count.
 Changing the ordinary prepared list still requires a completed Long Rest.
-The [feat selection fixture](feat-selection.md) handles Ability Score
-Improvement and Epic Boon choices separately.
+[Feats](feat-selection.md#feats-on-a-class-record) are chosen on the sheet after
+the level.
 
-Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23 and 36–40.
-Edda limits these choices to its isolated fixtures and implemented spell
-contracts. Advancement grants no production access.
+Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23 and 36–40. A level
+offers only spells that Edda can play.
 
 ## Warlock levels 2 through 20 (#1559–#1577)
 
-An isolated [Warlock fixture](warlock-features.md) with the cast entitlement,
-a complete current row and enough XP takes the next level. Choose fixed HP
+A [Warlock](warlock-features.md) with a complete current row and enough XP takes
+the next level. Choose fixed HP
 (5) or a d8 roll, then every new invocation, cantrip, prepared spell and
 Mystic Arcanum the level's row adds. The terminal takes them after the HP
 choice, for example `/advance fixed subclass/fiend-patron spell/hold-person`.
@@ -347,24 +334,15 @@ Only spells the [spell cohort](spell-cohort.md) casts are offered. Choices
 apply in the order submitted, so a new cantrip can carry a new Agonizing
 Blast. The level's row also sets the Pact Magic slots and slot level; spent
 slots, HP and concentration carry over. The feats of levels 4, 8, 12, 16 and
-19 are chosen on the separate [feat fixture](feat-selection.md), and Pact of
-the Tome from the sheet's menu after advancing. A later-class Warlock and the
-Warlock fixture without the cast entitlement gain Hit Points and features
-only. A fixture takes one advancement, so each transition is tested on its
-own fixture.
-
-A level 1 Warlock from [native creation](warlock-native-creation.md) is
-stored in the same shape and takes level 2 the same way once
-[defeated foes](#xp-for-defeated-foes) have earned it 300 XP. Like the
-fixtures, it takes one advancement.
+19 are [chosen on the sheet](feat-selection.md#feats-on-a-class-record), and Pact
+of the Tome from the sheet's menu after advancing. A later-class Warlock gains
+Hit Points and features only.
 
 ## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1239)
 
 A [first-class Sorcerer](creation-choices.md) confirms starting equipment
 after the origin, class skills, four cantrips and two level 1 spells have
-been selected. An isolated Sorcerer can preview a single transition to
-levels 2–20. Each test character starts at the preceding level
-with its own choices and enough earned XP.
+been selected, and then takes levels 2–20 one at a time.
 
 The server checks the current spells and Metamagic before offering choices.
 Choose fixed HP (4) or roll a d6 on confirmation. Both add Constitution
@@ -387,10 +365,10 @@ to preview level 2. Use `/cancel-advance` to discard the proposal or
 At each eligible level, optionally replace one prior cantrip, one prior
 prepared spell and one prior Metamagic option using
 `swap-sorcerer-cantrip/old/new`, `swap-sorcerer-spell/old/new` and
-`swap-metamagic/old/new`. The separate [feat fixture](feat-selection.md)
-handles Ability Score Improvement and Epic Boon choices.
+`swap-metamagic/old/new`. [Feats](feat-selection.md#feats-on-a-class-record) are
+chosen on the sheet after the level.
 
-For the level 2 progression fixture, preview level 3 with
+A level 2 Sorcerer could preview level 3 with
 `/advance fixed subclass/draconic-sorcery learn-sorcerer-spell/blur learn-sorcerer-spell/fog-cloud`.
 Draconic Resilience adds 3 maximum HP on this transition and 1 per later
 Sorcerer level. Older fixtures without that recorded grant retain their original
@@ -414,12 +392,12 @@ choices on the sheet. These fixtures grant no additional starting equipment,
 saving throws or general multiclass casting.
 
 Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23–26 and 64–70.
-The single-transition fixtures and command syntax are Edda conventions.
+The command syntax is an Edda convention.
 
 ## Druid levels 2 through 20 (#702–#720)
 
-An isolated [Druid fixture](druid-features.md) with the cast entitlement, a
-complete current row and enough XP takes the next level. Choose fixed HP (5)
+A [Druid](druid-features.md) with a complete current row and enough XP takes the
+next level. Choose fixed HP (5)
 or a d8 roll, then what the level adds. The web offers each choice as a
 control. The terminal takes them after the HP choice, for example
 `/advance fixed subclass/circle-of-the-land form/wolf form/riding-horse
@@ -440,22 +418,21 @@ cohort](spell-cohort.md) casts are offered. Edda runs three Wild Shape forms
 (wolf, riding horse and brown bear from level 8), so a Druid knows fewer than
 the table allows. The Circle's land is chosen on a Long Rest. Level 9 has no
 castable spell in the cohort, so it gives a slot and no new spell to prepare
-with it. The feats of levels 4, 8, 12, 16 and 19 are chosen on the separate
-[feat fixture](feat-selection.md). A fixture takes one advancement, so each
-transition is tested on its own fixture.
+with it. The feats of levels 4, 8, 12, 16 and 19 are
+[chosen on the sheet](feat-selection.md#feats-on-a-class-record).
 
 A later-class Druid raises its class through [the multiclass
 path](#raising-a-class-the-multiclass-fixture-has-1150-1151-11521168) at the
 total level's XP. It gains Hit Points, slots, Wild Shape uses and the level's
 rows. It records no spell, subclass, Fury or form choice.
 
-## Wizard levels 1 through 5 (#2153)
+## Wizard levels 1 through 20 (#2153)
 
 A first-class Wizard confirms a [starting package](creation-choices.md) with
 three cantrips, six level 1 spells in the book and four prepared spells. A
 later Wizard level grants a d6 Hit Die and either 4 or a d6 roll plus the
 Constitution modifier, with a minimum gain of 1 HP. Current HP and spent
-slots stay unchanged. Each isolated fixture can advance once.
+slots stay unchanged.
 
 Choose two new book spells with `learn-wizard-spell/id` and one
 `prepare-wizard-spell/id` per new preparation. A spell learned in this
@@ -466,16 +443,26 @@ table even if another class gives the character higher slots.
 | --- | ---: | ---: | --- |
 | 2 | 300 | 1 | `scholar/arcana` or another proficient Scholar skill |
 | 3 | 900 | 1 | `subclass/evoker` and two distinct `learn-savant/id` Evocation spells of level 1 or 2 |
-| 4 | 2,700 | 1 | `learn-wizard-cantrip/id` and a grant for the [separate feat fixture](feat-selection.md) |
+| 4 | 2,700 | 1 | `learn-wizard-cantrip/id` and a [feat](feat-selection.md#feats-on-a-class-record) |
 | 5 | 6,500 | 2 | One `learn-savant/id` Evocation spell of level 1, 2 or 3 |
 
 On the web, select fixed or rolled HP and fill in the level choices.
 In the terminal, a Wizard proficient in Arcana who has neither Identify
 nor Grease in the book can preview level 2 with
 `/advance fixed learn-wizard-spell/identify learn-wizard-spell/grease prepare-wizard-spell/grease scholar/arcana`.
-Check the preview before confirming. Each new slot level earned by the
-Wizard after level 3 gives one additional free Savant spell. The supported
-advancement sequence stops at 5 while Sculpt Spells remains unavailable.
+Check the preview before confirming.
+
+Later levels keep the same pattern: two new book spells at every level, one
+`prepare-wizard-spell/id` for each place the table adds, and one
+`learn-savant/id` for each new spell slot level. The rest is per level:
+
+| Wizard level | Additional choices |
+| --- | --- |
+| 8, 12, 16 | A [feat](feat-selection.md#feats-on-a-class-record) |
+| 10 | `learn-wizard-cantrip/id` |
+| 18 | Spell Mastery: `mastery-level-1/id` and `mastery-level-2/id`, each an action spell in the book |
+| 19 | An Epic Boon, chosen like a feat |
+| 20 | Two level 3 `signature-spell/id` choices from the book |
 
 A Fighter 4 entering Wizard 1 needs 6,500 XP. Intelligence 16 gives a +3
 modifier, and character level 5 gives proficiency +3. Spell attacks use +6
@@ -488,11 +475,11 @@ after confirmation when it has the [arcane entitlement](wizard-and-sorcerer.md).
 The first class still supplies saving throws, equipment and weapon training.
 
 Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23–26, 77–82
-and 104–106. The command syntax and isolated fixtures are Edda conventions.
+and 104–106. The command syntax is an Edda convention.
 
 ## Monk levels 3 through 20 (#825–#842)
 
-Each fixture can advance once. The preview shows the next Monk row's Martial
+The preview shows the next Monk row's Martial
 Arts die, Focus capacity, Unarmored Movement bonus and new grants. The receipt
 identifies the same row. The character keeps current HP and spent uses. For
 example, a Monk who spent two Focus Points at level 8 has seven left after
@@ -503,9 +490,9 @@ Epic Boon choice appear separately on the sheet. Advancing never selects one
 for the player. After reaching Monk 3, use the web character menu or
 `/choose warrior-of-the-open-hand` followed by `/confirm-choice`. The choice
 grants Open Hand Technique once and keeps the saved HP decision and spent
-Focus. An isolated Monk who already chose Warrior of the Open Hand gains
-Wholeness of Body at 6, Fleet Step at 11 and Quivering Palm at 17. Feat
-selection remains a [separate fixture](feat-selection.md).
+Focus. A Monk who already chose Warrior of the Open Hand gains
+Wholeness of Body at 6, Fleet Step at 11 and Quivering Palm at 17. Feats are
+[chosen on the sheet](feat-selection.md#feats-on-a-class-record).
 Multiclass fixtures list class features without enabling their actions.
 
 A Fighter 4 / Monk 8 needs 120,000 XP to reach character level 13 and gains
@@ -524,7 +511,7 @@ transaction: the later class's level 1, at the next character level's XP. The
 supported classes are the Fighter, Barbarian, Bard, Cleric, Druid, Monk,
 Paladin, Ranger, Rogue, Sorcerer, Warlock and Wizard (#1485). The
 Wizard entry requires a complete book and its own prepared spells. See
-[Wizard levels 1 through 5](#wizard-levels-1-through-5-2153) for the casting limits.
+[Wizard levels 1 through 20](#wizard-levels-1-through-20-2153) for the casting limits.
 
 - **Prerequisites** (PDF p. 24): a score of 13 in the primary ability of every
   current class and of the new one: Strength for the Barbarian, Strength and Charisma together for the Paladin, Charisma for the
@@ -606,8 +593,8 @@ those levels give are taken through the [feat selection](feat-selection.md).
 
 ## Paladin (#851)
 
-The same `advance-level` transaction takes an isolated Paladin [class feature
-fixture](paladin-features.md) from any level 1 to 19 up one level once, at the
+The same `advance-level` transaction takes a [Paladin](paladin-features.md) from
+any level 1 to 19 up one level at a time, at the
 next level's XP (PDF pp. 23 and 53). The Paladin gains one d10 Hit Die and either
 6 + Constitution or a d10 roll + Constitution, at least 1; it uses the Fighter's
 die, never the Barbarian's d12. The saved choice keeps the die and the level it
@@ -622,7 +609,7 @@ Constitution.
 
 ## Ranger (#1015–#1034)
 
-The same transaction takes an isolated [casting Ranger](ranger.md#casting-ranger-984-990-998-1015-to-1034)
+The same transaction takes a [Ranger](ranger.md#casting-ranger-984-990-998-1015-to-1034)
 up one level, at the next level's XP, with a d10 Hit Die (fixed 6). After
 Fighter levels the total character level sets XP and Proficiency Bonus: Fighter 4
 enters Ranger at 6,500 XP, and Fighter 4 / Ranger 1 reaches Ranger 2 at 14,000
@@ -630,28 +617,26 @@ XP. Ranger 20 is reachable only as a single class.
 
 ## Rogue (#1098)
 
-The same `advance-level` transaction takes an isolated [Rogue](rogue.md) from
-any level 1 to 19 up one level once, at the next level's XP (PDF pp. 23 and 61).
+The same `advance-level` transaction takes a [Rogue](rogue.md) from any level 1
+to 19 up one level at a time, at the next level's XP (PDF pp. 23 and 61).
 The first level took a d8 plus Constitution; each later level adds either a
 fixed 5 or a rolled d8, plus Constitution, never less than 1. A Constitution
 modifier change counts for every level without healing. Fixed 6 and a d10 are
 refused on the saved record. The isolated multiclass entry admits the Rogue (see
 above).
 
-For an entitled Rogue, choose fixed or rolled HP on the web sheet or use
+Choose fixed or rolled HP on the web sheet or use
 `/advance fixed` or `/advance roll` in the terminal. Review the preview,
 then use `/confirm-advance` or `/cancel-advance`. Retrying confirmation
 uses the same action ID.
 
 The level checks for #1095 cover all 20 single-class rows, entry into Rogue
 after Fighter 4, and every legal later Rogue raise through character level 20.
-Each row starts from a fresh fixture. The checks do not grant Rogue creation
-or allow repeated advances on a single fixture.
+Each row starts from a fresh test character.
 
 ## Warlock
 
-The same `advance-level` transaction takes an isolated Warlock [class feature
-fixture](warlock-features.md) from any level 1 to 19 up one level once, with a d8
-or a fixed 5 plus Constitution. Spent Pact Magic slots stay spent: the ledger
+The same `advance-level` transaction takes a [Warlock](warlock-features.md) from
+any level 1 to 19 up one level at a time, with a d8 or a fixed 5 plus Constitution. Spent Pact Magic slots stay spent: the ledger
 counts slots, so the new level's slot level and count follow without a
-recovery. The isolated multiclass entry still refuses the Warlock.
+recovery.

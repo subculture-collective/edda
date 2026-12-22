@@ -15,12 +15,10 @@ Improved Cunning Strike, see [the Rogue](rogue.md#features)), and
 [Ranger spells](spell-cohort.md#ranger-spells)). A live Shillelagh also
 changes the weapon's die and the ability the attack rolls.
 
-- **Who attacks.** The original Fighter, the isolated Barbarian, Cleric,
-  Druid, Fighter, Monk, Paladin, Ranger and Rogue fixtures, and the Cleric,
-  Druid and Ranger spell cohort casters. Their first-class
-  training decides whether the Proficiency Bonus is added; an untrained
-  weapon attacks without it. Bard, Sorcerer, Wizard, creation-choice and
-  spellcasting builds have no known training and are refused.
+- **Who attacks.** A character of any class, once its starting equipment is
+  confirmed. Its first class's training decides whether the Proficiency Bonus is
+  added; an untrained weapon attacks without it. The weapon must be in hand, or
+  the attack draws it: see [holding weapons](hands.md).
 - **Ability.** Strength for a melee weapon, Dexterity for a Ranged weapon, and
   the higher of the two with Finesse (a tie uses Dexterity).
 - **Damage.** The weapon's dice and type plus the same ability modifier; a
@@ -176,7 +174,7 @@ offers a preview; terminal uses `/ammo-store AMMO-ID STORE-ID` or
 A ranged weapon preview binds the real eligible ammunition stacks, so
 changing their ownership, quantities, or store placement requires a new
 preview. A one-handed weapon also needs its actual other hand free to
-load. Each attack spends one matching piece even on a miss. A qualified
+load ([hands](hands.md)). Each attack spends one matching piece even on a miss. A qualified
 Horde Breaker second shot can draw from another eligible stack if the first
 shot emptied its stack. Web and `/weapon-attack WEAPON-ID TARGET-ID` use
 the same prepared action and confirmation.

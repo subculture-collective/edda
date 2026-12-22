@@ -239,7 +239,7 @@ location, because nothing stops you from walking to them.
   panels for Dagger, True Strike, Tactical Master and Conjure Minor Elementals
   attacks show the same choice, except for a throw.
 - TUI: `/weapon-attack ITEM-ID TARGET-ID knock-out`,
-  `/champion-unarmed TARGET-ID knock-out` and `/first-aid [TARGET-ID]`. Each
+  `/unarmed TARGET-ID knock-out` and `/first-aid [TARGET-ID]`. Each
   shows a preview first. Use `/confirm-first-aid` or `/cancel-first-aid`, and
   the matching pair for the attacks.
 
