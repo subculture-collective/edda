@@ -40,9 +40,10 @@ func (e *Encounter) DragonSpirit() *EncounterActor {
 	return nil
 }
 
-// JoinDragon inserts the summoned ally without rolling initiative. The
-// original focus must be parked when this changes a duel into a group.
-func (e *Encounter) JoinDragon(a EncounterActor) {
+// JoinAlly inserts a summoned ally, the Draconic Spirit or a steed, right
+// after the player on the player's Initiative, without a roll. The original
+// focus must be parked when this changes a duel into a group.
+func (e *Encounter) JoinAlly(a EncounterActor) {
 	if !e.Multi() {
 		e.Focus = e.Foes()[0].ID
 		e.Target = e.Focus
@@ -54,16 +55,8 @@ func (e *Encounter) JoinDragon(a EncounterActor) {
 
 // LeaveDragon removes just the spirit, keeping the current turn and focus.
 func (e *Encounter) LeaveDragon() {
-	i := slices.IndexFunc(e.Actors, EncounterActor.IsDragonSpirit)
-	if i < 0 {
-		return
-	}
-	if i < e.Turn {
-		e.Turn--
-	}
-	e.Actors = slices.Delete(e.Actors, i, i+1)
-	if !e.Multi() {
-		e.Focus, e.Target = uuid.Nil, uuid.Nil
+	if a := e.DragonSpirit(); a != nil {
+		e.Leave(a.ID)
 	}
 }
 

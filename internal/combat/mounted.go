@@ -70,7 +70,7 @@ func (e *Encounter) spendMount(kind string) error {
 	var horse *EncounterActor
 	for i := range e.Actors {
 		a := &e.Actors[i]
-		if a.Ally && a.HP > 0 && a.Foe != nil && a.Foe.Horse != nil {
+		if a.HP > 0 && a.mounts(rider.ID) {
 			if horse != nil {
 				return unavailable
 			}
@@ -80,16 +80,7 @@ func (e *Encounter) spendMount(kind string) error {
 	if horse == nil || horse.ID == uuid.Nil || horse.Foe.Space == nil || horse.Foe.Space.Validate() != nil {
 		return unavailable
 	}
-	facts := horse.Foe.Horse
-	if horse.Speed != facts.Form.Speed || horse.Size != facts.Form.Size {
-		return unavailable
-	}
-	eligibility := srd521.MountEligibility{RiderSize: rider.Size, MountSize: horse.Size, Willing: facts.Willing, AppropriateAnatomy: facts.Anatomy, DistanceFeet: horse.Foe.Space.DistanceFeet}
-	if kind != "dismount" {
-		if _, err := eligibility.RidingHorse(facts.Form); err != nil {
-			return unavailable
-		}
-	} else if _, err := facts.Record(); err != nil {
+	if !horse.eligibleMount(rider.Size, kind != "dismount") {
 		return unavailable
 	}
 	var m MountedTurn
@@ -172,11 +163,38 @@ func (e *Encounter) RidingHorse(id uuid.UUID) bool {
 		return false
 	}
 	rider, horse := e.actor(id), e.actor(e.Mount.Horse)
-	if rider == nil || !rider.Player || rider.HP <= 0 || horse == nil || !horse.Ally || horse.HP <= 0 || horse.Foe == nil || horse.Foe.Horse == nil || horse.Foe.Space == nil || horse.Foe.Space.Validate() != nil {
+	if rider == nil || !rider.Player || rider.HP <= 0 || horse == nil || horse.HP <= 0 || !horse.mounts(id) || horse.Foe.Space == nil || horse.Foe.Space.Validate() != nil {
 		return false
 	}
-	facts := horse.Foe.Horse
-	eligibility := srd521.MountEligibility{RiderSize: rider.Size, MountSize: horse.Size, Willing: facts.Willing, AppropriateAnatomy: facts.Anatomy, DistanceFeet: horse.Foe.Space.DistanceFeet}
+	return horse.eligibleMount(rider.Size, true)
+}
+
+// mounts reports an ally the rider can ride: a declared Riding Horse or the
+// rider's own steed.
+func (a EncounterActor) mounts(rider uuid.UUID) bool {
+	if !a.Ally || a.Foe == nil {
+		return false
+	}
+	return a.Foe.Horse != nil || a.IsSteed() && a.Foe.Summon.CasterID == rider.String()
+}
+
+// eligibleMount checks the mount's current record and, to mount or ride it,
+// that the rider can. A steed is willing and built to be ridden.
+func (a EncounterActor) eligibleMount(riderSize string, riding bool) bool {
+	eligibility := srd521.MountEligibility{RiderSize: riderSize, MountSize: a.Size, Willing: true, AppropriateAnatomy: true, DistanceFeet: a.Foe.Space.DistanceFeet}
+	if a.Foe.Horse == nil {
+		m, err := a.Foe.Summon.Record()
+		return err == nil && a.Speed == m.Speeds["walk"] && a.Size == m.Sizes[0] && (!riding || eligibility.CanMount())
+	}
+	facts := a.Foe.Horse
+	if a.Speed != facts.Form.Speed || a.Size != facts.Form.Size {
+		return false
+	}
+	eligibility.Willing, eligibility.AppropriateAnatomy = facts.Willing, facts.Anatomy
+	if !riding {
+		_, err := facts.Record()
+		return err == nil
+	}
 	_, err := eligibility.RidingHorse(facts.Form)
 	return err == nil
 }

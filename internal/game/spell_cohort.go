@@ -477,6 +477,13 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
+	// The steed's Bonus Action is its own: you only choose it on your turn.
+	if s.Cohort.Choice == srd521.CohortSteedBonus {
+		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+			return errors.New("command refused: you direct your steed on your turn, while you are not Incapacitated")
+		}
+		return nil
+	}
 	if s.Cohort.Spell.ID == srd521.WardingBondSpell && s.Cohort.Choice == srd521.CohortEnd {
 		if encounter.Active().ID != actor || !encounter.Active().Player {
 			return errors.New("Wait for the active actor's turn.")
@@ -1065,7 +1072,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.FindSteedSpell, srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1215,8 +1222,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		if srd521.IsCircleSpell(plan.Spell.ID) {
 			return circleExcluded(plan, encounter, pc, t, other)
 		}
-		if srd521.ConjuredChoice(plan.Choice) {
-			return false // prepareConjured read them from the encounter.
+		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell {
+			return false // prepareSteed or prepareConjured read them from the encounter.
 		}
 		switch plan.Spell.ID {
 		case srd521.MeldStoneSpell:
@@ -1356,6 +1363,7 @@ var cohortRules = map[string]string{
 	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets require adjudication.",
+	srd521.FindSteedSpell:                 "A Large Otherworldly Steed (Celestial, Fey or Fiend) appears in an unoccupied space within 30 feet that the GM has ruled. It fights as your ally, takes its turn right after yours and can be ridden. It has AC 10 + the slot level and 5 + 10 per slot level Hit Points, flies from a level 4 slot, and heals with you when a level 1+ spell heals you within 5 feet of it. Casting again replaces it.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only. When the GM declares that it acted directly against the command, it takes 5d10 Psychic damage, at most once each day.",
@@ -2077,6 +2085,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.FindFamiliarSpell:
 		blocked, err = prepareFamiliar(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.FindSteedSpell:
+		blocked, err = prepareSteed(ctx, database, campaign, pc, plan, lock)
 	case spell.ID == srd521.GreaterRestoration:
 		var found []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
@@ -2511,6 +2521,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (your undead)"
 		case "familiar":
 			label += " (your familiar)"
+		case "steed":
+			label += " (your steed)"
 		case "space":
 			label += fmt.Sprintf(" (within %d feet)", t.Distance)
 		case "object":
@@ -2966,6 +2978,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.MyriadFormsCast(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.MyriadFormsSource)
 		preview.Options = append(preview.Options, "Master of Myriad Forms: the selected Alter Self form uses its usual components and Magic action, no spell slot.")
+	case srd521.FaithfulSteedChoice(choice):
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceFaithfulSteed, Amount: 1})
+		preview.Options = append(preview.Options, "Faithful Steed: cast at level 2 without a spell slot, once per Long Rest.")
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")

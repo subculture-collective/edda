@@ -33,7 +33,7 @@ func TestDragonInitiativeSwap(t *testing.T) {
 	e := alertEncounter()
 	player, ally := e.Actors[1].ID, e.Actors[2].ID
 	spirit := EncounterActor{ID: uuid.New(), Ally: true, HP: 50, Foe: &FoeFacts{Dragon: &srd521.DraconicManifest{Caster: player}}}
-	e.JoinDragon(spirit)
+	e.JoinAlly(spirit)
 	e.OpenAlertSwap()
 	if e.SwapInitiative(spirit.ID) == nil || e.SwapInitiative(ally) != nil {
 		t.Fatal("wrong Alert eligibility")

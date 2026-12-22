@@ -903,6 +903,12 @@ proficiency are `spell_coverage4.go` and `confirmCoverage4`, tested by `TestInte
 Tests: `spell_coverage7_test.go` and `sorcerer_spells_wave3_integration_test.go` (PostgreSQL: inert
 preview, rollback, race, replay).
 
+## Find Steed
+
+`find-steed` summons the caster's steed; its choices, the steed's Bonus Action
+and Faithful Steed are in [summoned creatures](summons.md#find-steed-918-921-and-faithful-steed-869).
+A prepared Paladin casts it; the terminal uses `/spell find-steed:celestial slot=2`.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI

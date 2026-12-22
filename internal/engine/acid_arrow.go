@@ -199,6 +199,10 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 		recordKill(ctx, creatureID)
 		// A spell the creature cast on the player ends with its Concentration.
 		encounter.EndFoeCasts(creatureID)
+		// A steed at 0 Hit Points disappears.
+		if _, err := tx.Exec(ctx, `UPDATE npcs SET location_id=NULL WHERE id=$1 AND campaign_id=$2 AND properties->'`+srd521.SummonKey+`'->>'source'=$3`, creatureID, campaignID, srd521.FindSteedSpell); err != nil {
+			return 0, 0, err
+		}
 	}
 	// Damage ends Sleep on the creature that takes it, and only Sleep.
 	encounter.WakeOnDamage(creatureID)

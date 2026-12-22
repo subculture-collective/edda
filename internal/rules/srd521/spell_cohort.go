@@ -192,7 +192,7 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, findSteedSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.
@@ -254,6 +254,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case AnimateDeadSpell:
 		out = append(out, SpellChoice{ID: CohortReassert, Label: "Reassert control over creatures you animated with this spell"})
+	case FindSteedSpell:
+		out = append(out, SteedChoices()...)
 	case FindFamiliarSpell:
 		out = append(out, FamiliarChoices()...)
 		out = append(out, SpellChoice{CohortFamiliarSenses, "See and hear through your familiar (Bonus Action; no cost)", true},
@@ -293,7 +295,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell
+	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -374,7 +376,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -1081,6 +1083,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case dragon.Free:
 		b.Features.DragonCompanionSpent = 1
 		r.SlotLevel = spell.Level
+	case FaithfulSteedChoice(choice):
+		b.Features.FaithfulSteedSpent = 1
+		r.SlotLevel = spell.Level
 	case choice == CohortSignature:
 		*signatureSpent(b.Features, slices.Index(b.Features.Spellbook.Signature, spell.ID)) = 1
 		r.SlotLevel = slot
@@ -1174,6 +1179,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	switch {
 	case dragon.Free:
 		cost += "; Dragon Companion at level 5, no spell slot, once per Long Rest"
+	case FaithfulSteedChoice(choice):
+		cost += "; Faithful Steed at level 2, no spell slot, until a Long Rest"
+		r.SourceIDs = append(r.SourceIDs, faithfulSteedSource)
 	case choice == CohortMastery:
 		cost += fmt.Sprintf("; Spell Mastery at level %d, no spell slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, spellMasterySource)

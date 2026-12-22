@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortOtherworldlyLeap || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortPaladinSmite || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
+	return choice == CohortOtherworldlyLeap || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortPaladinSmite || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice) || FaithfulSteedChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -280,6 +280,9 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 
 // CohortAccessReasonAt is CohortAccessReason for a caster of this class level.
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	if FaithfulSteedChoice(choice) {
+		return FaithfulSteedAccessReason(b, level, spell, slot)
+	}
 	if ChainCast(choice) && (!isWarlockCaster(b) || spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain)) {
 		return "Pact of the Chain requires the chosen invocation and casts only Find Familiar."
 	}

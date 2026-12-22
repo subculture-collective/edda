@@ -67,6 +67,12 @@ type Summon struct {
 	ChainForm bool `json:"chain_form,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
+	// A steed keeps the cast's slot level, the caster's spell attack bonus and
+	// save DC, and whether its Bonus Action is spent until a Long Rest.
+	Slot        int  `json:"slot,omitempty"`
+	AttackBonus int  `json:"attack_bonus,omitempty"`
+	SaveDC      int  `json:"save_dc,omitempty"`
+	BonusSpent  bool `json:"bonus_spent,omitempty"`
 }
 
 // DecodeSummon strictly reads a stored summon. Missing is none.
@@ -89,7 +95,14 @@ func (s Summon) Validate() error {
 	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || (s.Command != "" && s.Command != SummonCommandAttack && s.Command != SummonCommandDodge) {
 		return fmt.Errorf("unsupported summon")
 	}
+	if s.Source != FindSteedSpell && (s.Slot != 0 || s.AttackBonus != 0 || s.SaveDC != 0 || s.BonusSpent) {
+		return fmt.Errorf("unsupported summon")
+	}
 	switch s.Source {
+	case FindSteedSpell:
+		if s.ControlledUntil != 0 || s.Command != "" || s.Dismissed || s.ChainForm || s.SaveDC < 1 {
+			return fmt.Errorf("unsupported summon")
+		}
 	case AnimateDeadSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm {
 			return fmt.Errorf("unsupported summon")
@@ -109,6 +122,9 @@ func (s Summon) Validate() error {
 
 // Record is the summon's validated stat block at its pinned revision.
 func (s Summon) Record() (Monster, error) {
+	if s.Source == FindSteedSpell {
+		return steedRecord(s)
+	}
 	if s.Source == FindFamiliarSpell {
 		c, err := SmallCreature(s.Kind)
 		if err != nil || (s.ChainForm && (s.Kind != VenomousSnakeForm || s.Type != "")) || (!s.ChainForm && !IsFamiliarForm(s.Kind)) {
@@ -142,8 +158,11 @@ func (s Summon) Record() (Monster, error) {
 // Controls reports that caster controls the creature at campaign second now.
 // A dismissed familiar is in its pocket dimension and is not controlled.
 func (s Summon) Controls(caster string, now int) bool {
-	if s.Source == FindFamiliarSpell {
+	switch s.Source {
+	case FindFamiliarSpell:
 		return s.CasterID == caster && !s.Dismissed
+	case FindSteedSpell:
+		return s.CasterID == caster
 	}
 	return s.CasterID == caster && now < s.ControlledUntil
 }
@@ -153,6 +172,9 @@ func (s Summon) Controls(caster string, now int) bool {
 func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	if s.Source == FindFamiliarSpell {
 		return nil, fmt.Errorf("a familiar can't attack")
+	}
+	if s.Source == FindSteedSpell {
+		return resolveSteedSlam(s, armorClass, target, dice)
 	}
 	switch s.Kind {
 	case SummonSkeleton:

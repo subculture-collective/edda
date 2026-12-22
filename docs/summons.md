@@ -2,7 +2,7 @@
 
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
-the spell names. Animate Dead and Find Familiar make them. SRD 5.2.1 PDF
+the spell names. Animate Dead, Find Familiar and Find Steed make them. SRD 5.2.1 PDF
 pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
@@ -122,10 +122,53 @@ nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
   Touch spell, a familiar within 100 feet and its own Reaction. No cast flow
   calls it yet, so a Touch spell is still cast within 5 feet.
 
+## Find Steed (#918-#921) and Faithful Steed (#869)
+
+- Cohort spell `find-steed`: level 2, an action, 30 feet, V and S, instantaneous.
+  The choice is the steed's creature type (`celestial`, `fey` or `fiend`).
+- **Where it appears.** A trusted `srd521_steed_scene` ruling in the caster's
+  stats, for the caster's scene. `space` is the unoccupied space the caster can
+  see, within 30 feet:
+  `{"profile":"steed-scene-v1","location_id":...,"space":{"distance_feet":N,"line_of_sight":true,"unoccupied":true}}`.
+- **Stat block** at the slot spent: AC 10 plus the level, Hit Points 5 plus 10
+  per level, Speed 60 feet and Fly 60 feet from a level 4 slot. Otherworldly
+  Slam uses the caster's spell attack bonus, reaches 5 feet and deals 1d8 plus
+  the slot level: Radiant (Celestial), Psychic (Fey) or Necrotic (Fiend).
+  Encounter movement uses the walking Speed.
+- **One steed.** A cast while you have one moves it to the new space at full Hit
+  Points. A `new-` choice (`new-fiend`) replaces it with a different steed.
+- **Encounters.** It shares your initiative, takes its turn right after yours
+  and attacks a foe ruled within 5 feet of it. While you are Incapacitated it
+  picks a foe engaged with it that is also beside you. You can ride it with the
+  [mount choices](mounted-combat.md), as a controlled or an independent mount.
+- **Life Bond.** Hit Points a spell of level 1 or higher restores to you also
+  go to the steed while it is within 5 feet.
+- **It disappears** at 0 Hit Points or when you die. Anything it wore or carried
+  is not tracked: Edda keeps no inventory for an NPC.
+- **Bonus Action** (`steed-bonus`), once until your Long Rest, chosen by the
+  steed's type. It costs you no action or slot, and only on your turn. Using it
+  and then recasting does not give it back.
+  - Fiend, **Fell Glare**: in an encounter, a creature the steed sees within 60
+    feet makes a Wisdom save against your DC or is Frightened until the end of
+    your next turn. The scene ruling's `creatures` lists what it sees
+    (`{"target_id":...,"distance_feet":N,"line_of_sight":true}`), and the
+    creature needs its save ruled, as for other saves.
+  - Fey, **Fey Step**: the steed, and you if you ride it, teleport to the
+    ruling's `step`
+    (`{"distance_feet":N,"caster_feet":N,"unoccupied":true}`), at most 60 feet.
+  - Celestial, **Healing Touch**: you or a creature within 5 feet of the steed
+    regains 2d8 plus the slot level Hit Points.
+- **Faithful Steed.** From Paladin level 5, Find Steed is always prepared and
+  does not count against prepared spells. A `faithful-` choice casts it at level
+  2 with no slot, once per Long Rest; the casting time and components still
+  apply.
+- Not modelled: the steed's own ability checks and proficiency-based saves
+  beyond its printed modifiers, and its telepathy (it is only in the stat data).
+
 ## Not done
 
-- Wild Companion, Find Steed, the Summon spells and Animate Objects. Each needs
-  its own stat blocks and placement rulings.
+- Wild Companion, most Summon spells and Animate Objects. Each needs its own
+  stat blocks and placement rulings.
 - Pact of the Chain's familiar forms and the Octopus's Ink Cloud (#1717). The
   Imp's Invisibility and the Pseudodragon's Sting run only for a
   [roster foe](familiar-creature-actions.md), not for a familiar.
@@ -154,5 +197,5 @@ records adapt the [pinned SRD 5.2.1](srd-5.2.1-conformance.md) under CC BY 4.0.
 by the whole block. A zero modifier is distinct from an absent modifier.
 Find Steed is instantaneous. Its companion persists under the disappearance
 and replacement rules, independently of the three concentration durations.
-All four blocks remain unavailable. No action, NPC, encounter, spell or
-campaign state is created by this catalogue. #185 owns the lifecycle planning.
+The catalogue creates no action, NPC, encounter, spell or campaign state.
+Find Steed above has its own block in `srd521`. #185 owns the lifecycle planning.

@@ -1075,6 +1075,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 		for _, ally := range result.Allies {
+			if ally.Summon != nil && ally.Summon.Steed() {
+				p.Options = append(p.Options, fmt.Sprintf("%s, your steed, fights on your side: it shares your Initiative and takes its turn right after yours, attacking a foe ruled within 5 feet of it. Mount it with the mount choices.", ally.Name))
+				continue
+			}
 			if ally.Summon != nil && ally.Summon.Familiar() {
 				p.Options = append(p.Options, fmt.Sprintf("%s, your familiar, fights on your side with its own initiative: on its turn it takes the Dodge action. It can't attack.", ally.Name))
 				continue
@@ -1485,6 +1489,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("A current rider size is required.")
 		}
 		encounter.Active().Size = size
+		if steed := encounter.Steed(); steed != nil && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Foe != nil && a.Foe.Horse != nil }) {
+			choice = strings.ReplaceAll(choice, "Riding Horse", "steed")
+		}
 		p.Options = []string{choice}
 		p.Costs = []ActionCost{}
 		if intent.EntryID == "move" {

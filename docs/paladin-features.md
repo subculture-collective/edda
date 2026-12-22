@@ -79,9 +79,10 @@ Class for up to 10 minutes of Concentration.
 
 ## Faithful Steed (#869)
 
-Level 5 gives the feature row and its one cast without a slot
-(`features.faithful_steed_spent`), and Find Steed is always prepared. Find Steed
-itself is not playable yet, so nothing spends the use.
+From level 5 the Paladin always has [Find Steed](summons.md#find-steed-918-921-and-faithful-steed-869)
+prepared, outside its prepared spell count, with one cast without a slot until a
+Long Rest (`features.faithful_steed_spent`, `faithful-steed-free-cast` on the
+sheet).
 
 ## Smite of Protection (#880)
 
@@ -382,9 +383,8 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 ## Not covered
 
 The Bless extension (#905, Bless runs on its own Cleric fixture path),
-Find Steed, Banishment, Magic Circle
-and the other feature and level applications of #846 stay in their
-own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
+Banishment, Magic Circle and the other feature and level applications of #846
+stay in their own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
 and the [later items](spell-cohort.md#paladin-tracker-spells-later-items)
 are in the spell cohort document. The web offers Lay On Hands
 and the cohort spell panel; the terminal lists the capabilities, casts through

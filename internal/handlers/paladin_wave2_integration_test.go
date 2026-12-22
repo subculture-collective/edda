@@ -25,12 +25,13 @@ func (f *featureTable) entitlePaladinCasting(spells ...string) {
 // #855: a Paladin casts through the same preview and confirmation path with
 // Charisma and its half caster slots.
 func TestIntegrationPaladinCastsThroughTheCohortPath(t *testing.T) {
-	// Level 5, Charisma 16 (+3): slots 4 and 2.
+	// Level 5, Charisma 16 (+3): slots 4 and 2. Find Steed is always
+	// prepared beside the three chosen spells.
 	f := newResourceTable(t, "paladin", 5, 16)
 	f.exec(`UPDATE player_characters SET hp=10 WHERE id=$1`, f.actor)
 	f.entitlePaladinCasting(srd521.CureWoundsSpell, srd521.DetectMagicID, srd521.AidSpell)
 	sheet := f.sheet()
-	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" || len(sheet.Spellcasting.Spells) != 4 || sheet.Proficiency.Value != 3 { // three prepared and the always-prepared Divine Smite
+	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" || len(sheet.Spellcasting.Spells) != 5 || sheet.Proficiency.Value != 3 { // three prepared, and the always-prepared Divine Smite and Find Steed
 		t.Fatalf("sheet: %+v", sheet.Spellcasting)
 	}
 	if got := f.resources(sheet); got["spell-slot-1"] != "4/4" || got["spell-slot-2"] != "2/2" {

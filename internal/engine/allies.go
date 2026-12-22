@@ -276,7 +276,7 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	ally := encounter.Active()
 	receipts := []*srd521.AttackReceipt{}
 	note := ""
-	switch foe := encounter.EngagedFoe(ally.ID); {
+	switch foe := steedQuarry(encounter, ally, encounter.EngagedFoe(ally.ID)); {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
 	case encounter.WakeByAlly(ally.ID):
@@ -287,7 +287,7 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		if err != nil {
 			return nil, "", err
 		}
-	case ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Command != srd521.SummonCommandAttack:
+	case ally.Foe != nil && ally.Foe.Summon != nil && !ally.IsSteed() && ally.Foe.Summon.Command != srd521.SummonCommandAttack:
 		// An Animate Dead creature with no command, or told to, dodges.
 		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {
 			return nil, "", ErrActionRefresh

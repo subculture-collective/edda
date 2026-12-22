@@ -64,8 +64,7 @@ func DevotionSpells(level int) []string {
 }
 
 // paladinAlwaysPrepared are the spells the class and the oath keep prepared.
-// They don't count against the Prepared Spells column. Find Steed is named here
-// and becomes castable once the spell cohort holds it.
+// They don't count against the Prepared Spells column.
 func paladinAlwaysPrepared(b *Build, level int) []string {
 	if b == nil || b.Features == nil || b.Class != "paladin" {
 		return nil
@@ -75,7 +74,7 @@ func paladinAlwaysPrepared(b *Build, level int) []string {
 		out = append(out, DivineSmiteSpell)
 	}
 	if level >= FaithfulSteedLevel {
-		out = append(out, "find-steed")
+		out = append(out, FindSteedSpell)
 	}
 	if b.Features.Subclass == OathOfDevotion && level >= PaladinOathLevel {
 		out = append(out, DevotionSpells(level)...)
@@ -93,7 +92,7 @@ func paladinDispel(b *Build, level int) bool {
 func paladinRows(add func(min int, id, label, source string)) {
 	add(PaladinsSmiteLevel, FeaturePaladinsSmite, "Paladin's Smite (Divine Smite is always prepared; one cast without a slot each Long Rest)", paladinsSmiteSource)
 	add(PaladinOathLevel, FeaturePaladinOath, "Paladin subclass (Oath of Devotion)", prefix+"paladin/paladin-subclass")
-	add(FaithfulSteedLevel, FeatureFaithfulSteed, "Faithful Steed (Find Steed is always prepared; one cast without a slot each Long Rest; Find Steed is not playable yet)", faithfulSteedSource)
+	add(FaithfulSteedLevel, FeatureFaithfulSteed, "Faithful Steed (Find Steed is always prepared; one cast without a slot each Long Rest)", faithfulSteedSource)
 	add(AbjureFoesLevel, "abjure-foes", "Abjure Foes (a Channel Divinity effect)", abjureFoesSource)
 	for _, level := range []int{4, 8, 12, 16} {
 		add(level, fmt.Sprintf("ability-score-improvement-%d", level), fmt.Sprintf("Ability Score Improvement or qualified feat (Paladin %d)", level), subclassCatalogue+"feature/paladin/ability-score-improvement")

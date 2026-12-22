@@ -225,6 +225,10 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 			a.Prone = false
 		}
 	}
+	// Fell Glare's Frightened instance goes with it.
+	if a := e.actor(target); a != nil && t.Kind == TurnEffectFellGlare {
+		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool { return c.ID == t.Choice })
+	}
 	// Weird's Frightened condition goes with it, and only its own.
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectWeird {
 		a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {

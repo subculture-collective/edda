@@ -405,6 +405,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// So does every legal ally of the group, after the foes, and every
 		// creature the player summoned and controls.
 		allies := 0
+		var steeds []combat.EncounterActor
 		for _, t := range prepared.Allies {
 			if t.Summon == nil && (target.Group == "" || t.Group != target.Group) {
 				continue
@@ -414,6 +415,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 			ally.Actor.Ally = true
+			// A steed shares your Initiative instead of rolling its own.
+			if t.Summon != nil && t.Summon.Steed() {
+				steeds = append(steeds, steedActor(ally))
+				continue
+			}
 			foes, allies = append(foes, ally), allies+1
 		}
 		// The encounter takes ownership of the conditions saved outside it (for
@@ -443,8 +449,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, target); err != nil {
 			return nil, err
 		}
+		for _, steed := range steeds {
+			encounter.JoinAlly(steed)
+		}
 		if prepared.Dragon != nil {
-			encounter.JoinDragon(*prepared.Dragon)
+			encounter.JoinAlly(*prepared.Dragon)
 		}
 		if err := materializePrismaticIndigo(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
@@ -1867,6 +1876,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted && envelope.Build.FeatSelection.Resourceful() {
 			if err := applyResourceful(ctx, tx, campaignID, pc, prepared.ResourcefulRecipient); err != nil {
+				return nil, err
+			}
+		}
+		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
+			if err := restSteedBonus(ctx, tx, campaignID, pc.ID); err != nil {
 				return nil, err
 			}
 		}
