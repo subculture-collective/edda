@@ -150,7 +150,7 @@ type QuestResponse struct {
 type ItemResponse struct {
 	CanCrushSummons   bool           `json:"can_crush_summons,omitempty"`
 	CanConsult        bool           `json:"can_consult,omitempty"`
-	CanChangeLeather  bool           `json:"can_change_leather,omitempty"`
+	CanChangeArmor    bool           `json:"can_change_armor,omitempty"`
 	CanWrite          bool           `json:"can_write,omitempty"`
 	ToolTasks         []string       `json:"tool_tasks,omitempty"`
 	CanUnpack         bool           `json:"can_unpack,omitempty"`

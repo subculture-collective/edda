@@ -198,7 +198,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const intent = { actor_id: 'hero', kind: 'equipment-equip', entry_id: 'leather' };
     await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [
-      { id: 'leather', can_change_leather: true, name: 'Leather Armor', item_type: 'armor', rarity: 'common', description: 'Leather Armor.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: false, properties: {} },
+      { id: 'leather', can_change_armor: true, name: 'Leather Armor', item_type: 'armor', rarity: 'common', description: 'Leather Armor.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: false, properties: {} },
     ] }));
     let confirmations = 0;
     let saved: unknown = null;

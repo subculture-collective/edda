@@ -272,7 +272,8 @@ Entering Druid as a later class (#721) requires a Primal Order
 Druid spells with a cast contract. Druidic keeps Speak with Animals always
 prepared, so it is not one of the four. The sheet lists Druidic, the order and
 the spells, and a Magician's bonus applies to Arcana and Nature. A Warden's
-Martial weapon and Medium armor training is recorded, not played.
+Medium armor training lets it wear Medium armor; its Martial weapon training is
+recorded, not played.
 
 ## Cleric levels 2 through 19 (#594–#611)
 

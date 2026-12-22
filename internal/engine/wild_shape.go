@@ -82,6 +82,11 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, features, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
 		return nil, err
 	}
+	if r.Equipment == srd521.EquipmentFall {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,armor}','"none"'::jsonb),'{srd521,shield}','false'::jsonb) WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
+			return nil, err
+		}
+	}
 	return r, nil
 }
 

@@ -291,6 +291,10 @@ func AssumeWildShape(b *Build, sheet *CharacterSheet, pool *TempHP, entry string
 	if prior := ActiveWildShape(b, now); prior != nil {
 		r.Mode, r.PriorForm = "replace", prior.Form
 	}
+	// Armor and a Shield that fall are no longer worn.
+	if equipment == EquipmentFall {
+		b.Armor, b.Shield = "none", false
+	}
 	b.Features.WildShapeSpent++
 	b.Features.WildShape = &WildShapeState{Form: form, Revision: revision, StartedAt: now, Until: r.EndsAt, Equipment: equipment}
 	return after, offer, r, nil

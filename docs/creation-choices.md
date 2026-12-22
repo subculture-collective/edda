@@ -33,8 +33,8 @@ Both keep Acolyte's equipment and 8 GP.
 
 - `a`: Chain Shirt, Shield, Mace, Holy Symbol, Priest's Pack and 7 GP, for 15 GP
   in one coin record. The shirt and Shield start worn (Armor Class 16); the Mace
-  does not, so one hand stays free for spell components. The Shield can be taken
-  off and put on with the equipment action. The shirt can't.
+  does not, so one hand stays free for spell components. The shirt and Shield
+  can be taken off and put on with the equipment action.
 - `b`: 110 GP, for 118 GP in one coin record (Armor Class 11).
 
 The grant is part of the creation transaction. Edda grants no mastery or item

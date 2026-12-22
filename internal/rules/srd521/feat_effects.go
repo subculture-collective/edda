@@ -104,11 +104,10 @@ func armorFamilies[D any](families []ItemSourceFamily[D], armor func(*D) *ItemAr
 
 // featArmorClass derives the fixture's Armor Class: unarmored 10 plus
 // Dexterity, or the worn armor's base with the Dexterity its row prints, plus
-// a Shield, plus Defense while armor is worn. The class must be trained in the
-// armor's category.
-func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, class string, defense bool) (Value, error) {
+// a Shield, plus Defense while armor is worn. trained lists the categories the
+// character must be trained in to wear them.
+func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, trained []string, defense bool) (Value, error) {
 	dex := sheet.Abilities["dexterity"].Modifier.Value
-	trained := classTraitTable[class].armor
 	if f.Armor == "" {
 		terms := []Term{term("Unarmored", 10, "armor/unarmored"), term("dexterity", dex, "character/ability-modifiers")}
 		return featShield(f, trained, terms)
@@ -140,6 +139,31 @@ func featShield(f *FeatSelectionFixture, trained []string, terms []Term) (Value,
 	return derived(terms...), nil
 }
 
+// featureArmorClass derives the Armor Class of a class feature record with no
+// bound value: the worn armor and Shield it is trained in with the Defense
+// style, or the class's own unarmored formula. Draconic Resilience replaces the
+// result later.
+func featureArmorClass(sheet *CharacterSheet, b *Build) (Value, error) {
+	dex := term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers")
+	worn := b.Armor
+	switch {
+	case worn == "none" && b.Class == "barbarian":
+		return BarbarianArmorClass(sheet, b.Shield), nil
+	case worn == "none" && b.Class == "monk" && !b.Shield:
+		return derived(monkUnarmoredDefense(sheet)...), nil
+	case worn == "leather-armor" && b.Class == "warlock" && !b.Shield:
+		// The Warlock's sheet keeps its earlier labels.
+		return derived(term("Leather Armor", 11, "armor/leather-armor"), dex), nil
+	case worn == "none":
+		worn = ""
+	case worn == "":
+		return Value{}, fmt.Errorf("invalid class feature fixture armor")
+	}
+	defense := b.Class == "paladin" && b.Features.PaladinStyle == "defense" ||
+		b.Class == "ranger" && b.Casting != nil && b.Casting.SpellCohort != nil && b.Casting.SpellCohort.FightingStyle == "defense"
+	return featArmorClass(sheet, &FeatSelectionFixture{Armor: worn, Shield: b.Shield}, ArmorTraining(b), defense)
+}
+
 // applyFeatEffects adds every saved feat's effect and the fixture's own Armor
 // Class to the sheet.
 func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
@@ -148,7 +172,7 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 		return err
 	}
 	defense := slices.ContainsFunc(f.Feats, func(t SelectedFeat) bool { return t.Feat == "defense" })
-	ac, err := featArmorClass(sheet, f, b.Class, defense)
+	ac, err := featArmorClass(sheet, f, classTraitTable[b.Class].armor, defense)
 	if err != nil {
 		return err
 	}

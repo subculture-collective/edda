@@ -11,8 +11,9 @@ Ranger](#casting-ranger-984-990-998-1015-to-1034)).
 
 `stats.srd521` is a `ranger` build with the usual `features` object
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`,
-`armor_class`), `armor: "none"`, no `casting` unless it is the casting Ranger
-below, and none of the Fighter's, Bard's, Sorcerer's or Wizard's fields. Hit Die is d10 with a fixed 6 per level after the
+optional `armor_class`; see [armor and
+Shields](action-previews.md#armor-and-shields)), no `casting` unless it is the
+casting Ranger below, and none of the Fighter's, Bard's, Sorcerer's or Wizard's fields. Hit Die is d10 with a fixed 6 per level after the
 first. Saves are Strength and Dexterity.
 
 | Field | Meaning |
@@ -83,8 +84,8 @@ Strike.
 From Ranger level 6 the sheet's Speed is 40 feet (30 plus 10) with its own
 derivation term, and `climb_speed` and `swim_speed` equal it. A Ranger at 0 Hit
 Points is Unconscious, so all three are 0. The encounter's turn movement reads
-the sheet Speed, so a level 6 Ranger starts with 40 feet. The fixture allows no
-armor; the Heavy armor exception is not exercised. Climb and Swim Speeds are
+the sheet Speed, so a level 6 Ranger starts with 40 feet. A Ranger has no Heavy
+armor training, so it never wears the armor that would stop the bonus. Climb and Swim Speeds are
 shown on the sheet but no encounter reads them.
 
 ## Expertise and languages (#993, #987)

@@ -12,8 +12,10 @@ Source facts are adapted from SRD 5.2.1 PDF pp. 71-76, 97 and 104-106.
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`). The
 Warlock uses a d8 and fixed 5 Hit Points, Wisdom and Charisma saving throws, and
 the shared [advancement](character-advancement.md) moves it up one level once.
-It wears no armor, so its Armor Class is the unarmored 10 plus Dexterity, which
-Mage Armor replaces; a stated `armor_class` is never used. A missing field means
+Its Armor Class is the unarmored 10 plus Dexterity, which Mage Armor replaces,
+or the Light armor it wears ([armor and
+Shields](action-previews.md#armor-and-shields)); a stated `armor_class` is never
+used. A missing field means
 none chosen or none spent:
 
 | Field | Meaning |

@@ -175,7 +175,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	// One Armor Class formula applies. A Monk has no Shield training, so a
 	// Shield adds nothing and still ends both Unarmored features.
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
-	ac := []Term{{Label: "Unarmored Defense base", Value: 10, SourceID: unarmoredDefenseSource}, term("dexterity", dexterity, "character/ability-modifiers"), term("wisdom (Unarmored Defense)", sheet.Abilities["wisdom"].Modifier.Value, "monk/unarmored-defense")}
+	ac := monkUnarmoredDefense(sheet)
 	switch {
 	case heavy:
 		ac = []Term{term("Chain mail", 16, "armor/chain-mail")}
@@ -331,4 +331,8 @@ func ResolveDeflect(sheet *CharacterSheet, attack *AttackReceipt, dice Dice) (*D
 	}
 	attack.SourceIDs = append(attack.SourceIDs, deflectAttacksSource)
 	return r, nil
+}
+
+func monkUnarmoredDefense(sheet *CharacterSheet) []Term {
+	return []Term{{Label: "Unarmored Defense base", Value: 10, SourceID: unarmoredDefenseSource}, term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers"), term("wisdom (Unarmored Defense)", sheet.Abilities["wisdom"].Modifier.Value, "monk/unarmored-defense")}
 }

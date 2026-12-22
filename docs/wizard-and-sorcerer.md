@@ -145,8 +145,8 @@ none of these grants) are refused. It stores nothing.
   instead of a use. With a use left it never takes points. The other Incarnate
   benefit is not played.
 - **Draconic Resilience (#1201).** An unarmored Draconic Sorcerer's Armor Class is
-  10 plus its Dexterity and Charisma modifiers, replacing the bound
-  `armor_class`. The fixture allows no armor.
+  10 plus its Dexterity and Charisma modifiers, replacing the bound or derived
+  value. A Sorcerer has no armor training, so it can't put armor on.
 - **Elemental Affinity (#1203, #1204).** `elemental_affinity` names one of the five
   types; the sheet gains a Resistance source for it (`draconic-elemental-affinity`).
   Other types, an unchosen affinity, level 5 and other subclasses give none.

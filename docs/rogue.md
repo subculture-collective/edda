@@ -9,7 +9,9 @@ advancement or production eligibility.
 
 `stats.srd521` is a `rogue` build with the usual `features` object
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`,
-`armor_class`), `armor: "none"`, no `casting` and no `expertise`. Hit Die d8,
+optional `armor_class`; see [armor and
+Shields](action-previews.md#armor-and-shields)), no `casting` and no
+`expertise`. Hit Die d8,
 fixed 5 per level after the first. Saving throws are Dexterity and
 Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
 
