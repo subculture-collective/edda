@@ -141,7 +141,7 @@ func invocationName(id string) string {
 }
 
 // projectMoreInvocation adds the capability row of one of these invocations.
-func projectMoreInvocation(sheet *CharacterSheet, invocation string) {
+func projectMoreInvocation(sheet *CharacterSheet, b *Build, invocation string) {
 	id, choice, _ := strings.Cut(invocation, ":")
 	label := choice
 	if listed, ok := WarlockListSpell(choice); ok {
@@ -179,7 +179,7 @@ func projectMoreInvocation(sheet *CharacterSheet, invocation string) {
 		add("Gift of the Depths (breathe underwater; Swim Speed equal to your Speed; cast Water Breathing once without a slot until a Long Rest)", giftOfTheDepthsSource)
 		speed := sheet.Speed
 		if speed == nil {
-			speed = rangerSpeed(0, sheet.HP.Value)
+			speed = rangerSpeed(b, 0, sheet.HP.Value)
 		}
 		sheet.Speed, sheet.SwimSpeed = speed, GiftOfTheDepthsSpeed(speed.Value)
 	case FeatureInvestment:

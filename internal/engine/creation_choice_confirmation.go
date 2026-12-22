@@ -347,6 +347,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features.GrantBackgroundFeat(record.Class.Background)
 			changes["features"] = features
 		}
+		if casting == nil {
+			casting = srd521.SpeciesCasting(&envelope.Build, receipt.Class)
+		}
 		if casting != nil {
 			changes["casting"] = casting
 		}

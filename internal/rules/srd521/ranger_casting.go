@@ -74,7 +74,7 @@ func validateRangerCasting(b *Build, level int) error {
 	if f.Profile != RangerCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) ||
 		f.Subclass != "" || f.HuntersPrey != "" || f.DefensiveTactics != "" || (f.DruidicWarrior && level < 2) ||
 		len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) ||
-		(f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell) && !initiateHolds(b, ProduceFlameSpell))) || (f.Daylight != nil && (!f.Daylight.valid() || !slices.Contains(f.Spells, DaylightSpell))) || !f.validWave3() {
+		(f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell) && !initiateHolds(b, level, ProduceFlameSpell))) || (f.Daylight != nil && (!f.Daylight.valid() || !slices.Contains(f.Spells, DaylightSpell))) || !f.validWave3() {
 		return invalid
 	}
 	for i, id := range f.Spells {

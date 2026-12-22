@@ -71,7 +71,7 @@ func focusCanSupply(b *srd521.Build, spell srd521.CohortSpell, choice string) bo
 	if need.Material == "" || need.Costly || need.Consumed {
 		return false
 	}
-	if _, fromFeat := srd521.InitiateFreeList(choice); fromFeat {
+	if isInitiateFree(choice) {
 		return false
 	}
 	return srd521.FocusServes(b, spell.ID)

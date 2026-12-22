@@ -110,7 +110,7 @@ func projectFighterProgression(sheet *CharacterSheet, b *Build, level, hp int) e
 		return err
 	}
 	sheet.Defenses["armor-class"] = ac
-	speed := derived(term("Walking Speed (Human)", humanSpeedFeet, "species/human"))
+	speed := derived(speciesSpeedTerm(b))
 	if hp == 0 {
 		speed = derived(append(speed.Derivation, term("Unconscious: Speed is 0", -speed.Value, "rules-glossary/unconscious"))...)
 	}

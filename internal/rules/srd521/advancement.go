@@ -262,6 +262,7 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 	if t.Raise {
 		a.Raised = t.Class
 	}
+	a.HPGain += speciesHP(b, 1)
 	if b.Advancement != nil {
 		b.PriorAdvancements = append(slices.Clone(b.PriorAdvancements), *b.Advancement)
 	}

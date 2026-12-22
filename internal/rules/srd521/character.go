@@ -38,15 +38,18 @@ type Build struct {
 	CreationChoices *CreationChoiceFixture `json:"creation_choices,omitempty"`
 	// FeatSelection is the isolated feat selection entitlement.
 	FeatSelection *FeatSelectionFixture `json:"feat_selection,omitempty"`
-	FightingStyle string                `json:"fighting_style"`
-	Class         string                `json:"class"`
-	Abilities     map[string]int        `json:"abilities"`
-	Skills        []string              `json:"skills"`
-	Expertise     []string              `json:"expertise,omitempty"`
-	Armor         string                `json:"armor"`
-	Shield        bool                  `json:"shield"`
-	SecondWind    int                   `json:"second_wind"`
-	HitDice       int                   `json:"hit_dice"`
+	// Species is the character's species, lineage and spent species traits; nil
+	// on a record saved before species were open, which is a Human's.
+	Species       *SpeciesRecord `json:"species,omitempty"`
+	FightingStyle string         `json:"fighting_style"`
+	Class         string         `json:"class"`
+	Abilities     map[string]int `json:"abilities"`
+	Skills        []string       `json:"skills"`
+	Expertise     []string       `json:"expertise,omitempty"`
+	Armor         string         `json:"armor"`
+	Shield        bool           `json:"shield"`
+	SecondWind    int            `json:"second_wind"`
+	HitDice       int            `json:"hit_dice"`
 }
 
 type Term struct {
@@ -90,7 +93,12 @@ func (s *CharacterSheet) LevelChoices() []CasterLevelChoice {
 // CharacterSheet is derived on the server; clients display values and sources.
 type CharacterSheet struct {
 	// background is the SRD background the stats name (class_feats.go).
-	background     string
+	background string
+	// species is the character's species record (species.go), nil on an
+	// isolated record that names none.
+	species *SpeciesRecord
+	// Species is the species with its lineage, for example "Elf (Wood Elf)".
+	Species        string         `json:"species,omitempty"`
 	StartingScores string         `json:"starting_scores,omitempty"`
 	OriginResults  []string       `json:"origin_results,omitempty"`
 	Coverage       CoverageReport `json:"coverage"`
@@ -340,6 +348,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	}
 	sheet, err := projectBuild(stats, level, buildHP, buildMax, xp)
 	if err != nil {
+		return nil, err
+	}
+	if err := applySpecies(sheet, stats, level); err != nil {
 		return nil, err
 	}
 	// The held flag is shown only; an unreadable one shows as not held, and the

@@ -10,10 +10,19 @@ import (
 	"testing"
 )
 
-// firstChoices takes the first offered options of every pick a class makes.
+// firstChoices takes the first offered options of every pick a Human of a class
+// makes.
 func firstChoices(class *ClassCreation, background string) StartingChoices {
-	c := StartingChoices{Alignment: "Neutral Good"}
-	for _, p := range class.Picks {
+	return firstSpeciesChoices("human", "", class, background)
+}
+
+// firstSpeciesChoices does the same for any species, with a set lineage.
+func firstSpeciesChoices(species, lineage string, class *ClassCreation, background string) StartingChoices {
+	c := StartingChoices{Species: species, Lineage: lineage, Alignment: "Neutral Good"}
+	for _, p := range CreationOptions().Picks(species, class.ID) {
+		if p.Field == "lineage" && lineage != "" {
+			continue
+		}
 		ids := []string{}
 		for _, o := range p.Offered(background, &c)[:p.Required(&c)] {
 			ids = append(ids, o.ID)
@@ -56,6 +65,9 @@ func confirmed(t *testing.T, build *SupportedBuild) []byte {
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	if b.Casting == nil {
+		b.Casting = SpeciesCasting(&b, b.Class)
 	}
 	b.CreationChoices = nil
 	stats, err := json.Marshal(map[string]any{"srd521": b})

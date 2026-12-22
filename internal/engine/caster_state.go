@@ -69,6 +69,9 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 		if b.Casting != nil {
 			saved["casting"] = b.Casting
 		}
+		if b.Species != nil {
+			saved["species"] = b.Species
+		}
 		fields, err := json.Marshal(saved)
 		if err != nil {
 			return err

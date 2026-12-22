@@ -82,6 +82,9 @@ func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
 		}
 		terms = append(terms, Term{"Draconic Resilience", level, subclass.FeatureSourceID("draconic-resilience")})
 	}
+	if more := speciesHP(b, level); more != 0 {
+		terms = append(terms, Term{b.species().Label() + " (each level)", more, b.species().source()})
+	}
 	return derived(terms...), nil
 }
 

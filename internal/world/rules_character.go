@@ -32,13 +32,17 @@ func ValidateRulesCharacter(p *CharacterProfile) (*srd521.SupportedBuild, error)
 		return nil, err
 	}
 	if c := p.RulesChoices; c != nil && c.Choices != nil {
-		if c.Origin != "Human" || c.Equipment != "" || c.Warlock != nil {
-			return nil, fmt.Errorf("choose the Human origin and one set of class choices, then confirm equipment on the sheet")
+		choices := *c.Choices
+		if choices.Species == "" {
+			choices.Species = srd521.SpeciesID(c.Origin)
 		}
-		if !strings.EqualFold(p.Concept, "Human "+c.Class) || p.Background != c.Background {
+		if c.Origin == "" || choices.Species != srd521.SpeciesID(c.Origin) || c.Equipment != "" || c.Warlock != nil {
+			return nil, fmt.Errorf("choose one species and one set of class choices, then confirm equipment on the sheet")
+		}
+		if !strings.EqualFold(p.Concept, c.Origin+" "+c.Class) || p.Background != c.Background {
 			return nil, fmt.Errorf("structured rules choices must match the displayed concept and background")
 		}
-		return srd521.SupportedBuildForChoices(c.Class, c.Background, *c.Choices)
+		return srd521.SupportedBuildForChoices(c.Class, c.Background, choices)
 	}
 	if c := p.RulesChoices; c != nil && c.Warlock != nil {
 		if c.Origin != "Human" || c.Class != "Warlock" || c.Background != "Soldier" || c.Equipment != "" {

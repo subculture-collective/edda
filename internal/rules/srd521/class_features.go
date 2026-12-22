@@ -651,11 +651,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Defenses["armor-class"] = draconicResilienceAC(sheet)
 	}
 	if b.Class == "ranger" && level >= rovingLevelMin {
-		sheet.Speed = rangerSpeed(level, hp)
+		sheet.Speed = rangerSpeed(b, level, hp)
 		sheet.ClimbSpeed, sheet.SwimSpeed = sheet.Speed.Value, sheet.Speed.Value
 	}
 	if b.Class == "rogue" && f.Subclass == Thief && level >= SecondStoryWorkLevel {
-		sheet.Speed = thiefSpeed(hp)
+		sheet.Speed = thiefSpeed(b, hp)
 		sheet.ClimbSpeed = sheet.Speed.Value
 	}
 	sheet.Resources = []Resource{{"hit-dice", fmt.Sprintf("Hit Dice (d%d)", table.hitDie), b.HitDice, level, prefix + "character/hit-dice"}}
@@ -763,7 +763,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	projectChannelSubclass(sheet, b.Class, level, f)
 	projectCircleLand(sheet, level, f)
-	projectWarlockFeatures(sheet, level, f)
+	projectWarlockFeatures(sheet, b, level, f)
 	projectNaturesWard(sheet, level, f)
 	projectElementalFury(sheet, level, f)
 	if b.Class == "cleric" {

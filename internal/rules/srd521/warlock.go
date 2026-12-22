@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -193,9 +194,10 @@ func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "
 
 // CasterClassLevel is the class level the cohort cast rules need: a Druid's
 // for its Circle spells, a Warlock's for its Mystic Arcanum, and a
-// Sorcerer's for its source-owned Draconic Spells.
+// Sorcerer's for its source-owned Draconic Spells. A class without such rules
+// gives its level too, which its species' spells need.
 func CasterClassLevel(sheet *CharacterSheet) int {
-	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet), PaladinLevel(sheet))
+	return cmp.Or(max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet), PaladinLevel(sheet)), hitDiceLevel(sheet))
 }
 
 // isWarlockCaster reports a class feature Warlock with the cast entitlement.
@@ -421,7 +423,7 @@ var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFea
 // level and each chosen invocation as capability rows. Dark One's Blessing,
 // Agonizing Blast and Armor of Shadows are playable; the other Fiend Patron
 // features are listed only.
-func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture) {
+func projectWarlockFeatures(sheet *CharacterSheet, b *Build, level int, f *FeatureFixture) {
 	if f.Subclass == FiendPatron {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{fiendPatron.ID, fiendPatron.Name, fiendPatron.SourceID(), false})
 		for _, feature := range fiendPatron.FeaturesAt(level) {
@@ -457,7 +459,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
 		case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureInvestment:
-			projectMoreInvocation(sheet, invocation)
+			projectMoreInvocation(sheet, b, invocation)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, label, giftOfTheProtectorsSource, true})

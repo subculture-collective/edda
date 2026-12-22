@@ -84,7 +84,7 @@ func startingScoreSummary(raw json.RawMessage, class string) string {
 	}
 	a, err := fixedAssignment(class)
 	r := creation.Scores
-	if err != nil || creation.Origin != "Human" || strings.ToLower(creation.Background) != a.Background || r.Method != "standard" && r.Method != "point-cost" && r.Method != "random" {
+	if err != nil || SpeciesID(creation.Origin) == "" || strings.ToLower(creation.Background) != a.Background || r.Method != "standard" && r.Method != "point-cost" && r.Method != "random" {
 		return ""
 	}
 	a.Rolls = r.Rolls

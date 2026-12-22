@@ -1,19 +1,267 @@
 {
- "classes": [
+ "species": [
   {
-   "id": "barbarian",
-   "name": "Barbarian",
-   "hit_die": 12,
-   "background": "soldier",
-   "abilities": {
-    "charisma": 8,
-    "constitution": 14,
-    "dexterity": 13,
-    "intelligence": 10,
-    "strength": 15,
-    "wisdom": 12
-   },
-   "summary": "Rage, Unarmored Defense and Weapon Mastery.",
+   "id": "dragonborn",
+   "name": "Dragonborn",
+   "summary": "Breath Weapon, Resistance to your ancestry's damage and Darkvision 60 feet.",
+   "picks": [
+    {
+     "field": "lineage",
+     "label": "Draconic Ancestry",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "black",
+       "name": "Black (Acid)",
+       "summary": "Breath Weapon and Resistance: Acid."
+      },
+      {
+       "id": "blue",
+       "name": "Blue (Lightning)",
+       "summary": "Breath Weapon and Resistance: Lightning."
+      },
+      {
+       "id": "brass",
+       "name": "Brass (Fire)",
+       "summary": "Breath Weapon and Resistance: Fire."
+      },
+      {
+       "id": "bronze",
+       "name": "Bronze (Lightning)",
+       "summary": "Breath Weapon and Resistance: Lightning."
+      },
+      {
+       "id": "copper",
+       "name": "Copper (Acid)",
+       "summary": "Breath Weapon and Resistance: Acid."
+      },
+      {
+       "id": "gold",
+       "name": "Gold (Fire)",
+       "summary": "Breath Weapon and Resistance: Fire."
+      },
+      {
+       "id": "green",
+       "name": "Green (Poison)",
+       "summary": "Breath Weapon and Resistance: Poison."
+      },
+      {
+       "id": "red",
+       "name": "Red (Fire)",
+       "summary": "Breath Weapon and Resistance: Fire."
+      },
+      {
+       "id": "silver",
+       "name": "Silver (Cold)",
+       "summary": "Breath Weapon and Resistance: Cold."
+      },
+      {
+       "id": "white",
+       "name": "White (Cold)",
+       "summary": "Breath Weapon and Resistance: Cold."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dwarf",
+   "name": "Dwarf",
+   "summary": "One more Hit Point each level, Resistance to Poison damage, Advantage against being Poisoned and Darkvision 120 feet.",
+   "picks": []
+  },
+  {
+   "id": "elf",
+   "name": "Elf",
+   "summary": "A lineage with spells of its own, one skill, Advantage against being Charmed and a Long Rest in 4 hours.",
+   "picks": [
+    {
+     "field": "lineage",
+     "label": "Elven Lineage",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "drow",
+       "name": "Drow",
+       "summary": "Darkvision 120 feet and Dancing Lights; Faerie Fire at level 3 and Darkness at level 5."
+      },
+      {
+       "id": "high-elf",
+       "name": "High Elf",
+       "summary": "Prestidigitation, which you can change to another Wizard cantrip after a Long Rest; Detect Magic at level 3 and Misty Step at level 5."
+      },
+      {
+       "id": "wood-elf",
+       "name": "Wood Elf",
+       "summary": "Speed 35 feet and Druidcraft; Longstrider at level 3 and Pass without Trace at level 5."
+      }
+     ]
+    },
+    {
+     "field": "species_skill",
+     "label": "skill from your species",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      }
+     ]
+    },
+    {
+     "field": "spell_ability",
+     "label": "ability for your species' spells",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "intelligence",
+       "name": "Intelligence"
+      },
+      {
+       "id": "wisdom",
+       "name": "Wisdom"
+      },
+      {
+       "id": "charisma",
+       "name": "Charisma"
+      }
+     ]
+    }
+   ],
+   "spells": {
+    "drow": [
+     "dancing-lights"
+    ],
+    "high-elf": [
+     "prestidigitation"
+    ],
+    "wood-elf": [
+     "druidcraft"
+    ]
+   }
+  },
+  {
+   "id": "gnome",
+   "name": "Gnome",
+   "summary": "Advantage on Intelligence, Wisdom and Charisma saving throws, and a lineage with spells of its own.",
+   "picks": [
+    {
+     "field": "lineage",
+     "label": "Gnomish Lineage",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "forest-gnome",
+       "name": "Forest Gnome",
+       "summary": "Minor Illusion, and Speak with Animals without a slot as often as your Proficiency Bonus."
+      },
+      {
+       "id": "rock-gnome",
+       "name": "Rock Gnome",
+       "summary": "Mending, Prestidigitation and small clockwork devices."
+      }
+     ]
+    },
+    {
+     "field": "spell_ability",
+     "label": "ability for your species' spells",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "intelligence",
+       "name": "Intelligence"
+      },
+      {
+       "id": "wisdom",
+       "name": "Wisdom"
+      },
+      {
+       "id": "charisma",
+       "name": "Charisma"
+      }
+     ]
+    }
+   ],
+   "spells": {
+    "forest-gnome": [
+     "minor-illusion",
+     "speak-with-animals"
+    ],
+    "rock-gnome": [
+     "mending",
+     "prestidigitation"
+    ]
+   }
+  },
+  {
+   "id": "goliath",
+   "name": "Goliath",
+   "summary": "Speed 35 feet, a giant's boon, and the size to carry more and break free of a grapple.",
+   "picks": [
+    {
+     "field": "lineage",
+     "label": "Giant Ancestry",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "cloud",
+       "name": "Cloud Giant",
+       "summary": "Cloud's Jaunt."
+      },
+      {
+       "id": "fire",
+       "name": "Fire Giant",
+       "summary": "Fire's Burn."
+      },
+      {
+       "id": "frost",
+       "name": "Frost Giant",
+       "summary": "Frost's Chill."
+      },
+      {
+       "id": "hill",
+       "name": "Hill Giant",
+       "summary": "Hill's Tumble."
+      },
+      {
+       "id": "stone",
+       "name": "Stone Giant",
+       "summary": "Stone's Endurance."
+      },
+      {
+       "id": "storm",
+       "name": "Storm Giant",
+       "summary": "Storm's Thunder."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "halfling",
+   "name": "Halfling",
+   "summary": "Reroll a 1 on a D20 Test, Advantage against being Frightened, and room to move and hide behind larger creatures.",
+   "picks": []
+  },
+  {
+   "id": "human",
+   "name": "Human",
+   "summary": "Four more skills, Heroic Inspiration after each Long Rest, and Medium or Small size.",
    "picks": [
     {
      "field": "size",
@@ -30,7 +278,112 @@
        "name": "Small"
       }
      ]
+    }
+   ]
+  },
+  {
+   "id": "orc",
+   "name": "Orc",
+   "summary": "Dash as a Bonus Action with Temporary Hit Points, and drop to 1 Hit Point instead of 0 once per Long Rest.",
+   "picks": []
+  },
+  {
+   "id": "tiefling",
+   "name": "Tiefling",
+   "summary": "A fiendish legacy with a damage Resistance and spells of its own, Thaumaturgy, and Medium or Small size.",
+   "picks": [
+    {
+     "field": "lineage",
+     "label": "Fiendish Legacy",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "abyssal",
+       "name": "Abyssal",
+       "summary": "Resistance to Poison and Poison Spray; Ray of Sickness at level 3 and Hold Person at level 5."
+      },
+      {
+       "id": "chthonic",
+       "name": "Chthonic",
+       "summary": "Resistance to Necrotic and Chill Touch; False Life at level 3 and Ray of Enfeeblement at level 5."
+      },
+      {
+       "id": "infernal",
+       "name": "Infernal",
+       "summary": "Resistance to Fire and Fire Bolt; Hellish Rebuke at level 3 and Darkness at level 5."
+      }
+     ]
     },
+    {
+     "field": "spell_ability",
+     "label": "ability for your species' spells",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "intelligence",
+       "name": "Intelligence"
+      },
+      {
+       "id": "wisdom",
+       "name": "Wisdom"
+      },
+      {
+       "id": "charisma",
+       "name": "Charisma"
+      }
+     ]
+    },
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    }
+   ],
+   "spells": {
+    "": [
+     "thaumaturgy"
+    ],
+    "abyssal": [
+     "poison-spray"
+    ],
+    "chthonic": [
+     "chill-touch"
+    ],
+    "infernal": [
+     "fire-bolt"
+    ]
+   }
+  }
+ ],
+ "classes": [
+  {
+   "id": "barbarian",
+   "name": "Barbarian",
+   "hit_die": 12,
+   "background": "soldier",
+   "abilities": {
+    "charisma": 8,
+    "constitution": 14,
+    "dexterity": 13,
+    "intelligence": 10,
+    "strength": 15,
+    "wisdom": 12
+   },
+   "summary": "Rage, Unarmored Defense and Weapon Mastery.",
+   "picks": [
     {
      "field": "class_skills",
      "label": "class skills",
@@ -200,22 +553,6 @@
    },
    "summary": "Bardic Inspiration and Charisma spellcasting.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -546,22 +883,6 @@
    "summary": "Divine Order and Wisdom spellcasting.",
    "picks": [
     {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
-    {
      "field": "class_skills",
      "label": "class skills",
      "count": 2,
@@ -718,22 +1039,6 @@
    },
    "summary": "Druidic, Primal Order and Wisdom spellcasting. Speak with Animals is always prepared.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -935,22 +1240,6 @@
    },
    "summary": "Fighting Style, Second Wind and Weapon Mastery.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -1197,22 +1486,6 @@
    "summary": "Martial Arts and Unarmored Defense.",
    "picks": [
     {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
-    {
      "field": "class_skills",
      "label": "class skills",
      "count": 2,
@@ -1377,22 +1650,6 @@
    },
    "summary": "Lay On Hands, Charisma spellcasting and Weapon Mastery.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -1662,22 +1919,6 @@
    },
    "summary": "Favored Enemy, Wisdom spellcasting and Weapon Mastery. Hunter's Mark is always prepared.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -1951,22 +2192,6 @@
    },
    "summary": "Expertise, Sneak Attack, Thieves' Cant and Weapon Mastery.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -2266,22 +2491,6 @@
    "summary": "Innate Sorcery and Charisma spellcasting.",
    "picks": [
     {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
-    {
      "field": "class_skills",
      "label": "class skills",
      "count": 2,
@@ -2491,22 +2700,6 @@
    "summary": "One Eldritch Invocation and Charisma Pact Magic.",
    "picks": [
     {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
-    {
      "field": "class_skills",
      "label": "class skills",
      "count": 2,
@@ -2671,22 +2864,6 @@
    },
    "summary": "Arcane Recovery, Ritual Adept, a spellbook and Intelligence spellcasting.",
    "picks": [
-    {
-     "field": "size",
-     "label": "size",
-     "count": 1,
-     "list": false,
-     "options": [
-      {
-       "id": "medium",
-       "name": "Medium"
-      },
-      {
-       "id": "small",
-       "name": "Small"
-      }
-     ]
-    },
     {
      "field": "class_skills",
      "label": "class skills",
@@ -3189,8 +3366,8 @@
   }
  ],
  "notes": [
-  "Your character is a level 1 Human with the class's recommended Standard Array. The background adds 1 to each of its three abilities.",
-  "A Human also gains one skill of its own and three from the Skilled feat. They are picked for you, after your background and class skills.",
+  "Your character is level 1 with the class's recommended Standard Array. The background adds 1 to each of its three abilities.",
+  "A Human gains one skill of its own and three from the Skilled feat. They are picked for you, after your background and class skills.",
   "You know Common, Dwarvish and Elvish.",
   "The background gives its feat: Alert for a Criminal and Savage Attacker for a Soldier. An Acolyte or a Sage gets Magic Initiate, and you choose its spells on the character sheet after the starting equipment.",
   "The background's own tool and equipment are not part of play yet, so your character does not get them.",

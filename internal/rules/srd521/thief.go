@@ -115,12 +115,12 @@ func thiefHas(sheet *CharacterSheet, id string) bool {
 
 // ---- Second-Story Work (PDF p. 64) ----
 
-// thiefSpeed is the Thief's walking Speed: the 30-foot Human fixture Speed. A
+// thiefSpeed is the Thief's walking Speed: the species' Speed. A
 // creature at 0 Hit Points is Unconscious and its Speed is 0.
-func thiefSpeed(hp int) *Value {
-	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
+func thiefSpeed(b *Build, hp int) *Value {
+	speed := []Term{speciesSpeedTerm(b)}
 	if hp == 0 {
-		speed = append(speed, term("Unconscious: Speed is 0", -humanSpeedFeet, "rules-glossary/unconscious"))
+		speed = append(speed, term("Unconscious: Speed is 0", -speed[0].Value, "rules-glossary/unconscious"))
 	}
 	value := derived(speed...)
 	return &value

@@ -152,9 +152,9 @@ func EmblemOnShield(class string) bool { return class == "cleric" || class == "p
 
 // FocusServes reports a spell the class's Spellcasting Focus serves: a class
 // spell, which a subclass's always-prepared spells also are, but not one the
-// character has only from Magic Initiate.
+// character has only from Magic Initiate or its species.
 func FocusServes(b *Build, spell string) bool {
-	return focusListSpell(b.Class, spell) || !initiateHolds(b, spell)
+	return focusListSpell(b.Class, spell) || !initiateHolds(b, 20, spell)
 }
 
 func focusListSpell(class, spell string) bool {
