@@ -76,7 +76,8 @@ func TestIntegrationWarlockChoicesKeepEachSourcesGrants(t *testing.T) {
 	}
 	for _, refused := range []struct{ entry, want string }{
 		{"invocation/armor-of-shadows", "already have"},
-		{"invocation/lessons-of-the-first-ones", "not played yet"},
+		{"invocation/lessons-of-the-first-ones", "Origin feat"},
+		{"invocation/investment-of-the-chain-master", "not played yet"},
 		{"spell/cure-wounds", "not a Warlock spell"},
 		{"replace-cantrip/fire-bolt/poison-spray", "another source's spell"},
 		{"replace-cantrip/eldritch-blast/poison-spray", "Agonizing Blast"},

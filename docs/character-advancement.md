@@ -296,6 +296,37 @@ Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23 and 36–40.
 Edda limits these choices to its isolated fixtures and implemented spell
 contracts. Advancement grants no production access.
 
+## Warlock levels 2 through 20 (#1559–#1577)
+
+An isolated [Warlock fixture](warlock-features.md) with the cast entitlement,
+a complete current row and enough XP takes the next level. Choose fixed HP
+(5) or a d8 roll, then every new invocation, cantrip, prepared spell and
+Mystic Arcanum the level's row adds. The terminal takes them after the HP
+choice, for example `/advance fixed subclass/fiend-patron spell/hold-person`.
+
+| Choice | When |
+| --- | --- |
+| `subclass/fiend-patron` | level 3 |
+| `invocation/id` | whenever the Eldritch Invocations column increases |
+| `cantrip/id` | levels 4 and 10 |
+| `spell/id` | whenever the Prepared Spells column increases |
+| `arcanum/id` | levels 11, 13, 15 and 17 |
+| `replace-invocation/old/new`, `replace-cantrip/old/new`, `replace-spell/old/new`, `replace-arcanum/old/new` | optional, one of each per level |
+
+Only spells the [spell cohort](spell-cohort.md) casts are offered. Choices
+apply in the order submitted, so a new cantrip can carry a new Agonizing
+Blast. The level's row also sets the Pact Magic slots and slot level; spent
+slots, HP and concentration carry over. The feats of levels 4, 8, 12, 16 and
+19 are chosen on the separate [feat fixture](feat-selection.md), and Pact of
+the Tome from the sheet's menu after advancing. A later-class Warlock and the
+Warlock fixture without the cast entitlement gain Hit Points and features
+only. A fixture takes one advancement, so each transition is tested on its
+own fixture.
+
+A level 1 Warlock from [native creation](warlock-native-creation.md) is
+stored in the same shape and is offered the same choices once it has 300 XP.
+SRD 5.2.1 campaigns award no XP, so play cannot reach that yet.
+
 ## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1239)
 
 A [first-class Sorcerer](creation-choices.md) confirms starting equipment

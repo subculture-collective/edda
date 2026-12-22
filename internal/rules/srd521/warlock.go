@@ -328,6 +328,9 @@ func validateWarlockFeatures(b *Build, level int) error {
 		if slices.Contains(f.Invocations[:i], invocation) {
 			return fmt.Errorf("Eldritch Invocation %q chosen twice", invocation)
 		}
+		if lessonHeld(f.Invocations[:i], invocation) {
+			return fmt.Errorf("each Lessons of the First Ones gives a different Origin feat")
+		}
 		if reason := invocationReason(b, level, invocation); reason != "" {
 			return fmt.Errorf("%s", reason)
 		}
@@ -376,6 +379,8 @@ func invocationReason(b *Build, level int, invocation string) string {
 	case FeaturePactOfTheTome:
 		t, _ := parseTome(invocation)
 		return tomeReason(b, t)
+	case FeatureLessons:
+		return lessonReason(b, level, invocation)
 	case FeatureAgonizingBlast:
 		if level < 2 {
 			return "Agonizing Blast needs Warlock level 2."
@@ -458,6 +463,8 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, label, giftOfTheProtectorsSource, true})
 		case FeaturePactOfTheChain:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Chain (cast Find Familiar as a Magic action without a spell slot; consumed incense required)", PactOfTheChainSource, true})
+		case FeatureLessons:
+			projectLesson(sheet, invocation)
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
 			label := "Pact of the Tome (Book of Shadows, a Spellcasting Focus; prepared: " + strings.Join(append(slices.Clone(t.Cantrips), t.Rituals...), ", ") + ")"

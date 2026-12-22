@@ -36,10 +36,16 @@ const (
 // FeatEffectCapability is the sheet capability a saved feat leaves.
 func featCapabilityID(id string) string { return "feat-" + id }
 
-// HasFeat recognizes the feat fixture and the styles of an admitted Fighter.
+// HasFeat recognizes the feat fixture, the styles of an admitted Fighter and
+// the Origin feats of a Warlock's lessons.
 func HasFeat(sheet *CharacterSheet, id string) bool {
 	if IsFeatSelectionFixture(sheet) {
 		return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == featCapabilityID(id) })
+	}
+	if IsClassFeatureFixture(sheet) && fixtureClassLevel(sheet, "warlock") > 0 {
+		return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+			return c.ID == featCapabilityID(id) && c.SourceID == featCatalogue+id
+		})
 	}
 	_, isFighterStyle := fighterStyle(id)
 	fighter := IsClassFeatureFixture(sheet) && fixtureClassLevel(sheet, "fighter") > 0 ||
