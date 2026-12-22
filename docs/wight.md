@@ -57,6 +57,9 @@ Its saving throws do not change. Edda reads no passive Perception for a foe.
 
 ## Not played
 
-A Humanoid slain by Life Drain does not rise as a Zombie. That needs a 24-hour
-campaign event, a body that can be destroyed or restored to life, and a limit
-of twelve controlled Zombies.
+A Humanoid slain by Life Drain does not rise as a Zombie (#1706). The Wight
+drains only your character, so the one Humanoid it can slay is you, and a slain
+character takes no further action that would pass the 24 hours. Raising the body
+needs a campaign event that runs without a living actor, a body record that can
+be destroyed or restored to life, and a count of the Wight's controlled Zombies
+(at most twelve).
