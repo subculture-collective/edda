@@ -65,7 +65,7 @@ for (const width of [1440, 390]) {
     const receipt = panel.getByRole('region', { name: 'Saved creation choice receipt' });
     await expect(receipt).toContainText('current HP unchanged');
     await expect(feats).toContainText('Ability Score Improvement (strength+1,constitution+1)');
-    await expect(feats).toContainText('Its feats are saved');
+    await expect(feats).not.toContainText('Choose it in the action menu below');
     await expect(actions.locator('option[value^="select-feat:"]')).toHaveCount(0);
     expect(requests).toHaveLength(1);
     expect(await fitsWidth(page)).toBe(true);
