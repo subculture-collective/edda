@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// #1559: a casting Warlock 2 takes level 3 through the shared confirmation:
+// #1560: a casting Warlock 2 takes level 3 through the shared confirmation:
 // the Fiend Patron, one new prepared spell and each optional replacement,
 // saved once. Replacing Pact of the Blade also drops its bonded weapon.
 func TestIntegrationWarlockLevelThreeSavesItsRow(t *testing.T) {

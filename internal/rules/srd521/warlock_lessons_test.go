@@ -53,6 +53,10 @@ func TestLessonsOfTheFirstOnes(t *testing.T) {
 			t.Errorf("%s: %v", entry, err)
 		}
 	}
+	savage := warlockCaster(resourceBuild(t, "warlock", 2, 16), []string{"lessons-of-the-first-ones:savage-attacker"}, "eldritch-blast")
+	if !HasFeat(savage.sheet(), FeatSavageAttacker) {
+		t.Fatal("no Savage Attacker")
+	}
 	// A second Skilled gives the same feat again, even with other skills.
 	skilled := warlockCaster(resourceBuild(t, "warlock", 2, 16), []string{"lessons-of-the-first-ones:skilled:insight,stealth,perception"}, "eldritch-blast").build
 	if _, _, err := ApplyWarlockChoice(&skilled, 2, "invocation/lessons-of-the-first-ones:skilled:deception,medicine,nature"); err == nil || !strings.Contains(err.Error(), "different Origin feat") {
