@@ -10,6 +10,7 @@ import (
 // Speed 0 stays 0.
 func TestFlySpeedFollowsSpeed(t *testing.T) {
 	restrained := srd521.Conditions{Instances: []srd521.ConditionInstance{{ID: "r", Condition: srd521.ConditionRestrained, Source: "srd-5.2.1:test"}}}
+	grappled := srd521.Conditions{Instances: []srd521.ConditionInstance{{ID: "g", Condition: srd521.ConditionGrappled, Source: "srd-5.2.1:test"}}}
 	for _, tc := range []struct {
 		name  string
 		actor EncounterActor
@@ -22,6 +23,7 @@ func TestFlySpeedFollowsSpeed(t *testing.T) {
 		{name: "reduced by 15", actor: EncounterActor{SlowedFeet: 15}, fly: 20, want: 5},
 		{name: "Exhaustion 4", actor: EncounterActor{Exhaustion: 4}, fly: 20, want: 0, cause: "a Fly Speed of 0"},
 		{name: "Exhaustion 4 with 30", actor: EncounterActor{Exhaustion: 4}, fly: 30, want: 10},
+		{name: "Grappled", actor: EncounterActor{Conditions: grappled}, fly: 60, want: 0, cause: "a Fly Speed of 0"},
 		{name: "Restrained", actor: EncounterActor{Conditions: restrained}, fly: 60, want: 0, cause: "a Fly Speed of 0"},
 	} {
 		got := FlySpeed(tc.actor, tc.fly)
