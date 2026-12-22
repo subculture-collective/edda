@@ -669,7 +669,7 @@ type CreationChoiceReceipt struct {
 func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind, entry string) (*CreationChoiceReceipt, error) {
 	i := slices.IndexFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == kind && c.EntryID == entry })
 	monkSubclass := kind == ChooseSubclass && class == "monk" && entry == OpenHand &&
-		level == subclassLevel && IsMonkFixture(sheet) && sheet.MonkLevel == level
+		level >= subclassLevel && IsMonkFixture(sheet) && sheet.MonkLevel == level
 	paladinOath := kind == ChooseSubclass && class == "paladin" && entry == OathOfDevotion && IsClassFeatureFixture(sheet)
 	if i < 0 || (!IsCreationChoiceFixture(sheet) && kind != ChooseOrigin && !monkSubclass && !paladinOath) {
 		return nil, fmt.Errorf("unavailable creation choice")
@@ -729,7 +729,7 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 		return receipt, nil
 	}
 	if monkSubclass {
-		receipt.Reason = "Choose Warrior of the Open Hand at Monk level 3 to gain Open Hand Technique. This choice is permanent."
+		receipt.Reason = fmt.Sprintf("Warrior of the Open Hand chosen at Monk level %d. The sheet records %s. This choice is permanent.", level, strings.Join(names, ", "))
 		return receipt, nil
 	}
 	receipt.Reason = fmt.Sprintf("%s chosen at %s level %d. The sheet records %s; their effects are not playable yet. The choice cannot be changed.", subclass.Name, label, level, strings.Join(names, ", "))

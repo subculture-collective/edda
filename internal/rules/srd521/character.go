@@ -258,7 +258,7 @@ func projectAbilities(sheet *CharacterSheet, b *Build, label, source string, sav
 func projectAbilitiesWith(sheet *CharacterSheet, b *Build, raise func(name string, score int) int, label, source string, saveProficiencies ...string) error {
 	for _, name := range abilityNames {
 		score, ok := b.Abilities[name]
-		if !ok || score < 1 || score > 20 {
+		if !ok || score < 1 || score > scoreLimit(b) {
 			return fmt.Errorf("invalid %s score", name)
 		}
 		if raise != nil {

@@ -195,6 +195,13 @@ func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 	if l := fightingStyleLevel[class]; l > 0 && level >= l {
 		grants = append(grants, FeatGrant{"fighting-style", fmt.Sprintf("%s level %d Fighting Style", label, l), FeatFightingStyle, "", subclassCatalogue + "feature/" + class + "/fighting-style"})
 	}
+	return append(grants, classLevelFeatGrants(class, level)...)
+}
+
+// classLevelFeatGrants are the feats a class's own levels give.
+func classLevelFeatGrants(class string, level int) []FeatGrant {
+	var grants []FeatGrant
+	label := featClasses(class).label
 	for _, l := range asiLevels(class) {
 		if level >= l {
 			grants = append(grants, FeatGrant{fmt.Sprintf("level-%d", l), fmt.Sprintf("%s level %d Ability Score Improvement", label, l), "", "", subclassCatalogue + "feature/" + class + "/ability-score-improvement"})
@@ -216,11 +223,17 @@ type featState struct {
 	// proficient holds every skill and tool the character is already
 	// proficient in, so Skilled never adds one twice.
 	proficient map[string]bool
+	// classRecord marks a class record's own levels (class_feats.go).
+	classRecord bool
 }
 
 // eligible returns why f can't be taken for grant, or "".
 func (s featState) eligible(grant FeatGrant, f feat) string {
 	switch {
+	case s.classRecord && f.category == FeatFightingStyle:
+		return "A Fighting Style feat comes from your class's Fighting Style feature here."
+	case s.classRecord && f.id == magicInitiateFeat:
+		return "Magic Initiate can't be chosen for a class level yet."
 	case grant.Feat != "" && grant.Feat != f.id:
 		return "This grant gives one fixed feat."
 	case grant.Category != "" && grant.Category != f.category:
@@ -449,15 +462,30 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 		sheet.CreationChoices = humanChoices()
 		grants = nil
 	}
+	projectFeatGrants(sheet, state, grants, f.Feats, f)
+	if err := applyFeatEffects(sheet, b); err != nil {
+		return nil, err
+	}
+	if b.Casting != nil {
+		if err := projectInitiateCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+	}
+	return sheet, nil
+}
+
+// projectFeatGrants lists every grant with its saved feat, and the options of
+// the first open grant that has any.
+func projectFeatGrants(sheet *CharacterSheet, state featState, grants []FeatGrant, saved []SelectedFeat, f *FeatSelectionFixture) {
 	offered := false
 	for _, grant := range grants {
 		status := FeatGrantStatus{Grant: grant.ID, Label: grant.Label, SourceID: grant.SourceID}
-		if i := slices.IndexFunc(f.Feats, func(t SelectedFeat) bool { return t.Grant == grant.ID }); i >= 0 {
-			saved := f.Feats[i]
+		if i := slices.IndexFunc(saved, func(t SelectedFeat) bool { return t.Grant == grant.ID }); i >= 0 {
+			saved := saved[i]
 			chosen, _ := featByID(saved.Feat)
 			status.Feat, status.Name, status.Category, status.Increases, status.Detail = chosen.id, chosen.name, chosen.category, formatIncreases(saved.Increases), savedDetail(saved)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{"feat-" + chosen.id, "Feat: " + chosen.name, chosen.SourceID(), false})
-			if saved.Spells != nil && initiateReplaceReason(saved, level) == "" {
+			if saved.Spells != nil && initiateReplaceReason(saved, state.level) == "" {
 				status.Compose = append(status.Compose, fmt.Sprintf("%s/%s/%s=%s+drop=ID+add=ID", InitiateReplaceGrant, magicInitiateFeat, miList, saved.Spells.List))
 			}
 			sheet.FeatGrants = append(sheet.FeatGrants, status)
@@ -478,15 +506,6 @@ func projectFeatSelectionFixture(sheet *CharacterSheet, b *Build, level, hp, max
 		}
 		sheet.FeatGrants = append(sheet.FeatGrants, status)
 	}
-	if err := applyFeatEffects(sheet, b); err != nil {
-		return nil, err
-	}
-	if b.Casting != nil {
-		if err := projectInitiateCasting(sheet, b, level); err != nil {
-			return nil, err
-		}
-	}
-	return sheet, nil
 }
 
 // featFixtureConflicts reports a build that carries another class's state.
@@ -502,6 +521,10 @@ func featFixtureConflicts(b *Build) bool {
 func (s featState) options(grant FeatGrant) []CreationChoice {
 	var options []CreationChoice
 	for _, f := range feats {
+		if s.classRecord && f.multi == skilledFeat && s.eligible(grant, f) == "" {
+			// An outline: the player adds the three proficiencies.
+			options = append(options, CreationChoice{SelectFeat, grant.ID + "/" + f.id, grant.Label + ": " + f.name + " (add three skills or tools)", ""})
+		}
 		if f.multi != "" || s.eligible(grant, f) != "" {
 			continue
 		}
@@ -600,20 +623,27 @@ type FeatSelection struct {
 // writes nothing; the caller saves Selected on the build and the new maximum
 // Hit Points.
 func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry string) (*CreationChoiceReceipt, *SelectedFeat, error) {
-	if !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil {
+	// The fixture's origin fields stay empty for a class record.
+	fixture := &FeatSelectionFixture{}
+	record := IsClassFeatureFixture(sheet) && classFeats(b) != nil
+	switch {
+	case record:
+	case !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil:
 		return nil, nil, fmt.Errorf("unavailable feat selection")
+	default:
+		fixture = b.FeatSelection
 	}
-	if h := b.FeatSelection.HumanChoice; h != nil && h.Skill == nil {
+	if h := fixture.HumanChoice; h != nil && h.Skill == nil {
 		return nil, nil, fmt.Errorf("choose size and Skillful first")
 	}
-	if c := b.FeatSelection.BackgroundChoice; c != nil && c.Entry == "" {
+	if c := fixture.BackgroundChoice; c != nil && c.Entry == "" {
 		return nil, nil, fmt.Errorf("choose a background first")
 	}
 	parts := strings.Split(entry, "/")
 	if len(parts) < 2 || len(parts) > 3 {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
 	}
-	if parts[0] == InitiateReplaceGrant {
+	if parts[0] == InitiateReplaceGrant && !record {
 		return resolveInitiateReplacement(b, sheet, level, parts)
 	}
 	named, known := featByID(parts[1])
@@ -628,7 +658,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 			return nil, nil, err
 		}
 	case multi:
-		return nil, nil, fmt.Errorf("%s needs its choices: %s", named.name, b.FeatSelection.choiceTemplate(chosen.Grant, named))
+		return nil, nil, fmt.Errorf("%s needs its choices: %s", named.name, fixture.choiceTemplate(chosen.Grant, named))
 	case len(parts) == 3:
 		increases, ok := parseIncreases(parts[2])
 		if !ok {
@@ -636,16 +666,19 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 		}
 		chosen.Increases = increases
 	}
-	state, err := replayFeats(b, level)
+	replay, grants := replayFeats, featGrants(b.Class, level, fixture)
+	if record {
+		replay, grants = classFeatState, classLevelFeatGrants(b.Class, level)
+	}
+	state, err := replay(b, level)
 	if err != nil {
 		return nil, nil, err
 	}
-	grants := featGrants(b.Class, level, b.FeatSelection)
 	grant, f, err := state.choose(grants, chosen)
 	if err != nil {
 		return nil, nil, err
 	}
-	if list := b.FeatSelection.fixedInitiateList(grant.ID); list != "" && (chosen.Spells == nil || chosen.Spells.List != list) {
+	if list := fixture.fixedInitiateList(grant.ID); list != "" && (chosen.Spells == nil || chosen.Spells.List != list) {
 		return nil, nil, fmt.Errorf("this background requires the %s spell list", list)
 	}
 	// Feats are taken in grant order, as the sheet lists them.
@@ -662,17 +695,15 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	if n := chosen.Increases["constitution"]; n > 0 {
 		// Every level's Hit Points take the new modifier, without healing. A
 		// maximum that Aid or a reduction adjusts is refused.
-		class := featClasses(b.Class)
-		hp := classFixture{class: b.Class, label: class.label, hitDie: class.hitDie, perLevel: class.perLevel}
-		before, err := hp.maxHP(b, level, abilityModifier(state.scores["constitution"]))
-		if err != nil || before.Value != sheet.MaxHP.Value {
+		before, err := featHitPoints(b, level, state.scores["constitution"])
+		if err != nil || before != sheet.MaxHP.Value {
 			return nil, nil, fmt.Errorf("an adjusted Hit Point maximum")
 		}
-		after, err := hp.maxHP(b, level, abilityModifier(state.scores["constitution"]+n))
+		after, err := featHitPoints(b, level, state.scores["constitution"]+n)
 		if err != nil {
 			return nil, nil, err
 		}
-		selection.MaxHPAfter = after.Value
+		selection.MaxHPAfter = after
 	}
 	label := featClasses(b.Class).label
 	reason := fmt.Sprintf("%s for %s.", f.name, grant.Label)

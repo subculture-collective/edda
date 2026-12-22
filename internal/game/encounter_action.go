@@ -2094,7 +2094,7 @@ func initiativeRecoveryNotes(pc domain.PlayerCharacter, entry string, p *ActionP
 		p.Options = append(p.Options, fmt.Sprintf("Perfect Focus: as you roll Initiative without Uncanny Metabolism, you regain Focus Points until you have %d (%d now).", change.After, change.Before))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/perfect-focus")
 	}
-	if f := envelope.Build.FeatSelection; f != nil && f.FateSpent {
+	if srd521.FateSpent(&envelope.Build) {
 		p.Options = append(p.Options, "Improve Fate: rolling Initiative regains its spent use.")
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/boon-of-fate")
 	}

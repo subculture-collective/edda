@@ -67,6 +67,7 @@ type MonkFixture struct {
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
+	ClassFeats
 }
 
 type monkFeature struct {
@@ -210,11 +211,14 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, feature.source, playable})
 	}
 	projectMonkChoices(sheet, level)
-	if level == subclassLevel && f.Subclass == "" {
+	if level >= subclassLevel && f.Subclass == "" {
 		hand, _ := classSubclass("monk")
 		sheet.CreationChoices = []CreationChoice{{ChooseSubclass, hand.ID, hand.Name, ""}}
 	}
 	projectMonkResources(sheet, f, level)
+	if err := projectClassFeats(sheet, b, level); err != nil {
+		return nil, err
+	}
 	return sheet, nil
 }
 

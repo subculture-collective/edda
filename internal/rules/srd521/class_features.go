@@ -44,6 +44,7 @@ type FeatureFixture struct {
 	// BlessedCantripReplacedAt the Paladin level of the latest choice.
 	BlessedCantrips          []string          `json:"blessed_cantrips,omitempty"`
 	BlessedCantripReplacedAt int               `json:"blessed_cantrip_replaced_at,omitempty"`
+	ClassFeats
 	FighterChoices           *FighterChoices   `json:"fighter_choices,omitempty"`
 	BarbarianChoices         *BarbarianChoices `json:"barbarian_choices,omitempty"`
 	Profile                  string            `json:"profile"`
@@ -409,6 +410,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 func (f *FeatureFixture) clone() FeatureFixture {
 	c := *f
 	c.FighterChoices = cloneFighterChoices(f.FighterChoices)
+	c.Feats = slices.Clone(f.Feats)
 	if f.BarbarianChoices != nil {
 		choices := *f.BarbarianChoices
 		choices.Masteries = slices.Clone(choices.Masteries)
@@ -848,6 +850,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "warlock" {
 		sheet.CreationChoices = warlockOpenChoices(b, level)
+	}
+	if err := projectClassFeats(sheet, b, level); err != nil {
+		return nil, err
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

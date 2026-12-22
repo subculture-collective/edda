@@ -12,8 +12,7 @@ export const className = (scope: string) => capitalized(scope.split('-')[0] || '
 export const advancementDie = (klass: string) => hitDice[klass]?.[0] ?? 10;
 
 /**
- * The isolated class fixture below level 20
- * that has earned the next level. The server still decides availability.
+ * The class sheet below level 20 that has earned the next level. The server still decides availability.
  */
 export function advancingFixture(sheet: CharacterSheetProjection) {
   const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|sorcerer|wizard|warlock|rogue|ranger)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
@@ -37,13 +36,17 @@ export const isSkilledLesson = (id: string) => id === skilledLesson || id.starts
 export const skilledPicks = (id: string) => id.slice(skilledLesson.length + 1).split(',');
 export const completeLesson = (id: string) => !isSkilledLesson(id) || new Set(skilledPicks(id).filter(Boolean)).size === 3;
 
+/** Wizard choices that name a spell already in the book or added this level. */
+export const fromSpellbook = (verb: string) => verb === 'prepare-wizard-spell' || verb === 'signature-spell' || verb.startsWith('mastery-level-');
+
 export function casterEntries(groups: CasterLevelChoice[], picks: Record<string, string[]>): string[] | null {
   const entries: string[] = [];
   const learned = new Set<string>();
   const prepared = new Set<string>();
   for (const { verb, count, replace, options } of groups) {
-    // A Wizard can prepare a spell learned on this same level.
-    const selected = verb === 'prepare-wizard-spell' ? prepared : learned;
+    // A Wizard can prepare or master a spell learned on this same level. A
+    // mastered or signature spell stays outside the prepared list.
+    const selected = fromSpellbook(verb) ? prepared : learned;
     const values = picks[verb] ?? [];
     if (replace && !values[0]) continue;
     const additions = replace ? values.slice(1) : values;
@@ -54,7 +57,7 @@ export function casterEntries(groups: CasterLevelChoice[], picks: Record<string,
       selected.add(offered);
     }
     // Each new Warlock choice is its own entry, like a learned spell.
-    if ((verb.startsWith('learn-') && verb !== 'learn-metamagic') || verb === 'prepare-wizard-spell' || ['cantrip', 'spell', 'invocation', 'arcanum'].includes(verb)) entries.push(...values.map(id => `${verb}/${id}`));
+    if ((verb.startsWith('learn-') && verb !== 'learn-metamagic') || ['prepare-wizard-spell', 'signature-spell', 'cantrip', 'spell', 'invocation', 'arcanum'].includes(verb)) entries.push(...values.map(id => `${verb}/${id}`));
     else entries.push([verb, ...values].join('/'));
   }
   return entries;

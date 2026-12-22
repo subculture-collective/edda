@@ -32,8 +32,8 @@ const (
 
 // irresistibleAbility is the ability a saved Boon of Irresistible Offense
 // increased.
-func irresistibleAbility(f *FeatSelectionFixture) string {
-	for _, saved := range f.Feats {
+func irresistibleAbility(feats []SelectedFeat) string {
+	for _, saved := range feats {
 		if saved.Feat != FeatBoonOfIrresistibleOffense {
 			continue
 		}

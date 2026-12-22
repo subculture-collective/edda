@@ -318,6 +318,7 @@ export interface CharacterSheetProjection {
   druid_level_choices?: CasterLevelChoice[];
   // Exact, server-offered choices for the isolated casting Ranger's next level.
   ranger_level_choices?: CasterLevelChoice[];
+  barbarian_level_choices?: CasterLevelChoice[];
   ranger_swap?: CasterLevelChoice;
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];

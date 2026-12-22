@@ -28,7 +28,7 @@ export function CasterLevelChoices({ groups, picks, disabled, change }: {
           <label className="block">{name}
             <select className="block min-h-11 w-full max-w-full bg-midnight p-2" value={skilled ? skilledLesson : value} onChange={event => set(event.target.value)}>
               <option value="">{placeholder}</option>
-              {items.map(id => <option key={id} value={id}>{id.replaceAll('-', ' ')}</option>)}
+              {items.map(id => <option key={id} value={id}>{id.replaceAll(/[-_]/g, ' ')}</option>)}
             </select>
           </label>
           {skilled && <SkilledPicks value={value} disabled={disabled} change={set} />}

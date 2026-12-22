@@ -1581,6 +1581,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Save only the fields owned by this transition. Unknown build and
 		// feature metadata must survive advancement.
 		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
+		if prior := envelope.Build.PriorAdvancements; len(prior) > 0 {
+			patch["prior_advancements"] = prior
+		}
 		if advancement.WizardChoices != "" && advancement.Entered == "" && advancement.Raised == "" {
 			b := &envelope.Build
 			patch["expertise"] = b.Expertise
@@ -1672,9 +1675,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		if advancement.Class == "barbarian" && advancement.ClassLevel == 3 && advancement.Raised == "" {
+		if f := envelope.Build.Features; advancement.Class == "barbarian" && advancement.ClassLevel > 0 && advancement.Entered == "" && advancement.Raised == "" {
 			patch["skills"] = envelope.Build.Skills
-			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats #- '{srd521,features,barbarian_choices,berserker}', '{srd521,features,subclass}', to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3`, srd521.Berserker, pc.ID, campaignID); err != nil {
+			choices, err := json.Marshal(f.BarbarianChoices)
+			if err != nil {
+				return nil, err
+			}
+			// Remove the staged decision while preserving unrelated feature metadata.
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
+				CASE WHEN $1::text='' THEN stats ELSE jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) END,
+				'{srd521,features,barbarian_choices}',
+				((stats#>'{srd521,features,barbarian_choices}') - 'berserker') || $2::jsonb)
+				WHERE id=$3 AND campaign_id=$4`, f.Subclass, choices, pc.ID, campaignID); err != nil {
 				return nil, err
 			}
 		}

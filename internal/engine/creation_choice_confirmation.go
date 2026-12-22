@@ -132,6 +132,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		return confirmSorcererChoice(ctx, tx, campaignID, pc, receipt)
 	}
 	if receipt.Kind == srd521.SelectFeat {
+		if envelope.Build.FeatSelection == nil {
+			return receipt, confirmClassFeat(ctx, tx, campaignID, pc, &envelope.Build, prepared.FeatChoice, receipt.Feat)
+		}
 		return receipt, confirmFeatSelection(ctx, tx, campaignID, pc, envelope.Build.FeatSelection, prepared.FeatChoice, receipt.Feat)
 	}
 	if receipt.Kind == srd521.ChooseOrigin && envelope.Build.FeatSelection != nil {
@@ -558,6 +561,42 @@ func confirmFeatSelection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	// preserved.
 	_, err = tx.Exec(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(stats,'{srd521,feat_selection}',$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, selection.MaxHPAfter, saved, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID))
 	return err
+}
+
+// confirmClassFeat saves a feat on the class record, with the score increases
+// and skills it gives and the maximum Hit Points of a Constitution increase.
+// Current HP is unchanged.
+func confirmClassFeat(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, b *srd521.Build, chosen *srd521.SelectedFeat, selection *srd521.FeatSelection) error {
+	if chosen == nil || selection == nil || selection.MaxHPBefore != pc.MaxHP || srd521.SaveClassFeat(b, *chosen) != nil {
+		return ErrActionRefresh
+	}
+	record, feats := "features", []srd521.SelectedFeat(nil)
+	if b.Monk != nil {
+		record, feats = "monk", b.Monk.Feats
+	} else {
+		feats = b.Features.Feats
+	}
+	saved, err := json.Marshal(feats)
+	if err != nil {
+		return err
+	}
+	abilities, err := json.Marshal(b.Abilities)
+	if err != nil {
+		return err
+	}
+	skills, err := json.Marshal(b.Skills)
+	if err != nil {
+		return err
+	}
+	var updated []byte
+	if err := tx.QueryRow(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(jsonb_set(jsonb_set(stats,ARRAY['srd521',$2::text,'feats'],$3::jsonb),'{srd521,abilities}',$4::jsonb),'{srd521,skills}',$5::jsonb),updated_at=clock_timestamp() WHERE id=$6 AND campaign_id=$7 RETURNING stats`,
+		selection.MaxHPAfter, record, saved, abilities, skills, pc.ID, campaignID).Scan(&updated); err != nil {
+		return err
+	}
+	if _, err := srd521.Project(updated, pc.Level, pc.HP, selection.MaxHPAfter, pc.Experience); err != nil {
+		return ErrActionRefresh
+	}
+	return nil
 }
 
 // OriginResults is for the trusted TUI, using the same actor as /choices.
