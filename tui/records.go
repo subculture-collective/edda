@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/logging"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/character"
 	"git.subcult.tv/subculture-collective/edda/tui/inventory"
 	"git.subcult.tv/subculture-collective/edda/tui/msgs"
@@ -67,7 +69,7 @@ func changesRecords(msg tea.Msg) bool {
 	case msgs.RefreshRecordsMsg, gmSavedMsg, gmBookStudySavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
 		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
 		explorationConfirmedMsg, coinConfirmedMsg, packConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
-		saveDamageConfirmedMsg:
+		saveDamageConfirmedMsg, creationChoiceConfirmedMsg:
 		return true
 	}
 	return false
@@ -119,6 +121,10 @@ func (a *App) showRecords(msg recordsLoadedMsg) {
 		}
 		a.records.notify(notice)
 		return
+	}
+	if c := msg.records.Character; !a.recordsShown && c != nil && c.Sheet != nil &&
+		slices.ContainsFunc(c.Sheet.CreationChoices, func(choice srd521.CreationChoice) bool { return choice.Kind == srd521.ChooseStartingEquipment }) {
+		a.systemSay(equipmentWaiting)
 	}
 	a.recordsShown, a.recordsFailed = true, false
 	// A sheet the server failed to load is worth reading again. An unsupported

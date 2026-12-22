@@ -287,6 +287,12 @@ function CampaignPlayContent({
         <ProviderNotice compact />
         {levelUpMessage ? <LevelUpBanner message={levelUpMessage} /> : null}
         <UnnamedCharacterPrompt campaignId={campaignId} character={characterQuery.data} />
+        {activeTab !== 'character' && characterQuery.data?.sheet?.creation_choices?.some((choice) => choice.kind === 'starting-equipment') ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-2 border-gold/30 bg-charcoal px-4 py-2">
+            <p role="status" className="text-sm text-champagne">Choose your starting equipment to finish your character.</p>
+            <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => handleTabChange('character')}>Open character sheet</button>
+          </div>
+        ) : null}
         <GameHudTopBar campaign={campaign} campaignId={campaignId} hudMode={hudMode} />
         {showSaves ? (
           <div className="max-h-40 shrink-0 overflow-y-auto pr-1">

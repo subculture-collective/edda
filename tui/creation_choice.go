@@ -42,6 +42,8 @@ type creationChoiceConfirmedMsg struct {
 const (
 	creationChoiceUsage = "Starting equipment, subclass, feats and Warlock choices: /choices lists the open options; /choose NAME previews one; then /confirm-choice or /cancel-choice. Each is chosen once. Gift of the Protectors uses /choose protectors/write/CHARACTER_ID or /choose protectors/erase/CHARACTER_ID."
 	noCreationChoices   = "No starting equipment, subclass, spell or feat choice is open for this character. New ones open when it gains a level."
+	// equipmentWaiting leads a new character to its one unfinished choice.
+	equipmentWaiting = "Choose your starting equipment to finish your character. /choices lists the packages, /choose NAME previews one and /confirm-choice takes it. Until then the character has no Armor Class, attacks, spells or class features."
 )
 
 // updateCreationChoice handles the creation choice commands and their results.

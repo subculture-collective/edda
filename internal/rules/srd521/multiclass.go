@@ -729,7 +729,7 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			sheet.MonkLevel = l.Level
 			projectMonkChoices(sheet, l.Level)
 			if bonus := UnarmoredMovementFeet(l.Level); bonus > 0 {
-				speed := derived(term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human"), Term{Label: "Unarmored Movement", Value: bonus, SourceID: unarmoredMovementSource})
+				speed := derived(term("Walking Speed (Human)", humanSpeedFeet, "species/human"), Term{Label: "Unarmored Movement", Value: bonus, SourceID: unarmoredMovementSource})
 				if hp == 0 {
 					speed = derived(append(speed.Derivation, term("Unconscious: Speed is 0", -speed.Value, "rules-glossary/unconscious"))...)
 				}

@@ -59,7 +59,7 @@ for (const width of [1440, 390]) {
     const fitsWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(page.getByText('Level 7 Cleric fixture', { exact: false })).toBeVisible();
+    await expect(page.getByText('Level 7 Cleric', { exact: false })).toBeVisible();
     await page.getByLabel('Character action').selectOption('spell-cast:spirit-guardians');
     await page.getByLabel('Spell slot level').selectOption('4');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();

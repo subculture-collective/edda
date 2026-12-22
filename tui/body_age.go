@@ -40,7 +40,7 @@ func (a *App) updateBodyAge(msg tea.Msg) (tea.Cmd, bool) {
 	case agePreparedMsg:
 		a.turnBusy = false
 		if m.err != nil {
-			a.systemSay("An age baseline needs the living, isolated level 20 Druid and a saved campaign clock.")
+			a.systemSay("An age baseline needs a living level 20 Druid and a saved campaign clock.")
 			return nil, true
 		}
 		if m.p.Projection != nil {

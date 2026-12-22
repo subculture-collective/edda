@@ -55,7 +55,8 @@ live models, or production deployment.
 
 ## Guided caster creation (#72)
 
-The existing setup flow also accepts Human Acolyte Cleric. The server validates
+This is the fixed Human Acolyte Cleric. The guided setup makes Clerics with
+[the player's own choices](class-creation.md) instead. The server validates
 this combination before generation and persists the same casting contract used
 by play. Its standard array is STR 10, DEX 12, CON 14, INT 8, WIS 15, CHA 13;
 Acolyte adds +1 INT/WIS/CHA. The unarmored projection has 10 HP, AC 11, Wisdom

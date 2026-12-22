@@ -205,7 +205,7 @@ func projectBarbarianProgression(sheet *CharacterSheet, b *Build, level, hp, xp 
 	if level < 20 && xp >= clericLevelXP[level+1] {
 		sheet.BarbarianLevelChoices = barbarianLevelChoices(b, level+1)
 	}
-	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
+	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
 	if level >= fastMovementLevel {
 		speed = append(speed, Term{"Fast Movement", fastMovementFeet, fastMovementSource})
 	}

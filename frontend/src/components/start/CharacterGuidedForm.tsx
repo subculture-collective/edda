@@ -1,12 +1,17 @@
 import { type ChangeEvent, type FormEvent, useMemo, useState } from 'react';
 
+import type { CreationCatalogue } from '../../api/types';
+import { classCreation, prunePicks, unfinishedPicks, type CreationPicks as Picks } from '../../lib/creationChoices';
+import { CreationPicks } from './CreationPicks';
+
 export interface CharacterGuidedFormData {
   readonly name: string;
   readonly race: string;
   readonly class: string;
   readonly background: string;
   readonly alignment: string;
-  readonly warlock?: Record<string,string>;
+  // The class's own choices, in Crunch mode.
+  readonly picks?: Picks;
 }
 
 export interface CharacterGuidedFormProps {
@@ -18,11 +23,13 @@ export interface CharacterGuidedFormProps {
   readonly errorMessage?: string | null;
   readonly continueLabel?: string;
   readonly backLabel?: string;
-  readonly requiresSupportedBuild?: boolean;
+  // What Crunch creation offers. Without it the form takes any D&D-style
+  // description.
+  readonly catalogue?: CreationCatalogue;
 }
 
-type CharacterGuidedField = Exclude<keyof CharacterGuidedFormData, 'warlock'>;
-type CharacterGuidedErrors = Partial<Record<CharacterGuidedField, string>>;
+type CharacterGuidedField = Exclude<keyof CharacterGuidedFormData, 'picks'>;
+type CharacterGuidedErrors = Partial<Record<CharacterGuidedField | 'picks', string>>;
 
 interface SelectFieldConfig {
   readonly key: Exclude<CharacterGuidedField, 'name'>;
@@ -116,17 +123,7 @@ const SELECT_FIELDS: readonly SelectFieldConfig[] = [
   },
 ] as const;
 
-const skills = ['Arcana','Deception','History','Intimidation','Investigation','Nature','Religion'];
-const cantrips = ['Eldritch Blast','Mage Hand','Minor Illusion','Poison Spray','Prestidigitation','True Strike'];
-const prepared = ['Charm Person','Expeditious Retreat','Hellish Rebuke','Hex','Protection from Evil and Good'];
-const WARLOCK_FIELDS = [
-  {name:'skill1', description:'First Warlock class skill', options:skills},{name:'skill2', description:'Second Warlock class skill', options:skills},
-  {name:'invocation', description:'Eldritch Invocation', options:['Armor of Shadows','Pact of the Blade','Pact of the Chain','Pact of the Tome']},
-  {name:'cantrip1', description:'First Warlock cantrip', options:cantrips},{name:'cantrip2', description:'Second Warlock cantrip', options:cantrips},
-  {name:'spell1', description:'First prepared Warlock spell', options:prepared},{name:'spell2', description:'Second prepared Warlock spell', options:prepared},
-];
-
-function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupportedBuild: boolean): CharacterGuidedErrors {
+function validateGuidedCharacter(value: CharacterGuidedFormData, catalogue: CreationCatalogue | undefined): CharacterGuidedErrors {
   const errors: CharacterGuidedErrors = {};
 
   if (value.name.trim().length === 0) {
@@ -135,23 +132,16 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, requiresSupport
     errors.name = `Use ${MAX_CHARACTER_NAME_LENGTH} characters or fewer`;
   }
 
-  if (requiresSupportedBuild && (value.race !== 'Human' || !(((value.class === 'Fighter' || value.class === 'Warlock') && value.background === 'Soldier') || (value.class === 'Cleric' && value.background === 'Acolyte')))) {
-    errors.class = value.class === 'Warlock'
-      ? 'Choose Human with Soldier Warlock for this SRD slice.'
-      : 'Choose Human with Soldier Fighter or Acolyte Cleric for this SRD slice.';
-  }
-
   for (const field of SELECT_FIELDS) {
     if (value[field.key].trim().length === 0) {
       errors[field.key] = 'Choose one';
     }
   }
 
-  if (requiresSupportedBuild && value.class === 'Warlock') {
-    if (value.alignment.endsWith("Evil")) errors.alignment = "This origin needs a separately approved alignment.";
-    const w = value.warlock ?? {};
-    if (WARLOCK_FIELDS.some(field => !w[field.name]) || w.skill1 === w.skill2 || w.cantrip1 === w.cantrip2 || w.spell1 === w.spell2) {
-      errors.class = 'Choose two distinct skills, cantrips and prepared spells, plus one invocation.';
+  if (catalogue && value.class) {
+    const missing = unfinishedPicks(catalogue, value.class, value.picks ?? {});
+    if (missing.length > 0) {
+      errors.picks = `Finish your ${value.class} choices: ${missing.map(pick => pick.label).join(', ')}.`;
     }
   }
   return errors;
@@ -170,17 +160,23 @@ export function CharacterGuidedForm({
   errorMessage,
   continueLabel = 'Continue to confirmation',
   backLabel = 'Back',
-  requiresSupportedBuild = false,
+  catalogue,
 }: CharacterGuidedFormProps) {
   const [fieldErrors, setFieldErrors] = useState<CharacterGuidedErrors>({});
 
-  const errorCount = useMemo(() => Object.keys(fieldErrors).length, [fieldErrors]);
+  const errorCount = useMemo(() => Object.values(fieldErrors).filter(Boolean).length, [fieldErrors]);
 
   function updateField<Key extends CharacterGuidedField>(key: Key, nextValue: CharacterGuidedFormData[Key]) {
-    onChange({
-      ...value,
-      [key]: nextValue,
-    });
+    const next = { ...value, [key]: nextValue };
+    if (catalogue && key === 'class') {
+      // Each class suggests a background, which the player can change.
+      const suggested = catalogue.backgrounds.find((entry) => entry.id === classCreation(catalogue, next.class)?.background);
+      next.race = 'Human';
+      next.background = next.background || (suggested?.name ?? '');
+    }
+    onChange(catalogue && (key === 'class' || key === 'background')
+      ? { ...next, picks: prunePicks(catalogue, next.class, next.background, key === 'class' ? {} : next.picks ?? {}) }
+      : next);
 
     if (fieldErrors[key] && fieldHasValue(String(nextValue))) {
       setFieldErrors((current) => {
@@ -188,6 +184,16 @@ export function CharacterGuidedForm({
         delete nextErrors[key];
         return nextErrors;
       });
+    }
+  }
+
+  function optionsFor(field: SelectFieldConfig): readonly string[] {
+    if (!catalogue) return field.options;
+    switch (field.key) {
+      case 'race': return ['Human'];
+      case 'class': return catalogue.classes.map((entry) => entry.name);
+      case 'background': return catalogue.backgrounds.map((entry) => entry.name);
+      case 'alignment': return catalogue.alignments.map((entry) => entry.name);
     }
   }
 
@@ -204,7 +210,7 @@ export function CharacterGuidedForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const nextErrors = validateGuidedCharacter(value, requiresSupportedBuild);
+    const nextErrors = validateGuidedCharacter(value, catalogue);
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       return;
@@ -222,10 +228,12 @@ export function CharacterGuidedForm({
         <p className="font-heading text-sm font-semibold uppercase tracking-[0.2em] text-sapphire">Step 5 · Guided character</p>
         <h2 className="font-heading text-2xl font-semibold uppercase tracking-wide text-champagne">Build your adventurer</h2>
         <p className="max-w-2xl text-sm leading-6 text-champagne/70">
-          Mirror the TUI flow: lock in name, race, class, background, and alignment before the final confirmation step.
+          Choose a name, race, class, background and alignment. You can review everything on the next step.
         </p>
-        {requiresSupportedBuild ? (
-          <p className="text-sm leading-6 text-gold">Choose Human Soldier Fighter for melee or Human Soldier Warlock for Pact Magic, or Human Acolyte Cleric for Cure Wounds and Shield of Faith on self. Each uses fixed standard-array abilities, proficiencies and resources; the confirmation lists every starting choice and lets the Cleric take one of two class equipment packages. Wider rules remain unavailable.</p>
+        {catalogue ? (
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-gold">
+            {catalogue.notes.map((note) => <li key={note}>{note}</li>)}
+          </ul>
         ) : null}
       </div>
 
@@ -284,7 +292,7 @@ export function CharacterGuidedForm({
                   <option value="" disabled>
                     {field.placeholder}
                   </option>
-                  {field.options.map((option) => (
+                  {optionsFor(field).map((option) => (
                     <option key={option} value={option}>
                       {option}
                     </option>
@@ -300,20 +308,14 @@ export function CharacterGuidedForm({
           })}
         </div>
 
-        {requiresSupportedBuild && value.class === 'Warlock' ? (
-          <fieldset className="grid gap-3 md:grid-cols-2">
-            <legend>Warlock starting choices</legend>
-            {WARLOCK_FIELDS.map(field => (
-              <label key={field.name} className="grid gap-1">
-                {field.description}
-                <select aria-label={field.description} value={value.warlock?.[field.name] ?? ''} onChange={event => onChange({...value, warlock:{...value.warlock, [field.name]:event.target.value}})}>
-                  <option value="" disabled>Choose one</option>
-                  {field.options.map(option => <option key={option} value={option.toLowerCase().replaceAll(' ', '-')}>{option}</option>)}
-                </select>
-              </label>
-            ))}
-          </fieldset>
+        {catalogue && value.class ? (
+          <CreationPicks catalogue={catalogue} className={value.class} background={value.background} picks={value.picks ?? {}}
+            onChange={(picks) => {
+              onChange({ ...value, picks });
+              setFieldErrors((current) => ({ ...current, picks: undefined }));
+            }} />
         ) : null}
+        {fieldErrors.picks ? <p role="alert" className="text-sm text-ruby">{fieldErrors.picks}</p> : null}
 
         <div className="flex flex-col gap-3 border-t-2 border-sapphire/30 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-pewter">The next step reviews both the campaign pitch and this character build.</p>

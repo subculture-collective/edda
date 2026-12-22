@@ -1,4 +1,5 @@
 import { test as base, expect, type WebSocketRoute } from '@playwright/test';
+import creationOptions from '../fixtures/creation-options.json' with { type: 'json' };
 import { campaign, campaignList, character, history, heroProfile, profile, result, timestamp, user } from '../fixtures/data';
 
 export const test = base.extend<{ game: { sockets: WebSocketRoute[]; actions: string[]; requests: string[] } }>({
@@ -22,6 +23,7 @@ export const test = base.extend<{ game: { sockets: WebSocketRoute[]; actions: st
       else if (path === '/campaigns') body = campaignList();
       else if (path === '/campaigns/start/name') body = { name: 'Adventure alpha' };
       else if (path === '/campaigns/start/trinket') body = { rules_version: 'srd-5.2.1', can_roll: true, expected_revision: 'trinket-offer-fixture', source_ids: [] };
+      else if (path === '/campaigns/start/creation-options') body = creationOptions;
       else if (path === '/campaigns/start/world') {
         created = true;
         body = { campaign: campaign(), opening_scene: { narrative: 'A lantern lights the road.', choices: ['Follow the light'] } };

@@ -233,7 +233,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	}
 
 	if srd521.IsCreationChoiceFixture(sheet) {
-		add("Isolated creation choice test fixture. It derives no Armor Class and has no supported attack, spell or class feature effect.")
+		add("This character has no Armor Class, attacks, spells or class features yet. They come with the choice below, once it is confirmed.")
 	}
 	if srd521.IsFeatSelectionFixture(sheet) {
 		add("Isolated feat selection test fixture. Its class levels, background and species grant the feats below; character creation and advancement never produce it.")

@@ -1,4 +1,5 @@
 import { test, expect, signIn } from './fixtures';
+import { reachInterviewedCleric } from './creation';
 import { campaign, character } from '../fixtures/data';
 import { startingEquipmentPreview, startingEquipmentResult } from '../fixtures/actions';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
@@ -14,21 +15,8 @@ for (const width of [1440, 390]) {
       builds.push(route.request().postDataJSON());
       return route.fulfill({ json: { campaign: { ...campaign(), rules_version: 'srd-5.2.1', rules_mode: 'crunch' }, opening_scene: { narrative: 'A lantern lights the road.', choices: [] } } });
     });
-    await signIn(page); await page.goto('/new');
-    await page.getByRole('button', { name: /Campaign interview/ }).click();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByLabel('Your campaign notes').fill('A hopeful frontier');
-    await page.getByRole('button', { name: 'Send reply' }).click();
-    await page.getByRole('button', { name: /Supported SRD slice/ }).click();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('button', { name: /Guided character build/ }).click();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByLabel('Character name').fill('Mira');
-    await page.getByLabel('Race', { exact: true }).selectOption('Human');
-    await page.getByLabel('Class', { exact: true }).selectOption('Cleric');
-    await page.getByLabel('Background', { exact: true }).selectOption('Acolyte');
-    await page.getByLabel('Alignment', { exact: true }).selectOption('Lawful Good');
-    await page.getByRole('button', { name: 'Continue to confirmation' }).click();
+    await signIn(page);
+    await reachInterviewedCleric(page);
 
     const equipment = page.getByRole('group', { name: 'Cleric starting equipment' });
     await expect(equipment.getByRole('radio', { name: /Package B: 110 GP/ })).toBeChecked();
@@ -164,8 +152,8 @@ for (const width of [1440, 390]) {
     });
     await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
-    await expect(panel).toContainText('Level 1 Barbarian fixture');
-    await expect(panel).toContainText('Preview and confirm the open choice');
+    await expect(panel).toContainText('Level 1 Barbarian');
+    await expect(panel).toContainText('Choose your starting equipment to finish this character.');
     const actions = page.getByLabel('Character action');
     await actions.selectOption('starting-equipment:a');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
@@ -235,7 +223,7 @@ for (const width of [1440, 390]) {
     await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
     const actions = page.getByLabel('Character action');
-    await expect(panel).toContainText('Level 1 Fighter fixture');
+    await expect(panel).toContainText('Level 1 Fighter');
     await actions.selectOption('starting-equipment:b');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Confirm Fighter level 1');
@@ -285,7 +273,7 @@ for (const width of [1440, 390]) {
     });
     await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
-    await expect(panel).toContainText(`Level 3 ${subclass.klass} fixture`);
+    await expect(panel).toContainText(`Level 3 ${subclass.klass}`);
     await expect(panel).toContainText('Preview and confirm the open choice');
     const actions = page.getByLabel('Character action');
     await actions.selectOption(`choose-subclass:${subclass.id}`);

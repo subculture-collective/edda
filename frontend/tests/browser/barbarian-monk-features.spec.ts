@@ -47,7 +47,7 @@ for (const width of [1440, 390]) {
     const confirmButton = page.getByRole('button', { name: 'Confirm action', exact: true });
 
     await signIn(page); await page.goto('/play/alpha'); await openSheet();
-    await expect(page.getByText('Level 7 Monk fixture', { exact: false })).toBeVisible();
+    await expect(page.getByText('Level 7 Monk', { exact: false })).toBeVisible();
     await expect(page.getByText('Fighter advancement supports', { exact: false })).toHaveCount(0);
     await expect(status).toContainText('Dexterity save against DC 14 for half of 2d6 Fire damage is waiting.');
     await expect(page.getByRole('region', { name: 'Damage Resistances' })).toContainText('Fire: Ember ward (ends: after the test)');
@@ -105,7 +105,7 @@ for (const width of [1440, 390]) {
     });
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(page.getByText('Level 7 Barbarian fixture', { exact: false })).toBeVisible();
+    await expect(page.getByText('Level 7 Barbarian', { exact: false })).toBeVisible();
     const actions = page.getByLabel('Character action');
     // The Fast Movement Barbarian shares the scope prefix, not the note or the menu.
     await expect(page.getByText('Isolated Fast Movement test fixture', { exact: false })).toHaveCount(0);
@@ -160,7 +160,7 @@ for (const width of [1440, 390]) {
     });
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(page.getByText('A Barbarian’s Rage can be entered and extended', { exact: false })).toBeVisible();
+    await expect(page.getByText('Your class uses and spell slots are listed under Resources', { exact: false })).toBeVisible();
     const actions = page.getByLabel('Character action');
     await expect(actions.locator('optgroup[label="Class features"] option')).toHaveText(['Rage: enter or extend (Bonus Action)', 'Short Rest (one hour; no Hit Dice)', 'Short Rest (one hour; spend up to 1 Hit Die)', 'Short Rest (one hour; spend up to 2 Hit Dice)', 'Long Rest (eight hours; includes sleep)', 'Long Rest resumed after one interruption (nine hours)', ...[1, 2, 3, 4, 5, 6, 7].map(hours => `Long Rest stopped after ${hours} ${hours === 1 ? 'hour' : 'hours'} (Short Rest benefits)`)]);
     const preview = () => page.getByRole('button', { name: 'Preview action', exact: true }).click();

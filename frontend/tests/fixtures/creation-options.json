@@ -1,0 +1,3158 @@
+{
+ "classes": [
+  {
+   "id": "barbarian",
+   "name": "Barbarian",
+   "hit_die": 12,
+   "background": "soldier",
+   "abilities": {
+    "charisma": 8,
+    "constitution": 14,
+    "dexterity": 13,
+    "intelligence": 10,
+    "strength": 15,
+    "wisdom": 12
+   },
+   "summary": "Rage, Unarmored Defense and Weapon Mastery.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "animal-handling",
+       "name": "Animal Handling"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      }
+     ]
+    },
+    {
+     "field": "masteries",
+     "label": "weapons to master",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "Battleaxe",
+       "name": "Battleaxe"
+      },
+      {
+       "id": "Club",
+       "name": "Club"
+      },
+      {
+       "id": "Dagger",
+       "name": "Dagger"
+      },
+      {
+       "id": "Flail",
+       "name": "Flail"
+      },
+      {
+       "id": "Glaive",
+       "name": "Glaive"
+      },
+      {
+       "id": "Greataxe",
+       "name": "Greataxe"
+      },
+      {
+       "id": "Greatclub",
+       "name": "Greatclub"
+      },
+      {
+       "id": "Greatsword",
+       "name": "Greatsword"
+      },
+      {
+       "id": "Halberd",
+       "name": "Halberd"
+      },
+      {
+       "id": "Handaxe",
+       "name": "Handaxe"
+      },
+      {
+       "id": "Javelin",
+       "name": "Javelin"
+      },
+      {
+       "id": "Lance",
+       "name": "Lance"
+      },
+      {
+       "id": "Light Hammer",
+       "name": "Light Hammer"
+      },
+      {
+       "id": "Longsword",
+       "name": "Longsword"
+      },
+      {
+       "id": "Mace",
+       "name": "Mace"
+      },
+      {
+       "id": "Maul",
+       "name": "Maul"
+      },
+      {
+       "id": "Morningstar",
+       "name": "Morningstar"
+      },
+      {
+       "id": "Pike",
+       "name": "Pike"
+      },
+      {
+       "id": "Quarterstaff",
+       "name": "Quarterstaff"
+      },
+      {
+       "id": "Rapier",
+       "name": "Rapier"
+      },
+      {
+       "id": "Scimitar",
+       "name": "Scimitar"
+      },
+      {
+       "id": "Shortsword",
+       "name": "Shortsword"
+      },
+      {
+       "id": "Sickle",
+       "name": "Sickle"
+      },
+      {
+       "id": "Spear",
+       "name": "Spear"
+      },
+      {
+       "id": "Trident",
+       "name": "Trident"
+      },
+      {
+       "id": "War Pick",
+       "name": "War Pick"
+      },
+      {
+       "id": "Warhammer",
+       "name": "Warhammer"
+      },
+      {
+       "id": "Whip",
+       "name": "Whip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bard",
+   "name": "Bard",
+   "hit_die": 8,
+   "background": "acolyte",
+   "abilities": {
+    "charisma": 15,
+    "constitution": 12,
+    "dexterity": 14,
+    "intelligence": 13,
+    "strength": 8,
+    "wisdom": 10
+   },
+   "summary": "Bardic Inspiration and Charisma spellcasting.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 3,
+     "list": true,
+     "options": [
+      {
+       "id": "acrobatics",
+       "name": "Acrobatics"
+      },
+      {
+       "id": "animal-handling",
+       "name": "Animal Handling"
+      },
+      {
+       "id": "arcana",
+       "name": "Arcana"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "deception",
+       "name": "Deception"
+      },
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "investigation",
+       "name": "Investigation"
+      },
+      {
+       "id": "medicine",
+       "name": "Medicine"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "performance",
+       "name": "Performance"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      },
+      {
+       "id": "sleight-of-hand",
+       "name": "Sleight of Hand"
+      },
+      {
+       "id": "stealth",
+       "name": "Stealth"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      }
+     ]
+    },
+    {
+     "field": "instruments",
+     "label": "musical instruments you are proficient with",
+     "count": 3,
+     "list": true,
+     "options": [
+      {
+       "id": "bagpipes",
+       "name": "Bagpipes"
+      },
+      {
+       "id": "drum",
+       "name": "Drum"
+      },
+      {
+       "id": "dulcimer",
+       "name": "Dulcimer"
+      },
+      {
+       "id": "flute",
+       "name": "Flute"
+      },
+      {
+       "id": "horn",
+       "name": "Horn"
+      },
+      {
+       "id": "lute",
+       "name": "Lute"
+      },
+      {
+       "id": "lyre",
+       "name": "Lyre"
+      },
+      {
+       "id": "pan-flute",
+       "name": "Pan Flute"
+      },
+      {
+       "id": "shawm",
+       "name": "Shawm"
+      },
+      {
+       "id": "viol",
+       "name": "Viol"
+      }
+     ]
+    },
+    {
+     "field": "tool",
+     "label": "instrument in equipment package A",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "bagpipes",
+       "name": "Bagpipes"
+      },
+      {
+       "id": "drum",
+       "name": "Drum"
+      },
+      {
+       "id": "dulcimer",
+       "name": "Dulcimer"
+      },
+      {
+       "id": "flute",
+       "name": "Flute"
+      },
+      {
+       "id": "horn",
+       "name": "Horn"
+      },
+      {
+       "id": "lute",
+       "name": "Lute"
+      },
+      {
+       "id": "lyre",
+       "name": "Lyre"
+      },
+      {
+       "id": "pan-flute",
+       "name": "Pan Flute"
+      },
+      {
+       "id": "shawm",
+       "name": "Shawm"
+      },
+      {
+       "id": "viol",
+       "name": "Viol"
+      }
+     ]
+    },
+    {
+     "field": "cantrips",
+     "label": "cantrips",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "mending",
+       "name": "Mending"
+      },
+      {
+       "id": "minor-illusion",
+       "name": "Minor Illusion"
+      },
+      {
+       "id": "prestidigitation",
+       "name": "Prestidigitation"
+      },
+      {
+       "id": "starry-wisp",
+       "name": "Starry Wisp"
+      },
+      {
+       "id": "vicious-mockery",
+       "name": "Vicious Mockery"
+      }
+     ]
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 4,
+     "list": true,
+     "options": [
+      {
+       "id": "animal-friendship",
+       "name": "Animal Friendship"
+      },
+      {
+       "id": "bane",
+       "name": "Bane"
+      },
+      {
+       "id": "charm-person",
+       "name": "Charm Person"
+      },
+      {
+       "id": "color-spray",
+       "name": "Color Spray"
+      },
+      {
+       "id": "command",
+       "name": "Command"
+      },
+      {
+       "id": "comprehend-languages",
+       "name": "Comprehend Languages"
+      },
+      {
+       "id": "cure-wounds",
+       "name": "Cure Wounds"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "disguise-self",
+       "name": "Disguise Self"
+      },
+      {
+       "id": "faerie-fire",
+       "name": "Faerie Fire"
+      },
+      {
+       "id": "feather-fall",
+       "name": "Feather Fall"
+      },
+      {
+       "id": "healing-word",
+       "name": "Healing Word"
+      },
+      {
+       "id": "heroism",
+       "name": "Heroism"
+      },
+      {
+       "id": "hideous-laughter",
+       "name": "Hideous Laughter"
+      },
+      {
+       "id": "identify",
+       "name": "Identify"
+      },
+      {
+       "id": "illusory-script",
+       "name": "Illusory Script"
+      },
+      {
+       "id": "longstrider",
+       "name": "Longstrider"
+      },
+      {
+       "id": "silent-image",
+       "name": "Silent Image"
+      },
+      {
+       "id": "sleep",
+       "name": "Sleep"
+      },
+      {
+       "id": "speak-with-animals",
+       "name": "Speak with Animals"
+      },
+      {
+       "id": "thunderwave",
+       "name": "Thunderwave"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cleric",
+   "name": "Cleric",
+   "hit_die": 8,
+   "background": "acolyte",
+   "abilities": {
+    "charisma": 13,
+    "constitution": 14,
+    "dexterity": 12,
+    "intelligence": 8,
+    "strength": 10,
+    "wisdom": 15
+   },
+   "summary": "Divine Order and Wisdom spellcasting.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "medicine",
+       "name": "Medicine"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      }
+     ]
+    },
+    {
+     "field": "order",
+     "label": "Divine Order",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "protector",
+       "name": "Protector"
+      },
+      {
+       "id": "thaumaturge",
+       "name": "Thaumaturge"
+      }
+     ]
+    },
+    {
+     "field": "cantrips",
+     "label": "cantrips",
+     "count": 3,
+     "list": true,
+     "options": [
+      {
+       "id": "guidance",
+       "name": "Guidance"
+      },
+      {
+       "id": "mending",
+       "name": "Mending"
+      },
+      {
+       "id": "resistance",
+       "name": "Resistance"
+      },
+      {
+       "id": "sacred-flame",
+       "name": "Sacred Flame"
+      },
+      {
+       "id": "spare-the-dying",
+       "name": "Spare the Dying"
+      },
+      {
+       "id": "thaumaturgy",
+       "name": "Thaumaturgy"
+      }
+     ],
+     "extra": {
+      "option": "thaumaturge",
+      "count": 1
+     }
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 4,
+     "list": true,
+     "options": [
+      {
+       "id": "bane",
+       "name": "Bane"
+      },
+      {
+       "id": "bless",
+       "name": "Bless"
+      },
+      {
+       "id": "command",
+       "name": "Command"
+      },
+      {
+       "id": "cure-wounds",
+       "name": "Cure Wounds"
+      },
+      {
+       "id": "detect-evil-and-good",
+       "name": "Detect Evil and Good"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "detect-poison-and-disease",
+       "name": "Detect Poison and Disease"
+      },
+      {
+       "id": "guiding-bolt",
+       "name": "Guiding Bolt"
+      },
+      {
+       "id": "healing-word",
+       "name": "Healing Word"
+      },
+      {
+       "id": "inflict-wounds",
+       "name": "Inflict Wounds"
+      },
+      {
+       "id": "protection-from-evil-and-good",
+       "name": "Protection from Evil and Good"
+      },
+      {
+       "id": "purify-food-and-drink",
+       "name": "Purify Food and Drink"
+      },
+      {
+       "id": "shield-of-faith",
+       "name": "Shield of Faith"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "druid",
+   "name": "Druid",
+   "hit_die": 8,
+   "background": "acolyte",
+   "abilities": {
+    "charisma": 10,
+    "constitution": 14,
+    "dexterity": 12,
+    "intelligence": 13,
+    "strength": 8,
+    "wisdom": 15
+   },
+   "summary": "Druidic, Primal Order and Wisdom spellcasting. Speak with Animals is always prepared.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "animal-handling",
+       "name": "Animal Handling"
+      },
+      {
+       "id": "arcana",
+       "name": "Arcana"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "medicine",
+       "name": "Medicine"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      }
+     ]
+    },
+    {
+     "field": "order",
+     "label": "Primal Order",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "magician",
+       "name": "Magician"
+      },
+      {
+       "id": "warden",
+       "name": "Warden"
+      }
+     ]
+    },
+    {
+     "field": "cantrips",
+     "label": "cantrips",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "druidcraft",
+       "name": "Druidcraft"
+      },
+      {
+       "id": "elementalism",
+       "name": "Elementalism"
+      },
+      {
+       "id": "guidance",
+       "name": "Guidance"
+      },
+      {
+       "id": "mending",
+       "name": "Mending"
+      },
+      {
+       "id": "poison-spray",
+       "name": "Poison Spray"
+      },
+      {
+       "id": "produce-flame",
+       "name": "Produce Flame"
+      },
+      {
+       "id": "resistance",
+       "name": "Resistance"
+      },
+      {
+       "id": "shillelagh",
+       "name": "Shillelagh"
+      },
+      {
+       "id": "spare-the-dying",
+       "name": "Spare the Dying"
+      },
+      {
+       "id": "starry-wisp",
+       "name": "Starry Wisp"
+      }
+     ],
+     "extra": {
+      "option": "magician",
+      "count": 1
+     }
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 4,
+     "list": true,
+     "options": [
+      {
+       "id": "animal-friendship",
+       "name": "Animal Friendship"
+      },
+      {
+       "id": "charm-person",
+       "name": "Charm Person"
+      },
+      {
+       "id": "cure-wounds",
+       "name": "Cure Wounds"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "detect-poison-and-disease",
+       "name": "Detect Poison and Disease"
+      },
+      {
+       "id": "entangle",
+       "name": "Entangle"
+      },
+      {
+       "id": "faerie-fire",
+       "name": "Faerie Fire"
+      },
+      {
+       "id": "fog-cloud",
+       "name": "Fog Cloud"
+      },
+      {
+       "id": "goodberry",
+       "name": "Goodberry"
+      },
+      {
+       "id": "healing-word",
+       "name": "Healing Word"
+      },
+      {
+       "id": "ice-knife",
+       "name": "Ice Knife"
+      },
+      {
+       "id": "jump",
+       "name": "Jump"
+      },
+      {
+       "id": "longstrider",
+       "name": "Longstrider"
+      },
+      {
+       "id": "protection-from-evil-and-good",
+       "name": "Protection from Evil and Good"
+      },
+      {
+       "id": "purify-food-and-drink",
+       "name": "Purify Food and Drink"
+      },
+      {
+       "id": "thunderwave",
+       "name": "Thunderwave"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fighter",
+   "name": "Fighter",
+   "hit_die": 10,
+   "background": "soldier",
+   "abilities": {
+    "charisma": 12,
+    "constitution": 13,
+    "dexterity": 14,
+    "intelligence": 8,
+    "strength": 15,
+    "wisdom": 10
+   },
+   "summary": "Fighting Style, Second Wind and Weapon Mastery.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "acrobatics",
+       "name": "Acrobatics"
+      },
+      {
+       "id": "animal-handling",
+       "name": "Animal Handling"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      }
+     ]
+    },
+    {
+     "field": "style",
+     "label": "Fighting Style",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "archery",
+       "name": "Archery"
+      },
+      {
+       "id": "defense",
+       "name": "Defense"
+      },
+      {
+       "id": "great-weapon-fighting",
+       "name": "Great Weapon Fighting"
+      },
+      {
+       "id": "two-weapon-fighting",
+       "name": "Two-Weapon Fighting"
+      }
+     ]
+    },
+    {
+     "field": "masteries",
+     "label": "weapons to master",
+     "count": 3,
+     "list": true,
+     "options": [
+      {
+       "id": "Battleaxe",
+       "name": "Battleaxe"
+      },
+      {
+       "id": "Blowgun",
+       "name": "Blowgun"
+      },
+      {
+       "id": "Club",
+       "name": "Club"
+      },
+      {
+       "id": "Dagger",
+       "name": "Dagger"
+      },
+      {
+       "id": "Dart",
+       "name": "Dart"
+      },
+      {
+       "id": "Flail",
+       "name": "Flail"
+      },
+      {
+       "id": "Glaive",
+       "name": "Glaive"
+      },
+      {
+       "id": "Greataxe",
+       "name": "Greataxe"
+      },
+      {
+       "id": "Greatclub",
+       "name": "Greatclub"
+      },
+      {
+       "id": "Greatsword",
+       "name": "Greatsword"
+      },
+      {
+       "id": "Halberd",
+       "name": "Halberd"
+      },
+      {
+       "id": "Hand Crossbow",
+       "name": "Hand Crossbow"
+      },
+      {
+       "id": "Handaxe",
+       "name": "Handaxe"
+      },
+      {
+       "id": "Heavy Crossbow",
+       "name": "Heavy Crossbow"
+      },
+      {
+       "id": "Javelin",
+       "name": "Javelin"
+      },
+      {
+       "id": "Lance",
+       "name": "Lance"
+      },
+      {
+       "id": "Light Crossbow",
+       "name": "Light Crossbow"
+      },
+      {
+       "id": "Light Hammer",
+       "name": "Light Hammer"
+      },
+      {
+       "id": "Longbow",
+       "name": "Longbow"
+      },
+      {
+       "id": "Longsword",
+       "name": "Longsword"
+      },
+      {
+       "id": "Mace",
+       "name": "Mace"
+      },
+      {
+       "id": "Maul",
+       "name": "Maul"
+      },
+      {
+       "id": "Morningstar",
+       "name": "Morningstar"
+      },
+      {
+       "id": "Musket",
+       "name": "Musket"
+      },
+      {
+       "id": "Pike",
+       "name": "Pike"
+      },
+      {
+       "id": "Pistol",
+       "name": "Pistol"
+      },
+      {
+       "id": "Quarterstaff",
+       "name": "Quarterstaff"
+      },
+      {
+       "id": "Rapier",
+       "name": "Rapier"
+      },
+      {
+       "id": "Scimitar",
+       "name": "Scimitar"
+      },
+      {
+       "id": "Shortbow",
+       "name": "Shortbow"
+      },
+      {
+       "id": "Shortsword",
+       "name": "Shortsword"
+      },
+      {
+       "id": "Sickle",
+       "name": "Sickle"
+      },
+      {
+       "id": "Sling",
+       "name": "Sling"
+      },
+      {
+       "id": "Spear",
+       "name": "Spear"
+      },
+      {
+       "id": "Trident",
+       "name": "Trident"
+      },
+      {
+       "id": "War Pick",
+       "name": "War Pick"
+      },
+      {
+       "id": "Warhammer",
+       "name": "Warhammer"
+      },
+      {
+       "id": "Whip",
+       "name": "Whip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monk",
+   "name": "Monk",
+   "hit_die": 8,
+   "background": "criminal",
+   "abilities": {
+    "charisma": 8,
+    "constitution": 13,
+    "dexterity": 15,
+    "intelligence": 10,
+    "strength": 12,
+    "wisdom": 14
+   },
+   "summary": "Martial Arts and Unarmored Defense.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "acrobatics",
+       "name": "Acrobatics"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      },
+      {
+       "id": "stealth",
+       "name": "Stealth"
+      }
+     ]
+    },
+    {
+     "field": "tool",
+     "label": "Artisan's Tools or musical instrument",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "alchemists-supplies",
+       "name": "Alchemist's Supplies"
+      },
+      {
+       "id": "brewers-supplies",
+       "name": "Brewer's Supplies"
+      },
+      {
+       "id": "calligraphers-supplies",
+       "name": "Calligrapher's Supplies"
+      },
+      {
+       "id": "carpenters-tools",
+       "name": "Carpenter's Tools"
+      },
+      {
+       "id": "cartographers-tools",
+       "name": "Cartographer's Tools"
+      },
+      {
+       "id": "cobblers-tools",
+       "name": "Cobbler's Tools"
+      },
+      {
+       "id": "cooks-utensils",
+       "name": "Cook's Utensils"
+      },
+      {
+       "id": "glassblowers-tools",
+       "name": "Glassblower's Tools"
+      },
+      {
+       "id": "jewelers-tools",
+       "name": "Jeweler's Tools"
+      },
+      {
+       "id": "leatherworkers-tools",
+       "name": "Leatherworker's Tools"
+      },
+      {
+       "id": "masons-tools",
+       "name": "Mason's Tools"
+      },
+      {
+       "id": "painters-supplies",
+       "name": "Painter's Supplies"
+      },
+      {
+       "id": "potters-tools",
+       "name": "Potter's Tools"
+      },
+      {
+       "id": "smiths-tools",
+       "name": "Smith's Tools"
+      },
+      {
+       "id": "tinkers-tools",
+       "name": "Tinker's Tools"
+      },
+      {
+       "id": "weavers-tools",
+       "name": "Weaver's Tools"
+      },
+      {
+       "id": "woodcarvers-tools",
+       "name": "Woodcarver's Tools"
+      },
+      {
+       "id": "bagpipes",
+       "name": "Bagpipes"
+      },
+      {
+       "id": "drum",
+       "name": "Drum"
+      },
+      {
+       "id": "dulcimer",
+       "name": "Dulcimer"
+      },
+      {
+       "id": "flute",
+       "name": "Flute"
+      },
+      {
+       "id": "horn",
+       "name": "Horn"
+      },
+      {
+       "id": "lute",
+       "name": "Lute"
+      },
+      {
+       "id": "lyre",
+       "name": "Lyre"
+      },
+      {
+       "id": "pan-flute",
+       "name": "Pan Flute"
+      },
+      {
+       "id": "shawm",
+       "name": "Shawm"
+      },
+      {
+       "id": "viol",
+       "name": "Viol"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "paladin",
+   "name": "Paladin",
+   "hit_die": 10,
+   "background": "soldier",
+   "abilities": {
+    "charisma": 14,
+    "constitution": 13,
+    "dexterity": 10,
+    "intelligence": 8,
+    "strength": 15,
+    "wisdom": 12
+   },
+   "summary": "Lay On Hands, Charisma spellcasting and Weapon Mastery.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "medicine",
+       "name": "Medicine"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      }
+     ]
+    },
+    {
+     "field": "masteries",
+     "label": "weapons to master",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "Battleaxe",
+       "name": "Battleaxe"
+      },
+      {
+       "id": "Blowgun",
+       "name": "Blowgun"
+      },
+      {
+       "id": "Club",
+       "name": "Club"
+      },
+      {
+       "id": "Dagger",
+       "name": "Dagger"
+      },
+      {
+       "id": "Dart",
+       "name": "Dart"
+      },
+      {
+       "id": "Flail",
+       "name": "Flail"
+      },
+      {
+       "id": "Glaive",
+       "name": "Glaive"
+      },
+      {
+       "id": "Greataxe",
+       "name": "Greataxe"
+      },
+      {
+       "id": "Greatclub",
+       "name": "Greatclub"
+      },
+      {
+       "id": "Greatsword",
+       "name": "Greatsword"
+      },
+      {
+       "id": "Halberd",
+       "name": "Halberd"
+      },
+      {
+       "id": "Hand Crossbow",
+       "name": "Hand Crossbow"
+      },
+      {
+       "id": "Handaxe",
+       "name": "Handaxe"
+      },
+      {
+       "id": "Heavy Crossbow",
+       "name": "Heavy Crossbow"
+      },
+      {
+       "id": "Javelin",
+       "name": "Javelin"
+      },
+      {
+       "id": "Lance",
+       "name": "Lance"
+      },
+      {
+       "id": "Light Crossbow",
+       "name": "Light Crossbow"
+      },
+      {
+       "id": "Light Hammer",
+       "name": "Light Hammer"
+      },
+      {
+       "id": "Longbow",
+       "name": "Longbow"
+      },
+      {
+       "id": "Longsword",
+       "name": "Longsword"
+      },
+      {
+       "id": "Mace",
+       "name": "Mace"
+      },
+      {
+       "id": "Maul",
+       "name": "Maul"
+      },
+      {
+       "id": "Morningstar",
+       "name": "Morningstar"
+      },
+      {
+       "id": "Musket",
+       "name": "Musket"
+      },
+      {
+       "id": "Pike",
+       "name": "Pike"
+      },
+      {
+       "id": "Pistol",
+       "name": "Pistol"
+      },
+      {
+       "id": "Quarterstaff",
+       "name": "Quarterstaff"
+      },
+      {
+       "id": "Rapier",
+       "name": "Rapier"
+      },
+      {
+       "id": "Scimitar",
+       "name": "Scimitar"
+      },
+      {
+       "id": "Shortbow",
+       "name": "Shortbow"
+      },
+      {
+       "id": "Shortsword",
+       "name": "Shortsword"
+      },
+      {
+       "id": "Sickle",
+       "name": "Sickle"
+      },
+      {
+       "id": "Sling",
+       "name": "Sling"
+      },
+      {
+       "id": "Spear",
+       "name": "Spear"
+      },
+      {
+       "id": "Trident",
+       "name": "Trident"
+      },
+      {
+       "id": "War Pick",
+       "name": "War Pick"
+      },
+      {
+       "id": "Warhammer",
+       "name": "Warhammer"
+      },
+      {
+       "id": "Whip",
+       "name": "Whip"
+      }
+     ]
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "bless",
+       "name": "Bless"
+      },
+      {
+       "id": "command",
+       "name": "Command"
+      },
+      {
+       "id": "cure-wounds",
+       "name": "Cure Wounds"
+      },
+      {
+       "id": "detect-evil-and-good",
+       "name": "Detect Evil and Good"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "detect-poison-and-disease",
+       "name": "Detect Poison and Disease"
+      },
+      {
+       "id": "divine-favor",
+       "name": "Divine Favor"
+      },
+      {
+       "id": "divine-smite",
+       "name": "Divine Smite"
+      },
+      {
+       "id": "heroism",
+       "name": "Heroism"
+      },
+      {
+       "id": "protection-from-evil-and-good",
+       "name": "Protection from Evil and Good"
+      },
+      {
+       "id": "purify-food-and-drink",
+       "name": "Purify Food and Drink"
+      },
+      {
+       "id": "searing-smite",
+       "name": "Searing Smite"
+      },
+      {
+       "id": "shield-of-faith",
+       "name": "Shield of Faith"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ranger",
+   "name": "Ranger",
+   "hit_die": 10,
+   "background": "soldier",
+   "abilities": {
+    "charisma": 10,
+    "constitution": 13,
+    "dexterity": 15,
+    "intelligence": 8,
+    "strength": 12,
+    "wisdom": 14
+   },
+   "summary": "Favored Enemy, Wisdom spellcasting and Weapon Mastery. Hunter's Mark is always prepared.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 3,
+     "list": true,
+     "options": [
+      {
+       "id": "animal-handling",
+       "name": "Animal Handling"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "investigation",
+       "name": "Investigation"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "stealth",
+       "name": "Stealth"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      }
+     ]
+    },
+    {
+     "field": "masteries",
+     "label": "weapons to master",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "Battleaxe",
+       "name": "Battleaxe"
+      },
+      {
+       "id": "Blowgun",
+       "name": "Blowgun"
+      },
+      {
+       "id": "Club",
+       "name": "Club"
+      },
+      {
+       "id": "Dagger",
+       "name": "Dagger"
+      },
+      {
+       "id": "Dart",
+       "name": "Dart"
+      },
+      {
+       "id": "Flail",
+       "name": "Flail"
+      },
+      {
+       "id": "Glaive",
+       "name": "Glaive"
+      },
+      {
+       "id": "Greataxe",
+       "name": "Greataxe"
+      },
+      {
+       "id": "Greatclub",
+       "name": "Greatclub"
+      },
+      {
+       "id": "Greatsword",
+       "name": "Greatsword"
+      },
+      {
+       "id": "Halberd",
+       "name": "Halberd"
+      },
+      {
+       "id": "Hand Crossbow",
+       "name": "Hand Crossbow"
+      },
+      {
+       "id": "Handaxe",
+       "name": "Handaxe"
+      },
+      {
+       "id": "Heavy Crossbow",
+       "name": "Heavy Crossbow"
+      },
+      {
+       "id": "Javelin",
+       "name": "Javelin"
+      },
+      {
+       "id": "Lance",
+       "name": "Lance"
+      },
+      {
+       "id": "Light Crossbow",
+       "name": "Light Crossbow"
+      },
+      {
+       "id": "Light Hammer",
+       "name": "Light Hammer"
+      },
+      {
+       "id": "Longbow",
+       "name": "Longbow"
+      },
+      {
+       "id": "Longsword",
+       "name": "Longsword"
+      },
+      {
+       "id": "Mace",
+       "name": "Mace"
+      },
+      {
+       "id": "Maul",
+       "name": "Maul"
+      },
+      {
+       "id": "Morningstar",
+       "name": "Morningstar"
+      },
+      {
+       "id": "Musket",
+       "name": "Musket"
+      },
+      {
+       "id": "Pike",
+       "name": "Pike"
+      },
+      {
+       "id": "Pistol",
+       "name": "Pistol"
+      },
+      {
+       "id": "Quarterstaff",
+       "name": "Quarterstaff"
+      },
+      {
+       "id": "Rapier",
+       "name": "Rapier"
+      },
+      {
+       "id": "Scimitar",
+       "name": "Scimitar"
+      },
+      {
+       "id": "Shortbow",
+       "name": "Shortbow"
+      },
+      {
+       "id": "Shortsword",
+       "name": "Shortsword"
+      },
+      {
+       "id": "Sickle",
+       "name": "Sickle"
+      },
+      {
+       "id": "Sling",
+       "name": "Sling"
+      },
+      {
+       "id": "Spear",
+       "name": "Spear"
+      },
+      {
+       "id": "Trident",
+       "name": "Trident"
+      },
+      {
+       "id": "War Pick",
+       "name": "War Pick"
+      },
+      {
+       "id": "Warhammer",
+       "name": "Warhammer"
+      },
+      {
+       "id": "Whip",
+       "name": "Whip"
+      }
+     ]
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "alarm",
+       "name": "Alarm"
+      },
+      {
+       "id": "animal-friendship",
+       "name": "Animal Friendship"
+      },
+      {
+       "id": "cure-wounds",
+       "name": "Cure Wounds"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "detect-poison-and-disease",
+       "name": "Detect Poison and Disease"
+      },
+      {
+       "id": "ensnaring-strike",
+       "name": "Ensnaring Strike"
+      },
+      {
+       "id": "entangle",
+       "name": "Entangle"
+      },
+      {
+       "id": "fog-cloud",
+       "name": "Fog Cloud"
+      },
+      {
+       "id": "goodberry",
+       "name": "Goodberry"
+      },
+      {
+       "id": "jump",
+       "name": "Jump"
+      },
+      {
+       "id": "longstrider",
+       "name": "Longstrider"
+      },
+      {
+       "id": "speak-with-animals",
+       "name": "Speak with Animals"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rogue",
+   "name": "Rogue",
+   "hit_die": 8,
+   "background": "criminal",
+   "abilities": {
+    "charisma": 8,
+    "constitution": 13,
+    "dexterity": 15,
+    "intelligence": 14,
+    "strength": 12,
+    "wisdom": 10
+   },
+   "summary": "Expertise, Sneak Attack, Thieves' Cant and Weapon Mastery.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 4,
+     "list": true,
+     "options": [
+      {
+       "id": "acrobatics",
+       "name": "Acrobatics"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "deception",
+       "name": "Deception"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "investigation",
+       "name": "Investigation"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "sleight-of-hand",
+       "name": "Sleight of Hand"
+      },
+      {
+       "id": "stealth",
+       "name": "Stealth"
+      }
+     ]
+    },
+    {
+     "field": "expertise",
+     "label": "skills for Expertise",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "animal-handling",
+       "name": "Animal Handling"
+      },
+      {
+       "id": "medicine",
+       "name": "Medicine"
+      },
+      {
+       "id": "survival",
+       "name": "Survival"
+      },
+      {
+       "id": "perception",
+       "name": "Perception"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "performance",
+       "name": "Performance"
+      },
+      {
+       "id": "investigation",
+       "name": "Investigation"
+      },
+      {
+       "id": "acrobatics",
+       "name": "Acrobatics"
+      },
+      {
+       "id": "athletics",
+       "name": "Athletics"
+      },
+      {
+       "id": "stealth",
+       "name": "Stealth"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      },
+      {
+       "id": "arcana",
+       "name": "Arcana"
+      },
+      {
+       "id": "deception",
+       "name": "Deception"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "sleight-of-hand",
+       "name": "Sleight of Hand"
+      }
+     ],
+     "within": "class_skills"
+    },
+    {
+     "field": "masteries",
+     "label": "weapons to master",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "Club",
+       "name": "Club"
+      },
+      {
+       "id": "Dagger",
+       "name": "Dagger"
+      },
+      {
+       "id": "Dart",
+       "name": "Dart"
+      },
+      {
+       "id": "Greatclub",
+       "name": "Greatclub"
+      },
+      {
+       "id": "Hand Crossbow",
+       "name": "Hand Crossbow"
+      },
+      {
+       "id": "Handaxe",
+       "name": "Handaxe"
+      },
+      {
+       "id": "Javelin",
+       "name": "Javelin"
+      },
+      {
+       "id": "Light Crossbow",
+       "name": "Light Crossbow"
+      },
+      {
+       "id": "Light Hammer",
+       "name": "Light Hammer"
+      },
+      {
+       "id": "Mace",
+       "name": "Mace"
+      },
+      {
+       "id": "Quarterstaff",
+       "name": "Quarterstaff"
+      },
+      {
+       "id": "Rapier",
+       "name": "Rapier"
+      },
+      {
+       "id": "Scimitar",
+       "name": "Scimitar"
+      },
+      {
+       "id": "Shortbow",
+       "name": "Shortbow"
+      },
+      {
+       "id": "Shortsword",
+       "name": "Shortsword"
+      },
+      {
+       "id": "Sickle",
+       "name": "Sickle"
+      },
+      {
+       "id": "Sling",
+       "name": "Sling"
+      },
+      {
+       "id": "Spear",
+       "name": "Spear"
+      },
+      {
+       "id": "Whip",
+       "name": "Whip"
+      }
+     ]
+    },
+    {
+     "field": "language",
+     "label": "language besides Thieves' Cant",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "Common Sign Language",
+       "name": "Common Sign Language"
+      },
+      {
+       "id": "Draconic",
+       "name": "Draconic"
+      },
+      {
+       "id": "Giant",
+       "name": "Giant"
+      },
+      {
+       "id": "Gnomish",
+       "name": "Gnomish"
+      },
+      {
+       "id": "Goblin",
+       "name": "Goblin"
+      },
+      {
+       "id": "Halfling",
+       "name": "Halfling"
+      },
+      {
+       "id": "Orc",
+       "name": "Orc"
+      },
+      {
+       "id": "Abyssal",
+       "name": "Abyssal"
+      },
+      {
+       "id": "Celestial",
+       "name": "Celestial"
+      },
+      {
+       "id": "Deep Speech",
+       "name": "Deep Speech"
+      },
+      {
+       "id": "Druidic",
+       "name": "Druidic"
+      },
+      {
+       "id": "Infernal",
+       "name": "Infernal"
+      },
+      {
+       "id": "Primordial",
+       "name": "Primordial"
+      },
+      {
+       "id": "Sylvan",
+       "name": "Sylvan"
+      },
+      {
+       "id": "Undercommon",
+       "name": "Undercommon"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sorcerer",
+   "name": "Sorcerer",
+   "hit_die": 6,
+   "background": "acolyte",
+   "abilities": {
+    "charisma": 15,
+    "constitution": 14,
+    "dexterity": 13,
+    "intelligence": 8,
+    "strength": 10,
+    "wisdom": 12
+   },
+   "summary": "Innate Sorcery and Charisma spellcasting.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "arcana",
+       "name": "Arcana"
+      },
+      {
+       "id": "deception",
+       "name": "Deception"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "persuasion",
+       "name": "Persuasion"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      }
+     ]
+    },
+    {
+     "field": "cantrips",
+     "label": "cantrips",
+     "count": 4,
+     "list": true,
+     "options": [
+      {
+       "id": "acid-splash",
+       "name": "Acid Splash"
+      },
+      {
+       "id": "chill-touch",
+       "name": "Chill Touch"
+      },
+      {
+       "id": "dancing-lights",
+       "name": "Dancing Lights"
+      },
+      {
+       "id": "elementalism",
+       "name": "Elementalism"
+      },
+      {
+       "id": "fire-bolt",
+       "name": "Fire Bolt"
+      },
+      {
+       "id": "mage-hand",
+       "name": "Mage Hand"
+      },
+      {
+       "id": "mending",
+       "name": "Mending"
+      },
+      {
+       "id": "minor-illusion",
+       "name": "Minor Illusion"
+      },
+      {
+       "id": "poison-spray",
+       "name": "Poison Spray"
+      },
+      {
+       "id": "prestidigitation",
+       "name": "Prestidigitation"
+      },
+      {
+       "id": "ray-of-frost",
+       "name": "Ray of Frost"
+      },
+      {
+       "id": "shocking-grasp",
+       "name": "Shocking Grasp"
+      },
+      {
+       "id": "sorcerous-burst",
+       "name": "Sorcerous Burst"
+      },
+      {
+       "id": "true-strike",
+       "name": "True Strike"
+      }
+     ]
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "burning-hands",
+       "name": "Burning Hands"
+      },
+      {
+       "id": "charm-person",
+       "name": "Charm Person"
+      },
+      {
+       "id": "chromatic-orb",
+       "name": "Chromatic Orb"
+      },
+      {
+       "id": "color-spray",
+       "name": "Color Spray"
+      },
+      {
+       "id": "comprehend-languages",
+       "name": "Comprehend Languages"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "disguise-self",
+       "name": "Disguise Self"
+      },
+      {
+       "id": "expeditious-retreat",
+       "name": "Expeditious Retreat"
+      },
+      {
+       "id": "false-life",
+       "name": "False Life"
+      },
+      {
+       "id": "feather-fall",
+       "name": "Feather Fall"
+      },
+      {
+       "id": "fog-cloud",
+       "name": "Fog Cloud"
+      },
+      {
+       "id": "grease",
+       "name": "Grease"
+      },
+      {
+       "id": "ice-knife",
+       "name": "Ice Knife"
+      },
+      {
+       "id": "jump",
+       "name": "Jump"
+      },
+      {
+       "id": "mage-armor",
+       "name": "Mage Armor"
+      },
+      {
+       "id": "magic-missile",
+       "name": "Magic Missile"
+      },
+      {
+       "id": "ray-of-sickness",
+       "name": "Ray of Sickness"
+      },
+      {
+       "id": "shield",
+       "name": "Shield"
+      },
+      {
+       "id": "silent-image",
+       "name": "Silent Image"
+      },
+      {
+       "id": "sleep",
+       "name": "Sleep"
+      },
+      {
+       "id": "thunderwave",
+       "name": "Thunderwave"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "warlock",
+   "name": "Warlock",
+   "hit_die": 8,
+   "background": "soldier",
+   "abilities": {
+    "charisma": 15,
+    "constitution": 13,
+    "dexterity": 14,
+    "intelligence": 10,
+    "strength": 8,
+    "wisdom": 12
+   },
+   "summary": "One Eldritch Invocation and Charisma Pact Magic.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "arcana",
+       "name": "Arcana"
+      },
+      {
+       "id": "deception",
+       "name": "Deception"
+      },
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "intimidation",
+       "name": "Intimidation"
+      },
+      {
+       "id": "investigation",
+       "name": "Investigation"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      }
+     ]
+    },
+    {
+     "field": "invocation",
+     "label": "Eldritch Invocation",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "armor-of-shadows",
+       "name": "Armor of Shadows"
+      },
+      {
+       "id": "eldritch-mind",
+       "name": "Eldritch Mind"
+      },
+      {
+       "id": "pact-of-the-blade",
+       "name": "Pact of the Blade"
+      },
+      {
+       "id": "pact-of-the-chain",
+       "name": "Pact of the Chain"
+      }
+     ]
+    },
+    {
+     "field": "cantrips",
+     "label": "cantrips",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "chill-touch",
+       "name": "Chill Touch"
+      },
+      {
+       "id": "eldritch-blast",
+       "name": "Eldritch Blast"
+      },
+      {
+       "id": "minor-illusion",
+       "name": "Minor Illusion"
+      },
+      {
+       "id": "poison-spray",
+       "name": "Poison Spray"
+      },
+      {
+       "id": "prestidigitation",
+       "name": "Prestidigitation"
+      }
+     ]
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "bane",
+       "name": "Bane"
+      },
+      {
+       "id": "charm-person",
+       "name": "Charm Person"
+      },
+      {
+       "id": "comprehend-languages",
+       "name": "Comprehend Languages"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "expeditious-retreat",
+       "name": "Expeditious Retreat"
+      },
+      {
+       "id": "hellish-rebuke",
+       "name": "Hellish Rebuke"
+      },
+      {
+       "id": "hex",
+       "name": "Hex"
+      },
+      {
+       "id": "hideous-laughter",
+       "name": "Hideous Laughter"
+      },
+      {
+       "id": "illusory-script",
+       "name": "Illusory Script"
+      },
+      {
+       "id": "protection-from-evil-and-good",
+       "name": "Protection from Evil and Good"
+      },
+      {
+       "id": "speak-with-animals",
+       "name": "Speak with Animals"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wizard",
+   "name": "Wizard",
+   "hit_die": 6,
+   "background": "sage",
+   "abilities": {
+    "charisma": 10,
+    "constitution": 13,
+    "dexterity": 12,
+    "intelligence": 15,
+    "strength": 8,
+    "wisdom": 14
+   },
+   "summary": "Arcane Recovery, Ritual Adept, a spellbook and Intelligence spellcasting.",
+   "picks": [
+    {
+     "field": "size",
+     "label": "size",
+     "count": 1,
+     "list": false,
+     "options": [
+      {
+       "id": "medium",
+       "name": "Medium"
+      },
+      {
+       "id": "small",
+       "name": "Small"
+      }
+     ]
+    },
+    {
+     "field": "class_skills",
+     "label": "class skills",
+     "count": 2,
+     "list": true,
+     "options": [
+      {
+       "id": "arcana",
+       "name": "Arcana"
+      },
+      {
+       "id": "history",
+       "name": "History"
+      },
+      {
+       "id": "insight",
+       "name": "Insight"
+      },
+      {
+       "id": "investigation",
+       "name": "Investigation"
+      },
+      {
+       "id": "medicine",
+       "name": "Medicine"
+      },
+      {
+       "id": "nature",
+       "name": "Nature"
+      },
+      {
+       "id": "religion",
+       "name": "Religion"
+      }
+     ]
+    },
+    {
+     "field": "cantrips",
+     "label": "cantrips",
+     "count": 3,
+     "list": true,
+     "options": [
+      {
+       "id": "acid-splash",
+       "name": "Acid Splash"
+      },
+      {
+       "id": "chill-touch",
+       "name": "Chill Touch"
+      },
+      {
+       "id": "dancing-lights",
+       "name": "Dancing Lights"
+      },
+      {
+       "id": "elementalism",
+       "name": "Elementalism"
+      },
+      {
+       "id": "fire-bolt",
+       "name": "Fire Bolt"
+      },
+      {
+       "id": "mage-hand",
+       "name": "Mage Hand"
+      },
+      {
+       "id": "mending",
+       "name": "Mending"
+      },
+      {
+       "id": "minor-illusion",
+       "name": "Minor Illusion"
+      },
+      {
+       "id": "poison-spray",
+       "name": "Poison Spray"
+      },
+      {
+       "id": "prestidigitation",
+       "name": "Prestidigitation"
+      },
+      {
+       "id": "ray-of-frost",
+       "name": "Ray of Frost"
+      },
+      {
+       "id": "shocking-grasp",
+       "name": "Shocking Grasp"
+      }
+     ]
+    },
+    {
+     "field": "book",
+     "label": "level 1 spells for your spellbook",
+     "count": 6,
+     "list": true,
+     "options": [
+      {
+       "id": "alarm",
+       "name": "Alarm"
+      },
+      {
+       "id": "burning-hands",
+       "name": "Burning Hands"
+      },
+      {
+       "id": "charm-person",
+       "name": "Charm Person"
+      },
+      {
+       "id": "chromatic-orb",
+       "name": "Chromatic Orb"
+      },
+      {
+       "id": "color-spray",
+       "name": "Color Spray"
+      },
+      {
+       "id": "comprehend-languages",
+       "name": "Comprehend Languages"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "disguise-self",
+       "name": "Disguise Self"
+      },
+      {
+       "id": "expeditious-retreat",
+       "name": "Expeditious Retreat"
+      },
+      {
+       "id": "false-life",
+       "name": "False Life"
+      },
+      {
+       "id": "feather-fall",
+       "name": "Feather Fall"
+      },
+      {
+       "id": "find-familiar",
+       "name": "Find Familiar"
+      },
+      {
+       "id": "fog-cloud",
+       "name": "Fog Cloud"
+      },
+      {
+       "id": "grease",
+       "name": "Grease"
+      },
+      {
+       "id": "hideous-laughter",
+       "name": "Hideous Laughter"
+      },
+      {
+       "id": "ice-knife",
+       "name": "Ice Knife"
+      },
+      {
+       "id": "identify",
+       "name": "Identify"
+      },
+      {
+       "id": "illusory-script",
+       "name": "Illusory Script"
+      },
+      {
+       "id": "jump",
+       "name": "Jump"
+      },
+      {
+       "id": "longstrider",
+       "name": "Longstrider"
+      },
+      {
+       "id": "mage-armor",
+       "name": "Mage Armor"
+      },
+      {
+       "id": "magic-missile",
+       "name": "Magic Missile"
+      },
+      {
+       "id": "protection-from-evil-and-good",
+       "name": "Protection from Evil and Good"
+      },
+      {
+       "id": "ray-of-sickness",
+       "name": "Ray of Sickness"
+      },
+      {
+       "id": "shield",
+       "name": "Shield"
+      },
+      {
+       "id": "silent-image",
+       "name": "Silent Image"
+      },
+      {
+       "id": "sleep",
+       "name": "Sleep"
+      },
+      {
+       "id": "thunderwave",
+       "name": "Thunderwave"
+      }
+     ]
+    },
+    {
+     "field": "prepared",
+     "label": "prepared level 1 spells",
+     "count": 4,
+     "list": true,
+     "options": [
+      {
+       "id": "alarm",
+       "name": "Alarm"
+      },
+      {
+       "id": "burning-hands",
+       "name": "Burning Hands"
+      },
+      {
+       "id": "charm-person",
+       "name": "Charm Person"
+      },
+      {
+       "id": "chromatic-orb",
+       "name": "Chromatic Orb"
+      },
+      {
+       "id": "color-spray",
+       "name": "Color Spray"
+      },
+      {
+       "id": "comprehend-languages",
+       "name": "Comprehend Languages"
+      },
+      {
+       "id": "detect-magic",
+       "name": "Detect Magic"
+      },
+      {
+       "id": "disguise-self",
+       "name": "Disguise Self"
+      },
+      {
+       "id": "expeditious-retreat",
+       "name": "Expeditious Retreat"
+      },
+      {
+       "id": "false-life",
+       "name": "False Life"
+      },
+      {
+       "id": "feather-fall",
+       "name": "Feather Fall"
+      },
+      {
+       "id": "find-familiar",
+       "name": "Find Familiar"
+      },
+      {
+       "id": "fog-cloud",
+       "name": "Fog Cloud"
+      },
+      {
+       "id": "grease",
+       "name": "Grease"
+      },
+      {
+       "id": "hideous-laughter",
+       "name": "Hideous Laughter"
+      },
+      {
+       "id": "ice-knife",
+       "name": "Ice Knife"
+      },
+      {
+       "id": "identify",
+       "name": "Identify"
+      },
+      {
+       "id": "illusory-script",
+       "name": "Illusory Script"
+      },
+      {
+       "id": "jump",
+       "name": "Jump"
+      },
+      {
+       "id": "longstrider",
+       "name": "Longstrider"
+      },
+      {
+       "id": "mage-armor",
+       "name": "Mage Armor"
+      },
+      {
+       "id": "magic-missile",
+       "name": "Magic Missile"
+      },
+      {
+       "id": "protection-from-evil-and-good",
+       "name": "Protection from Evil and Good"
+      },
+      {
+       "id": "ray-of-sickness",
+       "name": "Ray of Sickness"
+      },
+      {
+       "id": "shield",
+       "name": "Shield"
+      },
+      {
+       "id": "silent-image",
+       "name": "Silent Image"
+      },
+      {
+       "id": "sleep",
+       "name": "Sleep"
+      },
+      {
+       "id": "thunderwave",
+       "name": "Thunderwave"
+      }
+     ],
+     "within": "book"
+    }
+   ]
+  }
+ ],
+ "backgrounds": [
+  {
+   "id": "acolyte",
+   "name": "Acolyte",
+   "skills": [
+    "insight",
+    "religion"
+   ],
+   "tool": "calligraphers-supplies",
+   "abilities": [
+    "intelligence",
+    "wisdom",
+    "charisma"
+   ]
+  },
+  {
+   "id": "criminal",
+   "name": "Criminal",
+   "skills": [
+    "sleight-of-hand",
+    "stealth"
+   ],
+   "tool": "thieves-tools",
+   "abilities": [
+    "dexterity",
+    "constitution",
+    "intelligence"
+   ]
+  },
+  {
+   "id": "sage",
+   "name": "Sage",
+   "skills": [
+    "arcana",
+    "history"
+   ],
+   "tool": "calligraphers-supplies",
+   "abilities": [
+    "constitution",
+    "intelligence",
+    "wisdom"
+   ]
+  },
+  {
+   "id": "soldier",
+   "name": "Soldier",
+   "skills": [
+    "athletics",
+    "intimidation"
+   ],
+   "abilities": [
+    "strength",
+    "dexterity",
+    "constitution"
+   ]
+  }
+ ],
+ "alignments": [
+  {
+   "id": "Lawful Good",
+   "name": "Lawful Good"
+  },
+  {
+   "id": "Neutral Good",
+   "name": "Neutral Good"
+  },
+  {
+   "id": "Chaotic Good",
+   "name": "Chaotic Good"
+  },
+  {
+   "id": "Lawful Neutral",
+   "name": "Lawful Neutral"
+  },
+  {
+   "id": "Neutral",
+   "name": "Neutral"
+  },
+  {
+   "id": "Chaotic Neutral",
+   "name": "Chaotic Neutral"
+  }
+ ],
+ "human_skills": [
+  {
+   "id": "insight",
+   "name": "Insight"
+  },
+  {
+   "id": "animal-handling",
+   "name": "Animal Handling"
+  },
+  {
+   "id": "medicine",
+   "name": "Medicine"
+  },
+  {
+   "id": "survival",
+   "name": "Survival"
+  },
+  {
+   "id": "perception",
+   "name": "Perception"
+  },
+  {
+   "id": "nature",
+   "name": "Nature"
+  },
+  {
+   "id": "history",
+   "name": "History"
+  },
+  {
+   "id": "performance",
+   "name": "Performance"
+  },
+  {
+   "id": "investigation",
+   "name": "Investigation"
+  },
+  {
+   "id": "acrobatics",
+   "name": "Acrobatics"
+  },
+  {
+   "id": "athletics",
+   "name": "Athletics"
+  },
+  {
+   "id": "stealth",
+   "name": "Stealth"
+  },
+  {
+   "id": "persuasion",
+   "name": "Persuasion"
+  },
+  {
+   "id": "religion",
+   "name": "Religion"
+  },
+  {
+   "id": "arcana",
+   "name": "Arcana"
+  },
+  {
+   "id": "deception",
+   "name": "Deception"
+  },
+  {
+   "id": "intimidation",
+   "name": "Intimidation"
+  },
+  {
+   "id": "sleight-of-hand",
+   "name": "Sleight of Hand"
+  }
+ ],
+ "notes": [
+  "Your character is a level 1 Human with the class's recommended Standard Array. The background adds 1 to each of its three abilities.",
+  "A Human also gains one skill of its own and three from the Skilled feat. They are picked for you, after your background and class skills.",
+  "You know Common, Dwarvish and Elvish.",
+  "The background's own feat, tool and equipment are not part of play yet, so your character does not get them.",
+  "You choose one starting equipment package on the character sheet when the campaign starts."
+ ]
+}

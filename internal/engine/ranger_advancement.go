@@ -65,9 +65,10 @@ func confirmRangerChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	return again, nil
 }
 
-// saveRangerAdmissionMastery records the level 1 Ranger's Weapon Mastery kinds
-// where the Long Rest replacement reads them, and returns the saved stats.
-func saveRangerAdmissionMastery(ctx context.Context, tx pgx.Tx, campaignID, characterID uuid.UUID, masteries []string) ([]byte, error) {
+// saveAdmissionMastery records a level 1 Barbarian's, Paladin's, Ranger's or
+// Rogue's Weapon Mastery kinds where the attack rules and the Long Rest replacement read
+// them, and returns the saved stats.
+func saveAdmissionMastery(ctx context.Context, tx pgx.Tx, campaignID, characterID uuid.UUID, masteries []string) ([]byte, error) {
 	raw, err := json.Marshal(masteries)
 	if err != nil {
 		return nil, err

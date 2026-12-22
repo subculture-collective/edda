@@ -32,7 +32,7 @@ export function BodyAge({ campaignId, actorId }: { campaignId: string; actorId: 
   const p = query.data?.projection ?? confirm.data;
   return <section aria-label="Archdruid body age" className="my-3 space-y-2">
     <h3 className="font-semibold">Archdruid body age</h3>
-    {query.isError && <p>Body age needs a saved campaign clock and the isolated level 20 Druid.</p>}
+    {query.isError && <p>Body age needs a saved campaign clock and a level 20 Druid.</p>}
     {p ? <p aria-label="Saved body age">Actual age: {p.actual_years} years. Bodily age: {p.body_years} years. {p.elapsed_years} campaign years elapsed since the baseline ({p.days_per_year} days per campaign year).</p> : <>
       {query.data && !draft && <div>
         <p>Record a GM-confirmed baseline once. Use the campaign’s fixed calendar year length.</p>
