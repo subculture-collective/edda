@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
@@ -34,6 +35,7 @@ func (p *playthrough) openChoices() {
 	for range 40 {
 		open := slices.DeleteFunc(slices.Clone(p.sheet().CreationChoices), func(c srd521.CreationChoice) bool { return c.Kind == srd521.LongRest })
 		if len(open) == 0 {
+			p.deftExplorer()
 			return
 		}
 		p.turn++
@@ -47,12 +49,31 @@ func (p *playthrough) openChoices() {
 	p.t.Fatalf("choices stay open: %+v", p.sheet().CreationChoices)
 }
 
+// deftExplorer makes the Ranger's level 2 choice, which has its own panel.
+func (p *playthrough) deftExplorer() {
+	p.t.Helper()
+	skills, languages := []string{}, []string{}
+	for _, option := range p.prepare(game.ActionIntent{Kind: srd521.ChooseRangerDeft}).Options {
+		if skill, ok := strings.CutPrefix(option, "skill/"); ok {
+			skills = append(skills, skill)
+		} else if strings.HasPrefix(option, "language-") {
+			languages = append(languages, option)
+		}
+	}
+	if len(skills) > 0 && len(languages) > 1 {
+		p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseRangerDeft, EntryID: strings.Join([]string{"deft-explorer", skills[0], languages[0], languages[1]}, "/")}, uuid.Nil))
+	}
+}
+
 // unskilled names three skills the sheet has no proficiency in.
 func (p *playthrough) unskilled() []string {
 	p.t.Helper()
 	out := []string{}
 	for skill, value := range p.sheet().Skills {
-		if !slices.ContainsFunc(value.Derivation, func(term srd521.Term) bool { return strings.Contains(term.Label, "Recorded skill") }) {
+		if !slices.ContainsFunc(value.Derivation, func(term srd521.Term) bool {
+			label := strings.ToLower(term.Label)
+			return !strings.HasPrefix(label, "jack of all trades") && (strings.Contains(label, "proficienc") || strings.Contains(label, "expertise"))
+		}) {
 			out = append(out, skill)
 		}
 	}
@@ -100,6 +121,10 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 		old := ""
 		if len(g.Replace) > 0 {
 			old = g.Replace[level%len(g.Replace)]
+			if strings.HasPrefix(old, "pact-of-") {
+				// Other invocations need the pact.
+				continue
+			}
 		}
 		picks := []string{}
 		for i := range g.Options {
@@ -191,12 +216,137 @@ func (p *playthrough) toTwenty(class string, die int) {
 	}
 }
 
-// A character made in guided creation reaches level 20 with only the choices
-// its sheet offers.
+// fighting is the created character's side of a fight with creatures the owner
+// rules.
+func (p *playthrough) fighting() ruledTable {
+	return ruledTable{&featureTable{spatialFixture: &spatialFixture{t: p.t, campaign: p.campaign, actor: p.actor}, faces: &fallFaces{}}}
+}
+
+// ready wears the character's armor, takes its first weapon in hand and fills
+// the other hand with a Shield or a focus when it has one. It returns the
+// weapon.
+func (p *playthrough) ready() (weapon uuid.UUID) {
+	p.t.Helper()
+	rows, err := testPool.Query(p.t.Context(), `SELECT id,item_type,properties FROM items WHERE player_character_id=$1 AND NOT equipped ORDER BY item_type='misc',item_type,name,id`, p.actor)
+	p.must(err)
+	type carried struct {
+		id   uuid.UUID
+		kind string
+		raw  []byte
+	}
+	items := []carried{}
+	for rows.Next() {
+		var item carried
+		p.must(rows.Scan(&item.id, &item.kind, &item.raw))
+		items = append(items, item)
+	}
+	p.must(rows.Err())
+	twoHanded := false
+	for _, item := range items {
+		if item.kind == "misc" && twoHanded {
+			continue
+		}
+		intent := game.ActionIntent{Kind: srd521.EquipmentEquip, EntryID: item.id.String()}
+		if item.kind == "weapon" && weapon != uuid.Nil || !p.prepare(intent).Available {
+			continue
+		}
+		p.confirm(p.request(intent, uuid.Nil))
+		if item.kind == "weapon" {
+			weapon = item.id
+			kind, _ := srd521.HandWeapon(item.raw)
+			twoHanded = kind.TwoHanded()
+		}
+	}
+	return weapon
+}
+
+// fight has the owner rule a Skeleton, then defeats it with the weapon in hand
+// and one spell, and earns its experience. It reports whether a spell was cast.
+func (p *playthrough) fight(weapon uuid.UUID) (cast bool) {
+	p.t.Helper()
+	f := p.fighting()
+	foe := f.ruled("skeleton", 5, "Bones")[0]
+	f.fight(foe)
+	full, xp := f.hp(foe), f.number(`SELECT experience FROM player_characters WHERE id=$1`, p.actor)
+	attack := func() {
+		p.t.Helper()
+		f.confirm(f.request(f.previewIntent(attackIntent(weapon)), foe), 18)
+	}
+	attack()
+	if f.hp(foe) >= full {
+		p.t.Fatal("the weapon dealt no damage")
+	}
+	for range 12 {
+		if f.encounter().Status != "active" {
+			break
+		}
+		f.confirm(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 2)
+		if !cast {
+			// With the weapon away, a hand is free for Somatic components.
+			if away := f.previewIntent(stowIntent(weapon)); away.Available {
+				f.confirm(f.request(away, uuid.Nil), 1)
+			}
+			if spell := p.spellAt(f, foe); spell != nil {
+				request := f.request(spell, foe)
+				if spell.MaxTargets > 0 {
+					request.TargetID, request.TargetIDs = uuid.Nil, []uuid.UUID{foe}
+				}
+				f.confirm(request, 18)
+				cast = true
+				continue
+			}
+		}
+		attack()
+	}
+	if enc := f.encounter(); enc.Status != "completed" {
+		p.t.Fatalf("still fighting: %+v", enc.Actors)
+	}
+	if got := f.number(`SELECT experience FROM player_characters WHERE id=$1`, p.actor); got != xp+50 {
+		p.t.Fatalf("%d XP, want %d", got, xp+50)
+	}
+	return cast
+}
+
+// spellAt previews the sheet's first spell that can be cast on foe now, or nil.
+func (p *playthrough) spellAt(f ruledTable, foe uuid.UUID) *game.ActionPreview {
+	p.t.Helper()
+	sheet := p.sheet()
+	if sheet.Spellcasting == nil {
+		return nil
+	}
+	for _, spell := range sheet.Spellcasting.Spells {
+		slot := 0
+		if len(spell.SlotLevels) > 0 {
+			slot = spell.SlotLevels[0]
+		}
+		preview := f.previewIntent(castIntent(spell.ID, slot))
+		if preview.Available && slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == foe && t.UnavailableReason == "" }) {
+			return preview
+		}
+	}
+	return nil
+}
+
+// A character of every class made in guided creation takes its equipment, wins
+// a fight and reaches level 20 with only the choices its sheet offers.
 func TestIntegrationClassPlaythroughs(t *testing.T) {
-	t.Run("warlock", func(t *testing.T) {
-		(&playthrough{classTable: newNativeWarlock(t)}).toTwenty("warlock", 8)
-	})
+	for _, class := range []struct {
+		id  string
+		die int
+		// casts says the first spells it prepares include one for a lone foe.
+		casts bool
+	}{{"barbarian", 12, false}, {"bard", 8, true}, {"cleric", 8, true}, {"druid", 8, true}, {"fighter", 10, false}, {"monk", 8, false}, {"paladin", 10, false}, {"ranger", 10, true}, {"rogue", 8, false}, {"sorcerer", 6, true}, {"warlock", 8, true}, {"wizard", 6, true}} {
+		t.Run(class.id, func(t *testing.T) {
+			table, _, _ := newCreatedTable(t, class.id)
+			p := &playthrough{classTable: table}
+			p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
+			p.openChoices()
+			if cast := p.fight(p.ready()); cast != class.casts {
+				t.Fatalf("cast a spell at the foe: %t", cast)
+			}
+			p.toTwenty(class.id, class.die)
+		})
+	}
 	// Characters saved by the first release move onto the class record.
 	t.Run("first-release-fighter", func(t *testing.T) {
 		(&playthrough{classTable: newClassTable(t, "first_release_fighter.json", 1, 12, 0, nil)}).toTwenty("fighter", 10)

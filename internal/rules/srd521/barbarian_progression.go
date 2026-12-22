@@ -71,7 +71,12 @@ func (c *BarbarianChoices) valid(b *Build, level int) bool {
 		return false
 	}
 	switch {
+	case c.PrimalSkill == "" && (level > 2 || c.Berserker) && len(primalSkillsLeft(b)) > 0:
+		return false
 	case level == 2 && c.Berserker:
+		if c.PrimalSkill == "" {
+			return true
+		}
 		p := ClassProvenance{Class: b.Class}
 		for _, skill := range b.Skills {
 			p.Skills = append(p.Skills, SkillProvenance{Skill: skill})
@@ -81,8 +86,15 @@ func (c *BarbarianChoices) valid(b *Build, level int) bool {
 	case level < 3:
 		return !c.Berserker && c.PrimalSkill == ""
 	default:
-		return !c.Berserker && b.Features.Subclass == Berserker && slices.Contains(BarbarianClassSkills, c.PrimalSkill) && slices.Contains(b.Skills, c.PrimalSkill)
+		return !c.Berserker && b.Features.Subclass == Berserker && (c.PrimalSkill == "" || slices.Contains(BarbarianClassSkills, c.PrimalSkill) && slices.Contains(b.Skills, c.PrimalSkill))
 	}
+}
+
+// primalSkillsLeft are the skills Primal Knowledge can still give. A character
+// whose background, species and feats already gave every Barbarian class skill
+// has none, and gains no skill from the feature.
+func primalSkillsLeft(b *Build) []string {
+	return slices.DeleteFunc(slices.Clone(BarbarianClassSkills), func(skill string) bool { return slices.Contains(b.Skills, skill) })
 }
 
 func primalChampion(name string, score int) int {
@@ -137,13 +149,10 @@ func barbarianLevelChoices(b *Build, level int) []CasterLevelChoice {
 	c := b.Features.BarbarianChoices
 	groups := []CasterLevelChoice{}
 	if level == subclassLevel && !c.Berserker {
-		var skills []string
-		for _, skill := range BarbarianClassSkills {
-			if !slices.Contains(b.Skills, skill) {
-				skills = append(skills, skill)
-			}
+		groups = append(groups, CasterLevelChoice{"subclass", "Subclass", 1, []string{Berserker}, nil})
+		if skills := primalSkillsLeft(b); len(skills) > 0 {
+			groups = append(groups, CasterLevelChoice{"primal-skill", "Primal Knowledge skill", 1, skills, nil})
 		}
-		groups = append(groups, CasterLevelChoice{"subclass", "Subclass", 1, []string{Berserker}, nil}, CasterLevelChoice{"primal-skill", "Primal Knowledge skill", 1, skills, nil})
 	}
 	if BarbarianMasteryKinds(level) > len(c.Masteries) {
 		groups = append(groups, CasterLevelChoice{"mastery", "New Weapon Mastery", 1, barbarianMasteryOptions(c.Masteries), nil})
@@ -219,7 +228,7 @@ func projectBarbarianProgression(sheet *CharacterSheet, b *Build, level, hp, xp 
 			sheet.Capabilities[i].Label += " (" + strings.Join(c.Masteries[:BarbarianMasteryKinds(level)], ", ") + ")"
 		}
 	}
-	if level >= 3 {
+	if level >= 3 && c.PrimalSkill != "" {
 		skill := sheet.Skills[c.PrimalSkill]
 		for i, t := range skill.Derivation {
 			if t.SourceID == prefix+"character/skill-proficiencies" {
@@ -227,6 +236,8 @@ func projectBarbarianProgression(sheet *CharacterSheet, b *Build, level, hp, xp 
 				skill.Derivation[i].Label = "Primal Knowledge proficiency"
 			}
 		}
+	}
+	if level >= 3 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"barbarian-subclass", "Path of the Berserker", barbarianFeatureSource + "barbarian-subclass", false})
 	}
 	for _, l := range asiLevels("barbarian") {
@@ -259,6 +270,8 @@ func (t LevelTransition) BarbarianSummary(b *Build) string {
 		s += " Gain " + strings.Join(labels, ", ") + "."
 	}
 	switch {
+	case l == 3 && b.Features.BarbarianChoices.PrimalSkill == "":
+		s += " Confirm Path of the Berserker. You already have every Barbarian class skill, so Primal Knowledge adds none."
 	case l == 3:
 		s += " Confirm Path of the Berserker and proficiency in " + b.Features.BarbarianChoices.PrimalSkill + "."
 	case l == 19:

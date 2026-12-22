@@ -97,6 +97,35 @@ func firstPicks(class srd521.ClassCreation, background string) srd521.StartingCh
 	return c
 }
 
+// newCreatedTable makes a level 1 character of class in guided creation, with
+// the first open option of every choice.
+func newCreatedTable(t *testing.T, id string) (*classTable, srd521.BackgroundCreation, srd521.StartingChoices) {
+	t.Helper()
+	api := newCreationAPI(t)
+	catalogue := api.options()
+	class := catalogue.Classes[slices.IndexFunc(catalogue.Classes, func(c srd521.ClassCreation) bool { return c.ID == id })]
+	background := catalogue.Backgrounds[slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })]
+	choices := firstPicks(class, background.ID)
+	rec := api.create(class.Name, background.Name, choices)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("creation: %d %s", rec.Code, rec.Body.String())
+	}
+	var response struct {
+		Campaign struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"campaign"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	c := &classTable{t: t, campaign: response.Campaign.ID, dice: &lifecycleIntegrationDice{}, queries: api.queries}
+	t.Cleanup(func() { _, _ = testPool.Exec(context.Background(), "DELETE FROM campaigns WHERE id=$1", c.campaign) })
+	rows, err := api.queries.GetPlayerCharacterByCampaign(t.Context(), dbutil.ToPgtype(c.campaign))
+	c.must(err)
+	c.actor, c.location = dbutil.FromPgtype(rows[0].ID), dbutil.FromPgtype(rows[0].CurrentLocationID)
+	return c, background, choices
+}
+
 func TestIntegrationCreationMakesEveryClass(t *testing.T) {
 	for _, tc := range []struct {
 		class, pack, saves, resources string
@@ -117,29 +146,7 @@ func TestIntegrationCreationMakesEveryClass(t *testing.T) {
 		{"wizard", "a", "intelligence,wisdom", "arcane-recovery", 8, 2, "Quarterstaff"},
 	} {
 		t.Run(tc.class, func(t *testing.T) {
-			api := newCreationAPI(t)
-			catalogue := api.options()
-			i := slices.IndexFunc(catalogue.Classes, func(c srd521.ClassCreation) bool { return c.ID == tc.class })
-			class := catalogue.Classes[i]
-			background := catalogue.Backgrounds[slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })]
-			choices := firstPicks(class, background.ID)
-			rec := api.create(class.Name, background.Name, choices)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("creation: %d %s", rec.Code, rec.Body.String())
-			}
-			var response struct {
-				Campaign struct {
-					ID uuid.UUID `json:"id"`
-				} `json:"campaign"`
-			}
-			if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
-				t.Fatal(err)
-			}
-			c := &classTable{t: t, campaign: response.Campaign.ID, dice: &lifecycleIntegrationDice{}, queries: api.queries}
-			t.Cleanup(func() { _, _ = testPool.Exec(context.Background(), "DELETE FROM campaigns WHERE id=$1", c.campaign) })
-			rows, err := api.queries.GetPlayerCharacterByCampaign(t.Context(), dbutil.ToPgtype(c.campaign))
-			c.must(err)
-			c.actor, c.location = dbutil.FromPgtype(rows[0].ID), dbutil.FromPgtype(rows[0].CurrentLocationID)
+			c, background, choices := newCreatedTable(t, tc.class)
 			c.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{custom}','{"keep":7}') WHERE id=$1`, c.actor)
 			if items := characterItems(t, c.campaign); len(items) != 0 {
 				t.Fatalf("equipment before the choice: %v", items)

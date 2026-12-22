@@ -238,7 +238,9 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		case 3:
 			b.Features.Subclass = Berserker
 			b.Features.BarbarianChoices.Berserker = false
-			b.Skills = append(b.Skills, b.Features.BarbarianChoices.PrimalSkill)
+			if skill := b.Features.BarbarianChoices.PrimalSkill; skill != "" {
+				b.Skills = append(b.Skills, skill)
+			}
 		case 20:
 			// Reprice the previous 19 levels once, then apply the minimum
 			// to the latest die using the new Constitution modifier.

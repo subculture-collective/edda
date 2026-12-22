@@ -271,7 +271,7 @@ func WeaponHandsReason(w Weapon, otherWeapons int, shield bool) string {
 		return "A mounted Lance still needs one free hand."
 	}
 	if w.TwoHanded() && (otherWeapons > 0 || shield) {
-		return fmt.Sprintf("The %s is Two-Handed: put away your Shield and other weapons first.", w.Name)
+		return fmt.Sprintf("The %s is Two-Handed: put away what your other hand holds first.", w.Name)
 	}
 	return ""
 }
