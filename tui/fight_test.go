@@ -20,6 +20,9 @@ type fightMock struct {
 }
 
 func (m *fightMock) PreviewFight(_ context.Context, _ uuid.UUID, kind, weapon string) (*game.ActionPreview, error) {
+	if kind == combat.EncounterCloudsJaunt || kind == combat.EncounterLargeForm {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: game.ActionIntent{Kind: kind, EntryID: weapon}}, nil
+	}
 	targets := []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}
 	if kind == combat.EncounterReact {
 		targets = targets[:1]
@@ -73,5 +76,30 @@ func TestTUIFight(t *testing.T) {
 	send("/confirm-fight")
 	if len(m.requests) != 3 || m.requests[2].Intent.Kind != combat.EncounterEndTurn || m.requests[2].TargetID != uuid.Nil {
 		t.Fatalf("end turn: %+v", m.requests)
+	}
+	// The Goliath's traits. A boon with one creature hit names it; with more,
+	// it lists them.
+	for command, want := range map[string]game.ActionIntent{
+		"/fight boon " + m.target.String(): {Kind: combat.EncounterGiantBoon},
+		"/fight jaunt":                     {Kind: combat.EncounterCloudsJaunt},
+		"/fight large-form":                {Kind: combat.EncounterLargeForm},
+		"/fight large-form end":            {Kind: combat.EncounterLargeForm, EntryID: "end"},
+		"/fight stones-endurance":          {Kind: combat.EncounterStonesEndurance},
+		"/fight storms-thunder":            {Kind: combat.EncounterStormsThunder},
+	} {
+		send(command)
+		p := a.records.pack
+		if p == nil || p.Intent != want || (p.TargetID == m.target) != (want.Kind == combat.EncounterGiantBoon) {
+			t.Fatalf("%s: %+v", command, p)
+		}
+		send("/cancel-fight")
+	}
+	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now"} {
+		if send(command); a.records.pack != nil {
+			t.Fatalf("%s was held", command)
+		}
+	}
+	if view := a.narrativeView().View(); !strings.Contains(view, "Creatures you just hit: Known rival") {
+		t.Fatal(view)
 	}
 }

@@ -96,6 +96,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /rulings/dimension-door-consent":     handlers.AnyRulesWrite,
 	"PUT /character/hallucinatory-terrain":     handlers.AnyRulesWrite,
 	"PUT /rulings/sphere-object-size":          handlers.AnyRulesWrite,
+	"PUT /rulings/space":                       handlers.AnyRulesWrite,
 	"PUT /character/seeming":                   handlers.AnyRulesWrite,
 	"PUT /character/scrying-view":              handlers.AnyRulesWrite,
 	"PUT /character/scrying-orb":               handlers.AnyRulesWrite,

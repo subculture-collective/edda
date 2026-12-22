@@ -18,6 +18,9 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  if (!trigger) return null;
  const target = encounter.actors.find(actor => actor.id === trigger.target_id);
  const uncanny = trigger.deflect?.feature === 'uncanny-dodge';
+ // Stone's Endurance can answer any hit that waits; sometimes nothing else can.
+ const onlyStone = trigger.deflect?.feature === 'stones-endurance';
+ const stone = sheet.capabilities.some(c => c.id === 'stones-endurance' && c.playable) && (sheet.resources.find(r => r.id === 'stones-endurance')?.current ?? 0) > 0;
  const damaged = trigger.damaged;
  // Hellish Rebuke's and Shield's lowest slot level with a slot left.
  const rebukeSlot = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
@@ -35,17 +38,18 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
     : trigger.shield
     ? `${target?.name ?? 'The foe'}'s ${trigger.shield.attack.weapon} ${trigger.shield.attack.outcome} (total ${trigger.shield.attack.total} against your Armor Class ${trigger.shield.armor_class}) for ${trigger.shield.attack.damage} ${trigger.shield.attack.damage_type} damage, which is waiting. You may cast Shield for +5 Armor Class until the start of your next turn, spending your reaction and a spell slot, or decline and take it.`
     : damaged
-    ? `${target?.name ?? 'The foe'}'s ${damaged.attack.weapon} hit you for ${damaged.taken} ${damaged.attack.damage_type} damage, which you have taken. You may answer with ${[damaged.hellish_rebuke && 'Hellish Rebuke', damaged.retaliation && 'Retaliation', damaged.hunters_defense && "Superior Hunter's Defense"].filter(Boolean).join(' or ')}, spending your reaction, or decline at no cost.`
+    ? `${target?.name ?? 'The foe'}'s ${damaged.attack.weapon} hit you for ${damaged.taken} ${damaged.attack.damage_type} damage, which you have taken. You may answer with ${[damaged.hellish_rebuke && 'Hellish Rebuke', damaged.retaliation && 'Retaliation', damaged.hunters_defense && "Superior Hunter's Defense", damaged.storms_thunder && "Storm's Thunder"].filter(Boolean).join(' or ')}, spending your reaction, or decline at no cost.`
     : trigger.cutting_words
     ? `${target?.name ?? 'The foe'}'s ${trigger.cutting_words.attack.weapon} ${trigger.cutting_words.attack.outcome} (total ${trigger.cutting_words.attack.total} against your Armor Class ${trigger.cutting_words.armor_class}) for ${trigger.cutting_words.attack.damage} ${trigger.cutting_words.attack.damage_type} damage, which is waiting. You may use Cutting Words to subtract your Bardic Inspiration die from the attack roll or the damage roll, spending your reaction and one use, or decline and take it.`
     : trigger.deflect
-    ? `${target?.name ?? 'The foe'}'s ${trigger.deflect.attack.weapon} hit you (total ${trigger.deflect.attack.total}) for ${trigger.deflect.attack.damage} ${trigger.deflect.attack.damage_type} damage, which is waiting. You may use ${uncanny ? 'Uncanny Dodge to halve it' : 'Deflect Attacks to reduce it'}, spending your reaction, or decline and take it.`
+    ? `${target?.name ?? 'The foe'}'s ${trigger.deflect.attack.weapon} hit you (total ${trigger.deflect.attack.total}) for ${trigger.deflect.attack.damage} ${trigger.deflect.attack.damage_type} damage, which is waiting. You may use ${onlyStone ? "Stone's Endurance to lower it by 1d12 plus your Constitution modifier" : uncanny ? 'Uncanny Dodge to halve it' : 'Deflect Attacks to reduce it'}, spending your reaction, or decline and take it.`
     : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Opportunity Attack with your ${inventory.data?.find(item => item.id === trigger.weapon_id)?.name ?? 'weapon'} before that movement, spending your reaction, or decline at no cost.`}</p>
    {selection && <ActionPreviewPanel key={selection} campaignId={campaignId} actorId={actorId} sheet={sheet} initialSelection={selection} reaction={encounter.reaction} />}
   </div>
   {!selection && damaged && <div className="flex shrink-0 flex-col gap-2">
    {damaged.hunters_defense && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-hunters-defense')}>Preview Superior Hunter&apos;s Defense</button>}
    {damaged.hellish_rebuke && rebukeSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-hellish-rebuke:${rebukeSlot}`)}>Preview Hellish Rebuke</button>}
+   {damaged.storms_thunder && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-storms-thunder')}>Preview Storm&apos;s Thunder</button>}
    {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.item_type === 'weapon' && isHandItem(item)).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
@@ -55,6 +59,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
   </div>}
   {!selection && trigger.shield && <div className="flex shrink-0 flex-col gap-2">
    {rebukeSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-shield:${rebukeSlot}`)}>Preview Shield</button>}
+   {stone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-stones-endurance')}>Preview Stone&apos;s Endurance</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && trigger.improve_fate && <div className="flex shrink-0 flex-col gap-2">
@@ -64,6 +69,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
   {!selection && trigger.cutting_words && <div className="flex shrink-0 flex-col gap-2">
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-cutting-words:attack')}>Preview Cutting Words on the attack roll</button>
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-cutting-words:damage')}>Preview Cutting Words on the damage roll</button>
+   {stone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-stones-endurance')}>Preview Stone&apos;s Endurance</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && ward && <div className="flex shrink-0 flex-col gap-2">
@@ -71,7 +77,8 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && !ward && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !trigger.foe_spell && !damaged && <div className="flex shrink-0 flex-col gap-2">
-   <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>
+   {!onlyStone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>}
+   {stone && trigger.deflect && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-stones-endurance')}>Preview Stone&apos;s Endurance</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
  </section>;

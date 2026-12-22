@@ -148,14 +148,14 @@ func RetaliationReady(ctx context.Context, database statedb.DBTX, campaignID uui
 }
 
 // applyDamaged previews the player's answer to a foe's hit that has damaged
-// it: Hellish Rebuke, Berserker Retaliation (a melee attack through
+// it: Hellish Rebuke, Storm's Thunder, Berserker Retaliation (a melee attack through
 // combat-react) or declining.
 func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p := result.Preview
 	refuse := func(reason string) (*StoredAction, error) { p.Available, p.Reason = false, reason; return result, nil }
 	trigger := encounter.Reaction.Pending
 	d := trigger.Damaged
-	if intent.Kind != combat.EncounterHellishRebuke && intent.Kind != combat.EncounterHuntersDefense && intent.Kind != combat.EncounterReact && intent.Kind != combat.EncounterDecline {
+	if intent.Kind != combat.EncounterHellishRebuke && intent.Kind != combat.EncounterHuntersDefense && intent.Kind != combat.EncounterStormsThunder && intent.Kind != combat.EncounterReact && intent.Kind != combat.EncounterDecline {
 		return refuse("Choose or decline the pending reaction before continuing.")
 	}
 	if d.Attack == nil || intent.Ability != "" || intent.Skill != "" || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
@@ -204,6 +204,9 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
 		p.Options = []string{fmt.Sprintf("%s Hellish Rebuke: %s makes a Dexterity saving throw, taking %dd10 Fire damage on a failure or half on a success.", hit, attacker.Name, srd521.HellishRebukeDice(intent.SlotLevel))}
+		return result, nil
+	case combat.EncounterStormsThunder:
+		applyStormsThunder(pc, result, encounter, intent, hit)
 		return result, nil
 	case combat.EncounterHuntersDefense:
 		p.Modifier = nil

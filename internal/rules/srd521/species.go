@@ -26,6 +26,8 @@ type SpeciesRecord struct {
 	// Used counts the spent uses of each limited trait or free spell, by its
 	// resource ID. A finished Long Rest clears it.
 	Used map[string]int `json:"used,omitempty"`
+	// LargeUntil is the campaign second a Goliath's Large Form ends.
+	LargeUntil *int `json:"large_until,omitempty"`
 }
 
 const (
@@ -179,16 +181,16 @@ var speciesTable = map[string]speciesEntry{
 		name: "Goliath", summary: "Speed 35 feet, a giant's boon, and the size to carry more and break free of a grapple.",
 		sizes: []string{"medium"}, speed: 35, lineageLabel: "Giant Ancestry",
 		lineages: []speciesLineage{
-			giantAncestry("cloud", "Cloud Giant", TraitCloudsJaunt, "Cloud's Jaunt", false),
-			giantAncestry("fire", "Fire Giant", TraitFiresBurn, "Fire's Burn", false),
-			giantAncestry("frost", "Frost Giant", TraitFrostsChill, "Frost's Chill", false),
-			giantAncestry("hill", "Hill Giant", TraitHillsTumble, "Hill's Tumble", false),
-			giantAncestry("stone", "Stone Giant", TraitStonesEndurance, "Stone's Endurance", false),
-			giantAncestry("storm", "Storm Giant", TraitStormsThunder, "Storm's Thunder", false),
+			giantAncestry("cloud", "Cloud Giant", TraitCloudsJaunt, "Cloud's Jaunt (as a Bonus Action, teleport up to 30 feet to a free space you can see)", true),
+			giantAncestry("fire", "Fire Giant", TraitFiresBurn, "Fire's Burn (when you hit a creature and deal damage, deal 1d10 Fire damage more)", true),
+			giantAncestry("frost", "Frost Giant", TraitFrostsChill, "Frost's Chill (when you hit a creature and deal damage, deal 1d6 Cold damage more and slow it by 10 feet until your next turn)", true),
+			giantAncestry("hill", "Hill Giant", TraitHillsTumble, "Hill's Tumble (when you hit a Large or smaller creature and deal damage, knock it Prone)", true),
+			giantAncestry("stone", "Stone Giant", TraitStonesEndurance, "Stone's Endurance (as a Reaction to damage, take 1d12 plus your Constitution modifier less)", true),
+			giantAncestry("storm", "Storm Giant", TraitStormsThunder, "Storm's Thunder (as a Reaction to damage from a creature within 60 feet, deal it 1d8 Thunder damage)", true),
 		},
 		traits: []speciesTrait{
 			{id: TraitPowerfulBuild, label: "Powerful Build (Advantage on checks to end being Grappled; you carry as if one size larger)", level: 1, playable: true},
-			{id: TraitLargeForm, label: "Large Form", level: 5, uses: once},
+			{id: TraitLargeForm, label: "Large Form (as a Bonus Action, become Large for 10 minutes: Advantage on Strength checks and 10 feet more Speed)", level: 5, uses: once, playable: true},
 		},
 	},
 	"halfling": {
@@ -372,6 +374,9 @@ func (r SpeciesRecord) validate(level int) error {
 		if used < 1 || used > limits[id] {
 			return fmt.Errorf("invalid saved uses of %q", id)
 		}
+	}
+	if r.LargeUntil != nil && (*r.LargeUntil < 0 || limits[TraitLargeForm] < 1) {
+		return fmt.Errorf("invalid saved Large Form")
 	}
 	return nil
 }

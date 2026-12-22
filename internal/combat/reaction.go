@@ -106,6 +106,8 @@ type DamagedTrigger struct {
 	// Points the hit took (Temporary Hit Points excluded).
 	Defense bool `json:"hunters_defense,omitempty"`
 	HPLost  int  `json:"hp_lost,omitempty"`
+	// Thunder says a Goliath's Storm's Thunder qualified.
+	Thunder bool `json:"storms_thunder,omitempty"`
 }
 
 // DeflectTrigger holds the rolled hit and its place in the NPC's action, so
@@ -114,7 +116,8 @@ type DeflectTrigger struct {
 	Attack *srd521.AttackReceipt `json:"attack"`
 	Index  int                   `json:"index"`
 	// Feature is srd521.FeatureUncannyDodge when the Rogue's Uncanny Dodge,
-	// not the Monk's Deflect Attacks, answers the hit.
+	// not the Monk's Deflect Attacks, answers the hit, and
+	// srd521.TraitStonesEndurance when only the Goliath's trait does.
 	Feature string `json:"feature,omitempty"`
 }
 

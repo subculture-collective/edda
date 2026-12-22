@@ -16,6 +16,7 @@ import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
 import {TravelMountControl} from './TravelMountControl';
+import { SpaceRulingControl } from './SpaceRulingControl';
 import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SeemingControl } from './SeemingControl';
@@ -97,6 +98,7 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
   if (!auth?.user?.id || auth.user.id !== campaign.created_by || campaign.status !== 'active' || campaign.rules_version !== 'srd-5.2.1') return null;
   const faith = sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&
     sheet.spellcasting?.spells.some(spell => spell.id === 'shield-of-faith' && spell.known && spell.prepared && spell.playable);
+  const has = (id: string) => !!sheet?.capabilities.some(cap => cap.id === id && cap.playable);
   const zeroHP = sheet?.hp.value === 0 && sheet.death_saves && !sheet.death_saves.dead &&
     ['fighter-1-chain-mail-defense-read-only', 'fighter-1-unarmored-defense-fixture', 'cleric-1-cure-wounds-self-fixture'].includes(sheet.scope);
   const medicine = zeroHP && !sheet.death_saves?.stable;
@@ -133,6 +135,7 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
     {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}
     {open && <TravelMountControl campaignId={campaign.id} actorId={actor} />}
+    {open && (has('clouds-jaunt') || has('large-form')) && <SpaceRulingControl key={"space:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} teleport={has('clouds-jaunt')} large={has('large-form')} />}
     <ScaledTravel key={"segment-travel:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id+actor+"mounted"} campaignId={campaign.id} actorId={actor} mode="mounted"/>

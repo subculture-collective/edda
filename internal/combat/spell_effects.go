@@ -425,6 +425,9 @@ func (e *Encounter) clearTurnStart() {
 		if e.Actors[i].MasterySlowedBy == active {
 			e.Actors[i].MasterySlowedBy = uuid.Nil
 		}
+		if e.Actors[i].ChilledBy == active {
+			e.Actors[i].ChilledBy = uuid.Nil
+		}
 	}
 	e.Active().NoOpportunity, e.Active().ReactionSpent = false, false
 	for i := range e.Actors {

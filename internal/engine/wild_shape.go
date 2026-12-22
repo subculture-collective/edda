@@ -257,7 +257,7 @@ func endWildShapeOnIncapacitated(ctx context.Context, tx pgx.Tx, campaignID, act
 			return "", err
 		}
 		if sheet, err := srd521.Project(stats, level, hp, maxHP, xp); err == nil {
-			actor.Speed = sheet.WalkingSpeed()
+			actor.Speed = sheet.WalkingSpeed() + largeFormFeet(stats, now)
 		}
 	}
 	return r.FormName, nil

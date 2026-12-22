@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -116,6 +117,47 @@ func (m *rulingMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPrevie
 		option = "GM-ruled swim: 5 feet costs 10 movement; matching Speed: false."
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "ruled-step", Intent: game.ActionIntent{Kind: "combat-move"}, Options: []string{option}}, nil
+}
+
+func (m *rulingMock) DeclareSpace(_ context.Context, _, owner uuid.UUID, r game.SpaceRuling) error {
+	if owner == m.owner && r.Actor == m.actor && r.Location == m.from {
+		raw, _ := json.Marshal(r)
+		m.writes = append(m.writes, string(raw))
+	}
+	return nil
+}
+
+func TestTUISpaceRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = db.ToPgUUID(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	for _, bad := range []string{"/gm teleport", "/gm teleport 35", "/gm teleport 12", "/gm teleport far", "/gm teleport 30 near", "/gm large-room", "/gm large-room maybe"} {
+		u.send("/gm")
+		u.send(bad)
+		if u.send("/confirm-gm"); len(m.writes) != 0 {
+			t.Fatalf("%s: %v", bad, m.writes)
+		}
+	}
+	for command, want := range map[string]string{
+		"/gm teleport 30":    `"teleport":{"distance_feet":30,"foe_distance_feet":null}`,
+		"/gm teleport 20 25": `"teleport":{"distance_feet":20,"foe_distance_feet":25}`,
+		"/gm large-room yes": `"large_room":true`,
+		"/gm large-room no":  `"large_room":false`,
+	} {
+		m.writes = nil
+		u.send("/gm")
+		u.send(command)
+		if len(m.writes) != 0 {
+			t.Fatalf("%s wrote before it was confirmed", command)
+		}
+		if u.send("/confirm-gm"); len(m.writes) != 1 || !strings.Contains(m.writes[0], want) {
+			t.Fatalf("%s: %v", command, m.writes)
+		}
+	}
 }
 
 func TestTUIRuledMovementReceipt(t *testing.T) {

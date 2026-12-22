@@ -471,6 +471,15 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 						return receipts, effects, nil
 					}
 				}
+				// A Goliath's Stone's Endurance lowers any hit's damage. The
+				// windows above take it as another answer.
+				if ready, err := stonesEnduranceReady(ctx, tx, campaignID, player.ID, sheet, attack); err != nil {
+					return nil, nil, err
+				} else if ready {
+					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i, Feature: srd521.TraitStonesEndurance}}
+					emanation.recordSpeed(encounter)
+					return receipts, effects, nil
+				}
 			}
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack
@@ -886,7 +895,7 @@ func enfeebleDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd
 // offerDamaged opens the player's Reaction to a foe's hit that damaged it, and
 // reports whether it did: Hellish Rebuke against a creature it sees within 60
 // feet, Berserker Retaliation against one within 5 feet, or Superior Hunter's
-// Defense against a hit it can halve. Nothing is spent
+// Defense against a hit it can halve, or a Goliath's Storm's Thunder. Nothing is spent
 // until the player answers.
 func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, taken, lost, next int) (bool, error) {
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
@@ -919,7 +928,10 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if trigger.Defense = srd521.HuntersDefenseReason(sheet, attack, taken) == ""; trigger.Defense {
 		trigger.HPLost = max(0, lost)
 	}
-	if !trigger.Rebuke && !trigger.Retaliate && !trigger.Defense {
+	if trigger.Thunder, err = stormsThunderReady(ctx, tx, campaignID, encounter, pc.Stats, sheet); err != nil {
+		return false, err
+	}
+	if !trigger.Rebuke && !trigger.Retaliate && !trigger.Defense && !trigger.Thunder {
 		return false, nil
 	}
 	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker.ID, SpaceRevision: encounter.Space.Revision, Damaged: trigger}

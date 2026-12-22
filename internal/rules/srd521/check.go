@@ -266,6 +266,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EnlargeAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, EnlargeSource)
 	}
+	if InLargeForm(sheet) && check.Kind == AbilityCheck && check.Ability == "strength" {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, LargeFormAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, sheet.species.source())
+	}
 	if RageCheckApplies(sheet, check) {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, RageAdvantage)
