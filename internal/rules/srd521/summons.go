@@ -65,6 +65,9 @@ type Summon struct {
 	Type string `json:"creature_type,omitempty"`
 	// ChainForm records the special form authorized by a completed Pact cast.
 	ChainForm bool `json:"chain_form,omitempty"`
+	// WildCompanion marks a Druid's familiar, which disappears when the
+	// Druid completes a Long Rest.
+	WildCompanion bool `json:"wild_companion,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
 	// A steed keeps the cast's slot level, the caster's spell attack bonus and
@@ -104,11 +107,11 @@ func (s Summon) Validate() error {
 			return fmt.Errorf("unsupported summon")
 		}
 	case AnimateDeadSpell:
-		if s.Type != "" || s.Dismissed || s.ChainForm {
+		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
 	case FindFamiliarSpell:
-		if s.ControlledUntil != 0 || s.Command != "" || (s.Type != "" && !slices.Contains(familiarTypes, s.Type)) {
+		if s.ControlledUntil != 0 || s.Command != "" || (s.Type != "" && !slices.Contains(familiarTypes, s.Type)) || (s.WildCompanion && (s.Type != "fey" || s.ChainForm)) {
 			return fmt.Errorf("unsupported summon")
 		}
 	default:

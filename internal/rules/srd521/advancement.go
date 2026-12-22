@@ -128,7 +128,7 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
 		t := LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}
-		if isBardCaster(b) || isSorcererCaster(b) || isClericCaster(b) || isWarlockCaster(b) || b.Class == "wizard" && isArcaneCaster(b) {
+		if isBardCaster(b) || isSorcererCaster(b) || isClericCaster(b) || isWarlockCaster(b) || isDruidCaster(b) || b.Class == "wizard" && isArcaneCaster(b) {
 			if b.casterStep == nil || b.casterStep.from != level || b.casterStep.after.Class != b.Class {
 				return LevelTransition{}, false
 			}
@@ -210,6 +210,10 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		*b = *b.casterStep.after
 	}
 	classChoices := t.ClassEntrySummary(b)
+	if t.Class == "druid" && b.casterStep != nil {
+		classChoices = b.CasterSummary()
+		*b = *b.casterStep.after
+	}
 	var fighterChoices string
 	if t.Class == "fighter" && t.Entry {
 		fighterChoices = t.FighterSummary(b)

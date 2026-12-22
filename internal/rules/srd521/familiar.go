@@ -57,6 +57,9 @@ func FamiliarTypes() []string { return slices.Clone(familiarTypes) }
 // ParseFamiliarChoice reads a cast choice: "bat" is a Bat that stays a Beast,
 // "bat.fey" a Fey Bat, and a "ritual-" prefix casts it as a Ritual.
 func ParseFamiliarChoice(choice string) (form, creatureType string, ritual, ok bool) {
+	if form, _, companion := WildCompanionForm(choice); companion {
+		return form, "fey", false, true
+	}
 	choice, chain := strings.CutPrefix(choice, ChainCastPrefix)
 	rest, ritual := strings.CutPrefix(choice, CohortRitualPrefix)
 	form, creatureType, typed := strings.Cut(rest, ".")
@@ -120,7 +123,7 @@ func NewFamiliar(choice, caster, cast string) (Summon, Monster, error) {
 	if err != nil {
 		return Summon{}, Monster{}, err
 	}
-	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: form == VenomousSnakeForm}, c.Record, nil
+	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: form == VenomousSnakeForm, WildCompanion: WildCompanionCast(choice)}, c.Record, nil
 }
 
 // Adopt is a recast while the caster has a familiar: the same familiar, the

@@ -76,7 +76,8 @@ func TestIntegrationDruidCastsWithWisdomThroughTheCohortPath(t *testing.T) {
 	// Level 5, Wisdom 16 (+3): slots 4, 3 and 2.
 	e := newDruidEnv(t, "Druid casting", druidOptions{level: 5, wisdom: 16}, "cure-wounds", "detect-magic", "aid")
 	sheet := e.sheetOf(e.mira)
-	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "wisdom" || len(sheet.Spellcasting.Spells) != 4 || sheet.Proficiency.Value != 3 || !srd521.HasFeature(sheet, srd521.FeatureDruidSpellcasting) {
+	// The three entitled spells, Speak with Animals and Wild Companion's Find Familiar.
+	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "wisdom" || len(sheet.Spellcasting.Spells) != 5 || sheet.Proficiency.Value != 3 || !srd521.HasFeature(sheet, srd521.FeatureDruidSpellcasting) {
 		t.Fatalf("sheet: %+v", sheet.Spellcasting)
 	}
 	resources := map[string]string{}
@@ -143,7 +144,7 @@ func TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared(t *testing.T) {
 			prepared = append(prepared, s.ID)
 		}
 	}
-	if !slices.Equal(prepared, []string{"cure-wounds", "blur", "burning-hands", "fire-bolt", "fireball", "speak-with-animals"}) {
+	if !slices.Equal(prepared, []string{"cure-wounds", "blur", "burning-hands", "fire-bolt", "fireball", "speak-with-animals", "find-familiar"}) {
 		t.Fatalf("prepared: %v", prepared)
 	}
 	bolt := e.creature("Foe", 200, 120, "none")

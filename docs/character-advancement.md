@@ -401,6 +401,39 @@ saving throws or general multiclass casting.
 Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23–26 and 64–70.
 The single-transition fixtures and command syntax are Edda conventions.
 
+## Druid levels 2 through 20 (#702–#720)
+
+An isolated [Druid fixture](druid-features.md) with the cast entitlement, a
+complete current row and enough XP takes the next level. Choose fixed HP (5)
+or a d8 roll, then what the level adds. The web offers each choice as a
+control. The terminal takes them after the HP choice, for example
+`/advance fixed subclass/circle-of-the-land form/wolf form/riding-horse
+spell/goodberry`.
+
+| Choice | When |
+| --- | --- |
+| `subclass/circle-of-the-land` | level 3 |
+| `fury/potent-spellcasting` or `fury/primal-strike` | level 7 |
+| `cantrip/id` | whenever the Cantrips column increases (levels 4 and 10) |
+| `spell/id` | whenever the Prepared Spells column increases |
+| `form/id` | whenever the Druid may still learn a Wild Shape form Edda runs |
+| `replace-cantrip/old/new` | optional, one per level |
+
+A complete row means the level's cantrips and prepared spells, the Circle of
+the Land from level 3 and Elemental Fury from level 7. Only spells the [spell
+cohort](spell-cohort.md) casts are offered. Edda runs three Wild Shape forms
+(wolf, riding horse and brown bear from level 8), so a Druid knows fewer than
+the table allows. The Circle's land is chosen on a Long Rest. Level 9 has no
+castable spell in the cohort, so it gives a slot and no new spell to prepare
+with it. The feats of levels 4, 8, 12, 16 and 19 are chosen on the separate
+[feat fixture](feat-selection.md). A fixture takes one advancement, so each
+transition is tested on its own fixture.
+
+A later-class Druid raises its class through [the multiclass
+path](#raising-a-class-the-multiclass-fixture-has-1150-1151-11521168) at the
+total level's XP. It gains Hit Points, slots, Wild Shape uses and the level's
+rows. It records no spell, subclass, Fury or form choice.
+
 ## Wizard levels 1 through 5 (#2153)
 
 A first-class Wizard confirms a [starting package](creation-choices.md) with

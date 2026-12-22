@@ -156,6 +156,7 @@ type CharacterSheet struct {
 	SorcererLevelChoices []CasterLevelChoice `json:"sorcerer_level_choices,omitempty"`
 	BardLevelChoices     []CasterLevelChoice `json:"bard_level_choices,omitempty"`
 	WarlockLevelChoices  []CasterLevelChoice `json:"warlock_level_choices,omitempty"`
+	DruidLevelChoices    []CasterLevelChoice `json:"druid_level_choices,omitempty"`
 	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
 	FighterMasteryOptions []string      `json:"fighter_mastery_options,omitempty"`
 	Progression           Progression   `json:"progression"`

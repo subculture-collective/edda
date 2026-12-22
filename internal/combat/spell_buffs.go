@@ -134,11 +134,17 @@ func (e *Encounter) AddSmiteProtection(player uuid.UUID, cast string) {
 	e.untilNextTurn(player, TurnEffect{ID: cast, Kind: TurnEffectSmiteProtection, Spell: srd521.DivineSmiteSpell, CasterID: player, TargetID: player})
 }
 
-// CoverOf is the creature's cover: the declared cover, or Half Cover from a
-// live Smite of Protection when that is better. Cover never adds up, and the
+// CoverOf is the creature's cover: the declared cover, or Half Cover from
+// Nature's Sanctuary or a live Smite of Protection when that is better. Cover never adds up, and the
 // aura gives none while its Paladin is Incapacitated.
 func (e *Encounter) CoverOf(id uuid.UUID, declared string) string {
-	if (declared != "none" && declared != "") || e == nil || e.turnEffectOn(id, TurnEffectSmiteProtection) == nil {
+	if (declared != "none" && declared != "") || e == nil {
+		return declared
+	}
+	if e.InSanctuary(id) {
+		return "half"
+	}
+	if e.turnEffectOn(id, TurnEffectSmiteProtection) == nil {
 		return declared
 	}
 	if i := slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.ID == id }); i >= 0 && e.Actors[i].IsIncapacitated() {

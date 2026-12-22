@@ -155,6 +155,10 @@ func prepareFamiliar(ctx context.Context, database statedb.DBTX, campaign domain
 	if f != nil {
 		plan.Targets[0].Detail = " (your familiar adopts the new form)"
 	}
+	// Wild Companion has no Material component.
+	if srd521.WildCompanionCast(choice) {
+		return "", nil
+	}
 	var material error
 	if plan.Material, material = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.IncenseID, srd521.FamiliarIncenseGP, lock); material != nil {
 		return "", material

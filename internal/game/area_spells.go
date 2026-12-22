@@ -35,6 +35,8 @@ const (
 	teleportProfile = "teleport-v1"
 	windKey         = "srd521_strong_wind"
 	windProfile     = "strong-wind-v1"
+	webFireKey      = "srd521_web_fire"
+	webFireProfile  = "web-fire-v1"
 	sensesKey       = "srd521_senses"
 	sensesProfile   = "attacker-senses-v1"
 	// BurningKey and WitheredKey mark an object or plant a spell changed.
@@ -1194,4 +1196,23 @@ func ReadChainLinks(stats []byte, location *uuid.UUID) map[uuid.UUID][]uuid.UUID
 		}
 	}
 	return f.Links
+}
+
+// WebFireRuling is a trusted ruling that fire reaches one 5-foot Cube of the
+// caster's live Web, and who is in that Cube. The model can't write it.
+type WebFireRuling struct {
+	Profile   string      `json:"profile"`
+	Location  uuid.UUID   `json:"location_id"`
+	Cast      string      `json:"cast_id"`
+	Cube      string      `json:"cube_id"`
+	Creatures []uuid.UUID `json:"creatures"`
+}
+
+// ReadWebFire reads the fire ruled in the caster's live Web.
+func ReadWebFire(stats []byte, location *uuid.UUID, castID string) (WebFireRuling, bool) {
+	var stored map[string]json.RawMessage
+	var f WebFireRuling
+	ok := json.Unmarshal(stats, &stored) == nil && exactFields(stored[webFireKey], "profile", "location_id", "cast_id", "cube_id", "creatures") &&
+		json.Unmarshal(stored[webFireKey], &f) == nil && f.Profile == webFireProfile && location != nil && f.Location == *location && f.Cast == castID && castID != "" && f.Cube != ""
+	return f, ok
 }

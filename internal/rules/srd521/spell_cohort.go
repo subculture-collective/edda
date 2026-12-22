@@ -356,7 +356,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 		_, valid := LegendLoreChoice(choice)
 		return spell, choice, valid
 	}
-	if ChainCast(choice) {
+	if ChainCast(choice) || WildCompanionCast(choice) {
 		if id != FindFamiliarSpell {
 			return spell, choice, false
 		}
@@ -1110,6 +1110,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
+	case WildCompanionShapeCast(choice):
+		b.Features.WildShapeSpent++
+		r.SlotLevel = spell.Level
 	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
@@ -1209,6 +1212,13 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
+	case WildCompanionCast(choice):
+		if WildCompanionShapeCast(choice) {
+			cost += "; Wild Companion, one Wild Shape use, no spell slot or Material component"
+		} else {
+			cost += fmt.Sprintf("; Wild Companion, level %d spell slot, no Material component", r.SlotLevel)
+		}
+		r.SourceIDs = append(r.SourceIDs, WildCompanionSource)
 	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		cost += "; Master of Myriad Forms, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MyriadFormsSource)

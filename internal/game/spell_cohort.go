@@ -2713,6 +2713,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
 	}
 	rules := cohortRules[spell.ID]
+	if srd521.WildCompanionCast(choice) {
+		rules = "Wild Companion: a Magic action with no Material component. The familiar is Fey, takes the chosen Challenge Rating 0 Beast form, acts on its own turn, can't attack, and disappears when you complete a Long Rest."
+	}
 	if srd521.ChainCast(choice) {
 		rules = strings.Replace(rules, "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes", "Pact of the Chain takes a Magic action without a spell slot and consumes", 1)
 	}
@@ -2987,7 +2990,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
-	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && !srd521.WildCompanionShapeCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -3004,6 +3007,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
+	case srd521.WildCompanionShapeCast(choice):
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureWildShape, Amount: 1})
 	case srd521.ChainCast(choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
 		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. The Venomous Snake is the only supported special form; attack exchanges are unavailable.")
@@ -3056,6 +3061,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	case srd521.LegendLoreSpell, srd521.DivinationSpell, srd521.FindFamiliarSpell:
+		if srd521.WildCompanionCast(choice) {
+			preview.SourceIDs = append(preview.SourceIDs, srd521.WildCompanionSource)
+			break
+		}
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.TeleportCircleSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.TeleportCircleInk, Amount: 1})

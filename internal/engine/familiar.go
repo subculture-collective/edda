@@ -97,8 +97,10 @@ func castFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if space == nil || !space.CanAppear(srd521.FamiliarRangeFeet) || pc.CurrentLocationID == nil {
 		return ErrActionRefresh
 	}
-	if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
-		return err
+	if !srd521.WildCompanionCast(plan.Choice) {
+		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+			return err
+		}
 	}
 	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"})
 	if err != nil {
@@ -174,6 +176,19 @@ func senseOutcome(s srd521.FamiliarSenses, present bool, distance int) string {
 		}
 	}
 	return fmt.Sprintf("you see through its eyes and hear what it hears until the start of your next turn, with the benefit of its special senses (%s); %s", senses, contact)
+}
+
+// endWildCompanionOnLongRest removes the Druid's Wild Companion familiar,
+// dismissed or not, when a Long Rest completes.
+func endWildCompanionOnLongRest(ctx context.Context, tx pgx.Tx, campaignID, casterID uuid.UUID, effect *srd521.EffectReceipt) error {
+	if effect == nil || effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {
+		return nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE npcs SET alive=false,hp=0,location_id=NULL,properties=properties-'`+srd521.SummonKey+`'-'srd521_target',updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties->'`+srd521.SummonKey+`'->>'caster_id'=$2 AND properties->'`+srd521.SummonKey+`'->>'wild_companion'='true'`, campaignID, casterID.String())
+	if err == nil && tag.RowsAffected() > 0 {
+		effect.Reason += " The Wild Companion familiar disappears."
+	}
+	return err
 }
 
 // guarded runs an update that must change exactly one row.

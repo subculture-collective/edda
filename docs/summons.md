@@ -122,6 +122,13 @@ nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
   Touch spell, a familiar within 100 feet and its own Reaction. No cast flow
   calls it yet, so a Touch spell is still cast within 5 feet.
 
+### Wild Companion (#650)
+
+A [Druid](druid-features.md#wild-companion-650) casts Find Familiar with no
+Material component for a spell slot or a Wild Shape use. The familiar is Fey,
+is marked `wild_companion`, and disappears when the Druid completes a Long
+Rest.
+
 ## Find Steed (#918-#921) and Faithful Steed (#869)
 
 - Cohort spell `find-steed`: level 2, an action, 30 feet, V and S, instantaneous.
@@ -167,7 +174,7 @@ nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
 
 ## Not done
 
-- Wild Companion, most Summon spells and Animate Objects. Each needs its own
+- Most Summon spells and Animate Objects. Each needs its own
   stat blocks and placement rulings.
 - Pact of the Chain's familiar forms and the Octopus's Ink Cloud (#1717). The
   Imp's Invisibility and the Pseudodragon's Sting run only for a

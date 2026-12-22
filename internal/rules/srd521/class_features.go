@@ -396,6 +396,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "druid":
 		add(1, FeatureDruidSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", druidSpellcastingSource)
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
+		add(2, FeatureWildCompanion, "Wild Companion (Magic action: Find Familiar with no Material component, for a spell slot or a Wild Shape use; a Fey familiar until a Long Rest)", WildCompanionSource)
 		add(WildResurgenceLevel, FeatureWildResurgence, "Wild Resurgence (with no Wild Shape use, a slot for a use; a use for a level 1 slot once per Long Rest; no action)", wildResurgenceSource)
 		add(BeastSpellsLevel, FeatureBeastSpells, "Beast Spells (cast spells in a Wild Shape form, except any with a costly or consumed Material component)", beastSpellsSource)
 		add(NatureMagicianLevel, FeatureNatureMagician, "Nature Magician (Wild Shape uses for one slot, 2 levels each; no action)", archdruidSource)
@@ -446,7 +447,7 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true,
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeatureWildCompanion: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true,
 	FeaturePaladinsSmite: true, FeatureFaithfulSteed: true, FeaturePaladinOath: true, "ability-score-improvement-4": true, "ability-score-improvement-8": true, "ability-score-improvement-12": true, "ability-score-improvement-16": true, "epic-boon": true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
@@ -747,7 +748,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			}
 			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
 			// Strike option; the other subclass features have no activation.
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && feature.ID == FeatureLandsAid})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && (feature.ID == FeatureLandsAid || feature.ID == FeatureNaturesSanctuary)})
 		}
 	}
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
@@ -841,6 +842,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			return nil, err
 		}
 		projectWarlockProgression(sheet, b, level, xp)
+	}
+	if isDruidCaster(b) {
+		projectDruidProgression(sheet, b, level, xp)
 	}
 	if b.Class == "warlock" {
 		sheet.CreationChoices = warlockOpenChoices(b, level)

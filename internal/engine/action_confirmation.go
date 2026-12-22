@@ -881,6 +881,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = aid, "srd_encounter", "Land's Aid", narration
+	} else if request.Intent.Kind == combat.EncounterSanctuary || request.Intent.Kind == combat.EncounterSanctuaryMove {
+		cube, narration, err := resolveSanctuary(ctx, tx, campaignID, pc, sheet, prepared, encounter, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = cube, "srd_encounter", "Nature's Sanctuary", narration
 	} else if request.Intent.Kind == combat.EncounterPresence {
 		presence, narration, err := resolveIntimidatingPresence(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
 		if err != nil {
@@ -1538,7 +1544,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
+		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "" || advancement.Class == "druid" && advancement.ClassChoices != "") {
 			b := &envelope.Build
 			f := b.Features
 			// Merge only the changed choices. Keep the existing concentration,
@@ -1565,6 +1571,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					"pact_weapon": f.PactWeapon, "book_names": f.BookNames,
 					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
 					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
+				}
+			case "druid":
+				changes = map[string]any{"subclass": f.Subclass, "druid_cantrip_replaced_at": f.DruidCantripReplacedAt}
+				if f.ElementalFury != "" {
+					changes["elemental_fury"] = f.ElementalFury
+				}
+				if len(f.KnownForms) > 0 {
+					changes["known_forms"] = f.KnownForms
 				}
 			case "bard":
 				patch["expertise"] = b.Expertise
@@ -1886,6 +1900,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		// A completed Long Rest ends every pool of Temporary Hit Points.
 		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
+			return nil, err
+		}
+		if err := endWildCompanionOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
