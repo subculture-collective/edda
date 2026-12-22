@@ -60,10 +60,19 @@ func (p *playthrough) unskilled() []string {
 	return out[:3]
 }
 
+func spellLevel(id string) int {
+	spell, _ := srd521.CohortSpellByID(id)
+	return spell.Level
+}
+
 // levelEntry fills the next level's choices the way the web app composes them.
 func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, level int) string {
 	p.t.Helper()
 	parts := []string{method}
+	if strings.HasPrefix(sheet.Scope, "fighter-1-") && strings.Contains(sheet.Scope, "-defense-") {
+		// The first release's Fighter has no level 2 choices.
+		return method
+	}
 	if strings.HasPrefix(sheet.Scope, "fighter-") {
 		parts = append(parts, "keep")
 		switch {
@@ -88,19 +97,24 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 			continue
 		}
 		fromBook := g.Verb == "prepare-wizard-spell" || g.Verb == "signature-spell" || strings.HasPrefix(g.Verb, "mastery-level-")
+		old := ""
+		if len(g.Replace) > 0 {
+			old = g.Replace[level%len(g.Replace)]
+		}
 		picks := []string{}
 		for i := range g.Options {
 			id := g.Options[(i+level*3)%len(g.Options)]
-			_, needs, _ := strings.Cut(id, ":")
+			base, needs, _ := strings.Cut(id, ":")
 			held := sheet.Spellbook != nil && slices.Contains(sheet.Spellbook.Book, id) || book[id]
-			if len(picks) == g.Count || taken[id] && !fromBook || fromBook && (!held || taken["book "+id]) || strings.HasPrefix(id, "lessons-of-the-first-ones:skilled") || dropped[needs] {
+			// Lifedrinker is one invocation with three damage types.
+			if len(picks) == g.Count || base == "lifedrinker" && taken[base] || taken[id] && !fromBook || fromBook && (!held || taken["book "+id]) || strings.HasPrefix(id, "lessons-of-the-first-ones:skilled") || dropped[needs] || g.Verb == "replace-arcanum" && spellLevel(id) != spellLevel(old) {
 				continue
 			}
 			picks = append(picks, id)
 			if fromBook {
 				taken["book "+id] = true
 			} else {
-				taken[id] = true
+				taken[id], taken[base] = true, true
 			}
 			if strings.HasPrefix(g.Verb, "learn-") {
 				book[id] = true
@@ -112,8 +126,7 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 			}
 			p.t.Fatalf("level %d %s: %d of %d options left", level, g.Verb, len(picks), g.Count)
 		}
-		if len(g.Replace) > 0 {
-			old := g.Replace[level%len(g.Replace)]
+		if old != "" {
 			// An invocation may name the cantrip it improves.
 			if slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return strings.HasSuffix(c.ID, ":"+old) }) {
 				continue
@@ -183,5 +196,12 @@ func (p *playthrough) toTwenty(class string, die int) {
 func TestIntegrationClassPlaythroughs(t *testing.T) {
 	t.Run("warlock", func(t *testing.T) {
 		(&playthrough{classTable: newNativeWarlock(t)}).toTwenty("warlock", 8)
+	})
+	// Characters saved by the first release move onto the class record.
+	t.Run("first-release-fighter", func(t *testing.T) {
+		(&playthrough{classTable: newClassTable(t, "first_release_fighter.json", 1, 12, 0, nil)}).toTwenty("fighter", 10)
+	})
+	t.Run("first-release-cleric", func(t *testing.T) {
+		(&playthrough{classTable: newClassTable(t, "first_release_cleric.json", 1, 10, 0, nil)}).toTwenty("cleric", 8)
 	})
 }

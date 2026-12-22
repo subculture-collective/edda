@@ -232,7 +232,7 @@ func TestIntegrationClassFixtureAdvancement(t *testing.T) {
 			f.exec(`UPDATE player_characters SET experience=$2 WHERE id=$1`, f.actor, classLevelXP[tc.level+1])
 			before := campaignSnapshot(t, f.campaign)
 			p := f.previewIntent(intent)
-			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], "isolated fixture") {
+			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], "Features and resources follow the new level") {
 				t.Fatalf("preview=%+v", p)
 			}
 			request := f.request(p, uuid.Nil)

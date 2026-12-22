@@ -140,7 +140,7 @@ func warlockLevelChoices(b *Build, level int) []CasterLevelChoice {
 		return groups
 	}
 	slices.Sort(sameTier)
-	add("replace-arcanum", "Replace a Mystic Arcanum", 1, sameTier, slices.Compact(oldArcana))
+	add("replace-arcanum", "Replace a Mystic Arcanum (same spell level)", 1, sameTier, slices.Compact(oldArcana))
 	return groups
 }
 

@@ -43,13 +43,13 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 		return nil, "The character's carrying facts are unreadable.", nil
 	}
 	b := env.Build
-	// Only the existing human Fighter/Cleric origin family has no additional
-	// carrying-size trait. Do not guess species from a descriptive name.
+	// A Human has no trait that changes carrying capacity. Do not guess species
+	// from a descriptive name.
 	human := env.Creation.Origin == "Human"
 	if b.FeatSelection != nil && b.FeatSelection.Species != "" {
 		human = b.FeatSelection.Resourceful()
 	}
-	if !human || (b.Class != "fighter" && b.Class != "cleric") || b.Multiclass != nil || b.Features != nil {
+	if !human || b.Multiclass != nil {
 		return nil, "No qualified character carrying-capacity source is recorded.", nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)

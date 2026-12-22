@@ -1386,7 +1386,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+spendFate+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
 		// A hit turned into a miss knocks nothing Prone.
