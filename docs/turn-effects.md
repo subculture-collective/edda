@@ -88,7 +88,7 @@ Command offers foes the caster can see within 60 feet, one for each slot
 level, and only the five words.
 
 **Limits.** Flee's first step out of the player's reach waits for the
-player's Longsword Opportunity Attack decision, as a withdrawal does; after it
+player's Opportunity Attack decision, as a withdrawal does; after it
 the creature keeps fleeing as far as its Speed allows. A Prone foe still
 stands up as its turn starts before it follows Halt. Phantasmal Killer's
 Disadvantage applies to the target's attack rolls (against the player and

@@ -121,14 +121,14 @@ func rollFate(sheet *CharacterSheet, apply string, before int, dice Dice) (*Fate
 // the use (in b only). A total below armorClass turns the hit into a miss with
 // no damage.
 func ResolveFateAttack(b *Build, sheet *CharacterSheet, attack *AttackReceipt, armorClass int, distanceFeet *int, dice Dice) (*FateReceipt, error) {
-	if !CanFateAttack(sheet, attack, distanceFeet) || b == nil || b.FeatSelection == nil {
+	if !CanFateAttack(sheet, attack, distanceFeet) || fateSpent(b) == nil {
 		return nil, fmt.Errorf("Improve Fate unavailable")
 	}
 	r, err := rollFate(sheet, FatePenalty, attack.Total, dice)
 	if err != nil {
 		return nil, err
 	}
-	b.FeatSelection.FateSpent = true
+	*fateSpent(b) = true
 	r.OutcomeBefore = attack.Outcome
 	attack.Total = r.After
 	if r.After < armorClass {
@@ -142,18 +142,18 @@ func ResolveFateAttack(b *Build, sheet *CharacterSheet, attack *AttackReceipt, a
 
 // recoverFate regains the use on a completed Short or Long Rest's event.
 func recoverFate(b *Build, event *RechargeEvent) *ResourceChange {
-	if b == nil || b.FeatSelection == nil || !b.FeatSelection.FateSpent || event == nil || (event.Event != RestCompleted && event.Event != LongRestCompleted) {
+	if !FateSpent(b) || event == nil || (event.Event != RestCompleted && event.Event != LongRestCompleted) {
 		return nil
 	}
-	b.FeatSelection.FateSpent = false
+	*fateSpent(b) = false
 	return &ResourceChange{ID: FateResource, Label: "Improve Fate", Before: 0, After: 1}
 }
 
 // RecoverFateOnInitiative regains the spent use as Initiative is rolled.
 func RecoverFateOnInitiative(b *Build) *UsesChange {
-	if b == nil || b.FeatSelection == nil || !b.FeatSelection.FateSpent {
+	if !FateSpent(b) {
 		return nil
 	}
-	b.FeatSelection.FateSpent = false
+	*fateSpent(b) = false
 	return &UsesChange{Before: 0, After: 1}
 }

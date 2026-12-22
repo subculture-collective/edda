@@ -38,7 +38,7 @@ func validFighterRow(b *Build, level int) bool {
 	if (level < 3 && f.Subclass != "") || (level >= 3 && f.Subclass != "champion") || (c.Champion && level != 2) {
 		return false
 	}
-	if a := b.Advancement; a != nil && (a.Level != level || a.Entered != "" || a.Raised != "" || c.Replacement != "" || c.NextMastery != "" || c.Champion || level < 7 && c.AdditionalStyle != "") {
+	if a := b.Advancement; a != nil && (a.Level != level || a.Entered != "" || a.Raised != "") {
 		return false
 	}
 	if !correctMasteryKinds(c.Masteries, FighterMasteryWeapons(), fighterMasteryCount(level)) {
@@ -105,18 +105,18 @@ func projectFighterProgression(sheet *CharacterSheet, b *Build, level, hp int) e
 	if armor == "none" {
 		armor = ""
 	}
-	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, b.Class, HasFeat(sheet, "defense"))
+	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, classTraitTable[b.Class].armor, HasFeat(sheet, "defense"))
 	if err != nil {
 		return err
 	}
 	sheet.Defenses["armor-class"] = ac
-	speed := derived(term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human"))
+	speed := derived(term("Walking Speed (Human)", humanSpeedFeet, "species/human"))
 	if hp == 0 {
 		speed = derived(append(speed.Derivation, term("Unconscious: Speed is 0", -speed.Value, "rules-glossary/unconscious"))...)
 	}
 	sheet.Speed = &speed
 	sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (" + strings.Join(c.Masteries, ", ") + ")", FighterMasterySource, true})
-	if b.Advancement == nil && level < 20 && fighterMasteryCount(level+1) > len(c.Masteries) {
+	if level < 20 && fighterMasteryCount(level+1) > len(c.Masteries) {
 		for _, weapon := range FighterMasteryWeapons() {
 			if !slices.Contains(c.Masteries, weapon) {
 				sheet.FighterMasteryOptions = append(sheet.FighterMasteryOptions, weapon)
@@ -178,7 +178,7 @@ func (t LevelTransition) FighterSummary(b *Build) string {
 		}
 	}
 	if slices.Contains(asiLevels("fighter"), l) || l == 19 {
-		text += " Choose the feat on the separate feat fixture."
+		text += " " + chooseFeatAfter + "."
 	}
 	return text
 }
@@ -212,15 +212,18 @@ func BindAdvancementChoice(b *Build, level int, entry string) (string, error) {
 	if isBardCaster(b) {
 		return parts[0], bindBardStep(b, level, parts[1:])
 	}
+	if b != nil && b.Class == "barbarian" && b.Features != nil && b.Features.BarbarianChoices != nil {
+		return parts[0], bindBarbarianStep(b, level, parts[1:])
+	}
 	if len(parts) == 1 {
-		if b != nil && b.Class == "fighter" && b.Features != nil && b.Features.FighterChoices != nil && b.Advancement == nil && level >= 1 && level < 20 {
+		if b != nil && b.Class == "fighter" && b.Features != nil && b.Features.FighterChoices != nil && level >= 1 && level < 20 {
 			if err := requiredFighterChoices(b.Features.FighterChoices, level, b.Features.Subclass); err != nil {
 				return "", err
 			}
 		}
 		return parts[0], nil
 	}
-	if b == nil || b.Class != "fighter" || b.Features == nil || b.Features.FighterChoices == nil || b.Advancement != nil || level < 1 || level >= 20 || len(parts) > 3 {
+	if b == nil || b.Class != "fighter" || b.Features == nil || b.Features.FighterChoices == nil || level < 1 || level >= 20 || len(parts) > 3 {
 		return "", fmt.Errorf("choose a Fighting Style only when gaining a Fighter level")
 	}
 	c := cloneFighterChoices(b.Features.FighterChoices)

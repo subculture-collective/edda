@@ -34,9 +34,10 @@ extra cantrip is below (#642). Choosing and replacing spells is below.
 fixture only. A Magician prepares one more cantrip than the table gives, at any
 Druid level, and adds its Wisdom modifier, at least +1, to Intelligence
 (Arcana) and Intelligence (Nature) checks, and to no others. The extra cantrip
-is learned and replaced through `druid-choice` like the table's. A Warden's
-weapon and armor training is recorded and not played: the fixture wears no
-armor. Another value, or the field on another class, is refused. Nothing here
+is learned and replaced through `druid-choice` like the table's. A Warden can
+wear Medium armor ([armor and
+Shields](action-previews.md#armor-and-shields)); its weapon training is recorded
+and not played. Another value, or the field on another class, is refused. Nothing here
 offers the choice at creation; no player can reach it.
 
 ## Cantrips and prepared spells (#638)

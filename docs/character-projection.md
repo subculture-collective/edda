@@ -14,13 +14,17 @@ sheet_unavailable distinction.
 This slice projects an explicit level-one Fighter with chain mail, the Defense
 fighting style, an optional shield, six scores, recorded skill proficiencies,
 and current Second Wind/Hit Dice counters. It is not a character-creation validator,
-equipment catalogue, or action resolver. The martial creation validator is described below; caster creation remains #72.
+equipment catalogue, or action resolver. For how a player makes a character, see
+[Creating a level 1 character](class-creation.md).
 
-## Supported creation slice
+## Fixed characters
 
-The guided Crunch creation flow now creates one catalogue-backed SRD 5.2.1
-character: a Human Soldier Fighter at level 1. It uses the standard array with
-the Soldier background's +1 Strength, +1 Dexterity, and +1 Constitution
+A request for "Human Fighter" with "Soldier", or "Human Cleric" with "Acolyte",
+that carries no class choices makes a fixed character. The character interview
+and older clients use these; the guided setup makes any class with
+[the player's own choices](class-creation.md). The Cleric is described in
+[caster creation](spell-actions.md). The Human Soldier Fighter at level 1 uses
+the standard array with the Soldier background's +1 Strength, +1 Dexterity, and +1 Constitution
 adjustment, resulting in Strength 16, Dexterity 15, Constitution 14,
 Intelligence 8, Wisdom 10, and Charisma 12. The recorded choices are Soldier's
 Savage Attacker feat, Athletics and Intimidation, Dice Set proficiency (the gold equipment option grants no physical set), the Human
@@ -33,9 +37,9 @@ It records chain mail, greatsword, flail, eight javelins, a Dungeoneer's Pack,
 a longsword, shield, and the remaining 29 GP. The longsword,
 chain mail, and shield are marked equipped so the sheet's AC and action fixture
 have matching provenance. Feat effects, tool use, Human resource, mastery
-effects, and all other origin/class choices remain unimplemented. A request for `srd-5.2.1` with any other guided origin,
-class, or background is rejected before world generation, so it cannot report
-an incomplete build as playable. Legacy campaign creation remains separate.
+effects, and other origin choices remain unimplemented for this character. A
+`srd-5.2.1` request with any other concept or background and no class choices is
+rejected before world generation. Legacy campaign creation remains separate.
 
 These choices are derived from the pinned SRD 5.2.1 Character Creation pages
 19–21, Fighter page 47, and Character Origins pages 83–86. The validation and

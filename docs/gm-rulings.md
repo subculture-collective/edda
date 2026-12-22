@@ -73,36 +73,97 @@ with `/spell geas:disobeyed` in the terminal, and the dice roll when they
 confirm. The declaration is then spent. There is no form for it on the web sheet
 and no `/gm` command yet; use the HTTP route.
 
-## Admit one Bandit for Cleric initiative on the Web
+## Admit foes for initiative
 
-In an active SRD 5.2.1 campaign, the owner opens **Character → GM rulings →
-Bandit initiative admission** for the current Human Acolyte Cleric, outside
-an encounter. The Bandit must already exist in that character’s current
-scene and be eligible. You need its exact existing name; this control
-does not browse the NPC directory or suggest hidden names.
+The campaign owner can put existing creatures in a fight with any supported
+character. This works in an active SRD 5.2.1 campaign for an active character
+of any level, class, species and background, with Hit Points and a current
+location, outside an encounter.
 
-1. Enter **Exact existing Bandit name** and choose **Review name disclosure**.
+The creature must already exist in the character's current scene. You need its
+exact existing name; this control does not browse the NPC directory or suggest
+hidden names. You choose its stat block: the [Bandit](bandit-encounter.md), the
+[Wolf or Brown Bear](beast-encounter.md) or any [roster foe](foe-roster.md).
+Each is listed with its Challenge Rating and XP, next to the
+[XP budget](encounter-budgets.md) of one character of that level and the XP of
+the foes already admitted. The budget is advice; nothing enforces it.
+
+On the Web, open **Character → GM rulings → Foe initiative admission**.
+
+1. Enter **Exact existing creature name** and choose **Review name disclosure**.
    Verify the name, then select **Confirm player-log name disclosure**.
    Only the name is shared in the player log. This does not reveal HP or
-   geometry, admit the Bandit, or start an encounter.
-2. Choose **Refresh Bandit admissions**, then select that **Disclosed Bandit**.
-   Verify its distance (0–80 feet), cover and light, that it is visible and
-   unobscured, and that the ground path is clear. If prompted, attest that
-   it is fresh and uninjured only if you know that to be true.
-   Choose **Review Bandit admission**, then **Confirm Bandit review**.
-   This records private eligibility only; it does not roll initiative.
-3. Separately, under **Character action**, choose **Start ordinary encounter
-   (Cleric)** and **Preview action**. Select the named Bandit in **Attack
-   target**, then choose **Confirm action** if you want to start the encounter.
+   geometry, admit the creature, or start an encounter.
+2. Choose **Refresh foe admissions**, pick the **Stat block**, then select that
+   **Disclosed creature**. Verify its distance (0–80 feet), cover and light,
+   that it is visible and unobscured, and that the ground path is clear. If
+   prompted, attest that it is fresh and uninjured only if you know that to be
+   true. Choose **Review foe admission**, then **Confirm foe review**. This
+   records private eligibility only; it does not roll initiative.
+3. Repeat for each other foe, up to six. Each has its own stat block, distance,
+   cover and light.
+4. Separately, under **Character action**, choose **Start ordinary encounter**
+   and **Preview action**. Select one admitted creature in **Attack target**,
+   then **Confirm action**. Every admitted creature joins that fight.
 
-To withdraw an admission before initiative, select that admitted Bandit,
-check **Withdraw this exact admission**, then choose **Review Bandit
-withdrawal** and **Confirm Bandit review**. Withdrawal does not undo the
-public name disclosure. If delivery is uncertain, check the player log
-and refresh current admission status before reviewing again. Current
-status does not prove which request took effect, and the Web controls
-do not retry writes. This flow does not add general foe admission or a
-terminal command.
+In the terminal app the owner uses:
+
+- `/gm foe-name EXACT NAME`, then `/confirm-gm`, to disclose a name.
+- `/gm foes [STAT-BLOCK]` to list the creatures, stat blocks and budget.
+- `/gm foe NUMBER STAT-BLOCK FEET COVER LIGHT visible-clear [fresh-uninjured]`,
+  then `/confirm-gm`, to admit the numbered creature.
+- `/gm foe-withdraw NUMBER`, then `/confirm-gm`.
+
+Any supported character starts the fight from the terminal with
+`/fight TARGET-ID`, then `/confirm-fight`. `/fight` alone lists the creatures.
+Add a weapon's item ID after the target to choose it; without one, a character
+who needs a weapon to start uses the first equipped weapon that can. On the
+player's turn, `/fight approach`, `/fight retreat`, `/fight move` and
+`/fight end-turn` work the same way. When a creature gives the character an
+Opportunity Attack, `/fight react [WEAPON-ID]` takes it and `/fight decline` lets
+it go. `/champion-initiative` still works for a Champion Fighter.
+
+To withdraw an admission before initiative, select that admitted creature,
+check **Withdraw this exact admission**, then choose **Review foe withdrawal**
+and **Confirm foe review**. Withdrawal does not undo the public name
+disclosure. If delivery is uncertain, check the player log and refresh current
+admission status before reviewing again. Current status does not prove which
+request took effect, and the Web controls do not retry writes.
+
+A creature whose Hit Points are uninitialized gets the stat block's average
+when it joins. A creature with recorded Hit Points keeps them, and is offered
+only for a stat block whose average is at least that many. A creature is not
+eligible if its NPC data carries any `srd521_` property, which covers one that
+already awarded XP. A ruled foe uses its default behaviour, with no `tactic`,
+special form or declared pack ally.
+
+### Spells and weapons against a ruled foe
+
+Spells that read a spell target or spell defense ruling take those facts for a
+ruled foe in the fight from two places. The admission gives distance, sight,
+cover and light. The stat block gives Armor Class, saving throws, Hit Points,
+creature type, resistances, immunities and vulnerabilities. A ruling written on
+the creature still takes precedence.
+
+Edda keeps no map. The admission states how far each creature is from the
+player, not its direction or how far the creatures are from each other. So
+without an area ruling from the GM for the caster, a cone, cube, line, sphere
+or cylinder works only when exactly one creature of the fight is within its
+reach. With two or more in reach, the preview refuses and says so. There is no
+Web or terminal control for writing an area ruling yet. Spells that leave a
+zone behind, restrain, or choose "up to" a number of creatures, and Web, still
+need their area ruling even with one creature.
+
+Sleep refuses a ruled foe unless its stat block makes it immune to Exhaustion,
+because neither source says whether the creature sleeps. Grapple and Shove
+refuse a ruled foe whose size, or the player's size, is not stated. Weapon
+attacks and damaging Unarmed Strikes work for every class whose weapon
+training is on the character record.
+
+The routes are `GET` and `PUT /campaigns/{id}/rulings/bandit-admission`. `GET`
+takes `actor_id` and an optional `stat_block`. `PUT` takes an optional
+`stat_block`. Without it the ruling is a Bandit and replaces every other
+pending admission.
 
 ### Shield of Faith during that encounter
 
@@ -871,8 +932,8 @@ TUI: /gm ice enter|stay|leave|outside step|approach|retreat,
 
 ### Complete tracked food day (SRD 5.2.1, p. 185)
 
-To record measured intake for a new Human Acolyte Cleric, choose **Supported
-SRD slice** during Web campaign creation. On character confirmation, set
+To record measured intake for a new Human Acolyte Cleric, choose **Crunch**
+during Web campaign creation. On character confirmation, set
 **Human size (optional)** to **Small** or **Medium** before selecting **Begin
 adventure**. **Leave unspecified** does not assign a size or enable measured
 hydration for that character. Terminal campaign setup does not offer this
@@ -1134,7 +1195,7 @@ An entitled Warlock of level 2 or higher who selected Otherworldly Leap may cast
 
 ### Conjure Animals: spectral pack
 
-For the isolated Ranger's level 3 placement, use **Spectral pack ruling** or
+To place the pack for any caster with the spell, use **Spectral pack ruling** or
 `/gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied` followed
 by `/confirm-gm`. The GM confirms a visible, clear, unoccupied space within
 60 feet and chooses the pack's appearance. Preview and confirm Conjure
@@ -1158,7 +1219,7 @@ ability test or attack.
 
 ### Dimension Door: surveyed map points
 
-This isolated Sorcerer fixture casts Dimension Door with a level-4 or higher
+Any class that has Dimension Door casts it with a level-4 or higher
 slot and a Verbal Magic action, outside an encounter. It does not open a
 reusable portal. Choose a player-known existing location used as a mapped
 arrival point, not an entire ambiguous room or an unnamed space. As GM, record
@@ -1222,7 +1283,7 @@ effects, the scene and items remain. Existing creature-recipient and written
 Illusory Script object targeting are unchanged. Other object or effect sources
 need their own verified runtime owner.
 
-For the isolated Major Image cast, slot 3 lasts up to ten minutes with
+A Major Image cast with slot 3 lasts up to ten minutes with
 Concentration. Slots 4–9 last until dispelled and leave the caster's current
 Concentration alone. These images keep their own cast IDs, can move only
 through the existing measured Magic-action ruling, and do not gain physical

@@ -318,6 +318,7 @@ export interface CharacterSheetProjection {
   druid_level_choices?: CasterLevelChoice[];
   // Exact, server-offered choices for the isolated casting Ranger's next level.
   ranger_level_choices?: CasterLevelChoice[];
+  barbarian_level_choices?: CasterLevelChoice[];
   ranger_swap?: CasterLevelChoice;
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
@@ -414,7 +415,7 @@ export interface QuestResponse {
 
 export interface ItemResponse {
   can_consult?: boolean;
-  can_change_leather?: boolean;
+  can_change_armor?: boolean;
   can_write?: boolean;
   can_unpack?: boolean;
   can_crush_summons?: boolean;
@@ -528,8 +529,50 @@ export interface CampaignProfile {
   political_complexity: string;
 }
 
+// One level 1 character's class choices: option IDs from CreationCatalogue.
+export interface StartingChoices {
+  alignment: string;
+  size: string;
+  class_skills: string[];
+  style?: string;
+  masteries?: string[];
+  expertise?: string[];
+  order?: string;
+  instruments?: string[];
+  tool?: string;
+  language?: string;
+  invocation?: string;
+  cantrips?: string[];
+  book?: string[];
+  prepared?: string[];
+}
+
+export interface CreationOption {
+  id: string;
+  name: string;
+}
+
+export interface CreationPick {
+  field: string;
+  label: string;
+  count: number;
+  list: boolean;
+  options: CreationOption[];
+  within?: string;
+  extra?: { option: string; count: number };
+}
+
+// GET /campaigns/start/creation-options: what each class chooses at level 1.
+export interface CreationCatalogue {
+  classes: { id: string; name: string; hit_die: number; background: string; abilities: Record<string, number>; summary: string; picks: CreationPick[] }[];
+  backgrounds: { id: string; name: string; skills: string[]; tool?: string; abilities: string[] }[];
+  alignments: CreationOption[];
+  human_skills: CreationOption[];
+  notes: string[];
+}
+
 export interface CharacterProfile {
-  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b'; warlock?: { alignment: string; class_skills: string[]; invocation: string; cantrips: string[]; prepared: string[] } };
+  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b'; choices?: StartingChoices };
   name: string;
   concept: string;
   background: string;
@@ -657,7 +700,10 @@ export interface CreationChoiceReceipt {
   feat?: FeatSelection;
 }
 
-export interface FeatGrantStatus { grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; detail?: string; compose?: string[]; source_id: string; unavailable?: string }
+export interface InitiateOption { id: string; name: string }
+/** Magic Initiate spells of one list. `chosen` holds a saved feat's two cantrips, then its level 1 spell. */
+export interface InitiateOptions { list: string; cantrips: InitiateOption[]; spells: InitiateOption[]; chosen?: InitiateOption[] }
+export interface FeatGrantStatus { initiate_spells?: InitiateOptions[]; grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; detail?: string; compose?: string[]; source_id: string; unavailable?: string }
 export interface FeatSelection {
   grant: string; grant_label: string; feat: string; category: string; increases?: Record<string, number>;
   proficiencies?: string[]; magic_initiate?: { list: string; ability: string; cantrips: string[]; spell: string };
@@ -1086,7 +1132,7 @@ export interface CasterLevelChoice {
 export interface AdvancementReceipt { bard_choices?: string; warlock_choices?: string; class_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
 
 export interface EquipmentReceipt {
- rules_version: string; kind: string; item_id: string; equipment: string;
+ rules_version: string; kind: string; item_id: string; equipment: string; held?: string;
  equipped_before: boolean; equipped_after: boolean; ac_before: number; ac_after: number;
  speed_before?: number; speed_after?: number;
  time_before: number; time_after: number; expired?: Concentration;

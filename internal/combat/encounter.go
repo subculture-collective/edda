@@ -78,6 +78,10 @@ const (
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
 	EncounterUtilize = "utilize-action"
+	// EncounterHandWeapon and EncounterHandObject take a weapon or another
+	// object in hand, or put it away (HandCost).
+	EncounterHandWeapon = "hand-weapon"
+	EncounterHandObject = "hand-object"
 	// EncounterSuperior is the Monk's Superior Defense at the start of its
 	// turn. It spends Focus and none of the turn's resources.
 	EncounterSuperior = "combat-superior-defense"
@@ -403,6 +407,14 @@ type TurnBudget struct {
 	// attack was made.
 	LightWeapon string `json:"light_weapon,omitempty"`
 	LightUsed   bool   `json:"light_used,omitempty"`
+	// LightThrown says that attack threw its weapon, so another one of the
+	// same stack is a different weapon.
+	LightThrown bool `json:"light_thrown,omitempty"`
+	// Interacted says the turn's one free object interaction is used.
+	Interacted bool `json:"interacted,omitempty"`
+	// WeaponSwap is the weapon the player may still draw or put away as part
+	// of the attack it just made with the Attack action.
+	WeaponSwap bool `json:"weapon_swap,omitempty"`
 	// Commanded is the Command the active creature follows this turn.
 	Commanded string `json:"commanded,omitempty"`
 	// CommandedAt is the creature a commanded attack names.
@@ -689,7 +701,26 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	// Fleet Step's window holds only for the Step that immediately follows.
 	fleet := e.Budget.FleetStep && IsStepKind(kind)
 	e.Budget.FleetStep = false
+	// Each attack of the Attack action lets the player draw or put away one
+	// weapon, before or after it.
+	swap := kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterNickAttack
+	freeHands := false
 	switch kind {
+	case EncounterHandWeapon, EncounterHandObject:
+		freeHands = true
+		switch e.HandCost(kind == EncounterHandWeapon) {
+		case HandCostAttack:
+			e.Budget.WeaponSwap = false
+		case HandCostInteraction:
+			e.Budget.Interacted = true
+		default:
+			freeHands = false
+			if e.Budget.HasteAction {
+				e.Budget.HasteAction = false
+			} else if err := e.spendAction(true); err != nil {
+				return fmt.Errorf("You already handled one object this turn, and drawing or putting away another takes an action: none is left")
+			}
+		}
 	case srd521.ActionSurge:
 		if e.Budget.SurgeUsed {
 			return fmt.Errorf("Action Surge already used this turn")
@@ -946,14 +977,17 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	default:
 		return fmt.Errorf("unsupported encounter action")
 	}
-	if kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
+	if swap && e.Active().Player {
+		e.Budget.WeaponSwap = true
+	}
+	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
 	}
@@ -967,6 +1001,33 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	}
 	e.EndGrapples()
 	return nil
+}
+
+// OtherOfStack reports that the Light property's extra attack, thrown, can use
+// another weapon of the stack the Attack action attacked with. spare is how
+// many of the stack are not thrown away.
+func (e *Encounter) OtherOfStack(throw bool, spare int) bool {
+	return throw && (spare > 1 || e.Budget.LightThrown && spare > 0)
+}
+
+// What drawing or putting away an object costs the active creature.
+const (
+	HandCostAttack      = "attack"
+	HandCostInteraction = "interaction"
+	HandCostAction      = "utilize"
+)
+
+// HandCost is the cheapest way the active creature has left to take an object
+// in hand or put it away: as part of the attack it just made, for a weapon;
+// the turn's one free object interaction; or the Utilize action.
+func (e *Encounter) HandCost(weapon bool) string {
+	switch {
+	case weapon && e.Budget.WeaponSwap:
+		return HandCostAttack
+	case !e.Budget.Interacted:
+		return HandCostInteraction
+	}
+	return HandCostAction
 }
 
 // spendAction spends the turn's action or, when surge allows it, Action

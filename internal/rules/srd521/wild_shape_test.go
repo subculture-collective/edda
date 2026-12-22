@@ -91,7 +91,12 @@ func TestWildShapeAssumeReplaceAndLeave(t *testing.T) {
 		t.Fatalf("same form: %q", reason)
 	}
 	// A second use replaces the form; the held pool waits for a choice.
+	// Worn armor and a Shield that fall leave the build.
+	f.build.Armor, f.build.Shield = "leather-armor", true
 	_, offer, r, err = AssumeWildShape(&f.build, sheet, pool, RidingHorseForm+":fall", 200)
+	if f.build.Armor != "none" || f.build.Shield {
+		t.Fatalf("fallen equipment stayed worn: %q %v", f.build.Armor, f.build.Shield)
+	}
 	if err != nil || r.Mode != "replace" || r.PriorForm != "wolf" || r.Equipment != EquipmentFall || offer == nil || offer.Amount != 5 || r.TempHP.Kept != KeptPending {
 		t.Fatalf("replace: %+v offer %+v %v", r, offer, err)
 	}

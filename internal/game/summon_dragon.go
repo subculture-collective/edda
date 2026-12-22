@@ -85,7 +85,7 @@ func prepareSummonDragon(ctx context.Context, db statedb.DBTX, c domain.Campaign
 		return "", err
 	}
 	if enc != nil && enc.Status == "active" {
-		return "Summon Dragon manifestation is qualified outside encounters only.", nil
+		return "Summon Dragon can't be cast during an encounter yet.", nil
 	}
 	var d DragonPlacementDraft
 	turn, err := readGlibnessTurn(ctx, db, c.ID)

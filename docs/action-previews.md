@@ -49,3 +49,43 @@ an HTTP dependency. Integration fixtures compare the exact stored campaign,
 character, time, history and turn-attempt snapshots before and after repeated
 preparation; frontend tests inspect the selected request, terms, safe failures
 and lack of a confirmation path.
+
+## Armor and Shields
+
+`equipment-equip` and `equipment-remove` take the ID of an owned item: any suit
+in the pinned SRD 5.2.1 Armor table, or a Shield. The item's `equipped` flag and
+the build's `armor` and `shield` change in one transaction, and the campaign
+clock advances by the printed time (PDF p. 92):
+
+| Armor | Put on | Take off |
+|---|---|---|
+| Light | 1 minute | 1 minute |
+| Medium | 5 minutes | 1 minute |
+| Heavy | 10 minutes | 5 minutes |
+| Shield | one Utilize action, counted as 6 seconds outside combat | the same |
+
+Putting something on needs training in it: the class's own, Heavy armor for a
+Protector Cleric and Medium armor for a Warden Druid. Heavy armor with a
+Strength requirement also needs that Strength. Edda does not model the
+penalties for missing either one, so it refuses the change. Taking something off
+needs neither. One suit is worn at a time, a caster keeps a hand free, an item
+in cargo or a Backpack must be taken out first, and a Druid in Wild Shape can't
+change armor.
+
+A class feature record with no `armor_class` derives it: the worn armor with the
+Dexterity its row allows, a Shield, and the Paladin's or Ranger's Defense style
+while armor is worn (the Fighter's styles are applied the same way). Unarmored,
+it is 10 plus Dexterity, or the Barbarian's or Monk's Unarmored Defense, or a
+Draconic Sorcerer's Draconic Resilience. Newly admitted characters have no
+bound value. A record that binds `armor_class` keeps it and can't change armor,
+except the Barbarian, the Warlock and the chosen Fighter, who always derive it.
+
+Not supported:
+
+- The Stealth Disadvantage of some armor is not applied to checks.
+- The level 1 Fighter and Cleric records without `features` show only the
+  armor their projection already knew: none, chain mail, a Cleric's chain shirt
+  and a Shield. Other suits are refused.
+- The isolated Fast Movement Barbarian can only take off its chain mail.
+- Magic armor, attunement and cursed armor.
+

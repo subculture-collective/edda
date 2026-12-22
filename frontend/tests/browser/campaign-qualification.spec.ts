@@ -76,8 +76,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     });
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(page.getByLabel('Rules coverage')).toContainText('Status: partial');
-    await expect(page.getByLabel('Rules coverage')).toContainText('344 character/advancement scopes, 335 world scopes and 753 spell/item source families');
+    await expect(page.getByLabel('Rules coverage')).toContainText('not all of them');
+    await expect(page.getByLabel('Rules coverage')).toContainText('Some spells, magic items and feature details are not playable yet.');
     await page.getByLabel('Character action').selectOption('spell-cast:cure-wounds');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toBeDisabled();

@@ -5,7 +5,7 @@ import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 const jack = { label: 'Jack of All Trades (half Proficiency Bonus, rounded down)', value: 1, source_id: 'srd-5.2.1:content/bard/jack-of-all-trades' };
 const athletics = { value: 1, derivation: [{ label: 'strength', value: 0, source_id: 'ability' }, jack] };
 const passive = { value: 12, derivation: [{ label: 'Passive Perception base', value: 10, source_id: 'srd-5.2.1:content/rules-glossary/passive-perception' }, { label: 'wisdom', value: 1, source_id: 'ability' }, { ...jack }] };
-const speed = (feet: number) => ({ value: feet, derivation: [{ label: 'Walking Speed (Human fixture)', value: 30, source_id: 'srd-5.2.1:content/species/human' }, { label: feet === 40 ? 'Fast Movement (no Heavy armor)' : 'Fast Movement withheld while wearing Heavy armor', value: feet - 30, source_id: 'srd-5.2.1:content/barbarian/fast-movement' }] });
+const speed = (feet: number) => ({ value: feet, derivation: [{ label: 'Walking Speed (Human)', value: 30, source_id: 'srd-5.2.1:content/species/human' }, { label: feet === 40 ? 'Fast Movement (no Heavy armor)' : 'Fast Movement withheld while wearing Heavy armor', value: feet - 30, source_id: 'srd-5.2.1:content/barbarian/fast-movement' }] });
 const untrained = 'Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need adjudication and are unavailable.';
 
 for (const width of [1440, 390]) {
@@ -31,8 +31,7 @@ for (const width of [1440, 390]) {
     const fitsWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(page.getByText('Level 5 Bard fixture', { exact: false })).toBeVisible();
-    await expect(page.getByText(/Character creation and advancement never produce it/)).toBeVisible();
+    await expect(page.getByText('Level 5 Bard', { exact: false })).toBeVisible();
     // A score shows no sign, and its terms name their sources.
     const score = page.locator('dl div').filter({ has: page.getByText('Passive Perception', { exact: true }) }).first();
     await expect(score.locator('summary')).toHaveText('12');
@@ -75,7 +74,7 @@ for (const width of [1440, 390]) {
     const fitsWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(page.getByText('Level 5 Barbarian fixture', { exact: false })).toBeVisible();
+    await expect(page.getByText('Level 5 Barbarian', { exact: false })).toBeVisible();
     await expect(page.getByText(untrained)).toBeVisible();
     await expect(page.getByRole('option', { name: 'Start ordinary encounter (Barbarian)' })).toHaveCount(1);
     await expect(page.getByRole('option', { name: /Fighter level 2/ })).toHaveCount(0);

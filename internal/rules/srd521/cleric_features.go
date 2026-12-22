@@ -115,7 +115,7 @@ func clericExtraCantrips(b *Build) int {
 func projectDivineOrder(sheet *CharacterSheet, f *FeatureFixture) {
 	switch f.DivineOrder {
 	case DivineOrderProtector:
-		sheet.Capabilities = append(sheet.Capabilities, Capability{DivineOrderProtector, "Protector (Divine Order: its martial weapon and heavy armor training is recorded, not played)", divineOrderSource, false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{DivineOrderProtector, "Protector (Divine Order: you can wear Heavy armor; its martial weapon training is recorded, not played)", divineOrderSource, false})
 	case DivineOrderThaumaturge:
 		bonus := max(1, sheet.Abilities["wisdom"].Modifier.Value)
 		for _, skill := range []string{"arcana", "religion"} {
@@ -223,13 +223,6 @@ func CohortBuildComponentsFor(b *Build, spell CohortSpell, choice string) string
 func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bool {
 	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
 		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Class == "bard" || b.Class == "warlock" || b.Class == "wizard")
-	}
-	if spell.ID == DispelMagicLow {
-		if choice != "" || !CohortEntitledAt(b, level, spell.ID) {
-			return false
-		}
-		return level == 5 && isClericCaster(b) && b.Casting.SpellCohort.Profile == ClericCastProfile ||
-			isPaladinCaster(b) && paladinDispel(b, level) && b.Casting.SpellCohort.Profile == PaladinCastProfile
 	}
 	if choice == CohortIntervention {
 		_, cohort := CohortSpellByID(spell.ID)

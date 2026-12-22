@@ -1,14 +1,14 @@
 # Summon Dragon and the Draconic Spirit (#1437–#1443)
 
-The isolated Draconic Sorcerer casts Summon Dragon before combat through the
-Draconic Spells grant. Before level 18 the caster needs a spell slot of level 5 or
+A Draconic Sorcerer (through Draconic Spells) or a Wizard casts Summon Dragon
+before combat. Before level 18 the caster needs a spell slot of level 5 or
 higher and a dragon-engraved object worth at least 500 GP
 (`dragon-engraved-object`). The caster keeps the object. All casts require
 verbal and somatic components.
 
 ## Dragon Companion (#1207, #1208)
 
-At Sorcerer level 18 a Draconic Sorcerer can omit the object on every cast.
+Only a Draconic Sorcerer has this feature. At Sorcerer level 18 it can omit the object on every cast.
 Once per Long Rest, the caster can also cast at level 5 without a slot.
 Choose the duration when starting each cast. The one-minute option leaves
 any existing Concentration in place. Neither choice requires Innate Sorcery.

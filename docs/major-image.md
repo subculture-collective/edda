@@ -3,7 +3,7 @@
 Adapted from SRD 5.2.1 pp. 147–148;
 [attribution and conformance](srd-5.2.1-conformance.md).
 
-The isolated Sorcerer can cast the initial level 3 spell (Magic action,
+Any class that has Major Image can cast it with a level 3 or higher slot (Magic action,
 V/S/M fleece or qualified unpriced focus). The owner authorizes a known
 visible clear-path point within 120 feet, an object/creature/phenomenon
 description of explicit dimensions 1–20 feet, a sound, smell and apparent

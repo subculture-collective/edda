@@ -123,7 +123,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Only prepared targets can cross the confirmation boundary. Every
 	// recipient is validated here, before any write.
-	isBless := request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == srd521.BlessSpell || request.Intent.EntryID == srd521.PaladinBlessEntry)
+	isBless := request.Intent.Kind == srd521.SpellCast && srd521.IsBlessEntry(request.Intent.EntryID)
 	var recipients []string
 	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
 	var designated []string
@@ -311,7 +311,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
-		bonusBefore := encounter.Budget.BonusAction
+		bonusBefore, swapBefore := encounter.Budget.BonusAction, encounter.Budget.WeaponSwap
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
 		} else if request.Intent.Kind == combat.EncounterEscape && request.Intent.Skill == srd521.FreeEscapeSkill {
@@ -338,6 +338,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if spendErr != nil {
 			return nil, ErrActionRefresh
+		}
+		// Drawing the weapon was this attack's own swap, unless the attack
+		// before it still had one to give. A Thrown weapon needs none.
+		if _, options, ok := srd521.ParseWeaponEntry(request.Intent.EntryID); ok && prepared.Drawn && !options.Throw {
+			encounter.Budget.WeaponSwap = encounter.Budget.WeaponSwap && swapBefore
 		}
 		// Fleet Step: a Bonus Action other than Step of the Wind lets Step of
 		// the Wind follow at once.
@@ -461,8 +466,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, target); err != nil {
-			return nil, err
+		// Every admitted creature that joined, not only the chosen one.
+		for _, t := range prepared.Targets {
+			if t.BanditAdmission != nil && encounterActor(encounter, t.ID) != nil {
+				if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, &t); err != nil {
+					return nil, err
+				}
+			}
 		}
 		for _, steed := range steeds {
 			encounter.JoinAlly(steed)
@@ -1381,7 +1391,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+spendFate+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
 		// A hit turned into a miss knocks nothing Prone.
@@ -1470,6 +1480,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		tool, label = "srd_ammunition", "Ammunition"
+	} else if prepared.Hands != nil {
+		if receipt, narrative, err = confirmHands(ctx, tx, campaignID, pc, prepared); err != nil {
+			return nil, err
+		}
+		tool, label = "srd_equipment", prepared.Hands.Name
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
 			return nil, ErrActionRefresh
@@ -1567,6 +1582,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
+		// A first Fighter or Cleric record moves onto the class record first.
+		upgraded, changed, err := srd521.UpgradeLegacyRecord(pc.Stats, pc.Level)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if changed {
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=$1::jsonb WHERE id=$2 AND campaign_id=$3`, upgraded, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+			pc.Stats = upgraded
+			if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+				return nil, ErrActionRefresh
+			}
+		}
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
@@ -1581,6 +1610,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// Save only the fields owned by this transition. Unknown build and
 		// feature metadata must survive advancement.
 		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
+		if prior := envelope.Build.PriorAdvancements; len(prior) > 0 {
+			patch["prior_advancements"] = prior
+		}
 		if advancement.WizardChoices != "" && advancement.Entered == "" && advancement.Raised == "" {
 			b := &envelope.Build
 			patch["expertise"] = b.Expertise
@@ -1672,9 +1704,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		if advancement.Class == "barbarian" && advancement.ClassLevel == 3 && advancement.Raised == "" {
+		if f := envelope.Build.Features; advancement.Class == "barbarian" && advancement.ClassLevel > 0 && advancement.Entered == "" && advancement.Raised == "" {
 			patch["skills"] = envelope.Build.Skills
-			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats #- '{srd521,features,barbarian_choices,berserker}', '{srd521,features,subclass}', to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3`, srd521.Berserker, pc.ID, campaignID); err != nil {
+			choices, err := json.Marshal(f.BarbarianChoices)
+			if err != nil {
+				return nil, err
+			}
+			// Remove the staged decision while preserving unrelated feature metadata.
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
+				CASE WHEN $1::text='' THEN stats ELSE jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) END,
+				'{srd521,features,barbarian_choices}',
+				((stats#>'{srd521,features,barbarian_choices}') - 'berserker') || $2::jsonb)
+				WHERE id=$3 AND campaign_id=$4`, f.Subclass, choices, pc.ID, campaignID); err != nil {
 				return nil, err
 			}
 		}

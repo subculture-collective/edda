@@ -52,7 +52,8 @@ saved as `stats.srd521.features.rage_spent`.
 
 - **Entry.** On the player's encounter turn, `combat-rage` spends the Bonus
   Action and one Rage use. It is refused while Incapacitated, in Heavy armor
-  (the fixture wears none), with no use left, or outside an active encounter.
+  (which a Barbarian can't put on), with no use left, or outside an active
+  encounter.
 - **Duration.** The Rage is saved on the player's encounter actor with the
   round it began. It lasts until the end of the player's next turn.
 - **Extension.** An Unarmed Strike extends it to the end of the player's next
@@ -103,8 +104,8 @@ From level 15 (the level 18 fixture):
 
 - **Duration.** A Rage lasts 10 minutes (100 rounds) without being extended,
   and `combat-rage` refuses to extend it. It ends early only on the
-  Unconscious condition. Heavy armor would also end it, but the fixture wears
-  none.
+  Unconscious condition. Heavy armor would also end it, but a Barbarian can't
+  put it on.
 - **Initiative.** Starting an encounter with the entry `persistent-rage`
   regains every spent Rage use as Initiative is rolled. It needs at least one
   spent use and works once per Long Rest; `stats.srd521.features.persistent_rage_used`

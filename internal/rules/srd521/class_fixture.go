@@ -21,13 +21,13 @@ type classFixture struct {
 
 // martialOrCasterFields reports a build that carries another class's state.
 func martialOrCasterFields(b *Build) bool {
-	return b.Casting != nil || b.Wizard != nil || b.Features != nil || b.Monk != nil || b.Advancement != nil || b.FightingStyle != "" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil
+	return b.Casting != nil || b.Wizard != nil || b.Features != nil || b.Monk != nil || b.Advancement != nil || len(b.PriorAdvancements) != 0 || b.FightingStyle != "" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil
 }
 
 // project derives what every class sheet has: proficiency, abilities, saves,
 // skills, maximum and current Hit Points, Initiative and Hit Dice. Levels
-// after the first take the fixed Hit Points (die / 2 + 1), except one saved
-// advancement.
+// after the first take the fixed Hit Points (die / 2 + 1), except saved
+// advancements.
 func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) error {
 	table, ok := f.levels[level]
 	if !ok {
@@ -54,19 +54,20 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 }
 
 // maxHP derives maximum Hit Points: the first-level Hit Die, then the fixed
-// value for each later level, except the last level of one saved advancement,
-// which takes its saved die. Constitution applies to every level.
+// value for each later level, except the levels gained by saved advancements,
+// which take their saved dice. Constitution applies to every level.
 func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
 	terms := []Term{term(f.label+" first-level Hit Die", f.hitDie, f.class+"/core-traits"), term("constitution", constitution, "character/hit-points")}
-	fixedTo := level
-	if b.Advancement != nil {
-		fixedTo--
+	history, err := advancementHistory(b, level)
+	if err != nil {
+		return Value{}, err
 	}
+	fixedTo := level - len(history)
 	if fixedTo > 1 {
 		terms = append(terms, term(fmt.Sprintf("Levels 2 to %d (fixed %d + Constitution each)", fixedTo, f.perLevel), (fixedTo-1)*max(1, f.perLevel+constitution), "character/level-advancement"))
 	}
-	if b.Advancement != nil {
-		saved, err := f.savedAdvancementTerm(b.Advancement, level, constitution)
+	for i := range history {
+		saved, err := f.savedAdvancementTerm(&history[i], fixedTo+1+i, constitution)
 		if err != nil {
 			return Value{}, err
 		}

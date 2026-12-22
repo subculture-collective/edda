@@ -80,8 +80,8 @@ func paladinChoosable(b *Build, level int, id string) error {
 	if cohort {
 		with := cloneWarlockBuild(b)
 		with.Casting.SpellCohort.Spells = append(with.Casting.SpellCohort.Spells, id)
-		if !CohortEntitledAt(with, level, id) || (id == DispelMagicLow && !paladinDispel(b, level)) {
-			return refusePaladin("The fixture Paladin can't cast %s at this level.", listed.Name)
+		if !CohortEntitledAt(with, level, id) {
+			return refusePaladin("You can't cast %s as a level %d Paladin.", listed.Name, level)
 		}
 	}
 	return nil

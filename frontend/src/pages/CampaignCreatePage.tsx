@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -6,6 +6,7 @@ import {
   buildCampaignWorld,
   generateCampaignName,
   generateCampaignProposals,
+  readCreationOptions,
   startCampaignInterview,
   startCharacterInterview,
   stepCampaignInterview,
@@ -18,6 +19,7 @@ import { ChatStep, type ChatTranscriptEntry } from '../components/start/ChatStep
 import { CharacterGuidedForm, type CharacterGuidedFormData } from '../components/start/CharacterGuidedForm';
 import { ConfirmationPanel } from '../components/start/ConfirmationPanel';
 import { CreationEquipment } from '../components/start/CreationEquipment';
+import { creationSummary, startingChoices } from '../lib/creationChoices';
 import { clericEquipment, type ClericEquipment } from '../lib/creationEquipment';
 import { CreationTrinket, type CreationTrinketChoice } from '../components/start/CreationTrinket';
 import { MethodPicker } from '../components/start/MethodPicker';
@@ -105,6 +107,9 @@ export function CampaignCreatePage() {
   const [campaignName, setCampaignName] = useState('');
   const [campaignSummary, setCampaignSummary] = useState('');
   const [rulesMode, setRulesMode] = useState<RulesMode | null>(null);
+
+  const creationOptions = useQuery({ queryKey: ['creation-options'], queryFn: readCreationOptions, enabled: rulesMode === 'crunch', staleTime: Infinity });
+  const catalogue = rulesMode === 'crunch' ? creationOptions.data : undefined;
 
   const [characterMethod, setCharacterMethod] = useState<CharacterCreationMethod | null>(null);
   const [characterMethodError, setCharacterMethodError] = useState<string | null>(null);
@@ -389,8 +394,7 @@ export function CampaignCreatePage() {
     setCharacterGuidedForm(value);
     setCharacterGuidedError(null);
     const profile = buildCharacterProfileFromGuidedAttributes(value);
-    const w = value.warlock;
-    setCharacterProfile(rulesMode === 'crunch' && value.class === 'Warlock' && w ? { ...profile, rules_choices: { origin: 'Human', class: 'Warlock', background: 'Soldier', warlock: { alignment:value.alignment, class_skills:[w.skill1,w.skill2], invocation:w.invocation, cantrips:[w.cantrip1,w.cantrip2], prepared:[w.spell1,w.spell2] } } } : profile);
+    setCharacterProfile(catalogue ? { ...profile, rules_choices: { origin: 'Human', class: value.class, background: value.background, choices: startingChoices(catalogue, value.class, value.alignment, value.picks ?? {}) } } : profile);
     setWizardStep('confirmation');
   }
 
@@ -398,12 +402,13 @@ export function CampaignCreatePage() {
     if (!profile.name.trim()) return false;
     const choices = profile.rules_choices;
     if (choices && (`${choices.origin.trim()} ${choices.class.trim()}`.toLowerCase() !== profile.concept.trim().toLowerCase() || choices.background.trim().toLowerCase() !== profile.background.trim().toLowerCase())) return false;
-    if (profile.concept.trim().toLowerCase() === 'human warlock') return profile.background.trim().toLowerCase() === 'soldier' && Boolean(choices?.warlock);
+    // The guided form finishes these choices, and the server checks them again.
+    if (choices?.choices) return true;
     return (profile.concept.trim().toLowerCase() === 'human fighter' && profile.background.trim().toLowerCase() === 'soldier') || (profile.concept.trim().toLowerCase() === 'human cleric' && profile.background.trim().toLowerCase() === 'acolyte');
   }
 
   function isSRDCleric(profile: CharacterProfile): boolean {
-    return rulesMode === 'crunch' && supportsSRDBuild(profile) && profile.concept.trim().toLowerCase() === 'human cleric';
+    return rulesMode === 'crunch' && supportsSRDBuild(profile) && !profile.rules_choices?.choices && profile.concept.trim().toLowerCase() === 'human cleric';
   }
 
   async function handleBeginAdventure() {
@@ -413,7 +418,7 @@ export function CampaignCreatePage() {
     }
 
     if (rulesMode === 'crunch' && !supportsSRDBuild(characterProfile)) {
-      setConfirmationError('Crunch requires Human Soldier Fighter Human Soldier Warlock, or Human Acolyte Cleric. Return to guided creation to complete it.');
+      setConfirmationError('This character is not a complete Crunch build. Return to guided creation to complete it.');
       return;
     }
 
@@ -569,7 +574,7 @@ export function CampaignCreatePage() {
           <MethodPicker<CharacterCreationMethod>
             title="Choose how to create the hero"
             description={rulesMode === 'crunch'
-              ? 'Choose Human Soldier Fighter or Human Acolyte Cleric through guided choices or an interview. Choose Human Soldier Warlock through guided creation and review the explicit Pact Magic options before starting.'
+              ? 'The guided build makes a level 1 Human of any of the twelve classes. The interview makes one of two ready-made characters: a Human Soldier Fighter or a Human Acolyte Cleric.'
               : campaignName
                 ? `Campaign locked: ${campaignName}. Next, either talk through the character in an interview or build them from guided D&D-style attributes.`
                 : 'Choose how to create the hero who will enter the opening scene.'}
@@ -583,7 +588,7 @@ export function CampaignCreatePage() {
               {
                 value: 'guided',
                 title: 'Guided character build',
-                description: 'Pick name, race, class, background, and alignment. The frontend mirrors the Go character builder semantics to produce the final profile.',
+                description: rulesMode === 'crunch' ? 'Pick a name, class, background and alignment, then your skills, spells and other class choices.' : 'Pick name, race, class, background, and alignment.',
                 eyebrow: 'Structured picks',
               },
             ]}
@@ -622,19 +627,31 @@ export function CampaignCreatePage() {
             inputPlaceholder="A scarred elven ranger who watches borders, trusts no throne, and still answers the call to defend the innocent…"
             emptyStateTitle="Starting interview"
             emptyStateMessage="The guide is opening the character interview and will ask the first question momentarily."
-            helperText={rulesMode === 'crunch' ? "Choose a fixed Human Soldier Fighter or Human Acolyte Cleric. Unsupported or missing choices require correction. Narrative strengths grant no abilities; review the catalogue choices at confirmation. Back retains this interview session." : "Failures keep the transcript and session state in place whenever possible."}
+            helperText={rulesMode === 'crunch' ? "The interview makes a ready-made Human Soldier Fighter or Human Acolyte Cleric. For another class, go back and choose the guided build. What you say about your character’s strengths gives no extra abilities. Going back keeps this interview." : "Failures keep the transcript and session state in place whenever possible."}
             errorMessage={characterInterviewError}
             isLoading={isStartingCharacterInterview || isSteppingCharacterInterview}
             autoFocus={characterInterviewTranscript.length > 0}
           />
         );
       case 'characterGuided':
+        if (rulesMode === 'crunch' && !catalogue) {
+          return (
+            <section className="game-hud-panel game-hud-panel-setup space-y-4 border-2 border-sapphire/20 bg-charcoal p-6 text-sm text-champagne">
+              {creationOptions.isError ? (
+                <>
+                  <p role="alert" className="text-ruby">The class choices could not be loaded: {mutationErrorMessage(creationOptions.error)}</p>
+                  <button type="button" onClick={() => void creationOptions.refetch()} className="hud-btn hud-text-button border border-sapphire/30 px-4">Try again</button>
+                </>
+              ) : <p role="status">Loading the class choices…</p>}
+            </section>
+          );
+        }
         return (
           <CharacterGuidedForm
             value={characterGuidedForm}
             onChange={setCharacterGuidedForm}
             onSubmit={handleGuidedCharacterSubmit}
-            requiresSupportedBuild={rulesMode === 'crunch'}
+            catalogue={catalogue}
             onBack={() => {
               setCharacterGuidedError(null);
               setWizardStep('characterMethod');
@@ -661,14 +678,16 @@ export function CampaignCreatePage() {
             characterProfile={{
               ...characterProfile,
               rulesSummary: rulesMode === 'crunch' && supportsSRDBuild(characterProfile)
-                ? characterProfile.concept.trim().toLowerCase() === 'human cleric'
+                ? catalogue && characterProfile.rules_choices?.choices
+                  ? creationSummary(catalogue, characterProfile.rules_choices.class, characterProfile.background, characterProfile.rules_choices.choices)
+                  : characterProfile.concept.trim().toLowerCase() === 'human cleric'
  ? `SRD 5.2.1 Human Acolyte Cleric · standard array plus Acolyte +1 INT/WIS/CHA: STR 10, DEX 12, CON 14, INT 9, WIS 16, CHA 14 · AC ${clericEquipment[equipment].armorClass} · 10 HP · Wisdom casting +3 · level 1 slots 2/2 · prepared: Bless, Cure Wounds, Guiding Bolt, Shield of Faith · cantrips: Guidance, Sacred Flame, Thaumaturgy · Divine Order: Protector · Magic Initiate (Cleric; Wisdom): Light, Mending, Detect Magic (1 free use) · Skilled: Athletics, Survival, Nature · other skills: Insight, Religion, Medicine, Persuasion, Perception · Calligrapher’s Supplies, prayer book, Holy Symbol, 10 parchment sheets, robe, ${clericEquipment[equipment].summary}; Cure Wounds and Shield of Faith on self and the Magic Initiate Detect Magic free use are playable; other recorded spells and feat effects await implementation.`
- : characterProfile.rules_choices?.warlock ? 'SRD 5.2.1 Human Soldier Warlock · standard array · 10 HP · Charisma Pact Magic · equipment choice pending on the character sheet · class skills: ' + characterProfile.rules_choices.warlock.class_skills.join(', ') + ' · invocation: ' + characterProfile.rules_choices.warlock.invocation + ' · cantrips: ' + characterProfile.rules_choices.warlock.cantrips.join(', ') + ' · prepared: ' + characterProfile.rules_choices.warlock.prepared.join(', ') : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'
+ : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'
                 : undefined,
             }}
             canBegin={rulesMode !== 'crunch' || (supportsSRDBuild(characterProfile) && !trinket.blocked)}
             incompleteMessage={rulesMode === 'crunch' && !supportsSRDBuild(characterProfile)
-              ? 'This character does not meet the supported SRD 5.2.1 builds. Return to guided creation; no campaign can be started from incomplete choices.'
+              ? 'This character is not a complete SRD 5.2.1 build. Go back to finish it; a campaign can’t start from incomplete choices.'
               : null}
             onBegin={handleBeginAdventure}
             onBack={() => {

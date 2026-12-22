@@ -50,7 +50,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// The locked preparation authorized this particular held focus for this
 	// cast only. Never save its equipment position as a fixture focus bit.
-	usedFocus := plan.ArcaneFocus != uuid.Nil
+	usedFocus := plan.Focus.ID != uuid.Nil
 	if usedFocus {
 		envelope.Build.Casting.Focus = true
 	}
@@ -89,7 +89,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.Reason += " Your familiar spent its own Reaction to deliver the touch."
 	}
 	if usedFocus {
-		r.SourceIDs = append(r.SourceIDs, plan.ArcaneFocusSource)
+		r.SourceIDs = append(r.SourceIDs, plan.Focus.Source)
 	}
 
 	// The Boon of Spell Recall's die comes before any die of the spell.
@@ -360,9 +360,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case spell.ID == srd521.DispelMagicLow:
 		var dispelErr error
 		if first.DispelDepiction != nil {
-			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, plan.DispelHigher, sheet, r, dice)
+			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, sheet, r, dice)
 		} else {
-			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.DispelHigher, sheet, r, dice)
+			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], sheet, r, dice)
 		}
 		if dispelErr != nil {
 			return nil, dispelErr
@@ -390,7 +390,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil {
 			return nil, err
 		}
-		if err := exec(`UPDATE items SET properties=jsonb_set(properties,'{`+srd521.ShillelaghKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped AND properties->>'srd521_id' IN ('club','quarterstaff')`, effect, first.ID, campaignID, pc.ID); err != nil {
+		if err := exec(`UPDATE items SET properties=jsonb_set(properties,'{`+srd521.ShillelaghKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND item_type='weapon' AND equipped`, effect, first.ID, campaignID, pc.ID); err != nil {
 			return nil, err
 		}
 		dice, sides := srd521.ShillelaghDie(pc.Level)

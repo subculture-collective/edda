@@ -5,6 +5,7 @@ import type {
   CampaignInterviewResponse,
   CampaignProfile,
   CharacterInterviewResponse,
+  CreationCatalogue,
   CreationTrinketOffer,
   CreationTrinketRoll,
   GenerateCampaignNameResponse,
@@ -66,6 +67,10 @@ export function buildCampaignWorld(request: BuildWorldRequest & { human_size?: '
     method: 'POST',
     body: request,
   });
+}
+
+export function readCreationOptions(): Promise<CreationCatalogue> {
+  return apiFetch<CreationCatalogue>(buildStartupPath('creation-options'));
 }
 
 // Reading the offer rolls nothing.

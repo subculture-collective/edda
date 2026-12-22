@@ -56,7 +56,7 @@ func projectSorcererProgression(sheet *CharacterSheet, b *Build, level, xp int) 
 	if level >= 19 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/sorcerer/epic-boon", false})
 	}
-	if b.Advancement == nil && supportedSorcererLevel(level+1) && xp >= clericLevelXP[level+1] && completeSorcererRow(b, level) {
+	if supportedSorcererLevel(level+1) && xp >= clericLevelXP[level+1] && completeSorcererRow(b, level) {
 		sheet.SorcererLevelChoices = sorcererLevelChoices(b, level+1)
 	}
 }
@@ -122,7 +122,7 @@ func bindSorcererStep(b *Build, from int, entries []string) error {
 	if !supportedSorcererLevel(level) {
 		return fmt.Errorf("this fixture cannot advance to Sorcerer level %d", level)
 	}
-	if b.Advancement != nil || !completeSorcererRow(b, from) {
+	if !completeSorcererRow(b, from) {
 		return fmt.Errorf("complete the current Sorcerer level's spells, Metamagic and subclass choices before advancing")
 	}
 	next := cloneWarlockBuild(b)
@@ -213,7 +213,7 @@ func bindSorcererStep(b *Build, from int, entries []string) error {
 		}
 	}
 	if slices.Contains(asiLevels("sorcerer"), level) || level == 19 {
-		details = append(details, "Select a feat on the separate feat fixture")
+		details = append(details, chooseFeatAfter)
 	}
 	before := FullCasterSlots(from)
 	for i, count := range FullCasterSlots(level) {

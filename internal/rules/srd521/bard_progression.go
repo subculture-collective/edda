@@ -95,7 +95,7 @@ func projectBardProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	if level >= 19 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/bard/epic-boon", false})
 	}
-	if b.Advancement == nil && level < 20 && xp >= clericLevelXP[level+1] && completeBardRow(b, level) {
+	if level < 20 && xp >= clericLevelXP[level+1] && completeBardRow(b, level) {
 		sheet.BardLevelChoices = bardLevelChoices(b, level+1)
 	}
 }
@@ -170,7 +170,7 @@ func bardLevelChoices(b *Build, level int) []CasterLevelChoice {
 // build. The whole set must be legal before the HP die can be rolled.
 func bindBardStep(b *Build, from int, entries []string) error {
 	b.casterStep = nil
-	if b.Advancement != nil || from < 1 || from >= 20 || !completeBardRow(b, from) {
+	if from < 1 || from >= 20 || !completeBardRow(b, from) {
 		return fmt.Errorf("complete the current Bard level's skills, subclass and spells before advancing")
 	}
 	level := from + 1
@@ -251,7 +251,7 @@ func bindBardStep(b *Build, from int, entries []string) error {
 		choices = append(choices, "Power Word Heal and Power Word Kill always prepared")
 	}
 	if slices.Contains(asiLevels("bard"), level) || level == 19 {
-		choices = append(choices, "Select a feat on the separate feat fixture")
+		choices = append(choices, chooseFeatAfter)
 	}
 	before, after := FullCasterSlots(from), FullCasterSlots(level)
 	for i, count := range after {

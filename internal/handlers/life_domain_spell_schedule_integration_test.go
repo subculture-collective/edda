@@ -48,13 +48,18 @@ func TestIntegrationLifeDomainSpellSchedule(t *testing.T) {
 			}
 			var actual []string
 			for _, spell := range response.Sheet.Spellcasting.Spells {
-				if !spell.Prepared || !spell.Known || spell.SourceID != "srd-5.2.1:content/spells/"+spell.ID {
+				id := spell.ID
+				if id == srd521.ClericBlessEntry {
+					// A class record casts Bless through its own entry.
+					id = srd521.BlessSpell
+					if !spell.Playable || len(spell.SlotLevels) == 0 || !spell.ComponentsAvailable {
+						t.Fatalf("Bless is not playable: %+v", spell)
+					}
+				}
+				if !spell.Prepared || !spell.Known || spell.SourceID != "srd-5.2.1:content/spells/"+id {
 					t.Fatalf("invalid prepared row %+v", spell)
 				}
-				if spell.ID == srd521.BlessSpell && (spell.Playable || len(spell.SlotLevels) > 0 || spell.ComponentsAvailable) {
-					t.Fatalf("Bless preparation admitted an unqualified effect: %+v", spell)
-				}
-				actual = append(actual, spell.ID)
+				actual = append(actual, id)
 			}
 			if !slices.Equal(actual, domainSchedule[:tc.n]) {
 				t.Fatalf("got %v want %v", actual, domainSchedule[:tc.n])

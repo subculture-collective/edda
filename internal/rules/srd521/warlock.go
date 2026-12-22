@@ -631,6 +631,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		if arcanum < 0 || slot != 0 {
 			return "Glibness must be your Mystic Arcanum and its live choice spends no slot."
 		}
+	case arcanum >= 0 && FollowUp(choice):
+		if slot != 0 {
+			return "Using your live " + spell.Label + " spends no spell slot."
+		}
 	case spell.ID == SpeakDeadSpell && DeadFollowUp(choice):
 		if level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) || slot != 0 {
 			return "Whispers of the Grave needs the invocation and no slot for its live question session."
@@ -676,7 +680,7 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		if b.Features.DepthsSpent > 0 {
 			return "You have cast Water Breathing with Gift of the Depths since your last Long Rest."
 		}
-	case choice == CohortArcanum:
+	case ArcanumCast(b, spell, choice):
 		if arcanum < 0 {
 			return spell.Label + " is not one of your Mystic Arcanum spells."
 		}
@@ -710,6 +714,13 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return "Mystic Arcanum casts " + spell.Label + " without a slot, once per Long Rest; choose that casting."
 	}
 	return ""
+}
+
+// ArcanumCast reports a casting of a Mystic Arcanum spell. Eyebite needs an
+// effect chosen with every casting, and a Warlock has it only as an Arcanum,
+// so choosing the effect is that casting.
+func ArcanumCast(b *Build, spell CohortSpell, choice string) bool {
+	return choice == CohortArcanum || isWarlockCaster(b) && spell.ID == EyebiteSpell && EyebiteChoice(choice)
 }
 
 // warlockChoices are the free castings a Warlock adds to a spell's choices.
@@ -753,7 +764,7 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	if spell.ID == WaterBreathingSpell && hasInvocation(b, FeatureGiftOfTheDepths) {
 		out = append(out, SpellChoice{ID: CohortDepths, Label: "Gift of the Depths: cast at level 3 without a slot, once until a Long Rest"})
 	}
-	if slices.Contains(b.Features.MysticArcanum, spell.ID) {
+	if slices.Contains(b.Features.MysticArcanum, spell.ID) && !spell.ChoiceRequired() {
 		out = append(out, SpellChoice{ID: CohortArcanum, Label: fmt.Sprintf("Mystic Arcanum: cast at level %d without a slot, once until a Long Rest", spell.Level)})
 	}
 	return out

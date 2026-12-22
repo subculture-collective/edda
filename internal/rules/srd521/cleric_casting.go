@@ -157,8 +157,8 @@ func isClericCaster(b *Build) bool {
 // holds none. The prepared spells are distinct cohort spells on the printed
 // Cleric list within the table's Cantrips and Prepared Spells counts, a
 // leveled one of a level the Cleric has slots for. A Life Domain spell
-// neither counts against the table nor needs a place on the list. Sanctuary is
-// prepared without being a cohort spell: it can be scribed, not cast.
+// neither counts against the table nor needs a place on the list. Bless has its
+// own casting (bless.go), and Sanctuary can be scribed, not cast.
 func validateClericCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
@@ -173,7 +173,7 @@ func validateClericCasting(b *Build, level int) error {
 	for i, id := range f.Spells {
 		_, cohort := CohortSpellByID(id)
 		listed, onList := ClericListSpell(id)
-		if (!cohort && id != SanctuarySpell) || slices.Contains(f.Spells[:i], id) {
+		if (!cohort && id != SanctuarySpell && id != BlessSpell) || slices.Contains(f.Spells[:i], id) {
 			return fmt.Errorf("invalid prepared Cleric spell %q", id)
 		}
 		if slices.Contains(domain, id) {
@@ -191,7 +191,7 @@ func validateClericCasting(b *Build, level int) error {
 	if cantrips > ClericCantrips(level)+clericExtraCantrips(b) || leveled > ClericPreparedCount(level) {
 		return fmt.Errorf("too many prepared Cleric spells")
 	}
-	if c.Concentration != nil && !validCohortConcentration(c.Concentration) {
+	if c.Concentration != nil && !validCohortConcentration(c.Concentration) && !validClassBless(c.Concentration, slots, slices.Concat(f.Spells, domain)) {
 		return fmt.Errorf("invalid saved concentration")
 	}
 	if !f.validWave3() {
@@ -212,13 +212,10 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 	slots := FullCasterSlots(level)
 	ids := slices.Concat(b.Casting.SpellCohort.Spells, clericAlwaysPrepared(b, level))
 	for i, id := range ids {
-		// The Life Domain prepares Bless even though its separately entitled
-		// legacy effect owner is not available to class-feature Clerics.
-		// Keep this visible preparation distinct from cast admission.
-		if id == BlessSpell && slices.Contains(clericAlwaysPrepared(b, level), id) {
-			spell := blessSpell(b.Casting)
-			spell.Playable, spell.ComponentsAvailable, spell.SlotLevels = false, false, []int{}
-			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, spell)
+		if id == BlessSpell {
+			if !slices.Contains(ids[:i], id) {
+				sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, classBlessSpell(b.Casting, ClericBlessEntry, slots))
+			}
 			continue
 		}
 		if id == SanctuarySpell {
@@ -234,12 +231,6 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 			if slots[l-1] > 0 {
 				levels = append(levels, l)
 			}
-		}
-		if id == DispelMagicLow {
-			if level != 5 {
-				continue // The narrow isolated fixture does not grant later eligibility.
-			}
-			levels = slices.DeleteFunc(levels, func(slot int) bool { return slot != 3 })
 		}
 		components := []string{"verbal"}
 		if spell.Somatic {

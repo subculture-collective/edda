@@ -9,41 +9,37 @@ CC-BY-4.0 attribution and Edda's adaptations are in
 
 | Choice | Who |
 | --- | --- |
-| Cleric package `a` or `b` | Every player, in SRD 5.2.1 creation of the Human Acolyte Cleric (web and API) |
-| Barbarian, Druid, Fighter, Ranger, Sorcerer or Wizard package | Entitled level 1 test characters only |
+| A starting equipment package of any class | Every player, on the sheet of a level 1 character made with [class choices](class-creation.md) (web, terminal and API) |
+| Cleric package `a` or `b` during creation | API clients that ask for the fixed Human Acolyte Cleric |
 | Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Warrior of the Open Hand, Oath of Devotion, Draconic Sorcery, Evoker, Hunter, Thief, Fiend Patron | Entitled level 3 test characters only |
 
-Creation admits only the Human Soldier Fighter and the Human Acolyte Cleric. Each
-other class waits for its qualification gate (for example #498 for the
-Barbarian and #551 for the Cleric's levels), so no creation or advancement path
-writes the test fixtures.
+No creation or advancement path writes the level 3 test characters.
 
-The TUI's campaign setup creates characters without SRD 5.2.1 rules. It says
-there that it offers no Cleric package.
-
-## Cleric creation
+## The fixed Cleric
 
 `character_profile.rules_choices.equipment` on
 `POST /api/v1/campaigns/start/world` takes `a` or `b`. Leaving it out takes `b`,
 which is what the Cleric started with before this choice. The web confirmation
-step offers both. Any other value, or a package on the Fighter, creates nothing.
-The character interview can't pick a package.
+step offers both after an interview that ends with this Cleric. Any other value,
+or a package on the fixed Fighter, creates nothing. The interview itself can't
+pick a package.
 
 Both keep Acolyte's equipment and 8 GP.
 
 - `a`: Chain Shirt, Shield, Mace, Holy Symbol, Priest's Pack and 7 GP, for 15 GP
   in one coin record. The shirt and Shield start worn (Armor Class 16); the Mace
-  does not, so one hand stays free for spell components. The Shield can be taken
-  off and put on with the equipment action. The shirt can't.
+  does not, so one hand stays free for spell components. The shirt and Shield
+  can be taken off and put on with the equipment action.
 - `b`: 110 GP, for 118 GP in one coin record (Armor Class 11).
 
 The grant is part of the creation transaction. Edda grants no mastery or item
 effect for any package item.
 
-## The test fixtures
+## Characters with an open choice
 
-A build with `srd521.creation_choices` (profile `creation-choices-isolated-v1`,
-`isolated_entitlement: true`) is projected only as this fixture. It derives
+A new level 1 character is saved in this form until its package is confirmed,
+and so are the level 3 test characters. A build with `srd521.creation_choices` (profile `creation-choices-isolated-v1`,
+`isolated_entitlement: true`) is projected only in this form. It derives
 abilities, saves, skills, Hit Points, Initiative and Hit Dice. It derives no
 Armor Class, because some of these classes replace the unarmored formula, and it
 has no attack, spell, rest, advancement or class feature.
@@ -64,8 +60,10 @@ the choice can't be changed.
 [Feat selection](feat-selection.md) uses the same preview, confirmation and
 receipt on its own isolated fixture.
 
-In the web app the options are in the sheet's action menu. In the TUI:
-`/choices`, `/choose <name>`, then `/confirm-choice` or `/cancel-choice`.
+In the web app the options are in the sheet's action menu, and the play page
+shows a banner until the starting equipment is chosen. In the TUI: `/choices`,
+`/choose <name>`, then `/confirm-choice` or `/cancel-choice`; it names `/choices`
+when a campaign opens with starting equipment still to choose.
 
 The Wild Shape equipment options that #635 also lists (wear, merge or fall) need
 Wild Shape, which Edda doesn't have. They are not implemented.
@@ -84,9 +82,9 @@ The source has no rule that swaps a proficiency you already have, so every
 duplicate choice is rejected rather than replaced or counted twice; each skill
 appears once and its Proficiency Bonus is added once. Other species, unknown
 backgrounds, unknown skills, Skilled tool choices and the wrong number of class
-skills are rejected. The function is a pure preview: it stores nothing,
-creates no Barbarian, applies no species or feat effect and is not yet reached
-by any web or terminal path. Barbarian creation (#467) remains unavailable.
+skills are rejected. The function is a pure preview: it stores nothing and applies no
+species or feat effect. [Class creation](class-creation.md) runs the same checks
+on a new character's skills.
 
 ## Primal Knowledge skill (#443)
 
@@ -169,10 +167,8 @@ Scimitar, a Shortsword, a Longbow, 20 Arrows, a Quiver, a Dungeoneer's Pack and
 the player takes exactly one; the others close with it. A pack is one inventory
 record, as for every class; its contents are not split out. The packages grant
 inventory and gold only: nothing is equipped and no item effect applies. A test
-compares all three with the pinned Fighter catalogue. The supported Human
-Soldier Fighter creation is unchanged and takes no package; this is the test
-fixture only. The Fighter has no subclass choice here, so the fixture exists at
-level 1 only.
+compares all three with the pinned Fighter catalogue. The fixed Human Soldier
+Fighter takes no package. The Fighter has no subclass choice here.
 
 ## First-class traits and orders (#432, #553, #559, #634, #641, #729, #784)
 
@@ -205,15 +201,15 @@ the Monk names a tool.
 A duplicate skill or tool, a third or missing class skill, a skill or tool off
 the class list, another class's order and an unknown class, species or
 background are rejected. A test checks the skill, tool and order options against
-the pinned class catalogues. The preview stores nothing and is not reached by
-any web or terminal path. It covers a first class only; the narrower grants of
-a later class (multiclassing) are not modelled, and class creation stays behind
-each class's qualification gate.
+the pinned class catalogues. The preview stores nothing. [Class
+creation](class-creation.md) uses it to check a new character. It covers a first
+class only; the narrower grants of a later class (multiclassing) are not
+modelled.
 
 ## Ability scores and the public creation boundary
 
-Public creation keeps the fixed Standard Array for the Human Soldier Fighter and
-Human Acolyte Cleric. A profile cannot grant a score policy. Issue #2095
+Public creation uses the Standard Array recommended for the class, with +1 to
+each of the background's three abilities. A profile cannot grant a score policy. Issue #2095
 requires isolated qualification, and #337 has no completed admission decision.
 Promoting these options needs a separate decision about who can set the
 campaign policy before creation and how clients discover it.

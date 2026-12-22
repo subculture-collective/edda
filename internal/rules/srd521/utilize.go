@@ -93,12 +93,12 @@ func PrepareToolRoll(id string, n int, stats []byte, sheet *CharacterSheet) *Too
 		} else if bg, ok := originBackgrounds[f.Background]; ok {
 			trained = trained || matches(bg.tool)
 		}
-		// A family-only Skilled record does not identify an instrument
-		// or gaming set. Do not promote it to every variant.
-		for _, feat := range f.Feats {
-			for _, p := range feat.Proficiencies {
-				trained = trained || matches(p)
-			}
+	}
+	// A family-only Skilled record does not identify an instrument
+	// or gaming set. Do not promote it to every variant.
+	for _, feat := range savedFeats(b) {
+		for _, p := range feat.Proficiencies {
+			trained = trained || matches(p)
 		}
 	}
 	conditions, err := DecodeConditions(stats)

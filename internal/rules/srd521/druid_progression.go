@@ -40,7 +40,7 @@ func projectDruidProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	if level >= 19 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/druid/epic-boon", false})
 	}
-	if b.Advancement == nil && level < 20 && xp >= clericLevelXP[level+1] && completeDruidRow(b, level) {
+	if level < 20 && xp >= clericLevelXP[level+1] && completeDruidRow(b, level) {
 		sheet.DruidLevelChoices = druidLevelChoices(b, level+1)
 	}
 }
@@ -133,7 +133,7 @@ func bindDruidStep(b *Build, from int, entries []string) error {
 	if level < 2 || level > 20 {
 		return fmt.Errorf("this fixture cannot advance to Druid level %d", level)
 	}
-	if b.Advancement != nil || !completeDruidRow(b, from) {
+	if !completeDruidRow(b, from) {
 		return fmt.Errorf("complete the current Druid level's spells, subclass and Elemental Fury choices before advancing")
 	}
 	groups := druidLevelChoices(b, level)
@@ -218,7 +218,7 @@ func bindDruidStep(b *Build, from int, entries []string) error {
 		}
 	}
 	if slices.Contains(asiLevels("druid"), level) || level == 19 {
-		details = append(details, "Select a feat on the separate feat fixture")
+		details = append(details, chooseFeatAfter)
 	}
 	step.summary = fmt.Sprintf("Druid level %d requires %d XP. %d cantrips, %d prepared spells, %d Wild Shape uses, spell slots %s. %s.", level, clericLevelXP[level], DruidCantrips(level)+druidExtraCantrips(b), DruidPreparedCount(level), WildShapeUses(level), slotSummary(FullCasterSlots(level)), strings.Join(details, ". "))
 	b.casterStep = step

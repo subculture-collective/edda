@@ -499,6 +499,9 @@ func (s *StoredAction) SpendKind(intent ActionIntent) string {
 	if s.Item != nil && intent.Kind == srd521.ItemUse && (s.Item.Lamp != nil || s.Item.OilSquare != nil || srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize) {
 		return combat.EncounterUtilize
 	}
+	if s.Hands != nil {
+		return s.Hands.spendKind()
+	}
 	return SpendKind(intent)
 }
 

@@ -261,7 +261,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
-	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter" || receipt.Class == "bard" || receipt.Class == "sorcerer" || receipt.Class == "wizard" || receipt.Class == "druid" || receipt.Class == "warlock" || receipt.Class == "ranger") {
+	if intent.Kind == srd521.ChooseStartingEquipment {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
@@ -310,6 +310,10 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 			a := f.WizardAdmission
 			receipt.Reason += fmt.Sprintf(" Confirm Wizard level 1 with a d6 Hit Die, Intelligence Spellcasting, Ritual Adept and Arcane Recovery. Class skills include %s. The admission records %d cantrips, a six-spell initial book and %d prepared spells.", strings.Join(a.Origin.ClassSkills, ", "), len(a.Cantrips), len(a.Prepared))
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/wizard/1")
+		}
+		if summary := envelope.Build.CreationChoices.AdmissionSummary(); summary != "" {
+			receipt.Reason += " " + summary + "."
+			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/"+receipt.Class+"/1")
 		}
 	}
 	if intent.Kind == srd521.ChooseOrigin {

@@ -6,6 +6,10 @@ level 6 or higher slot. Concentration lasts up to one minute. Pick one
 visible hostile creature within 60 feet from the active encounter. The
 fixture needs a ruled target, position and defenses for that foe.
 
+A Warlock that chose Eyebite as its level 6 Mystic Arcanum names the effect in the
+same way, at level 6. The cast spends no Pact Magic slot and works once per Long
+Rest.
+
 Choose an effect in the web spell picker or use a command such as
 `/spell eyebite:asleep slot=6 1` for the first offered target. Review the
 target and cost before confirming. In the TUI use `/confirm-spell` or

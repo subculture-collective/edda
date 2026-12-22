@@ -24,7 +24,11 @@ type SupportedBuild struct {
 	Gold          int
 	// EquipmentPackage is the Human Cleric's class starting equipment.
 	EquipmentPackage string
-	Warlock          *WarlockAdmission `json:"-"`
+	// pending is a guided build whose class admission waits for its starting
+	// equipment, with the starting scores and size it saves.
+	pending *Build
+	scores  AbilityRecord
+	size    string
 }
 
 // ChooseEquipment takes the Human Cleric's class starting equipment package
@@ -91,8 +95,8 @@ func (b *SupportedBuild) Stats() ([]byte, error) {
 	if b == nil {
 		return nil, fmt.Errorf("supported build is required")
 	}
-	if b.Class == "Warlock" {
-		return b.warlockStartingStats()
+	if b.Pending() {
+		return b.pendingStats()
 	}
 	record, err := b.startingScores()
 	if err != nil {
@@ -158,20 +162,13 @@ func SupportedBuildForConcept(concept, background string) (*SupportedBuild, erro
 	return build, nil
 }
 
-// SupportedWarlockBuildForChoices grants no default Warlock. Only an explicit
-// guided first-class build can author the pending creation contract.
-func SupportedWarlockBuildForChoices(concept, background string, choices WarlockStartingChoices) (*SupportedBuild, error) {
+// SupportedWarlockBuildForChoices reads the Warlock-only choices older clients
+// send, for the Human Soldier Warlock they describe.
+func SupportedWarlockBuildForChoices(concept, background string, c WarlockStartingChoices) (*SupportedBuild, error) {
 	if !strings.EqualFold(strings.TrimSpace(concept), "human warlock") || !strings.EqualFold(strings.TrimSpace(background), "soldier") {
 		return nil, fmt.Errorf("Warlock choices require a Human Soldier Warlock")
 	}
-	build, err := newSupportedWarlock()
-	if err != nil {
-		return nil, err
-	}
-	if err := build.ConfigureWarlock(choices); err != nil {
-		return nil, err
-	}
-	return build, nil
+	return pendingBuild("warlock", "soldier", StartingChoices{Alignment: c.Alignment, ClassSkills: c.ClassSkills, Invocation: c.Invocation, Cantrips: c.Cantrips, Prepared: c.Prepared})
 }
 
 // CastingChoices records valid selections without advertising unimplemented actions.

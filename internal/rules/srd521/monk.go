@@ -67,6 +67,7 @@ type MonkFixture struct {
 	// LastLongRest is the campaign second the last completed Long Rest
 	// finished.
 	LastLongRest *int `json:"last_long_rest,omitempty"`
+	ClassFeats
 }
 
 type monkFeature struct {
@@ -134,7 +135,10 @@ func monkAbilities(abilities map[string]int, level int) map[string]int {
 func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Monk
 	other := *b
-	other.Monk, other.Shield, other.Advancement = nil, false, nil
+	other.Monk, other.Shield, other.Advancement, other.PriorAdvancements = nil, false, nil, nil
+	if isInitiateCaster(b) {
+		other.Casting = nil
+	}
 	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
 	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, monkAbilities(b.Abilities, level), level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Monk projection: the entitled isolated fixture, unarmored or in chain mail, only")
@@ -174,7 +178,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	// One Armor Class formula applies. A Monk has no Shield training, so a
 	// Shield adds nothing and still ends both Unarmored features.
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
-	ac := []Term{{Label: "Unarmored Defense base", Value: 10, SourceID: unarmoredDefenseSource}, term("dexterity", dexterity, "character/ability-modifiers"), term("wisdom (Unarmored Defense)", sheet.Abilities["wisdom"].Modifier.Value, "monk/unarmored-defense")}
+	ac := monkUnarmoredDefense(sheet)
 	switch {
 	case heavy:
 		ac = []Term{term("Chain mail", 16, "armor/chain-mail")}
@@ -183,7 +187,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 		ac = []Term{term("Unarmored; Unarmored Defense is withheld with a Shield, which adds nothing without training", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers")}
 	}
 	sheet.Defenses["armor-class"] = derived(ac...)
-	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
+	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
 	if bonus := UnarmoredMovementFeet(level); bonus > 0 {
 		label := "Unarmored Movement"
 		if !unarmored {
@@ -210,11 +214,14 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.id, feature.label, feature.source, playable})
 	}
 	projectMonkChoices(sheet, level)
-	if level == subclassLevel && f.Subclass == "" {
+	if level >= subclassLevel && f.Subclass == "" {
 		hand, _ := classSubclass("monk")
 		sheet.CreationChoices = []CreationChoice{{ChooseSubclass, hand.ID, hand.Name, ""}}
 	}
 	projectMonkResources(sheet, f, level)
+	if err := projectClassFeats(sheet, b, level); err != nil {
+		return nil, err
+	}
 	return sheet, nil
 }
 
@@ -327,4 +334,8 @@ func ResolveDeflect(sheet *CharacterSheet, attack *AttackReceipt, dice Dice) (*D
 	}
 	attack.SourceIDs = append(attack.SourceIDs, deflectAttacksSource)
 	return r, nil
+}
+
+func monkUnarmoredDefense(sheet *CharacterSheet) []Term {
+	return []Term{{Label: "Unarmored Defense base", Value: 10, SourceID: unarmoredDefenseSource}, term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers"), term("wisdom (Unarmored Defense)", sheet.Abilities["wisdom"].Modifier.Value, "monk/unarmored-defense")}
 }

@@ -80,7 +80,11 @@ func ReadBanditDisclosure(ctx context.Context, db statedb.DBTX, c domain.Campaig
 	if err != nil || enc != nil && enc.Status == "active" {
 		return nil, err
 	}
-	m, version, err := srd521.BanditRecord()
+	_, version, err := srd521.BanditRecord()
+	if err != nil {
+		return nil, err
+	}
+	maxHP, err := MaxRuledFoeHP()
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +117,7 @@ func ReadBanditDisclosure(ctx context.Context, db statedb.DBTX, c domain.Campaig
 		return nil, err
 	}
 	rows.Close()
-	if q.Name != name || !alive || hp != nil && (*hp < 1 || *hp > m.HP.Average) || !eligibleBanditCandidate(props) || !ordinaryBanditNPCData(stats) {
+	if q.Name != name || !alive || hp != nil && (*hp < 1 || *hp > maxHP) || !eligibleBanditCandidate(props) || !ordinaryBanditNPCData(stats) {
 		return nil, nil
 	}
 	q.ActorID, q.LocationID = pc.ID, *pc.CurrentLocationID

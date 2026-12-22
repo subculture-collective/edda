@@ -34,21 +34,22 @@ const (
 	IsolatedArmorClassSource = "edda:fixture/isolated-armor-class"
 )
 
-// FeatureFixture is the isolated entitlement. ArmorClass is bound by it for
-// every class but a progressing Fighter with equipped armor, the Barbarian, whose Unarmored Defense is derived
-// (BarbarianArmorClass), and the Warlock, whose unarmored 10 plus Dexterity
-// is; their stated value is never used.
+// FeatureFixture is the isolated entitlement. With no ArmorClass, Armor Class
+// is derived from the build's armor and Shield (featureArmorClass). A bound
+// ArmorClass is used as it stands, except for a progressing Fighter, the
+// Barbarian and the Warlock, who always derive theirs.
 type FeatureFixture struct {
 	PaladinStyle string `json:"paladin_style,omitempty"`
 	// BlessedCantrips are the two Cleric cantrips of Blessed Warrior, and
 	// BlessedCantripReplacedAt the Paladin level of the latest choice.
-	BlessedCantrips          []string          `json:"blessed_cantrips,omitempty"`
-	BlessedCantripReplacedAt int               `json:"blessed_cantrip_replaced_at,omitempty"`
-	FighterChoices           *FighterChoices   `json:"fighter_choices,omitempty"`
-	BarbarianChoices         *BarbarianChoices `json:"barbarian_choices,omitempty"`
-	Profile                  string            `json:"profile"`
-	Entitled                 bool              `json:"isolated_entitlement"`
-	ArmorClass               int               `json:"armor_class,omitempty"`
+	BlessedCantrips          []string `json:"blessed_cantrips,omitempty"`
+	BlessedCantripReplacedAt int      `json:"blessed_cantrip_replaced_at,omitempty"`
+	ClassFeats
+	FighterChoices   *FighterChoices   `json:"fighter_choices,omitempty"`
+	BarbarianChoices *BarbarianChoices `json:"barbarian_choices,omitempty"`
+	Profile          string            `json:"profile"`
+	Entitled         bool              `json:"isolated_entitlement"`
+	ArmorClass       int               `json:"armor_class,omitempty"`
 	// DruidUnarmored derives ordinary armor class for an admitted Druid, rather than a hand-authored fixture AC.
 	DruidUnarmored bool `json:"druid_unarmored,omitempty"`
 	// RageSpent counts the Barbarian's expended Rage uses.
@@ -409,6 +410,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 func (f *FeatureFixture) clone() FeatureFixture {
 	c := *f
 	c.FighterChoices = cloneFighterChoices(f.FighterChoices)
+	c.Feats = slices.Clone(f.Feats)
 	if f.BarbarianChoices != nil {
 		choices := *f.BarbarianChoices
 		choices.Masteries = slices.Clone(choices.Masteries)
@@ -450,12 +452,6 @@ func (f *FeatureFixture) clone() FeatureFixture {
 var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeatureWildCompanion: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true,
 	FeaturePaladinsSmite: true, FeatureFaithfulSteed: true, FeaturePaladinOath: true, "ability-score-improvement-4": true, "ability-score-improvement-8": true, "ability-score-improvement-12": true, "ability-score-improvement-16": true, "epic-boon": true}
 
-// advancesAsFeatureFixture reports a class whose feature fixture may carry one
-// saved advancement (advancement.go).
-func advancesAsFeatureFixture(class string) bool {
-	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue" || class == "ranger"
-}
-
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
 func IsClassFeatureFixture(sheet *CharacterSheet) bool {
 	return sheet != nil && strings.HasSuffix(sheet.Scope, featureScopeSuffix)
@@ -482,10 +478,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if fighter && !validFighterRow(b, level) {
 		return nil, fmt.Errorf("invalid Fighter choices for this level")
 	}
-	druidUnarmored := f.DruidUnarmored && isDruidCaster(b) && b.Armor == "none" && !b.Shield && f.ArmorClass == 0
-	if f.DruidUnarmored && !druidUnarmored {
+	if f.DruidUnarmored && (!isDruidCaster(b) || f.ArmorClass != 0) {
 		return nil, fmt.Errorf("invalid admitted Druid unarmored state")
 	}
+	// A record with no bound Armor Class derives it from what it wears.
+	derivedAC := fighter || f.ArmorClass == 0 || b.Class == "barbarian" || b.Class == "warlock"
 	validSubclass := f.Subclass == "" || fighter && f.Subclass == "champion" || level >= subclassLevel && (b.Class == "barbarian" && f.Subclass == Berserker ||
 		b.Class == "bard" && f.Subclass == CollegeOfLore ||
 		b.Class == "sorcerer" && f.Subclass == DraconicSorcery ||
@@ -496,11 +493,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		b.Class == "rogue" && f.Subclass == Thief ||
 		IsChannelSubclass(b.Class, f.Subclass))
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || !validSubclass ||
-		(!druidUnarmored && !fighter && b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
-		(b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil ||
-		(b.Advancement != nil && f.BarbarianChoices == nil && !advancesAsFeatureFixture(b.Class)) ||
-		b.FightingStyle != "" || (!fighter && b.Armor != "none" && (b.Armor != "leather-armor" || !trainedWarlockLeather(b))) ||
-		(b.Shield && !fighter && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
+		(!derivedAC && (f.ArmorClass < 10 || f.ArmorClass > 30 || b.Armor != "none" || b.Shield)) ||
+		(b.Casting != nil && !isClassCaster(b) && !isInitiateCaster(b)) || b.Wizard != nil ||
+		(b.Advancement != nil && b.Class == "barbarian" && f.BarbarianChoices == nil) ||
+		b.FightingStyle != "" || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
 		(b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
@@ -539,7 +535,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
 	if b.Class == "sorcerer" {
-		if b.Advancement != nil && (!supportedSorcererLevel(level) || !completeSorcererRow(b, level) || b.Advancement.Entered != "" || b.Advancement.Raised != "") {
+		if b.Advancement != nil && (!supportedSorcererLevel(level) || !completeSorcererRow(b, level)) {
 			return nil, fmt.Errorf("invalid saved Sorcerer advancement")
 		}
 		if err := validateSorcererFeatures(level, f); err != nil {
@@ -585,7 +581,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := validateWizardSpellbook(level, f.Subclass, f.Spellbook); err != nil {
 			return nil, err
 		}
-		if b.Advancement != nil && (level < 2 || level > 5 || !completeWizardRow(b, level) || b.Advancement.Entered != "" || b.Advancement.Raised != "") {
+		if b.Advancement != nil && !completeWizardRow(b, level) {
 			return nil, fmt.Errorf("invalid saved Wizard advancement")
 		}
 		if err := validateScholar(level, b); err != nil {
@@ -642,18 +638,13 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
-	if druidUnarmored {
-		sheet.Defenses["armor-class"] = derived(term("Unarmored", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers"))
-	}
-	if b.Class == "barbarian" {
-		sheet.Defenses["armor-class"] = BarbarianArmorClass(sheet, b.Shield)
-	}
-	if b.Class == "warlock" {
-		base := term("Unarmored", 10, "armor/unarmored")
-		if b.Armor == "leather-armor" {
-			base = term("Leather Armor", 11, "armor/leather-armor")
+	// projectFighterProgression derives the chosen Fighter's below.
+	if derivedAC && !fighter {
+		ac, err := featureArmorClass(sheet, b)
+		if err != nil {
+			return nil, err
 		}
-		sheet.Defenses["armor-class"] = derived(base, term("dexterity", dexterity, "character/ability-modifiers"))
+		sheet.Defenses["armor-class"] = ac
 	}
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
 	if b.Class == "sorcerer" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {
@@ -692,7 +683,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if f.BarbarianChoices != nil {
-		projectBarbarianProgression(sheet, f.BarbarianChoices, level, hp)
+		projectBarbarianProgression(sheet, b, level, hp, xp)
 	}
 	projectWildShape(sheet, f)
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
@@ -854,6 +845,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "warlock" {
 		sheet.CreationChoices = warlockOpenChoices(b, level)
+	}
+	if err := projectClassFeats(sheet, b, level); err != nil {
+		return nil, err
 	}
 	sheet.Progression = Progression{xp, table.xp, table.nextXP, prefix + "character/level-advancement"}
 	return sheet, nil

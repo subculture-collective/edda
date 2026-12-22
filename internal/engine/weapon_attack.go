@@ -40,7 +40,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	// different Light weapon on this turn; the spend has already checked the
 	// rest of the turn's budget.
 	extra := options.Light || options.Nick
-	if extra && (!own || request.Intent.Kind != srd521.MartialAttack || encounter.Budget.LightWeapon == "" || encounter.Budget.LightWeapon == item || !weapon.Has("light")) {
+	if extra && (!own || request.Intent.Kind != srd521.MartialAttack || encounter.Budget.LightWeapon == "" || encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, prepared.Spare) || !weapon.Has("light")) {
 		return nil, "", ErrActionRefresh
 	}
 	var facts srd521.IncomingAttack
@@ -105,7 +105,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if extra {
 		resolve = srd521.ResolveLightAttack
 	} else if own && options.TrueStrike == "" && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
-		encounter.Budget.LightWeapon = item
+		encounter.Budget.LightWeapon, encounter.Budget.LightThrown = item, options.Throw
 	}
 	// Peerless Aim is asked for with the attack and spent only by a miss.
 	if options.Peerless {
@@ -129,6 +129,11 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		encounter.PeerlessSpent = true
 	}
 	attack.TargetID, attack.Target = target.ID.String(), target.Name
+	if prepared.Drawn && !options.Throw {
+		if err := holdItem(ctx, tx, campaignID, pc.ID, item); err != nil {
+			return nil, "", err
+		}
+	}
 	if err := spendWeaponGear(ctx, tx, campaignID, pc, item, weapon, prepared, encounter, active); err != nil {
 		return nil, "", err
 	}
@@ -891,6 +896,22 @@ func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		if tag.RowsAffected() != 1 {
 			return ErrActionRefresh
 		}
+	}
+	return nil
+}
+
+// holdItem takes a weapon an attack drew in hand.
+func holdItem(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, item string) error {
+	id, err := uuid.Parse(item)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET equipped=true,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND NOT equipped AND quantity>0`, id, campaignID, actorID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrActionRefresh
 	}
 	return nil
 }

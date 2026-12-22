@@ -11,11 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if target.ScriptDispel != nil {
-		return confirmScriptDispel(ctx, tx, campaign, target, higher, sheet, r, dice)
+		return confirmScriptDispel(ctx, tx, campaign, target, sheet, r, dice)
 	}
-	if !game.DispelLinksSupported(links, higher) || target.Kind == "object" {
+	if !game.DispelLinksSupported(links) || target.Kind == "object" {
 		return ErrActionRefresh
 	}
 	for _, link := range links {
@@ -75,9 +75,9 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 // confirmScriptDispel removes both scripts, keeping the physical item and
 // unrelated source properties. A higher-level effect uses the same ability
 // check owner as the creature-link Dispel path.
-func confirmScriptDispel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmScriptDispel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	p := target.ScriptDispel
-	if target.Kind != "script-effect" || p.Target.ID != target.ID || p.Target.Mark == nil || !p.Target.Mark.Live(r.TimeBefore) || p.CastLevel < 1 || p.CastLevel > 9 || p.CastLevel > 3 && !higher {
+	if target.Kind != "script-effect" || p.Target.ID != target.ID || p.Target.Mark == nil || !p.Target.Mark.Live(r.TimeBefore) || p.CastLevel < 1 || p.CastLevel > 9 {
 		return ErrActionRefresh
 	}
 	if p.CastLevel > r.SlotLevel {

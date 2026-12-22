@@ -19,6 +19,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 )
@@ -343,5 +344,19 @@ func TestManualRefreshFromRecordsTabs(t *testing.T) {
 		if v := app.View(); !strings.Contains(v, "AFTER") || strings.Contains(v, "BEFORE") || len(mock.asked) != 3 || mock.asked[0] != mock.asked[2] {
 			t.Fatal(v)
 		}
+	}
+}
+
+// A new SRD character is led to its starting equipment when the campaign opens,
+// once.
+func TestOpeningCampaignLeadsToStartingEquipment(t *testing.T) {
+	records := campaignRecords("new")
+	records.Character.Sheet = &srd521.CharacterSheet{CreationChoices: []srd521.CreationChoice{{Kind: srd521.ChooseStartingEquipment, EntryID: "a", Label: "Package A"}}}
+	mock := &recordsMock{mockGameEngine: &mockGameEngine{}, records: records}
+	app := startedRecordsApp(t, mock)
+	next, cmd := app.Update(creationChoiceConfirmedMsg{})
+	app = reread(t, next, cmd)
+	if view := app.View(); strings.Count(view, "Choose your starting equipment to finish your character.") != 1 || !strings.Contains(view, "/choices") {
+		t.Errorf("the player is not led to the choice once:\n%s", view)
 	}
 }

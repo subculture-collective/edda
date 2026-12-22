@@ -24,7 +24,7 @@ build with a `features` object:
 |---|---|
 | `profile` | `class-features-isolated-v1` |
 | `isolated_entitlement` | must be `true` |
-| `armor_class` | the bound Armor Class, 10 through 30, for every class but the Barbarian. A Barbarian derives Unarmored Defense (10 + Dexterity + Constitution, 2 more with a Shield; #438), so this field is optional and never used for it |
+| `armor_class` | optional. Without it Armor Class is derived from `armor` and `shield` ([armor and Shields](action-previews.md#armor-and-shields)). A bound value, 10 through 30, is used as it stands, with `armor: "none"` and no Shield. A Barbarian always derives it (Unarmored Defense is 10 + Dexterity + Constitution, 2 more with a Shield; #438) |
 | `subclass` | optional; `berserker` on a level 7 or 18 Barbarian only |
 
 | Fixture | Features | File |

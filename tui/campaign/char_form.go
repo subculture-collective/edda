@@ -1,6 +1,8 @@
 package campaign
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,24 +14,34 @@ import (
 	"git.subcult.tv/subculture-collective/edda/tui/styles"
 )
 
+const (
+	narrativeRules = "narrative"
+	srdRules       = "srd"
+
+	// pickRows is the most rows one list of picks takes; longer lists scroll.
+	pickRows = 14
+	pickHint = "Space picks or drops one, / searches, Enter continues, Shift+Tab goes back."
+)
+
 type charFormResult struct {
-	Name                                                           string
-	Race                                                           string
-	Class                                                          string
-	Background                                                     string
-	Alignment                                                      string
-	Rules                                                          string
-	Skill1, Skill2, Invocation, Cantrip1, Cantrip2, Spell1, Spell2 string
+	Name       string
+	Rules      string
+	Race       string
+	Class      string
+	Background string
+	Alignment  string
+	// Picks holds the class's own choices by field, in SRD rules.
+	Picks map[string]*[]string
 }
 
-// CharFormModel is a huh.Form-backed sub-model for building a D&D 5e
-// character through guided attribute selection.
+// CharFormModel builds a character through guided choices: the name and rules,
+// then the character, then, with SRD rules, the class's own choices.
 type CharFormModel struct {
-	form         *huh.Form
-	result       *charFormResult // the form writes the choices here
-	width        int
-	height       int
-	warlockStage int
+	form   *huh.Form
+	result *charFormResult // the forms write the choices here
+	stage  int
+	width  int
+	height int
 }
 
 func selectOptions(values []string) []huh.Option[string] {
@@ -40,11 +52,19 @@ func selectOptions(values []string) []huh.Option[string] {
 	return opts
 }
 
-// NewCharFormModel builds the five-step character creation form.
+func creationOptions(values []srd521.CreationOption) []huh.Option[string] {
+	opts := make([]huh.Option[string], len(values))
+	for i, v := range values {
+		opts[i] = huh.NewOption(v.Name, v.ID)
+	}
+	return opts
+}
+
+// NewCharFormModel starts the guided character form.
 func NewCharFormModel() CharFormModel {
 	result := &charFormResult{}
-
-	form := huh.NewForm(
+	m := CharFormModel{result: result}
+	m.form = huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().
 				Title("Character Name").
@@ -53,40 +73,32 @@ func NewCharFormModel() CharFormModel {
 		),
 		huh.NewGroup(
 			huh.NewSelect[string]().
-				Title("Race").
-				Options(selectOptions(world.D5ERaces)...).
-				Value(&result.Race),
-		),
-		huh.NewGroup(
-			huh.NewSelect[string]().
-				Title("Class").
-				Options(selectOptions(world.D5EClasses)...).
-				Value(&result.Class),
-		),
-		huh.NewGroup(
-			huh.NewSelect[string]().
-				Title("Background").
-				Options(selectOptions(world.D5EBackgrounds)...).
-				Value(&result.Background),
-		),
-		huh.NewGroup(
-			huh.NewSelect[string]().
-				Title("Alignment").
-				Options(selectOptions(world.D5EAlignments)...).
-				Value(&result.Alignment),
+				Title("Rules").
+				Options(
+					huh.NewOption("Story only (any character, no rules sheet)", narrativeRules),
+					huh.NewOption("SRD 5.2.1 (a level 1 Human of any class, with a rules sheet)", srdRules),
+				).
+				Value(&result.Rules),
 		),
 	).WithShowHelp(false)
-
-	return CharFormModel{
-		form:   form,
-		result: result,
-	}
+	return m
 }
 
 // SetSize updates the available rendering area.
 func (m *CharFormModel) SetSize(width, height int) {
 	m.width = width
 	m.height = height
+	m.form = m.sized(m.form)
+}
+
+// sized keeps a form inside the box, under the title and the line below it.
+func (m *CharFormModel) sized(form *huh.Form) *huh.Form {
+	if m.width <= 0 || m.height <= 0 {
+		return form
+	}
+	return form.
+		WithWidth(max(min(m.width-styles.Container.GetHorizontalFrameSize(), 80), 1)).
+		WithHeight(max(m.height-styles.Container.GetVerticalFrameSize()-2, 1))
 }
 
 // Init implements tea.Model.
@@ -103,28 +115,16 @@ func (m CharFormModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch m.form.State {
 	case huh.StateCompleted:
-		if m.result.Race == "Human" && m.result.Class == "Warlock" && m.result.Background == "Soldier" {
-			if m.warlockStage == 0 {
-				m.warlockStage = 1
-				m.form = huh.NewForm(huh.NewGroup(huh.NewSelect[string]().Title("Warlock rules").Options(huh.NewOption("Narrative", "narrative"), huh.NewOption("SRD 5.2.1 Pact Magic", "srd")).Value(&m.result.Rules))).WithShowHelp(false)
-				return m, m.form.Init()
-			}
-			if m.warlockStage == 1 && m.result.Rules == "srd" {
-				m.warlockStage = 2
-				m.form = warlockChoiceForm(m.result)
-				return m, m.form.Init()
-			}
+		m.stage++
+		switch {
+		case m.stage == 1:
+			m.form = m.sized(m.characterForm())
+			return m, m.form.Init()
+		case m.stage == 2 && m.result.Rules == srdRules:
+			m.form = m.sized(m.picksForm())
+			return m, m.form.Init()
 		}
-		profile := world.BuildCharacterFromAttributes(world.CharacterAttributes{
-			Name:       strings.TrimSpace(m.result.Name),
-			Race:       m.result.Race,
-			Class:      m.result.Class,
-			Background: m.result.Background,
-			Alignment:  m.result.Alignment,
-		})
-		if m.result.Rules == "srd" {
-			profile.RulesChoices = &world.RulesChoices{Origin: "Human", Class: "Warlock", Background: "Soldier", Warlock: &srd521.WarlockStartingChoices{Alignment: m.result.Alignment, ClassSkills: []string{m.result.Skill1, m.result.Skill2}, Invocation: m.result.Invocation, Cantrips: []string{m.result.Cantrip1, m.result.Cantrip2}, Prepared: []string{m.result.Spell1, m.result.Spell2}}}
-		}
+		profile := m.profile()
 		return m, func() tea.Msg {
 			return CharacterReadyMsg{Profile: *profile}
 		}
@@ -133,6 +133,32 @@ func (m CharFormModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, cmd
+}
+
+// profile is the character the finished forms describe.
+func (m CharFormModel) profile() *world.CharacterProfile {
+	r := m.result
+	profile := world.BuildCharacterFromAttributes(world.CharacterAttributes{
+		Name:       strings.TrimSpace(r.Name),
+		Race:       r.Race,
+		Class:      r.Class,
+		Background: r.Background,
+		Alignment:  r.Alignment,
+	})
+	if r.Rules == srdRules {
+		choices := r.choices()
+		profile.RulesChoices = &world.RulesChoices{Origin: "Human", Class: r.Class, Background: r.Background, Choices: &choices}
+	}
+	return profile
+}
+
+// choices are the picks made so far.
+func (r *charFormResult) choices() srd521.StartingChoices {
+	choices := srd521.StartingChoices{Alignment: r.Alignment}
+	for field, ids := range r.Picks {
+		choices.Pick(field, *ids)
+	}
+	return choices
 }
 
 // View implements tea.Model.
@@ -144,26 +170,106 @@ func (m CharFormModel) View() string {
 		Render(content)
 }
 
-func warlockChoiceForm(r *charFormResult) *huh.Form {
-	skills := []string{"arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"}
-	cantrips := []string{"eldritch-blast", "mage-hand", "minor-illusion", "poison-spray", "prestidigitation", "true-strike"}
-	spells := []string{"charm-person", "expeditious-retreat", "hellish-rebuke", "hex", "protection-from-evil-and-good"}
+// characterForm asks for the character itself. SRD rules offer what the rules
+// create; a story takes any description.
+func (m CharFormModel) characterForm() *huh.Form {
+	r := m.result
+	question := func(title string, options []huh.Option[string], value *string) *huh.Select[string] {
+		return huh.NewSelect[string]().Title(title).Options(options...).Value(value)
+	}
+	if r.Rules != srdRules {
+		return huh.NewForm(
+			huh.NewGroup(question("Race", selectOptions(world.D5ERaces), &r.Race)),
+			huh.NewGroup(question("Class", selectOptions(world.D5EClasses), &r.Class)),
+			huh.NewGroup(question("Background", selectOptions(world.D5EBackgrounds), &r.Background)),
+			huh.NewGroup(question("Alignment", selectOptions(world.D5EAlignments), &r.Alignment)),
+		).WithShowHelp(false)
+	}
+	r.Race = "Human"
+	catalogue := srd521.CreationOptions()
+	classes := make([]huh.Option[string], len(catalogue.Classes))
+	for i, class := range catalogue.Classes {
+		suggested := catalogue.Backgrounds[slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })]
+		classes[i] = huh.NewOption(fmt.Sprintf("%s (suggested background: %s)", class.Name, suggested.Name), class.Name)
+	}
+	backgrounds := make([]string, len(catalogue.Backgrounds))
+	for i, background := range catalogue.Backgrounds {
+		backgrounds[i] = background.Name
+	}
+	alignments := make([]string, len(catalogue.Alignments))
+	for i, alignment := range catalogue.Alignments {
+		alignments[i] = alignment.Name
+	}
 	return huh.NewForm(
-		huh.NewGroup(huh.NewSelect[string]().Title("First Warlock class skill").Options(selectOptions(skills)...).Value(&r.Skill1)),
-		huh.NewGroup(huh.NewSelect[string]().Title("Second Warlock class skill").OptionsFunc(func() []huh.Option[string] { return distinctOptions(skills, r.Skill1) }, &r.Skill1).Value(&r.Skill2)),
-		huh.NewGroup(huh.NewSelect[string]().Title("Eldritch Invocation").Options(selectOptions([]string{"armor-of-shadows", "pact-of-the-blade", "pact-of-the-chain"})...).Value(&r.Invocation)),
-		huh.NewGroup(huh.NewSelect[string]().Title("First Warlock cantrip").Options(selectOptions(cantrips)...).Value(&r.Cantrip1)),
-		huh.NewGroup(huh.NewSelect[string]().Title("Second Warlock cantrip").OptionsFunc(func() []huh.Option[string] { return distinctOptions(cantrips, r.Cantrip1) }, &r.Cantrip1).Value(&r.Cantrip2)),
-		huh.NewGroup(huh.NewSelect[string]().Title("First prepared Warlock spell").Options(selectOptions(spells)...).Value(&r.Spell1)),
-		huh.NewGroup(huh.NewSelect[string]().Title("Second prepared Warlock spell").OptionsFunc(func() []huh.Option[string] { return distinctOptions(spells, r.Spell1) }, &r.Spell1).Value(&r.Spell2)),
+		huh.NewGroup(question("Class", classes, &r.Class)),
+		huh.NewGroup(question("Background", selectOptions(backgrounds), &r.Background)),
+		huh.NewGroup(question("Alignment", selectOptions(alignments), &r.Alignment)),
 	).WithShowHelp(false)
 }
-func distinctOptions(values []string, prior string) []huh.Option[string] {
-	var out []huh.Option[string]
-	for _, v := range values {
-		if v != prior {
-			out = append(out, huh.NewOption(v, v))
+
+// picksForm asks for the chosen class's own choices, one list a page.
+func (m CharFormModel) picksForm() *huh.Form {
+	r := m.result
+	catalogue := srd521.CreationOptions()
+	class, _ := catalogue.Class(strings.ToLower(r.Class))
+	background := strings.ToLower(r.Background)
+	r.Picks = map[string]*[]string{}
+	groups := []*huh.Group{huh.NewGroup(huh.NewNote().
+		Title("Level 1 " + class.Name + ": " + class.Summary).
+		Description(strings.Join(catalogue.Notes, "\n") + "\n\nEnter continues; Shift+Tab goes back."))}
+	for _, pick := range class.Picks {
+		ids := &[]string{}
+		r.Picks[pick.Field] = ids
+		choices := r.choices()
+		offered := creationOptions(pick.Offered(background, &choices))
+		title := strings.ToUpper(pick.Label[:1]) + pick.Label[1:]
+		if !pick.List {
+			groups = append(groups, huh.NewGroup(huh.NewSelect[string]().
+				Title(title).
+				Options(offered...).
+				Height(min(len(offered)+1, pickRows)).
+				Accessor(onePick{ids})))
+			continue
 		}
+		list := huh.NewMultiSelect[string]().
+			Title(title).
+			Description(fmt.Sprintf("Choose %d. %s", pick.Count, pickHint)).
+			Value(ids).
+			Validate(func(chosen []string) error {
+				choices := r.choices()
+				if want := pick.Required(&choices); len(chosen) != want {
+					return fmt.Errorf("choose %d; you have %d", want, len(chosen))
+				}
+				return nil
+			})
+		if pick.Extra != nil {
+			list.DescriptionFunc(func() string {
+				choices := r.choices()
+				return fmt.Sprintf("Choose %d. %s", pick.Required(&choices), pickHint)
+			}, r.Picks["order"])
+		}
+		if pick.Within == "" {
+			list.Options(offered...)
+		} else {
+			// The list these come from is chosen on an earlier page.
+			list.OptionsFunc(func() []huh.Option[string] {
+				choices := r.choices()
+				return creationOptions(pick.Offered(background, &choices))
+			}, r.Picks[pick.Within])
+		}
+		groups = append(groups, huh.NewGroup(list.Height(pickRows)))
 	}
-	return out
+	return huh.NewForm(groups...).WithShowHelp(false)
 }
+
+// onePick lets a single-answer list write a pick of one.
+type onePick struct{ ids *[]string }
+
+func (p onePick) Get() string {
+	if len(*p.ids) == 0 {
+		return ""
+	}
+	return (*p.ids)[0]
+}
+
+func (p onePick) Set(id string) { *p.ids = []string{id} }

@@ -1,0 +1,29 @@
+import type { ItemResponse } from '../../api/types';
+
+const staffFoci = ['arcane-focus-quarterstaff', 'druidic-focus-quarterstaff'];
+
+/** The id a record is known by: its own, or that of the bought item. */
+export function itemSlug(properties: Record<string, unknown>): string {
+  if (typeof properties.srd521_id === 'string') return properties.srd521_id;
+  const [, family = '', variant = ''] = /\/items\/([^/]+)\/variant\/([^/]+)$/.exec(String(properties.srd521_item ?? '')) ?? [];
+  if (family === 'arcane-focus' || family === 'druidic-focus') return `${family}-${/^(wooden-)?staff$/.test(variant) ? 'quarterstaff' : variant}`;
+  return variant === 'standard' ? family : '';
+}
+
+/** The row of the Weapons table a weapon attacks with: a focus staff is also a Quarterstaff. */
+export function weaponSlug(properties: Record<string, unknown>): string {
+  const slug = itemSlug(properties);
+  return staffFoci.includes(slug) ? 'quarterstaff' : slug;
+}
+
+/** A weapon, a hand-held Spellcasting Focus or a spellbook: held and put away rather than worn. */
+export function isHandItem(item: ItemResponse): boolean {
+  const slug = itemSlug(item.properties);
+  return item.quantity > 0 && slug !== '' && (item.item_type === 'weapon' || item.item_type === 'misc' && item.quantity === 1 && (slug === 'spellbook' || /^(arcane|druidic)-focus-/.test(slug)));
+}
+
+/** What changing this item's equipped state is called. */
+export function equipmentChange(item: ItemResponse): string {
+  if (isHandItem(item)) return item.equipped ? `Put away ${item.name}` : `Hold ${item.name}`;
+  return `${item.equipped ? 'Remove' : 'Don'} ${item.name}`;
+}

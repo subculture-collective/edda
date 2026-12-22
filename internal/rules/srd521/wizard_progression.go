@@ -7,14 +7,20 @@ import (
 )
 
 var wizardRowFeatures = [21][]string{
-	1: {"spellcasting", "ritual-adept", "arcane-recovery"},
-	2: {"scholar"},
-	3: {"wizard-subclass"},
-	4: {"ability-score-improvement"},
-	5: {"memorize-spell"},
+	1:  {"spellcasting", "ritual-adept", "arcane-recovery"},
+	2:  {"scholar"},
+	3:  {"wizard-subclass"},
+	4:  {"ability-score-improvement"},
+	5:  {"memorize-spell"},
+	8:  {"ability-score-improvement"},
+	12: {"ability-score-improvement"},
+	16: {"ability-score-improvement"},
+	18: {"spell-mastery"},
+	19: {"epic-boon"},
+	20: {"signature-spells"},
 }
 
-func supportedWizardLevel(level int) bool { return level >= 2 && level <= 5 }
+func supportedWizardLevel(level int) bool { return level >= 2 && level <= 20 }
 
 // completeWizardRow accepts only a finished, single-class Wizard row. It is
 // deliberately stricter than the saved spellbook validator: a progression
@@ -32,10 +38,9 @@ func completeWizardRow(b *Build, level int) bool {
 		return false
 	}
 	s := f.Spellbook
-	// The regular two spells per Wizard level and earned Savant spells are the
-	// minimum book contents. More are valid only when an earlier rule copied a
-	// spell into the book; the saved book has no separate copy receipt.
-	if len(s.Book) < InitialBookSize+2*(level-1)+len(s.Savant) || len(s.Prepared) != WizardPreparedCount(level) {
+	// The book may hold copied spells or, once rebuilt after a loss, fewer than
+	// the class gave, and a Long Rest may prepare fewer than the maximum.
+	if (level >= MasteryLevelMin) != (len(s.Mastery) == 2) || (level >= SignatureLevelMin) != (len(s.Signature) == 2) {
 		return false
 	}
 	if level >= savantLevelMin && len(s.Savant) != evocationSavantCount(level) {
@@ -56,7 +61,10 @@ func projectWizardProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (Wizard %d)", l), subclassCatalogue + "feature/wizard/ability-score-improvement", false})
 		}
 	}
-	if b.Advancement == nil && supportedWizardLevel(level+1) && xp >= clericLevelXP[level+1] && completeWizardRow(b, level) {
+	if level >= 19 {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/wizard/epic-boon", false})
+	}
+	if supportedWizardLevel(level+1) && xp >= clericLevelXP[level+1] && completeWizardRow(b, level) {
 		sheet.WizardLevelChoices = wizardLevelChoices(b, level+1)
 	}
 }
@@ -67,7 +75,7 @@ func wizardLevelChoices(b *Build, level int) []CasterLevelChoice {
 	var learn, prepare, cantrips, savant []string
 	for _, spell := range WizardSpellList() {
 		if spell.Level == 0 {
-			if level == 4 && !slices.Contains(s.Cantrips, spell.ID) {
+			if WizardCantripCount(level) > len(s.Cantrips) && !slices.Contains(s.Cantrips, spell.ID) {
 				cantrips = append(cantrips, spell.ID)
 			}
 			continue
@@ -78,7 +86,8 @@ func wizardLevelChoices(b *Build, level int) []CasterLevelChoice {
 		if !slices.Contains(s.Book, spell.ID) {
 			learn = append(learn, spell.ID)
 		}
-		if !slices.Contains(s.Prepared, spell.ID) {
+		// Spell Mastery and Signature Spells are prepared already.
+		if !slices.Contains(s.Prepared, spell.ID) && !slices.Contains(s.Mastery, spell.ID) && !slices.Contains(s.Signature, spell.ID) {
 			prepare = append(prepare, spell.ID)
 		}
 		if spell.School == "evocation" && !slices.Contains(s.Book, spell.ID) {
@@ -107,7 +116,40 @@ func wizardLevelChoices(b *Build, level int) []CasterLevelChoice {
 	if n := WizardCantripCount(level) - len(s.Cantrips); n > 0 {
 		groups = append(groups, CasterLevelChoice{"learn-wizard-cantrip", "New cantrip", n, cantrips, nil})
 	}
+	if level == MasteryLevelMin {
+		groups = append(groups,
+			CasterLevelChoice{"mastery-level-1", "Spell Mastery level 1 spell", 1, unpreparedBookSpells(s, learn, 1, true), nil},
+			CasterLevelChoice{"mastery-level-2", "Spell Mastery level 2 spell", 1, unpreparedBookSpells(s, learn, 2, true), nil})
+	}
+	if level == SignatureLevelMin {
+		groups = append(groups, CasterLevelChoice{"signature-spell", "Signature Spell", 2, unpreparedBookSpells(s, learn, SignatureSpellLevel, false), nil})
+	}
 	return groups
+}
+
+// unpreparedBookSpells lists the book's spells of one level outside the
+// prepared list: the Spell Mastery and Signature Spells choices, which stay
+// prepared without counting. A book with too few also offers the spells this
+// level can add to it.
+func unpreparedBookSpells(s *WizardSpellbook, learn []string, spellLevel int, action bool) []string {
+	fits := func(id string) bool {
+		spell, _ := WizardListSpell(id)
+		return spell.Level == spellLevel && (!action || spell.CastingTime == "action") && !slices.Contains(s.Prepared, id)
+	}
+	var out []string
+	for _, id := range s.Book {
+		if fits(id) {
+			out = append(out, id)
+		}
+	}
+	if len(out) < 2 {
+		for _, id := range learn {
+			if fits(id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 // validWizardGain checks the two free spells earned by one adjacent Wizard
@@ -131,13 +173,14 @@ func bindWizardStep(b *Build, from int, entries []string) error {
 	if !supportedWizardLevel(level) {
 		return fmt.Errorf("this fixture cannot advance to Wizard level %d", level)
 	}
-	if b.Advancement != nil || !completeWizardRow(b, from) {
+	if !completeWizardRow(b, from) {
 		return fmt.Errorf("complete the current Wizard level's spellbook, Scholar and subclass choices before advancing")
 	}
 	groups := wizardLevelChoices(b, level)
 	next := cloneWarlockBuild(b)
 	used := map[string]int{}
-	var learned, savant, prepares []string
+	var learned, savant, prepares, signature []string
+	var mastery [2]string
 	var details []string
 	for _, entry := range entries {
 		verb, id, ok := strings.Cut(entry, "/")
@@ -164,6 +207,12 @@ func bindWizardStep(b *Build, from int, entries []string) error {
 			next.Features.Subclass = Evoker
 		case "learn-savant":
 			savant = append(savant, id)
+		case "mastery-level-1":
+			mastery[0] = id
+		case "mastery-level-2":
+			mastery[1] = id
+		case "signature-spell":
+			signature = append(signature, id)
 		}
 		details = append(details, group.Label+" — "+strings.ReplaceAll(id, "-", " "))
 	}
@@ -188,6 +237,16 @@ func bindWizardStep(b *Build, from int, entries []string) error {
 		}
 		book.Prepared = append(book.Prepared, id)
 	}
+	if level == MasteryLevelMin {
+		if err := ChooseSpellMastery(next, level, mastery[0], mastery[1]); err != nil {
+			return err
+		}
+	}
+	if level == SignatureLevelMin {
+		if err := ChooseSignatureSpells(next, level, signature); err != nil {
+			return err
+		}
+	}
 	if !completeWizardRow(next, level) {
 		return fmt.Errorf("complete all Wizard level %d choices", level)
 	}
@@ -195,18 +254,18 @@ func bindWizardStep(b *Build, from int, entries []string) error {
 	for _, id := range wizardRowFeatures[level] {
 		details = append(details, strings.ReplaceAll(id, "-", " "))
 	}
+	sub, _ := classSubclass("wizard")
 	if level == subclassLevel {
-		sub, _ := classSubclass("wizard")
 		step.sources = append(step.sources, sub.SourceID())
-		for _, feature := range sub.Features {
-			if feature.Level == level {
-				step.sources = append(step.sources, sub.FeatureSourceID(feature.ID))
-				details = append(details, feature.Name)
-			}
+	}
+	for _, feature := range sub.Features {
+		if feature.Level == level {
+			step.sources = append(step.sources, sub.FeatureSourceID(feature.ID))
+			details = append(details, feature.Name)
 		}
 	}
-	if slices.Contains(asiLevels("wizard"), level) {
-		details = append(details, "Select a feat on the separate feat fixture")
+	if slices.Contains(asiLevels("wizard"), level) || level == 19 {
+		details = append(details, chooseFeatAfter)
 	}
 	for i, count := range FullCasterSlots(level) {
 		if count > FullCasterSlots(from)[i] {
@@ -234,6 +293,12 @@ func wizardRowSources(level int) []string {
 	}
 	if level > subclassLevel && highestSlotLevel(level) > highestSlotLevel(level-1) {
 		ids = append(ids, subclassCatalogue+"choice/wizard/evoker/savant-new-slots")
+	}
+	if level == MasteryLevelMin {
+		ids = append(ids, subclassCatalogue+"choice/wizard/mastery-level-1", subclassCatalogue+"choice/wizard/mastery-level-2")
+	}
+	if level == SignatureLevelMin {
+		ids = append(ids, subclassCatalogue+"choice/wizard/signature-spells")
 	}
 	return ids
 }

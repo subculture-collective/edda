@@ -112,7 +112,7 @@ func TestTUICreationChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	}
 	m.choices = nil
 	send("/choices")
-	shows("No starting equipment, subclass or feat choice is open")
+	shows("No starting equipment, subclass, spell or feat choice is open")
 }
 
 func TestTUIFighterAdmissionEquipmentPreview(t *testing.T) {
@@ -193,7 +193,7 @@ func TestTUIMonkOpenHandChoicePreviewConfirmRetryAndCancel(t *testing.T) {
 	}
 	m.choices = nil
 	send("/choices")
-	shows("No starting equipment, subclass or feat choice is open")
+	shows("No starting equipment, subclass, spell or feat choice is open")
 }
 
 func TestTUIChampionSelection(t *testing.T) {
@@ -264,7 +264,7 @@ func TestTUIChampionSelection(t *testing.T) {
 	}
 	m.choices = nil
 	send("/choices")
-	shows("No starting equipment, subclass or feat choice is open")
+	shows("No starting equipment, subclass, spell or feat choice is open")
 }
 
 // A feat option is chosen like any other: its entry names the grant, feat
@@ -376,7 +376,7 @@ func TestTUIOriginPreviewConfirmRetryAndCancel(t *testing.T) {
 	}
 	m.choices = nil
 	send("/choices")
-	shows("No starting equipment, subclass or feat choice is open")
+	shows("No starting equipment, subclass, spell or feat choice is open")
 	m.results = []string{"d12: 11 — Halfling (repeat, no new language)", "Languages (communicate, read and write): Common, Halfling", "Alignment: Neutral Good", "Soldier A: Gaming Set (Dragonchess), 14 GP"}
 	a = NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
 	model, _ = a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})

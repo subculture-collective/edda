@@ -21,17 +21,17 @@ type DispelLink struct {
 	Observed  bool
 }
 
-func DispelLinksSupported(links []DispelLink, higher bool) bool {
+func DispelLinksSupported(links []DispelLink) bool {
 	return !slices.ContainsFunc(links, func(l DispelLink) bool {
 		_, err := uuid.Parse(l.Effect.ID)
-		if err != nil || !l.Observed || l.Effect.CastSlotLevel < 1 || l.Effect.CastSlotLevel > 9 || (!higher && l.Effect.CastSlotLevel > 3) {
+		if err != nil || !l.Observed || l.Effect.CastSlotLevel < 1 || l.Effect.CastSlotLevel > 9 {
 			return true
 		}
 		switch l.Effect.Spell {
 		case srd521.BlessSpell:
 			return !l.Linked || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
 		case srd521.GreaterInvisibilitySpell, srd521.StoneskinSpell:
-			return !higher || l.Effect.CastSlotLevel < 4 || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
+			return l.Effect.CastSlotLevel < 4 || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
 		case "shield-of-faith":
 			return !l.Linked || l.Effect.RecipientID != l.Recipient.String() && (l.Effect.RecipientID != "" || l.Recipient != l.Caster)
 		default:
@@ -69,14 +69,14 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	if lock {
 		locking = " FOR UPDATE OF p"
 	}
-	script, err := readScriptDispel(ctx, db, campaign, pc, now, plan.DispelHigher, lock)
+	script, err := readScriptDispel(ctx, db, campaign, pc, now, lock)
 	if err != nil {
 		return "", err
 	}
 	if script != nil {
 		plan.Targets = append(plan.Targets, *script)
 	}
-	depiction, err := readDispelDepiction(ctx, db, campaign, pc, now, plan.DispelHigher, lock)
+	depiction, err := readDispelDepiction(ctx, db, campaign, pc, now, lock)
 	if err != nil {
 		return "", err
 	}

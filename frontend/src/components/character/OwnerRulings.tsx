@@ -120,7 +120,7 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
     {open && <OwnedMagicValueControl campaignId={campaign.id} actorId={actor} />}
     {open && medicine && <MedicineHelperControl campaignId={campaign.id} actorId={actor} />}
     {open && faith && <FaithRecipientControl campaignId={campaign.id} actorId={actor} />}
-    {open && sheet?.scope === "cleric-1-cure-wounds-self-fixture" && <BanditAdmissionControl key={"bandit-admission:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
+    {open && <BanditAdmissionControl key={"bandit-admission:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <MagicOfferReadback key={"magic-offer:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && circle && <CircleFloorControl key={"circle-floor:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} knownAddresses={knownCircles} />}
     {open && sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&

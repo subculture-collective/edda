@@ -19,7 +19,7 @@ func TestNativeWarlockStartupChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hp := build.WarlockStartingHP()
+	hp := build.StartingHP()
 	sheet, err := srd521.Project(stats, 1, hp, hp, 0)
 	if err != nil {
 		t.Fatal(err)

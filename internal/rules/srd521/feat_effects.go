@@ -36,23 +36,26 @@ const (
 // FeatEffectCapability is the sheet capability a saved feat leaves.
 func featCapabilityID(id string) string { return "feat-" + id }
 
-// HasFeat recognizes the feat fixture, the styles of an admitted Fighter and
-// the Origin feats of a Warlock's lessons.
+// HasFeat recognizes the feats of the feat fixture and of a class record: its
+// Fighting Style, a Warlock's lessons and the feats its levels gave. A
+// multiclass fixture has only the styles of an admitted Fighter.
 func HasFeat(sheet *CharacterSheet, id string) bool {
 	if IsFeatSelectionFixture(sheet) {
 		return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == featCapabilityID(id) })
 	}
-	if IsClassFeatureFixture(sheet) && fixtureClassLevel(sheet, "warlock") > 0 {
-		return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
-			return c.ID == featCapabilityID(id) && c.SourceID == featCatalogue+id
-		})
+	if sheet == nil {
+		return false
 	}
-	_, isFighterStyle := fighterStyle(id)
-	fighter := IsClassFeatureFixture(sheet) && fixtureClassLevel(sheet, "fighter") > 0 ||
+	// Only a class with the Fighting Style feature has a style.
+	_, style := fighterStyle(id)
+	fighter := fixtureClassLevel(sheet, "fighter") > 0 ||
 		IsMulticlassFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 			return c.ID == "multiclass-proficiencies-fighter" && c.SourceID == multiclassSource
 		})
-	return isFighterStyle && (fighter || PaladinLevel(sheet) >= 2 || RangerCohortLevel(sheet) >= 2) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+	if style && !fighter && PaladinLevel(sheet) < 2 && RangerCohortLevel(sheet) < 2 || !style && !IsClassFeatureFixture(sheet) {
+		return false
+	}
+	return slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 		return c.ID == featCapabilityID(id) && c.SourceID == featCatalogue+id
 	})
 }
@@ -101,11 +104,10 @@ func armorFamilies[D any](families []ItemSourceFamily[D], armor func(*D) *ItemAr
 
 // featArmorClass derives the fixture's Armor Class: unarmored 10 plus
 // Dexterity, or the worn armor's base with the Dexterity its row prints, plus
-// a Shield, plus Defense while armor is worn. The class must be trained in the
-// armor's category.
-func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, class string, defense bool) (Value, error) {
+// a Shield, plus Defense while armor is worn. trained lists the categories the
+// character must be trained in to wear them.
+func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, trained []string, defense bool) (Value, error) {
 	dex := sheet.Abilities["dexterity"].Modifier.Value
-	trained := classTraitTable[class].armor
 	if f.Armor == "" {
 		terms := []Term{term("Unarmored", 10, "armor/unarmored"), term("dexterity", dex, "character/ability-modifiers")}
 		return featShield(f, trained, terms)
@@ -137,20 +139,75 @@ func featShield(f *FeatSelectionFixture, trained []string, terms []Term) (Value,
 	return derived(terms...), nil
 }
 
-// applyFeatEffects adds every saved feat's effect to the sheet.
+// featureArmorClass derives the Armor Class of a class feature record with no
+// bound value: the worn armor and Shield it is trained in with the Defense
+// style, or the class's own unarmored formula. Draconic Resilience replaces the
+// result later.
+func featureArmorClass(sheet *CharacterSheet, b *Build) (Value, error) {
+	dex := term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers")
+	worn := b.Armor
+	switch {
+	case worn == "none" && b.Class == "barbarian":
+		return BarbarianArmorClass(sheet, b.Shield), nil
+	case worn == "none" && b.Class == "monk" && !b.Shield:
+		return derived(monkUnarmoredDefense(sheet)...), nil
+	case worn == "leather-armor" && b.Class == "warlock" && !b.Shield:
+		// The Warlock's sheet keeps its earlier labels.
+		return derived(term("Leather Armor", 11, "armor/leather-armor"), dex), nil
+	case worn == "none":
+		worn = ""
+	case worn == "":
+		return Value{}, fmt.Errorf("invalid class feature fixture armor")
+	}
+	defense := b.Class == "paladin" && b.Features.PaladinStyle == "defense" ||
+		b.Class == "ranger" && b.Casting != nil && b.Casting.SpellCohort != nil && b.Casting.SpellCohort.FightingStyle == "defense"
+	return featArmorClass(sheet, &FeatSelectionFixture{Armor: worn, Shield: b.Shield}, ArmorTraining(b), defense)
+}
+
+// applyFeatEffects adds every saved feat's effect and the fixture's own Armor
+// Class to the sheet.
 func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 	f := b.FeatSelection
+	if err := applyFeatBenefits(sheet, f.Feats, f.FateSpent); err != nil {
+		return err
+	}
+	defense := slices.ContainsFunc(f.Feats, func(t SelectedFeat) bool { return t.Feat == "defense" })
+	ac, err := featArmorClass(sheet, f, classTraitTable[b.Class].armor, defense)
+	if err != nil {
+		return err
+	}
+	sheet.Defenses["armor-class"] = ac
+	return nil
+}
+
+// skilledValue names Skilled as the source of a skill's proficiency. A class
+// record's build already holds the skill; the feat fixture's does not.
+func skilledValue(skill Value, pb int) Value {
+	terms := slices.Clone(skill.Derivation)
+	for i, t := range terms {
+		switch t.SourceID {
+		case prefix + "character/skill-proficiencies":
+			terms[i] = Term{Label: "Skilled proficiency", Value: t.Value, SourceID: skilledSource}
+			return derived(terms...)
+		case prefix + "character/expertise":
+			return skill
+		}
+	}
+	return derived(append(terms, Term{Label: "Skilled proficiency", Value: pb, SourceID: skilledSource})...)
+}
+
+// applyFeatBenefits adds what each saved feat does to the sheet.
+func applyFeatBenefits(sheet *CharacterSheet, feats []SelectedFeat, fateSpent bool) error {
 	pb := sheet.Proficiency.Value
 	have := func(id string) bool {
-		return slices.ContainsFunc(f.Feats, func(t SelectedFeat) bool { return t.Feat == id })
+		return slices.ContainsFunc(feats, func(t SelectedFeat) bool { return t.Feat == id })
 	}
-	for _, saved := range f.Feats {
+	for _, saved := range feats {
 		for _, p := range saved.Proficiencies {
 			if !isSkilledSkill(p) {
 				continue
 			}
-			skill := sheet.Skills[p]
-			sheet.Skills[p] = derived(append(skill.Derivation, Term{Label: "Skilled proficiency", Value: pb, SourceID: skilledSource})...)
+			sheet.Skills[p] = skilledValue(sheet.Skills[p], pb)
 		}
 	}
 	sheet.PassivePerception = ProjectPassivePerception(sheet.Skills["perception"])
@@ -164,26 +221,25 @@ func applyFeatEffects(sheet *CharacterSheet, b *Build) error {
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Boon of Truesight)", Feet: BoonTruesightFeet, Source: prefix + "feats/boon-of-truesight"})
 	}
 	if have(FeatBoonOfIrresistibleOffense) {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{irresistibleAbilityPrefix + irresistibleAbility(f), "Boon of Irresistible Offense: Overwhelming Strike adds the " + irresistibleAbility(f) + " score", irresistibleSource, true})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{irresistibleAbilityPrefix + irresistibleAbility(feats), "Boon of Irresistible Offense: Overwhelming Strike adds the " + irresistibleAbility(feats) + " score", irresistibleSource, true})
 	}
 	// Boon of Fate: one Improve Fate use (boon_fate.go).
-	if f.FateSpent && !have(FeatBoonOfFate) {
+	if fateSpent && !have(FeatBoonOfFate) {
 		return fmt.Errorf("supported feat selection projection: Improve Fate spent without the Boon of Fate")
 	}
 	if have(FeatBoonOfFate) {
 		current := 1
-		if f.FateSpent {
+		if fateSpent {
 			current = 0
 		}
 		sheet.Resources = append(sheet.Resources, Resource{FateResource, "Improve Fate (Boon of Fate)", current, 1, fateSource})
 	}
-	ac, err := featArmorClass(sheet, f, b.Class, have("defense"))
-	if err != nil {
-		return err
-	}
-	sheet.Defenses["armor-class"] = ac
 	for i, c := range sheet.Capabilities {
-		switch strings.TrimPrefix(c.ID, "feat-") {
+		id, ok := strings.CutPrefix(c.ID, "feat-")
+		if !ok {
+			continue
+		}
+		switch id {
 		case "alert", "skilled", "magic-initiate", "archery", "defense", "two-weapon-fighting", FeatSavageAttacker, FeatGreatWeaponFighting, FeatGrappler, FeatBoonOfTruesight, FeatBoonOfIrresistibleOffense, FeatBoonOfCombatProwess, FeatBoonOfTheNightSpirit, FeatBoonOfDimensionalTravel, FeatBoonOfSpellRecall, FeatBoonOfFate:
 			sheet.Capabilities[i].Playable = true
 		}

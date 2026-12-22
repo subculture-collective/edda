@@ -135,7 +135,7 @@ func druidExtraCantrips(b *Build) int {
 func projectPrimalOrder(sheet *CharacterSheet, f *FeatureFixture) {
 	switch f.PrimalOrder {
 	case PrimalOrderWarden:
-		sheet.Capabilities = append(sheet.Capabilities, Capability{PrimalOrderWarden, "Warden (Primal Order: its martial weapon and medium armor training is recorded, not played)", wardenSource, false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{PrimalOrderWarden, "Warden (Primal Order: you can wear Medium armor; its martial weapon training is recorded, not played)", wardenSource, false})
 	case PrimalOrderMagician:
 		bonus := max(1, sheet.Abilities["wisdom"].Modifier.Value)
 		for _, skill := range []string{"arcana", "nature"} {

@@ -182,7 +182,7 @@ func TestIntegrationSilentImageVisualMovementAndObserver(t *testing.T) {
 		t.Fatalf("known destination even old80 %d %s", rec.Code, rec.Body)
 	}
 	moveIntent := castIntent("silent-image:move-silent-image", 0)
-	f.refused(castIntent("silent-image:move-silent-image", 1), "slotless")
+	f.refused(castIntent("silent-image:move-silent-image", 1), "takes no slot")
 	for _, field := range []string{"verbal", "somatic", "focus"} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2],'false') WHERE id=$1`, f.actor, field)
 	}

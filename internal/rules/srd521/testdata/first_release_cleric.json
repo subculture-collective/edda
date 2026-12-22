@@ -1,0 +1,92 @@
+{
+  "srd521": {
+    "abilities": {
+      "charisma": 14,
+      "constitution": 14,
+      "dexterity": 12,
+      "intelligence": 9,
+      "strength": 10,
+      "wisdom": 16
+    },
+    "armor": "none",
+    "casting": {
+      "choices": {
+        "cantrips": [
+          "Guidance",
+          "Sacred Flame",
+          "Thaumaturgy"
+        ],
+        "divine_order": "Protector",
+        "magic_initiate_ability": "wisdom",
+        "magic_initiate_cantrips": [
+          "Light",
+          "Mending"
+        ],
+        "magic_initiate_spell": "Detect Magic",
+        "magic_initiate_uses": 1,
+        "prepared_spells": [
+          "Bless",
+          "Cure Wounds",
+          "Guiding Bolt",
+          "Shield of Faith"
+        ]
+      },
+      "focus": true,
+      "prepared": true,
+      "shield_prepared": true,
+      "slots": 2,
+      "somatic": true,
+      "verbal": true
+    },
+    "class": "cleric",
+    "fighting_style": "",
+    "hit_dice": 1,
+    "second_wind": 0,
+    "shield": false,
+    "skills": [
+      "insight",
+      "religion",
+      "medicine",
+      "persuasion",
+      "perception",
+      "athletics",
+      "survival",
+      "nature"
+    ]
+  },
+  "srd521_creation": {
+    "ability_scores": {
+      "base": {
+        "charisma": 13,
+        "constitution": 14,
+        "dexterity": 12,
+        "intelligence": 8,
+        "strength": 10,
+        "wisdom": 15
+      },
+      "increases": {
+        "charisma": 1,
+        "intelligence": 1,
+        "wisdom": 1
+      },
+      "method": "standard",
+      "source_id": "srd-5.2.1:mechanic/backgrounds/acolyte/ability-increases/all-three-1"
+    },
+    "background": "Acolyte",
+    "equipment": [
+      "Calligrapher's Supplies",
+      "Prayer Book",
+      "Holy Symbol",
+      "Parchment (10)",
+      "Robe"
+    ],
+    "equipment_package": "b",
+    "origin": "Human",
+    "origin_feat": "Magic Initiate (Cleric; Wisdom)",
+    "remaining_gold": 118,
+    "species_feat": "Skilled (Athletics, Survival, Nature)",
+    "tool": "Calligrapher's Supplies",
+    "weapon_mastery": null
+  },
+  "srd521_size": "medium"
+}

@@ -158,12 +158,13 @@ func TestIntegrationEquipmentAction(t *testing.T) {
 	if receipt.Receipt.ACBefore != 19 || receipt.Receipt.ACAfter != 13 || dice.calls != 0 {
 		t.Fatalf("receipt=%+v dice=%d", receipt, dice.calls)
 	}
-	// Unknown/two-handed held equipment prevents a shield mutation.
+	// A two-handed weapon in the other hand doesn't keep the Shield on: only an
+	// attack with it needs both hands.
 	_, err = testPool.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,'Greatsword','weapon','common',true,1,'{"srd521_id":"greatsword"}')`, c.ID, pc.ID)
 	must(err)
 	intent = game.ActionIntent{ActorID: actor, Kind: srd521.EquipmentRemove, EntryID: shield.String()}
-	if prepare().Available {
-		t.Fatal("unresolved hands accepted")
+	if p := prepare(); !p.Available {
+		t.Fatalf("Shield stays on beside a Greatsword: %+v", p)
 	}
 	// Reload a caster fixture at an expiry boundary: one shield Utilize action
 	// expires concentration atomically and receipt replay never advances twice.

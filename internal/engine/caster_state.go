@@ -38,7 +38,7 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 	// A class feature fixture's or the isolated Monk's rest saves its Hit Dice
 	// and feature uses, and an entitled Sorcerer or Wizard its casting state.
 	if b.Features != nil || b.Monk != nil {
-		if b.Class == "paladin" && b.Casting != nil {
+		if (b.Class == "paladin" || b.Class == "cleric") && b.Casting != nil {
 			c := b.Casting.Concentration
 			current := ""
 			if c != nil {
@@ -63,13 +63,13 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 		}
 
 		saved := map[string]any{"hit_dice": b.HitDice, "features": b.Features}
+		if b.Monk != nil {
+			saved = map[string]any{"hit_dice": b.HitDice, "monk": b.Monk}
+		}
 		if b.Casting != nil {
 			saved["casting"] = b.Casting
 		}
 		fields, err := json.Marshal(saved)
-		if b.Monk != nil {
-			fields, err = json.Marshal(map[string]any{"hit_dice": b.HitDice, "monk": b.Monk})
-		}
 		if err != nil {
 			return err
 		}

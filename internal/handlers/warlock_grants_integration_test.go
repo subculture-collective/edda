@@ -233,6 +233,8 @@ func (f *featureTable) pactBonded() uuid.UUID {
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: "longsword"}), uuid.Nil))
 	var item uuid.UUID
 	f.must(testPool.QueryRow(context.Background(), `SELECT id FROM items WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon')`, f.actor).Scan(&item))
+	// The table's own Longsword goes away, which leaves a hand free.
+	f.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1 AND item_type='weapon' AND id<>$2`, f.actor, item)
 	return item
 }
 

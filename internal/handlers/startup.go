@@ -14,6 +14,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/internal/world"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
 )
@@ -270,6 +271,12 @@ func (h *StartupHandlers) StepCharacterInterview(w http.ResponseWriter, r *http.
 		Done:      result.Done,
 		Profile:   result.Profile,
 	})
+}
+
+// CreationOptions returns what a level 1 character of each class chooses. The
+// creation forms read it, and BuildWorld checks the choices against it.
+func (h *StartupHandlers) CreationOptions(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, srd521.CreationOptions())
 }
 
 func (h *StartupHandlers) BuildWorld(w http.ResponseWriter, r *http.Request) {

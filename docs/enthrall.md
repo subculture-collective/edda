@@ -1,6 +1,6 @@
 # Enthrall (SRD 5.2.1 p. 128)
 
-The isolated Warlock uses its actual level-two-or-higher pact slot and
+A Bard or Warlock casts Enthrall with a level 2 or higher slot and an
 Action with verbal and somatic components, no material or scaling.
 Visible known owned creatures within 60 feet are independently selected.
 Actual encounter foes fighting the caster or companions automatically

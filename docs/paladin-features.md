@@ -11,7 +11,9 @@ spellcasting or other production eligibility. Source facts are adapted from SRD 
 
 `stats.srd521` is a `paladin` build with the usual `features` object
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`,
-`armor_class`), `armor: "none"`, no `casting` and no older Fighter fields. Hit
+optional `armor_class`; see [armor and
+Shields](action-previews.md#armor-and-shields)), no `casting` and no older
+Fighter fields. Hit
 Die is d10; later levels take the fixed 6 plus Constitution, except one saved
 advancement. Saves are Wisdom and Charisma. The one extra field is
 `features.lay_on_hands_spent`. A counter above the pool, below 0 or set on another
@@ -382,7 +384,7 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 
 ## Not covered
 
-The Bless extension (#905, Bless runs on its own Cleric fixture path),
+The Bless extension (#905; [Bless](bless-recipients.md) itself is played),
 Banishment, Magic Circle and the other feature and level applications of #846
 stay in their own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
 and the [later items](spell-cohort.md#paladin-tracker-spells-later-items)

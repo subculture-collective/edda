@@ -181,6 +181,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = castHands(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		if held, err = meldGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
 			return nil, err
 		}
@@ -612,8 +617,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Reason = "True Strike requires your normal Magic action; slowed casting and Reactions are unavailable."
 		return result, nil
 	}
-	if result.DrawnDagger && intent.Kind != srd521.MartialAttack {
-		p.Available, p.Reason = false, "Drawing a Dagger to throw it requires your Attack turn, not a Reaction."
+	if result.Drawn && p.Available && intent.Kind != srd521.MartialAttack {
+		p.Available, p.Reason = false, "Hold this weapon first: only an attack on your own turn draws one."
 	}
 	if p.Available && (intent.Kind == srd521.SpellCast || intent.Kind == srd521.DetectMagicStudy || srd521.IsLifecycle(intent.Kind) || srd521.IsEquipment(intent.Kind) || intent.Kind == srd521.MartialAttack || strings.HasPrefix(intent.Kind, "combat-")) {
 		effects, err := faithRevision(ctx, database, campaign.ID, lock)
@@ -738,7 +743,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self; touch)"}}
 		p.Options = []string{"Cure Wounds; self only in the two-actor encounter; verbal and somatic components; 2d8 + Wisdom capped at maximum HP; one level 1 slot; Magic action."}
 	}
-	if active && intent.Kind == srd521.SpellCast && (intent.EntryID == srd521.BlessSpell || intent.EntryID == srd521.PaladinBlessEntry) && len(p.Targets) > 0 {
+	if active && intent.Kind == srd521.SpellCast && srd521.IsBlessEntry(intent.EntryID) && len(p.Targets) > 0 {
 		result.HealingTargets = nil
 		p.Targets = p.Targets[:1]
 		p.Options = append(p.Options, "Only yourself in the two-actor encounter.")
@@ -1018,7 +1023,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			switch {
 			case !active:
 				return unavailable("The Light property's extra attack needs your turn in an encounter.")
-			case encounter.Budget.LightWeapon == item:
+			case encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, result.Spare):
 				return unavailable("The Light property's extra attack needs a different Light weapon from the one your Attack action used.")
 			}
 		}
@@ -1261,7 +1266,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		weapon, knockOut := ReactionWeapon(intent.EntryID)
 		if weapon != trigger.WeaponID.String() {
-			return unavailable("The trigger requires its prepared equipped longsword.")
+			return unavailable("This Opportunity Attack uses the weapon that was offered with it.")
 		}
 		if knockOut {
 			p.Options = append(p.Options, srd521.KnockOutPreview())
@@ -1287,6 +1292,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	// Do not pretend arbitrary checks are encounter actions in this slice.
 	switch intent.Kind {
 	case srd521.ActionSurge:
+	case srd521.EquipmentEquip, srd521.EquipmentRemove:
+		if result.Hands == nil {
+			return unavailable("Armor and Shields are changed outside encounters. Weapons and Spellcasting Foci can be held or put away on your turn.")
+		}
+		if !p.Available {
+			return result, nil
+		}
+		handCost(result, encounter)
 	case combat.EncounterChampionCriticalMove:
 		prepareChampionCriticalMove(pc, intent, encounter, p)
 		if !p.Available {
@@ -2094,7 +2107,7 @@ func initiativeRecoveryNotes(pc domain.PlayerCharacter, entry string, p *ActionP
 		p.Options = append(p.Options, fmt.Sprintf("Perfect Focus: as you roll Initiative without Uncanny Metabolism, you regain Focus Points until you have %d (%d now).", change.After, change.Before))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/perfect-focus")
 	}
-	if f := envelope.Build.FeatSelection; f != nil && f.FateSpent {
+	if srd521.FateSpent(&envelope.Build) {
 		p.Options = append(p.Options, "Improve Fate: rolling Initiative regains its spent use.")
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/boon-of-fate")
 	}

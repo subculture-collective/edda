@@ -30,9 +30,9 @@ func TestIntegrationExplicitDaggerDrawThrow(t *testing.T) {
 			f.act(combat.EncounterStart, "", f.target, 18, 1)
 			dagger := f.equip("dagger", "Dagger")
 			f.exec(`UPDATE items SET equipped=false WHERE id=$1`, dagger)
-			f.refused(attackIntent(dagger, "finesse-"+tc.ability), "equipped")
+			f.refused(attackIntent(dagger, "finesse-"+tc.ability), "reaches 5 feet")
 			f.refused(attackIntent(dagger, "throw", "finesse-strength", "finesse-dexterity"), "")
-			f.refused(attackIntent(uuid.New(), "throw", "finesse-dexterity"), "equipped")
+			f.refused(attackIntent(uuid.New(), "throw", "finesse-dexterity"), "a weapon you own")
 			intent := attackIntent(dagger, "throw", "finesse-"+tc.ability)
 			p := f.previewIntent(intent)
 			terminal, err := f.featureEngine().PreviewWeaponAttack(t.Context(), f.campaign, dagger, "throw+finesse-"+tc.ability)
@@ -45,7 +45,7 @@ func TestIntegrationExplicitDaggerDrawThrow(t *testing.T) {
 				}
 				return
 			}
-			if !p.Available || p.Modifier == nil || p.Modifier.Value != tc.modifier || !strings.Contains(strings.Join(p.Options, " "), "Draw the owned Dagger") {
+			if !p.Available || p.Modifier == nil || p.Modifier.Value != tc.modifier || !strings.Contains(strings.Join(p.Options, " "), "You draw the Dagger as part of this throw") {
 				t.Fatalf("preview: %+v", p)
 			}
 			q := f.request(p, f.target)
@@ -88,5 +88,5 @@ func TestIntegrationDaggerDrawNeedsKnownFreeHand(t *testing.T) {
 	f.exec(`UPDATE items SET equipped=false WHERE id=$1`, dagger)
 	f.alsoEquip("sickle", "Sickle")
 	f.alsoEquip("sickle", "Second Sickle")
-	f.refused(attackIntent(dagger, "throw", "finesse-dexterity"), "known free hand")
+	f.refused(attackIntent(dagger, "throw", "finesse-dexterity"), "Both of your hands are full with Second Sickle and Sickle")
 }

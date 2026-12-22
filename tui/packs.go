@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -22,6 +23,8 @@ const purchasedKitSuffix = ":purchased-healers-kit"
 type packRequest struct {
 	engine.PreparedAction
 	campaign uuid.UUID
+	// name is the command that previewed it, when the intent alone doesn't say.
+	name string
 }
 type advancementEngine interface {
 	PreviewAdvancement(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
@@ -34,6 +37,9 @@ type toolEngine interface {
 }
 
 func (r *packRequest) command() string {
+	if r.name != "" {
+		return r.name
+	}
 	if r.Intent.Kind == srd521.FeaturePactOfTheBlade {
 		return "pact-blade"
 	}
@@ -66,7 +72,7 @@ func (r *packRequest) command() string {
 		return "ammo"
 	}
 	if srd521.IsEquipment(r.Intent.Kind) {
-		return "armor"
+		return "equipment"
 	}
 	if r.Intent.Kind == srd521.HeroicWarrior {
 		return "heroic-warrior"
@@ -75,7 +81,7 @@ func (r *packRequest) command() string {
 		return "champion-end-turn"
 	}
 	if r.Intent.Kind == combat.EncounterUnarmed {
-		return "champion-unarmed"
+		return "unarmed"
 	}
 	if r.Intent.Kind == combat.EncounterChampionCriticalMove {
 		return "champion-critical-move"
@@ -176,7 +182,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
 		}
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
-			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID [knock-out]"
+			command, what, usage = "unarmed", "Unarmed Strike", "/unarmed TARGET-ID [knock-out]"
 		}
 		if m.p.Intent.Kind == combat.EncounterChampionCriticalMove {
 			command, what, usage = "champion-critical-move", "Champion critical movement", "/champion-critical-move toward|away FEET"
@@ -206,11 +212,16 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				a.systemSay(target.UnavailableReason)
 				return nil, true
 			}
-			a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent, TargetID: target.ID}, m.campaign}
+			a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent, TargetID: target.ID}, m.campaign, ""}
 			a.systemSay(target.Label + ": " + strings.Join(m.p.Options, " ") + " /confirm-" + command + " or /cancel-" + command)
 			return nil, true
 		}
 		a.systemSay("That target is unavailable.")
+		return nil, true
+	case fightPreparedMsg:
+		if m.campaign == db.FromPgUUID(a.campaign.ID) {
+			a.fightPrepared(m)
+		}
 		return nil, true
 	case packPreparedMsg:
 		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
@@ -225,7 +236,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			return nil, true
 		}
-		a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign}
+		a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign, ""}
 		cmd := a.records.pack.command()
 		a.systemSay(strings.Join(m.p.Options, " ") + " /confirm-" + cmd + " or /cancel-" + cmd)
 	case packConfirmedMsg:
@@ -251,7 +262,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -276,6 +287,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
 			return nil, true
+		}
+		if f[0] == "/fight" {
+			return a.previewFight(ctx, campaign, f), true
 		}
 		if f[0] == "/pact-blade" {
 			return a.previewPactBlade(ctx, campaign, strings.Fields(m.Input)), true
@@ -547,7 +561,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /ammo-store AMMO-ID STORE-ID or /ammo-store AMMO-ID remove; /recover-ammo searches the last battlefield.")
 			return nil, true
 		}
-		if f[0] == "/don" || f[0] == "/doff" {
+		if f[0] == "/don" || f[0] == "/doff" || f[0] == "/hold" || f[0] == "/stow" {
 			reader, supported := a.engine.(interface {
 				PreviewArmor(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
 			})
@@ -555,12 +569,12 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				if id, err := uuid.Parse(f[1]); err == nil {
 					a.turnBusy = true
 					return func() tea.Msg {
-						p, err := reader.PreviewArmor(ctx, campaign, id, f[0] == "/doff")
+						p, err := reader.PreviewArmor(ctx, campaign, id, f[0] == "/doff" || f[0] == "/stow")
 						return packPreparedMsg{campaign, p, err}
 					}, true
 				}
 			}
-			a.systemSay("Use /don or /doff ARMOR-ID from inventory.")
+			a.systemSay("Use /don or /doff ARMOR-ID for armor and Shields, and /hold or /stow ITEM-ID for weapons and Spellcasting Foci. The inventory lists the IDs.")
 			return nil, true
 		}
 		if f[0] == "/consult" {
@@ -649,25 +663,28 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /champion-critical-move decline or /champion-critical-move toward|away FEET immediately after a qualified Champion Critical Hit.")
 			return nil, true
 		}
-		if f[0] == "/champion-initiative" || f[0] == "/champion-unarmed" {
+		if f[0] == "/champion-unarmed" {
+			f[0] = "/unarmed"
+		}
+		if f[0] == "/champion-initiative" || f[0] == "/unarmed" {
 			reader, supported := a.engine.(interface {
 				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
 			})
 			var prepare func(context.Context, uuid.UUID) (*game.ActionPreview, error)
-			usage := "Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a qualified target."
-			if f[0] == "/champion-unarmed" {
+			usage := "Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a target."
+			if f[0] == "/unarmed" {
 				usage += " Add knock-out to knock it out instead of killing it."
 				knockOut := f[len(f)-1] == srd521.KnockOutOption
 				if knockOut {
 					f = f[:len(f)-1]
 				}
 				other, ok := a.engine.(interface {
-					PreviewChampionUnarmed(context.Context, uuid.UUID, bool) (*game.ActionPreview, error)
+					PreviewUnarmed(context.Context, uuid.UUID, bool) (*game.ActionPreview, error)
 				})
 				supported = ok
 				if ok {
 					prepare = func(ctx context.Context, campaign uuid.UUID) (*game.ActionPreview, error) {
-						return other.PreviewChampionUnarmed(ctx, campaign, knockOut)
+						return other.PreviewUnarmed(ctx, campaign, knockOut)
 					}
 				}
 			} else if supported {
@@ -713,19 +730,19 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
 			advance, supported := a.engine.(advancementEngine)
-			if supported && len(f) >= 2 && len(f) <= 10 && (f[1] == "fixed" || f[1] == "roll") {
+			if supported && len(f) >= 2 && len(f) <= 20 && (f[1] == "fixed" || f[1] == "roll") {
 				a.turnBusy = true
 				return func() tea.Msg {
 					p, err := advance.PreviewAdvancement(ctx, campaign, strings.Join(f[1:], "+"))
 					return packPreparedMsg{campaign, p, err}
 				}, true
 			}
-			a.systemSay("Use /advance fixed or /advance roll. Wizards add learn-wizard-spell/id twice and prepare-wizard-spell/id per new preparation. Add scholar/skill at level 2, subclass/evoker and two learn-savant/id at 3, learn-wizard-cantrip/id at 4, and one learn-savant/id at 5. Clerics add learn-cantrip/id or learn-spell/id when due, with subclass/life-domain at level 3 and blessed-strikes/divine-strike or blessed-strikes/potent-spellcasting at level 7. Bards add expertise/skill/skill or college-of-lore/skill/skill/skill when due, then learn-bard-cantrip/id, learn-bard-spell/id or learn-discovery/id for each new spell. Sorcerers add learn-sorcerer-cantrip/id, learn-sorcerer-spell/id, learn-metamagic/first/second or affinity/fire when due. For optional replacements use swap-cantrip/old/new, swap-bard-cantrip/old/new, swap-bard-spell/old/new, swap-discovery/old/new, swap-sorcerer-cantrip/old/new, swap-sorcerer-spell/old/new or swap-metamagic/old/new. Druids add cantrip/id, spell/id and form/id when due, subclass/circle-of-the-land at level 3, fury/potent-spellcasting or fury/primal-strike at level 7, and optionally replace-cantrip/old/new. Fighters may add keep, archery, defense, great-weapon-fighting or two-weapon-fighting. Then add champion for level 3, a new mastery weapon for levels 4, 10 or 16 (use underscores for spaces), or a second style for level 7.")
+			a.systemSay("Use /advance fixed or /advance roll, followed by each choice this level asks for, separated by spaces. Your character sheet lists the choices and their names once you have the XP. Repeat a verb for each new spell, such as learn-spell/bless learn-spell/command. Put skills, Metamagic options and replacements in one choice, such as expertise/arcana/history or swap-cantrip/OLD/NEW. Fighters first add keep or a new Fighting Style: archery, defense, great-weapon-fighting or two-weapon-fighting. They then add champion for level 3, a new mastery weapon for levels 4, 10 and 16 (light_crossbow), or a second style for level 7. Choose feats after advancing with /choices.")
 			return nil, true
 		}
 		if f[0] == "/utilize" && len(f) == 3 {

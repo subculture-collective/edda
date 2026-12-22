@@ -119,29 +119,29 @@ func TestClassFeatureFixturesProjectOnlyTheirLevelFeatures(t *testing.T) {
 func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
 	for _, name := range []string{"barbarian2", "barbarian7", "barbarian18", "monk7"} {
 		for reason, mutate := range map[string]func(*featureBuild){
-			"not entitled":   func(f *featureBuild) { f.build.Features.Entitled = false },
-			"other profile":  func(f *featureBuild) { f.build.Features.Profile = "imported" },
-			"no entitlement": func(f *featureBuild) { f.build.Features = nil },
-			"forged level":   func(f *featureBuild) { f.level = 8 },
-			"level six":      func(f *featureBuild) { f.level = 6 },
-			"level one":      func(f *featureBuild) { f.level = 1 },
-			"other class":    func(f *featureBuild) { f.build.Class = "paladin" },
-			"fighter":        func(f *featureBuild) { f.build.Class = "fighter" },
-			"casting":        func(f *featureBuild) { f.build.Casting = &CastingBuild{} },
-			"fighting style": func(f *featureBuild) { f.build.FightingStyle = "defense" },
-			"armored":        func(f *featureBuild) { f.build.Armor = "chain-mail" },
-			"shield":         func(f *featureBuild) { f.build.Shield = true },
-			"second wind":    func(f *featureBuild) { f.build.SecondWind = 1 },
-			"expertise":      func(f *featureBuild) { f.build.Expertise = f.build.Skills[:1] },
-			"no armor class": func(f *featureBuild) { f.build.Features.ArmorClass = 0 },
-			"too little XP":  func(f *featureBuild) { f.xp = 299 },
-			"forged HP":      func(f *featureBuild) { f.hp++ },
-			"extra hit dice": func(f *featureBuild) { f.build.HitDice++ },
-			"forged rages":   func(f *featureBuild) { f.build.Features.RageSpent = 7 },
-			"negative rages": func(f *featureBuild) { f.build.Features.RageSpent = -1 },
+			"not entitled":    func(f *featureBuild) { f.build.Features.Entitled = false },
+			"other profile":   func(f *featureBuild) { f.build.Features.Profile = "imported" },
+			"no entitlement":  func(f *featureBuild) { f.build.Features = nil },
+			"forged level":    func(f *featureBuild) { f.level = 8 },
+			"level six":       func(f *featureBuild) { f.level = 6 },
+			"level one":       func(f *featureBuild) { f.level = 1 },
+			"other class":     func(f *featureBuild) { f.build.Class = "paladin" },
+			"fighter":         func(f *featureBuild) { f.build.Class = "fighter" },
+			"casting":         func(f *featureBuild) { f.build.Casting = &CastingBuild{} },
+			"fighting style":  func(f *featureBuild) { f.build.FightingStyle = "defense" },
+			"armored":         func(f *featureBuild) { f.build.Armor = "chain-mail" },
+			"shield":          func(f *featureBuild) { f.build.Shield = true },
+			"second wind":     func(f *featureBuild) { f.build.SecondWind = 1 },
+			"expertise":       func(f *featureBuild) { f.build.Expertise = f.build.Skills[:1] },
+			"low armor class": func(f *featureBuild) { f.build.Features.ArmorClass = 9 },
+			"too little XP":   func(f *featureBuild) { f.xp = 299 },
+			"forged HP":       func(f *featureBuild) { f.hp++ },
+			"extra hit dice":  func(f *featureBuild) { f.build.HitDice++ },
+			"forged rages":    func(f *featureBuild) { f.build.Features.RageSpent = 7 },
+			"negative rages":  func(f *featureBuild) { f.build.Features.RageSpent = -1 },
 		} {
 			// A Barbarian derives its Armor Class and may carry a Shield.
-			if strings.HasPrefix(name, "barbarian") && (reason == "no armor class" || reason == "shield") {
+			if strings.HasPrefix(name, "barbarian") && (reason == "low armor class" || reason == "shield") {
 				continue
 			}
 			f := newFeatureBuild(t, name)

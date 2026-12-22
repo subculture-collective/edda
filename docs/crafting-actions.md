@@ -6,11 +6,12 @@ crafting and scroll scribing. Source: SRD 5.2.1 pp. 91–94, 99 and 103, with p.
 record, the payment point and the bounds under [Edda
 adaptations](#edda-adaptations) are not SRD text.
 
-**No supported character build records a Smith's Tools, Woodcarver's Tools or
-Herbalism Kit proficiency.** Human Soldier Fighter records Dice Set and Human
-Acolyte Cleric records Calligrapher's Supplies. The older tool-bound projects
-are tested with isolated proficiencies; an ordinary Acolyte can craft Ink as
-described below.
+**Few characters record a tool proficiency.** A Monk made with [class
+choices](class-creation.md) records the one tool it chose, which can be Smith's
+Tools or Woodcarver's Tools. The fixed Human Soldier Fighter records Dice Set and
+the fixed Human Acolyte Cleric records Calligrapher's Supplies, so that Cleric
+can craft Ink as described below. No created character records a Herbalism Kit;
+that project is tested with an isolated proficiency.
 
 ## Products
 

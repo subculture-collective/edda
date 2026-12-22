@@ -107,8 +107,8 @@ func TestBarbarianProgressionSourceRows(t *testing.T) {
 			if after.WalkingSpeed() != speed || BarbarianAttacks(after) != attacks {
 				t.Fatal("incorrect speed or Attack count")
 			}
-			if _, ok := SupportedTransition(&f.build, after, level); ok {
-				t.Fatal("advanced twice")
+			if _, err := Advance(&f.build, after, level, "fixed", nil); err == nil {
+				t.Fatal("advanced again without the next level's XP")
 			}
 		})
 	}
@@ -135,6 +135,31 @@ func TestBarbarianProgressionIncompleteChoices(t *testing.T) {
 				t.Fatal("accepted incomplete choice")
 			}
 		})
+	}
+}
+
+// A Barbarian whose background and feats already gave every class skill still
+// takes level 3: Primal Knowledge then has no skill to add.
+func TestPrimalKnowledgeWithEverySkillKnown(t *testing.T) {
+	f := barbarianAdvancer(t, 2)
+	f.build.Features.BarbarianChoices.Berserker, f.build.Features.BarbarianChoices.PrimalSkill = false, ""
+	if err := bindBarbarianStep(&f.build, 2, []string{"subclass/" + Berserker}); err == nil {
+		t.Fatal("a skill is still open, but none was needed")
+	}
+	f.build.Skills = slices.Clone(BarbarianClassSkills)
+	groups := barbarianLevelChoices(&f.build, 3)
+	if slices.ContainsFunc(groups, func(g CasterLevelChoice) bool { return g.Verb == "primal-skill" }) {
+		t.Fatalf("offered a skill: %+v", groups)
+	}
+	if err := bindBarbarianStep(&f.build, 2, []string{"subclass/" + Berserker}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Advance(&f.build, f.sheet(), 2, "fixed", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.level, f.hp = 3, f.hp+9
+	if !slices.Equal(f.build.Skills, BarbarianClassSkills) || !f.build.Features.BarbarianChoices.valid(&f.build, 3) || f.sheet().Scope == "" {
+		t.Fatalf("level 3: %+v", f.build)
 	}
 }
 

@@ -159,6 +159,16 @@ func NPCWisdomSave(target, ruling []byte, damageType string) (int, error) {
 			return 0, unknown
 		}
 		block = &m
+	case srd521.FoeProfile:
+		// A ruling written for a roster foe still answers; without one its
+		// stat block does.
+		if len(ruling) == 0 {
+			_, m, err := RosterFoe(target)
+			if err != nil {
+				return 0, unknown
+			}
+			block = m
+		}
 	}
 	if block != nil {
 		for _, kinds := range [][]string{block.Resistances, block.Immunities, block.Vulnerabilities} {

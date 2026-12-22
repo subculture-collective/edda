@@ -1,4 +1,5 @@
 import type { ActionPreview, CharacterSheetProjection, CheckReceipt as Receipt, DerivedValue } from '../../api/types';
+import { advancingFixture } from '../../lib/advancement';
 import { formatCampaignSeconds } from '../../lib/campaignTime';
 import { concentrationName } from '../../lib/concentrationName';
 import { ActionPreviewPanel } from './ActionPreviewPanel';
@@ -11,39 +12,39 @@ import { deathSaveText } from './deathSaveText';
 // What each supported concentration spell does; other spells show only their name.
 const concentrationEffects: Record<string, string> = { 'detect-magic': ': sensing magic within 30 feet', 'shield-of-faith': ': +2 AC', 'spirit-guardians': ': 15-foot Emanation around you' };
 
-// The server's scope names each fixture's class and level.
+// The server's scope starts with the class and level.
 function sheetLevel(scope: string): string {
-  return /^(?:fighter|cleric|bard|barbarian|monk|druid|ranger|sorcerer|wizard)-(\d+)-/.exec(scope)?.[1] ?? '1';
+  return /^[a-z]+-(\d+)-/.exec(scope)?.[1] ?? '1';
 }
 const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-// The Bard, Barbarian and Monk are projected only as isolated test fixtures.
-const classFixtures: Record<string, string> = { barbarian: 'Barbarian fixture', bard: 'Bard fixture', monk: 'Monk fixture' };
-
 export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialPreview }: { readonly campaignId?: string; readonly actorId?: string; readonly sheet: CharacterSheetProjection; readonly receipts?: readonly Receipt[]; readonly initialPreview?: ActionPreview }) {
   const className = sheet.scope.split('-')[0];
-  const isFeatFixture = sheet.scope.endsWith('-feat-selection-isolated-fixture');
-  const isChoiceFixture = sheet.scope.endsWith('-creation-choices-isolated-fixture') || isFeatFixture;
-  const classFixture = isChoiceFixture ? `${capitalized(className)} fixture` : classFixtures[className];
-  // Two Barbarian fixtures exist, so each note follows the scope's suffix.
-  const isFeatureFixture = sheet.scope.endsWith('-features-isolated-fixture');
+  // Until its starting equipment is chosen, a new character has no class features.
+  const isUnfinished = sheet.scope.endsWith('-creation-choices-isolated-fixture');
+  const hasClassFeatures = sheet.scope.endsWith('-features-isolated-fixture');
+  const level = Number(sheetLevel(sheet.scope));
+  const levelWaiting = hasClassFeatures && level < 20 && sheet.progression.current_xp >= sheet.progression.next_level_xp && !advancingFixture(sheet);
+  const equipmentChoice = sheet.creation_choices?.some(choice => choice.kind === 'starting-equipment');
   return <section aria-label="SRD character sheet" className="space-y-5 text-champagne">
-    <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheetLevel(sheet.scope)} {classFixture ?? (sheet.spellcasting ? 'Cleric fixture' : 'Fighter')} · Sheet values and previews</p>
+    <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheetLevel(sheet.scope)} {capitalized(className)} · Sheet values and previews</p>
     <section aria-label="Rules coverage" className="border border-gold/40 bg-ink/40 p-3 text-sm">
-      <h3 className="font-heading text-gold">Supported SRD slice</h3>
+      <h3 className="font-heading text-gold">What the rules cover</h3>
       <p>{sheet.coverage.supported_scope}</p>
-      <p className="mt-2 text-pewter">Status: partial. {sheet.coverage.qualified_register_entries} of {sheet.coverage.register_entries} register scopes have full conformance evidence. The roadmap still tracks {sheet.coverage.planned_character_scopes} character/advancement scopes, {sheet.coverage.planned_world_scopes} world scopes and {sheet.coverage.planned_spell_item_scopes} spell/item source families separately. Edda does not claim Full Rules support.</p>
+      <p className="mt-2 text-pewter">This is part of the SRD 5.2.1 rules, not all of them.</p>
     </section>
     <p>HP {sheet.hp.value} / {sheet.max_hp.value}{sheet.temporary_hp ? ` (+${sheet.temporary_hp} temporary)` : ''}{sheet.temporary_hp_offer ? ` · ${sheet.temporary_hp_offer} new temporary waiting for your choice` : ''}{sheet.fly_speed ? ` · Fly ${sheet.fly_speed} ft.` : ''}{sheet.size ? ` · Size ${sheet.size}${sheet.enlarged_by ? ' (enlarged)' : ''}` : ''}{sheet.exhaustion ? ` · Exhaustion ${sheet.exhaustion} (−${2 * sheet.exhaustion} to D20 Tests, −${5 * sheet.exhaustion} ft. Speed)` : ''} · XP {sheet.progression.current_xp} / {sheet.progression.next_level_xp}</p>
+    {levelWaiting && <p className="text-sm">You have the experience for level {level + 1}. Make your open choices in the action menu first.</p>}
     <p className="text-sm text-pewter">Inspect a value to see its calculation and source identifiers.</p>
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
     {sheet.untrained_armor && <p className="text-sm text-ruby">{sheet.untrained_armor}</p>}
-    {isFeatFixture && <section aria-label="Feats" className="space-y-1 text-sm">
-      <p className="text-pewter">Isolated feat selection test fixture. Its class levels, background and species grant these feats; character creation and advancement never produce it. {sheet.creation_choices?.some(choice => choice.entry_id.startsWith('human/')) ? 'Choose a size and one skill before selecting the Versatile feat.' : sheet.creation_choices?.some(choice => choice.entry_id.startsWith('background/')) ? 'Choose one background package from the action menu. Review the equipment, gold and proficiencies before confirming.' : sheet.creation_choices?.some(choice => choice.kind === 'select-feat') ? 'Preview and confirm the open feat from the action menu; each grant is taken once.' : 'Its feats are saved and can’t be changed.'} Ability score increases and the effects of Skilled, Alert, Defense, Archery and Two-Weapon Fighting apply to the sheet; Magic Initiate’s spells are recorded; other feat benefits aren’t playable yet.</p>
-      <ul>{sheet.feat_grants?.map(grant => <li key={grant.grant} className="wrap-break-word">{grant.label}: {grant.name ? `${grant.name}${grant.increases ? ` (${grant.increases})` : ''}${grant.detail ? ` (${grant.detail})` : ''}` : grant.unavailable ? `unavailable. ${grant.unavailable}` : grant.compose?.length ? `open. Its linked choices aren’t offered in the web app yet; the terminal takes ${grant.compose.map(entry => `/choose ${entry}`).join(' or ')}` : 'open'}</li>)}</ul>
+    {!!sheet.feat_grants?.length && <section aria-label="Feats" className="space-y-1 text-sm">
+      <h3 className="font-heading text-gold">Feats</h3>
+      <ul>{sheet.feat_grants?.map(grant => <li key={grant.grant} className="wrap-break-word">{grant.label}: {grant.name ? `${grant.name}${grant.increases ? ` (${grant.increases})` : ''}${grant.detail ? ` (${grant.detail})` : ''}` : grant.unavailable ? `unavailable. ${grant.unavailable}` : 'open. Choose it in the action menu below.'}</li>)}</ul>
     </section>}
-    {isChoiceFixture && !isFeatFixture && <p className="text-sm text-pewter">Isolated creation choice test fixture for a starting equipment package or a subclass. {sheet.creation_choices?.length ? 'Preview and confirm the open choice from the action menu; it is taken once.' : 'Its choice is saved and can’t be changed.'} It derives no Armor Class and has no supported attack, spell or class feature effect. Character creation and advancement never produce it.</p>}
-    {classFixture && !isFeatureFixture && !isChoiceFixture && <p className="text-sm text-pewter">{sheet.scope.startsWith('bard-') ? 'Isolated Jack of All Trades test fixture. Skill values include the bonus where it applies; confirm a skill check from the action menu.' : 'Isolated Fast Movement test fixture. Its entitlement supplies the unarmored Armor Class. Encounter movement and removing worn chain mail are in the action menu; weapon attacks are unavailable.'} Character creation and advancement never produce it.</p>}
+    {isUnfinished && (equipmentChoice
+      ? <p className="border border-gold/40 bg-gold/10 p-3 text-sm">Choose your starting equipment to finish this character. Pick a package under “Creation choices” in the action menu below, read the preview, then confirm it. You choose once. Until then the sheet has no Armor Class, attacks, spells or class features.</p>
+      : <p className="text-sm text-pewter">{sheet.creation_choices?.length ? 'Preview and confirm the open choice from the action menu; it is taken once.' : 'Its choice is saved and can’t be changed.'} This sheet has no Armor Class, attacks, spells or class features yet.</p>)}
     <dl className="grid gap-3 sm:grid-cols-2">
       <RuleValue label="Proficiency" value={sheet.proficiency} />
       <RuleValue label="Maximum HP" value={sheet.max_hp} />
@@ -78,7 +79,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {sheet.resistances.map(source => <p key={source.id}>{capitalized(source.damage_type)}: {source.name} (ends: {source.ends})<small className="block break-all text-pewter">{source.origin}</small></p>)}
       <p className="text-sm text-pewter">The server halves damage of a resisted type once, rounded down, however many sources you have.</p>
     </section>}
-    {isFeatureFixture && <p className="text-sm text-pewter">Isolated class feature test fixture. Its entitlement supplies the Armor Class; character creation and advancement never produce it. It has no supported attack or Focus action. A Barbarian’s Rage can be entered and extended on its encounter turn; while it lasts it gives Resistance, Rage Damage and Advantage on Strength checks and saves. A Fighter, Bard, Cleric or Druid fixture lists its class uses and spell slots; a Fighter’s Second Wind, Action Surge and Indomitable are playable, and a Bard’s Bardic Inspiration and a Druid’s Wild Shape only count and recover. A Short Rest spends Hit Dice and regains one Rage, Second Wind or Wild Shape use, every Action Surge use and, from Bard level 5, every Bardic Inspiration use; a Long Rest regains everything, including Indomitable and spell slots.</p>}
+    {hasClassFeatures && <p className="text-sm text-pewter">Your class uses and spell slots are listed under Resources, and Capabilities shows which features Edda can play. Use a playable one from the action menu. A Short Rest can spend Hit Dice and restores the uses its rules allow; a Long Rest restores Hit Points, uses and spell slots.</p>}
     {sheet.prone && <section aria-label="Conditions">
       <h3 className="font-heading text-gold">Conditions</h3>
       <p>Prone.</p>
@@ -104,7 +105,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
         ? <p key={spell.id}>{spell.label} · Granted action · {spell.choices?.[0]?.label}</p>
         : <p key={spell.id}>{spell.label} · {spell.known ? 'Known' : 'Unknown'} · {spell.prepared ? 'Prepared' : 'Not prepared'} · Components: {spell.components.join(', ')} ({spell.components_available ? 'available' : 'unavailable'}) · {spell.playable === false ? 'Effect unavailable' : spell.slot_levels.length ? `Supported slots: ${spell.slot_levels.join(', ')}` : 'Cantrip: no slot'}</p>)}
       {sheet.spellcasting.choices && <p>Divine Order: {sheet.spellcasting.choices.divine_order} · Magic Initiate ({sheet.spellcasting.choices.magic_initiate_ability}): {sheet.spellcasting.choices.magic_initiate_spell}</p>}
-      {!sheet.spellcasting.ability ? null : sheet.scope.endsWith('-spirit-guardians-isolated-fixture') ? <p className="text-sm text-pewter">Isolated Spirit Guardians test fixture. Its entitlement supplies the spell save DC and alignment; character creation and advancement never produce it. Cast it from the action menu on your turn in an encounter.</p> : <p className="text-sm text-pewter">Human Acolyte Cleric creation is supported. Recorded spell choices are listed here; Cure Wounds on self or a prepared willing, conscious adjacent ally outside encounters and Shield of Faith on self are playable with level 1 slots; Detect Magic is playable once per Long Rest through the recorded Magic Initiate free use. A recorded Light cantrip is playable on one object you carry or that is unattended outside encounters. Other effects, conditions and targets remain unavailable.</p>}
+      {sheet.spellcasting.ability && <p className="text-sm text-pewter">Cast a spell from the action menu. The preview says who or what it can target and why it may be unavailable.</p>}
     </section>}
     {(sheet.light || sheet.spellcasting?.spells.some(spell => spell.id === 'light' && spell.playable)) && <section aria-label="Active Light">
       <h3 className="font-heading text-gold">Light</h3>
@@ -114,12 +115,11 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {sheet.spellcasting && <section aria-label="Concentration and recovery">
       <h3 className="font-heading text-gold">Concentration and recovery</h3>
       <p>{sheet.concentration ? `${concentrationName(sheet.concentration)}${concentrationEffects[sheet.concentration.spell] ?? ''}. Started ${formatCampaignSeconds(sheet.concentration.started_at)}; expires ${formatCampaignSeconds(sheet.concentration.expires_at)}.` : 'No concentration effect active.'}</p>
-      <p className="text-sm text-pewter">Confirm quiet downtime or an uninterrupted rest from the action menu. One hour permits spending a d8 Hit Die; only an eight-hour Long Rest restores Cleric slots. Rest interruptions and wider effects remain unavailable.</p>
+      <p className="text-sm text-pewter">Confirm quiet downtime or an uninterrupted rest from the action menu. One hour permits spending Hit Dice; an eight-hour Long Rest restores spell slots.</p>
     </section>}
     <h3 className="font-heading text-gold">Skills</h3>
     <dl className="grid gap-3 sm:grid-cols-2">{Object.entries(sheet.skills).map(([name,value]) => <RuleValue key={name} label={name} value={value} />)}</dl>
     {campaignId && actorId && <ActionPreviewPanel key={`${campaignId}:${actorId}`} campaignId={campaignId} actorId={actorId} sheet={sheet} initialPreview={initialPreview} />}
-    {!classFixture && <p className="text-sm text-pewter">Fighter advancement supports level 1 to 2 at 300 earned XP. Choose fixed or rolled HP and retain Defense and the recorded mastery choices. Action Surge supports one extra Action except Magic on your owned active ordinary encounter turn. Select Edda’s bounded Easy Strength (Athletics) DC 10 fixture to open Tactical Mind after a failed check. Ordinary sheet checks still need adjudication; later levels remain unavailable.</p>}
     <h3 className="font-heading text-gold">Resources</h3>
     {sheet.resources.map(resource => <p key={resource.id}>{resource.label}: {resource.current} / {resource.maximum}<small className="block break-all text-pewter">{resource.source_id}</small></p>)}
     {sheet.focus_save_dc && <dl><RuleValue label="Focus save DC" value={sheet.focus_save_dc} score /></dl>}
@@ -133,7 +133,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {sheet.spellbook.signature && <p>Signature Spells (always prepared): {sheet.spellbook.signature.join(', ')}</p>}
       {sheet.spellbook.savant && <p>Evocation Savant (added free): {sheet.spellbook.savant.join(', ')}</p>}
       {sheet.spellbook.mastery && <p>Spell Mastery (always prepared): {sheet.spellbook.mastery.join(', ')}</p>}
-      <p className="text-sm text-pewter">Casting these spells is not playable yet.</p>
+      {!sheet.spellcasting && <p className="text-sm text-pewter">Casting these spells is not playable yet.</p>}
     </section>}
     <h3 className="font-heading text-gold">Capabilities</h3>
     {sheet.capabilities.map(capability => <p key={capability.id}>{capability.label} ({capability.id === 'tactical-mind' ? 'saved failed-check window only' : capability.playable ? 'supported' : 'read only'})<small className="block break-all text-pewter">{capability.source_id}</small></p>)}

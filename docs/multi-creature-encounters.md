@@ -16,6 +16,11 @@ A creature whose facts also say `"side": "ally"` is a friendly NPC. It is
 never offered as a target; it joins the encounter of its group's foes as an
 ally.
 
+The owner's [foe initiative ruling](gm-rulings.md#admit-foes-for-initiative)
+needs no property. Up to six creatures admitted for a character at its location
+join one fight, each with its own stat block, distance, cover and light. Two or
+more of them share the group `srd521-admitted-foes`.
+
 ## Data model
 
 - `Encounter.Actors` holds the player and every foe in initiative order. Each
@@ -102,6 +107,10 @@ ally.
 - Spell attacks, Chain Lightning and the afflictions offer each foe by its
   own distance, sight and cover. A Chromatic Orb focuses each foe it leaps
   to, so every attack reads that foe's facts.
+- A foe admitted by the owner's ruling carries no spell ruling of its own.
+  Spells read its facts from the admission and its stat block, and an area
+  without a written ruling needs exactly one creature in reach. See
+  [spells and weapons against a ruled foe](gm-rulings.md#spells-and-weapons-against-a-ruled-foe).
 
 ## Still single-foe
 

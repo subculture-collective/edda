@@ -248,3 +248,22 @@ func TestIntegrationClassFeatGrantsAndEpicBoon(t *testing.T) {
 		})
 	}
 }
+
+// A class record that took Boon of Fate regains and spends the same use.
+func TestIntegrationBoonOfFateOnAClassRecord(t *testing.T) {
+	f := newResourceTable(t, "fighter", 19, 11)
+	f.spend(map[string]any{"fate_spent": true, "feats": []map[string]any{{"grant": "level-19", "feat": srd521.FeatBoonOfFate, "increases": map[string]int{"charisma": 1}}}})
+	f.monkWolfFoe(5)
+	uses := func(want string) {
+		t.Helper()
+		if got := f.resources(f.sheet())[srd521.FateResource]; got != want {
+			t.Fatalf("Improve Fate %s, want %s", got, want)
+		}
+	}
+	uses("0/1")
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	uses("1/1")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 15, 3)
+	f.act(combat.EncounterFate, srd521.FatePenalty, uuid.Nil, 4, 4)
+	uses("0/1")
+}

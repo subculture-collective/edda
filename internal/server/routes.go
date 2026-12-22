@@ -130,7 +130,8 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 					r.Get("/", campaignH.ListCampaigns)
 					r.Post("/", campaignH.CreateCampaign)
 					r.Route("/start", func(r chi.Router) {
-						// The trinket roll calls no model.
+						// The class options and the trinket roll call no model.
+						r.Get("/creation-options", startupH.CreationOptions)
 						r.Get("/trinket", startupH.PreviewCreationTrinket)
 						r.Post("/trinket", startupH.RollCreationTrinket)
 						models := r.With(needsModel)

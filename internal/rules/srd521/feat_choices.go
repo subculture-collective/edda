@@ -17,8 +17,8 @@ import (
 //	<grant>/skilled/athletics+stealth+thieves-tools
 //	<grant>/magic-initiate/list=cleric+ability=wisdom+cantrips=guidance,light+spell=bless
 //
-// The terminal's /choose takes the entry as typed; the web sheet names the
-// entry shape and offers no form for it yet.
+// The terminal's /choose takes the entry as typed. The web sheet composes it
+// from pickers on a class record.
 
 const (
 	skilledFeat       = "skilled"

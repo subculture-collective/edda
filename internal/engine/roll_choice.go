@@ -154,6 +154,17 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	return receipt, "srd_encounter", "Escape grapple", note + " " + text, nil
 }
 
+// spendFate and regainFate write Improve Fate's use (Boon of Fate) on the
+// record that owns the character's feats: the feat fixture, the class features
+// or the Monk.
+const (
+	spendFate = `CASE
+		WHEN stats#>'{srd521,feat_selection}' IS NOT NULL THEN jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true')
+		WHEN stats#>'{srd521,monk}' IS NOT NULL THEN jsonb_set(stats,'{srd521,monk,fate_spent}','true')
+		ELSE jsonb_set(stats,'{srd521,features,fate_spent}','true') END`
+	regainFate = `stats#-'{srd521,feat_selection,fate_spent}'#-'{srd521,monk,fate_spent}'#-'{srd521,features,fate_spent}'`
+)
+
 // spendRollChoice saves what the chosen feature spent.
 func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r *srd521.RollChoiceReceipt) error {
 	if !r.Spent {
@@ -168,7 +179,7 @@ func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	case srd521.RollTactical:
 		update = `jsonb_set(stats,'{srd521,features,second_wind_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,second_wind_spent}')::int,0)+1))`
 	case srd521.RollFate:
-		update = `jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true'::jsonb)`
+		update = spendFate
 	case srd521.RollLuck:
 		update = `jsonb_set(stats,'{srd521,features,luck_spent}','1'::jsonb)`
 	case srd521.RollHeroic:

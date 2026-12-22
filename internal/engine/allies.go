@@ -315,7 +315,7 @@ func resumeFoeOnAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 // roster NPC. Mitigation stays type-specific, but HP, death and Undead Fortitude
 // settle once. A later attack or delayed effect still owns its own occurrence.
 func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, encounter *combat.Encounter, attack *srd521.AttackReceipt) (int, error) {
-	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target)
+	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target, encounter)
 	if err != nil {
 		return 0, err
 	}

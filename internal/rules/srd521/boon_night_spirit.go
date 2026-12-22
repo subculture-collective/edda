@@ -1,7 +1,6 @@
 package srd521
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 )
@@ -64,22 +63,10 @@ func ShadowyFormResistances() []ResistanceSource {
 	return out
 }
 
-// HasNightSpirit reports a stored feat selection fixture that holds the boon.
-// It reads only the entitled fixture's saved feats, like the sheet does.
+// HasNightSpirit reports a stored build that holds the boon. It reads only the
+// saved feats of an entitled record, like the sheet does.
 func HasNightSpirit(stats []byte) bool {
-	var envelope struct {
-		Build struct {
-			Feats *FeatSelectionFixture `json:"feat_selection"`
-		} `json:"srd521"`
-	}
-	if json.Unmarshal(stats, &envelope) != nil {
-		return false
-	}
-	f := envelope.Build.Feats
-	if f == nil || f.Profile != FeatSelectionFixtureProfile || !f.Entitled {
-		return false
-	}
-	return slices.ContainsFunc(f.Feats, func(t SelectedFeat) bool { return t.Feat == FeatBoonOfTheNightSpirit })
+	return slices.ContainsFunc(storedFeats(stats), func(t SelectedFeat) bool { return t.Feat == FeatBoonOfTheNightSpirit })
 }
 
 // NightSpiritReceiptKind is the receipt kind of Merge with Shadows.

@@ -104,7 +104,7 @@ func clairvoyanceWardUnknown(ctx context.Context, db statedb.DBTX, campaign, des
 	return false, rows.Err()
 }
 func prepareClairvoyance(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
-	const unavailable = "No qualified GM-authorized familiar or obvious sensor location within 1 mile."
+	const unavailable = "The GM has not ruled a familiar or obvious place within 1 mile for the sensor."
 	var r srd521.ClairvoyanceRuling
 	if !readContact(pc.Stats, srd521.ClairvoyanceRulingKey, &r) {
 		return unavailable, nil

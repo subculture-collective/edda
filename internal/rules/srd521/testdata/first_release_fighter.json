@@ -1,0 +1,68 @@
+{
+  "srd521": {
+    "abilities": {
+      "charisma": 12,
+      "constitution": 14,
+      "dexterity": 15,
+      "intelligence": 8,
+      "strength": 16,
+      "wisdom": 10
+    },
+    "armor": "chain-mail",
+    "class": "fighter",
+    "fighting_style": "defense",
+    "hit_dice": 1,
+    "second_wind": 2,
+    "shield": true,
+    "skills": [
+      "athletics",
+      "intimidation",
+      "perception",
+      "survival",
+      "insight",
+      "history",
+      "medicine",
+      "nature"
+    ]
+  },
+  "srd521_creation": {
+    "ability_scores": {
+      "base": {
+        "charisma": 12,
+        "constitution": 13,
+        "dexterity": 14,
+        "intelligence": 8,
+        "strength": 15,
+        "wisdom": 10
+      },
+      "increases": {
+        "constitution": 1,
+        "dexterity": 1,
+        "strength": 1
+      },
+      "method": "standard",
+      "source_id": "srd-5.2.1:mechanic/backgrounds/soldier/ability-increases/all-three-1"
+    },
+    "background": "Soldier",
+    "equipment": [
+      "Chain Mail",
+      "Greatsword",
+      "Flail",
+      "Javelin (8)",
+      "Dungeoneer's Pack",
+      "Longsword",
+      "Shield"
+    ],
+    "origin": "Human",
+    "origin_feat": "Savage Attacker",
+    "remaining_gold": 29,
+    "species_feat": "Skilled (History, Medicine, Nature)",
+    "tool": "Dice Set",
+    "weapon_mastery": [
+      "Longsword",
+      "Greatsword",
+      "Javelin"
+    ]
+  },
+  "srd521_size": "medium"
+}

@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -832,10 +831,10 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 }
 
 // offerOpportunity suspends the active NPC before a voluntary step from 5 to
-// 10 feet for the player's Longsword Opportunity Attack decision, and reports
-// whether it did. flee marks a Command Flee, which keeps moving away after the
-// decision. The player needs an equipped Longsword, its Reaction and no
-// Incapacitated condition, and nothing may stop its Opportunity Attacks.
+// 10 feet for the player's Opportunity Attack decision, and reports whether it
+// did. flee marks a Command Flee, which keeps moving away after the decision.
+// The player needs a melee weapon in hand, its Reaction and no Incapacitated
+// condition, and nothing may stop its Opportunity Attacks.
 func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun, flee bool) (bool, error) {
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Effects().SpeedZero || encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Cover != "none" || *encounter.Space.DistanceFeet != 5 {
 		return false, nil
@@ -849,13 +848,12 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	if player == nil {
 		return false, ErrActionRefresh
 	}
-	var weapon uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 AND properties->>'srd521_id'='longsword' ORDER BY id LIMIT 1 FOR UPDATE`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(player.ID)).Scan(&weapon)
-	if err != nil && err != pgx.ErrNoRows {
+	weapon, err := game.OpportunityWeapon(ctx, tx, campaignID, player.ID)
+	if err != nil {
 		return false, err
 	}
 	// An Incapacitated player has no Reaction to take.
-	if err != nil || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
+	if weapon == uuid.Nil || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
 		return false, nil
 	}
 	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision, Flee: flee}

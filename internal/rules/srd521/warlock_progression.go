@@ -23,7 +23,7 @@ func projectWarlockProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	if level >= 19 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/warlock/epic-boon", false})
 	}
-	if b.Advancement == nil && level < 20 && xp >= clericLevelXP[level+1] && completeWarlockRow(b, level) {
+	if level < 20 && xp >= clericLevelXP[level+1] && completeWarlockRow(b, level) {
 		sheet.WarlockLevelChoices = warlockLevelChoices(b, level+1)
 	}
 }
@@ -140,7 +140,7 @@ func warlockLevelChoices(b *Build, level int) []CasterLevelChoice {
 		return groups
 	}
 	slices.Sort(sameTier)
-	add("replace-arcanum", "Replace a Mystic Arcanum", 1, sameTier, slices.Compact(oldArcana))
+	add("replace-arcanum", "Replace a Mystic Arcanum (same spell level)", 1, sameTier, slices.Compact(oldArcana))
 	return groups
 }
 
@@ -150,7 +150,7 @@ func bindWarlockStep(b *Build, from int, entries []string) error {
 	if level < 2 || level > 20 {
 		return fmt.Errorf("this fixture cannot advance to Warlock level %d", level)
 	}
-	if b.Advancement != nil || !completeWarlockRow(b, from) {
+	if !completeWarlockRow(b, from) {
 		return fmt.Errorf("complete the current Warlock level's invocations, spells and subclass choices before advancing")
 	}
 	next := cloneWarlockBuild(b)
@@ -223,7 +223,7 @@ func bindWarlockStep(b *Build, from int, entries []string) error {
 		details = append(details, ContactOtherPlaneSpell+" becomes always prepared")
 	}
 	if slices.Contains(asiLevels("warlock"), level) || level == 19 {
-		details = append(details, "Select a feat on the separate feat fixture")
+		details = append(details, chooseFeatAfter)
 	}
 	if PactSlots(level) != PactSlots(from) || PactSlotLevel(level) != PactSlotLevel(from) {
 		details = append(details, fmt.Sprintf("Pact Magic slots %d of level %d → %d of level %d", PactSlots(from), PactSlotLevel(from), PactSlots(level), PactSlotLevel(level)))

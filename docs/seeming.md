@@ -1,6 +1,6 @@
 # Seeming (SRD 5.2.1 p. 160)
 
-The isolated Sorcerer casts at level 5 or higher with the actual Action
+Any class that has Seeming casts it with a level 5 or higher slot, an Action
 and verbal/somatic components, no material or concentration. The eight-hour
 appearance has no slot scaling. GM-witnessed actual bodies and per-recipient
 visual appearances use the same exact body and on-person gear validation as

@@ -164,7 +164,7 @@ func resolveFailedSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 		}
 	}
 	if r.Fate != nil {
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+spendFate+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
 			return nil, err
 		}
 	}

@@ -1,10 +1,12 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -14,8 +16,8 @@ import (
 )
 
 // equipmentActivationKey keeps the legacy fixture identities strict and
-// recognizes the purchased shapes for supported Leather and Shield. A bought
-// Shield needs separate verification of its settled receipt before use.
+// recognizes the purchased shapes of armor and Shields. A bought Shield needs
+// separate verification of its settled receipt before use.
 func equipmentActivationKey(raw []byte) string {
 	var props map[string]json.RawMessage
 	if json.Unmarshal(raw, &props) != nil {
@@ -32,13 +34,8 @@ func equipmentActivationKey(raw []byte) string {
 	if len(props) != 2 || json.Unmarshal(props["srd521_item"], &identity) != nil {
 		return ""
 	}
-	var key string
-	switch identity {
-	case srd521.EquipmentIdentityForSlug("leather-armor"):
-		key = "leather-armor"
-	case srd521.ShieldIdentity:
-		key = "shield"
-	default:
+	key, _, _ := strings.Cut(strings.TrimPrefix(identity, "srd-5.2.1:content/items/"), "/")
+	if identity != srd521.EquipmentIdentityForSlug(key) || !srd521.IsWearable(key) {
 		return ""
 	}
 	var purchase struct {
@@ -64,12 +61,15 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Only owned ordinary Leather Armor, chain mail or shield fixtures with supported training and free hands are available."
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		return r, nil
-	}
+	p.Reason = "Only armor, a Shield, a weapon, a Spellcasting Focus or your spellbook can be worn or held."
 	id, err := uuid.Parse(intent.EntryID)
 	if err != nil {
+		return r, nil
+	}
+	if hands, err := prepareHands(ctx, database, campaign, pc, intent, p, id, lock); err != nil || hands != nil {
+		return hands, err
+	}
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return r, nil
 	}
 	locking := ""
@@ -77,7 +77,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		locking = " FOR UPDATE"
 	}
 	// Fingerprint and lock the selected item plus ALL equipped items: a second
-	// suit, unknown weapon or changed ownership must invalidate the preview.
+	// suit, another held item or changed ownership must invalidate the preview.
 	rows, err := database.Query(ctx, `SELECT id,item_type,rarity,properties,equipped,quantity,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND (id=$3 OR equipped) ORDER BY id`+locking, campaign.ID, pc.ID, id)
 	if err != nil {
 		return nil, err
@@ -104,39 +104,38 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		return nil, err
 	}
 	var selected *item
-	hands := 0
-	armors := map[string]int{}
+	worn, suits, shields := "none", 0, 0
 	for n := range items {
 		i := &items[n]
 		key := equipmentActivationKey(i.Properties)
 		if i.ID == id {
 			selected = i
-			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || key == "" || (key != "leather-armor" && key != "chain-mail" && key != "shield") {
+			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || !srd521.IsWearable(key) {
 				return r, nil
 			}
 		}
-		if !i.Equipped {
+		if !i.Equipped || i.Type != "armor" {
 			continue
 		}
-		if i.Quantity != 1 || key == "" || i.Rarity != "common" {
+		if i.Quantity != 1 || i.Rarity != "common" {
 			return r, nil
 		}
 		switch {
-		// A creation Cleric's chain shirt stays worn; only chain mail and the
-		// Shield change.
-		case i.Type == "armor" && (key == "leather-armor" || key == "chain-mail" || key == "chain-shirt"):
-			armors[key]++
-		case i.Type == "armor" && key == "shield":
-			armors[key]++
-			hands++
-		case i.Type == "weapon" && key == "longsword":
-			hands++
+		case key == "shield":
+			shields++
+		case srd521.IsWearable(key):
+			suits++
+			worn = key
 		default:
 			return r, nil
 		}
 	}
-	if selected == nil || hands > 2 || armors["leather-armor"]+armors["chain-mail"]+armors["chain-shirt"] > 1 || armors["shield"] > 1 {
+	if selected == nil || suits > 1 || shields > 1 {
 		return r, nil
+	}
+	held, err := ReadUnconsciousObjects(ctx, database, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
 	}
 	var e struct {
 		Build srd521.Build `json:"srd521"`
@@ -144,7 +143,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	if err = json.Unmarshal(pc.Stats, &e); err != nil {
 		return nil, err
 	}
-	if (e.Build.Armor == "leather-armor") != (armors["leather-armor"] == 1) || (e.Build.Armor == "chain-mail") != (armors["chain-mail"] == 1) || (e.Build.Armor == "chain-shirt") != (armors["chain-shirt"] == 1) || e.Build.Shield != (armors["shield"] == 1) {
+	if build := cmp.Or(e.Build.Armor, "none"); build != worn || e.Build.Shield != (shields == 1) {
 		p.Reason = "Inventory and build disagree; equipment changes require a reconciled fixture."
 		return r, nil
 	}
@@ -174,12 +173,27 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 			return r, nil
 		}
 	}
-	if intent.Kind == srd521.EquipmentEquip && ((key == "shield" && (hands >= 2 || e.Build.Shield)) || (key == "chain-mail" && e.Build.Armor != "none")) {
+	if intent.Kind == srd521.EquipmentEquip && key == "shield" {
+		if e.Build.Shield {
+			p.Reason = "You already carry a Shield; you can use only one."
+			return r, nil
+		}
+		grapples, err := grapplingHands(ctx, database, campaign.ID, pc.ID)
+		if err != nil {
+			return nil, err
+		}
+		if reason := handsReason(held, len(grapples)); reason != "" {
+			p.Reason = reason
+			return r, nil
+		}
+	}
+	if intent.Kind == srd521.EquipmentEquip && key != "shield" && worn != "none" {
+		p.Reason = "Take off the armor you are wearing first; one suit is worn at a time."
 		return r, nil
 	}
-	// A supported caster must retain a free hand for its recorded components.
-	// Broader focus/weapon and War Caster arrangements remain unavailable.
-	if e.Build.Casting != nil && (hands > 1 || (intent.Kind == srd521.EquipmentEquip && key == "shield" && hands >= 1)) {
+	// The older caster fixtures state their components as always at hand, so
+	// they must keep a hand free. A class record's hands are read at each cast.
+	if hands := len(held.Drop); e.Build.Casting != nil && e.Build.Features == nil && (hands > 1 || (intent.Kind == srd521.EquipmentEquip && key == "shield" && hands >= 1)) {
 		p.Reason = "The supported caster fixture requires a free hand for spell components."
 		return r, nil
 	}
@@ -208,7 +222,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	receipt.ACBefore = before.Defenses["armor-class"].Value
 	receipt.ACAfter = after.Defenses["armor-class"].Value
 	receipt.SpeedBefore, receipt.SpeedAfter = before.WalkingSpeed(), after.WalkingSpeed()
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, items, now, intent})
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, items, held, now, intent})
 	if err != nil {
 		return nil, err
 	}
@@ -220,27 +234,16 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	p.CostStatus = "fixture-only"
 	p.Costs = []ActionCost{{ResourceID: "campaign-seconds", Amount: receipt.TimeAfter - now}}
 	p.Options = []string{fmt.Sprintf("%s %s; AC %d to %d; %d seconds of uninterrupted downtime. Shield: one Utilize action, accounted as six seconds outside combat.", intent.Kind, key, receipt.ACBefore, receipt.ACAfter, receipt.TimeAfter-now)}
-	if key == "shield" && readItemIdentity(selected.Properties).Bought {
-		carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
-		if err != nil {
-			return nil, err
-		}
-		if carrierOf(carriers, id) != nil {
-			p.Available = false
-			p.Reason = "Retrieve the Shield from cargo first."
-			return r, nil
-		}
+	carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
+	if err != nil {
+		return nil, err
 	}
-	if key == "leather-armor" {
-		carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
-		if err != nil {
-			return nil, err
-		}
-		if carrierOf(carriers, id) != nil {
-			p.Available = false
-			p.Reason = "Retrieve Leather Armor from cargo first."
-			return r, nil
-		}
+	if carrierOf(carriers, id) != nil {
+		p.Available = false
+		p.Reason = "Retrieve " + wearableName(key) + " from cargo first."
+		return r, nil
+	}
+	if key == "leather-armor" && e.Build.Class == "warlock" {
 		p.Options = []string{fmt.Sprintf("%s Leather Armor (11 + Dexterity modifier), AC %d to %d in 60 seconds. Light armor training from Warlock. No Strength requirement or Stealth penalty.", intent.Kind, receipt.ACBefore, receipt.ACAfter)}
 	}
 	if receipt.SpeedAfter != 0 {
@@ -250,11 +253,27 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	return r, nil
 }
 
-func LeatherHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc statedb.PlayerCharacter, item statedb.Item) bool {
-	if db == nil || item.ItemType != "armor" || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
+// wearableName names a suit or the Shield in a sentence: "Leather Armor",
+// "the Shield".
+func wearableName(key string) string {
+	if key == "shield" {
+		return "the Shield"
+	}
+	words := strings.Split(key, "-")
+	for i, word := range words {
+		words[i] = strings.ToUpper(word[:1]) + word[1:]
+	}
+	return strings.Join(words, " ")
+}
+
+// ArmorHint reports that the owner can put on or take off this armor or
+// Shield, or hold or put away this weapon, focus or spellbook, now.
+func ArmorHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc statedb.PlayerCharacter, item statedb.Item) bool {
+	if db == nil || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
 		return false
 	}
-	if equipmentActivationKey(item.Properties) != "leather-armor" {
+	_, hand := srd521.ReadHandItem(item.Properties)
+	if !hand && (item.ItemType != "armor" || !srd521.IsWearable(equipmentActivationKey(item.Properties))) {
 		return false
 	}
 	kind := srd521.EquipmentEquip

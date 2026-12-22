@@ -403,6 +403,7 @@ type Srd521BanditAdmission struct {
 	DistanceFeet      int32
 	Cover             string
 	Light             string
+	StatBlock         string
 }
 
 type Srd521BanditDisclosure struct {

@@ -16,7 +16,7 @@ export function AdvancementReceipt({ receipt }: { readonly receipt: Receipt }) {
       ? <p>Current HP unchanged. Proficiency Bonus and Fast Movement are derived from the new level; no other feature is granted.</p>
       : receipt.class
       ? <p>Current HP unchanged. Proficiency Bonus, features and resources are derived from the new level; no subclass, spell or other choice is granted.</p>
-      : <p>Current HP unchanged. Defense and mastery choices retained. Level-two Action Surge supports one extra Action except Magic on your owned active ordinary encounter turn. Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.</p>}
+      : <p>Current HP unchanged. Defense and mastery choices retained. Level-two Action Surge supports one extra Action except Magic on your owned active ordinary encounter turn. Tactical Mind supports a saved failed check from Edda’s Easy Strength (Athletics) check, DC 10.</p>}
     <details><summary className="min-h-11 cursor-pointer py-2">Inspect advancement sources</summary>{receipt.source_ids.map(id => <p key={id} className="break-all text-pewter">{id}</p>)}</details>
   </section>;
 }

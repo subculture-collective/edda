@@ -101,8 +101,8 @@ func TestFighterProgressionSourceRows(t *testing.T) {
 			if err != nil || len(selected) != kinds || f.build.HitDice != level-1 || f.build.Features.SecondWindSpent != 1 {
 				t.Fatal("masteries or spent resources lost")
 			}
-			if _, ok := SupportedTransition(&f.build, after, level); ok {
-				t.Fatal("one-decision fixture advanced twice")
+			if _, err := Advance(&f.build, after, level, "fixed", nil); err == nil {
+				t.Fatal("advanced again without the next level's XP")
 			}
 		})
 	}

@@ -12,8 +12,10 @@ Source facts are adapted from SRD 5.2.1 PDF pp. 71-76, 97 and 104-106.
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`). The
 Warlock uses a d8 and fixed 5 Hit Points, Wisdom and Charisma saving throws, and
 the shared [advancement](character-advancement.md) moves it up one level once.
-It wears no armor, so its Armor Class is the unarmored 10 plus Dexterity, which
-Mage Armor replaces; a stated `armor_class` is never used. A missing field means
+Its Armor Class is the unarmored 10 plus Dexterity, which Mage Armor replaces,
+or the Light armor it wears ([armor and
+Shields](action-previews.md#armor-and-shields)); a stated `armor_class` is never
+used. A missing field means
 none chosen or none spent:
 
 | Field | Meaning |
@@ -309,10 +311,9 @@ feat:
   and the level choices list it once, without the three names; the web form asks
   for them, and in the terminal they are typed after `/choose` or `/advance`.
 
-A General feat, a feat already taken by another lesson and Magic Initiate,
-which this fixture cannot cast, are refused. The fixture records no
-background or species feat, so the lesson is compared only with other
-lessons.
+A General feat, a feat the Warlock already has and Magic Initiate, which a
+lesson can't give yet, are refused. A feat already held may come from another
+lesson, from a level or from the background.
 
 ## Mystic Arcanum (#1554, #1555, #1556, #1557)
 

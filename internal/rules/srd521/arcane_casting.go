@@ -164,6 +164,21 @@ func arcaneAccess(b *Build, level int, id string) (prepared, inBook bool) {
 	return prepared, slices.Contains(book.Book, id)
 }
 
+// preparedOwnSpell reports a prepared spell from a list the class may prepare
+// from: its printed one, the lists a Bard's Magical Secrets adds and the Druid
+// cantrips of a Ranger's Druidic Warrior. A record without class features holds
+// spells from any list, but not the Paladin's smites.
+func preparedOwnSpell(b *Build, id string) bool {
+	if !slices.Contains(b.Casting.SpellCohort.Spells, id) {
+		return false
+	}
+	if b.Features == nil && !slices.Contains([]string{DivineSmiteSpell, DivineFavorSpell, SearingSmiteSpell, ShiningSmiteSpell}, id) {
+		return true
+	}
+	_, other := otherListLevel(id)
+	return SpellOnClassList(b.Class, id) || (b.Class == "bard" && other) || (b.Casting.SpellCohort.DruidicWarrior && SpellOnClassList("druid", id))
+}
+
 // CohortEntitled reports a cohort spell the caster can cast in some way: an
 // entitled Cleric spell, a prepared Sorcerer or Wizard spell, or a Ritual in a
 // Wizard's spellbook.
@@ -176,90 +191,15 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
-	if id == DimensionDoorSpell && (!isSorcererCaster(b) || level < 7) {
-		return false
-	}
-	if id == TeleportCircleSpell && !slices.Contains([]string{"bard", "sorcerer", "wizard"}, b.Class) {
-		return false
-	}
-	if id == MisleadSpell && !slices.Contains([]string{"bard", "warlock", "wizard"}, b.Class) {
-		return false
-	}
-	if id == ClairvoyanceSpell && !slices.Contains([]string{"bard", "cleric", "sorcerer", "wizard"}, b.Class) {
-		return false
-	}
-	if (id == DancingLightsSpell || id == MageHandSpell) && !isArcaneCaster(b) {
-		return false
-	}
-	if id == ArcaneSwordSpell && b.Class != "wizard" && b.Class != "bard" {
-		return false
-	}
-	if id == HallucinatoryTerrainSpell && !slices.Contains([]string{"bard", "druid", "warlock", "wizard"}, b.Class) {
-		return false
-	}
-	if id == TrueStrikeSpell && (!isSorcererCaster(b) || level < 1 || level > 20) {
-		return false
-	}
-	if id == SummonDragonSpell && (b.Class != "sorcerer" || !isSorcererCaster(b) || level < 9 || !slices.Contains(sorcererAlwaysPrepared(b, level), id)) {
-		return false
-	}
-	if id == ScryingSpell && !slices.Contains([]string{"bard", "cleric", "druid", "warlock", "wizard"}, b.Class) {
-		return false
-	}
-	if id == PrivateSanctumSpell && (b.Class != "wizard" || !isArcaneCaster(b)) {
-		return false
-	}
-	if id == ProgrammedIllusionSpell && b.Class != "bard" && b.Class != "wizard" {
-		return false
-	}
-	if id == MagicMouthSpell && b.Class != "wizard" && b.Class != "bard" {
-		return false
-	}
-	if id == InstantSummonsSpell && b.Class != "wizard" {
-		return false
-	}
-	if id == GlibnessSpell && b.Class != "bard" && b.Class != "warlock" {
-		return false
-	}
-	if id == SpeakDeadSpell && b.Class != "wizard" && b.Class != "cleric" && b.Class != "bard" && !(isWarlockCaster(b) && level >= WhispersGraveLevel && hasInvocation(b, FeatureWhispersGrave)) {
-		return false
-	}
-	if id == IllusoryScriptSpell && !slices.Contains([]string{"bard", "warlock", "wizard"}, b.Class) {
-		return false
-	}
-	if id == ContactOtherPlaneSpell && b.Class != "wizard" && b.Class != "warlock" {
-		return false
-	}
-	if id == IdentifySpell && b.Class != "bard" && b.Class != "wizard" {
-		return false
-	}
-	if id == LegendLoreSpell && !(b.Class == "bard" || b.Class == "cleric" || b.Class == "wizard" || (b.Class == "sorcerer" && level >= 9 && isSorcererCaster(b))) {
-		return false
-	}
-	if id == SendingSpell && (!isArcaneCaster(b) || b.Class != "wizard") {
-		return false
-	}
-	if id == MessageSpell {
-		class, ok := cohortClassOf(b)
-		return ok && class.id == "ranger" && level >= 2 && b.Casting.SpellCohort.DruidicWarrior && slices.Contains(b.Casting.SpellCohort.Spells, id)
-	}
-	if id == MagicAuraSpell && (!isArcaneCaster(b) || b.Class != "wizard") {
-		return false
-	}
-	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
-		return false
-	}
-	if (id == ShieldOfFaithSpell || id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
-		return false
+	// Magic Initiate's spells are always prepared, for every class.
+	if initiateHolds(b, id) {
+		return true
 	}
 	if isWarlockCaster(b) {
 		return warlockEntitled(b, level, id)
 	}
-	if isInitiateCaster(b) {
-		return initiateHolds(b, id)
-	}
 	if !isArcaneCaster(b) {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (id == FindFamiliarSpell && hasWildCompanion(b, level)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && (slices.Contains(b.Features.BlessedCantrips, id) || slices.Contains(paladinAlwaysPrepared(b, level), id))) || (isRangerCaster(b) && id == HuntersMarkSpell)
+		return preparedOwnSpell(b, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (id == FindFamiliarSpell && hasWildCompanion(b, level)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && (slices.Contains(b.Features.BlessedCantrips, id) || slices.Contains(paladinAlwaysPrepared(b, level), id))) || (isRangerCaster(b) && id == HuntersMarkSpell)
 	}
 	// A Draconic Spells spell counts as a Sorcerer spell, listed or not.
 	if _, listed := classListSpell(b.Class, id); !listed && !slices.Contains(sorcererAlwaysPrepared(b, level), id) {
@@ -306,12 +246,6 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if choice == ContactPatronChoice && (!isWarlockCaster(b) || level < ContactPatronLevel || spell.ID != ContactOtherPlaneSpell) {
 		return "Contact Patron requires Warlock level 9 and Contact Other Plane."
-	}
-	if spell.ID == MessageSpell {
-		class, ok := cohortClassOf(b)
-		if !ok || class.id != "ranger" || level < 2 || !b.Casting.SpellCohort.DruidicWarrior {
-			return "Message needs the isolated Ranger Druidic Warrior source."
-		}
 	}
 	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
 		if slot != 0 || !CohortEntitledFor(b, level, spell, choice) {
@@ -416,11 +350,11 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if choice == CohortFavoredEnemy {
 		return FavoredEnemyReason(b, level, spell, slot)
 	}
+	if isInitiateChoice(choice) || isInitiateCaster(b) || initiateHolds(b, spell.ID) && !classPrepares(b, level, spell.ID) {
+		return initiateAccessReason(b, level, spell, choice, slot)
+	}
 	if isWarlockCaster(b) {
 		return WarlockAccessReason(b, level, spell, choice, slot)
-	}
-	if isInitiateCaster(b) {
-		return initiateAccessReason(b, spell, choice, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {

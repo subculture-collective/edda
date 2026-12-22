@@ -4,6 +4,7 @@ import { APIError } from '../../api/client';
 import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type PreparedAction } from '../../api/actions';
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
 import type { ItemResponse, TurnResponse } from '../../api/types';
+import { equipmentChange } from './handItems';
 
 type InventoryProps = { campaignId: string; actorId: string; dying?: boolean };
 
@@ -13,7 +14,7 @@ export function EquipmentPacks(props: InventoryProps) {
     <InventoryAction {...props} mode="tool check" />
     <InventoryAction {...props} mode="writing" />
     <InventoryAction {...props} mode="consult" />
-    <InventoryAction {...props} mode="armor" />
+    <InventoryAction {...props} mode="equipment" />
     <InventoryAction {...props} mode="lamp" />
     <InventoryAction {...props} mode="berry eat" />
     <InventoryAction {...props} mode="berry give" />
@@ -28,7 +29,7 @@ export function EquipmentPacks(props: InventoryProps) {
   </>;
 }
 
-function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'armor' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'healers kit' | 'greater potion' }) {
+function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & { mode: 'unpack' | 'tool check' | 'writing' | 'consult' | 'equipment' | 'lamp' | 'berry eat' | 'berry give' | 'crush summons' | 'oil pour' | 'oil ignite' | 'tinderbox fire' | 'ammo store' | 'ammo recovery' | 'healers kit' | 'greater potion' }) {
   const unpack = mode === 'unpack';
   const targeted = mode === 'berry give' || mode === 'healers kit';
   const targetLabel = mode === 'healers kit' ? 'Helping ally' : 'Co-located recipient';
@@ -45,7 +46,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     'greater potion':['greater-potion','Greater Potion of Healing','Drink Greater Potion of Healing'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
-    armor: ['armor', 'Leather Armor', 'Change armor'],
+    equipment: ['armor', 'Armor, weapons and foci', 'Change equipment'],
     lamp: ['lamp', 'Lamp fuel', 'Lamp fuel'],
     consult: ['consult', 'Book checks', 'Consult book'],
     'tool check': ['tool', 'Tool checks', 'Roll tool check'],
@@ -93,7 +94,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
       entry: item.id + ':write-' + n, label: item.name + ' — ' + n + (n === 1 ? ' sheet' : ' sheets'),
     })) : [];
-    if (mode === 'armor') return item.can_change_leather ? [{ entry: item.id, label: (item.equipped ? 'Remove ' : 'Don ') + item.name }] : [];
+    if (mode === 'equipment') return item.can_change_armor ? [{ entry: item.id, label: equipmentChange(item) }] : [];
     if (mode === 'consult') return item.can_consult ? [{ entry: item.id + ':consult', label: item.name }] : [];
     if (unpack) return item.can_unpack ? [{ entry: item.id + ':unpack', label: item.name }] : [];
     return item.tool_tasks?.map((task, index) => ({ entry: item.id + ':utilize-' + (index + 1), label: item.name + ' — ' + task })) ?? [];
@@ -105,7 +106,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
   const restored = useRef(pending?.action_id);
   const [selectedTarget,setSelectedTarget]=useState('');
   const [saved, setSaved] = useState<TurnResponse>();
-  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'healers kit' ? 'ally-aid' : mode === 'ammo store' ? 'ammo-store' : mode === 'ammo recovery' ? 'ammo-recover' : mode === 'armor' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
+  const preview = useMutation({ mutationFn: (entry: string) => previewCharacterAction(campaignId, { actor_id: actorId, kind: mode === 'healers kit' ? 'ally-aid' : mode === 'ammo store' ? 'ammo-store' : mode === 'ammo recovery' ? 'ammo-recover' : mode === 'equipment' ? (inventory.data?.find(i => i.id === entry)?.equipped ? 'equipment-remove' : 'equipment-equip') : 'item-use', entry_id: entry }) });
   const clear = useCallback(() => {
     setPending(null);
     restored.current = undefined;
@@ -140,7 +141,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     {!pending && !p?.available && choices.map(item => <button key={item.entry} type="button" className={button}
       disabled={preview.isPending} onClick={() => {
         setSaved(undefined); setSelectedTarget(''); confirm.reset(); preview.mutate(item.entry);
-      }}>Preview {mode} {item.label}</button>)}
+      }}>{mode === 'equipment' ? item.label : `Preview ${mode} ${item.label}`}</button>)}
     {preview.isError && <p role="alert">Could not preview this item.</p>}
     {p && !p.available && <p>{p.reason}</p>}
     {p?.available && <>

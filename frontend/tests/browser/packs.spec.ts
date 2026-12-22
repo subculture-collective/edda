@@ -198,7 +198,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const intent = { actor_id: 'hero', kind: 'equipment-equip', entry_id: 'leather' };
     await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [
-      { id: 'leather', can_change_leather: true, name: 'Leather Armor', item_type: 'armor', rarity: 'common', description: 'Leather Armor.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: false, properties: {} },
+      { id: 'leather', can_change_armor: true, name: 'Leather Armor', item_type: 'armor', rarity: 'common', description: 'Leather Armor.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: false, properties: {} },
     ] }));
     let confirmations = 0;
     let saved: unknown = null;
@@ -225,17 +225,17 @@ for (const width of [1440, 390]) {
     const tab = page.getByRole('tab', { name: 'Character', exact: true });
     await tab.click();
 
-    const open = page.getByRole('button', { name: 'Preview armor Don Leather Armor' });
+    const open = page.getByRole('button', { name: 'Don Leather Armor' });
     await open.click();
     await expect(page.getByText('Don Leather Armor in 60 seconds?')).toBeVisible();
-    await page.getByText('Cancel armor').click();
+    await page.getByText('Cancel equipment').click();
     expect(confirmations).toBe(0);
     await open.click();
-    await page.getByText('Confirm armor').click();
-    await expect(page.getByText('Retry armor')).toBeVisible();
+    await page.getByText('Confirm equipment').click();
+    await expect(page.getByText('Retry equipment')).toBeVisible();
     await page.reload();
     await tab.click();
-    await expect(page.getByRole('region', { name: 'Saved armor result' })).toContainText('AC 12 to 13.');
+    await expect(page.getByRole('region', { name: 'Saved equipment result' })).toContainText('AC 12 to 13.');
     expect(confirmations).toBe(1);
   });
 }

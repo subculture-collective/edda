@@ -3,7 +3,7 @@
 Adapted from the SRD 5.2.1 p. 149; attribution and adaptations:
 [SRD conformance](srd-5.2.1-conformance.md).
 
-The isolated Sorcerer cantrip supports one sound mode, Somatic and Material
+For any class that has it, the cantrip supports one sound mode, Somatic and Material
 (a bit of fleece or the existing qualified unpriced focus), never Verbal,
 no slot or concentration. The campaign owner declares a named point at an
 exact distance 0–30 feet with a clear path and an authored sound from whisper
