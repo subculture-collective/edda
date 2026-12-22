@@ -460,6 +460,10 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it has the Prone condition; it stands as its turn starts if its Speed allows.", dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
+	if choice.KnockOut {
+		p.Options = append(p.Options, srd521.KnockOutPreview())
+		p.SourceIDs = append(p.SourceIDs, srd521.KnockOutSources()...)
+	}
 	if choice.Hurl {
 		p.Options = append(p.Options, srd521.HurlPreview(sheet, choice.HurlSlot))
 		p.SourceIDs = append(p.SourceIDs, srd521.HurlThroughHellSource)

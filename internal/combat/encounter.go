@@ -740,7 +740,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterBonusDisengageDodge {
 			e.Active().Dodging = true
 		}
-	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
+	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, srd521.FirstAid, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}
@@ -1303,7 +1303,7 @@ func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 			e.Actors[i].HP = hp
 		}
 	}
-	if e.defeated() {
+	if e.Defeated() {
 		e.Status = "completed"
 	}
 	e.EndGrapples()

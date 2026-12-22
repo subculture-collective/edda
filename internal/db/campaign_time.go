@@ -126,7 +126,52 @@ WHERE p.id = kept.id AND p.campaign_id = $1
 // ExpireTimedConditions ends the timed conditions the saved campaign clock has
 // passed. Every writer of that clock calls it in the same transaction.
 func ExpireTimedConditions(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
-	_, err := database.Exec(ctx, expireTimedConditionsSQL, ToPgUUID(campaignID))
+	if _, err := database.Exec(ctx, expireTimedConditionsSQL, ToPgUUID(campaignID)); err != nil {
+		return err
+	}
+	return SettleKnockOuts(ctx, database, campaignID)
+}
+
+// settleKnockOutsSQL settles the creatures a melee attack knocked out
+// (srd521.KnockOutRecord). Their Short Rest finishes an hour after it started,
+// unless it was interrupted. The finished rest, or any regained Hit Point, ends
+// the knock-out's Unconscious condition and nothing else: the creature stays
+// Prone. Such a creature is at 1 Hit Point, so more means it regained some;
+// healing does not interrupt the rest. A dead creature keeps no record.
+const settleKnockOutsSQL = `
+WITH now AS (
+  SELECT COALESCE((SELECT (t.day-1)::bigint*86400 + t.hour*3600 + t.minute*60 + t.second FROM campaign_time t WHERE t.campaign_id = $1), 28800) AS s
+), held AS (
+  SELECT n.id, n.properties->'srd521_knock_out' AS record,
+         COALESCE(n.hp, 0) <= 0 OR NOT n.alive AS dead,
+         COALESCE(n.hp, 0) > 1 AS healed,
+         n.properties#>>'{srd521_knock_out,rest}' = 'resting' AND (n.properties#>>'{srd521_knock_out,started_at}')::bigint + 3600 <= now.s AS rested,
+         n.properties->'srd521_knock_out' ? 'ended' AS ended
+  FROM npcs n CROSS JOIN now
+  WHERE n.campaign_id = $1 AND n.properties ? 'srd521_knock_out'
+), due AS (
+  SELECT h.*, (SELECT COALESCE(jsonb_agg(i.value ORDER BY i.n), '[]'::jsonb)
+               FROM npcs n, jsonb_array_elements(COALESCE(n.properties#>'{srd521_conditions,instances}', '[]'::jsonb)) WITH ORDINALITY i(value, n)
+               WHERE n.id = h.id AND i.value->>'id' <> h.record->>'instance_id') AS instances
+  FROM held h WHERE h.dead OR h.rested OR h.healed AND NOT h.ended
+)
+UPDATE npcs n
+SET properties = CASE WHEN d.dead THEN n.properties - 'srd521_knock_out'
+        ELSE jsonb_set(n.properties, '{srd521_knock_out}', d.record
+          || CASE WHEN d.rested THEN '{"rest":"finished"}'::jsonb ELSE '{}'::jsonb END
+          || CASE WHEN d.ended THEN '{}'::jsonb WHEN d.healed THEN '{"ended":"healing"}'::jsonb ELSE '{"ended":"rest"}'::jsonb END) END
+      || CASE WHEN n.properties ? 'srd521_conditions'
+         THEN jsonb_build_object('srd521_conditions', (n.properties->'srd521_conditions') || jsonb_build_object('instances', d.instances))
+         ELSE '{}'::jsonb END,
+    updated_at = clock_timestamp()
+FROM due d
+WHERE n.id = d.id AND n.campaign_id = $1
+`
+
+// SettleKnockOuts ends the knock-outs that a finished Short Rest or regained Hit
+// Points have ended by now.
+func SettleKnockOuts(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
+	_, err := database.Exec(ctx, settleKnockOutsSQL, ToPgUUID(campaignID))
 	return err
 }
 

@@ -143,18 +143,23 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			attack.TargetID, attack.Target = r.TargetID, r.Target
 			hpBefore := foe.HP
-			hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+			// Knocking the creature out covers every part of this hit's damage.
+			hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
+			if choice.KnockOut && attack.Outcome != "miss" {
+				hitCtx, knockOut = withKnockOut(ctx, target.ID)
+			}
+			hp, taken, resisted, err := damageCreature(withCriticalHit(hitCtx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 			if err != nil {
 				return nil, "", err
 			}
 			attack.Damage, attack.Resistance = taken, resisted
 			if radiant := attack.RadiantStrikes; radiant != nil && hp > 0 {
-				if hp, radiant.Taken, radiant.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: radiant.DamageType, Amount: radiant.Damage}, encounter); err != nil {
+				if hp, radiant.Taken, radiant.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: radiant.DamageType, Amount: radiant.Damage}, encounter); err != nil {
 					return nil, "", err
 				}
 			}
 			if en := attack.Enlarge; en != nil && hp > 0 {
-				if hp, en.Taken, en.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: en.DamageType, Amount: en.Damage}, encounter); err != nil {
+				if hp, en.Taken, en.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: en.DamageType, Amount: en.Damage}, encounter); err != nil {
 					return nil, "", err
 				}
 			}
@@ -163,12 +168,18 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				text += fmt.Sprintf(" Reduce: d4 %d, damage %d to %d before defenses.", reduce.Die, reduce.Before, reduce.After)
 			}
 			// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
-			if mark, err := huntersMarkDamage(ctx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice); err != nil {
+			if mark, err := huntersMarkDamage(hitCtx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice); err != nil {
 				return nil, "", err
 			} else if mark != nil {
 				mark.Record(attack)
 				hp = mark.HP
 				text += mark.Note()
+			}
+			if knockOut.landed() {
+				if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {
+					return nil, "", err
+				}
+				attack.SourceIDs = append(attack.SourceIDs, attack.KnockOut.SourceIDs...)
 			}
 			if choice.Hurl && attack.Outcome != "miss" {
 				note := ""
@@ -198,7 +209,10 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				text += " " + note
 			}
 			text += srd521.ResistanceNote(attack.Resistance)
-			encounter.SetHP(target.ID, hp)
+			if attack.KnockOut != nil {
+				text += " " + attack.KnockOut.Effect
+			}
+			encounter.SetHP(target.ID, knockOut.hitPoints(hp))
 			if choice.SuperiorPrey != "" && hp < hpBefore {
 				note, err := superiorHuntersPrey(ctx, tx, campaignID, sheet, encounter, target.ID, choice.SuperiorPrey, prepared.Clock, attack, dice)
 				if err != nil {
@@ -208,7 +222,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			// A Paladin that casts may smite right after this hit (Divine Smite,
 			// Searing Smite): the window opens at the hit the server saw.
-			if own && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
+			if own && !knockOut.landed() && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
 				encounter.OpenSmite(target.ID, srd521.StrikeUnarmed)
 			}
 			if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
@@ -239,10 +253,10 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			strikes = srd521.FlurryStrikes(sheet.MonkLevel)
 			r.Effect = "Flurry of Blows (1 Focus Point, Bonus Action)."
 		}
-		stunDone, palmDone := !choice.Stun, !choice.Palm
+		stunDone, palmDone, knockedOut := !choice.Stun, !choice.Palm, false
 		for n := 0; n < strikes; n++ {
 			// A creature that is already down is not struck again.
-			if n > 0 && encounter.Status != "active" {
+			if n > 0 && (encounter.Status != "active" || knockedOut) {
 				r.Effect += " The creature is down, so the remaining strikes are not made."
 				break
 			}
@@ -267,6 +281,11 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				continue
 			}
 			r.Applied = true
+			// A strike that knocks the creature out ends the attack: nothing that
+			// follows the hit is spent on it.
+			if knockedOut = attack.KnockOut != nil && attack.KnockOut.Applied; knockedOut {
+				continue
+			}
 			if !stunDone {
 				stunDone = true
 				if r.Stun, text, err = resolveStun(ctx, tx, campaignID, request.ActionID, pc, sheet, target, foe, encounter, focus, dice); err != nil {
@@ -297,7 +316,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		// Punch and Grab: the hit also grapples, once per turn.
 		if choice.Grab {
 			encounter.Budget.PunchAndGrab = true
-			if r.Applied && encounter.Status == "active" && foe.HP > 0 {
+			if r.Applied && encounter.Status == "active" && foe.Standing() {
 				text, err := grab(ctx, tx, campaignID, pc, sheet, target, foe, player, encounter, request, choice, r, dice)
 				if err != nil {
 					return nil, err

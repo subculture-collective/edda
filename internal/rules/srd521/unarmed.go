@@ -77,6 +77,9 @@ type UnarmedChoice struct {
 	// SuperiorPrey is the ID of the creature Superior Hunter's Prey's extra
 	// damage goes to, on a Ranger's damaging strike.
 	SuperiorPrey string
+	// KnockOut leaves the target Unconscious at 1 Hit Point when a strike would
+	// reduce it to 0 (knock_out.go).
+	KnockOut bool
 }
 
 // Ability is the ability the strike uses.
@@ -90,6 +93,7 @@ func (c UnarmedChoice) Ability() string {
 // ParseUnarmedEntry reads an entry: a base choice followed by "+dex",
 // "+bonus" and "+brutal-<effect>", each at most once and in that order. A
 // Reckless Attack uses Strength, and only an attack roll is a Brutal Strike.
+// "+knock-out" may stand anywhere after a base choice that deals damage.
 func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 	entry, prey := SplitSuperiorPrey(entry)
 	parts := strings.Split(entry, "+")
@@ -107,6 +111,9 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 	}
 	for _, part := range parts[1:] {
 		switch {
+		// Only damage can reduce a creature to 0 Hit Points.
+		case part == KnockOutOption && c.Option == UnarmedDamage && !c.KnockOut:
+			c.KnockOut = true
 		case c.Grab:
 			return UnarmedChoice{}, false
 		case part == UnarmedGrab:

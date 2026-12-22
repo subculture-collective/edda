@@ -44,7 +44,7 @@ func (e *Encounter) DepartPlane(id uuid.UUID) {
 	if !e.Multi() {
 		e.Focus, e.Target = uuid.Nil, uuid.Nil
 	}
-	if e.defeated() {
+	if e.Defeated() {
 		e.Status = "completed"
 	}
 	e.EndGrapples()

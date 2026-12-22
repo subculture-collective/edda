@@ -29,6 +29,7 @@ import (
 //	nick                        the same extra attack as part of the Attack action (Nick)
 //	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
 //	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
+//	knock-out                   a melee hit that would drop the creature knocks it out instead
 type WeaponOptions struct {
 	// Finesse chooses the Dagger's physical ability before the roll.
 	TrueStrike     string
@@ -80,6 +81,9 @@ type WeaponOptions struct {
 	// TwoHands grips a Versatile weapon in both hands; Throw throws a Thrown
 	// weapon (see AttackWeapon).
 	TwoHands, Throw bool
+	// KnockOut leaves the creature Unconscious at 1 Hit Point when a melee hit
+	// would reduce it to 0 (knock_out.go).
+	KnockOut bool
 }
 
 // ParseWeaponEntry splits a weapon attack's entry into the item ID and its
@@ -106,6 +110,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.TwoHands = true
 		case "throw":
 			o.Throw = true
+		case KnockOutOption:
+			o.KnockOut = true
 		case "finesse-strength", "finesse-dexterity":
 			o.Finesse = strings.TrimPrefix(part, "finesse-")
 		case "light":
@@ -158,7 +164,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 	}
 	if o.TrueStrike != "" {
 		for _, other := range parts[1:] {
-			if !strings.HasPrefix(other, "true-strike-") && !strings.HasPrefix(other, HurlOption) && other != "throw" && other != "two-hands" {
+			if !strings.HasPrefix(other, "true-strike-") && !strings.HasPrefix(other, HurlOption) && other != "throw" && other != "two-hands" && other != KnockOutOption {
 				return "", o, false
 			}
 		}

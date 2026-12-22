@@ -44,6 +44,8 @@ func weaponOption(sheet *srd521.CharacterSheet, w srd521.Weapon) string {
 // or "".
 func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery string, o srd521.WeaponOptions, kit, shillelagh, pact bool) string {
 	switch {
+	case o.KnockOut && (w.Ranged() || w.Thrown):
+		return srd521.KnockOutMeleeReason
 	case o.NoMastery && mastery == "":
 		return "This weapon has no mastery property of yours to decline."
 	case o.Cleave != "" && (mastery != srd521.MasteryCleave || o.NoMastery):

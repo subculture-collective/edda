@@ -237,6 +237,8 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.OilCoatingKey)
 	delete(properties, "srd521_prismatic_indigo")
 	delete(properties, "srd521_conditions")
+	// Its rest clock is not the players' knowledge.
+	delete(properties, srd521.KnockOutKey)
 	if object, ok := properties["srd521_object"].(map[string]any); ok {
 		delete(object, "access_preventers")
 		delete(object, "arcane_lock")
