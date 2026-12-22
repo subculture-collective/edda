@@ -47,7 +47,7 @@ export function IllusionSoundControl({campaignId,actorId}:{campaignId:string;act
  <button type="button" className={button} aria-expanded={open} onClick={()=>setOpen(!open)}>Sound rulings and Study</button>
  {open&&<>
  <details><summary className="min-h-11 cursor-pointer">Authorize a Minor Illusion sound or image</summary>
- <p>Record a known point, one sound or static object image, and authorized observers. This ruling does not cast the spell. Use the matching Sorcerer cantrip option afterward.</p>
+ <p>Record a known point, one sound or static object image, and authorized observers. This ruling does not cast the spell. Use the matching cantrip option afterward.</p>
  <form onSubmit={review} className="space-y-2">
  <label>Illusion mode<select className={field} value={mode} onChange={e=>setMode(e.target.value)}><option value="sound">Sound</option><option value="image">Object image</option></select></label>
  <label>Point<input className={field} name="point" required maxLength={160}/></label>

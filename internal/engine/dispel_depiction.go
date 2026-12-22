@@ -62,9 +62,9 @@ func (e *Engine) DeclareDispelDepiction(ctx context.Context, campaign, owner uui
 	return tx.Commit(ctx)
 }
 
-func confirmDispelDepiction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, target game.CohortTarget, higher bool, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmDispelDepiction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, target game.CohortTarget, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	p := target.DispelDepiction
-	if p == nil || target.Kind != "depiction-effect" || target.ID != p.Mark.Cast || !p.Access.Ruling.Valid() || p.Mark.InitialSlot() < 3 || !higher && p.Mark.InitialSlot() > 3 || r.SlotLevel < 3 {
+	if p == nil || target.Kind != "depiction-effect" || target.ID != p.Mark.Cast || !p.Access.Ruling.Valid() || p.Mark.InitialSlot() < 3 || r.SlotLevel < 3 {
 		return ErrActionRefresh
 	}
 	if p.Mark.InitialSlot() > r.SlotLevel {

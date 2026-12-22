@@ -127,7 +127,7 @@ func prepareSpeakDead(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			}
 		}
 		if len(plan.Targets) == 0 {
-			return "No qualified live question session is available.", nil
+			return "No corpse is answering your questions now.", nil
 		}
 		return "", nil
 	}
@@ -176,7 +176,7 @@ func prepareSpeakDead(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		plan.Targets = append(plan.Targets, t)
 	}
 	if len(plan.Targets) == 0 {
-		return "No qualified known corpse or live question session is available.", nil
+		return "No corpse is ready to answer you. The GM must rule on one first.", nil
 	}
 	return "", nil
 }

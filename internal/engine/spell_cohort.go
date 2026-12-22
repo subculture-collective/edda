@@ -360,9 +360,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case spell.ID == srd521.DispelMagicLow:
 		var dispelErr error
 		if first.DispelDepiction != nil {
-			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, plan.DispelHigher, sheet, r, dice)
+			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, sheet, r, dice)
 		} else {
-			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.DispelHigher, sheet, r, dice)
+			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], sheet, r, dice)
 		}
 		if dispelErr != nil {
 			return nil, dispelErr

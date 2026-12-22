@@ -213,56 +213,68 @@ func toolOptions(ids []string) []CreationOption {
 	return out
 }
 
-// startingSpells are the class's cantrips and level 1 spells a new character
-// can choose: printed on its list, castable in Edda and not always prepared.
-func startingSpells(class string) (cantrips, leveled []CreationOption) {
-	add := func(id, name string, level int) {
-		if id == SpeakWithAnimalsSpell && class == "druid" || id == HuntersMarkSpell && class == "ranger" || level > 1 {
-			return // always prepared, or not a level 1 choice
-		}
-		holder := &Build{Class: class, Features: &FeatureFixture{Spellbook: &WizardSpellbook{Prepared: []string{id}}}, Casting: &CastingBuild{SpellCohort: &SpellCohortFixture{Spells: []string{id}}}}
-		if !CohortEntitledAt(holder, 1, id) && (id != BlessSpell || class != "paladin" && class != "cleric") {
-			return
-		}
-		if level == 0 {
-			cantrips = append(cantrips, CreationOption{id, name})
-		} else {
-			leveled = append(leveled, CreationOption{id, name})
-		}
-	}
+// ClassSpell is one spell printed on a class's list.
+type ClassSpell struct {
+	ID, Name string
+	Level    int
+}
+
+// ClassSpellList is the printed list of any spellcasting class, or nil.
+func ClassSpellList(class string) []ClassSpell {
+	var out []ClassSpell
 	switch class {
 	case "bard":
 		for _, s := range BardSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
 		}
 	case "cleric":
 		for _, s := range ClericSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
 		}
 	case "druid":
 		for _, s := range DruidSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
 		}
 	case "paladin":
 		for _, s := range PaladinSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
 		}
 	case "ranger":
 		for _, s := range RangerSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
 		}
 	case "sorcerer":
 		list, _ := sorcererSpells()
 		for _, id := range sortedKeys(list) {
-			add(id, list[id].Name, list[id].Level)
+			out = append(out, ClassSpell{id, list[id].Name, list[id].Level})
 		}
 	case "warlock":
 		for _, s := range WarlockSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
 		}
 	case "wizard":
 		for _, s := range WizardSpellList() {
-			add(s.ID, s.Name, s.Level)
+			out = append(out, ClassSpell{s.ID, s.Name, s.Level})
+		}
+	}
+	return out
+}
+
+// startingSpells are the class's cantrips and level 1 spells a new character
+// can choose: printed on its list, castable in Edda and not always prepared.
+func startingSpells(class string) (cantrips, leveled []CreationOption) {
+	for _, s := range ClassSpellList(class) {
+		if s.ID == SpeakWithAnimalsSpell && class == "druid" || s.ID == HuntersMarkSpell && class == "ranger" || s.Level > 1 {
+			continue // always prepared, or not a level 1 choice
+		}
+		holder := &Build{Class: class, Features: &FeatureFixture{Spellbook: &WizardSpellbook{Prepared: []string{s.ID}}}, Casting: &CastingBuild{SpellCohort: &SpellCohortFixture{Spells: []string{s.ID}}}}
+		if !CohortEntitledAt(holder, 1, s.ID) && (s.ID != BlessSpell || class != "paladin" && class != "cleric") {
+			continue
+		}
+		if s.Level == 0 {
+			cantrips = append(cantrips, CreationOption{s.ID, s.Name})
+		} else {
+			leveled = append(leveled, CreationOption{s.ID, s.Name})
 		}
 	}
 	return cantrips, leveled

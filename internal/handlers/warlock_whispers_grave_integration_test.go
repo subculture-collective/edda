@@ -41,7 +41,7 @@ func TestIntegrationWarlockWhispersGrave(t *testing.T) {
 	}) {
 		t.Fatalf("selected source %+v", sheet.Spellcasting)
 	}
-	f.refused(cast, "No qualified")
+	f.refused(cast, "No corpse")
 	yes, no := true, false
 	add := func(name string) (uuid.UUID, srd521.DeadQuestion) {
 		corpse := f.addRemains(name, 10, "corpse", "medium")

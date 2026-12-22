@@ -326,7 +326,7 @@ type ScriptDispel struct {
 	CastLevel int
 }
 
-func readScriptDispel(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, higher, lock bool) (*CohortTarget, error) {
+func readScriptDispel(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, lock bool) (*CohortTarget, error) {
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -349,7 +349,7 @@ func readScriptDispel(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		return nil, nil
 	}
 	level, err := scriptMarkSourceLevel(ctx, db, campaign.ID, t)
-	if err != nil || level == 0 || level > 3 && !higher {
+	if err != nil || level == 0 {
 		return nil, err
 	}
 	return &CohortTarget{ID: t.ID, Kind: "script-effect", Name: t.Name + " (Illusory Script effect)", Raw: t.Raw, Distance: *access.Ruling.Distance, ScriptDispel: &ScriptDispel{Target: *t, CastLevel: level}}, nil

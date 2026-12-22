@@ -6,7 +6,7 @@ for(const width of [1440,390]){
   await page.setViewportSize({width,height:844});
   const spell={id:'teleportation-circle',label:'Teleportation Circle',known:true,prepared:true,playable:true,components:['verbal','material'],components_available:true,source_id:'spell',slot_levels:[5],choices:[{id:"study-sigils",label:"Study a currently observed sigil for one minute (no slot)",slotless:true}]};
   let saved:unknown=null;let posts=0;
-  const reason='Drew a 5-foot-radius circle linked to the known permanent sigil. The portal lasts one round; entering it is not yet qualified.';
+  const reason='Drew a 5-foot-radius circle linked to the known permanent sigil. The portal lasts one round; Edda can\'t move anyone through it yet.';
   await page.route('**/api/v1/campaigns/alpha/character',route=>route.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:{...fixture.sheet,spellcasting:{ability:'charisma',modifier:{value:3,derivation:[]},spells:[spell]},resources:[],capabilities:[]}}}));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*',route=>{
    const params=new URL(route.request().url()).searchParams;expect(params.get('entry_id')).toBe('teleportation-circle');expect(params.get('slot_level')).toBe('5');
@@ -25,7 +25,7 @@ for(const width of [1440,390]){
   await page.getByLabel('Spell target').selectOption('hero');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
   await page.reload();await page.getByRole('tab',{name:'Character',exact:true}).click();
-  await expect(page.getByLabel('Saved spell receipt').first()).toContainText('entering it is not yet qualified');
+  await expect(page.getByLabel('Saved spell receipt').first()).toContainText('Edda can\'t move anyone through it yet');
   expect(posts).toBe(1);expect(game.actions).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  });
 }

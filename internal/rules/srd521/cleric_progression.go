@@ -98,7 +98,7 @@ func clericLevelChoices(b *Build, level int) []CasterLevelChoice {
 			continue
 		}
 		listed, ok := ClericListSpell(id)
-		if !ok || (id == DispelMagicLow && level != 5) || clericChoosable(id, level, always, listed.Level == 0) != nil {
+		if !ok || clericChoosable(id, level, always, listed.Level == 0) != nil {
 			continue
 		}
 		if listed.Level == 0 {

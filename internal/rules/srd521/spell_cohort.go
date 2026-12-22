@@ -962,6 +962,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
+	arcanumCast := ArcanumCast(b, spell, choice)
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
 	var dragon DragonCast
 	if spell.ID == SummonDragonSpell && HasDragonCompanion(b, SorcererLevel(sheet)) {
@@ -1059,7 +1060,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
-	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
+	case arcanumCast || dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		// CohortAccessReason fixed the level and checked the free use.
 	default:
 		if slot < spell.Level || slot > 9 || CastSlotsLeft(sheet, slot) < 1 {
@@ -1108,7 +1109,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortIntervention:
 		b.Features.DivineInterventionSpent = 1
 		r.SlotLevel = slot
-	case choice == CohortArcanum:
+	case arcanumCast:
 		*arcanumSpent(b.Features, slot) = 1
 		r.SlotLevel = slot
 	case choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows:
@@ -1202,7 +1203,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortIntervention:
 		cost += fmt.Sprintf("; Divine Intervention at level %d, no spell slot or Material component, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, divineInterventionSource)
-	case choice == CohortArcanum:
+	case arcanumCast:
 		cost += fmt.Sprintf("; Mystic Arcanum at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, mysticArcanumSource)
 	case choice == CohortOtherworldlyLeap:

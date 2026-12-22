@@ -558,7 +558,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			preview.Options = append(preview.Options, fmt.Sprintf("On a hit: +%dd6 Radiant damage regardless of the weapon damage type (twice those dice on a critical hit).", n))
 		}
 
-		preview.Options = append(preview.Options, "True Strike: one Magic action; the equipped weapon uses Charisma for its attack and damage. Somatic gestures, no voice, slot, or extra Attack action.")
+		preview.Options = append(preview.Options, "True Strike: one Magic action; the equipped weapon uses "+srd521.AbilityLabel(sheet.Spellcasting.Ability)+" for its attack and damage. Somatic gestures, no voice, slot, or extra Attack action.")
 	}
 	if note, source := srd521.ChampionCriticalPreview(sheet); note != "" {
 		preview.Options = append(preview.Options, note)

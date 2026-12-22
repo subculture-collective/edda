@@ -38,7 +38,7 @@ func prepareMinorIllusion(ctx context.Context, db statedb.DBTX, campaign domain.
 		return "", err
 	}
 	if e != nil && e.Status == "active" {
-		return "Minor Illusion is qualified outside encounters only.", nil
+		return "Minor Illusion can't be cast during an encounter yet.", nil
 	}
 	p.Illusion = &d
 	return "", nil
@@ -120,7 +120,7 @@ func prepareIllusionStudy(ctx context.Context, db statedb.DBTX, campaign domain.
 		return nil, err
 	}
 	if encounter != nil && encounter.Status == "active" {
-		preview.Reason = "Sound Study is qualified outside encounters only."
+		preview.Reason = "The sound can't be studied during an encounter yet."
 		return result, nil
 	}
 	now, err := ReadSpellClock(ctx, db, campaign.ID)

@@ -1,6 +1,6 @@
 # Silent Image (SRD 5.2.1, p. 162)
 
-The isolated Sorcerer source can cast a visual object, creature or visible
+Any class that has Silent Image can cast a visual object, creature or visible
 phenomenon no larger than a 15-foot cube at a GM-authorized point within
 60 feet, using the actual slot (level 1 or higher, same effect), Action,
 V/S/M and fleece component authority. Concentration lasts at most ten

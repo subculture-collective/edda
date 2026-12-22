@@ -188,7 +188,7 @@ func confirmCircleTeleport(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 			return err
 		}
 		state.Portal = &srd521.CirclePortal{Cast: request.ActionID, Scene: *pc.CurrentLocationID, Destination: p.Sigil.Address(), At: r.TimeAfter, Ends: r.TimeAfter + 6}
-		outcome := "Drew a 5-foot-radius circle linked to the known permanent sigil. The portal lasts one round; entering it is not yet qualified."
+		outcome := "Drew a 5-foot-radius circle linked to the known permanent sigil. The portal lasts one round; Edda can't move anyone through it yet."
 		streak, earned, err := recordCirclePaidDay(ctx, tx, campaign, pc.ID, request.ActionID, p, r.TimeAfter)
 		if err != nil {
 			return err

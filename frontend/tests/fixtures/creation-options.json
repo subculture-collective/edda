@@ -399,8 +399,20 @@
      "list": true,
      "options": [
       {
+       "id": "dancing-lights",
+       "name": "Dancing Lights"
+      },
+      {
+       "id": "mage-hand",
+       "name": "Mage Hand"
+      },
+      {
        "id": "mending",
        "name": "Mending"
+      },
+      {
+       "id": "message",
+       "name": "Message"
       },
       {
        "id": "minor-illusion",
@@ -413,6 +425,10 @@
       {
        "id": "starry-wisp",
        "name": "Starry Wisp"
+      },
+      {
+       "id": "true-strike",
+       "name": "True Strike"
       },
       {
        "id": "vicious-mockery",
@@ -795,6 +811,10 @@
       {
        "id": "mending",
        "name": "Mending"
+      },
+      {
+       "id": "message",
+       "name": "Message"
       },
       {
        "id": "poison-spray",
@@ -2328,6 +2348,10 @@
        "name": "Mending"
       },
       {
+       "id": "message",
+       "name": "Message"
+      },
+      {
        "id": "minor-illusion",
        "name": "Minor Illusion"
       },
@@ -2557,6 +2581,10 @@
        "name": "Eldritch Blast"
       },
       {
+       "id": "mage-hand",
+       "name": "Mage Hand"
+      },
+      {
        "id": "minor-illusion",
        "name": "Minor Illusion"
       },
@@ -2567,6 +2595,10 @@
       {
        "id": "prestidigitation",
        "name": "Prestidigitation"
+      },
+      {
+       "id": "true-strike",
+       "name": "True Strike"
       }
      ]
     },
@@ -2726,6 +2758,10 @@
        "name": "Mending"
       },
       {
+       "id": "message",
+       "name": "Message"
+      },
+      {
        "id": "minor-illusion",
        "name": "Minor Illusion"
       },
@@ -2744,6 +2780,10 @@
       {
        "id": "shocking-grasp",
        "name": "Shocking Grasp"
+      },
+      {
+       "id": "true-strike",
+       "name": "True Strike"
       }
      ]
     },

@@ -181,7 +181,7 @@ func prepareMageHand(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc
 		return "Mage Hand needs a confirmed placement.", nil
 	}
 	if p.Choice != srd521.MageHandManifest && p.Choice != srd521.MageHandUse && p.Choice != srd521.MageHandControl {
-		return "Choose a qualified Mage Hand manifest, use, or Magic control.", nil
+		return "Choose to create the Mage Hand, use it, or control it.", nil
 	}
 	if p.Choice == srd521.MageHandManifest && r.Operation != "" {
 		return "The ruled Mage Hand operation needs the use option.", nil
