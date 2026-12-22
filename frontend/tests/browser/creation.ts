@@ -3,7 +3,7 @@ import { heroProfile } from '../fixtures/data';
 
 // Walks a new Crunch campaign to the choice between the character interview and
 // the guided form.
-export async function reachCharacterMethod(page: Page, rules = /Supported SRD slice/) {
+export async function reachCharacterMethod(page: Page, rules = /Crunch/) {
   await page.goto('/new');
   await page.getByRole('button', { name: /Campaign interview/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

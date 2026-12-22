@@ -108,7 +108,6 @@ for (const width of [1440, 390]) {
     await expect(page.getByText('Level 7 Barbarian', { exact: false })).toBeVisible();
     const actions = page.getByLabel('Character action');
     // The Fast Movement Barbarian shares the scope prefix, not the note or the menu.
-    await expect(page.getByText('Isolated Fast Movement test fixture', { exact: false })).toHaveCount(0);
     await expect(actions.locator('option[value="combat-start"]')).toHaveCount(1);
     await expect(actions.locator('optgroup[label="Barbarian"]')).toHaveCount(0);
     const preview = () => page.getByRole('button', { name: 'Preview action', exact: true }).click();

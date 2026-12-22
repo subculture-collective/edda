@@ -6,7 +6,7 @@ import { RulesModeStep } from '../src/components/start/RulesModeStep';
 it('uses the checked server-coverage snapshot for the Crunch setup boundary', () => {
   render(<RulesModeStep selectedMode="crunch" onSelectMode={vi.fn()} onContinue={vi.fn()} />);
 
-  const crunch = screen.getByRole('button', { name: /Crunch.*Action Surge/ });
+  const crunch = screen.getByRole('button', { name: /Crunch/ });
   expect(crunch).toHaveTextContent(coverage.supported_scope);
-  expect(crunch).toHaveTextContent('This is a partial slice; Edda does not claim Full Rules support.');
+  expect(crunch).toHaveTextContent('This is part of the SRD 5.2.1 rules, not all of them.');
 });

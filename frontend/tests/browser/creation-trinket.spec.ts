@@ -15,7 +15,7 @@ async function reachConfirmation(page: import('@playwright/test').Page, rules: R
   await page.getByLabel('Class', { exact: true }).selectOption('Fighter');
   await page.getByLabel('Background', { exact: true }).selectOption('Soldier');
   await page.getByLabel('Alignment', { exact: true }).selectOption('Lawful Good');
-  if (rules.source.includes('SRD')) await makePicks(page, fighterPicks);
+  if (rules.source.includes('Crunch')) await makePicks(page, fighterPicks);
   await page.getByRole('button', { name: 'Continue to confirmation' }).click();
 }
 
@@ -43,7 +43,7 @@ for (const width of [1440, 390]) {
     });
     const fitsWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     await signIn(page);
-    await reachConfirmation(page, /Supported SRD slice/);
+    await reachConfirmation(page, /Crunch/);
 
     const trinket = page.getByRole('region', { name: 'Creation trinket' });
     await trinket.getByRole('button', { name: 'Roll for a trinket' }).click();
@@ -69,7 +69,7 @@ for (const width of [1440, 390]) {
 
     // A reload reads the saved die again; nothing is rerolled.
     await page.reload();
-    await reachConfirmation(page, /Supported SRD slice/);
+    await reachConfirmation(page, /Crunch/);
     await expect(trinket.getByRole('status')).toContainText('Rolled 47');
     await trinket.getByLabel('The can sounds as if it is filled with').selectOption('sand');
     // Leaving it sends no trinket and needs no choice.

@@ -24,7 +24,7 @@ for (const width of [390, 1440]) {
     await signIn(page); await page.goto('/new');
     await page.getByRole('button', { name: /Campaign interview/ }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByLabel('Your campaign notes').fill('A hopeful frontier'); await page.getByRole('button', { name: 'Send reply' }).click();
-    await page.getByRole('button', { name: /Supported SRD slice/ }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: /Crunch/ }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: /Character interview/ }).click(); await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByLabel('Your character notes').fill('An invented Wizard'); await page.getByRole('button', { name: 'Send reply' }).click();
     await expect(page.getByText(/Rules choices need correction: Wizard/)).toBeVisible(); expect(builds).toBe(0);

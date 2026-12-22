@@ -25,8 +25,8 @@ const rulesModeOptions: readonly RulesModeOption[] = [
   {
     value: 'crunch',
     title: 'Crunch',
-    eyebrow: 'Supported SRD slice',
-    description: `${coverage.supported_scope} This is a partial slice; Edda does not claim Full Rules support.`,
+    eyebrow: 'SRD 5.2.1 rules',
+    description: `${coverage.supported_scope} This is part of the SRD 5.2.1 rules, not all of them.`,
   },
 ];
 

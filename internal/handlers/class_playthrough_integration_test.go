@@ -281,6 +281,10 @@ func (p *playthrough) fight(weapon uuid.UUID) (cast bool) {
 	attack := func() {
 		p.t.Helper()
 		f.confirm(f.request(f.previewIntent(attackIntent(weapon)), foe), 18)
+		// A Soldier's Savage Attacker holds the hit until the player picks a roll.
+		if f.encounter().Active().Savage != nil {
+			f.confirm(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterDamageChoice, EntryID: srd521.SavageSecond}), uuid.Nil), 1)
+		}
 	}
 	attack()
 	if f.hp(foe) >= full {

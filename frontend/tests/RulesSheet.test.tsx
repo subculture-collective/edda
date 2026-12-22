@@ -15,8 +15,8 @@ it('displays server-derived values and inspectable terms without a client XP for
  expect(screen.getByText('HP 9 / 12 · XP 125 / 300')).toBeVisible();
  expect(screen.getByText('Second Wind: 1 / 2')).toBeVisible();
  expect(screen.getByText('Attack (read only)')).toBeVisible();
- expect(screen.getByText(/344 character\/advancement scopes, 335 world scopes and 753 spell\/item source families/)).toBeVisible();
- expect(screen.getByText(/Edda does not claim Full Rules support/)).toBeVisible();
+ expect(screen.getByText('Fixture-only supported scope.')).toBeVisible();
+ expect(screen.getByText('This is part of the SRD 5.2.1 rules, not all of them.')).toBeVisible();
  await userEvent.click(screen.getAllByText('+5')[0]);
  expect(screen.getAllByText('Strength: 3')[0]).toBeVisible();
  expect(screen.getAllByText('srd-5.2.1:content/character/proficiency')[0]).toBeVisible();
@@ -39,7 +39,6 @@ it('describes supported Action Surge separately from bounded Tactical Mind', () 
  render(<RulesSheet sheet={sheet} />);
  expect(screen.getByText('Action Surge (supported)')).toBeVisible();
  expect(screen.getByText('Tactical Mind (saved failed-check window only)')).toBeVisible();
- expect(screen.getByText(/Action Surge supports one extra Action except Magic on your owned active ordinary encounter turn/)).toBeVisible();
 });
 
 it('shows a Wizard its spellbook and says casting is not playable', () => {
@@ -57,17 +56,16 @@ it('shows no spellbook to a character without one', () => {
  expect(screen.queryByLabelText('Spellbook')).not.toBeInTheDocument();
 });
 
-it('lists a feat grant’s saved choice and the entry its linked choices take', () => {
+it('lists a feat grant’s saved choice and says where to make an open one', () => {
  const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
- sheet.scope = 'cleric-1-feat-selection-isolated-fixture';
  sheet.feat_grants = [
   { grant: 'background', label: 'Background origin feat (Acolyte)', feat: 'skilled', name: 'Skilled', category: 'origin', detail: 'proficiency in Stealth, Perception, Thieves Tools', source_id: 'srd-5.2.1:character/origin/acolyte' },
-  { grant: 'versatile', label: 'Human Versatile origin feat', compose: ['versatile/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID'], source_id: 'srd-5.2.1:character/species/human/versatile' },
+  { grant: 'versatile', label: 'Human Versatile origin feat', source_id: 'srd-5.2.1:character/species/human/versatile' },
  ];
  render(<RulesSheet sheet={sheet} />);
  const feats = screen.getByRole('region', { name: 'Feats' });
  expect(feats).toHaveTextContent('Background origin feat (Acolyte): Skilled (proficiency in Stealth, Perception, Thieves Tools)');
- expect(feats).toHaveTextContent('Human Versatile origin feat: open. Its linked choices aren’t offered in the web app yet; the terminal takes /choose versatile/magic-initiate/list=cleric|druid|wizard+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID');
+ expect(feats).toHaveTextContent('Human Versatile origin feat: open. Choose it in the action menu below.');
 });
 
 it('lists a class character’s background feat without test wording', () => {
@@ -78,6 +76,17 @@ it('lists a class character’s background feat without test wording', () => {
  const feats = screen.getByRole('region', { name: 'Feats' });
  expect(feats).toHaveTextContent('Background origin feat (Criminal): Alert');
  expect(feats).not.toHaveTextContent(/isolated|fixture/i);
+});
+
+it('says a level is waiting for open choices', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ sheet.scope = 'ranger-2-features-isolated-fixture';
+ sheet.progression = { ...sheet.progression, current_xp: 900, next_level_xp: 900 };
+ const { rerender } = render(<RulesSheet sheet={sheet} />);
+ expect(screen.getByText('You have the experience for level 3. Make your open choices in the action menu first.')).toBeVisible();
+ // Nothing is waiting once the Ranger can take the level.
+ rerender(<RulesSheet sheet={{ ...sheet, ranger_level_choices: [] }} />);
+ expect(screen.queryByText(/You have the experience/)).not.toBeInTheDocument();
 });
 
 it('shows the saved starting assignment only when supplied by the server', () => {

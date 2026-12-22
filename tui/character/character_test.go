@@ -147,7 +147,7 @@ func TestViewShowsTheServerDerivedSRDSheet(t *testing.T) {
 		fmt.Sprintf("Athletics %+d", sheet.Skills["athletics"].Value),
 		"Second Wind", "Weapon Mastery (read only)",
 		"At 0 HP: Unconscious", "1 successes, 2 failures", "A fall of 30 feet onto water", "Prone",
-		"Iron door (closed)", "known route", "does not claim Full Rules support")
+		"Iron door (closed)", "known route", "not all of them")
 	// The raw build is not shown beside the derived values.
 	if strings.Contains(view, "fighting_style") || strings.Contains(view, "Srd521") {
 		t.Errorf("the raw SRD build is on screen:\n%s", view)

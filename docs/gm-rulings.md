@@ -931,8 +931,8 @@ TUI: /gm ice enter|stay|leave|outside step|approach|retreat,
 
 ### Complete tracked food day (SRD 5.2.1, p. 185)
 
-To record measured intake for a new Human Acolyte Cleric, choose **Supported
-SRD slice** during Web campaign creation. On character confirmation, set
+To record measured intake for a new Human Acolyte Cleric, choose **Crunch**
+during Web campaign creation. On character confirmation, set
 **Human size (optional)** to **Small** or **Medium** before selecting **Begin
 adventure**. **Leave unspecified** does not assign a size or enable measured
 hydration for that character. Terminal campaign setup does not offer this

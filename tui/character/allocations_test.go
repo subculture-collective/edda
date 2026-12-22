@@ -71,7 +71,7 @@ func TestCrunchSheetShowsFeatsAndSkillPoints(t *testing.T) {
 
 	// The note about partial support stays last on a derived sheet.
 	view := viewOf(derived)
-	if footer, feats := strings.Index(view, "SRD 5.2.1 support is partial"), strings.Index(view, "Skill points"); footer < feats {
+	if footer, feats := strings.Index(view, "part of the SRD 5.2.1 rules"), strings.Index(view, "Skill points"); footer < feats {
 		t.Errorf("the support note is above the skill points:\n%s", view)
 	}
 }

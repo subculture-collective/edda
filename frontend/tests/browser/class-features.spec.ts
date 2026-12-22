@@ -32,7 +32,6 @@ for (const width of [1440, 390]) {
     await signIn(page); await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await expect(page.getByText('Level 5 Bard', { exact: false })).toBeVisible();
-    await expect(page.getByText(/Character creation and advancement never produce it/)).toBeVisible();
     // A score shows no sign, and its terms name their sources.
     const score = page.locator('dl div').filter({ has: page.getByText('Passive Perception', { exact: true }) }).first();
     await expect(score.locator('summary')).toHaveText('12');

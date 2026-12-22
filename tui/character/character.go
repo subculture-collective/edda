@@ -124,7 +124,7 @@ func sheetLines(c *game.CharacterRecord) []string {
 		lines = append(lines, allocationLines(c.Crunch)...)
 	}
 	if c.Sheet != nil {
-		lines = append(lines, "", styles.Muted.Render("SRD 5.2.1 support is partial. Edda does not claim Full Rules support."))
+		lines = append(lines, "", styles.Muted.Render("This is part of the SRD 5.2.1 rules, not all of them."))
 	}
 	return lines
 }
