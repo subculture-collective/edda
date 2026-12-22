@@ -736,6 +736,8 @@ func SpendKind(intent ActionIntent) string {
 	}
 	if intent.Kind == combat.EncounterDisengage {
 		switch intent.EntryID {
+		case srd521.ConjureWoodlandBeingsSpell:
+			return combat.EncounterBonusDisengage
 		case srd521.PatientDefenseEntry:
 			return combat.EncounterBonusDisengage
 		case srd521.PatientDefenseFocusEntry:

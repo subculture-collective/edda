@@ -661,6 +661,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == combat.EncounterDisengage {
 			narrative = "Disengage: your movement provokes no Opportunity Attacks for the rest of this turn."
 			switch request.Intent.EntryID {
+			case srd521.ConjureWoodlandBeingsSpell:
+				narrative = "Conjure Woodland Beings: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case combat.CunningActionEntry:
 				narrative = "Cunning Action: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case srd521.PatientDefenseEntry:

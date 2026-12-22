@@ -197,6 +197,19 @@ func readTrapFindings(ctx context.Context, database statedb.DBTX, campaign domai
 	return out, rows.Err()
 }
 
+// woodlandActive reports the caster's own live Conjure Woodland Beings, which
+// gives it a Disengage with a Bonus Action while the spell lasts.
+func woodlandActive(stats []byte, now int) bool {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(stats, &envelope) != nil || envelope.Build.Casting == nil {
+		return false
+	}
+	c := envelope.Build.Casting.Concentration
+	return c != nil && c.Spell == srd521.ConjureWoodlandBeingsSpell && c.StartedAt <= now && now < c.ExpiresAt
+}
+
 // prepareRanger offers a Ranger spell's targets and names what blocks it. It
 // handles only the spells srd521.IsRangerSpell owns.
 func prepareRanger(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, rangeFeet int, lock bool) (string, error) {

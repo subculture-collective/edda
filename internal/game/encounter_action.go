@@ -1483,11 +1483,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		wind := intent.Kind == combat.EncounterDash && (intent.EntryID == srd521.StepOfTheWindEntry || intent.EntryID == srd521.StepOfTheWindFocusEntry)
 		retreat := intent.Kind == combat.EncounterDash && intent.EntryID == srd521.ExpeditiousRetreatEntry
 		patient := intent.Kind == combat.EncounterDisengage && (intent.EntryID == srd521.PatientDefenseEntry || intent.EntryID == srd521.PatientDefenseFocusEntry)
-		if intent.EntryID != "" && !crawl && !restoring && !cunning && !wind && !retreat && !patient && intent.Kind != combat.EncounterJump || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		spirits := intent.Kind == combat.EncounterDisengage && intent.EntryID == srd521.ConjureWoodlandBeingsSpell
+		if intent.EntryID != "" && !crawl && !restoring && !cunning && !wind && !retreat && !patient && !spirits && intent.Kind != combat.EncounterJump || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
 		}
 		if retreat && !encounter.Expeditious(encounter.Active().ID) {
 			return unavailable("Expeditious Retreat's Bonus Action Dash needs the spell, with your Concentration on it.")
+		}
+		if spirits && !woodlandActive(pc.Stats, result.Clock) {
+			return unavailable("Conjure Woodland Beings' Bonus Action Disengage needs your own live spell.")
 		}
 		if cunning || wind || patient {
 			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -1667,6 +1671,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 			p.Options = []string{fmt.Sprintf("Expeditious Retreat: Dash with your Bonus Action; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
 			p.SourceIDs = append(p.SourceIDs, srd521.ExpeditiousRetreatSource)
+		}
+		if spirits {
+			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+			p.Options = []string{"Conjure Woodland Beings: Disengage with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."}
+			p.SourceIDs = append(p.SourceIDs, combat.DisengageSource, srd521.SourceID(srd521.ConjureWoodlandBeingsSpell))
 		}
 		if cunning {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}

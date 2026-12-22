@@ -63,7 +63,7 @@ func confirmRanger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	}
 	switch spell.ID {
 	case srd521.ConjureWoodlandBeingsSpell:
-		r.Results = append(r.Results, srd521.CohortResult{Target: "Conjure Woodland Beings", Outcome: "nature spirits flit in a 10-foot Emanation around you for up to 10 minutes of Concentration; in an encounter a creature you can see saves when it enters or ends its turn there"})
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Conjure Woodland Beings", Outcome: "nature spirits flit in a 10-foot Emanation around you for up to 10 minutes of Concentration; in an encounter a creature you can see saves when it enters or ends its turn there; while it lasts you can Disengage with a Bonus Action"})
 	case srd521.CommuneNatureSpell:
 		if len(plan.Answers) != 3 && len(plan.Answers) != 1 {
 			return ErrActionRefresh
