@@ -185,7 +185,7 @@ func (a *App) showInkMaterialSaved(msg gmInkMaterialSavedMsg) {
 		return
 	}
 	if msg.sent {
-		a.systemSay("Delivery was not confirmed. The status below does not identify which request created a ruling. No write was retried.")
+		a.systemSay("Delivery was not confirmed. The status below does not identify which request created a ruling. Nothing was sent again.")
 	} else {
 		a.systemSay("No new Ink ruling was submitted.")
 	}

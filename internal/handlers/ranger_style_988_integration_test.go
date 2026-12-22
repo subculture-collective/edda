@@ -77,6 +77,6 @@ func TestIntegrationRangerFightingStyleAndDruidicWarrior(t *testing.T) {
 		if !srd521.HasFeat(f.sheet(), "archery") {
 			t.Fatal("Archery not on the sheet")
 		}
-		f.refused(intent("druidic-warrior/guidance/mending"), "No open")
+		f.refused(intent("druidic-warrior/guidance/mending"), "choice is open")
 	})
 }

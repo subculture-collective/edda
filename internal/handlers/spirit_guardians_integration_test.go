@@ -289,11 +289,11 @@ func TestIntegrationSpiritGuardiansCastTriggersAndOncePerTurn(t *testing.T) {
 		"level two slot":     {guardianIntent(2), "level 3 or higher"},
 		"level four slot":    {guardianIntent(4), "no level 4 spell slot"},
 		"include the caster": {game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.SpiritGuardiansIncludeCaster, SlotLevel: 3}, srd521.SpiritGuardiansCasterReason},
-		"start of turn save": {game.ActionIntent{Kind: srd521.SpellCast, EntryID: "spirit-guardians:turn-start", SlotLevel: 3}, "not supported"},
-		"another spell":      {game.ActionIntent{Kind: srd521.SpellCast, EntryID: "cure-wounds", SlotLevel: 1}, "not supported"},
+		"start of turn save": {game.ActionIntent{Kind: srd521.SpellCast, EntryID: "spirit-guardians:turn-start", SlotLevel: 3}, "doesn’t support this"},
+		"another spell":      {game.ActionIntent{Kind: srd521.SpellCast, EntryID: "cure-wounds", SlotLevel: 1}, "doesn’t support this"},
 		"a save action":      {game.ActionIntent{Kind: "spirit-guardians-save"}, ""},
-		"long rest":          {game.ActionIntent{Kind: srd521.LongRest}, "not supported"},
-		"short rest":         {game.ActionIntent{Kind: srd521.ShortRest}, "not supported"},
+		"long rest":          {game.ActionIntent{Kind: srd521.LongRest}, "doesn’t support this"},
+		"short rest":         {game.ActionIntent{Kind: srd521.ShortRest}, "doesn’t support this"},
 		"advancement":        {game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed"}, ""},
 	} {
 		if p := g.prepare(tc.intent); p.Available || p.Reason == "" || !strings.Contains(p.Reason, tc.want) {
