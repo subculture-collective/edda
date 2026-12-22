@@ -105,7 +105,7 @@ func projectFighterProgression(sheet *CharacterSheet, b *Build, level, hp int) e
 	if armor == "none" {
 		armor = ""
 	}
-	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, b.Class, HasFeat(sheet, "defense"))
+	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, classTraitTable[b.Class].armor, HasFeat(sheet, "defense"))
 	if err != nil {
 		return err
 	}

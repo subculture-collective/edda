@@ -115,7 +115,7 @@ func clericExtraCantrips(b *Build) int {
 func projectDivineOrder(sheet *CharacterSheet, f *FeatureFixture) {
 	switch f.DivineOrder {
 	case DivineOrderProtector:
-		sheet.Capabilities = append(sheet.Capabilities, Capability{DivineOrderProtector, "Protector (Divine Order: its martial weapon and heavy armor training is recorded, not played)", divineOrderSource, false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{DivineOrderProtector, "Protector (Divine Order: you can wear Heavy armor; its martial weapon training is recorded, not played)", divineOrderSource, false})
 	case DivineOrderThaumaturge:
 		bonus := max(1, sheet.Abilities["wisdom"].Modifier.Value)
 		for _, skill := range []string{"arcana", "religion"} {

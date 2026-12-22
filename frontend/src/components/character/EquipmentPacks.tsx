@@ -45,7 +45,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     'greater potion':['greater-potion','Greater Potion of Healing','Drink Greater Potion of Healing'],
     unpack: ['pack', 'Equipment packs', 'Unpack equipment'],
     writing: ['writing', 'Writing supplies', 'Write on parchment'],
-    armor: ['armor', 'Leather Armor', 'Change armor'],
+    armor: ['armor', 'Armor and Shields', 'Change armor'],
     lamp: ['lamp', 'Lamp fuel', 'Lamp fuel'],
     consult: ['consult', 'Book checks', 'Consult book'],
     'tool check': ['tool', 'Tool checks', 'Roll tool check'],
@@ -93,7 +93,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     if (mode === 'writing') return item.can_write ? (item.quantity >= 10 ? [1, 10] : [1]).map(n => ({
       entry: item.id + ':write-' + n, label: item.name + ' — ' + n + (n === 1 ? ' sheet' : ' sheets'),
     })) : [];
-    if (mode === 'armor') return item.can_change_leather ? [{ entry: item.id, label: (item.equipped ? 'Remove ' : 'Don ') + item.name }] : [];
+    if (mode === 'armor') return item.can_change_armor ? [{ entry: item.id, label: (item.equipped ? 'Remove ' : 'Don ') + item.name }] : [];
     if (mode === 'consult') return item.can_consult ? [{ entry: item.id + ':consult', label: item.name }] : [];
     if (unpack) return item.can_unpack ? [{ entry: item.id + ':unpack', label: item.name }] : [];
     return item.tool_tasks?.map((task, index) => ({ entry: item.id + ':utilize-' + (index + 1), label: item.name + ' — ' + task })) ?? [];

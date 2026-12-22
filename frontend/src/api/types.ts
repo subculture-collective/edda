@@ -414,7 +414,7 @@ export interface QuestResponse {
 
 export interface ItemResponse {
   can_consult?: boolean;
-  can_change_leather?: boolean;
+  can_change_armor?: boolean;
   can_write?: boolean;
   can_unpack?: boolean;
   can_crush_summons?: boolean;

@@ -116,7 +116,9 @@ Material component. A Long Rest restores the use; a Short Rest does not.
 `features.divine_order` is `protector` or `thaumaturge`. A Thaumaturge prepares
 one more cantrip than the table gives and adds its Wisdom modifier, at least +1,
 to Intelligence (Arcana) and Intelligence (Religion) checks, and to no others.
-A Protector's weapon and armor training is recorded and not played.
+A Protector can wear Heavy armor ([armor and
+Shields](action-previews.md#armor-and-shields)); its weapon training is recorded
+and not played.
 
 ## Turn Undead movement and Sear Undead (#565, #566)
 

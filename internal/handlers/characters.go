@@ -153,7 +153,7 @@ func (h *CharacterHandlers) GetCharacterInventory(w http.ResponseWriter, r *http
 		view := itemToResponse(item)
 		view.CanUnpack, view.ClothingTraits = game.EquipmentHints(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
 		view.CanConsult = game.BookHint(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
-		view.CanChangeLeather = game.LeatherHint(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
+		view.CanChangeArmor = game.ArmorHint(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
 		if user, ok := auth.UserFromContext(r.Context()); ok && item.Quantity == 1 && item.ItemType == "misc" && pcs[len(pcs)-1].UserID == dbutil.ToPgtype(user) {
 			_, view.CanCrushSummons = game.MarkedSummonsSapphire(item.Properties, dbutil.FromPgtype(item.ID), dbutil.FromPgtype(pcs[len(pcs)-1].ID))
 		}

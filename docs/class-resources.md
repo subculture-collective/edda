@@ -10,8 +10,9 @@ The shared [advancement](character-advancement.md) moves one up a level once.
 `stats.srd521` is a `fighter`, `bard`, `cleric` or `druid` build with the same
 `features` object the Barbarian and Monk fixtures use
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`,
-`armor_class`). It needs `armor: "none"`, no `casting`, and none of the older
-Fighter fields (`second_wind`, `action_surge_spent`, `last_fighter_long_rest`).
+`armor_class`, optional: see [armor and
+Shields](action-previews.md#armor-and-shields)). It needs no `casting` and none
+of the older Fighter fields (`second_wind`, `action_surge_spent`, `last_fighter_long_rest`).
 Proficiency Bonus, maximum HP (first-level die plus Constitution, then the fixed
 value plus Constitution per level) and Experience Points must match the level.
 The Fighter uses a d10 and fixed 6. The others use a d8 and fixed 5.

@@ -155,7 +155,7 @@ func itemLines(item domain.Item) []string {
 	for i, label := range item.ToolTasks {
 		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /utilize %s %d — %s", item.ID, i+1, label)))
 	}
-	if item.CanChangeLeather {
+	if item.CanChangeArmor {
 		cmd := "/don "
 		if item.Equipped {
 			cmd = "/doff "

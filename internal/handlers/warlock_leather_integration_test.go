@@ -35,7 +35,7 @@ func TestIntegrationWarlockLeather(t *testing.T) {
 			before := campaignSnapshot(t, f.campaign)
 			var pweb game.ActionPreview
 			c.must(json.Unmarshal([]byte(call("GET", "/character/action-preview?actor_id="+f.actor.String()+"&kind="+intent.Kind+"&entry_id="+id.String(), "", 200)), &pweb))
-			if !pweb.Available || !strings.Contains(call("GET", "/character/inventory", "", 200), `"can_change_leather":true`) {
+			if !pweb.Available || !strings.Contains(call("GET", "/character/inventory", "", 200), `"can_change_armor":true`) {
 				t.Fatal("web armor", pweb.Reason)
 			}
 			p := f.previewIntent(intent)
@@ -100,13 +100,13 @@ func TestIntegrationPurchasedWarlockLeather(t *testing.T) {
 			t.Fatalf("actual purchased Leather Armor is unusable: %s", p.Reason)
 		}
 		var inventory []struct {
-			ID               uuid.UUID `json:"id"`
-			CanChangeLeather bool      `json:"can_change_leather"`
+			ID             uuid.UUID `json:"id"`
+			CanChangeArmor bool      `json:"can_change_armor"`
 		}
 		f.must(json.Unmarshal([]byte(call("GET", "/character/inventory", "", 200)), &inventory))
 		found := false
 		for _, row := range inventory {
-			found = found || (row.ID == armor && row.CanChangeLeather)
+			found = found || (row.ID == armor && row.CanChangeArmor)
 		}
 		terminal, err := f.engine().PreviewArmor(engine.WithActor(f.ctx, f.actor), f.campaign, armor, op == srd521.EquipmentRemove)
 		if !found || err != nil || terminal == nil || !terminal.Available || terminal.ExpectedRevision != p.ExpectedRevision {

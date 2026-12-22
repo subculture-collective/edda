@@ -292,7 +292,7 @@ func (f *CreationChoiceFixture) BardFeatureFixture(b *Build, level int) (*Featur
 	if !f.validBardAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
 		return nil, nil, fmt.Errorf("a complete authorized Bard admission is required")
 	}
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"]), BardInstruments: slices.Clone(f.BardAdmission.Instruments)}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: BardCastProfile, Entitled: true, Spells: slices.Clone(f.BardAdmission.Spells)}}, nil
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, BardInstruments: slices.Clone(f.BardAdmission.Instruments)}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: BardCastProfile, Entitled: true, Spells: slices.Clone(f.BardAdmission.Spells)}}, nil
 }
 
 // SorcererFeatureFixture returns Sorcerer's initial resource and casting
@@ -302,7 +302,7 @@ func (f *CreationChoiceFixture) SorcererFeatureFixture(b *Build, level int) (*Fe
 	if !f.validSorcererAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
 		return nil, nil, fmt.Errorf("a complete authorized Sorcerer admission is required")
 	}
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, SorcererTraining: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"])}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true, Spells: slices.Clone(f.SorcererAdmission.Spells)}}, nil
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, SorcererTraining: true}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true, Spells: slices.Clone(f.SorcererAdmission.Spells)}}, nil
 }
 
 // WizardFeatureFixture returns Wizard's initial resource and casting
@@ -315,7 +315,7 @@ func (f *CreationChoiceFixture) WizardFeatureFixture(b *Build, level int) (*Feat
 	a := f.WizardAdmission
 	book, _ := InitialSpellbook(a.Cantrips, a.Book)
 	book.Prepared = slices.Clone(a.Prepared)
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, WizardTraining: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"]), Spellbook: book}, &CastingBuild{Verbal: true, Somatic: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true}}, nil
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, WizardTraining: true, Spellbook: book}, &CastingBuild{Verbal: true, Somatic: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true}}, nil
 }
 
 // BarbarianFeatureFixture returns the only saved form of a completed isolated
