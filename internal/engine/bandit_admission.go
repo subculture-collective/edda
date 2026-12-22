@@ -3,15 +3,18 @@ package engine
 import (
 	"context"
 	"errors"
-	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"fmt"
 	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func (e *Engine) ListBanditAdmissions(ctx context.Context, campaign, owner, actor uuid.UUID) (*game.BanditAdmissionScene, error) {
+// ListBanditAdmissions lists the creatures that fit statBlock, the Bandit
+// when empty, and every admitted one.
+func (e *Engine) ListBanditAdmissions(ctx context.Context, campaign, owner, actor uuid.UUID, statBlock string) (*game.BanditAdmissionScene, error) {
 	if e.baseDB == nil || owner == uuid.Nil || actor == uuid.Nil {
 		return nil, ErrRulingNotFound
 	}
@@ -22,7 +25,14 @@ func (e *Engine) ListBanditAdmissions(ctx context.Context, campaign, owner, acto
 	if err != nil {
 		return nil, err
 	}
-	scene, err := game.BanditAdmissionChoices(ctx, e.baseDB, c, pc, uuid.Nil, false)
+	if statBlock == "" {
+		statBlock = game.BanditStatBlock
+	}
+	maxHP, err := game.RuledFoeHP(statBlock)
+	if err != nil {
+		return nil, err
+	}
+	scene, err := game.BanditAdmissionChoices(ctx, e.baseDB, c, pc, maxHP, false)
 	if err == nil && scene == nil {
 		return nil, ErrRulingNotFound
 	}
@@ -34,7 +44,7 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 		return ErrRulingNotFound
 	}
 	if !d.Valid() {
-		return RulingRefusal{Reason: "Choose a disclosed Bandit, exact current distance and confirmed visible unobscured ground geometry, or revoke the reviewed admission."}
+		return RulingRefusal{Reason: "Choose a disclosed creature, a supported stat block, exact current distance and confirmed visible unobscured ground geometry, or revoke the reviewed admission."}
 	}
 	tx, done, err := e.beginRuling(ctx, campaign, owner)
 	if err != nil {
@@ -48,22 +58,53 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 	if err != nil {
 		return err
 	}
-	scene, err := game.BanditAdmissionChoices(ctx, tx, c, pc, d.NPCID, true)
+	maxHP, err := game.MaxRuledFoeHP()
 	if err != nil {
 		return err
 	}
-	if scene == nil || scene.LocationID != d.LocationID || len(scene.Candidates) != 1 {
+	scene, err := game.BanditAdmissionChoices(ctx, tx, c, pc, maxHP, true)
+	if err != nil {
+		return err
+	}
+	if scene == nil || scene.LocationID != d.LocationID {
 		return ErrRulingNotFound
 	}
-	q := scene.Candidates[0]
+	i := slices.IndexFunc(scene.Candidates, func(q game.BanditAdmissionChoice) bool { return q.ID == d.NPCID })
+	if i < 0 {
+		return ErrRulingNotFound
+	}
+	q := scene.Candidates[i]
 	if q.Revision != d.Revision {
-		return RulingRefusal{Reason: "Refresh the same actor, Bandit and scene before changing initiative admission.", Conflict: true}
+		return RulingRefusal{Reason: "Refresh the same actor, creature and scene before changing initiative admission.", Conflict: true}
 	}
 	if *d.Admit && (q.NeedsFreshAttestation != (d.FreshUninjured != nil && *d.FreshUninjured) || !q.NeedsFreshAttestation && d.FreshUninjured != nil) {
-		return RulingRefusal{Reason: "Attest an existing disclosed Bandit is fresh and uninjured only when its Hit Points are uninitialized."}
+		return RulingRefusal{Reason: "Attest a disclosed creature is fresh and uninjured only when its Hit Points are uninitialized."}
 	}
 	if !*d.Admit && !q.Admitted {
 		return RulingRefusal{Reason: "No current admission to revoke.", Conflict: true}
+	}
+	if *d.Admit {
+		slug := d.StatBlock
+		if slug == "" {
+			slug = game.BanditStatBlock
+		}
+		hp, err := game.RuledFoeHP(slug)
+		if err != nil {
+			return err
+		}
+		if q.HP() > hp {
+			return RulingRefusal{Reason: "That creature has more Hit Points than the stat block allows. Choose another stat block."}
+		}
+		others := 0
+		for _, other := range scene.Candidates {
+			if other.Admitted && other.ID != q.ID {
+				others++
+			}
+		}
+		// A request without a stat block replaces the others.
+		if d.StatBlock != "" && others >= game.MaxAdmittedFoes {
+			return RulingRefusal{Reason: fmt.Sprintf("%d creatures are already admitted for this character. Withdraw one first.", others), Conflict: true}
+		}
 	}
 	if err := game.SaveBanditAdmission(ctx, tx, campaign, d, q); err != nil {
 		return err
@@ -71,33 +112,31 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 	return tx.Commit(ctx)
 }
 
-// initializeAdmittedBandit runs only for the selected target of native
-// initiative after its authenticated action preview has been rebuilt under
-// campaign/actor/row locks. The source and hit point initialization commit
-// with the same attempt and history or not at all.
+// initializeAdmittedBandit runs only for an admitted creature that joined
+// native initiative after its authenticated action preview has been rebuilt
+// under campaign/actor/row locks. The source and hit point initialization
+// commit with the same attempt and history or not at all.
 func initializeAdmittedBandit(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, encounter *combat.Encounter, target *game.MartialTarget) error {
 	b := target.BanditAdmission
 	if b == nil {
 		return nil
 	}
-	if actor != b.Actor || target.ID != b.NPC || b.HP != target.HP || target.Bandit == nil || encounter == nil || encounter.ID == uuid.Nil {
+	if actor != b.Actor || target.ID != b.NPC || b.HP != target.HP || b.HP < 1 || b.HP > b.Average || b.Fresh && b.HP != b.Average || encounter == nil || encounter.ID == uuid.Nil {
 		return ErrActionRefresh
 	}
-	profile, _ := encounter.FoeProfile(b.NPC)
-	if profile == nil || *profile != *target.Bandit || !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
-		return !a.Player && !a.Ally && a.ID == b.NPC && a.HP == b.HP && a.MaxHP == b.HP
-	}) {
-		return ErrActionRefresh
-	}
-	monster, _, err := target.Bandit.Record()
-	if err != nil || b.HP < 1 || b.HP > monster.HP.Average || b.Fresh && b.HP != monster.HP.Average {
+	facts, ok := encounter.FactsOf(b.NPC)
+	if !ok || !sameProfile(facts.Bandit, target.Bandit) || !sameProfile(facts.Beast, target.Beast) || !sameProfile(facts.Foe, target.Foe) ||
+		!slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
+			// A wounded roster foe keeps its stat block's maximum.
+			return !a.Player && !a.Ally && a.ID == b.NPC && a.HP == b.HP && (a.MaxHP == b.HP || a.MaxHP == b.Average)
+		}) {
 		return ErrActionRefresh
 	}
 	tag, err := tx.Exec(ctx, `UPDATE srd521_bandit_admissions a SET joined_encounter_id=$1
       WHERE campaign_id=$2 AND actor_id=$3 AND npc_id=$4 AND location_id=$5 AND revision=$6 AND basis=$7
-      AND admitted AND fresh_uninjured=$8 AND bandit_version=$9 AND joined_encounter_id IS NULL
+      AND admitted AND fresh_uninjured=$8 AND bandit_version=$9 AND stat_block=$11 AND joined_encounter_id IS NULL
       AND EXISTS (SELECT 1 FROM npcs n WHERE n.id=$4 AND n.campaign_id=$2 AND n.location_id=$5 AND n.alive
-        AND (CASE WHEN $8 THEN n.hp IS NULL ELSE n.hp=$10 END))`, encounter.ID, campaign, actor, b.NPC, b.Location, b.Revision, b.Basis, b.Fresh, target.Bandit.Version, b.HP)
+        AND (CASE WHEN $8 THEN n.hp IS NULL ELSE n.hp=$10 END))`, encounter.ID, campaign, actor, b.NPC, b.Location, b.Revision, b.Basis, b.Fresh, b.Version, b.HP, b.StatBlock)
 	if err != nil {
 		return err
 	}
@@ -108,7 +147,7 @@ func initializeAdmittedBandit(ctx context.Context, tx pgx.Tx, campaign, actor uu
 		return nil
 	}
 	tag, err = tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=$3 AND location_id=$4 AND alive AND hp IS NULL`,
-		monster.HP.Average, campaign, b.NPC, b.Location)
+		b.Average, campaign, b.NPC, b.Location)
 	if err != nil {
 		return err
 	}
@@ -116,4 +155,12 @@ func initializeAdmittedBandit(ctx context.Context, tx pgx.Tx, campaign, actor uu
 		return ErrActionRefresh
 	}
 	return nil
+}
+
+// sameProfile reports two absent or equal stat-block profiles.
+func sameProfile[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

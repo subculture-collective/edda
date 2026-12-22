@@ -461,8 +461,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, target); err != nil {
-			return nil, err
+		// Every admitted creature that joined, not only the chosen one.
+		for _, t := range prepared.Targets {
+			if t.BanditAdmission != nil && encounterActor(encounter, t.ID) != nil {
+				if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, &t); err != nil {
+					return nil, err
+				}
+			}
 		}
 		for _, steed := range steeds {
 			encounter.JoinAlly(steed)

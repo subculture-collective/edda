@@ -3,13 +3,14 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"github.com/google/uuid"
 )
 
 type banditAdmissionEngine interface {
-	ListBanditAdmissions(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*game.BanditAdmissionScene, error)
+	ListBanditAdmissions(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (*game.BanditAdmissionScene, error)
 	SetBanditAdmission(context.Context, uuid.UUID, uuid.UUID, game.BanditAdmissionDeclaration) error
 }
 
@@ -21,7 +22,7 @@ func (h *ActionHandlers) banditAdmissionRequest(w http.ResponseWriter, r *http.R
 	}
 	e, ok := h.Engine.(banditAdmissionEngine)
 	if !ok {
-		writeError(w, http.StatusServiceUnavailable, "Bandit initiative rulings unavailable")
+		writeError(w, http.StatusServiceUnavailable, "Foe initiative rulings unavailable")
 	}
 	return c, owner, e, ok
 }
@@ -36,9 +37,14 @@ func (h *ActionHandlers) ListBanditAdmissions(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid actor")
 		return
 	}
-	scene, err := e.ListBanditAdmissions(r.Context(), c, owner, actor)
+	statBlock := r.URL.Query().Get("stat_block")
+	if statBlock != "" && !slices.Contains(game.RuledFoeSlugs(), statBlock) {
+		writeError(w, http.StatusBadRequest, "invalid stat block")
+		return
+	}
+	scene, err := e.ListBanditAdmissions(r.Context(), c, owner, actor, statBlock)
 	if err != nil {
-		h.writeRulingError(w, err, "Bandit initiative scene not found")
+		h.writeRulingError(w, err, "Foe initiative scene not found")
 		return
 	}
 	writeJSON(w, http.StatusOK, scene)
@@ -54,7 +60,7 @@ func (h *ActionHandlers) SetBanditAdmission(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := e.SetBanditAdmission(r.Context(), c, owner, d); err != nil {
-		h.writeRulingError(w, err, "Bandit initiative scene not found")
+		h.writeRulingError(w, err, "Foe initiative scene not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

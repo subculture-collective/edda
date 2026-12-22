@@ -223,11 +223,12 @@ func prepareJoinedBanditFaith(ctx context.Context, db statedb.DBTX, c domain.Cam
 	if err != nil || len(members) != 1 || members[0].ID != foe.ID || members[0].Bandit == nil {
 		return result, err
 	}
-	a, err := readBanditAdmission(ctx, db, c.ID, pc.ID, lock)
+	rulings, err := readBanditAdmissions(ctx, db, c.ID, pc.ID, lock)
 	if err != nil {
 		return nil, err
 	}
-	if !a.admitted || a.npc != foe.ID || a.location != *pc.CurrentLocationID || a.joined == nil || *a.joined != enc.ID {
+	a := rulings[foe.ID]
+	if !a.admitted || a.location != *pc.CurrentLocationID || a.joined == nil || *a.joined != enc.ID {
 		return result, nil
 	}
 	var target HealingTarget

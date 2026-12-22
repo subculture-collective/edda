@@ -46,6 +46,13 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 		}
 		ac = m.AC
 	}
+	if target.Foe != nil {
+		m, err := target.Foe.Record()
+		if err != nil {
+			return 0, ErrActionRefresh
+		}
+		ac = m.AC
+	}
 	faith, err := game.ReadFaithEffect(ctx, tx, campaignID, target.ID, now)
 	if err != nil {
 		return 0, err
@@ -60,7 +67,7 @@ func targetArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, targ
 // transaction, after the Resistances its properties hold. It returns its Hit
 // Points, the damage it takes and the halving that applied, if any.
 func damageCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, int, *srd521.ResistanceReceipt, error) {
-	target, err := readCreatureDamageTarget(ctx, tx, campaignID, creatureID)
+	target, err := readCreatureDamageTarget(ctx, tx, campaignID, creatureID, encounter)
 	if err != nil {
 		return 0, 0, nil, err
 	}
@@ -83,7 +90,7 @@ type creatureDamageTarget struct {
 	resting bool
 }
 
-func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID) (*creatureDamageTarget, error) {
+func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter) (*creatureDamageTarget, error) {
 	var hp int
 	var resting bool
 	var stored, target, coatingRaw, dragonRaw []byte
@@ -99,6 +106,16 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	foe, block, err := game.RosterFoe(target)
 	if err != nil {
 		return nil, ErrActionRefresh
+	}
+	// An owner-ruled foe states its stat block only in the encounter.
+	if foe == nil && encounter != nil {
+		if rf := encounter.RosterOf(creatureID); rf != nil {
+			m, err := rf.Record()
+			if err != nil {
+				return nil, ErrActionRefresh
+			}
+			foe, block = rf, &m
+		}
 	}
 	var dragon *srd521.DraconicManifest
 	if len(dragonRaw) > 0 && string(dragonRaw) != "null" {

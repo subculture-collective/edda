@@ -17,6 +17,10 @@ content revision returned by `srd521.BanditRecord()`, and `action_id`, either
 including required mechanics. A name such as Bandit never selects this profile.
 No production data is seeded or migrated.
 
+The campaign owner can also rule an existing NPC to be a Bandit through the
+[foe initiative ruling](gm-rulings.md#admit-foes-for-initiative), which keeps
+the choice in a private table and writes no `srd521_target`.
+
 The existing campaign, player, location, prior encounter, hidden-NPC, ownership,
 turn and spatial checks still apply. The instance retains its stored HP; public
 previews omit NPC HP and private tactics. AC 12, initiative +1, walk speed 30,
