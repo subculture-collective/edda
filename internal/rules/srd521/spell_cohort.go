@@ -247,6 +247,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case DispelEvilAndGoodSpell:
 		out = append(out, SpellChoice{CohortBreak, "Break Enchantment: end the Charmed and Frightened conditions a Celestial, Elemental, Fey, Fiend or Undead gave a creature you touch (Magic action; ends the spell)", true})
+	case GeasSpell:
+		out = append(out, SpellChoice{GeasDisobeyed, "Resolve a declared act against your Geas (no action; 5d10 Psychic damage, once a day)", true})
 	case WardingBondSpell:
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case AnimateDeadSpell:
@@ -264,7 +266,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	case PowerWordHealSpell:
 		out = append(out, SpellChoice{ID: PowerWordHealStand, Label: "Also let a Prone target spend its Reaction to stand up (encounter only)"})
 	case GreaterRestoration:
-		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
+		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"}, SpellChoice{ID: GreaterRestorationCurse, Label: "One curse, or an Attunement to a cursed magic item"}, SpellChoice{ID: GreaterRestorationAbility, Label: "Every reduction to one ability score"})
 	case GuidanceSpell:
 		skills := make([]string, 0, len(skillAbilities))
 		for skill := range skillAbilities {
@@ -371,7 +373,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled

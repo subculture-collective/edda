@@ -301,9 +301,16 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	weakened, err := DecodeAbilityReductions(stats)
+	if err != nil {
+		return nil, err
+	}
 	// The saved Hit Point maximum includes a live Aid and every reduction, so
 	// the build is checked without them and their source terms are added back.
 	bonus, lowered := 0, totalReduction(reductions)
+	for _, r := range weakened {
+		lowered += r.HPMaximum
+	}
 	if aid != nil {
 		bonus = aid.Bonus
 	}
@@ -336,9 +343,15 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		for _, r := range reductions {
 			terms = append(terms, Term{Label: "Hit Point maximum reduction", Value: -r.Amount, SourceID: r.Source})
 		}
+		for _, r := range weakened {
+			if r.HPMaximum > 0 {
+				terms = append(terms, Term{Label: "Constitution score reduction", Value: -r.HPMaximum, SourceID: r.Source})
+			}
+		}
 		sheet.MaxHP = derived(terms...)
 		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
+	applyAbilityReductions(sheet, weakened)
 	derivedResistances := sheet.Resistances
 	if sheet.Resistances, err = CharacterResistances(stats); err != nil {
 		return nil, err

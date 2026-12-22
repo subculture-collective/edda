@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -37,6 +39,10 @@ type GeasPlan struct {
 	Understands, Suicidal bool
 	// Immune is a pinned stat block that can't be Charmed.
 	Immune bool
+	// Effect and Violation are the live Geas and the declared act against it
+	// that this follow-up resolves.
+	Effect    *srd521.GeasEffect
+	Violation *srd521.GeasViolation
 }
 
 // ReadGeasRuling reads the caster's ruled command for its scene.
@@ -71,6 +77,9 @@ func geasFacts(ctx context.Context, database statedb.DBTX, campaignID, id uuid.U
 // prepareGeas offers the one creature the ruled command names, if the caster
 // sees it within 60 feet, its Wisdom save is ruled and no Geas holds it yet.
 func prepareGeas(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
+	if plan.Choice == srd521.GeasDisobeyed {
+		return prepareGeasViolation(ctx, database, campaign.ID, pc, plan, now, lock)
+	}
 	ruling, ok := ReadGeasRuling(pc.Stats, pc.CurrentLocationID)
 	if !ok {
 		return geasNeedsRuling, nil
@@ -94,6 +103,61 @@ func prepareGeas(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 	}
 	return "", nil
+}
+
+// prepareGeasViolation offers the one creature whose act against the caster's
+// live Geas the GM declared. Nothing about the creature's conduct is inferred.
+func prepareGeasViolation(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
+	var violation srd521.GeasViolation
+	if !readContact(pc.Stats, srd521.GeasViolationKey, &violation) {
+		return "The GM has declared no act against your Geas.", nil
+	}
+	target, effect, reason, err := GeasViolated(ctx, database, campaignID, pc.ID, violation, now, lock)
+	if err != nil || reason != "" {
+		return reason, err
+	}
+	plan.Geas = &GeasPlan{Command: effect.Command, Effect: effect, Violation: &violation}
+	plan.Targets = []CohortTarget{*target}
+	return "", nil
+}
+
+// GeasViolated reads the creature a declared act names and the live Geas it
+// broke. The reason is set when the act deals no damage: the creature is gone,
+// the Geas has ended or is another's, it no longer Charms the creature in the
+// encounter, or it has dealt its damage that day.
+func GeasViolated(ctx context.Context, database statedb.DBTX, campaignID, caster uuid.UUID, violation srd521.GeasViolation, now int, lock bool) (*CohortTarget, *srd521.GeasEffect, string, error) {
+	const gone = "That creature is not under this Geas."
+	target := CohortTarget{ID: violation.TargetID, Kind: "creature"}
+	query := `SELECT name,COALESCE(hp,0),properties,updated_at FROM npcs WHERE id=$1 AND campaign_id=$2 AND alive AND hp>0`
+	if lock {
+		query += " FOR UPDATE"
+	}
+	err := database.QueryRow(ctx, query, violation.TargetID, campaignID).Scan(&target.Name, &target.HP, &target.Raw, &target.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, gone, nil
+	}
+	if err != nil {
+		return nil, nil, "", err
+	}
+	effect, live := srd521.LiveGeas(target.Raw, now)
+	if !live {
+		return nil, nil, gone, nil
+	}
+	if reason := srd521.GeasViolationReason(effect, violation, caster.String()); reason != "" {
+		return nil, nil, reason, nil
+	}
+	encounter, err := ReadEncounter(ctx, database, campaignID)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		for _, a := range encounter.Actors {
+			if a.ID == target.ID && !slices.ContainsFunc(a.Instances, func(c srd521.ConditionInstance) bool { return c.ID == effect.Charm().ID }) {
+				return nil, nil, "That creature is not Charmed by this Geas.", nil
+			}
+		}
+	}
+	return &target, &effect, "", nil
 }
 
 // geasCreatures lists the creatures within reach that Greater Restoration can

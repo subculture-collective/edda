@@ -119,6 +119,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.ProgrammedIllusionEventKey)
 	delete(stats, srd521.MagicMouthRulingKey)
 	delete(stats, srd521.MagicMouthObserveKey)
+	delete(stats, srd521.GeasViolationKey)
 	delete(stats, srd521.MinorIllusionRulingKey)
 	delete(stats, srd521.MinorIllusionMarkKey)
 	delete(stats, srd521.MajorImageRulingKey)

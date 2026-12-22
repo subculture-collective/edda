@@ -162,6 +162,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						// and travel routes) write server-owned SRD facts; the engine refuses them for
 						// legacy campaigns itself.
 						campaign.Post("/character/fall", handlers.AnyRulesWrite, actionH.DeclareFall)
+						campaign.Post("/character/geas-violation", handlers.AnyRulesWrite, actionH.DeclareGeasViolation)
 						campaign.Post("/rulings/travel-party", handlers.AnyRulesWrite, actionH.DeclareTravelParty)
 						campaign.Put("/character/commune-nature", handlers.AnyRulesWrite, actionH.SetNatureRuling)
 						campaign.Put("/character/magic-aura-touch", handlers.AnyRulesWrite, actionH.SetMagicAuraTouch)

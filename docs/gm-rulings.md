@@ -12,6 +12,7 @@ No model tool writes them.
 | `GET /campaigns/{id}/rulings/scene?actor_id={actor}` | none | Read only. Current location and unambiguous known exits for the owner’s active character. |
 | `POST /campaigns/{id}/rulings/doors` | `actor_id`, `location_id`, `name`, `state`, `distance_feet`, `hidden: false`, `locked: false` | One ordinary scene object and its history link. |
 | `POST /campaigns/{id}/character/book-check` | The public facts below | One pending ruling in `player_characters.stats.srd521_book_check` and a history entry. |
+| `POST /campaigns/{id}/character/geas-violation` | `actor_id`, `cast_id`, `target_id` and `act` ([below](#an-act-against-a-geas)) | One pending act in `player_characters.stats.srd521_geas_violation` and a history entry. |
 
 ## Consulting a book
 
@@ -48,6 +49,29 @@ item UUID in the terminal. Previewing or cancelling leaves the ruling
 available. Confirming rolls one Intelligence check with +5 for the
 matching topic (SRD 5.2.1 p. 96). Success and failure both consume the
 ruling. The character keeps the book.
+
+## An act against a Geas
+
+A creature under a [Geas](spell-cohort.md#paladin-tracker-spells-later-items)
+takes 5d10 Psychic damage when it acts directly against the command, at most once
+a day. Edda never decides that a creature disobeyed. The owner declares the act:
+
+```json
+{"actor_id": "<the caster>", "cast_id": "<the Geas>", "target_id": "<the creature>", "act": "direct"}
+```
+
+`cast_id` is the `cast_id` in the creature's `srd521_geas`. `act` must be
+`direct`. An `indirect` or `uncertain` act is refused with 422, because only an
+act the GM is certain was directly counter to the command counts. The server
+assigns the event's ID and the time. It answers 409 when the creature is not
+under that Geas of that caster, when the Geas has ended, when the creature is not
+Charmed by it in the encounter, and when the Geas has already dealt its damage
+that campaign day. A later declaration replaces one that is still pending.
+
+The declaration rolls nothing. The caster resolves it from the spell menu, or
+with `/spell geas:disobeyed` in the terminal, and the dice roll when they
+confirm. The declaration is then spent. There is no form for it on the web sheet
+and no `/gm` command yet; use the HTTP route.
 
 ## Admit one Bandit for Cleric initiative on the Web
 

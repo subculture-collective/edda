@@ -244,7 +244,9 @@ writes it, and it holds no slots.
 The cohort spells on the Paladin list that it can prepare today are Cure Wounds,
 Detect Evil and Good, Detect Magic, Detect Poison and Disease, Aid, Gentle
 Repose, Lesser Restoration, Locate Object, Magic Weapon, Warding Bond, Revivify,
-Aura of Life, Death Ward, Greater Restoration, Divine Smite and Divine Favor.
+Aura of Life, Death Ward, Greater Restoration, Divine Smite and Divine Favor. The
+later items ([spell cohort](spell-cohort.md#paladin-tracker-spells-later-items))
+add Beacon of Hope, Geas, Remove Curse and Daylight.
 Casting Detect Magic with a class slot, or as a prepared Ritual, is the Paladin
 extension of the Detect Magic study (#906): it behaves as the Cleric's does, and
 no Magic Initiate free use is read or recharged.

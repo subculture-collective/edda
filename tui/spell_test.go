@@ -2196,6 +2196,14 @@ func TestTUIEyebite(t *testing.T) {
 	testSingleSpellChoice(t, "eyebite:shake", 0)
 }
 
+// #625, #626, #937, #946: the curse spells and the declared Geas act.
+func TestTUICurseChoices(t *testing.T) {
+	testSingleSpellChoice(t, "greater-restoration:curse", 5)
+	testSingleSpellChoice(t, "greater-restoration:ability-score", 5)
+	testSingleSpellChoice(t, "remove-curse", 3)
+	testSingleSpellChoice(t, "geas:disobeyed", 0)
+}
+
 func TestTUITeleportCircleStudyCancelConfirmRetry(t *testing.T) {
 	self := uuid.New()
 	m := &spellMock{max: 10, targets: []game.ActionTarget{{ID: self, Label: "Self"}}}

@@ -43,15 +43,15 @@ type CohortTarget struct {
 	ID              uuid.UUID
 	// HearingNPC is a server-only binding of the offered opaque token.
 	HearingNPC uuid.UUID `json:"-"`
-	// Kind is "self", "character", "creature", "remains", "item", "object" or
-	// "reduction".
+	// Kind is "self", "character", "creature", "remains", "item", "object",
+	// "reduction" or "curse".
 	Kind          string
 	SphereWilling bool
 	// JumpInvalid records an authoritative refusal that the caster cannot
 	// know before spending the slot. Raw binds it to the preview revision.
 	JumpInvalid bool `json:"-"`
-	// Holder is the character whose reduction this is; ID names the reduction
-	// and Detail tells it apart.
+	// Holder is the character whose reduction, curse or item this is; ID names
+	// the thing held and Detail tells it apart.
 	Holder   uuid.UUID
 	Detail   string
 	Name     string
@@ -73,7 +73,8 @@ type CohortTarget struct {
 	Burning         bool
 	ScriptDispel    *ScriptDispel
 	DispelDepiction *DispelDepiction
-	// Instance is the condition instance a Lesser Restoration target names.
+	// Instance is the condition instance a Lesser Restoration target names, or
+	// the ability whose reductions a Greater Restoration target ends.
 	Instance string
 }
 
@@ -192,7 +193,10 @@ type CohortPlan struct {
 	// Daylight is a prepared Daylight, or what a live one does to Darkness.
 	Daylight *DaylightPlan
 	// Geas is the ruled command of a prepared Geas.
-	Geas     *GeasPlan
+	Geas *GeasPlan
+	// Curses are the curses a Remove Curse would end on each offered creature.
+	// It is never shown.
+	Curses   map[uuid.UUID]CreatureCurses
 	Area     *CohortArea
 	Teleport *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
@@ -474,7 +478,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		}
 		return nil // Ends an existing cast; does not spend any encounter resource.
 	}
-	if s.Cohort.Choice == srd521.ScryingObserve || s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
+	if s.Cohort.Choice == srd521.ScryingObserve || s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || s.Cohort.Choice == srd521.GeasDisobeyed || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -755,6 +759,7 @@ func readCohortItems(ctx context.Context, database statedb.DBTX, campaign domain
 			return nil, err
 		}
 		t.Name += " (carried by " + names[owner] + ")"
+		t.Holder = owner
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -1040,7 +1045,7 @@ var cohortEncounterSpells = []string{srd521.ConjureAnimalsSpell, srd521.ConjureW
 	srd521.BefuddlementSpell, srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
 	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell, srd521.SendingSpell, srd521.DispelMagicLow,
-	srd521.DaylightSpell}
+	srd521.DaylightSpell, srd521.GreaterRestoration, srd521.RemoveCurseSpell}
 
 // smiteTargets is the creature the player's open smite window names: the one
 // it just hit. It needs an active encounter and an open window. Divine Smite
@@ -1109,7 +1114,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.FamiliarTouch != nil {
 		return
 	}
-	if plan.Choice == srd521.MagicMouthTrigger || contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
+	if plan.Choice == srd521.MagicMouthTrigger || plan.Choice == srd521.GeasDisobeyed || contactQuestionTarget(result, pc.ID) || deadFollowUpTarget(result) || glibnessFollowUpTarget(result, pc.ID) {
 		return
 	}
 	if plan.Spell.ID == srd521.GlibnessSpell {
@@ -1244,6 +1249,13 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
 			return t.ID != pc.ID && !(other && touching)
+		// The encounter holds one player character: its own effects and items, and
+		// for Remove Curse a creature beside it.
+		case srd521.GreaterRestoration:
+			return t.ID != pc.ID && t.Holder != pc.ID
+		case srd521.RemoveCurseSpell:
+			s := encounter.SpaceOf(t.ID)
+			return t.ID != pc.ID && t.Holder != pc.ID && (!other || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > 5)
 		}
 		// Sacred Flame needs a creature the caster can see.
 		return !other || encounter.Unseen(t.ID)
@@ -1304,7 +1316,7 @@ var cohortRules = map[string]string{
 	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets require adjudication.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
-	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only; the damage for disobeying is not played.",
+	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only. When the GM declares that it acted directly against the command, it takes 5d10 Psychic damage, at most once each day.",
 	srd521.DaylightSpell:                  "Sunlight fills a 60-foot-radius Sphere of Bright Light at a ruled point within 60 feet, with Dim Light 60 feet beyond, for 1 hour; or a 60-foot Emanation from a ruled object nobody wears or carries, which an opaque cover blocks. It dispels your Darkness of level 3 or lower that it overlaps.",
 	srd521.BeaconOfHopeSpell:              "Any number of creatures within 30 feet, Concentration up to 1 minute: each has Advantage on Wisdom saving throws and Death Saving Throws and regains the most Hit Points possible from any healing.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
@@ -1362,7 +1374,8 @@ var cohortRules = map[string]string{
 	srd521.ResilientSphereSpell:           "Enclose one Large or smaller creature or object within 30 feet. A willing creature or object is enclosed without a roll; an unwilling creature makes a Dexterity save. Concentration up to one minute. Barrier and movement effects are not played.",
 	srd521.PrayerOfHealingSpell:           "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. Eligible recipients gain the Short Rest benefit and may choose to spend their Hit Dice afterward. Outside encounters only.",
 	srd521.RaiseDeadSpell:                 "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
-	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect. Offered here: the Charmed or Petrified condition from every source, one Exhaustion level, or one reduction to its Hit Point maximum, which heals nothing. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.RemoveCurseSpell:               "A creature you touch is freed from every curse on it: a curse one of your characters carries, a creature's Geas, Bestow Curse or Hex. Or touch a cursed magic item its owner is attuned to: the Attunement ends, so the item can be taken off or discarded, and the item keeps its curse. Only a curse with a recorded source counts; no other spell is a curse.",
+	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect: the Charmed or Petrified condition from every source, one Exhaustion level, one curse, its Attunement to one cursed magic item, every reduction to one ability score, or one reduction to its Hit Point maximum, which heals nothing. A cursed item keeps its curse. Fixture restriction: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.
@@ -1374,35 +1387,56 @@ func living(characters []CohortTarget) []CohortTarget {
 }
 
 // restorable lists what Greater Restoration's choice can end on one character:
-// the Charmed condition, or each reduction to its Hit Point maximum
-// separately, so exactly one is chosen.
+// the Charmed or Petrified condition, one Exhaustion level, or each curse,
+// reduced ability score and reduction to its Hit Point maximum separately, so
+// exactly one is chosen.
 func restorable(t CohortTarget, choice string) []CohortTarget {
-	if choice == srd521.ConditionCharmed || choice == srd521.ConditionPetrified {
+	var out []CohortTarget
+	held := func(id uuid.UUID, kind, instance, detail string) {
+		out = append(out, CohortTarget{ID: id, Holder: t.ID, Kind: kind, Instance: instance, Name: t.Name, Detail: detail, Raw: t.Raw, UpdatedAt: t.UpdatedAt})
+	}
+	switch choice {
+	case srd521.ConditionCharmed, srd521.ConditionPetrified:
 		if conditions, err := srd521.DecodeConditions(t.Raw); err == nil && conditions.Has(choice) {
 			return []CohortTarget{t}
 		}
-		return nil
-	}
-	if choice == srd521.GreaterRestorationExhaustion {
+	case srd521.GreaterRestorationExhaustion:
 		if e, err := srd521.DecodeExhaustion(t.Raw); err == nil && e.Level() > 0 {
 			return []CohortTarget{t}
 		}
-		return nil
-	}
-	var out []CohortTarget
-	if choice != srd521.RestoreHPMaximum {
-		return nil
-	}
-	reductions, err := srd521.DecodeHPMaxReductions(t.Raw)
-	if err != nil {
-		return nil
-	}
-	for _, r := range reductions {
-		id, err := uuid.Parse(r.ID)
+	case srd521.RestoreHPMaximum:
+		reductions, err := srd521.DecodeHPMaxReductions(t.Raw)
 		if err != nil {
-			continue
+			return nil
 		}
-		out = append(out, CohortTarget{ID: id, Holder: t.ID, Kind: "reduction", Name: t.Name, Detail: fmt.Sprintf(" (Hit Point maximum lowered by %d)", r.Amount), Raw: t.Raw, UpdatedAt: t.UpdatedAt})
+		for _, r := range reductions {
+			if id, err := uuid.Parse(r.ID); err == nil {
+				held(id, "reduction", "", fmt.Sprintf(" (Hit Point maximum lowered by %d)", r.Amount))
+			}
+		}
+	case srd521.GreaterRestorationCurse:
+		curses, err := srd521.DecodeCurses(t.Raw)
+		if err != nil {
+			return nil
+		}
+		for _, c := range curses {
+			if id, err := uuid.Parse(c.ID); err == nil {
+				held(id, "curse", "", " ("+c.Name()+" curse)")
+			}
+		}
+	case srd521.GreaterRestorationAbility:
+		reductions, err := srd521.DecodeAbilityReductions(t.Raw)
+		if err != nil {
+			return nil
+		}
+		// Every reduction to one score is one choice, named by the score.
+		var seen []string
+		for _, r := range reductions {
+			if !slices.Contains(seen, r.Ability) {
+				seen = append(seen, r.Ability)
+				held(uuid.NewSHA1(t.ID, []byte(srd521.AbilityReductionsKey+":"+r.Ability)), "reduction", r.Ability, fmt.Sprintf(" (%s lowered by %d)", srd521.AbilityLabel(r.Ability), srd521.AbilityReductionTotal(reductions, r.Ability)))
+			}
+		}
 	}
 	return out
 }
@@ -1998,7 +2032,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
 			break
 		}
-		for _, t := range append([]CohortTarget{self}, living(found)...) {
+		found = living(found)
+		for _, t := range append([]CohortTarget{self}, found...) {
 			plan.Targets = append(plan.Targets, restorable(t, choice)...)
 		}
 		if choice == srd521.ConditionCharmed {
@@ -2008,8 +2043,23 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 			plan.Targets = append(plan.Targets, held...)
 		}
+		if choice == srd521.GreaterRestorationCurse {
+			var items []CohortTarget
+			if items, err = readCohortItems(ctx, database, campaign, pc, cursedAttunements, found, lock); err != nil {
+				break
+			}
+			for _, t := range items {
+				t.Detail = " (cursed item; ends the Attunement)"
+				plan.Targets = append(plan.Targets, t)
+			}
+		}
 		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.RestorationDustMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Greater Restoration consumes diamond dust you own recorded at 100 GP or more."
+		}
+	case spell.ID == srd521.RemoveCurseSpell:
+		var found []CohortTarget
+		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err == nil {
+			err = prepareRemoveCurse(ctx, database, campaign, pc, plan, append([]CohortTarget{self}, living(found)...), rangeFeet, now, lock)
 		}
 	case spell.ID == srd521.SacredFlameSpell:
 		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
@@ -2460,6 +2510,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		worn = []bool{blocked == ""}
 	}
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
+	if plan.Curses != nil {
+		revision = append(revision, plan.Curses)
+	}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
 	}
@@ -2699,6 +2752,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Options = append(preview.Options, plan.Daylight.Notes...)
 	}
 	if plan.Geas != nil {
+		if plan.Geas.Violation != nil {
+			preview.Options = []string{"Resolve the declared act against your Geas: 5d10 Psychic damage, at most once each day. No action, slot, attack or save."}
+		}
 		preview.Options = append(preview.Options, "Your command: "+plan.Geas.Command)
 	}
 	if plan.PrivateSanctum != nil {

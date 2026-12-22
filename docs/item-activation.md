@@ -17,7 +17,7 @@ was needed.
 | `srd521_attuned` | the owner is attuned to the item |
 | `srd521_charges` | a wand's charges. Missing means full (3), so wands saved earlier load unchanged |
 | `srd521_recharged` | the last 8 dawn events that recharged the wand |
-| `srd521_cursed` | a Short Rest can't end the attunement |
+| `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
 
 The item must be the actor's own, in its campaign, with quantity above 0. The
