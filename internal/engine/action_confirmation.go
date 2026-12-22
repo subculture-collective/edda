@@ -2701,6 +2701,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		delete(payload, "encounter")
 	}
+	// A condition or Speed change committed here may end a flight.
+	var fighting *combat.Encounter
+	if startedActive || activeEncounter(encounter) {
+		fighting = encounter
+	}
+	fall, err := startFlyingFall(ctx, tx, campaignID, pc.ID, fighting)
+	if err != nil {
+		return nil, err
+	}
+	if fall != nil {
+		payload["flying_fall"] = fall
+		narrative += fall.note()
+	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err

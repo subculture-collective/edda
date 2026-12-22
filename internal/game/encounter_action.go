@@ -1675,6 +1675,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if intent.Kind == combat.EncounterDropProne {
 			p.Options = []string{"Drop Prone without spending an action or movement."}
 			p.SourceIDs = append(p.SourceIDs, srd521.DropProneSource)
+			flight, err := ReadFlight(ctx, database, campaign.ID, pc.ID, pc.Stats)
+			if err != nil {
+				return unavailable(err.Error())
+			}
+			if flight != nil && !flight.Hover && flight.Known() {
+				p.Options = append(p.Options, fmt.Sprintf("You are flying and can't hover: dropping Prone starts a %d-foot fall.", *flight.HeightFeet))
+				p.SourceIDs = append(p.SourceIDs, FlyingSource)
+			}
 		}
 		if intent.Kind == combat.EncounterStand {
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.StandCost()}}

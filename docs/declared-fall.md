@@ -83,6 +83,33 @@ A replay returns the saved result without rolling. A fall that drops the
 character to 0 HP makes it Unconscious, or kills it by massive damage, in the
 same transaction (see [zero-hp.md](zero-hp.md)).
 
+## Flying falls (#2062)
+
+SRD 5.2.1 Rules Glossary p. 182: a flying creature falls when it is
+Incapacitated or Prone, or its Fly Speed is 0, unless it can hover.
+
+The trusted fact `stats.srd521_flight` says a character is flying:
+
+```json
+{"height_feet": 30, "landing": "solid", "fly_speed": 60, "hover": false}
+```
+
+No production source writes it, so no production flight is enabled. A live Fly
+spell lets its creature hover. `fly_speed` is the Fly Speed before changes.
+Every change to Speed changes it by the same amount (p. 188), so Exhaustion,
+Slow and a Speed of 0 from Grappled or Restrained apply.
+
+Each confirmation checks the flight before it commits, and so does
+`engine.GainExhaustion`. A character that can't stay aloft gets one declared
+fall of that height and landing, and the flight ends in the same transaction.
+The narrative and the receipt's `flying_fall` name the cause. The declared fall
+above owns the damage and the landing. Without a height and a landing nothing
+starts. The preview of Drop Prone warns of the fall.
+
+Limits: the check covers the player character only. A fall declared during an
+encounter waits until the encounter ends, and a fall at 0 HP stays unresolved,
+as for any declared fall.
+
 ## Where Prone lives
 
 Outside an encounter Prone is `stats.srd521_conditions.prone`. `combat-stand`

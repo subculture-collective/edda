@@ -109,6 +109,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.VioletDestinationKey)
 	delete(stats, "srd521_prismatic_indigo")
 	delete(stats, "srd521_fly_landing")
+	delete(stats, srd521.FlightKey)
 	delete(stats, srd521.PrivateSanctumPlacementKey)
 	delete(stats, srd521.PrivateSanctumWardsKey)
 	delete(stats, srd521.ProgrammedDiscoveryAudienceKey)

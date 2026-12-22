@@ -1795,3 +1795,10 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	return speed
 }
+
+// FlySpeed is actor's current Fly Speed from the Fly Speed it has unchanged. A
+// change to Speed changes every special speed equally (SRD 5.2.1 p. 188).
+func FlySpeed(actor EncounterActor, fly int) int {
+	actor.Speed = fly
+	return actorSpeed(actor)
+}
