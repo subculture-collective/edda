@@ -32,6 +32,8 @@ type SeekingSpellWindow struct {
 	Slot      int    `json:"slot"`
 	Level     int    `json:"level"`
 	RangeFeet int    `json:"range_feet"`
+	// KnockOut keeps the cast's choice to knock its target out.
+	KnockOut bool `json:"knock_out,omitempty"`
 }
 
 type EmpoweredSpellWindow struct {

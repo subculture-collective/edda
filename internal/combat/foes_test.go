@@ -129,3 +129,20 @@ func TestTwoActorEncounterKeepsItsStoredForm(t *testing.T) {
 		t.Fatalf("round %d", e.Round)
 	}
 }
+
+// A foe that joins Incapacitated rolls Initiative with Disadvantage, whether it
+// is the first foe or a later one. Sunlight adds no third die.
+func TestIncapacitatedFoeRollsInitiativeWithDisadvantage(t *testing.T) {
+	p, a, b := uuid.New(), uuid.New(), uuid.New()
+	dice := queueEncounterDice{9, 17, 2, 16, 4}
+	e, err := NewEncounterWith(EncounterActor{ID: p, HP: 12}, []FoeStart{
+		{Actor: EncounterActor{ID: a, HP: 1, Initiative: 2}, Facts: FoeFacts{Space: foeSpace(5)}, Incapacitated: true},
+		{Actor: EncounterActor{ID: b, HP: 1}, Facts: FoeFacts{Space: foeSpace(5)}, Incapacitated: true},
+	}, 0, &dice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first, second := e.actor(a), e.actor(b); first.InitiativeDie != 3 || first.Initiative != 5 || second.InitiativeDie != 5 || second.Initiative != 5 || len(dice) != 0 || e.Actors[0].ID != p {
+		t.Fatalf("%+v %+v left %v", first, second, dice)
+	}
+}

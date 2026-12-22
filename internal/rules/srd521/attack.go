@@ -80,6 +80,9 @@ type AttackReceipt struct {
 	EldritchSmiteProne bool         `json:"eldritch_smite_prone,omitempty"`
 	// HurlThroughHell is the Fiend Patron's Hurl Through Hell on this hit.
 	HurlThroughHell *HurlReceipt `json:"hurl_through_hell,omitempty"`
+	// KnockOut is set when the hit would have dropped its target and the
+	// attacker chose to knock it out instead (knock_out.go).
+	KnockOut *KnockOutReceipt `json:"knock_out,omitempty"`
 	// Overwhelming is the Boon of Irresistible Offense's extra damage on a
 	// natural 20: a separate damage part, not included in Damage.
 	Overwhelming *ExtraDamage `json:"overwhelming_strike,omitempty"`

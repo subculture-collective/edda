@@ -248,6 +248,7 @@ func CraftProcedures() []CraftProcedure {
 			RulingKinds: []string{RulingMaterialAvailability, RulingMaterialAmount, RulingDayCount, RulingExtraAssistants}, Describe: describeNonmagical},
 		{ID: ProcedurePotionBrewing, Products: []CraftOffering{{HealingPotionIdentity, "Potion of Healing"}}, Tools: []string{HerbalismKitIdentity}, Describe: describeBrewing},
 		magicCraftProcedure(),
+		scrollScribingProcedure(),
 	}
 }
 
@@ -255,6 +256,9 @@ func CraftProcedures() []CraftProcedure {
 func CraftRefusalFor(product string) string {
 	if product == ShieldIdentity {
 		return "No Craft entry lists the Shield, so it needs a GM tool assignment, and no Shield project is qualified. " + UnqualifiedCraftReason
+	}
+	if reason, ok := scribingRefusal(product); ok {
+		return reason
 	}
 	return UnqualifiedCraftReason
 }

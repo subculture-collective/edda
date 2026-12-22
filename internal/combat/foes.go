@@ -33,6 +33,9 @@ type FoeFacts struct {
 type FoeStart struct {
 	Actor EncounterActor
 	Facts FoeFacts
+	// Incapacitated is a foe that joins with that condition, which gives its
+	// Initiative roll Disadvantage.
+	Incapacitated bool
 }
 
 // NewEncounterWith rolls initiative for the player and every foe, in that
@@ -47,7 +50,7 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		return nil, err
 	}
 	e.Space, e.Bandit, e.Beast, e.Foe, e.NPCTactic = foes[0].Facts.Space, foes[0].Facts.Bandit, foes[0].Facts.Beast, foes[0].Facts.Foe, foes[0].Facts.Tactic
-	if sunlit(foes[0].Facts) {
+	if foes[0].slowed() {
 		first := e.actor(foes[0].Actor.ID)
 		if err := lowerInitiative(first, dice); err != nil {
 			return nil, err
@@ -71,7 +74,7 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		foe.Initiative, foe.InitiativeDie = n+foe.Initiative, n
 		facts := f.Facts
 		foe.Foe = &facts
-		if sunlit(facts) {
+		if f.slowed() {
 			if err := lowerInitiative(&foe, dice); err != nil {
 				return nil, err
 			}
@@ -89,6 +92,9 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 	e.ResetBudget()
 	return e, nil
 }
+
+// slowed reports a foe that rolls Initiative with Disadvantage.
+func (f FoeStart) slowed() bool { return f.Incapacitated || sunlit(f.Facts) }
 
 // sunlit reports a foe whose Sunlight Sensitivity applies where it stands.
 func sunlit(f FoeFacts) bool {
@@ -136,6 +142,16 @@ func (e *Encounter) Living(id uuid.UUID) bool {
 	return a != nil && !a.Player && !a.Ally && a.HP > 0
 }
 
+// Standing reports a creature still in the fight: it has Hit Points and no
+// melee hit has knocked it out (srd521.KnockOutSource). Cunning Strike's Knock
+// Out, Sleep and the like only take turns away.
+func (a EncounterActor) Standing() bool { return a.HP > 0 && !a.KnockedOut() }
+
+// standing reports a foe that Living reports and no melee hit knocked out.
+func (e *Encounter) standing(id uuid.UUID) bool {
+	return e.Living(id) && e.actor(id).Standing()
+}
+
 // FocusOn makes foe id the focus: the current focus's facts move to its actor
 // and id's facts become the encounter's. It refuses a creature that is not a
 // foe here.
@@ -169,20 +185,20 @@ func (e *Encounter) Aim(id uuid.UUID) error {
 }
 
 // Refocus moves the focus off a defeated foe: to the player's remembered
-// target while it lives, otherwise to the first living foe.
+// target while it stands, otherwise to the first foe that does.
 func (e *Encounter) Refocus() {
 	if !e.Multi() {
 		return
 	}
-	if e.Living(e.Target) {
+	if e.standing(e.Target) {
 		_ = e.FocusOn(e.Target)
 		return
 	}
-	if e.Living(e.npc().ID) {
+	if e.standing(e.npc().ID) {
 		return
 	}
 	for _, a := range e.Actors {
-		if !a.Player && !a.Ally && a.HP > 0 {
+		if !a.Player && !a.Ally && a.Standing() {
 			_ = e.FocusOn(a.ID)
 			e.Target = a.ID
 			return
@@ -299,10 +315,11 @@ func (e *Encounter) nextTurn() {
 	}
 }
 
-// defeated reports that no foe is left standing.
-func (e *Encounter) defeated() bool {
+// Defeated reports that no foe is left standing: each one is dead or was
+// knocked out by a melee hit.
+func (e *Encounter) Defeated() bool {
 	for _, a := range e.Actors {
-		if !a.Player && !a.Ally && a.HP > 0 {
+		if !a.Player && !a.Ally && a.Standing() {
 			return false
 		}
 	}

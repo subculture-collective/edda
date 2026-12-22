@@ -490,6 +490,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if srd521.IsCounterspell(intent.Kind) {
 		return prepareCounterspell(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.Kind == srd521.FirstAid {
+		return prepareFirstAid(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.Kind == srd521.AllyAid {
 		return prepareAllyAid(ctx, database, campaign, pc, intent, lock)
 	}
@@ -908,10 +911,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Targets = []ActionTarget{}
 		// A start brings in a whole encounter group: its beasts that have Pack
 		// Tactics read the other foes of the group as their pack.
-		groupFoes := map[string]int{}
+		groupFoes, standing := map[string]int{}, map[string]bool{}
 		for _, target := range result.Targets {
 			if !target.Ally && target.Group != "" {
 				groupFoes[target.Group]++
+				standing[target.Group] = standing[target.Group] || !target.KnockOut.Live()
 			}
 		}
 		for _, target := range result.Targets {
@@ -955,6 +959,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				spatialErr = target.Space.Validate()
 				if target.Beast != nil {
 					spatialErr = combat.BeastFactsWith(target.Beast, &target.Space, target.Group != "" && groupFoes[target.Group] > 1)
+				}
+				if spatialErr == nil && target.KnockOut.Live() && !standing[target.Group] {
+					spatialErr = fmt.Errorf("%s", "It is knocked out, and no standing foe here would fight beside it.")
 				}
 			} else {
 				spatialErr = target.Space.Melee()
@@ -1252,8 +1259,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Costs = []ActionCost{}
 			return result, forecastEmanation(ctx, database, result, encounter, intent)
 		}
-		if intent.EntryID != trigger.WeaponID.String() {
+		weapon, knockOut := ReactionWeapon(intent.EntryID)
+		if weapon != trigger.WeaponID.String() {
 			return unavailable("The trigger requires its prepared equipped longsword.")
+		}
+		if knockOut {
+			p.Options = append(p.Options, srd521.KnockOutPreview())
 		}
 		copy := *encounter
 		state := *encounter.Reaction

@@ -184,3 +184,21 @@ func TestPurchasedSignalWhistleAddressFromPrivateInventory(t *testing.T) {
 		}
 	}
 }
+
+// #2118: a Sacred Flame scroll lists its targets; one Edda doesn't play shows
+// its values.
+func TestSpellScrollAddresses(t *testing.T) {
+	id := uuid.New()
+	for spell, want := range map[string]string{
+		"sacred-flame": "/spell scroll:" + id.String() + " lists creatures you can read it at.",
+		"sanctuary":    "/spell scroll:" + id.String() + " shows its save DC and attack bonus.",
+		"revivify":     "/spell scroll:" + id.String() + " shows its save DC and attack bonus.",
+		"fireball":     "",
+	} {
+		item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"` + spell + `","level":0}}`)}
+		lines := strings.Join(itemLines(item), "\n")
+		if want != "" && !strings.Contains(lines, want) || want == "" && strings.Contains(lines, "/spell scroll:") {
+			t.Errorf("%s: %s", spell, lines)
+		}
+	}
+}

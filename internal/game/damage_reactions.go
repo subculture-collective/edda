@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -92,6 +93,12 @@ func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, 
 		}
 	}
 	return out, rows.Err()
+}
+
+// ReactionWeapon splits the entry of an Opportunity Attack or Retaliation into
+// its weapon and the one option such an attack takes: Knocking Out a Creature.
+func ReactionWeapon(entry string) (weapon string, knockOut bool) {
+	return strings.CutSuffix(entry, "+"+srd521.KnockOutOption)
 }
 
 // RetaliationReady reports a Berserker whose Retaliation can answer
@@ -195,7 +202,8 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if !d.Retaliate || intent.SlotLevel != 0 {
 		return refuse("Retaliation can't answer this hit.")
 	}
-	weapon, err := uuid.Parse(intent.EntryID)
+	entry, knockOut := ReactionWeapon(intent.EntryID)
+	weapon, err := uuid.Parse(entry)
 	if err != nil {
 		return refuse("Retaliation attacks with an equipped melee weapon.")
 	}
@@ -214,6 +222,9 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 	p.Options = []string{hit + " Retaliation: one melee attack against it with your Reaction."}
+	if knockOut {
+		p.Options = append(p.Options, srd521.KnockOutPreview())
+	}
 	p.SourceIDs = append(p.SourceIDs, srd521.RetaliationSource)
 	if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
 		return refuse(err.Error())

@@ -46,6 +46,8 @@ type MartialTarget struct {
 	// player summoned and still controls. It joins the player's encounters as
 	// an ally, whatever their group (summons.go).
 	Summon *srd521.Summon `json:",omitempty"`
+	// KnockOut is the creature's knock-out and its Short Rest (knock_out.go).
+	KnockOut *srd521.KnockOutRecord `json:",omitempty"`
 	// WisdomRevision fingerprints a Wisdom saving throw ruling, so a changed
 	// one needs a new preview. The ruling itself stays server-only.
 	WisdomRevision string `json:",omitempty"`
@@ -628,6 +630,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, fmt.Sprintf("Overwhelming Strike: if the d20 of the attack roll is a 20, the target takes extra %s damage equal to your %s score (%d), not its modifier.", weapon.Damage.Type, ability, sheet.Abilities[ability].Score))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-irresistible-offense")
 	}
+	if options.KnockOut {
+		preview.Options = append(preview.Options, srd521.KnockOutPreview())
+		preview.SourceIDs = append(preview.SourceIDs, srd521.KnockOutSources()...)
+	}
 	if options.Hurl {
 		preview.Options = append(preview.Options, srd521.HurlPreview(sheet, options.HurlSlot))
 		preview.SourceIDs = append(preview.SourceIDs, srd521.HurlThroughHellSource)
@@ -712,16 +718,19 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 	if err != nil {
 		return nil, err
 	}
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, db.ToPgUUID(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`',n.properties->'`+srd521.KnockOutKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, db.ToPgUUID(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
 	defer targets.Close()
 	for targets.Next() {
 		var target MartialTarget
-		var facts, wisdom, physical, summoned, scare, rest []byte
-		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned, &scare, &rest); err != nil {
+		var facts, wisdom, physical, summoned, scare, rest, knockOut []byte
+		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned, &scare, &rest, &knockOut); err != nil {
 			return nil, err
+		}
+		if target.KnockOut, err = srd521.DecodeKnockOut(knockOut); err != nil {
+			continue
 		}
 		if srd521.CreatureUseSpent(scare, rest, now) {
 			target.SpentUses = []string{srd521.FoeTacticScare}

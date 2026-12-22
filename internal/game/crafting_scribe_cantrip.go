@@ -9,7 +9,7 @@ import (
 
 // nativeEldritchScribe accepts only the currently public first-class Warlock
 // admission and its saved cantrip, not an isolated spell cohort or a list entry.
-func nativeEldritchScribe(p craftParticipant, sheet *srd521.CharacterSheet) *srd521.ScribedCantrip {
+func nativeEldritchScribe(p craftParticipant, sheet *srd521.CharacterSheet) *srd521.ScribeValues {
 	if p.Level != 1 || srd521.WarlockLevel(sheet) != 1 || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" {
 		return nil
 	}
@@ -27,7 +27,7 @@ func nativeEldritchScribe(p craftParticipant, sheet *srd521.CharacterSheet) *srd
 	for _, spell := range sheet.Spellcasting.Spells {
 		if spell.ID == "eldritch-blast" && spell.Known && spell.Playable && !spell.GrantedAction {
 			bonus := sheet.Spellcasting.Modifier.Value + sheet.Proficiency.Value
-			return &srd521.ScribedCantrip{Spell: spell.ID, Class: "warlock", Level: p.Level, SaveDC: 8 + bonus, AttackBonus: bonus}
+			return &srd521.ScribeValues{Spell: spell.ID, Class: "warlock", Level: p.Level, SaveDC: 8 + bonus, AttackBonus: bonus}
 		}
 	}
 	return nil

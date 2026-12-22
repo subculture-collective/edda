@@ -157,7 +157,8 @@ func isClericCaster(b *Build) bool {
 // holds none. The prepared spells are distinct cohort spells on the printed
 // Cleric list within the table's Cantrips and Prepared Spells counts, a
 // leveled one of a level the Cleric has slots for. A Life Domain spell
-// neither counts against the table nor needs a place on the list.
+// neither counts against the table nor needs a place on the list. Sanctuary is
+// prepared without being a cohort spell: it can be scribed, not cast.
 func validateClericCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
@@ -172,7 +173,7 @@ func validateClericCasting(b *Build, level int) error {
 	for i, id := range f.Spells {
 		_, cohort := CohortSpellByID(id)
 		listed, onList := ClericListSpell(id)
-		if !cohort || slices.Contains(f.Spells[:i], id) {
+		if (!cohort && id != SanctuarySpell) || slices.Contains(f.Spells[:i], id) {
 			return fmt.Errorf("invalid prepared Cleric spell %q", id)
 		}
 		if slices.Contains(domain, id) {
@@ -218,6 +219,10 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 			spell := blessSpell(b.Casting)
 			spell.Playable, spell.ComponentsAvailable, spell.SlotLevels = false, false, []int{}
 			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, spell)
+			continue
+		}
+		if id == SanctuarySpell {
+			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: "Sanctuary (prepared for scribing; Edda does not play its effect yet)", Known: true, Prepared: true, Components: []string{"verbal", "somatic", "material (a shard of glass from a mirror)"}, SlotLevels: []int{}, SourceID: SourceID(id)})
 			continue
 		}
 		spell, cohort := CohortSpellByID(id)

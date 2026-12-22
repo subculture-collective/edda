@@ -129,28 +129,40 @@ func (e *Encounter) AddShield(player uuid.UUID, cast string) {
 }
 
 // AddSmiteProtection records Smite of Protection on the player, lasting until
-// the start of its next turn.
-func (e *Encounter) AddSmiteProtection(player uuid.UUID, cast string) {
-	e.untilNextTurn(player, TurnEffect{ID: cast, Kind: TurnEffectSmiteProtection, Spell: srd521.DivineSmiteSpell, CasterID: player, TargetID: player})
+// the start of its next turn. radius is the reach of its Aura of Protection in
+// feet, which covers its allies too.
+func (e *Encounter) AddSmiteProtection(player uuid.UUID, cast string, radius int) {
+	e.untilNextTurn(player, TurnEffect{ID: cast, Kind: TurnEffectSmiteProtection, Spell: srd521.DivineSmiteSpell, CasterID: player, TargetID: player, Amount: radius})
 }
 
 // CoverOf is the creature's cover: the declared cover, or Half Cover from
-// Nature's Sanctuary or a live Smite of Protection when that is better. Cover never adds up, and the
-// aura gives none while its Paladin is Incapacitated.
+// Nature's Sanctuary or a live Smite of Protection when that is better. Cover
+// never adds up.
 func (e *Encounter) CoverOf(id uuid.UUID, declared string) string {
 	if (declared != "none" && declared != "") || e == nil {
 		return declared
 	}
-	if e.InSanctuary(id) {
+	if e.InSanctuary(id) || e.inSmiteProtection(id) {
 		return "half"
 	}
-	if e.turnEffectOn(id, TurnEffectSmiteProtection) == nil {
-		return declared
+	return declared
+}
+
+// inSmiteProtection reports a creature in the aura of a live Smite of
+// Protection: the Paladin, or a living ally whose ruled distance from the
+// Paladin is within the aura. An unresolved distance is outside it, and the
+// aura covers no one while its Paladin is Incapacitated.
+func (e *Encounter) inSmiteProtection(id uuid.UUID) bool {
+	paladin := e.player()
+	if paladin == nil || paladin.IsIncapacitated() {
+		return false
 	}
-	if i := slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.ID == id }); i >= 0 && e.Actors[i].IsIncapacitated() {
-		return declared
+	smite := e.turnEffectOn(paladin.ID, TurnEffectSmiteProtection)
+	if smite == nil {
+		return false
 	}
-	return "half"
+	distance := e.DistanceTo(id)
+	return id == paladin.ID || e.IsAlly(id) && distance >= 0 && distance <= smite.Amount
 }
 
 // untilNextTurn adds a self effect that ends when the player's next turn

@@ -104,8 +104,8 @@ func wildShapeNarrative(r *srd521.WildShapeReceipt, level int) string {
 
 // confirmWildShapeAttack makes the form's action against the target: each
 // attack in the stat block's order, with its printed bonus and damage. A hit
-// within the size gate leaves the target Prone. A target that is down is not
-// attacked again.
+// within the size gate leaves the target Prone. A target that is down or
+// knocked out is not attacked again.
 func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.WildShapeAttackReceipt, error) {
 	target := preparedTarget(prepared, request.TargetID)
 	if target == nil || encounter == nil || encounter.Status != "active" {
@@ -151,8 +151,9 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	m, _, _ := srd521.WildShapeRecord(shape.Form)
 	r := &srd521.WildShapeAttackReceipt{RulesVersion: "srd-5.2.1", Kind: "wild-shape-attack", Form: shape.Form, Action: action.Name, TargetID: target.ID.String(), Target: target.Name, Attacks: []*srd521.AttackReceipt{}, SourceIDs: []string{"srd-5.2.1:character/feature/druid/wild-shape", m.ID}}
 	texts := []string{}
+	knockedOut := false
 	for i, a := range attacks {
-		if i > 0 && (encounter.Status != "active" || foe.HP <= 0) {
+		if i > 0 && (encounter.Status != "active" || foe.HP <= 0 || knockedOut) {
 			texts = append(texts, "The creature is down, so the remaining attacks are not made.")
 			break
 		}
@@ -177,7 +178,11 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		encounter.EndHide(srd521.HideEndAttack)
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
 		attack.TargetID, attack.Target = r.TargetID, r.Target
-		hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+		hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
+		if srd521.KnockOutEntry(request.Intent.EntryID) && attack.Outcome != "miss" {
+			hitCtx, knockOut = withKnockOut(ctx, target.ID)
+		}
+		hp, taken, resisted, err := damageCreature(withCriticalHit(hitCtx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 		if err != nil {
 			return nil, err
 		}
@@ -190,7 +195,7 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 			}
 			encounter.Budget.PrimalStrikeUsed = true
 			part := attack.PrimalStrike
-			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+			if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, err
 			}
 			text += fmt.Sprintf(" Primal Strike adds %d (%s) %s damage; it takes %d.", part.Damage, joinFaces(part.Dice), strings.ToUpper(part.DamageType[:1])+part.DamageType[1:], part.Taken)
@@ -199,7 +204,15 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 			text += " " + note
 		}
 		text += srd521.ResistanceNote(attack.Resistance)
-		encounter.SetHP(target.ID, hp)
+		if knockOut.landed() {
+			if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {
+				return nil, err
+			}
+			attack.SourceIDs = append(attack.SourceIDs, attack.KnockOut.SourceIDs...)
+			text += " " + attack.KnockOut.Effect
+			knockedOut = attack.KnockOut.Applied
+		}
+		encounter.SetHP(target.ID, knockOut.hitPoints(hp))
 		if attack.Condition == "prone-applied" && hp > 0 {
 			foe.Prone = true
 			text += " It has the Prone condition."

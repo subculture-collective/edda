@@ -220,7 +220,12 @@ func MagicGuide(identity, base string) (MagicValueGuide, error) {
 	}
 	switch {
 	case listing.family == spellScrollSlug:
-		guide.Value = "No guide value: a Spell Scroll is worth double its scribing cost, and no scribing table is supported."
+		level, ok := scrollVariantLevel(listing.Identity)
+		if !ok {
+			return MagicValueGuide{}, fmt.Errorf("%s has no scribing cost", listing.Name)
+		}
+		guide.ValueCP = 2 * scribingRows[level].CostCP
+		guide.Value = FormatCoinValue(guide.ValueCP) + ", double its scribing cost of " + FormatCoinValue(scribingRows[level].CostCP)
 	case listing.Rarity == rarityArtifact:
 		guide.Value = "priceless"
 	case listing.ammunition:

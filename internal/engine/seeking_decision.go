@@ -29,7 +29,7 @@ func openSeekingWindow(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, 
 		return false
 	}
 	attack.TargetID, attack.Target = t.ID.String(), t.Name
-	w := &combat.SeekingSpellWindow{CastID: request.ActionID.String(), SpellID: plan.Spell.ID, Slot: request.Intent.SlotLevel, Level: plan.Level, RangeFeet: srd521.CohortRange(plan.Spell, plan.Level)}
+	w := &combat.SeekingSpellWindow{CastID: request.ActionID.String(), SpellID: plan.Spell.ID, Slot: request.Intent.SlotLevel, Level: plan.Level, RangeFeet: srd521.CohortRange(plan.Spell, plan.Level), KnockOut: plan.KnockOut}
 	return enc.OpenRoll(combat.RollWindow{Action: combat.RollSpellAttack, Options: options, Attack: attack, TargetID: t.ID, CriticalOnHit: facts.CriticalOnHit, Seeking: w})
 }
 
@@ -84,7 +84,7 @@ func resolveSeekingDecision(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	}
 	enc.CloseRoll()
 	receipt.Attack, receipt.Reroll = attack, reroll
-	plan := &game.CohortPlan{Spell: spell, Level: w.Seeking.Level}
+	plan := &game.CohortPlan{Spell: spell, Level: w.Seeking.Level, KnockOut: w.Seeking.KnockOut}
 	r := &srd521.CohortCastReceipt{RulesVersion: "srd-5.2.1", Spell: spell.ID, Label: spell.Label, SlotLevel: w.Seeking.Slot}
 	original := request
 	original.ActionID = castID

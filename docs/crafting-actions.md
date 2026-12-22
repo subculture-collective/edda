@@ -1,8 +1,8 @@
-# Crafting projects (#2114, #2115, #2116, #2119)
+# Crafting projects (#2114, #2115, #2116, #2117, #2119)
 
 One durable record covers a crafting project: one start, a fixed number of
-workdays, one payment and one completion that creates one item. The ledger serves nonmagical crafting, Potion of Healing brewing, magic-item crafting, and the bounded cantrip project below. Source: SRD
-5.2.1 pp. 91–94, 99 and 103, with p. 207 for the 8-hour working day. The project
+workdays, one payment and one completion that creates one item. The ledger serves nonmagical crafting, Potion of Healing brewing, magic-item
+crafting and scroll scribing. Source: SRD 5.2.1 pp. 91–94, 99 and 103, with p. 207 for the 8-hour working day. The project
 record, the payment point and the bounds under [Edda
 adaptations](#edda-adaptations) are not SRD text.
 
@@ -24,8 +24,12 @@ described below.
 | Armor, +1 (Plate Armor) | `magic-item-crafting` | Smith's Tools | 3500 GP, or 2000 GP plus the crafted base | 50 |
 | Potion of Resistance | `magic-item-crafting` | Herbalism Kit or Alchemist's Supplies | 100 GP | 5 |
 | Wand of Magic Detection | `magic-item-crafting` | Woodcarver's Tools | 200 GP | 10 |
+| Spell Scroll (Sacred Flame) | `scroll-scribing` | Arcana, or Calligrapher's Supplies | 15 GP | 1 |
+| Spell Scroll (Sanctuary) | `scroll-scribing` | Arcana, or Calligrapher's Supplies | 25 GP | 1 |
+| Spell Scroll (Revivify) | `scroll-scribing` | Arcana, or Calligrapher's Supplies | 150 GP | 5 |
+| Spell Scroll (Eldritch Blast) | `eldritch-blast-scribing` | Arcana | 15 GP | 1 |
 
-Apart from the cantrip project below, nothing else can be made. A catalogue record or a tool's Craft entry makes no
+Nothing else can be made. A catalogue record or a tool's Craft entry makes no
 other item craftable; every other Craft entry belongs to the Craft roster spike
 (#2121). A procedure is code in `internal/rules/srd521/crafting_procedures.go`.
 It only describes a project for the ledger.
@@ -94,6 +98,56 @@ Completion creates one cantrip scroll and records the scribe's class, level,
 spell save DC, and spell attack bonus. **Scribing does not let you cast from
 the scroll.** It spends no spell slot, doesn't advance the campaign clock, and
 does not support other cantrips or scroll levels.
+
+## Scribe a Cleric scroll
+
+A single-class Cleric can scribe Sacred Flame, Sanctuary or Revivify, each at
+the spell's own level (SRD 5.2.1 p. 103). An admitted Human Acolyte can scribe
+Sacred Flame once it owns Calligrapher's Supplies; [the Ink
+section](#craft-one-bottle-of-ink) says how to buy a set. Sanctuary and Revivify
+need the entitled test Cleric. The product is the Spell Scroll variant followed by
+`/spell/` and the spell, such as
+`srd-5.2.1:content/items/spell-scroll/variant/level-1/spell/sanctuary`.
+
+On every workday, the Cleric must:
+
+- have the spell prepared as a Cleric spell. Sacred Flame must be one of its own
+  Cleric cantrips; a cantrip from a feat doesn't count;
+- be proficient in Arcana, which needs no tool, or be proficient with
+  Calligrapher's Supplies and carry them;
+- have the spell's Material component at hand, neither packed nor loaded on a
+  carrier.
+
+| Spell | Component | On completion |
+| --- | --- | --- |
+| Sacred Flame | none | |
+| Sanctuary | `mirror-shard`, a shard of glass from a mirror | kept |
+| Revivify | `diamond` worth 300 GP or more | the least valuable one that qualifies is used up |
+
+A Component Pouch or a Spellcasting Focus never stands in for a component. The
+last workday always needs the component. An earlier day without it needs a
+`workday-without-components` ruling.
+
+- **Workdays.** Record each one on the current campaign day, because the sheet
+  can't prove what was prepared earlier. They need not be consecutive. A day on
+  which the spell isn't prepared can't be recorded, and the days already recorded
+  stay.
+- **No other cost.** Scribing takes no assistant and needs no raw-material
+  ruling. It uses no spell slot, check, ink or parchment.
+- **The scroll.** Completion creates one Spell Scroll of the spell's level. It
+  saves the scribe's class, level, spell save DC and spell attack bonus in
+  `srd521_scroll_scribe`. Nothing changes them later, even when the scribe levels
+  up. [Reading a scribed scroll](item-activation.md#scribed-spell-scrolls) uses
+  them.
+
+The web app and the TUI use the same steps as for Eldritch Blast: **Start a
+crafting project → Spell Scroll (Sacred Flame)**, or `/craft`, `/make N 15gp` and
+`/workday P`.
+
+Other spells, spell levels, classes and multiclass scribes are refused, and the
+refusal names the scribing coverage spike (#2122). The ten rows of the Spell
+Scroll Costs table are recorded, and the GM's [guide
+value](coin-actions.md) for a Spell Scroll reads them.
 
 ## The project
 
@@ -165,13 +219,14 @@ campaigns. The campaign owner is the GM.
 | `day-count` | workdays | nonmagical crafting, when the shared time is not whole |
 | `raw-material-amount` | Copper Pieces | nonmagical crafting, when half the price is not whole (no listed product) |
 | `extra-assistants` | helpers beyond one | nonmagical crafting |
-| `assigned-tool` | a tool variant ID | none yet |
-| `workday-without-components` | `true` or `false` | none yet |
+| `assigned-tool` | a tool variant ID | scroll scribing. Calligrapher's Supplies means the scribe need not carry them; it must still be proficient |
+| `workday-without-components` | `true` or `false` | scroll scribing. It covers every workday of the project except the last |
 
 A ruling names one character and one product, and records the GM user who made
 it. It stays open until a start relies on it; that start attaches it to its
 project, and it covers no later project. A start leaves an open ruling it does
-not need. The ledger infers no ruling.
+not need. The ledger infers no ruling. A `workday-without-components` ruling can
+also be recorded after the start: the first workday that needs it attaches it.
 
 From the trusted TUI, the campaign owner can run
 `/as NAME /gm ink-material status` to check the exact character's private Ink
@@ -213,15 +268,19 @@ apart, in `srd521_coin_receipts`.
   active, conscious character. Participants need not share a location.
 - No Shield project exists. No Craft entry lists the Shield, and a GM tool
   assignment would make a fourth product, which this slice does not qualify. For
-  the same reason no listed product takes an `assigned-tool` ruling.
+  the same reason no product with a Craft entry takes an `assigned-tool` ruling.
+- The source names only proficiency for scribing. Edda also asks a scribe without
+  Arcana to carry Calligrapher's Supplies, and any scribe to have the component at
+  hand on every workday, unless the GM rules otherwise.
 - A day-count ruling applies to whichever shared time of that product is not
   whole. Adding a second helper still needs its own GM allowance.
 
 ## Not supported
 
-Other products and Craft entries, scroll scribing, other magic-item crafting, greater
-Potions of Healing, selling a crafted item, abandoning or refunding a project,
-rulings on a project that has already started, and character creation or
+Other products and Craft entries, scribing other spells, other magic-item
+crafting, greater Potions of Healing, selling a crafted item, abandoning or
+refunding a project, rulings on a project that has already started (except
+`workday-without-components`), and character creation or
 advancement that records these tool proficiencies. Campaign export carries no
 project, workday or ruling. Migration `00055` adds three tables and runs at API
 startup.

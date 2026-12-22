@@ -1007,6 +1007,49 @@ it('offers every equipped weapon with Divine Strike and Cunning Strike choices',
   expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' });
 });
 
+// Knocking a creature out is part of the attack request itself. The server
+// refuses a ranged attack, so the box stays and its reason shows.
+it('adds the knock-out choice to melee attacks and offers first aid', async () => {
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'spear', campaign_id: 'c', name: 'Spear', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'spear' }, equipped: true, quantity: 1 },
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Spear' });
+  const menu = screen.getByLabelText('Character action');
+  const box = () => screen.queryByLabelText('Knock the creature out instead of killing it (melee only)');
+  const previewed = async (reply: Partial<typeof ready>) => {
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, ...reply });
+    await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  };
+  expect(box()).toBeNull();
+  await userEvent.selectOptions(menu, 'martial-attack:spear+two-hands');
+  await userEvent.click(box()!);
+  await previewed({ intent: { actor_id: 'hero', kind: 'martial-attack', entry_id: 'spear+two-hands+knock-out' } });
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'spear+two-hands+knock-out' });
+
+  // Another action starts without the choice.
+  await userEvent.selectOptions(menu, 'martial-attack:spear+throw');
+  expect(box()).not.toBeChecked();
+  await userEvent.click(box()!);
+  await previewed({ available: false, reason: 'Only a melee attack can knock a creature out; this attack is ranged.', intent: { actor_id: 'hero', kind: 'martial-attack', entry_id: 'spear+throw+knock-out' } });
+  expect(await screen.findByText('Only a melee attack can knock a creature out; this attack is ranged.')).toBeInTheDocument();
+
+  await userEvent.selectOptions(menu, 'combat-unarmed-strike:damage');
+  await userEvent.click(box()!);
+  await previewed({ intent: { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'damage+knock-out' } });
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'damage+knock-out' });
+  await userEvent.selectOptions(menu, 'combat-unarmed-strike:grapple');
+  expect(box()).toBeNull();
+
+  await userEvent.selectOptions(menu, 'first-aid');
+  expect(box()).toBeNull();
+  await previewed({ intent: { actor_id: 'hero', kind: 'first-aid' }, targets: [{ id: 'wolf', label: 'Wolf' }] });
+  expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'first-aid' });
+  expect(screen.getByRole('button', { name: 'Confirm action' })).toBeDisabled();
+  await userEvent.selectOptions(screen.getByLabelText('Creature to wake'), 'wolf');
+  expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
+});
+
 // A Thief's Supreme Sneak adds the Stealth Attack choice; a Rogue without it has none.
 it('offers Stealth Attack to a Thief with Supreme Sneak only', async () => {
   const thief = {

@@ -748,32 +748,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.Results = append(r.Results, srd521.CohortResult{Target: label, Outcome: outcome})
 	case spell.ID == srd521.SacredFlameSpell:
 		now := prepared.Clock
-		bless, err := game.BlessCastID(ctx, tx, campaignID, first.ID, now)
+		flame, err := castSacredFlame(ctx, tx, campaignID, sheet, plan, first, srd521.SpellSaveDC(sheet), now, encounter, dice)
 		if err != nil {
 			return nil, err
 		}
-		dc := srd521.SpellSaveDC(sheet)
-		save, err := srd521.ResolveSacredFlame(plan.Level, dc, first.DexSave, bless, encounter.BaneOn(first.ID), dice)
-		if err != nil {
-			return nil, err
-		}
-		outcome := "succeeds on the Dexterity save: no damage"
 		var improved *srd521.CohortResult
-		if !save.Success {
-			// Potent Spellcasting adds the Cleric's Wisdom modifier once to a
-			// Cleric cantrip's damage; a save that stops the damage stops it.
-			potent := srd521.ClericPotentBonus(sheet, spell)
-			r.Dice, r.Total = save.Dice, max(0, save.Damage+potent)
-			hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, first.ID, srd521.DamagePart{Type: "radiant", Amount: r.Total}, encounter)
-			if err != nil {
-				return nil, err
-			}
-			if encounter != nil && encounter.Status == "active" {
-				encounter.SetHP(first.ID, hp)
-			}
-			outcome = fmt.Sprintf("fails the Dexterity save: takes %d radiant damage", taken) + srd521.ResistanceNote(resisted)
-			if potent != 0 {
-				outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", potent)
+		if flame.Damaged {
+			r.Dice, r.Total = flame.Dice, flame.Total
+			if flame.Potent {
 				r.SourceIDs = append(r.SourceIDs, srd521.ClericPotentSource)
 			}
 			// Improved Blessed Strikes: a creature took damage from the
@@ -789,7 +771,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 					recipient = targets[1]
 				}
 				amount := srd521.ImprovedPotentTempHP(sheet, spell)
-				if taken > 0 && amount > 0 {
+				if flame.Taken > 0 && amount > 0 {
 					grant, err := grantTempHP(ctx, tx, campaignID, recipient.ID, amount, srd521.ImprovedPotentSource, now)
 					if err != nil {
 						return nil, err
@@ -799,7 +781,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				}
 			}
 		}
-		result(first, outcome)
+		result(first, flame.Outcome)
 		if improved != nil {
 			r.Results = append(r.Results, *improved)
 		}
@@ -1186,9 +1168,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		// Smite of Protection follows every Divine Smite, slotted or not.
 		if srd521.HasFeature(sheet, srd521.FeatureSmiteOfProtection) {
-			encounter.AddSmiteProtection(pc.ID, request.ActionID.String())
+			encounter.AddSmiteProtection(pc.ID, request.ActionID.String(), srd521.AuraRadius(srd521.PaladinLevel(sheet)))
 			r.SourceIDs = append(r.SourceIDs, srd521.SmiteOfProtectionSource)
-			r.Reason += " Smite of Protection: Half Cover in your aura until your next turn."
+			r.Reason += " Smite of Protection: you and your allies in your aura have Half Cover until your next turn."
 		}
 	case spell.ID == srd521.SearingSmiteSpell:
 		dc := srd521.SpellSaveDC(sheet)
@@ -1416,6 +1398,16 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // PreviewSpellCohort prepares a spell cohort cast for the acting character for
 // the TUI. Targets stay a separate explicit selection.
 func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
+	if scroll, ok := strings.CutPrefix(entry, "scroll:"); ok {
+		if _, err := uuid.Parse(scroll); err != nil || slot != 0 {
+			return nil, ErrActionRefresh
+		}
+		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll})
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
 	if wand, ok := strings.CutPrefix(entry, "wand:"); ok {
 		if slot != 0 {
 			return nil, ErrActionRefresh

@@ -19,6 +19,7 @@ export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  {receipt.hunters_mark && <p>Hunter's Mark: {receipt.hunters_mark.dice.join(' + ')} = {receipt.hunters_mark.damage} Force.</p>}
  {receipt.mastery && <p>Weapon Mastery ({receipt.mastery.property.charAt(0).toUpperCase() + receipt.mastery.property.slice(1)}): {receipt.mastery.effect}</p>}
  {receipt.cunning_strike && <p>{receipt.cunning_strike.note}</p>}
+ {receipt.knock_out && <p>{receipt.knock_out.effect}</p>}
  <ul>{receipt.modifier.derivation.map((term, index) => <li key={index}>{term.label}: {term.value}</li>)}</ul>
  <p>{receipt.rules_version}</p><ul>{receipt.source_ids.map(source => <li className="break-all" key={source}>{source}</li>)}</ul></details>;
 }

@@ -64,6 +64,9 @@ type ItemRecord struct {
 	ItemFacts
 	Cursed bool
 	Scroll *ScrollFacts
+	// Scribe is what a scribed scroll saved of its scribe. A found scroll has
+	// none.
+	Scribe *ScribeValues
 }
 
 // DecodeItemRecord reads the item's facts from its properties. owned says the
@@ -82,6 +85,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 			Spell string `json:"spell"`
 			Level *int   `json:"level"`
 		} `json:"srd521_scroll"`
+		Scribe json.RawMessage `json:"srd521_scroll_scribe"`
 	}
 	if json.Unmarshal(properties, &p) != nil {
 		return ItemRecord{}, false
@@ -89,6 +93,13 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed}
 	if p.Scroll != nil && p.Scroll.Level != nil {
 		r.Scroll = &ScrollFacts{Spell: p.Scroll.Spell, Level: *p.Scroll.Level}
+	}
+	if len(p.Scribe) > 0 {
+		// Saved values that don't fit their scroll leave it unreadable: it is
+		// never read as a found one with the printed table.
+		if r.Scribe = decodeScribe(p.Scribe, r.Scroll); r.Scribe == nil {
+			r.Scroll = nil
+		}
 	}
 	// Equipped alone cannot tell whether an object is held or worn. Only
 	// assign the position required by an existing item activation or benefit.
@@ -223,6 +234,18 @@ type TinderboxFireReceipt struct {
 	Ignited  bool   `json:"ignited"`
 }
 
+// FlameReceipt is one Sacred Flame cast from a scroll. It holds no saving
+// throw modifier or Hit Points of the creature.
+type FlameReceipt struct {
+	TargetID    string `json:"target_id"`
+	Target      string `json:"target"`
+	CasterLevel int    `json:"caster_level"`
+	Saved       bool   `json:"saved"`
+	Dice        []int  `json:"dice,omitempty"`
+	Damage      int    `json:"damage"`
+	Outcome     string `json:"outcome"`
+}
+
 // ItemReceipt is one confirmed item action.
 type ItemReceipt struct {
 	TinderboxFire  *TinderboxFireReceipt `json:"tinderbox_fire,omitempty"`
@@ -256,6 +279,8 @@ type ItemReceipt struct {
 	Aid         *AidGrant     `json:"aid,omitempty"`
 	Light       *LightReceipt `json:"light,omitempty"`
 	Jump        *RangerEffect `json:"jump,omitempty"`
+	// Flame is what a Sacred Flame scroll did to its creature.
+	Flame *FlameReceipt `json:"flame,omitempty"`
 	// Recharges are the wand charges dawn gave back while the hour passed.
 	Recharges []ItemRecharge `json:"recharges,omitempty"`
 	Reason    string         `json:"reason"`

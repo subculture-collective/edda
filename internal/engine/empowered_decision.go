@@ -36,7 +36,7 @@ func openEmpoweredWindow(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet
 		return false
 	}
 	attack.TargetID, attack.Target = t.ID.String(), t.Name
-	source := &combat.EmpoweredSpellWindow{SeekingSpellWindow: combat.SeekingSpellWindow{CastID: request.ActionID.String(), SpellID: plan.Spell.ID, Slot: slot, Level: plan.Level, RangeFeet: srd521.CohortRange(plan.Spell, plan.Level)}, Limit: min(srd521.MetamagicCharismaLimit(sheet), len(attack.DamageDice)), Sides: sides}
+	source := &combat.EmpoweredSpellWindow{SeekingSpellWindow: combat.SeekingSpellWindow{CastID: request.ActionID.String(), SpellID: plan.Spell.ID, Slot: slot, Level: plan.Level, RangeFeet: srd521.CohortRange(plan.Spell, plan.Level), KnockOut: plan.KnockOut}, Limit: min(srd521.MetamagicCharismaLimit(sheet), len(attack.DamageDice)), Sides: sides}
 	return enc.OpenRoll(combat.RollWindow{Action: combat.RollSpellDamage, Options: []string{srd521.EmpoweredDecision, srd521.EmpoweredAccept}, TargetID: t.ID, Attack: attack, Empowered: source})
 }
 
@@ -105,7 +105,7 @@ func resolveEmpoweredDecision(ctx context.Context, tx pgx.Tx, campaignID uuid.UU
 		receipt.Reason = fmt.Sprintf("Empowered Spell replaces selected damage dice: %v to %v. One Sorcery Point spent (%d to %d).", e.Before, e.After, m.PointsBefore, m.PointsAfter)
 	}
 	enc.CloseRoll()
-	plan := &game.CohortPlan{Spell: spell, Level: source.Level}
+	plan := &game.CohortPlan{Spell: spell, Level: source.Level, KnockOut: source.KnockOut}
 	r := &srd521.CohortCastReceipt{RulesVersion: "srd-5.2.1", Spell: spell.ID, Label: spell.Label, SlotLevel: source.Slot}
 	original := request
 	original.ActionID = castID

@@ -55,11 +55,11 @@ func (e *Encounter) AllyNear(id uuid.UUID) bool {
 	return false
 }
 
-// EngagedFoe is the first living foe, in initiative order, ruled within 5
-// feet of ally id, or nil.
+// EngagedFoe is the first foe still standing, in initiative order, ruled within
+// 5 feet of ally id, or nil. An ally leaves a knocked-out foe alone.
 func (e *Encounter) EngagedFoe(id uuid.UUID) *EncounterActor {
 	for i := range e.Actors {
-		if a := &e.Actors[i]; !a.Player && !a.Ally && a.HP > 0 && e.within5(id, a.ID) {
+		if a := &e.Actors[i]; !a.Player && !a.Ally && a.Standing() && e.within5(id, a.ID) {
 			return a
 		}
 	}

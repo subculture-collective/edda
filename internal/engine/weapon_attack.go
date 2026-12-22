@@ -337,6 +337,14 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	var hp int
 	var err error
+	// Knocking the creature out covers every part of this hit's damage.
+	hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
+	if options.KnockOut && attack.Outcome != "miss" {
+		if weapon.Ranged() || weapon.Thrown {
+			return nil, "", ErrActionRefresh
+		}
+		hitCtx, knockOut = withKnockOut(ctx, target.ID)
+	}
 	if options.TrueStrike != "" {
 		attack.TrueStrike, err = srd521.TrueStrikeRadiant(pc.Level, attack.Outcome, dice)
 		if err != nil {
@@ -344,12 +352,12 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	}
 	if attack.TrueStrike != nil {
-		hp, err = damageTrueStrike(ctx, tx, campaignID, target.ID, attack, encounter)
+		hp, err = damageTrueStrike(hitCtx, tx, campaignID, target.ID, attack, encounter)
 		if err != nil {
 			return nil, "", err
 		}
 	} else {
-		nextHP, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+		nextHP, taken, resisted, err := damageCreature(withCriticalHit(hitCtx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 		if err != nil {
 			return nil, "", err
 		}
@@ -358,7 +366,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 
 	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.Enlarge, attack.MinorElementals, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming} {
 		if part != nil && hp > 0 {
-			if hp, part.Taken, part.Resistance, err = damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+			if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
 			}
 		}
@@ -373,7 +381,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	markNote := ""
 	if hp > 0 {
 		// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
-		mark, err := huntersMarkDamage(ctx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice)
+		mark, err := huntersMarkDamage(hitCtx, tx, campaignID, sheet, target.ID, prepared.Clock, attack.Outcome, encounter, dice)
 		if err != nil {
 			return nil, "", err
 		}
@@ -382,8 +390,14 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			hp, markNote = mark.HP, mark.Note()
 		}
 	}
+	if knockOut.landed() {
+		if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {
+			return nil, "", err
+		}
+		attack.SourceIDs = append(attack.SourceIDs, attack.KnockOut.SourceIDs...)
+	}
 	if active {
-		encounter.SetHP(target.ID, hp)
+		encounter.SetHP(target.ID, knockOut.hitPoints(hp))
 	}
 	if options.SuperiorPrey != "" && active && hp < hpBefore {
 		note, err := superiorHuntersPrey(ctx, tx, campaignID, sheet, encounter, target.ID, options.SuperiorPrey, prepared.Clock, attack, dice)
@@ -405,13 +419,14 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		divineNote += note
 	}
 	// A Paladin that casts may smite right after a melee weapon hit on its own
-	// turn, as after an Unarmed Strike hit.
-	if own && strike == srd521.StrikeMeleeWeapon && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
+	// turn, as after an Unarmed Strike hit. A hit that knocked its target out
+	// discards the smite's damage too.
+	if own && !knockOut.landed() && strike == srd521.StrikeMeleeWeapon && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {
 		encounter.OpenSmite(target.ID, srd521.StrikeMeleeWeapon)
 	}
 	// A Ranger that casts may cast Ensnaring Strike right after a weapon hit,
 	// melee or ranged, on its own turn.
-	if own && srd521.SmiteHit(attack.Outcome) && srd521.RangerCohortLevel(sheet) > 0 {
+	if own && !knockOut.landed() && srd521.SmiteHit(attack.Outcome) && srd521.RangerCohortLevel(sheet) > 0 {
 		encounter.OpenSmite(target.ID, strike)
 	}
 	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote
@@ -463,6 +478,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		text += " " + note
 	}
 	text += srd521.ResistanceNote(attack.Resistance)
+	if attack.KnockOut != nil {
+		text += " " + attack.KnockOut.Effect
+	}
 	mastery, ordinaryMastery, err := srd521.WeaponMasteryForStrike(sheet, pc.Stats, weapon.ID, options.TacticalMaster)
 	if err != nil {
 		return nil, "", ErrActionRefresh
@@ -472,7 +490,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Cleave is a choice: without a named second creature it does nothing.
 	// Nick only changes how the Light property's extra attack is paid.
 	if mastery != "" && mastery != srd521.MasteryNick && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
-		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options.Cleave, dice); err != nil {
+		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options, request.ActionID, dice); err != nil {
 			return nil, "", err
 		}
 		if options.TacticalMaster != "" {
@@ -515,7 +533,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 // applyMastery applies the weapon's mastery property to the resolved attack.
 // active says the attack was made in an encounter; live that the encounter is
 // still running after its damage.
-func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, cleave string, dice srd521.Dice) error {
+func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, options srd521.WeaponOptions, actionID uuid.UUID, dice srd521.Dice) error {
 	if mastery == srd521.MasterySap {
 		srd521.ApplySap(attack, active)
 		if attack.Mastery.Applied && live {
@@ -551,7 +569,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		m.Effect = name + " has no effect outside an encounter."
 	case mastery == srd521.MasteryCleave:
 		// The first creature dropping does not stop Cleave.
-		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, cleave, dice)
+		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, options, actionID, dice)
 	case !live:
 		m.Effect = name + " has no effect: the creature is down."
 	case mastery == srd521.MasteryPush:

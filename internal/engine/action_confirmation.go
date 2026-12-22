@@ -186,6 +186,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.HealingTarget(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == srd521.FirstAid {
+		if prepared.FirstAidTarget(request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == srd521.BardicInspirationGive {
 		// The recipient is a prepared creature of the player, never the Bard.
 		if prepared.InspirationTarget(request.TargetID) == nil {
@@ -467,6 +471,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			encounter.JoinAlly(*prepared.Dragon)
 		}
 		if err := materializePrismaticIndigo(ctx, tx, campaignID, encounter, dice); err != nil {
+			return nil, err
+		}
+		if err := materializeKnockOuts(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
 		}
 		if !conditions.IsZero() {
@@ -1051,6 +1058,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if wind.ShiftFeet > 0 {
 			narrative += fmt.Sprintf(" Tactical Shift: you moved %d feet %s your foe without provoking Opportunity Attacks; the distance is now %d feet.", wind.ShiftFeet, wind.ShiftDirection, *encounter.Space.DistanceFeet)
 		}
+	} else if request.Intent.Kind == srd521.FirstAid {
+		aid, text, err := resolveFirstAid(ctx, tx, campaignID, pc, sheet, prepared, request.TargetID, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = aid, "srd_encounter", "First aid", text
 	} else if request.Intent.Kind == srd521.BardicInspirationGive {
 		given, err := resolveBardicInspiration(ctx, tx, campaignID, pc, sheet, prepared, request.TargetID)
 		if err != nil {
@@ -1220,7 +1233,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				if err != nil {
 					return nil, err
 				}
-				id, err := uuid.Parse(request.Intent.EntryID)
+				weapon, _ := game.ReactionWeapon(request.Intent.EntryID)
+				id, err := uuid.Parse(weapon)
 				if err != nil || !slices.Contains(weapons, id) {
 					return nil, ErrActionRefresh
 				}
@@ -1710,6 +1724,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = wand, "srd_missile_wand", "Wand of Magic Missiles", wand.Reason
+	} else if prepared.Item != nil && prepared.Item.Scroll != nil && prepared.IsCohortCast() {
+		item, err := confirmFlameScroll(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = item, "srd_item", item.Item, item.Reason
 	} else if prepared.IsCohortCast() {
 		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {
@@ -2344,7 +2364,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	ordinaryReveal := tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
+	castFromItem := prepared.Item != nil && prepared.IsCohortCast()
+	ordinaryReveal := castFromItem || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
 	var revealSpells []string
 	if ordinaryReveal {
 		revealSpells = append(revealSpells, srd521.InvisibilitySpell)
@@ -2713,6 +2734,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		for _, save := range saves {
 			narrative += save.Note()
 		}
+	}
+	// The clock or healing of this action may have ended a knock-out.
+	woken, err := SettleKnockOuts(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range woken {
+		narrative += " " + name + " is no longer Unconscious and stays Prone."
 	}
 	// A different authoritative encounter ends the previous opportunity to
 	// search, even on rows its participants never spend again.

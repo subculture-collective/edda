@@ -288,6 +288,11 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 			a.systemSay(strings.Join(lines, "\n") + "\nNothing spent.")
 			return
 		}
+		// A scroll that can't be read still says what it holds.
+		if preview.Intent.Kind == srd521.ItemUse && len(preview.Options) > 0 {
+			a.systemSay(preview.Reason + "\n" + strings.Join(preview.Options, " "))
+			return
+		}
 		a.systemSay(preview.Reason)
 		return
 	}

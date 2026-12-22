@@ -41,6 +41,9 @@ func (r *packRequest) command() string {
 		return "drink-greater-potion"
 	}
 
+	if r.Intent.Kind == srd521.FirstAid {
+		return "first-aid"
+	}
 	if r.Intent.Kind == srd521.AllyAid {
 		if strings.HasSuffix(r.Intent.EntryID, purchasedKitSuffix) {
 			return "purchased-healers-kit"
@@ -150,7 +153,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay(m.p.Reason)
 			return nil, true
 		}
-		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant]"
+		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]"
 		if strings.HasSuffix(m.p.Intent.EntryID, ":give") {
 			command, what, usage = "berry", "Goodberry recipient", "/berry-give BERRY-ID TARGET-ID"
 		}
@@ -166,11 +169,14 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				command, what, usage = "ally-aid", "helping ally", "/ally-aid potion "+m.p.Intent.EntryID+" ALLY-ID"
 			}
 		}
+		if m.p.Intent.Kind == srd521.FirstAid {
+			command, what, usage = "first-aid", "first aid", "/first-aid TARGET-ID"
+		}
 		if m.p.Intent.Kind == srd521.OilDouse {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
 		}
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
-			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID"
+			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID [knock-out]"
 		}
 		if m.p.Intent.Kind == combat.EncounterChampionCriticalMove {
 			command, what, usage = "champion-critical-move", "Champion critical movement", "/champion-critical-move toward|away FEET"
@@ -245,7 +251,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -318,6 +324,25 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.turnBusy = true
 			return func() tea.Msg {
 				p, err := reader.PreviewAllyAid(ctx, campaign, entry)
+				return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+			}, true
+		}
+		if f[0] == "/first-aid" {
+			reader, supported := a.engine.(interface {
+				PreviewFirstAid(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			})
+			target := uuid.Nil
+			var err error
+			if len(f) == 2 {
+				target, err = uuid.Parse(f[1])
+			}
+			if !supported || len(f) > 2 || err != nil || len(f) == 2 && target == uuid.Nil {
+				a.systemSay("Use /first-aid [TARGET-ID] to help a creature that was knocked out. Omit the target ID to list them.")
+				return nil, true
+			}
+			a.turnBusy = true
+			return func() tea.Msg {
+				p, err := reader.PreviewFirstAid(ctx, campaign)
 				return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
 			}, true
 		}
@@ -629,13 +654,21 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
 			})
 			var prepare func(context.Context, uuid.UUID) (*game.ActionPreview, error)
+			usage := "Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a qualified target."
 			if f[0] == "/champion-unarmed" {
+				usage += " Add knock-out to knock it out instead of killing it."
+				knockOut := f[len(f)-1] == srd521.KnockOutOption
+				if knockOut {
+					f = f[:len(f)-1]
+				}
 				other, ok := a.engine.(interface {
-					PreviewChampionUnarmed(context.Context, uuid.UUID) (*game.ActionPreview, error)
+					PreviewChampionUnarmed(context.Context, uuid.UUID, bool) (*game.ActionPreview, error)
 				})
 				supported = ok
 				if ok {
-					prepare = other.PreviewChampionUnarmed
+					prepare = func(ctx context.Context, campaign uuid.UUID) (*game.ActionPreview, error) {
+						return other.PreviewChampionUnarmed(ctx, campaign, knockOut)
+					}
 				}
 			} else if supported {
 				prepare = reader.PreviewChampionInitiative
@@ -646,7 +679,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				target, err = uuid.Parse(f[1])
 			}
 			if !supported || len(f) > 2 || err != nil || (len(f) == 2 && target == uuid.Nil) {
-				a.systemSay("Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a qualified target.")
+				a.systemSay(usage)
 				return nil, true
 			}
 			a.turnBusy = true
@@ -680,7 +713,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant]. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
@@ -765,7 +798,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 func validTerminalWeaponMode(mode string) bool {
 	for _, part := range strings.Split(mode, "+") {
 		switch part {
-		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", "true-strike-normal", "true-strike-radiant":
+		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", srd521.KnockOutOption, "true-strike-normal", "true-strike-radiant":
 		default:
 			return false
 		}

@@ -940,6 +940,7 @@ export interface AttackReceipt {
  divine_strike?: ExtraDamagePart;
  hunters_mark?: ExtraDamagePart;
  cunning_strike?: CunningStrikeReceipt;
+ knock_out?: KnockOutReceipt;
  /** The weapon dice Great Weapon Fighting counted 1s and 2s as 3s on (raw is what was rolled), and the two rolls of Savage Attacker; chosen is 0 while the choice waits. Both are included in damage. */
  great_weapon_fighting?: WeaponDamageRoll;
  savage_attacker?: { rolls: WeaponDamageRoll[]; chosen: number };
@@ -979,6 +980,16 @@ export interface CunningStrikeReceipt {
  note: string;
  source_ids: string[];
  effects?: { effect: string; applied: boolean; moved_feet?: number; note: string }[];
+}
+
+/** A melee hit that left its target at 1 Hit Point instead of 0. applied is false for a creature immune to the Unconscious condition. */
+export interface KnockOutReceipt {
+ applied: boolean;
+ immune?: boolean;
+ /** Campaign second the creature's Short Rest started. */
+ rest_started_at?: number;
+ effect: string;
+ source_ids: string[];
 }
 
 export interface HealingReceipt {

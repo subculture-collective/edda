@@ -43,7 +43,7 @@ func steedQuarry(e *combat.Encounter, ally *combat.EncounterActor, engaged *comb
 	}
 	for i := range e.Actors {
 		a := &e.Actors[i]
-		if a.Player || a.Ally || a.HP <= 0 || e.DistanceTo(a.ID) < 0 || e.DistanceTo(a.ID) > 5 {
+		if a.Player || a.Ally || !a.Standing() || e.DistanceTo(a.ID) < 0 || e.DistanceTo(a.ID) > 5 {
 			continue
 		}
 		if near, err := e.Within5(ally.ID, a.ID); err == nil && near {

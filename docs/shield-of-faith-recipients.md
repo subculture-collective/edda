@@ -2,11 +2,16 @@
 
 This adaptation implements two explicitly prepared level-one Clerics casting on
 one known NPC in the same campaign and scene. It extends the existing conscious
-self fixture, rather than granting general Cleric or spell support. Production
-eligibility and discovery for other recipients remain unavailable pending
-[#382](https://github.com/subculture-collective/edda/issues/382). Native readback confirms #382 is a child of #323,
-requires #351, and directly blocks #279, #280 and #337. The class
-investigation #323 and imported spell records do not grant that eligibility.
+self fixture, rather than granting general Cleric or spell support.
+
+An ordinary Human Acolyte Cleric reaches other recipients in two ways, neither
+of which uses this fixture's entitlement
+([#382](https://github.com/subculture-collective/edda/issues/382)):
+
+- Outside an encounter, the campaign owner records a recipient ruling: see
+  [Shield of Faith on another creature](gm-rulings.md#shield-of-faith-on-another-creature).
+- In an encounter with one admitted Bandit, the joined Bandit is offered: see
+  [Shield of Faith during that encounter](gm-rulings.md#shield-of-faith-during-that-encounter).
 
 The source is the pinned SRD 5.2.1, PDF/printed pages 105, 106, 162 and 179;
 SHA-256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`.

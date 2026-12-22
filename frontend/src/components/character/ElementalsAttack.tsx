@@ -4,6 +4,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
 import { APIError } from '../../api/client';
 import type { TurnResponse } from '../../api/types';
+import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 
 export function ElementalsAttack({ campaignId, actorId, live }: { campaignId: string; actorId: string; live: boolean }) {
   const client = useQueryClient();
@@ -21,17 +22,18 @@ export function ElementalsAttack({ campaignId, actorId, live }: { campaignId: st
   const [id, setID] = useState('');
   const [element, setElement] = useState('fire');
   const [throwing, setThrowing] = useState(false);
+  const [knockOut, setKnockOut] = useState(false);
   const [target, setTarget] = useState('');
   const selected = weapons.find(item => item.id === id);
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
-    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${throwing ? 'throw+' : ''}elemental-${element}`,
+    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${throwing ? 'throw+' : ''}elemental-${element}${knockOut && !throwing ? knockOutOption : ''}`,
   }) });
   function clear() {
     setPending(null); setRestoreId(undefined);
     try { sessionStorage.removeItem(key); } catch { /* In-memory retry remains available. */ }
   }
   function finish(result: TurnResponse) {
-    clear(); setSaved(result); setID(''); setTarget(''); preview.reset();
+    clear(); setSaved(result); setID(''); setKnockOut(false); setTarget(''); preview.reset();
     publishConfirmedAction(campaignId, result, 'Confirm Elementals attack');
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
   }
@@ -73,6 +75,7 @@ export function ElementalsAttack({ campaignId, actorId, live }: { campaignId: st
         <option value="melee" disabled={!!selected && !selected.equipped}>Melee</option>
         <option value="throw">{selected?.equipped ? 'Throw' : 'Draw and throw'}</option>
       </select></label>
+      {!throwing && <KnockOutChoice checked={knockOut} onChange={checked => { setKnockOut(checked); setTarget(''); preview.reset(); }} />}
       <button className="min-h-11 text-gold" disabled={!selected} type="button" onClick={() => { setSaved(undefined); setTarget(''); preview.mutate(); }}>Preview Elementals attack</button>
       {preview.isError && <p role="alert">Could not preview this Elementals attack.</p>}
       {p && <>

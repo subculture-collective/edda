@@ -19,6 +19,7 @@ was needed.
 | `srd521_recharged` | the last 8 dawn events that recharged the wand |
 | `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
+| `srd521_scroll_scribe` | a scribed scroll's saved `{spell, class, character_level, save_dc, attack_bonus}`. A found scroll has none |
 
 The item must be the actor's own, in its campaign, with quantity above 0. The
 row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
@@ -51,6 +52,12 @@ row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
   spellcasting ability for a scroll above their highest slot level. The scroll is
   used up whether the reading succeeds or fails. Other spells are refused before
   any roll. Not during an encounter.
+- **Sacred Flame scroll**: any reader with Sacred Flame on its class list, or a
+  Thief with Use Magic Device, reads it at one creature it can see within 60
+  feet. In an encounter it spends the action and the target is a foe. Outside
+  one, a GM ruling must place the creature. The target makes the ordinary Sacred
+  Flame save. A Cleric reader's Potent Spellcasting applies; the Improved Blessed
+  Strikes Temporary Hit Points are not offered.
 - **Light scroll**. A Thief with Use Magic Device can read a level 0 Light
   scroll with Intelligence. The item entry is `<id>:light-<color>`. In the web action menu, choose **Read Spell Scroll
   (Light)** with an explicit color, preview it, choose one offered object, then
@@ -64,6 +71,25 @@ row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
 In an encounter, `item-use` spends from the turn budget. The whistle spends the
 action, and Fast Hands or the ring spends the Bonus Action.
 
+### Scribed Spell Scrolls
+
+A found scroll uses the printed save DC and attack bonus for its spell level, and
+its cantrip works at the reader's level. A scroll that [a Cleric
+scribed](crafting-actions.md#scribe-a-cleric-scroll) (#2118) uses the values
+saved on it instead: the scribe's save DC, attack bonus and, for a cantrip, level.
+For example, Sacred Flame scribed at level 5 with DC 14 deals 2d8 for a level 1
+reader.
+
+The saved values change nothing else: who can read the scroll, the check for a
+spell above the reader's highest slot level (DC 10 + the level), the casting time
+and the scroll being used up stay the same. Values come only from the item row.
+If they don't fit the scroll, it can't be read, and Edda doesn't fall back to the
+printed table.
+
+Sanctuary and Revivify scrolls show their values and are refused before any cost,
+because Edda has no scroll effect for them yet. An Eldritch Blast scroll can't be
+read either.
+
 ## Dawn
 
 Dawn is 06:00 campaign time. When a rest or an attunement hour passes a dawn,
@@ -75,8 +101,8 @@ event. The receipt lists the recharges (`item_recharges` or `recharges`).
 - An item's Detect Magic holds no concentration and offers no follow-up study.
 - Clock changes from travel, crafting and other actions don't recharge wands.
 - Signal Whistle range isn't checked against a listener's position.
-- Spell Scrolls cast only Detect Magic, Aid and the bounded Thief Light fixture.
-  Other spells need the spell cohort to accept a scroll caster.
+- Spell Scrolls cast only Detect Magic, Aid, Sacred Flame and the bounded Thief
+  Light fixture. Other spells need the spell cohort to accept a scroll caster.
 
 ## Controls
 
@@ -84,6 +110,8 @@ In the web action menu, open **Magic items**. In the terminal, use
 `/item <id>` for the ring, then `/confirm-item` or `/cancel-item`. For a
 Light scroll, use `/scroll-light <id> <color>` to list eligible objects, then
 append the object number. Use `/confirm-light` or `/cancel-light`.
+For a Sacred Flame scroll, use `/spell scroll:<item UUID>` and the target, then
+`/confirm-spell` or `/cancel-spell`; the inventory lists the command.
 See [Light](spell-actions.md) for the active effect controls.
 
 ### Wand of Magic Missiles (#2069, #2070)

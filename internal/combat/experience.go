@@ -16,7 +16,7 @@ type FoeExperience struct {
 // encounter that ended with a foe standing defeated nobody. An ally, and a
 // creature without a pinned stat block, is worth nothing here.
 func (e *Encounter) DefeatedExperience() ([]FoeExperience, error) {
-	if e.Status != "completed" || !e.defeated() {
+	if e.Status != "completed" || !e.Defeated() {
 		return nil, nil
 	}
 	var foes []FoeExperience

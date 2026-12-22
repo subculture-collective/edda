@@ -115,8 +115,25 @@ choose **Confirm action** to spend a Bonus Action and one level 1 spell
 slot. If the Bandit isn’t offered, don’t assume it is eligible.
 
 The action help still describes self-casting; use the current preview’s
-target choices. This does not change self-casting, the separate
-out-of-combat recipient ruling, or eligibility in other encounters.
+target choices. Neither way changes self-casting or eligibility in other
+encounters.
+
+### Shield of Faith on another creature
+
+Outside an encounter, a level 1 Human Acolyte Cleric can cast Shield of Faith
+on a creature in its current scene once you record what the Cleric can see.
+
+1. Open **GM rulings** and find **Shield of Faith recipient ruling**. It lists
+   only creatures the player log has already shown.
+2. Choose a **Faith recipient**. Enter the distance (0–60 feet) and the cover,
+   and confirm line of sight. Choose **Review Faith recipient ruling**, then
+   **Confirm Faith recipient ruling**. This does not cast the spell or spend a
+   slot.
+3. Under **Character action**, preview **Shield of Faith**, select the creature
+   under **Spell target**, and confirm. In the TUI use `/faith` with the caster
+   and recipient IDs, then `/confirm-faith`.
+
+If the scene, the Cleric or the creature changes, record the ruling again.
 
 ## Owner controls
 
