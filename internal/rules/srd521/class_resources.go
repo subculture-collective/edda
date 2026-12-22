@@ -353,11 +353,9 @@ func ClassResourceSources(b *Build, level int, changes []ResourceChange) []strin
 // PreviewClassRecovery is what a completed rest that emits event would recover
 // for b, without changing b.
 func PreviewClassRecovery(b *Build, sheet *CharacterSheet, event string) []ResourceChange {
-	if isInitiateCaster(b) {
-		return PreviewInitiateRecovery(b, sheet, event == LongRestCompleted)
-	}
+	initiate := PreviewInitiateRecovery(b, sheet, event == LongRestCompleted)
 	if b == nil || b.Features == nil {
-		return nil
+		return initiate
 	}
 	preview := *b
 	features := b.Features.clone()
@@ -365,5 +363,5 @@ func PreviewClassRecovery(b *Build, sheet *CharacterSheet, event string) []Resou
 	if isRangerCaster(b) {
 		preview.Casting = cloneWarlockBuild(b).Casting
 	}
-	return RecoverClassResources(&preview, sheet, &RechargeEvent{Event: event})
+	return append(RecoverClassResources(&preview, sheet, &RechargeEvent{Event: event}), initiate...)
 }

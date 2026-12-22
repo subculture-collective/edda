@@ -311,10 +311,9 @@ feat:
   and the level choices list it once, without the three names; the web form asks
   for them, and in the terminal they are typed after `/choose` or `/advance`.
 
-A General feat, a feat already taken by another lesson and Magic Initiate,
-which this fixture cannot cast, are refused. The fixture records no
-background or species feat, so the lesson is compared only with other
-lessons.
+A General feat, a feat the Warlock already has and Magic Initiate, which a
+lesson can't give yet, are refused. A feat already held may come from another
+lesson, from a level or from the background.
 
 ## Mystic Arcanum (#1554, #1555, #1556, #1557)
 

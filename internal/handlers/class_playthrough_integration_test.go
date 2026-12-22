@@ -44,6 +44,12 @@ func (p *playthrough) openChoices() {
 		if strings.HasSuffix(entry, "/skilled") {
 			entry += "/" + strings.Join(p.unskilled(), "+")
 		}
+		if grant, ok := strings.CutSuffix(entry, "/magic-initiate"); ok {
+			grants := p.sheet().FeatGrants
+			offers := grants[slices.IndexFunc(grants, func(g srd521.FeatGrantStatus) bool { return g.Grant == grant })].InitiateSpells
+			offer := offers[p.turn%len(offers)]
+			entry += "/list=" + offer.List + "+ability=wisdom+cantrips=" + offer.Cantrips[0].ID + "," + offer.Cantrips[1].ID + "+spell=" + offer.Spells[p.turn%len(offer.Spells)].ID
+		}
 		p.confirm(p.request(game.ActionIntent{Kind: choice.Kind, EntryID: entry}, uuid.Nil))
 	}
 	p.t.Fatalf("choices stay open: %+v", p.sheet().CreationChoices)
@@ -152,8 +158,12 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 			p.t.Fatalf("level %d %s: %d of %d options left", level, g.Verb, len(picks), g.Count)
 		}
 		if old != "" {
-			// An invocation may name the cantrip it improves.
-			if slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return strings.HasSuffix(c.ID, ":"+old) }) {
+			// An invocation may name the cantrip it improves or need a pact.
+			named := strings.HasPrefix(old, "pact-of-")
+			for id := range taken {
+				named = named || strings.HasSuffix(id, ":"+old)
+			}
+			if named || slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return strings.HasSuffix(c.ID, ":"+old) }) {
 				continue
 			}
 			dropped[old] = true
@@ -345,6 +355,9 @@ func TestIntegrationClassPlaythroughs(t *testing.T) {
 				t.Fatalf("cast a spell at the foe: %t", cast)
 			}
 			p.toTwenty(class.id, class.die)
+			if grant := p.sheet().FeatGrants[0]; grant.Grant != "background" || grant.Feat == "" {
+				t.Fatalf("background feat %+v", grant)
+			}
 		})
 	}
 	// Characters saved by the first release move onto the class record.

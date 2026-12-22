@@ -3152,7 +3152,8 @@
   "Your character is a level 1 Human with the class's recommended Standard Array. The background adds 1 to each of its three abilities.",
   "A Human also gains one skill of its own and three from the Skilled feat. They are picked for you, after your background and class skills.",
   "You know Common, Dwarvish and Elvish.",
-  "The background's own feat, tool and equipment are not part of play yet, so your character does not get them.",
+  "The background gives its feat: Alert for a Criminal and Savage Attacker for a Soldier. An Acolyte or a Sage gets Magic Initiate, and you choose its spells on the character sheet after the starting equipment.",
+  "The background's own tool and equipment are not part of play yet, so your character does not get them.",
   "You choose one starting equipment package on the character sheet when the campaign starts."
  ]
 }

@@ -34,6 +34,20 @@ unchanged unrelated stats/skill points. Browser fixtures exercise desktop and
 phone choice, preview, confirmation and refreshed level/HP. These tests do not
 qualify live providers, real device keyboards or deployment.
 
+## Feats from the background and from levels
+
+A character's background gives its Origin feat at level 1. The levels that give
+an Ability Score Improvement or an Epic Boon each add one more feat. All of them
+are chosen on the character sheet, in that order, and saved on the class record;
+see [feats on a class record](feat-selection.md#feats-on-a-class-record). Gaining
+a level doesn't wait for an open feat. After each new level the player can also
+change one Magic Initiate spell.
+
+The first-release Fighter and Cleric keep their background feat when they reach
+level 3 and level 2 and join the class records: Savage Attacker for the Soldier
+Fighter, and Magic Initiate for the Acolyte Cleric with its spells and its free
+cast as it was.
+
 ## XP for defeated foes
 
 When the last foe of an encounter falls, the player's character earns the XP

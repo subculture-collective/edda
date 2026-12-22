@@ -81,12 +81,12 @@ func TestInitiateFreeCastAccess(t *testing.T) {
 		{missile, "", 2, ""},
 	} {
 		b.Casting = &CastingBuild{SpellCohort: &SpellCohortFixture{}}
-		if got := initiateAccessReason(b, tc.spell, tc.choice, tc.slot); (got == "") != (tc.want == "") || !strings.Contains(got, tc.want) {
+		if got := initiateAccessReason(b, 1, tc.spell, tc.choice, tc.slot); (got == "") != (tc.want == "") || !strings.Contains(got, tc.want) {
 			t.Errorf("%s %q at %d: %q, want %q", tc.spell.ID, tc.choice, tc.slot, got, tc.want)
 		}
 	}
 	b.FeatSelection.Feats[0].Spells.Used = true
-	if got := initiateAccessReason(b, missile, InitiateChoice("wizard"), 1); !strings.Contains(got, "since your last Long Rest") {
+	if got := initiateAccessReason(b, 1, missile, InitiateChoice("wizard"), 1); !strings.Contains(got, "since your last Long Rest") {
 		t.Fatalf("a spent use: %q", got)
 	}
 }

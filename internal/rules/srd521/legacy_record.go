@@ -37,6 +37,8 @@ func UpgradeLegacyRecord(stats []byte, level int) ([]byte, bool, error) {
 	}
 	set := map[string]any{}
 	f := &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true}
+	background := recordBackground(stats, b.Class)
+	f.GrantBackgroundFeat(background)
 	switch b.Class {
 	case "fighter":
 		masteries, err := MasteryChoices(stats)
@@ -67,8 +69,16 @@ func UpgradeLegacyRecord(stats []byte, level int) ([]byte, bool, error) {
 			return nil, false, errors.New("dismiss your Light before you advance")
 		}
 		cohort := &SpellCohortFixture{Profile: ClericCastProfile, Entitled: true}
-		for _, name := range append(append([]string{}, c.Choices.Cantrips...), c.Choices.PreparedSpells...) {
-			cohort.Spells = append(cohort.Spells, strings.ReplaceAll(strings.ToLower(name), " ", "-"))
+		spellIDs := func(names ...string) (ids []string) {
+			for _, name := range names {
+				ids = append(ids, strings.ReplaceAll(strings.ToLower(name), " ", "-"))
+			}
+			return ids
+		}
+		cohort.Spells = append(spellIDs(c.Choices.Cantrips...), spellIDs(c.Choices.PreparedSpells...)...)
+		// The Acolyte's Magic Initiate keeps its spells and its spent free cast.
+		if background == "acolyte" {
+			f.Feats = []SelectedFeat{{Grant: "background", Feat: magicInitiateFeat, Spells: &MagicInitiateChoice{List: "cleric", Ability: c.Choices.FeatAbility, Cantrips: spellIDs(c.Choices.FeatCantrips...), Spell: spellIDs(c.Choices.FeatSpell)[0], Used: c.Choices.FeatUses == 0}}}
 		}
 		f.DivineOrder = strings.ToLower(c.Choices.DivineOrder)
 		if spent := FullCasterSlots(level)[0] - c.Slots; spent > 0 {

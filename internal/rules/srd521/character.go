@@ -89,6 +89,8 @@ func (s *CharacterSheet) LevelChoices() []CasterLevelChoice {
 
 // CharacterSheet is derived on the server; clients display values and sources.
 type CharacterSheet struct {
+	// background is the SRD background the stats name (class_feats.go).
+	background     string
 	StartingScores string         `json:"starting_scores,omitempty"`
 	OriginResults  []string       `json:"origin_results,omitempty"`
 	Coverage       CoverageReport `json:"coverage"`
@@ -456,6 +458,7 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		if err != nil {
 			return nil, err
 		}
+		sheet.background = recordBackground(stats, b.Class)
 		return projectMonkFixture(sheet, b, conditions, level, hp, maxHP, xp)
 	}
 	// A Bard or Barbarian is projected only as its isolated fixture.
@@ -487,6 +490,7 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		if err != nil {
 			return nil, err
 		}
+		sheet.background = recordBackground(stats, b.Class)
 		return projectFeatureFixture(sheet, b, level, hp, maxHP, xp)
 	}
 	// The spell cohort Cleric or Ranger is projected only as its isolated fixture.

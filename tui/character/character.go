@@ -258,6 +258,14 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			default:
 				add("%s: open", g.Label)
 			}
+			for _, offer := range g.InitiateSpells {
+				if len(offer.Chosen) > 0 {
+					add("  To change one %s spell: /choose replace/magic-initiate/list=%s+drop=ID+add=ID", offer.List, offer.List)
+					add("  Your %s spells: %s", offer.List, optionIDs(offer.Chosen))
+				}
+				add("  %s cantrips: %s", offer.List, optionIDs(offer.Cantrips))
+				add("  %s level 1 spells: %s", offer.List, optionIDs(offer.Spells))
+			}
 		}
 	}
 	if len(sheet.CreationChoices) > 0 {
@@ -523,6 +531,15 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("A known route with declared facts leads from here.")
 	}
 	return lines
+}
+
+// optionIDs lists the IDs a /choose entry takes.
+func optionIDs(options []srd521.CreationOption) string {
+	ids := make([]string, len(options))
+	for i, o := range options {
+		ids[i] = o.ID
+	}
+	return strings.Join(ids, ", ")
 }
 
 // termList writes a derived value's terms with the source of each.

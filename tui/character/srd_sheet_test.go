@@ -86,7 +86,7 @@ func TestSheetShowsFeatGrantsAndOpenFeats(t *testing.T) {
 // featRecord projects an isolated feat selection build from its JSON.
 func featRecord(t *testing.T, stats string, level, hp int) *game.CharacterRecord {
 	t.Helper()
-	sheet, err := srd521.Project([]byte(stats), level, hp, hp, 0)
+	sheet, err := srd521.Project([]byte(stats), level, hp, hp, 300)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +106,25 @@ func TestSheetShowsComposedFeatEntriesAndSavedChoices(t *testing.T) {
 	wantInView(t, featRecord(t, saved, 1, 10), []string{
 		"Background origin feat (Acolyte): Magic Initiate (Cleric list, Wisdom; cantrips Guidance and Sacred Flame; level 1 Bless; always prepared)",
 		"Feat: Magic Initiate (supported)",
+	})
+}
+
+// A class record names the spells its background's Magic Initiate offers, and
+// the spells a later change can replace.
+func TestSheetListsMagicInitiateSpellsOfAClassRecord(t *testing.T) {
+	stats := func(feats string) string {
+		return `{"srd521_creation":{"background":"Acolyte"},"srd521":{"class":"rogue","abilities":{"strength":10,"dexterity":15,"constitution":14,"intelligence":10,"wisdom":16,"charisma":8},"skills":["insight","religion"],"armor":"none","shield":false,"second_wind":0,"hit_dice":2,"fighting_style":"","features":{"profile":"` + srd521.FeatureFixtureProfile + `","isolated_entitlement":true,"armor_class":12` + feats + `}}}`
+	}
+	wantInView(t, featRecord(t, stats(""), 2, 17), []string{
+		"Background origin feat (Acolyte): open",
+		"/choose background/magic-initiate/list=cleric+ability=intelligence|wisdom|charisma+cantrips=ID,ID+spell=ID",
+		"cleric cantrips: guidance,",
+		"cleric level 1 spells: ",
+	}, "To change one")
+	saved := `,"feats":[{"grant":"background","feat":"magic-initiate","magic_initiate":{"list":"cleric","ability":"wisdom","cantrips":["guidance","sacred-flame"],"spell":"cure-wounds"}}]`
+	wantInView(t, featRecord(t, stats(saved), 2, 17), []string{
+		"To change one cleric spell: /choose replace/magic-initiate/list=cleric+drop=ID+add=ID",
+		"Your cleric spells: guidance, sacred-flame, cure-wounds",
 	})
 }
 

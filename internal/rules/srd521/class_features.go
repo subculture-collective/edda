@@ -494,7 +494,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		IsChannelSubclass(b.Class, f.Subclass))
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || !validSubclass ||
 		(!derivedAC && (f.ArmorClass < 10 || f.ArmorClass > 30 || b.Armor != "none" || b.Shield)) ||
-		(b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil ||
+		(b.Casting != nil && !isClassCaster(b) && !isInitiateCaster(b)) || b.Wizard != nil ||
 		(b.Advancement != nil && b.Class == "barbarian" && f.BarbarianChoices == nil) ||
 		b.FightingStyle != "" || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
 		(b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {

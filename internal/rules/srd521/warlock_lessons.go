@@ -60,6 +60,8 @@ func lessonReason(b *Build, level int, invocation string) string {
 		return "Lessons of the First Ones gives an Origin feat."
 	case f.id == magicInitiateFeat:
 		return "Magic Initiate from Lessons of the First Ones is not played yet."
+	case f.id != skilledFeat && slices.ContainsFunc(savedFeats(b), func(t SelectedFeat) bool { return t.Feat == f.id }):
+		return "You already have " + f.name + ", which can be taken only once."
 	case f.id != skilledFeat && proficiencies != nil:
 		return f.name + " takes no further choice"
 	case f.id != skilledFeat:

@@ -489,7 +489,8 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return sheet.Spellcasting != nil
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-") || strings.HasPrefix(sheet.Scope, "ranger-")
+		// A class without Spellcasting has it only from Magic Initiate.
+		return slices.ContainsFunc([]string{"fighter-", "rogue-", "monk-", "barbarian-"}, func(p string) bool { return strings.HasPrefix(sheet.Scope, p) }) || strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-") || strings.HasPrefix(sheet.Scope, "ranger-")
 	}
 	return CohortClass(sheet) != ""
 }
@@ -1186,6 +1187,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	switch {
 	case dragon.Free:
 		cost += "; Dragon Companion at level 5, no spell slot, once per Long Rest"
+	case isInitiateChoice(choice):
+		cost += fmt.Sprintf("; Magic Initiate at level %d, no spell slot, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, initiateSource)
 	case FaithfulSteedChoice(choice):
 		cost += "; Faithful Steed at level 2, no spell slot, until a Long Rest"
 		r.SourceIDs = append(r.SourceIDs, faithfulSteedSource)

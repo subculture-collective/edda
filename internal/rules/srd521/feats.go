@@ -100,9 +100,9 @@ var everyAbility = abilityNames
 
 // feats are the seventeen SRD feats (PDF pp. 87-88).
 var feats = []feat{
-	{id: "alert", name: "Alert", category: FeatOrigin, effect: "Your Proficiency Bonus is added to your Initiative. Swapping Initiative with an ally isn't playable yet."},
-	{id: "magic-initiate", name: "Magic Initiate", category: FeatOrigin, repeatable: true, multi: magicInitiateFeat, effect: "Its list, ability and always-prepared spells are recorded in the feat list. A fixture with the cast entitlement casts them through the spell cohort, and one spell changes at each new level."},
-	{id: "savage-attacker", name: "Savage Attacker", category: FeatOrigin},
+	{id: "alert", name: "Alert", category: FeatOrigin, effect: "Your Proficiency Bonus is added to your Initiative. After Initiative is rolled you can swap yours with a willing ally in the same fight."},
+	{id: "magic-initiate", name: "Magic Initiate", category: FeatOrigin, repeatable: true, multi: magicInitiateFeat, effect: "The three spells are always prepared and use the ability you chose. You cast the cantrips at will and the level 1 spell once without a slot until a Long Rest; a class with spell slots can also cast it with a slot. You can change one of the spells each time you gain a level."},
+	{id: "savage-attacker", name: "Savage Attacker", category: FeatOrigin, effect: "Once per turn when you hit with a weapon, you roll its damage dice twice and use either roll."},
 	{id: "skilled", name: "Skilled", category: FeatOrigin, repeatable: true, multi: skilledFeat, effect: "Its three proficiencies are added to the sheet."},
 	{id: "ability-score-improvement", name: "Ability Score Improvement", category: FeatGeneral, repeatable: true, minLevel: 4, asi: true, cap: 20, abilities: everyAbility},
 	{id: "grappler", name: "Grappler", category: FeatGeneral, minLevel: 4, strOrDex13: true, increase: 1, cap: 20, abilities: []string{"strength", "dexterity"}, effect: "Your Bludgeoning, Piercing and Slashing damage ignores Resistance, and a 20 on an attack roll can add the ability score as damage."},
@@ -184,9 +184,8 @@ func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 	var grants []FeatGrant
 	if c := f.BackgroundChoice; c != nil && c.Campaign != nil && c.Campaign.Definition != nil {
 		grants = append(grants, FeatGrant{"background", "Campaign background origin feat", FeatOrigin, c.Campaign.Definition.Feat, c.Campaign.source()})
-	} else if bg, ok := originBackgrounds[f.Background]; ok {
-		id, _, _ := strings.Cut(bg.feat, "/")
-		grants = append(grants, FeatGrant{"background", "Background origin feat (" + strings.ToUpper(f.Background[:1]) + f.Background[1:] + ")", FeatOrigin, id, subclassCatalogue + "origin/" + f.Background})
+	} else if grant, ok := backgroundFeatGrant(f.Background); ok {
+		grants = append(grants, grant)
 	}
 	if f.Species == "human" {
 		grants = append(grants, FeatGrant{"versatile", "Human Versatile origin feat", FeatOrigin, "", subclassCatalogue + "species/human/versatile"})
@@ -196,6 +195,16 @@ func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 		grants = append(grants, FeatGrant{"fighting-style", fmt.Sprintf("%s level %d Fighting Style", label, l), FeatFightingStyle, "", subclassCatalogue + "feature/" + class + "/fighting-style"})
 	}
 	return append(grants, classLevelFeatGrants(class, level)...)
+}
+
+// backgroundFeatGrant is the one Origin feat an SRD background gives.
+func backgroundFeatGrant(background string) (FeatGrant, bool) {
+	bg, ok := originBackgrounds[background]
+	if !ok {
+		return FeatGrant{}, false
+	}
+	id, _, _ := strings.Cut(bg.feat, "/")
+	return FeatGrant{"background", "Background origin feat (" + titleWord(background) + ")", FeatOrigin, id, subclassCatalogue + "origin/" + background}, true
 }
 
 // classLevelFeatGrants are the feats a class's own levels give.
@@ -232,8 +241,6 @@ func (s featState) eligible(grant FeatGrant, f feat) string {
 	switch {
 	case s.classRecord && f.category == FeatFightingStyle:
 		return "A Fighting Style feat comes from your class's Fighting Style feature here."
-	case s.classRecord && f.id == magicInitiateFeat:
-		return "Magic Initiate can't be chosen for a class level yet."
 	case grant.Feat != "" && grant.Feat != f.id:
 		return "This grant gives one fixed feat."
 	case grant.Category != "" && grant.Category != f.category:
@@ -401,8 +408,11 @@ type FeatGrantStatus struct {
 	SourceID string `json:"source_id"`
 	// Compose lists the entries of an open grant's multi-part feats, which the
 	// terminal's /choose takes as typed.
-	Compose     []string `json:"compose,omitempty"`
-	Unavailable string   `json:"unavailable,omitempty"`
+	Compose []string `json:"compose,omitempty"`
+	// InitiateSpells are the spells a class record may choose with Magic
+	// Initiate for this grant, or change one of its spells to, by list.
+	InitiateSpells []InitiateOptions `json:"initiate_spells,omitempty"`
+	Unavailable    string            `json:"unavailable,omitempty"`
 }
 
 // IsFeatSelectionFixture reports a sheet projected from this fixture.
@@ -521,9 +531,13 @@ func featFixtureConflicts(b *Build) bool {
 func (s featState) options(grant FeatGrant) []CreationChoice {
 	var options []CreationChoice
 	for _, f := range feats {
-		if s.classRecord && f.multi == skilledFeat && s.eligible(grant, f) == "" {
-			// An outline: the player adds the three proficiencies.
-			options = append(options, CreationChoice{SelectFeat, grant.ID + "/" + f.id, grant.Label + ": " + f.name + " (add three skills or tools)", ""})
+		if s.classRecord && slices.ContainsFunc(s.composable(grant), func(c feat) bool { return c.id == f.id }) {
+			// An outline: the player adds the linked choices.
+			adds := "add three skills or tools"
+			if f.multi == magicInitiateFeat {
+				adds = "choose its ability and spells"
+			}
+			options = append(options, CreationChoice{SelectFeat, grant.ID + "/" + f.id, grant.Label + ": " + f.name + " (" + adds + ")", ""})
 		}
 		if f.multi != "" || s.eligible(grant, f) != "" {
 			continue
@@ -623,11 +637,12 @@ type FeatSelection struct {
 // writes nothing; the caller saves Selected on the build and the new maximum
 // Hit Points.
 func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry string) (*CreationChoiceReceipt, *SelectedFeat, error) {
-	// The fixture's origin fields stay empty for a class record.
+	// A class record has only its background here.
 	fixture := &FeatSelectionFixture{}
 	record := IsClassFeatureFixture(sheet) && classFeats(b) != nil
 	switch {
 	case record:
+		fixture.Background = sheet.background
 	case !IsFeatSelectionFixture(sheet) || b == nil || b.FeatSelection == nil:
 		return nil, nil, fmt.Errorf("unavailable feat selection")
 	default:
@@ -643,7 +658,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	if len(parts) < 2 || len(parts) > 3 {
 		return nil, nil, fmt.Errorf("unavailable feat selection")
 	}
-	if parts[0] == InitiateReplaceGrant && !record {
+	if parts[0] == InitiateReplaceGrant {
 		return resolveInitiateReplacement(b, sheet, level, parts)
 	}
 	named, known := featByID(parts[1])
@@ -666,11 +681,16 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 		}
 		chosen.Increases = increases
 	}
-	replay, grants := replayFeats, featGrants(b.Class, level, fixture)
+	var state featState
+	var grants []FeatGrant
+	var err error
 	if record {
-		replay, grants = classFeatState, classLevelFeatGrants(b.Class, level)
+		grants = classRecordGrants(b.Class, level, fixture.Background)
+		state, err = classFeatState(b, level, grants)
+	} else {
+		grants = featGrants(b.Class, level, fixture)
+		state, err = replayFeats(b, level)
 	}
-	state, err := replay(b, level)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -680,6 +700,13 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	}
 	if list := fixture.fixedInitiateList(grant.ID); list != "" && (chosen.Spells == nil || chosen.Spells.List != list) {
 		return nil, nil, fmt.Errorf("this background requires the %s spell list", list)
+	}
+	if record && chosen.Spells != nil {
+		for _, id := range append(slices.Clone(chosen.Spells.Cantrips), chosen.Spells.Spell) {
+			if reason := initiateUncastable(b, level, id); reason != "" {
+				return nil, nil, fmt.Errorf("%s", reason)
+			}
+		}
 	}
 	// Feats are taken in grant order, as the sheet lists them.
 	if open, ok := state.firstOpen(grants); !ok || open.ID != grant.ID {
