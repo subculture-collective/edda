@@ -201,6 +201,25 @@ spells](spell-cohort.md#ranger-spells) (#1035, #1036, #1039, #1046, #1054, #1057
 #1058, #1059, #1062, #1066, #1072, #1075, #1083, #1086). This fixture still has
 no `casting`.
 
+## Fighting Style and Druidic Warrior (#988, #1004)
+
+The isolated cohort caster ([Ranger spells](spell-cohort.md#ranger-spells)) takes
+one Fighting Style choice from Ranger level 2 through the shared preview and
+confirmation path (`ranger-style-choice`, the action menu on the web and
+`/choose` in the terminal):
+
+| Entry | Effect |
+|---|---|
+| `ranger-style/<feat>` | Saves Archery, Defense, Great Weapon Fighting or Two-Weapon Fighting. |
+| `ranger-style/druidic-warrior/<a>/<b>` | Learns exactly two different Druid cantrips. Guidance and Starry Wisp are the offered recommendation. |
+| `ranger-style/swap-cantrip/<old>/<new>` | Replaces one of them, once for each Ranger level. |
+
+The cantrips count as Ranger spells and use Wisdom. Their damage scales with the
+total character level. Replacing Produce Flame ends a flame the Ranger holds.
+A fixture saved with `druidic_warrior` and no `fighting_style` keeps its cantrips
+and has no open choice. The cohort caster wears no armor, so Defense adds
+nothing to it.
+
 ## Tireless (#1000)
 
 From Ranger level 10 the sheet lists Tireless and a `tireless` resource of
@@ -216,7 +235,7 @@ Exhaustion reduction is not played.
 
 ## Not played
 
-Weapon Mastery, the Fighting Style, Druidic Warrior's cantrip choice, the ability
+Weapon Mastery, the ability
 score increases, Tireless's Exhaustion reduction, the Epic Boon, the Defensive
 Tactics swap on a rest and Superior Hunter's Prey are not played.
 

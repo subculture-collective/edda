@@ -1,32 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type PreparedAction } from '../../api/actions';
 import { previewCharacterAction } from '../../api/characters';
 import { APIError } from '../../api/client';
 import type { TurnResponse } from '../../api/types';
 
-export function PaladinStyle({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+// StyleChoice previews, confirms and retries one Fighting Style choice. The
+// caller's fields build the entry ID; an empty entry means not ready.
+function StyleChoice({ campaignId, actorId, title, field, kind, entry, reset, children }: {
+  campaignId: string; actorId: string; title: string; field: string; kind: string; entry: string; reset: () => void; children: ReactNode;
+}) {
   const client = useQueryClient();
-  const key = `edda:paladin-style:${campaignId}:${actorId}`;
+  const key = `edda:${field}:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try {
       const stored = JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null;
-      return stored?.intent.actor_id === actorId && stored.intent.kind === 'paladin-style-choice' ? stored : null;
+      return stored?.intent.actor_id === actorId && stored.intent.kind === kind ? stored : null;
     } catch { return null; }
   });
   const [restoreId, setRestoreId] = useState(pending?.action_id);
   const [saved, setSaved] = useState<TurnResponse>();
-  const [choice, setChoice] = useState('');
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
-    actor_id: actorId, kind: 'paladin-style-choice', entry_id: 'paladin-style/' + choice,
+    actor_id: actorId, kind, entry_id: entry,
   }) });
   function clear() {
     setPending(null); setRestoreId(undefined);
     try { sessionStorage.removeItem(key); } catch { /* In-memory retry remains available. */ }
   }
   function finish(result: TurnResponse) {
-    clear(); setSaved(result); setChoice(''); preview.reset();
-    publishConfirmedAction(campaignId, result, 'Confirm Paladin Fighting Style');
+    clear(); setSaved(result); reset(); preview.reset();
+    publishConfirmedAction(campaignId, result, `Confirm ${title}`);
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
   }
   useEffect(() => {
@@ -44,37 +47,70 @@ export function PaladinStyle({ campaignId, actorId }: { campaignId: string; acto
     onSuccess: finish,
     onError: error => {
       if (error instanceof APIError && error.status === 409 && error.message.includes('refresh')) {
-        clear(); setChoice(''); preview.reset();
+        clear(); reset(); preview.reset();
       }
     },
   });
   const p = preview.data;
-  return <section className="mb-3 space-y-2" aria-label="Paladin Fighting Style">
-    {saved && <p aria-label="Saved Paladin Fighting Style receipt">{saved.narrative}</p>}
+  return <section className="mb-3 space-y-2" aria-label={title}>
+    {saved && <p aria-label={`Saved ${title} receipt`}>{saved.narrative}</p>}
     {!pending && <fieldset className="space-y-2" disabled={preview.isPending}>
-      <legend>Paladin Fighting Style</legend>
-      <label>Paladin style <select value={choice} onChange={e => { setChoice(e.target.value); preview.reset(); }}>
-        <option value="">Choose one style</option>
-        <option value="defense">Defense</option><option value="archery">Archery</option>
-        <option value="great-weapon-fighting">Great Weapon Fighting</option><option value="two-weapon-fighting">Two-Weapon Fighting</option>
-        <option value="blessed-warrior">Blessed Warrior</option>
-      </select></label>
-      <button className="min-h-11 text-gold" type="button" disabled={!choice} onClick={() => { setSaved(undefined); preview.mutate(); }}>Preview Paladin Fighting Style</button>
+      <legend>{title}</legend>
+      <div onChange={() => preview.reset()}>{children}</div>
+      <button className="min-h-11 text-gold" type="button" disabled={!entry} onClick={() => { setSaved(undefined); preview.mutate(); }}>Preview {title}</button>
       {preview.isError && <p role="alert">Could not preview this choice.</p>}
       {p && <>
         <p>{p.available ? p.options.join(' ') : p.reason}</p>
-        <button className="min-h-11 text-gold" type="button" onClick={() => { setChoice(''); preview.reset(); }}>Cancel Paladin Fighting Style</button>
-        {p.available && <button className="min-h-11 text-gold" type="button" disabled={!choice} onClick={() => {
+        <button className="min-h-11 text-gold" type="button" onClick={() => { reset(); preview.reset(); }}>Cancel {title}</button>
+        {p.available && <button className="min-h-11 text-gold" type="button" disabled={!entry} onClick={() => {
           const request = { action_id: crypto.randomUUID(), expected_revision: p.expected_revision, intent: p.intent };
           setPending(request);
           try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry remains available. */ }
           confirm.mutate(request);
-        }}>Confirm Paladin Fighting Style</button>}
+        }}>Confirm {title}</button>}
       </>}
     </fieldset>}
     {pending && <button className="min-h-11 text-gold" type="button" disabled={confirm.isPending} onClick={() => {
       setRestoreId(undefined); confirm.mutate(pending);
-    }}>Retry Paladin Fighting Style</button>}
-    {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same Paladin Fighting Style.' : 'Encounter changed. Preview again.'}</p>}
+    }}>Retry {title}</button>}
+    {confirm.isError && <p role="alert">{pending ? `Could not confirm delivery. Retry the same ${title}.` : 'Encounter changed. Preview again.'}</p>}
   </section>;
+}
+
+export function PaladinStyle({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+  const [choice, setChoice] = useState('');
+  return <StyleChoice campaignId={campaignId} actorId={actorId} title="Paladin Fighting Style" field="paladin-style" kind="paladin-style-choice"
+    entry={choice && 'paladin-style/' + choice} reset={() => setChoice('')}>
+    <label>Paladin style <select value={choice} onChange={e => setChoice(e.target.value)}>
+      <option value="">Choose one style</option>
+      <option value="defense">Defense</option><option value="archery">Archery</option>
+      <option value="great-weapon-fighting">Great Weapon Fighting</option><option value="two-weapon-fighting">Two-Weapon Fighting</option>
+      <option value="blessed-warrior">Blessed Warrior</option>
+    </select></label>
+  </StyleChoice>;
+}
+
+const clericCantrips = ['guidance', 'light', 'mending', 'resistance', 'sacred-flame', 'spare-the-dying', 'thaumaturgy'];
+const druidCantrips = ['druidcraft', 'elementalism', 'guidance', 'mending', 'message', 'poison-spray', 'produce-flame', 'resistance', 'shillelagh', 'spare-the-dying', 'starry-wisp'];
+const cantripName = (id: string) => id.split('-').map(word => word[0]!.toUpperCase() + word.slice(1)).join(' ');
+
+// StyleCantrips names the two cantrips of Blessed Warrior or Druidic Warrior,
+// or replaces one of them.
+export function StyleCantrips({ campaignId, actorId, source, swap }: { campaignId: string; actorId: string; source: 'blessed' | 'druidic'; swap: boolean }) {
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const paladin = source === 'blessed';
+  const prefix = paladin ? 'paladin-style/' : 'ranger-style/';
+  const verb = swap ? 'swap-cantrip' : paladin ? 'blessed-cantrips' : 'druidic-warrior';
+  const title = `${paladin ? 'Blessed Warrior' : 'Druidic Warrior'} ${swap ? 'replacement' : 'cantrips'}`;
+  const select = (label: string, value: string, set: (value: string) => void) => <label className="block">{label} <select value={value} onChange={e => set(e.target.value)}>
+    <option value="">Choose a cantrip</option>
+    {(paladin ? clericCantrips : druidCantrips).map(id => <option key={id} value={id}>{cantripName(id)}</option>)}
+  </select></label>;
+  return <StyleChoice campaignId={campaignId} actorId={actorId} title={title} field={`${source}-${verb}`}
+    kind={paladin ? 'paladin-style-choice' : 'ranger-style-choice'} entry={first && second ? `${prefix}${verb}/${first}/${second}` : ''}
+    reset={() => { setFirst(''); setSecond(''); }}>
+    {select(swap ? 'Cantrip to replace' : 'First cantrip', first, setFirst)}
+    {select(swap ? 'New cantrip' : 'Second cantrip', second, setSecond)}
+  </StyleChoice>;
 }

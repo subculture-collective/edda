@@ -34,12 +34,45 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		again, style, err := srd521.ResolvePaladinStyle(&envelope.Build, sheet, receipt.Choice)
+		again, next, err := srd521.ResolvePaladinStyle(&envelope.Build, sheet, receipt.Choice)
+		if err != nil || again.Reason != receipt.Reason {
+			return nil, ErrActionRefresh
+		}
+		// Only the style and Blessed Warrior keys change.
+		changes := map[string]any{"paladin_style": next.PaladinStyle}
+		if len(next.BlessedCantrips) > 0 {
+			changes["blessed_cantrips"], changes["blessed_cantrip_replaced_at"] = next.BlessedCantrips, next.BlessedCantripReplacedAt
+		}
+		encoded, err := json.Marshal(changes)
+		if err != nil {
+			return nil, err
+		}
+		var updated []byte
+		err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',(stats #> '{srd521,features}') || $3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, encoded).Scan(&updated)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		return again, nil
+	}
+	if receipt.Kind == srd521.ChooseRangerStyle {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
+		again, next, err := srd521.ResolveRangerStyle(&envelope.Build, sheet, receipt.Choice)
+		if err != nil || again.Reason != receipt.Reason {
+			return nil, ErrActionRefresh
+		}
+		encoded, err := json.Marshal(map[string]any{"fighting_style": next.FightingStyle, "druidic_warrior": next.DruidicWarrior, "cantrip_replaced_at": next.CantripReplacedAt, "spells": next.Spells})
+		if err != nil {
+			return nil, err
+		}
+		// A replaced Produce Flame takes its held flame with it.
 		var updated []byte
-		err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,paladin_style}',to_jsonb($3::text)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, style).Scan(&updated)
+		err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,spell_cohort}',((stats #> '{srd521,casting,spell_cohort}') - CASE WHEN $4 THEN 'flame' ELSE '' END) || $3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, encoded, next.Flame == nil).Scan(&updated)
 		if err != nil {
 			return nil, err
 		}
@@ -385,8 +418,11 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	if strings.HasPrefix(entry, "paladin-style/") {
-		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: srd521.ChoosePaladinStyle, EntryID: entry}, false)
+	for prefix, kind := range map[string]string{"paladin-style/": srd521.ChoosePaladinStyle, "ranger-style/": srd521.ChooseRangerStyle} {
+		if !strings.HasPrefix(entry, prefix) {
+			continue
+		}
+		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: kind, EntryID: entry}, false)
 		if err != nil {
 			return nil, err
 		}

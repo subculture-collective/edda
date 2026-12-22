@@ -391,6 +391,11 @@ type SpellCohortFixture struct {
 	// DruidicWarrior marks a Ranger who chose the Druidic Warrior Fighting
 	// Style, so Druid cantrips are on its list.
 	DruidicWarrior bool `json:"druidic_warrior,omitempty"`
+	// FightingStyle is the Ranger's saved Fighting Style choice, and
+	// CantripReplacedAt the Ranger level of its latest cantrip choice
+	// (ranger_style.go).
+	FightingStyle     string `json:"fighting_style,omitempty"`
+	CantripReplacedAt int    `json:"cantrip_replaced_at,omitempty"`
 	// Subclass is the Ranger's chosen Hunter and HuntersPrey its one Hunter's
 	// Prey option (hunter.go); both are empty for a Cleric.
 	Subclass    string `json:"subclass,omitempty"`
@@ -545,11 +550,15 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 		}
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: c.CohortComponents(spell) == "", SlotLevels: slots, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
 	}
+	if err := validateRangerStyle(class.id, level, f); err != nil {
+		return nil, err
+	}
 	if err := validateFavoredEnemy(class.id, level, f); err != nil {
 		return nil, err
 	}
 	if class.id == "ranger" {
 		projectFavoredEnemy(sheet, level, f)
+		projectRangerStyle(sheet, level, f)
 	}
 	if err := projectCohortHunter(sheet, class.id, level, f); err != nil {
 		return nil, err

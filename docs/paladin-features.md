@@ -251,6 +251,25 @@ Casting Detect Magic with a class slot, or as a prepared Ritual, is the Paladin
 extension of the Detect Magic study (#906): it behaves as the Cleric's does, and
 no Magic Initiate free use is read or recharged.
 
+## Fighting Style and Blessed Warrior (#861, #862)
+
+At Paladin level 2 the class feature fixture takes one Fighting Style choice
+through the shared preview and confirmation path (`paladin-style-choice`, the
+action menu on the web and `/choose` in the terminal):
+
+| Entry | Effect |
+|---|---|
+| `paladin-style/<feat>` | Saves Archery, Defense, Great Weapon Fighting or Two-Weapon Fighting. |
+| `paladin-style/blessed-warrior` | Saves Blessed Warrior. |
+| `paladin-style/blessed-cantrips/<a>/<b>` | Learns exactly two different Cleric cantrips. Guidance and Sacred Flame are the offered recommendation. |
+| `paladin-style/swap-cantrip/<old>/<new>` | Replaces one of them, once for each Paladin level. |
+
+The cantrips are Guidance, Light, Mending, Resistance, Sacred Flame, Spare the
+Dying and Thaumaturgy. They count as Paladin spells, use Charisma, don't use the
+prepared spell count and cast through the [cast
+entitlement](#spellcasting-855). Light casts on a touched object as the Cleric's
+[Light](spell-actions.md) does, with the Paladin's Holy Symbol.
+
 ## Divine Smite and Divine Favor (#911, #910)
 
 Both are Paladin-only: a Cleric's cohort entitlement does not give them.

@@ -52,7 +52,7 @@ func HasFeat(sheet *CharacterSheet, id string) bool {
 		IsMulticlassFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 			return c.ID == "multiclass-proficiencies-fighter" && c.SourceID == multiclassSource
 		})
-	return isFighterStyle && (fighter || PaladinLevel(sheet) >= 2) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+	return isFighterStyle && (fighter || PaladinLevel(sheet) >= 2 || RangerCohortLevel(sheet) >= 2) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 		return c.ID == featCapabilityID(id) && c.SourceID == featCatalogue+id
 	})
 }

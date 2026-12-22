@@ -1,4 +1,4 @@
-import { PaladinStyle } from './PaladinStyle';
+import { PaladinStyle, StyleCantrips } from './PaladinStyle';
 import { PrayerHealing } from "./PrayerHealing";
 import { Druidic } from "./Druidic";
 import { BodyAge } from "./BodyAge";
@@ -109,6 +109,12 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {activeCampaignId && character.sheet?.scope.startsWith('paladin-') && character.level >= 2 &&
         <PaladinStyle key={'paladin-style:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {activeCampaignId && character.sheet?.scope.startsWith('paladin-') && character.sheet.capabilities.some(entry => entry.id === 'blessed-warrior') &&
+        <StyleCantrips key={'blessed:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} source="blessed"
+          swap={!character.sheet.creation_choices?.some(choice => choice.kind === 'paladin-style-choice')} />}
+      {activeCampaignId && character.sheet?.scope.startsWith('ranger-') && (character.sheet.capabilities.some(entry => entry.id === 'druidic-warrior') || character.sheet.creation_choices?.some(choice => choice.kind === 'ranger-style-choice')) &&
+        <StyleCantrips key={'druidic:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} source="druidic"
+          swap={character.sheet.capabilities.some(entry => entry.id === 'druidic-warrior')} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <OilDousePanel key={'oil-douse:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {prayer && <PrayerHealing key={"prayer:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} slots={prayer.slot_levels} />}

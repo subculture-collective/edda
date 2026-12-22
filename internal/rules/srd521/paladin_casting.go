@@ -51,6 +51,10 @@ func validatePaladinCasting(b *Build, level int) error {
 	f := c.SpellCohort
 	other := *c
 	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	// Blessed Warrior may know Light, whose live effect sits on the caster.
+	if b.Features != nil && slices.Contains(b.Features.BlessedCantrips, LightSpell) && other.Light.Validate() == nil {
+		other.Light = nil
+	}
 	if !isPaladinCaster(b) || f.Profile != PaladinCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid Paladin cast entitlement")
 	}
@@ -113,6 +117,23 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 			components = append(components, "material ("+spell.MaterialText+")")
 		}
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
+	}
+	// Blessed Warrior cantrips count as Paladin spells; they don't use the
+	// prepared spell count.
+	for _, id := range b.Features.BlessedCantrips {
+		if id == LightSpell {
+			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, lightSpell(b.Casting))
+			continue
+		}
+		spell, _ := CohortSpellByID(id)
+		components := verbalComponents(spell)
+		if spell.Somatic {
+			components = append(components, "somatic")
+		}
+		if spell.MaterialText != "" {
+			components = append(components, "material ("+spell.MaterialText+")")
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: []int{}, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePaladinSpellcasting {

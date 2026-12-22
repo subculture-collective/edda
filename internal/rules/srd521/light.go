@@ -79,15 +79,28 @@ func lightSpell(c *CastingBuild) Spell {
 // CastLight replaces the caster's previous Light, if any, with a new cast on
 // one eligible object. It leaves concentration, slots and Hit Dice unchanged.
 func CastLight(b *Build, sheet *CharacterSheet, itemID, item, color, actionID string, now int) (*LightReceipt, error) {
-	if b == nil || b.Class != "cleric" || b.Casting == nil || b.Casting.Choices == nil || !slices.Contains(b.Casting.Choices.FeatCantrips, "Light") || sheet == nil || sheet.HP.Value <= 0 {
+	if b == nil || b.Casting == nil || sheet == nil || sheet.HP.Value <= 0 || !knowsLight(b) {
 		return nil, fmt.Errorf("conscious caster who knows Light required")
 	}
 	if !LightComponentsAvailable(b.Casting) || itemID == "" || actionID == "" || now < 0 || !slices.Contains(LightColors, color) {
 		return nil, fmt.Errorf("Light components, object, color or clock unavailable")
 	}
-	r := castLight(b.Casting.Light, itemID, item, color, actionID, now, []string{prefix + "spells/light", prefix + "feats/magic-initiate"})
+	source := prefix + "feats/magic-initiate"
+	if b.Class == "paladin" {
+		source = prefix + "mechanic/paladin/fighting-style/blessed-warrior"
+	}
+	r := castLight(b.Casting.Light, itemID, item, color, actionID, now, []string{prefix + "spells/light", source})
 	b.Casting.Light = r.After
 	return r, nil
+}
+
+// knowsLight: a Magic Initiate Cleric, or a Paladin whose Blessed Warrior
+// cantrips include Light.
+func knowsLight(b *Build) bool {
+	if b.Class == "cleric" {
+		return b.Casting.Choices != nil && slices.Contains(b.Casting.Choices.FeatCantrips, "Light")
+	}
+	return isPaladinCaster(b) && slices.Contains(b.Features.BlessedCantrips, LightSpell)
 }
 
 // CastScrollLight resolves a successful Use Magic Device reading against
