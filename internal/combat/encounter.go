@@ -131,6 +131,9 @@ const (
 	// EncounterCommandUndead commands the player's Animate Dead creatures, a
 	// Bonus Action (allies.go).
 	EncounterCommandUndead = "combat-command-undead"
+	// EncounterCommandFamiliar commands the invested familiar of Investment
+	// of the Chain Master to attack, a Bonus Action.
+	EncounterCommandFamiliar = "combat-command-familiar"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -757,7 +760,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

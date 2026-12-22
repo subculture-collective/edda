@@ -2,7 +2,9 @@
 
 The Imp, Quasit, Sprite and Pseudodragon play their special actions as foes in
 the [foe roster](foe-roster.md) (see [attribution](srd-5.2.1-conformance.md)).
-A familiar never attacks or uses these actions.
+A familiar never uses these actions; only
+[Investment of the Chain Master](summons.md#investment-of-the-chain-master-1546-1548-1550)
+lets one attack.
 
 A foe acts during the confirmation that reaches its turn. The preview says what
 it will do. Dice roll on confirmation, and a replay returns the saved result.

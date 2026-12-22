@@ -22,9 +22,12 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const rebukeSlot = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
  // Counterspell's lowest slot level, 3 or higher, with a slot left.
  const counterSlot = [3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
+ const ward = trigger.familiar_ward;
  return <section aria-label="Reaction choice" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div className="min-h-0 flex-1 overflow-y-auto">
-   <p role="status" className="text-sm text-champagne">{trigger.improve_fate
+   <p role="status" className="text-sm text-champagne">{ward
+    ? `${target?.name ?? 'The foe'}'s ${ward.attack.weapon} ${ward.attack.outcome} on ${ward.attack.target} (total ${ward.attack.total}) for ${ward.attack.damage} ${ward.attack.damage_type} damage, which is waiting. You may give your familiar Resistance to that damage, spending your reaction, or decline and keep it.`
+    : trigger.improve_fate
     ? `${target?.name ?? 'The foe'}'s ${trigger.improve_fate.attack.weapon} ${trigger.improve_fate.attack.outcome} (total ${trigger.improve_fate.attack.total} against your Armor Class ${trigger.improve_fate.armor_class}) for ${trigger.improve_fate.attack.damage} ${trigger.improve_fate.attack.damage_type} damage, which is waiting. You may use Improve Fate to subtract 2d4 from the attack roll, spending your one use (not your reaction), or decline and keep it.`
     : trigger.foe_spell
     ? `${target?.name ?? 'The foe'} is casting ${trigger.foe_spell.spell === 'hold-person' ? 'Hold Person on you' : 'Healing Word on itself'}, which is waiting. You may cast Counterspell, spending your reaction and a level 3 or higher spell slot: it makes a Constitution saving throw, and on a failure the spell has no effect. Or decline and let it take effect.`
@@ -62,7 +65,11 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-cutting-words:damage')}>Preview Cutting Words on the damage roll</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
-  {!selection && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !trigger.foe_spell && !damaged && <div className="flex shrink-0 flex-col gap-2">
+  {!selection && ward && <div className="flex shrink-0 flex-col gap-2">
+   <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-familiar-ward')}>Preview Resistance for your familiar</button>
+   <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
+  </div>}
+  {!selection && !ward && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !trigger.foe_spell && !damaged && <div className="flex shrink-0 flex-col gap-2">
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}

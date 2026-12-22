@@ -88,7 +88,7 @@ func wildCompanionSpell(b *Build, level int) Spell {
 			choices = append(choices, SpellChoice{ID: wildCompanionShapePrefix + form, Label: label + " (Magic action; one Wild Shape use)", Slotless: true})
 		}
 	}
-	for _, c := range chainCastChoices() {
+	for _, c := range chainCastChoices(false) {
 		if FamiliarFollowUp(c.ID) {
 			choices = append(choices, c)
 		}

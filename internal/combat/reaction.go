@@ -30,6 +30,9 @@ const (
 	// EncounterFate subtracts Boon of Fate's 2d4 from a foe's hit that waits
 	// for it. It is not a Reaction.
 	EncounterFate = srd521.FateAction
+	// EncounterFamiliarWard takes the Reaction of Investment of the Chain
+	// Master: Resistance for the familiar against a hit that waits.
+	EncounterFamiliarWard = "combat-familiar-ward"
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -61,6 +64,33 @@ type ReactionTrigger struct {
 	// Damaged is set instead when a foe's hit has damaged the player, who may
 	// answer it with a Reaction. TargetID is then the attacker.
 	Damaged *DamagedTrigger `json:"damaged,omitempty"`
+	// FamiliarWard is set instead when a foe's hit on the player's invested
+	// familiar waits, before its damage, for the player's Reaction. TargetID
+	// is then the attacker.
+	FamiliarWard *FamiliarWardTrigger `json:"familiar_ward,omitempty"`
+}
+
+// FamiliarWardTrigger holds the rolled hit on the familiar and its place in
+// the foe's action.
+type FamiliarWardTrigger struct {
+	Attack *srd521.AttackReceipt `json:"attack"`
+	Index  int                   `json:"index"`
+	Ally   uuid.UUID             `json:"ally_id"`
+}
+
+// FamiliarWardPending reports a hit on the familiar waiting for the player.
+func (e *Encounter) FamiliarWardPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.FamiliarWard != nil
+}
+
+// SpendFamiliarWard spends the player's Reaction on the waiting hit.
+func (e *Encounter) SpendFamiliarWard() error {
+	if e.Status != "active" || e.Active().Player || !e.FamiliarWardPending() || !e.Reaction.Available {
+		return fmt.Errorf("no eligible reaction is pending")
+	}
+	e.Reaction.Available = false
+	e.EndMergedShadows()
+	return nil
 }
 
 // DamagedTrigger is a foe's hit whose damage the player has taken. The hit
@@ -204,7 +234,7 @@ func (e *Encounter) SpendRebuke() error {
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Space == nil {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

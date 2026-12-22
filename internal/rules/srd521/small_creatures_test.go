@@ -41,7 +41,7 @@ func strike(t *testing.T, slug, action string, ctx CreatureAttackContext, rolls 
 // from the printed block in any checked value is refused (#1648-#1677).
 func TestSmallCreatureRecordsArePinned(t *testing.T) {
 	slugs := SmallCreatureSlugs()
-	if len(slugs) != 27 {
+	if len(slugs) != 28 {
 		t.Fatalf("%d records", len(slugs))
 	}
 	versions := map[string]bool{}
@@ -71,7 +71,7 @@ func TestSmallCreatureRecordsArePinned(t *testing.T) {
 			"speed":       func(m *Monster) { m.Speeds["walk"]++ },
 			"ability":     func(m *Monster) { a := m.Abilities["dex"]; a.Score++; m.Abilities["dex"] = a },
 			"passive":     func(m *Monster) { m.Senses.PassivePerception++ },
-			"type":        func(m *Monster) { m.Type = "celestial" },
+			"type":        func(m *Monster) { m.Type = "construct" },
 			"resistance":  func(m *Monster) { m.Resistances = append(slices.Clone(m.Resistances), "lightning") },
 			"mechanics":   func(m *Monster) { m.RequiredMechanics = append(slices.Clone(m.RequiredMechanics), "effect/unknown") },
 		}

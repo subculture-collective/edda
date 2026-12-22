@@ -68,7 +68,7 @@ func warlockStepInvocations(b *Build, level int) []string {
 	ids := []string{FeatureArmorOfShadows, FeaturePactOfTheBlade, FeaturePactOfTheChain, FeatureGazeTwoMinds, FeatureDistantRealms,
 		FeatureMyriadForms, FeatureMistyVisions, FeatureMaskOfManyFaces, FeatureOtherworldlyLeap, FeatureWhispersGrave,
 		FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite,
-		FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors,
+		FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment,
 		FeatureLessons + ":" + FeatAlert, FeatureLessons + ":" + FeatSavageAttacker}
 	for _, kind := range LifedrinkerTypes {
 		ids = append(ids, FeatureLifedrinker+":"+kind)

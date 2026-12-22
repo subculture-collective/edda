@@ -458,7 +458,9 @@ Rituals are the saved `pact-of-the-tome:` entry.
 - Eldritch Smite on an attack outside the Warlock's own turn, such as an
   Opportunity Attack, and as a choice made after the hit is known: the
   option is part of the attack entry, and a miss expends nothing.
-- Pact of the Chain: its Find Familiar forms need stat blocks not yet played.
+- Pact of the Chain: the Imp, Pseudodragon, Quasit, Skeleton, Slaad Tadpole and
+  Sprite forms (#1535) and giving up an attack for the familiar's. The Venomous
+  Snake and Sphinx of Wonder are played ([summons](summons.md)).
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
@@ -467,8 +469,9 @@ Rituals are the saved `pact-of-the-tome:` entry.
 - Hurl Through Hell outside an encounter, and the return to the nearest
   unoccupied space: an encounter declares only each creature's distance from
   the Warlock, so no one can occupy the space the target left.
-- Investment of the Chain Master (#1546, #1548, #1549, #1550): it needs Pact of
-  the Chain, which isn't played, and a familiar never attacks or forces a save.
+- Investment of the Chain Master's save DC (#1549): no offered familiar form
+  forces a saving throw. Its speed, damage change and Resistance are
+  [played](summons.md#investment-of-the-chain-master-1546-1548-1550).
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification

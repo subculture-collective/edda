@@ -118,6 +118,9 @@ var smallCreatureSpecs = []creatureSpec{
 		skills: "perception 5 stealth 4", senses: "blindsight 10 darkvision 60", languages: []string{"Understands Common and Draconic but can’t speak"},
 		traits: []string{"trait/magic-resistance"}, multiattack: true, attacks: []creatureAttack{{"bite", "Bite", 4, "1d4+2", "piercing", ""}}, other: []string{"sting"},
 		deferred: []string{"action/saving-throw", "save/con", "target/creature", "condition/poisoned", "effect/failure-by-five-or-more", "condition/unconscious", "effect/unconscious-ends-early"}},
+	{slug: SphinxForm, file: "173", typ: "celestial", size: "tiny", align: "Lawful Good", cr: "1", ac: 13, initiative: 3, passive: 11, hp: "7d4+7", speeds: "walk 20 fly 40", scores: "6 17 13 15 12 11",
+		skills: "arcana 4 religion 4 stealth 5", senses: "darkvision 60", languages: []string{"Celestial", "Common"}, resist: []string{"necrotic", "psychic", "radiant"}, traits: []string{"trait/magic-resistance"},
+		attacks: []creatureAttack{{"rend", "Rend", 5, "1d4+3", "slashing", "effect/radiant-damage 2d6"}}, reactions: []string{"burst-of-ingenuity"}},
 	{slug: VenomousSnakeForm, file: "175", typ: "beast", size: "tiny", cr: "1/8", ac: 12, initiative: 2, passive: 10, hp: "2d4", speeds: "walk 30 swim 30", scores: "2 15 11 1 10 3", senses: "blindsight 10",
 		attacks: []creatureAttack{{"bite", "Bite", 4, "1d4+2", "piercing", "effect/poison-damage 1d6"}}},
 }
@@ -125,13 +128,13 @@ var smallCreatureSpecs = []creatureSpec{
 // smallCreatureImplemented are the mechanic keys the records' profiles
 // resolve. A record's required keys must be listed here or in its own
 // deferred list.
-var smallCreatureImplemented = []string{"action/melee-attack", "action/multiattack", "action/special", "attack/advantage", "attack/advantage-against-target-missing-hit-points", "attack/advantage-with-nearby-ally",
-	"check/wis-insight", "damage/fixed", "defense/condition-immunity", "defense/damage-immunity", "defense/damage-resistance", "effect/bludgeoning-damage", "effect/breathe-air-and-water",
+var smallCreatureImplemented = []string{"action/melee-attack", "action/multiattack", "action/reaction", "action/special", "attack/advantage", "attack/advantage-against-target-missing-hit-points", "attack/advantage-with-nearby-ally",
+	"check/wis-insight", "damage/fixed", "defense/condition-immunity", "defense/damage-immunity", "defense/damage-resistance", "effect/add-to-roll", "effect/bludgeoning-damage", "effect/breathe-air-and-water",
 	"effect/breathe-only-underwater", "effect/charge-bludgeoning-damage", "effect/climb-without-check", "effect/equipment-not-transformed", "effect/fire-damage", "effect/ignore-web-restrictions",
 	"effect/jump-distance-limits", "effect/jump-without-running-start", "effect/know-web-contacts", "effect/mimic-sounds", "effect/no-opportunity-attack-flying-out", "effect/no-opportunity-attack-leaving-reach",
-	"effect/no-opportunity-attack-moving-out", "effect/no-opportunity-attacks", "effect/piercing-damage", "effect/poison-damage", "effect/shape-shift", "effect/shapechange-form-limits", "effect/shed-light",
-	"effect/slashing-damage", "monster/skills", "monster/stat-block", "movement/burrow", "movement/climb", "movement/fly", "movement/jump-uses-dexterity", "movement/squeeze", "movement/swim",
-	"movement/swim-speed-move", "requirement/ally-not-incapacitated", "requirement/ally-within-5-feet", "requirement/charge-distance", "requirement/underwater", "save/advantage-against-magic",
+	"effect/no-opportunity-attack-moving-out", "effect/no-opportunity-attacks", "effect/piercing-damage", "effect/poison-damage", "effect/radiant-damage", "effect/shape-shift", "effect/shapechange-form-limits", "effect/shed-light",
+	"effect/slashing-damage", "limit/per-day", "monster/skills", "monster/stat-block", "movement/burrow", "movement/climb", "movement/fly", "movement/jump-uses-dexterity", "movement/squeeze", "movement/swim",
+	"movement/swim-speed-move", "reaction/trigger", "requirement/ally-not-incapacitated", "requirement/ally-within-5-feet", "requirement/charge-distance", "requirement/underwater", "save/advantage-against-magic",
 	"sense/blindsight", "sense/darkvision", "sense/darkvision-unimpeded-by-magical-darkness", "trait/agile", "trait/amphibious", "trait/compression", "trait/flyby", "trait/illumination", "trait/jumper",
 	"trait/magic-resistance", "trait/mimicry", "trait/pack-tactics", "trait/spider-climb", "trait/standing-leap", "trait/water-breathing", "trait/web-walker"}
 
@@ -440,14 +443,14 @@ func ResolveCreatureAttack(slug, version, actionID string, ctx CreatureAttackCon
 	}
 	var extra *ExtraDamage
 	for _, e := range a.Effects {
-		if e.Key != "effect/poison-damage" || e.Dice == nil {
+		if (e.Key != "effect/poison-damage" && e.Key != "effect/radiant-damage") || e.Dice == nil {
 			continue
 		}
 		n := e.Dice.Dice
 		if r.Outcome == "critical-hit" {
 			n *= 2
 		}
-		extra = &ExtraDamage{Dice: []int{}, DamageType: "poison"}
+		extra = &ExtraDamage{Dice: []int{}, DamageType: strings.TrimSuffix(strings.TrimPrefix(e.Key, "effect/"), "-damage")}
 		for i := 0; i < n; i++ {
 			v := dice.Intn(e.Dice.Sides)
 			if v < 0 || v >= e.Dice.Sides {

@@ -305,7 +305,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && request.Intent.Kind != combat.EncounterChampionCriticalMove {
 		encounter.ClearChampionCriticalMove(request.ActionID)
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -857,6 +857,28 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			what = "takes the Dodge action on each of its turns"
 		}
 		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done it %s.", strings.Join(names, ", "), what)
+	} else if request.Intent.Kind == combat.EncounterCommandFamiliar {
+		// The Bonus Action was spent above.
+		familiar := game.InvestedFamiliar(encounter, pc.ID)
+		if familiar == nil {
+			return nil, ErrActionRefresh
+		}
+		attack, err := srd521.FamiliarAttack(*familiar.Foe.Summon, request.Intent.EntryID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		encounter.Command([]uuid.UUID{familiar.ID}, request.Intent.EntryID)
+		tool, label = "srd_encounter", "Familiar command"
+		narrative = fmt.Sprintf("With a Bonus Action you command %s to take the Attack action: on its next turn it makes one %s attack (%s damage).", familiar.Name, attack.Name, attack.DamageType)
+	} else if request.Intent.Kind == combat.EncounterFamiliarWard {
+		if encounter == nil || encounter.SpendFamiliarWard() != nil {
+			return nil, ErrActionRefresh
+		}
+		pendingHit := encounter.Reaction.Pending.FamiliarWard
+		resume = &npcResume{ward: pendingHit, resist: true}
+		encounter.Reaction.Pending = nil
+		tool, label = "srd_encounter", "Investment of the Chain Master"
+		narrative = "Investment of the Chain Master: your familiar has Resistance to the damage of that hit. One reaction spent."
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
@@ -1391,6 +1413,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			encounter.Reaction.Pending = nil
 			label = "Decline Improve Fate"
 			narrative = "Improve Fate declined. Its use is kept; the waiting hit goes on."
+		} else if encounter.FamiliarWardPending() {
+			resume = &npcResume{ward: encounter.Reaction.Pending.FamiliarWard}
+			encounter.Reaction.Pending = nil
+			narrative = "Resistance for your familiar declined. No reaction spent; the waiting hit resolves."
 		} else if encounter.DamagedPending() {
 			resume = &npcResume{index: encounter.Reaction.Pending.Damaged.Index}
 			encounter.Reaction.Pending = nil
@@ -2346,7 +2372,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell || request.Intent.Kind == combat.EncounterFamiliarWard {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -2640,6 +2666,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.FatePending() {
 			a := encounter.Reaction.Pending.Fate.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Improve Fate or decline it; no damage has been applied and nothing is spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+		} else if encounter.FamiliarWardPending() {
+			a := encounter.Reaction.Pending.FamiliarWard.Attack
+			narrative += fmt.Sprintf(" %s: %s on %s (d20 %d + %d = %d), %d %s damage is waiting. Give your familiar Resistance or decline; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Target, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.CuttingWordsPending() {
 			a := encounter.Reaction.Pending.CuttingWords.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)

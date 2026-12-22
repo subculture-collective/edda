@@ -3011,7 +3011,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureWildShape, Amount: 1})
 	case srd521.ChainCast(choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
-		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. The Venomous Snake is the only supported special form; attack exchanges are unavailable.")
+		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. The supported special forms are the Venomous Snake and the Sphinx of Wonder; giving up one of your attacks for the familiar's is unavailable. With Investment of the Chain Master the casting chooses a Fly or Swim Speed, and you command its attack with a Bonus Action.")
 	case choice == srd521.CohortDistantRealms:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DistantRealmsSource)
 		preview.Options = append(preview.Options, "Visions of Distant Realms: cast Arcane Eye with its usual components and Magic action, no spell slot.")

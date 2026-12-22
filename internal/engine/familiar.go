@@ -128,6 +128,9 @@ func castFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	}
 	hp := m.HP.Average
 	outcome := fmt.Sprintf("appears as a %s with %d Hit Points in an unoccupied space %d feet from you; it acts on its own turn, can't attack, and you communicate telepathically within 100 feet", familiarWhat(m, summon), hp, space.DistanceFeet)
+	if summon.Investment != "" {
+		outcome = fmt.Sprintf("appears as a %s with %d Hit Points in an unoccupied space %d feet from you, with a %s Speed of %d feet from Investment of the Chain Master; it acts on its own turn, attacks only on your Bonus Action command, and you communicate telepathically within 100 feet", familiarWhat(m, summon), hp, space.DistanceFeet, strings.ToUpper(summon.Investment[:1])+summon.Investment[1:], m.Speeds[summon.Investment])
+	}
 	if f != nil {
 		if err := guarded(ctx, tx, `UPDATE npcs SET name=$1,alive=true,hp=$2,location_id=$3,properties=(properties-'`+srd521.DeathRecordKey+`'-'`+srd521.ResistancesKey+`')||jsonb_build_object('`+srd521.SummonKey+`',$4::jsonb,'srd521_target',$5::jsonb),updated_at=clock_timestamp() WHERE id=$6 AND campaign_id=$7`, name, hp, *pc.CurrentLocationID, encoded, facts, id, campaignID); err != nil {
 			return err

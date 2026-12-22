@@ -27,8 +27,9 @@ pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
   initiative with its stat block's modifier.
 - It uses the ally route of [multi-creature encounters](multi-creature-encounters.md):
   never a target or the focus, and it attacks only a foe ruled within 5 feet of
-  it. It attacks with its own melee attack: the Skeleton's Shortsword or the
-  Zombie's Slam.
+  it. It attacks with its own melee attack: the Skeleton's Shortsword, the
+  Zombie's Slam or an [invested familiar's](#investment-of-the-chain-master-1546-1548-1550)
+  attack.
 - With no command it takes the Dodge action. Attacks against a Dodging ally
   have Disadvantage while it is not Incapacitated, its Speed is not 0 and its
   conditions let it see the attacker. Edda keeps no sight ruling between two
@@ -65,11 +66,12 @@ pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
 
 ## Small creatures (#1648-#1673, #1675-#1677)
 
-`internal/rules/srd521/small_creatures.go` pins 26 stat blocks: the 24
+`internal/rules/srd521/small_creatures.go` pins 28 stat blocks: the 24
 Challenge Rating 0 Beasts of Find Familiar (Baboon, Badger, Bat, Cat, Crab,
 Deer, Eagle, Frog, Giant Fire Beetle, Goat, Hawk, Hyena, Jackal, Lizard,
 Octopus, Owl, Piranha, Rat, Raven, Scorpion, Seahorse, Spider, Vulture and
-Weasel), the Imp and the Pseudodragon. A table holds each block's printed
+Weasel), the Imp, the Pseudodragon, the Venomous Snake and the Sphinx of
+Wonder. A table holds each block's printed
 values; the record loads only when it matches them and every mechanic key it
 requires is either run or listed as deferred. The Octopus's Ink Cloud runs
 nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
@@ -78,7 +80,8 @@ nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
 - `ResolveCreatureAttack` rolls one attack at an actual Armor Class. It reads
   only facts the caller states: an ally ruled within 5 feet for Pack Tactics,
   the target's Hit Points for the Piranha, how far the Goat charged. A Scorpion,
-  Spider or Imp hit also returns its separate poison damage.
+  Spider or Imp hit also returns its separate poison damage, and a Sphinx of
+  Wonder's Rend its separate Radiant damage.
 - `Creature` methods answer the traits: Damage (Resistance halves, rounded
   down; Immunity), `Perceives`, `JumpFeet`, `ProvokesOpportunityAttack`,
   `BreathesAir`, `SqueezesThrough`, `LightAt`, `Mimic`, `BubbleDash` and the
@@ -106,9 +109,10 @@ nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
   encounters) with its bond and an ally ruling. A cast while the caster has a
   familiar in any state (present, dismissed or at 0 Hit Points) changes that
   row: the new form's printed Hit Points, no old form or type.
-- **Encounters.** It rolls its own initiative, takes the Dodge action on its
-  turn and can't attack: no Bonus Action command reaches it, and
-  `ResolveSummonAttack` refuses it. Damage to it uses its stat block.
+- **Encounters.** It rolls its own initiative and takes the Dodge action on its
+  turn. Without Investment of the Chain Master it can't attack: no command
+  reaches it, and `ResolveSummonAttack` refuses it. Damage to it uses its stat
+  block.
 - **0 Hit Points.** It dies like any NPC and stays dead until the spell is cast
   again; Reappear does not bring it back.
 - **Follow-up choices** cast nothing: `familiar-senses` (Bonus Action) shares
@@ -172,18 +176,52 @@ Rest.
 - Not modelled: the steed's own ability checks and proficiency-based saves
   beyond its printed modifiers, and its telepathy (it is only in the stat data).
 
+## Pact of the Chain special forms
+
+Pact of the Chain casts Find Familiar as a Magic action with no slot. Two
+special forms are offered besides the Beasts: the Venomous Snake and the Sphinx
+of Wonder (`chain-sphinx-of-wonder`; #1686, #1687), a Tiny Celestial with AC 13,
+24 Hit Points, Resistance to Necrotic, Psychic and Radiant damage, and Rend
+(+5, 1d4+3 Slashing plus 2d6 Radiant).
+
+## Investment of the Chain Master (#1546, #1548, #1550)
+
+A level 5 invocation that needs Pact of the Chain. With it, every Chain casting
+names a movement (`chain-bat@fly` or `@swim`) and the familiar has that Speed at
+40 feet, or keeps its own if faster. A familiar cast before the Warlock took
+the invocation gets nothing until it is cast again.
+
+- **Command.** `combat-command-familiar` with entry `attack`, `attack-necrotic`
+  or `attack-radiant` is a Bonus Action on the player's turn. It needs a foe
+  ruled within 5 feet of the familiar. The familiar makes one attack on its
+  turn, and the command is then over. The two changed entries replace only
+  Bludgeoning, Piercing or Slashing damage; a second damage part, such as
+  Rend's Radiant damage, keeps its type. A Seahorse has no attack. Pack Tactics
+  and other attack traits of the Beast forms are not applied.
+- **Resistance.** When a foe's attack hits the familiar, the hit waits before
+  its damage. `combat-familiar-ward` spends the player's Reaction and halves
+  each part the stat block doesn't already resist; `combat-decline-reaction`
+  keeps the Reaction. Damage from areas, saving throws and lasting effects does
+  not open this choice.
+
+The SRD also gives such a familiar the Warlock's spell save DC (#1549). Nothing
+uses it: no offered form forces a saving throw.
+
 ## Not done
 
-- Most Summon spells and Animate Objects. Each needs its own
-  stat blocks and placement rulings.
-- Pact of the Chain's familiar forms and the Octopus's Ink Cloud (#1717). The
-  Imp's Invisibility and the Pseudodragon's Sting run only for a
+- Most Summon spells and Animate Objects. Each needs its own stat blocks and
+  placement rulings.
+- The other Pact of the Chain forms (Imp, Pseudodragon, Quasit, Skeleton,
+  Slaad Tadpole and Sprite, #1535), giving up an attack for the familiar's, and
+  the Octopus's Ink Cloud (#1717). The Imp's Invisibility and the
+  Pseudodragon's Sting run only for a
   [roster foe](familiar-creature-actions.md), not for a familiar.
 - Concentration-bound summons: no supported spell makes one yet.
 - The Skeleton's Shortbow is a rule function only: Edda has no ruled distance
   between two NPCs, so an ally attacks only within 5 feet.
-- The TUI has no command entry for the Bonus Action command; the web offers it
-  to a caster with Animate Dead on its sheet.
+- The TUI has no command entry for the Bonus Action commands; the web offers
+  Animate Dead's to a caster with the spell and the familiar's to a Warlock
+  with the invocation.
 
 ## Offline spell-created creature catalogue (#184)
 
