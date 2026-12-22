@@ -18,7 +18,7 @@ func TestTransitionProtocolVectors(t *testing.T) {
 		if tc.from == 5 {
 			b.Multiclass.Classes = append(b.Multiclass.Classes, ClassLevel{"ranger", 1})
 			b.HitDice++
-			b.Multiclass.Enter.Skill = ""
+			b.Multiclass.Enter = MulticlassEntry{Class: "ranger"}
 		}
 		sheet, err := projectMulticlass(b, tc.from, tc.hp, tc.xp)
 		if err != nil {

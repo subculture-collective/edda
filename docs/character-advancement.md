@@ -259,6 +259,13 @@ The level and class rules are adapted from SRD 5.2.1 PDF pp. 23–26 and
 syntax and one-step fixtures are Edda conventions. These checks do not
 qualify a production Bard or enable higher-level character creation.
 
+Entering Ranger as a later class (#983) requires one new Ranger skill, two
+Weapon Mastery kinds (`masteries`) and two prepared level 1 Ranger spells
+(`ranger_spells`) that have a cast contract. Hunter's Mark is always prepared
+and is not one of the two. The sheet lists the choices and Favored Enemy's two
+uses; the multiclass fixture plays none of them. The preview and receipt name
+them.
+
 ## Cleric levels 2 through 19 (#594–#611)
 
 Each isolated Cleric can advance once from the preceding level with enough

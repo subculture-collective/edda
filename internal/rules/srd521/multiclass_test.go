@@ -30,6 +30,10 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 		b.Multiclass.Enter.BardCantrips = []string{TrueStrikeSpell, ViciousMockerySpell}
 		b.Multiclass.Enter.BardSpells = []string{CharmPersonSpell, ComprehendLanguagesSpell, CureWoundsSpell, HealingWordSpell}
 	}
+	if enter == "ranger" && !b.Multiclass.raising() {
+		b.Multiclass.Enter.Masteries = []string{"Longsword", "Longbow"}
+		b.Multiclass.Enter.RangerSpells = []string{"cure-wounds", "goodberry"}
+	}
 	if enter == "sorcerer" && !b.Multiclass.raising() {
 		b.Multiclass.Enter.SorcererCantrips = []string{"fire-bolt", "chill-touch", "acid-splash", "ray-of-frost"}
 		b.Multiclass.Enter.SorcererSpells = []string{"burning-hands", "magic-missile"}
@@ -177,6 +181,16 @@ func TestMulticlassEntry(t *testing.T) {
 			for _, c := range after.Capabilities {
 				if c.Playable {
 					t.Fatalf("playable multiclass capability %+v", c)
+				}
+			}
+			if tc.enter == "ranger" {
+				for _, id := range []string{FeatureFavoredEnemy, FeatureWeaponMastery, "prepared-spell-ranger-cure-wounds", "prepared-spell-ranger-goodberry"} {
+					if _, ok := capability(after, id); !ok {
+						t.Fatalf("missing level 1 %s: %+v", id, after.Capabilities)
+					}
+				}
+				if resourceMax(after, FeatureFavoredEnemy) != 2 || !strings.Contains(r.RangerChoices, "Longsword, Longbow") {
+					t.Fatalf("ranger entry: %q %+v", r.RangerChoices, after.Resources)
 				}
 			}
 			if tc.enter == "bard" && after.Skills["perception"].Value != after.Abilities["wisdom"].Modifier.Value+after.Proficiency.Value {
@@ -433,6 +447,12 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"ranger skill off the list", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "arcana" }, false},
 		{"ranger without a skill", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "" }, false},
 		{"ranger instrument", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "lute" }, false},
+		{"ranger one mastery", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Masteries = []string{"Longsword"} }, false},
+		{"ranger repeated mastery", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Masteries = []string{"Longsword", "Longsword"} }, false},
+		{"ranger one spell", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.RangerSpells = []string{"goodberry"} }, false},
+		{"ranger spell off the list", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.RangerSpells = []string{"goodberry", "magic-missile"} }, false},
+		{"ranger Hunter's Mark as a choice", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.RangerSpells = []string{"goodberry", "hunters-mark"} }, false},
+		{"ranger level 2 spell", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.RangerSpells = []string{"goodberry", "pass-without-trace"} }, false},
 		{"ranger DEX 12", "ranger", ClassLevel{"fighter", 4}, low("dexterity", 12), true},
 		{"ranger WIS 12", "ranger", ClassLevel{"fighter", 4}, low("wisdom", 12), true},
 		{"rogue skill already held", "rogue", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "athletics" }, false},
