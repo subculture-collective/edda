@@ -42,11 +42,19 @@ func withKnockOut(ctx context.Context, target uuid.UUID) (context.Context, *knoc
 // Point to 0 in a hit that knocks it out instead. The rest of such a hit's
 // damage is discarded.
 func knocksOut(ctx context.Context, creature uuid.UUID, hp, damage int) *knockOutStrike {
-	strike, _ := ctx.Value(knockOutKey{}).(*knockOutStrike)
-	if strike == nil || strike.target != creature || !strike.done && (hp <= 0 || damage < hp) {
+	strike := strikeOn(ctx, creature)
+	if strike == nil || !strike.done && (hp <= 0 || damage < hp) {
 		return nil
 	}
 	return strike
+}
+
+// strikeOn is the armed strike of the context's hit, when it is on creature.
+func strikeOn(ctx context.Context, creature uuid.UUID) *knockOutStrike {
+	if strike, _ := ctx.Value(knockOutKey{}).(*knockOutStrike); strike != nil && strike.target == creature {
+		return strike
+	}
+	return nil
 }
 
 func (s *knockOutStrike) landed() bool { return s != nil && s.done }
@@ -106,6 +114,20 @@ func applyKnockOut(ctx context.Context, tx pgx.Tx, campaignID, actionID uuid.UUI
 	r.StartedAt = now
 	r.Effect = "Knock out: " + target.Name + " is Unconscious instead of dying, and starts a 1-hour Short Rest."
 	return 0, r, nil
+}
+
+// spellKnockOutTarget is the creature of a melee spell attack with the stat
+// block that says whether it can be Unconscious: the encounter's, or the one
+// the cast was prepared with. A creature without one has no immunity.
+func spellKnockOutTarget(plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter) *game.MartialTarget {
+	if activeEncounter(encounter) {
+		facts, _ := encounter.FactsOf(t.ID)
+		return &game.MartialTarget{ID: t.ID, Name: t.Name, Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}
+	}
+	if i := slices.IndexFunc(plan.KnockOutTargets, func(m game.MartialTarget) bool { return m.ID == t.ID }); i >= 0 {
+		return &plan.KnockOutTargets[i]
+	}
+	return &game.MartialTarget{ID: t.ID, Name: t.Name}
 }
 
 func saveKnockOut(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, conditions srd521.Conditions, record srd521.KnockOutRecord) error {

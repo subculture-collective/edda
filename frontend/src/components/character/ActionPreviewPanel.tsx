@@ -14,6 +14,7 @@ import { emptyCoinEntry, formatCoinValue, offerLabel, readCoinEntry } from '../.
 import { CoinFields } from './CoinFields';
 import { LoadFields } from './LoadFields';
 import { currentLoad, isLoadAction, vesselStatus } from '../../lib/transports';
+import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 import { CraftAssistantFields, CraftDayField } from './CraftFields';
 import { craftOptionLabel, isCraftWork, projectProgress } from '../../lib/crafting';
 import type { TurnResponse } from '../../api/types';
@@ -108,9 +109,10 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
   ];
 };
 // The attacks that may knock a creature out instead of killing it: weapon
-// attacks, a damaging Unarmed Strike and a Reaction attack. The server refuses
-// a ranged one.
-const mayKnockOut = (selection: string) => /^(martial-attack:|combat-react:|combat-unarmed-strike:(damage|martial-arts))/.test(selection);
+// attacks, a damaging Unarmed Strike, a Wild Shape form's attack, a Reaction
+// attack and the spells that attack in melee. A Flame Blade attacks only when
+// it strikes again. The server refuses a ranged attack.
+const mayKnockOut = (selection: string, spellOption?: string) => /^(martial-attack:|combat-react:|combat-wild-shape:attack:|combat-unarmed-strike:(damage|martial-arts)|spell-cast:(arcane-sword|chill-touch|shocking-grasp|vampiric-touch)$)/.test(selection) || (selection === 'spell-cast:flame-blade' && spellOption === 'repeat');
 const selfRestorationChoices = ['charmed', 'frightened', 'poisoned'];
 // The one-time starting equipment and subclass choices a sheet still offers.
 const creationChoiceLabels: Record<string, string> = { 'choose-origin': 'Confirm origin choice', 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice', 'paladin-style-choice': 'Confirm Paladin Fighting Style', 'ranger-style-choice': 'Confirm Ranger Fighting Style', 'paladin-spell-choice': 'Confirm Paladin spells', 'ranger-choice': 'Confirm Ranger choice' };
@@ -293,6 +295,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   };
   const previewRequest = (value: string) => {
     const [kind, name] = value.split(':');
+    const spared = knockOut && mayKnockOut(value, chosenOption(name)?.id) ? knockOutOption : '';
     if (kind === 'advance-level' && casterGroups.length && casterChoices) {
       return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: [name, ...casterChoices].join('+') });
     }
@@ -346,18 +349,18 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     if (kind === 'combat-hellish-rebuke' || kind === 'combat-shield' || kind === 'combat-counterspell') return previewCharacterAction(campaignId, { actor_id: actorId, kind, slot_level: Number(name) });
     // A Wild Shape entry names a form, its equipment choice, "end" or "attack:<action>".
     if (kind === 'combat-mount') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: name });
-    if (kind === 'combat-wild-shape') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1) });
+    if (kind === 'combat-wild-shape') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1) + spared });
     if (kind === 'combat-champion-critical-move') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1) });
     // An escape names only its check; the server holds the grapple and its DC.
     // Primal Knowledge names Strength for the Acrobatics check.
     if (kind === 'combat-escape') return previewCharacterAction(campaignId, { actor_id: actorId, kind, skill: name, ...(value.split(':')[2] ? { ability: value.split(':')[2] } : {}) });
     const option = kind === 'spell-cast' ? chosenOption(name) : undefined;
-    if (option) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `${name}:${option.id}`, ...(slotLevels(name).length > 0 ? { slot_level: Number(slotFor(name)) } : {}) });
+    if (option) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `${name}:${option.id}${spared}`, ...(slotLevels(name).length > 0 ? { slot_level: Number(slotFor(name)) } : {}) });
     return previewCharacterAction(campaignId, {
       actor_id: actorId,
       ...(kind === 'spell-cast' && slotLevels(name).length > 0 ? { slot_level: Number(slotFor(name)) } : {}),
       kind: kind === 'skill' || kind === 'ability-check-fixture' ? 'ability-check' : kind,
-      ...(kind === 'skill' ? { skill: name } : kind.startsWith('equipment-') || kind === 'entry' || kind === 'martial-attack' || kind === 'combat-start' || kind === 'combat-react' || kind === 'combat-cutting-words' || kind === 'combat-improve-fate' || kind === 'consumable-use' || kind === 'ally-aid' || kind === 'spell-cast' || kind === 'rest-short' || kind === 'rest-long' || kind === 'combat-rage' || kind === 'combat-second-wind' || kind === 'combat-lay-on-hands' || kind === 'advance-level' || kind === 'tactical-mind' || kind === 'ability-check-fixture' || kind === 'door-open' || kind === 'travel-hour' || kind === 'combat-unarmed-strike' || kind === 'combat-deflect' || kind === 'heroic-inspiration' || kind === 'temp-hp-choice' || kind === 'failed-save-choice' || kind === 'combat-damage-choice' || kind === 'combat-roll-choice' || kind === 'combat-alert-swap' || ((kind === 'combat-end-turn' || kind === 'combat-end-quivering-palm' || kind === 'combat-dragon-wings' || kind === 'combat-dash' || kind === 'combat-disengage' || kind === 'combat-hide') && name) || isCreationChoice(kind) ? { entry_id: knockOut && mayKnockOut(value) ? `${name}+knock-out` : name } : { ability: name }),
+      ...(kind === 'skill' ? { skill: name } : kind.startsWith('equipment-') || kind === 'entry' || kind === 'martial-attack' || kind === 'combat-start' || kind === 'combat-react' || kind === 'combat-cutting-words' || kind === 'combat-improve-fate' || kind === 'consumable-use' || kind === 'ally-aid' || kind === 'spell-cast' || kind === 'rest-short' || kind === 'rest-long' || kind === 'combat-rage' || kind === 'combat-second-wind' || kind === 'combat-lay-on-hands' || kind === 'advance-level' || kind === 'tactical-mind' || kind === 'ability-check-fixture' || kind === 'door-open' || kind === 'travel-hour' || kind === 'combat-unarmed-strike' || kind === 'combat-deflect' || kind === 'heroic-inspiration' || kind === 'temp-hp-choice' || kind === 'failed-save-choice' || kind === 'combat-damage-choice' || kind === 'combat-roll-choice' || kind === 'combat-alert-swap' || ((kind === 'combat-end-turn' || kind === 'combat-end-quivering-palm' || kind === 'combat-dragon-wings' || kind === 'combat-dash' || kind === 'combat-disengage' || kind === 'combat-hide') && name) || isCreationChoice(kind) ? { entry_id: name + spared } : { ability: name }),
     });
   };
   const result = preview.data ?? (pending ? undefined : providedPreview);
@@ -489,11 +492,11 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         </select>
       </label>}
     </fieldset>}
-    {mayKnockOut(selection) && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={knockOut} disabled={!!pending || preview.isPending} onChange={event => { setKnockOut(event.target.checked); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />Knock the creature out instead of killing it (melee only)</label>}
     {hasCapability('pact-of-the-chain') && /^(ability-check:|skill:|saving-throw:|save-damage-resolve$)/.test(selection) && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={burst} disabled={!!pending || preview.isPending} onChange={event => { setBurst(event.target.checked); setProvidedPreview(undefined); preview.reset(); }} />Add Burst of Ingenuity (your Sphinx of Wonder, +2 to this roll)</label>}
     {selection === 'spell-cast:light' && <label className="block text-sm">Light color<select value={lightColor} disabled={!!pending || preview.isPending} onChange={event => { setLightColor(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{lightColors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>}
     {selectedKind === 'spell-cast' && !!spellEntry(selectedEntry)?.choices?.length && <label className="block text-sm">Spell option<select value={chosenOption(selectedEntry)?.id ?? ''} disabled={!!pending || preview.isPending} onChange={event => { setSpellChoice(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{!spellEntry(selectedEntry)?.choice_required && <option value="">Cast normally</option>}{spellEntry(selectedEntry)?.choices?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
     {selection.startsWith('spell-cast:') && selection !== 'spell-cast:light' && slotLevels(selection.slice('spell-cast:'.length)).length > 0 && <label className="block text-sm">Spell slot level<select value={slotFor(selection.slice('spell-cast:'.length))} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{slotLevels(selectedEntry).map(level => <option key={level} value={level}>Level {level} (one slot)</option>)}</select></label>}
+    {mayKnockOut(selection, chosenOption(selectedEntry)?.id) && <KnockOutChoice checked={knockOut} disabled={!!pending || preview.isPending} onChange={checked => { setKnockOut(checked); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
     {transports && isLoadAction(selectedKind) && <LoadFields kind={selectedKind as 'animal-load' | 'vehicle-hitch'} carrierId={selectedEntry} transports={transports} selection={load} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setLoad(next))} />}
     {takesAssistants && !!crafting?.assistants?.length && <CraftAssistantFields assistants={crafting.assistants} selected={helpers} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setHelpers(next))} />}
     {isCraftWork(selectedKind) && <CraftDayField day={craftDay ?? String(crafting?.day ?? '')} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setCraftDay(next))} />}

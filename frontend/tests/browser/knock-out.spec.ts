@@ -82,3 +82,75 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test('offers the knock-out for spells, Wild Shape attacks and the separate attack panels', async ({ page, game }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const spell = (id: string, label: string, choices?: { id: string; label: string; slotless?: boolean }[]) => ({ id, label, prepared: true, known: true, playable: true, components: ['verbal'], components_available: true, slot_levels: [], ...(choices ? { choices } : {}) });
+  const sheet = {
+    ...fixture.sheet, scope: 'fighter-9-features-isolated-fixture',
+    capabilities: [{ id: 'tactical-master', label: 'Tactical Master', playable: true }, { id: 'wild-shape-active', label: 'Wild Shape', playable: true }, { id: 'wild-shape-attack:bite', label: 'Bite', playable: true }],
+    spellcasting: { ability: 'charisma', modifier: { value: 3 }, spells: [spell('true-strike', 'True Strike'), spell('chill-touch', 'Chill Touch'), spell('fire-bolt', 'Fire Bolt'), spell('flame-blade', 'Flame Blade', [{ id: 'repeat', label: 'Strike again', slotless: true }, { id: 'release', label: 'Let go', slotless: true }])] },
+  };
+  Object.assign(sheet, { concentration: { spell: 'conjure-minor-elementals' } });
+  const previews: (string | null)[] = [];
+  await page.route('**/api/v1/campaigns/alpha/character', r => r.fulfill({ json: { ...character(), level: 9, rules_version: 'srd-5.2.1', sheet } }));
+  await page.route('**/api/v1/campaigns/alpha/character/inventory', r => r.fulfill({ json: [weapon('dagger', 'Dagger')] }));
+  await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', r => {
+    const query = new URL(r.request().url()).searchParams;
+    previews.push(query.get('entry_id'));
+    return r.fulfill({ json: { intent: { actor_id: 'hero', kind: query.get('kind'), entry_id: query.get('entry_id') }, available: true, rules_version: 'srd-5.2.1', expected_revision: 'r1', targets: [{ id: 'wolf', label: 'Wolf' }], options: ['Previewed.'], costs: [], cost_status: 'encounter', source_ids: [] } });
+  });
+  await signIn(page);
+  await page.goto('/play/alpha');
+  await page.getByRole('tab', { name: 'Character', exact: true }).click();
+  const label = 'Knock the creature out instead of killing it (melee only)';
+  const actions = page.getByRole('region', { name: 'Action preview' });
+  const box = actions.getByLabel(label);
+  const preview = actions.getByRole('button', { name: 'Preview action', exact: true });
+  const menu = page.getByLabel('Character action');
+  const expectPreview = async (click: () => Promise<void>, entry: string) => {
+    await click();
+    await expect.poll(() => previews.at(-1)).toBe(entry);
+  };
+
+  await menu.selectOption('spell-cast:fire-bolt');
+  await expect(box).toHaveCount(0);
+  await menu.selectOption('spell-cast:chill-touch');
+  await box.check();
+  await expectPreview(() => preview.click(), 'chill-touch+knock-out');
+  // Evoking the blade attacks nobody; striking with it does.
+  await menu.selectOption('spell-cast:flame-blade');
+  await expect(box).toHaveCount(0);
+  await actions.getByLabel('Spell option').selectOption('repeat');
+  await box.check();
+  await expectPreview(() => preview.click(), 'flame-blade:repeat+knock-out');
+  await menu.selectOption('combat-wild-shape:attack:bite');
+  await box.check();
+  await expectPreview(() => preview.click(), 'attack:bite+knock-out');
+
+  const dagger = page.getByRole('region', { name: 'Dagger attacks' });
+  await dagger.getByRole('combobox', { name: 'Dagger', exact: true }).selectOption('dagger');
+  await dagger.getByLabel(label).check();
+  await expectPreview(() => dagger.getByRole('button', { name: 'Preview Dagger attack' }).click(), 'dagger+finesse-strength+knock-out');
+  // A throw is a ranged attack.
+  await dagger.getByLabel('Dagger method').selectOption('throw');
+  await expect(dagger.getByLabel(label)).toHaveCount(0);
+  await expectPreview(() => dagger.getByRole('button', { name: 'Preview Dagger attack' }).click(), 'dagger+throw+finesse-strength');
+
+  const strike = page.getByRole('region', { name: 'True Strike', exact: true });
+  await strike.getByRole('combobox', { name: 'True Strike weapon', exact: true }).selectOption('dagger');
+  await strike.getByLabel(label).check();
+  await expectPreview(() => strike.getByRole('button', { name: 'Preview True Strike' }).click(), 'dagger+true-strike-normal+knock-out');
+
+  const tactical = page.getByRole('region', { name: 'Tactical Master', exact: true });
+  await tactical.getByRole('combobox', { name: 'Tactical Master weapon', exact: true }).selectOption('dagger');
+  await tactical.getByLabel(label).check();
+  await expectPreview(() => tactical.getByRole('button', { name: 'Preview Tactical Master attack' }).click(), 'dagger+tactical-push+knock-out');
+
+  const elementals = page.getByRole('region', { name: 'Elementals attacks' });
+  await elementals.getByRole('combobox', { name: 'Elementals', exact: true }).selectOption('dagger');
+  await elementals.getByLabel(label).check();
+  await expectPreview(() => elementals.getByRole('button', { name: 'Preview Elementals attack' }).click(), 'dagger+elemental-fire+knock-out');
+  expect(game.actions).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -51,6 +51,13 @@ func (f *featureTable) knockOutAttack() game.ActionIntent {
 	return attackIntent(f.weapon, srd521.KnockOutOption)
 }
 
+// setFoeHP leaves a foe of the running encounter at hp Hit Points.
+func (f *featureTable) setFoeHP(id uuid.UUID, hp int) {
+	f.t.Helper()
+	f.exec(`UPDATE npcs SET hp=$2 WHERE id=$1`, id, hp)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.SetHP(id, hp); return nil })
+}
+
 // knockedOut is creature id's Hit Points, saved conditions and knock-out record.
 func (f *featureTable) knockedOut(id uuid.UUID) (hp int, conditions srd521.Conditions, record *srd521.KnockOutRecord) {
 	f.t.Helper()
@@ -259,6 +266,67 @@ func TestIntegrationKnockOutOnOtherMeleeHits(t *testing.T) {
 		}
 		f.asleep(f.target, srd521.KnockOutResting)
 	})
+	t.Run("cleave", func(t *testing.T) {
+		f, second := newPackTable(t)
+		greataxe := f.equip("greataxe", "Greataxe")
+		f.setFoeHP(f.target, 5)
+		f.setFoeHP(second, 4)
+		xp := f.number(`SELECT experience FROM player_characters WHERE id=$1`, f.actor)
+		// One choice covers both attacks: 9 damage to the first Wolf's 5 Hit
+		// Points and Cleave's 5 to the second's 4.
+		result := f.act(srd521.MartialAttack, greataxe.String()+"+cleave-"+second.String()+"+knock-out", f.target, 15, 6, 14, 5)
+		r := receiptAs[srd521.AttackReceipt](t, result)
+		if r.KnockOut == nil || r.Mastery == nil || r.Mastery.Cleave == nil || r.Mastery.Cleave.KnockOut == nil || strings.Count(result.Narrative, "Unconscious instead of dying") != 2 {
+			t.Fatalf("cleave: %+v %s", r, result.Narrative)
+		}
+		if first, other := f.asleep(f.target, srd521.KnockOutResting), f.asleep(second, srd521.KnockOutResting); first.InstanceID != other.InstanceID {
+			t.Fatalf("one confirmation, two sources: %+v %+v", first, other)
+		}
+		if f.encounter().Status != "completed" || f.number(`SELECT experience FROM player_characters WHERE id=$1`, f.actor) != xp+100 {
+			t.Fatalf("after cleave: %s", f.encounter().Status)
+		}
+	})
+	t.Run("horde breaker", func(t *testing.T) {
+		f, second := packHunterTable(t, srd521.FeatureHordeBreaker, true)
+		f.setFoeHP(second, 4)
+		// The first attack misses and the second (d20 14, d8 3 + 3) lands.
+		r := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, f.weapon.String()+"+horde-"+second.String()+"+knock-out", f.target, 2, 14, 3))
+		if r.KnockOut != nil || r.HordeBreaker == nil || r.HordeBreaker.KnockOut == nil || f.encounter().Status != "active" {
+			t.Fatalf("horde breaker: %+v", r)
+		}
+		f.asleep(second, srd521.KnockOutResting)
+	})
+	t.Run("wild shape", func(t *testing.T) {
+		f := newDruidTable(t)
+		f.act(combat.EncounterStart, "", f.target, 18, 1)
+		f.act(combat.EncounterWildShape, "wolf", uuid.Nil)
+		f.setFoeHP(f.target, 3)
+		bite := game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "attack:bite+knock-out"}
+		if p := f.previewIntent(bite); !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Knock out:") || !slices.Contains(p.SourceIDs, srd521.KnockOutSource) {
+			t.Fatalf("preview: %+v", p)
+		}
+		f.refused(game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "attack:bite+knock-out+knock-out"}, "form's actions")
+		result := f.act(bite.Kind, bite.EntryID, f.target, 15, 4)
+		if r := receiptAs[srd521.WildShapeAttackReceipt](t, result); len(r.Attacks) != 1 || r.Attacks[0].KnockOut == nil || !strings.Contains(result.Narrative, "Unconscious instead of dying") || f.encounter().Status != "completed" {
+			t.Fatalf("bite: %+v %s", r, result.Narrative)
+		}
+		f.asleep(f.target, srd521.KnockOutResting)
+	})
+	t.Run("wild shape multiattack", func(t *testing.T) {
+		f := newResourceTable(t, "druid", 9, 10)
+		f.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, f.actor)
+		f.openFoe()
+		f.spend(map[string]any{"known_forms": []string{"brown-bear"}})
+		f.act(combat.EncounterStart, "", f.target, 18, 1)
+		f.act(combat.EncounterWildShape, "brown-bear", uuid.Nil)
+		f.setFoeHP(f.target, 3)
+		// The bite knocks the creature out, so the claw is not made.
+		result := f.act(combat.EncounterWildShape, "attack:multiattack+knock-out", f.target, 15, 4)
+		if r := receiptAs[srd521.WildShapeAttackReceipt](t, result); len(r.Attacks) != 1 || r.Attacks[0].KnockOut == nil || !strings.Contains(result.Narrative, "remaining attacks are not made") {
+			t.Fatalf("multiattack: %+v %s", r, result.Narrative)
+		}
+		f.asleep(f.target, srd521.KnockOutResting)
+	})
 	t.Run("undead fortitude", func(t *testing.T) {
 		f, _ := newKnockOutPack(t, 5)
 		f.exec(`UPDATE npcs SET properties=jsonb_build_object('srd521_target',$2::jsonb) WHERE id=$1`, f.target, rosterRuling(t, f.actor, srd521.FoeZombie, 5))
@@ -306,9 +374,13 @@ func TestIntegrationKnockOutRestInterruptedByInitiative(t *testing.T) {
 
 	start := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart, EntryID: f.weapon.String()})
 	request := f.request(start, hound)
-	f.rollsBack(request, []int{18, 1, 1}, [2]string{"npcs", "UPDATE"}, [2]string{"session_logs", "INSERT"})
-	f.roll(request, 18, 1, 1)
+	// The Wolf is Incapacitated, so it keeps the lower of d20 20 and 4 (+2).
+	f.rollsBack(request, []int{18, 1, 20, 4}, [2]string{"npcs", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+	f.roll(request, 18, 1, 20, 4)
 	f.asleep(f.target, srd521.KnockOutInterrupted)
+	if wolf := f.actor2(f.target); wolf.InitiativeDie != 4 || wolf.Initiative != 6 {
+		t.Fatalf("Initiative while Incapacitated: %+v", wolf)
+	}
 	if wolf := f.actor2(f.target); !wolf.KnockedOut() || !wolf.Prone || f.encounter().Status != "active" || f.encounter().Focus != hound {
 		t.Fatalf("joined: %+v focus %s", wolf, f.encounter().Focus)
 	}
@@ -363,7 +435,7 @@ func TestIntegrationKnockOutEndsWithHealing(t *testing.T) {
 	g.act(combat.EncounterStart, g.weapon.String(), g.target, 18, 1)
 	g.act(srd521.MartialAttack, g.knockOutAttack().EntryID, g.target, 15, 6)
 	g.pack(hound)
-	g.act(combat.EncounterStart, g.weapon.String(), hound, 18, 1, 1)
+	g.act(combat.EncounterStart, g.weapon.String(), hound, 18, 1, 1, 1)
 	f = g
 	if woke := heal(g.target, g.encounter()); !slices.Equal(woke, []string{"Practice foe"}) {
 		t.Fatalf("woke: %v", woke)

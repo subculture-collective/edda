@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 )
 
 // Knocking Out a Creature (SRD 5.2.1 PDF pp. 17 and 184; adapted, see
@@ -15,8 +17,9 @@ import (
 // (Medicine) check. This is not Cunning Strike's Knock Out, which has its own
 // source, saving throw and minute (cunning_strike.go).
 const (
-	// KnockOutOption is the attack option that chooses it, on a weapon entry
-	// and on a damaging Unarmed Strike's.
+	// KnockOutOption is the attack option that chooses it, on the entry of a
+	// weapon, a damaging Unarmed Strike, a Wild Shape attack or a melee spell
+	// attack. One choice covers every melee attack of its confirmation.
 	KnockOutOption = "knock-out"
 	KnockOutSource = prefix + "rules-glossary/knocking-out-a-creature"
 	// KnockOutKey is the property that holds a creature's KnockOutRecord.
@@ -32,6 +35,8 @@ const (
 
 	// KnockOutMeleeReason refuses the option for a ranged attack.
 	KnockOutMeleeReason = "Only a melee attack can knock a creature out; this attack is ranged."
+	// KnockOutNoAttackReason refuses it for a cast that attacks nobody.
+	KnockOutNoAttackReason = "Knocking a creature out needs a melee attack roll, which this cast does not make."
 )
 
 // The states of the Short Rest a knock-out starts.
@@ -97,6 +102,25 @@ func (c Conditions) WithoutKnockOut() Conditions {
 		return i.Condition == ConditionUnconscious && i.Source == KnockOutSource
 	})
 	return after
+}
+
+// KnockOutEntry reports the option on the entry of a spell cast or a Wild Shape
+// attack.
+func KnockOutEntry(entry string) bool {
+	return slices.Contains(strings.Split(entry, "+")[1:], KnockOutOption)
+}
+
+// KnockOutSpellReason names why a cast can't knock a creature out, or "". Only
+// a melee spell attack can: the cast's own, or a later one the spell allows.
+func KnockOutSpellReason(spell, choice string) string {
+	attack, ok := AttackSpellByID(spell)
+	switch {
+	case !ok, choice == "" && spell == FlameBladeSpell, choice != "" && choice != CohortRepeat && choice != ArcaneSwordRepeat && !attack.Ranged:
+		return KnockOutNoAttackReason
+	case attack.Ranged:
+		return KnockOutMeleeReason
+	}
+	return ""
 }
 
 // KnockOutReceipt is a melee hit that left its target at 1 Hit Point instead of

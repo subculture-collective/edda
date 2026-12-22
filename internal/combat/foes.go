@@ -33,6 +33,9 @@ type FoeFacts struct {
 type FoeStart struct {
 	Actor EncounterActor
 	Facts FoeFacts
+	// Incapacitated is a foe that joins with that condition, which gives its
+	// Initiative roll Disadvantage.
+	Incapacitated bool
 }
 
 // NewEncounterWith rolls initiative for the player and every foe, in that
@@ -47,7 +50,7 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		return nil, err
 	}
 	e.Space, e.Bandit, e.Beast, e.Foe, e.NPCTactic = foes[0].Facts.Space, foes[0].Facts.Bandit, foes[0].Facts.Beast, foes[0].Facts.Foe, foes[0].Facts.Tactic
-	if sunlit(foes[0].Facts) {
+	if foes[0].slowed() {
 		first := e.actor(foes[0].Actor.ID)
 		if err := lowerInitiative(first, dice); err != nil {
 			return nil, err
@@ -71,7 +74,7 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		foe.Initiative, foe.InitiativeDie = n+foe.Initiative, n
 		facts := f.Facts
 		foe.Foe = &facts
-		if sunlit(facts) {
+		if f.slowed() {
 			if err := lowerInitiative(&foe, dice); err != nil {
 				return nil, err
 			}
@@ -89,6 +92,9 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 	e.ResetBudget()
 	return e, nil
 }
+
+// slowed reports a foe that rolls Initiative with Disadvantage.
+func (f FoeStart) slowed() bool { return f.Incapacitated || sunlit(f.Facts) }
 
 // sunlit reports a foe whose Sunlight Sensitivity applies where it stands.
 func sunlit(f FoeFacts) bool {

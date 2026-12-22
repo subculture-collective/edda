@@ -203,7 +203,7 @@ func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, 
 			h.Note += srd521.ResistanceNote(resisted)
 			h.Killed = hp <= 0
 			if actor := encounterActor(encounter, id); actor != nil {
-				encounter.SetHP(id, hp)
+				encounter.SetHP(id, strikeOn(ctx, id).hitPoints(hp))
 			}
 		}
 		return h, nil
@@ -773,9 +773,24 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		parts = append(parts, srd521.DamagePart{Type: "necrotic", Amount: curse.Damage})
 		outcome += fmt.Sprintf(" (Bestow Curse adds %d Necrotic: %s)", curse.Damage, joinFaces(curse.Dice))
 	}
-	h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, false, parts, "spell-"+request.ActionID.String(), encounter, dice)
+	// Knocking the creature out covers every part of this hit's damage.
+	hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
+	if plan.KnockOut && !cantrip.Ranged {
+		hitCtx, knockOut = withKnockOut(ctx, t.ID)
+	}
+	h, err := damageAreaTarget(hitCtx, tx, campaignID, t.ID, false, parts, "spell-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
 		return nil, err
+	}
+	var spared *srd521.KnockOutReceipt
+	if knockOut.landed() {
+		if _, spared, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, spellKnockOutTarget(plan, t, encounter), encounter, dice); err != nil {
+			return nil, err
+		}
+		if actor != nil {
+			encounter.SetHP(t.ID, 1)
+		}
+		r.SourceIDs = append(r.SourceIDs, spared.SourceIDs...)
 	}
 	if mark != nil {
 		outcome += fmt.Sprintf(": takes %d damage (%d %s, and %d %s from %s: %s)", h.Taken, attack.Damage, cantrip.Type, mark.Damage, damageTypeLabel(rider.DamageType), rider.Label, joinFaces(mark.Dice)) + h.Note
@@ -871,6 +886,9 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 			outcome += "." + note
 			r.SourceIDs = append(r.SourceIDs, hit.SourceIDs...)
 		}
+	}
+	if spared != nil {
+		outcome = strings.TrimSuffix(outcome, ".") + ". " + strings.TrimSuffix(spared.Effect, ".")
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return attack.DamageDice, nil

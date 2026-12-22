@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -12,6 +13,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // FirstAidTarget returns only a knocked-out creature that this preparation
@@ -80,6 +82,11 @@ func prepareFirstAid(ctx context.Context, database statedb.DBTX, campaign domain
 	if err != nil {
 		return nil, err
 	}
+	if !active {
+		if targets, err = addFoughtKnockOuts(ctx, database, campaign, pc, encounter, targets, lock); err != nil {
+			return nil, err
+		}
+	}
 	for _, target := range targets {
 		// An active encounter holds its creatures' conditions and distances.
 		if active {
@@ -123,4 +130,38 @@ func prepareFirstAid(ctx context.Context, database statedb.DBTX, campaign domain
 	}
 	p.Available, p.Reason = true, ""
 	return result, nil
+}
+
+// addFoughtKnockOuts adds the creatures of the last encounter that still lie
+// knocked out where the player is. An admitted Bandit is a target only while
+// its encounter runs, so the ordinary list no longer has it. The fight is over
+// and movement is free, so the player reaches the creature.
+func addFoughtKnockOuts(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, last *combat.Encounter, targets []MartialTarget, lock bool) ([]MartialTarget, error) {
+	if last == nil || pc.CurrentLocationID == nil || !slices.ContainsFunc(last.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == pc.ID }) {
+		return targets, nil
+	}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	for _, a := range last.Actors {
+		if a.Player || slices.ContainsFunc(targets, func(t MartialTarget) bool { return t.ID == a.ID }) {
+			continue
+		}
+		reach := srd521.FirstAidFeet
+		target := MartialTarget{ID: a.ID, Name: a.Name, Space: combat.Space{DistanceFeet: &reach}}
+		var raw []byte
+		err := database.QueryRow(ctx, `SELECT hp,properties->'`+srd521.KnockOutKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2 AND location_id=$3 AND alive AND hp>0 AND properties ? '`+srd521.KnockOutKey+`'`+locking, a.ID, campaign.ID, *pc.CurrentLocationID).Scan(&target.HP, &raw)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if target.KnockOut, err = srd521.DecodeKnockOut(raw); err != nil {
+			return nil, err
+		}
+		targets = append(targets, target)
+	}
+	return targets, nil
 }

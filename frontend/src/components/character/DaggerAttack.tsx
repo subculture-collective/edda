@@ -4,6 +4,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
 import { APIError } from '../../api/client';
 import type { TurnResponse } from '../../api/types';
+import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 
 export function DaggerAttack({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const client = useQueryClient();
@@ -21,17 +22,18 @@ export function DaggerAttack({ campaignId, actorId }: { campaignId: string; acto
   const [id, setID] = useState('');
   const [ability, setAbility] = useState('strength');
   const [throwing, setThrowing] = useState(false);
+  const [knockOut, setKnockOut] = useState(false);
   const [target, setTarget] = useState('');
   const selected = daggers.find(item => item.id === id);
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
-    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${throwing ? 'throw+' : ''}finesse-${ability}`,
+    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${throwing ? 'throw+' : ''}finesse-${ability}${knockOut && !throwing ? knockOutOption : ''}`,
   }) });
   function clear() {
     setPending(null); setRestoreId(undefined);
     try { sessionStorage.removeItem(key); } catch { /* In-memory retry remains available. */ }
   }
   function finish(result: TurnResponse) {
-    clear(); setSaved(result); setID(''); setTarget(''); preview.reset();
+    clear(); setSaved(result); setID(''); setKnockOut(false); setTarget(''); preview.reset();
     publishConfirmedAction(campaignId, result, 'Confirm Dagger attack');
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
   }
@@ -73,6 +75,7 @@ export function DaggerAttack({ campaignId, actorId }: { campaignId: string; acto
         <option value="melee" disabled={!!selected && !selected.equipped}>Melee</option>
         <option value="throw">{selected?.equipped ? 'Throw' : 'Draw and throw'}</option>
       </select></label>
+      {!throwing && <KnockOutChoice checked={knockOut} onChange={checked => { setKnockOut(checked); setTarget(''); preview.reset(); }} />}
       <button className="min-h-11 text-gold" disabled={!selected} type="button" onClick={() => { setSaved(undefined); setTarget(''); preview.mutate(); }}>Preview Dagger attack</button>
       {preview.isError && <p role="alert">Could not preview this Dagger attack.</p>}
       {p && <>

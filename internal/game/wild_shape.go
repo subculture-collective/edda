@@ -70,6 +70,10 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 			p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(pc.Level), primal))
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
 		}
+		if srd521.KnockOutEntry(intent.EntryID) {
+			p.Options = append(p.Options, srd521.KnockOutPreview())
+			p.SourceIDs = append(p.SourceIDs, srd521.KnockOutSources()...)
+		}
 		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
 			unavailable(err.Error())
 			return

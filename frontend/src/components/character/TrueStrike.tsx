@@ -4,6 +4,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
 import { APIError } from '../../api/client';
 import type { TurnResponse } from '../../api/types';
+import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 
 export function TrueStrike({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const client = useQueryClient();
@@ -21,17 +22,18 @@ export function TrueStrike({ campaignId, actorId }: { campaignId: string; actorI
   const [id, setID] = useState('');
   const [damage, setDamage] = useState('normal');
   const [method, setMethod] = useState('');
+  const [knockOut, setKnockOut] = useState(false);
   const [target, setTarget] = useState('');
   const selected = weapons.find(item => item.id === id);
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
-    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${method ? method + '+' : ''}true-strike-${damage}`,
+    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${method ? method + '+' : ''}true-strike-${damage}${knockOut && method !== 'throw' ? knockOutOption : ''}`,
   }) });
   function clear() {
     setPending(null); setRestoreId(undefined);
     try { sessionStorage.removeItem(key); } catch { /* In-memory retry remains available. */ }
   }
   function finish(result: TurnResponse) {
-    clear(); setSaved(result); setID(''); setTarget(''); preview.reset();
+    clear(); setSaved(result); setID(''); setKnockOut(false); setTarget(''); preview.reset();
     publishConfirmedAction(campaignId, result, 'Confirm True Strike');
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
   }
@@ -72,6 +74,7 @@ export function TrueStrike({ campaignId, actorId }: { campaignId: string; actorI
       <label className="block">True Strike weapon method <select value={method} onChange={e => { setMethod(e.target.value); setTarget(''); preview.reset(); }}>
         <option value="">Normal grip or shot</option><option value="throw">Throw</option><option value="two-hands">Versatile two-handed grip</option>
       </select></label>
+      {method !== 'throw' && <KnockOutChoice checked={knockOut} onChange={checked => { setKnockOut(checked); setTarget(''); preview.reset(); }} />}
       <button className="min-h-11 text-gold" disabled={!selected} type="button" onClick={() => { setSaved(undefined); setTarget(''); preview.mutate(); }}>Preview True Strike</button>
       {preview.isError && <p role="alert">Could not preview this True Strike.</p>}
       {p && <>

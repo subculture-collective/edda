@@ -176,11 +176,19 @@ be made after the roll. These accept it:
 - weapon attacks made in melee, in or out of an encounter;
 - an Unarmed Strike for damage, Martial Arts strikes included, in an encounter;
 - the melee weapon attacks of an Opportunity Attack and a Berserker's
-  Retaliation.
+  Retaliation;
+- a Wild Shape form's attack, for example `attack:bite+knock-out`;
+- the spells that attack in melee: Chill Touch, Shocking Grasp, Vampiric Touch,
+  Arcane Sword and the strikes of a Flame Blade, later attacks included, for
+  example `vampiric-touch:repeat+knock-out`.
+
+One choice covers every melee attack of the confirmation: the second attacks of
+Cleave and Horde Breaker, each attack of a Multiattack, and a spell attack that
+waits for a Seeking Spell or Empowered Spell decision.
 
 The preview says what the choice does and refuses it for a ranged or thrown
-attack. The choice matters only when the hit would take the creature from at
-least 1 Hit Point to 0:
+attack, and for a spell that makes no attack roll. The choice matters only when
+the hit would take the creature from at least 1 Hit Point to 0:
 
 - The creature is left at exactly 1. The rest of that hit's damage, such as
   Sneak Attack or Hex, is discarded.
@@ -212,19 +220,24 @@ Initiative interrupts the rest when the creature is part of the encounter, and
 so does damage. At 1 Hit Point most damage kills the creature; a Zombie's Undead
 Fortitude can keep it alive. An interrupted rest can no longer wake the
 creature, and no new one starts by itself, so it stays Unconscious until it is
-healed or gets first aid. It is still Unconscious when it joins an encounter.
+healed or gets first aid. It is still Unconscious when it joins an encounter,
+and rolls Initiative with the Disadvantage that Incapacitated gives.
 
 ### First aid
 
 `first-aid` costs an action on your own turn in an encounter, or 6 seconds
 outside one. It needs you within 5 feet of a creature that was knocked out this
 way. Roll Wisdom (Medicine) against DC 10. A success wakes the creature. A
-failure changes nothing, and the action or the time is spent.
+failure changes nothing, and the action or the time is spent. After a
+fight you may also tend the foes knocked out in it while you stay at that
+location, because nothing stops you from walking to them.
 
 ### Web and terminal
 
 - Web: the action menu shows "Knock the creature out instead of killing it
-  (melee only)" for the attacks above, and has a First aid group.
+  (melee only)" for the attacks above, and has a First aid group. The separate
+  panels for Dagger, True Strike, Tactical Master and Conjure Minor Elementals
+  attacks show the same choice, except for a throw.
 - TUI: `/weapon-attack ITEM-ID TARGET-ID knock-out`,
   `/champion-unarmed TARGET-ID knock-out` and `/first-aid [TARGET-ID]`. Each
   shows a preview first. Use `/confirm-first-aid` or `/cancel-first-aid`, and
@@ -232,18 +245,17 @@ failure changes nothing, and the action or the time is spent.
 
 ### Limits
 
-- Melee spell attacks, Wild Shape attacks and the second attacks of Cleave,
-  Horde Breaker and Superior Hunter's Prey don't offer the choice. The separate
-  web panels for Tactical Master, True Strike and Dagger attacks don't show it.
+- Only an attack roll's own hit can knock out. Damage that a miss still deals
+  (Graze, Potent Cantrip) and Superior Hunter's Prey, which makes no attack,
+  can't.
 - A smite cast after a hit is its own confirmation and can't knock out.
-- The TUI offers it for an Unarmed Strike only through the Champion command, and
-  has no Reaction attack command.
+- The TUI has commands for weapon attacks and the Champion's Unarmed Strike only.
+  It has none for other Unarmed Strikes, Reaction attacks, Wild Shape or these
+  spells, so it can't offer the choice for them.
 - Only a player gives first aid, not an ally. Class features that change a failed
   check are not offered for it.
 - A finished rest only wakes the creature. It gives no Hit Dice and recharges
   nothing.
-- A knocked-out creature rolls Initiative without the Disadvantage that
-  Incapacitated gives.
 - Edda shows no message when a creature wakes outside an encounter.
 - A GM has no ruling that ends the condition.
 

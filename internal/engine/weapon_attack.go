@@ -490,7 +490,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Cleave is a choice: without a named second creature it does nothing.
 	// Nick only changes how the Light property's extra attack is paid.
 	if mastery != "" && mastery != srd521.MasteryNick && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
-		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options.Cleave, dice); err != nil {
+		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options, request.ActionID, dice); err != nil {
 			return nil, "", err
 		}
 		if options.TacticalMaster != "" {
@@ -533,7 +533,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 // applyMastery applies the weapon's mastery property to the resolved attack.
 // active says the attack was made in an encounter; live that the encounter is
 // still running after its damage.
-func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, cleave string, dice srd521.Dice) error {
+func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, options srd521.WeaponOptions, actionID uuid.UUID, dice srd521.Dice) error {
 	if mastery == srd521.MasterySap {
 		srd521.ApplySap(attack, active)
 		if attack.Mastery.Applied && live {
@@ -569,7 +569,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		m.Effect = name + " has no effect outside an encounter."
 	case mastery == srd521.MasteryCleave:
 		// The first creature dropping does not stop Cleave.
-		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, cleave, dice)
+		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, options, actionID, dice)
 	case !live:
 		m.Effect = name + " has no effect: the creature is down."
 	case mastery == srd521.MasteryPush:

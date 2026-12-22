@@ -128,7 +128,11 @@ type LocatedObject struct {
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
 	// HurlTargets are the stat blocks Hurl Through Hell reads on a hit.
-	HurlTargets       []MartialTarget `json:"-"`
+	HurlTargets []MartialTarget `json:"-"`
+	// KnockOut is the choice to knock the target of a melee spell attack out,
+	// and KnockOutTargets are the stat blocks it reads outside an encounter.
+	KnockOut          bool            `json:"-"`
+	KnockOutTargets   []MartialTarget `json:"-"`
 	FamiliarTouch     *FamiliarTouchPlan
 	MajorImage        *srd521.MajorImageRuling
 	Illusion          *srd521.MinorIllusionRuling
@@ -2498,6 +2502,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, err
 		}
 	}
+	if plan.KnockOut = srd521.KnockOutEntry(intent.EntryID); plan.KnockOut {
+		if reason := srd521.KnockOutSpellReason(spell.ID, choice); reason != "" {
+			preview.Reason = reason
+			return result, nil
+		}
+		if plan.KnockOutTargets, err = readMartialTargets(ctx, database, campaign, pc, lock); err != nil {
+			return nil, err
+		}
+	}
 	// A caster Charmed by a creature can't attack it with a spell.
 	var charmed *combat.Encounter
 	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks {
@@ -2732,6 +2745,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
+	if plan.KnockOut {
+		preview.Options = append(preview.Options, srd521.KnockOutPreview())
+		preview.SourceIDs = append(preview.SourceIDs, srd521.KnockOutSource)
+	}
 	if hand := plan.MageHand; hand != nil {
 		detail := fmt.Sprintf("Create the hand %d feet away.", hand.Ruling.PointDistance)
 		if hand.Mark != nil {

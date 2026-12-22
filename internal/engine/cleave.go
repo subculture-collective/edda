@@ -19,9 +19,10 @@ import (
 // still in the fight, within 5 feet of the first by a declared ruling and
 // legal for this weapon from where the player stands. It happens once per
 // turn and costs no attack. A hit deals the weapon's damage without a
-// positive ability modifier. The extra attack goes on the mastery receipt.
-func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, m *srd521.MasteryReceipt, encounter *combat.Encounter, first *game.MartialTarget, entry string, dice srd521.Dice) error {
-	id, err := uuid.Parse(entry)
+// positive ability modifier. A choice to knock out covers this attack too. The
+// extra attack goes on the mastery receipt.
+func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, m *srd521.MasteryReceipt, encounter *combat.Encounter, first *game.MartialTarget, options srd521.WeaponOptions, actionID uuid.UUID, dice srd521.Dice) error {
+	id, err := uuid.Parse(options.Cleave)
 	if err != nil {
 		return ErrActionRefresh
 	}
@@ -85,12 +86,22 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if encounter.PlayerRage() != nil && srd521.WeaponAbility(sheet, weapon) == "strength" {
 		srd521.ApplyRageDamage(sheet, attack)
 	}
-	hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, second.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
+	hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
+	if options.KnockOut && attack.Outcome != "miss" {
+		hitCtx, knockOut = withKnockOut(ctx, second.ID)
+	}
+	hp, taken, resisted, err := damageCreature(withCriticalHit(hitCtx, attack.Outcome == "critical-hit"), tx, campaignID, second.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 	if err != nil {
 		return err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	encounter.SetHP(second.ID, hp)
+	if knockOut.landed() {
+		if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, actionID, second, encounter, dice); err != nil {
+			return err
+		}
+		attack.SourceIDs = append(attack.SourceIDs, attack.KnockOut.SourceIDs...)
+	}
+	encounter.SetHP(second.ID, knockOut.hitPoints(hp))
 	encounter.Budget.CleaveUsed = true
 	m.Applied, m.Cleave = true, attack
 	m.Effect = fmt.Sprintf("Cleave: %s attack against %s: %s (total %d), %d %s damage.", weapon.Name, second.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
@@ -98,5 +109,8 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		m.Effect += " " + note
 	}
 	m.Effect += srd521.ResistanceNote(attack.Resistance)
+	if attack.KnockOut != nil {
+		m.Effect += " " + attack.KnockOut.Effect
+	}
 	return encounter.FocusOn(first.ID)
 }

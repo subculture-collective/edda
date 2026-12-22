@@ -175,20 +175,27 @@ func ActiveWildShape(b *Build, now int) *WildShapeState {
 }
 
 // ParseWildShapeAttackEntry reads an attack entry, "attack:<action id>",
-// optionally followed by "+primal-<type>" for Primal Strike's damage type.
+// optionally followed by "+primal-<type>" for Primal Strike's damage type and
+// by "+knock-out", which KnockOutEntry reads.
 func ParseWildShapeAttackEntry(entry string) (actionID, primal string, ok bool) {
 	rest, found := strings.CutPrefix(entry, WildShapeAttackPrefix)
 	if !found {
 		return "", "", false
 	}
-	actionID, option, hasOption := strings.Cut(rest, "+")
-	if hasOption {
-		primal, found = strings.CutPrefix(option, "primal-")
-		if !found || !slices.Contains(PrimalStrikeTypes, primal) {
+	parts := strings.Split(rest, "+")
+	knockOut := false
+	for _, option := range parts[1:] {
+		if option == KnockOutOption && !knockOut {
+			knockOut = true
+			continue
+		}
+		kind, found := strings.CutPrefix(option, "primal-")
+		if !found || primal != "" || !slices.Contains(PrimalStrikeTypes, kind) {
 			return "", "", false
 		}
+		primal = kind
 	}
-	return actionID, primal, actionID != ""
+	return parts[0], primal, parts[0] != ""
 }
 
 // ParseWildShapeEntry reads a form entry: "<form>" merges the equipment,

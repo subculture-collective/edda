@@ -187,7 +187,13 @@ func TestPrimalStrikeRollsOneOrTwoDiceOnAHit(t *testing.T) {
 	if id, primal, ok := ParseWildShapeAttackEntry("attack:bite"); !ok || id != "bite" || primal != "" {
 		t.Errorf("plain form entry: %q %q %t", id, primal, ok)
 	}
-	for _, entry := range []string{"bite", "attack:", "attack:bite+primal-acid", "attack:bite+divine-radiant", "attack:bite+primal-fire+primal-cold"} {
+	// Knocking a creature out goes with either.
+	for _, entry := range []string{"attack:bite+knock-out", "attack:bite+primal-fire+knock-out", "attack:bite+knock-out+primal-fire"} {
+		if id, _, ok := ParseWildShapeAttackEntry(entry); !ok || id != "bite" || !KnockOutEntry(entry) {
+			t.Errorf("%q: %q %t", entry, id, ok)
+		}
+	}
+	for _, entry := range []string{"bite", "attack:", "attack:+knock-out", "attack:bite+knock-out+knock-out", "attack:bite+primal-acid", "attack:bite+divine-radiant", "attack:bite+primal-fire+primal-cold"} {
 		if _, _, ok := ParseWildShapeAttackEntry(entry); ok {
 			t.Errorf("%q accepted", entry)
 		}

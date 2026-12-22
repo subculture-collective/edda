@@ -39,6 +39,36 @@ func TestKnockOutOptionParses(t *testing.T) {
 	}
 }
 
+// Only a melee spell attack takes the option, on the cast that makes it.
+func TestKnockOutOnSpellEntries(t *testing.T) {
+	for _, entry := range []string{"chill-touch+knock-out", "vampiric-touch:repeat+knock-out", "shocking-grasp+subtle-spell+knock-out"} {
+		if _, _, ok := ParseCohortEntry(entry); !ok || !KnockOutEntry(entry) {
+			t.Errorf("%s was refused", entry)
+		}
+	}
+	if _, _, ok := ParseCohortEntry("chill-touch+knock-out+knock-out"); ok || KnockOutEntry("chill-touch") {
+		t.Error("the option twice was accepted, or read where it isn't")
+	}
+	for _, c := range []struct{ spell, choice, want string }{
+		{ChillTouchSpell, "", ""},
+		{ShockingGraspSpell, "", ""},
+		{VampiricTouchSpell, "", ""},
+		{VampiricTouchSpell, CohortRepeat, ""},
+		{ArcaneSwordSpell, "", ""},
+		{ArcaneSwordSpell, ArcaneSwordRepeat, ""},
+		{FlameBladeSpell, CohortRepeat, ""},
+		{FlameBladeSpell, "", KnockOutNoAttackReason},
+		{FlameBladeSpell, "release", KnockOutNoAttackReason},
+		{FireballSpell, "", KnockOutNoAttackReason},
+		{FireBoltSpell, "", KnockOutMeleeReason},
+		{ChromaticOrbSpell, "fire", KnockOutMeleeReason},
+	} {
+		if got := KnockOutSpellReason(c.spell, c.choice); got != c.want {
+			t.Errorf("%s %q: %q", c.spell, c.choice, got)
+		}
+	}
+}
+
 func TestKnockOutRecord(t *testing.T) {
 	record := NewKnockOut("action", 100)
 	if record.Instance() != (ConditionInstance{ID: "knock-out:action", Condition: ConditionUnconscious, Source: KnockOutSource}) || record.Rest != KnockOutResting || !record.Live() {

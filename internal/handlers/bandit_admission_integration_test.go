@@ -374,6 +374,42 @@ func TestIntegrationSignedBanditAdmissionIntoInitiative(t *testing.T) {
 					}
 				}
 			}
+			if weapon == "" {
+				return
+			}
+			// #2066: the player spares the Bandit, which ends the fight, and can
+			// still give it first aid where it lies.
+			play := func(kind, entry string, target uuid.UUID, faces ...int) string {
+				t.Helper()
+				p := preview(kind, entry)
+				if !p.Available {
+					t.Fatalf("%s: %+v", kind, p)
+				}
+				dice.faces = faces
+				return call(http.MethodPost, action, owner, engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: p.ExpectedRevision, TargetID: target}, 200).Body.String()
+			}
+			if p := preview(srd521.FirstAid, ""); p.Available || len(p.Targets) != 0 {
+				t.Fatalf("first aid on a conscious Bandit: %+v", p)
+			}
+			play(srd521.MartialAttack, weapon+"+"+srd521.KnockOutOption, npc, 16, 8)
+			enc, err = game.ReadEncounter(ctx, testPool, campaign)
+			must(err)
+			checkInit()
+			if enc.Status != "completed" || *currentHP != 1 {
+				t.Fatalf("after the knock-out: %s at %d Hit Points", enc.Status, *currentHP)
+			}
+			if p := preview(srd521.FirstAid, ""); !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != npc {
+				t.Fatalf("first aid on the spared Bandit: %+v", p)
+			}
+			if body := play(srd521.FirstAid, "", npc, 1); !strings.Contains(body, "It stays Unconscious.") {
+				t.Fatalf("failed first aid: %s", body)
+			}
+			if body := play(srd521.FirstAid, "", npc, 20); !strings.Contains(body, "It wakes and stays Prone.") {
+				t.Fatalf("first aid: %s", body)
+			}
+			if p := preview(srd521.FirstAid, ""); p.Available || len(p.Targets) != 0 {
+				t.Fatalf("first aid on a woken Bandit: %+v", p)
+			}
 		})
 	}
 }
