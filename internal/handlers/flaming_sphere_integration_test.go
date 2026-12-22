@@ -148,7 +148,7 @@ func TestIntegrationFlamingSpherePlacement(t *testing.T) {
 	if !pb.Available || !strings.Contains(strings.Join(pb.Options, " "), "bright") || strings.Contains(strings.Join(pb.Options, " "), "Disadvantage") || !pd.Available || !strings.Contains(strings.Join(pd.Options, " "), "Disadvantage") || pu.Available {
 		t.Fatal(pb, pd, pu)
 	}
-	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}); p.Available || !strings.Contains(p.Reason, "Stationary Flaming Sphere") {
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}); p.Available || !strings.Contains(p.Reason, "cast before the fight") {
 		t.Fatal("combat admitted or wrong refusal", p)
 	}
 	// Changed actual point-to-target facts invalidate the original light ruling.

@@ -119,7 +119,7 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
         : 'Foe removed. No encounter was started.');
     } catch {
       if (!signal.aborted) setNotice(submitted
-        ? 'Delivery was not confirmed. Check the list below: it shows whether the change was saved. Nothing was sent again.'
+        ? 'Delivery was not confirmed. Check the list below for the current foes. Nothing was sent again.'
         : 'The exact foe could not be verified. Nothing was submitted.');
     } finally {
       if (!signal.aborted) {
@@ -248,9 +248,9 @@ function BanditDisclosure({ campaignId, actorId }: { campaignId: string; actorId
           const status = current.location_id !== draft.location_id ? 'That scene is no longer current.'
             : current.disclosed ? 'This exact name is currently disclosed here.'
             : 'This exact name is not currently disclosed here.';
-          setNotice(`Delivery was not confirmed. ${status} This does not establish whether the request wrote to the log. No write was retried.`);
+          setNotice(`Delivery was not confirmed. ${status} This does not show whether your request was saved. Nothing was sent again.`);
         } catch {
-          if (!signal.aborted) setNotice('Delivery and current disclosure could not be checked. No write was retried.');
+          if (!signal.aborted) setNotice('Delivery and current disclosure could not be checked. Nothing was sent again.');
         }
       }
     });

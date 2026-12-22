@@ -150,13 +150,13 @@ function BookStudyForm({ campaignId, actorId }: { campaignId: string; actorId: s
     try {
       const checked = await inventory.refetch({ cancelRefetch: false });
       if (!checked.isSuccess) {
-        setNotice('Current Consult availability could not be checked. No write was retried.');
+        setNotice('Current Consult availability could not be checked. Nothing was sent again.');
         return;
       }
       const exact = checked.data.find(item => sameBook(item, book));
       setNotice(exact?.canConsult
-        ? 'Consult is currently offered for this Book. That does not confirm which ruling request was saved. No write was retried.'
-        : 'Consult is not currently offered for this Book. That does not establish whether the ruling was recorded. No write was retried.');
+        ? 'Consult is currently offered for this Book. That does not confirm which ruling request was saved. Nothing was sent again.'
+        : 'Consult is not currently offered for this Book. That does not show whether the ruling was saved. Nothing was sent again.');
     } finally {
       setBusy(false);
     }

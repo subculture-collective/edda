@@ -112,7 +112,7 @@ for (const width of [390, 1440]) {
       await expect(panel).toContainText('Delivery was not confirmed');
       await expect(review).toHaveCount(0);
       await panel.getByRole('button', { name: 'Check current Consult availability' }).click();
-      await expect(panel).toContainText('That does not confirm which ruling request was saved. No write was retried.');
+      await expect(panel).toContainText('That does not confirm which ruling request was saved. Nothing was sent again.');
     } else {
       await expect(panel).toContainText('Book Study ruling recorded. No check was rolled.');
     }

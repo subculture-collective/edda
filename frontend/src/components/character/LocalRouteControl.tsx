@@ -91,7 +91,7 @@ function LocalRouteForm({ campaign, actor, location }: { campaign: string; actor
         setNotice(choice.facts ? 'One-way route approved. Preview Travel separately to choose a destination.' : 'Destination name revealed. Review the route separately.');
       } catch {
         if (signal.aborted) return;
-        setNotice(submitted ? 'Delivery was not confirmed. Current state does not prove which request took effect. No write was retried.'
+        setNotice(submitted ? 'Delivery was not confirmed. The current route does not show which request was saved. Nothing was sent again.'
           : 'The exact destination could not be verified. Nothing was submitted.');
       } finally {
         if (submitted && !signal.aborted) {

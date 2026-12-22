@@ -310,7 +310,7 @@ func TestIntegrationCraftingLedger(t *testing.T) {
 	left := f.startCraft(startQuery(testOneDayProduct, "25gp"))
 	restore()
 	f.setDay(12)
-	f.unavailable(workQuery(left, 12, 8), "not qualified")
+	f.unavailable(workQuery(left, 12, 8), "doesn’t work for this product")
 	f.unavailable(startQuery(testOneDayProduct, "25gp"), "Only the products listed here")
 }
 
