@@ -29,3 +29,21 @@ func TestSmiteProtectionIsHalfCoverUntilTheNextTurn(t *testing.T) {
 		t.Fatal("still covered on the Paladin's next turn")
 	}
 }
+
+// Aura of Protection is inactive while its Paladin is Incapacitated, so the
+// cover stops with it and comes back when the Paladin recovers.
+func TestSmiteProtectionNeedsAnActiveAura(t *testing.T) {
+	e, player, _ := shieldEncounter(true)
+	e.AddSmiteProtection(player.ID, "cast-1")
+	e.Actors[0].Incapacitated = true
+	if got := e.CoverOf(player.ID, "none"); got != "none" {
+		t.Errorf("Incapacitated: %q", got)
+	}
+	if got := e.CoverOf(player.ID, "half"); got != "half" {
+		t.Errorf("declared cover while Incapacitated: %q", got)
+	}
+	e.Actors[0].Incapacitated = false
+	if got := e.CoverOf(player.ID, "none"); got != "half" {
+		t.Errorf("recovered: %q", got)
+	}
+}
