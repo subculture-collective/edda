@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -49,6 +50,8 @@ func confirmWave2(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		}
 	case srd521.ProtectionFromEnergySpell:
 		result(first, fmt.Sprintf("has Resistance to %s damage for up to 1 hour", plan.Choice))
+	case srd521.PlantGrowthSpell:
+		return confirmPlantGrowth(ctx, tx, campaignID, pc, plan, targets, request, r)
 	case srd521.SpeakWithPlantsSpell:
 		outcome := "the plants in a 30-foot Emanation around you can talk with you for 10 minutes; they follow simple commands and cannot move or uproot, and they tell nothing of the past day"
 		if len(plan.PlantEvents) > 0 {
@@ -70,4 +73,50 @@ func confirmWave2(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		return ErrActionRefresh
 	}
 	return nil
+}
+
+// confirmPlantGrowth saves the overgrown areas the caster chose, or the crops
+// an 8-hour casting enriched.
+func confirmPlantGrowth(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	if pc.CurrentLocationID == nil {
+		return ErrActionRefresh
+	}
+	location := pc.CurrentLocationID.String()
+	var stored struct {
+		Overgrowth []srd521.Overgrowth   `json:"srd521_overgrowth"`
+		Crops      []srd521.EnrichedCrop `json:"srd521_enriched_crops"`
+	}
+	if err := json.Unmarshal(pc.Stats, &stored); err != nil {
+		return err
+	}
+	key, value := srd521.OvergrowthKey, any(nil)
+	if plan.Choice == srd521.PlantEnrichment {
+		crops := stored.Crops
+		for _, c := range plan.Plants.Crops {
+			var fresh bool
+			crops, fresh = srd521.Enrich(crops, request.ActionID.String(), c.ID.String(), location, c.Name, c.Pounds, r.TimeAfter)
+			outcome := "was already enriched this year and gains nothing more"
+			if fresh {
+				outcome = fmt.Sprintf("is enriched for 365 days: a harvest yields %d pounds of food in place of %d", c.Pounds*srd521.EnrichedHarvest, c.Pounds)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: c.ID.String(), Target: c.Name, Outcome: outcome})
+		}
+		key, value = srd521.EnrichedKey, crops
+	} else {
+		grown := srd521.Overgrowth{CastID: request.ActionID.String(), LocationID: location}
+		for _, t := range targets {
+			grown.Areas = append(grown.Areas, t.ID.String())
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "grows thick: each foot through it costs 4 feet of movement"})
+		}
+		value = append(stored.Overgrowth, grown)
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$1]::text[],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, key, string(encoded), pc.ID, campaignID)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrActionRefresh
+	}
+	return err
 }

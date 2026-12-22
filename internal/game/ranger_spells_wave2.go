@@ -37,6 +37,7 @@ func init() {
 		srd521.WaterWalkSpell:            "Up to ten willing creatures you can see within 30 feet can move across any liquid surface as if it were harmless solid ground for 1 hour. Lava's heat still hurts. Passing from the surface into the liquid and back takes a Bonus Action. Fixture restriction: yourself and your own characters. The sheet lists the effect; liquids are not simulated.",
 		srd521.NondetectionSpell:         "A willing creature you touch can't be targeted by Divination magic or perceived through magical scrying sensors for 8 hours. It doesn't hide a creature from ordinary sight or other magic. Consumes diamond dust worth 25+ GP. Fixture restriction: a creature, yourself or your own characters; places and objects are not played.",
 		srd521.SpeakWithPlantsSpell:      "For 10 minutes you can talk to plants in a 30-foot Emanation around you. They are limited in sentience: they follow simple commands, and tell what happened in the past day as the ruling states it. They can't move or uproot, and they know nothing else. A Plant creature talks with you as in a common language. Terrain changes are not played.",
+		srd521.PlantGrowthSpell:          "Overgrowth (Action): the normal plants in a 100-foot-radius Sphere around a point within 150 feet grow thick, and each foot through them costs 4 feet of movement. Choose the ruled areas to overgrow; the others are excluded. Enrichment (8 hours): the ruled food plants within half a mile yield twice their normal harvest for 365 days, once a year. No plants grow where none are ruled.",
 		srd521.WindWallSpell:             "A wall of strong wind rises from the ground at a ruled point within 120 feet: up to 50 feet long, 15 feet high and 1 foot thick, along one continuous path on the ground; concentration up to 1 minute. When it appears, each creature in its area makes a Strength saving throw, taking 4d8 Bludgeoning damage, or half on a success; +1d8 for each slot level above 3. It deals no damage afterwards. **Not played:** the barrier against gases, flyers and projectiles.",
 	} {
 		cohortRules[id] = text
@@ -208,6 +209,22 @@ func prepareWave2(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if find, ok := srd521.ClosestNature(readNatureFinds(pc.Stats, pc.CurrentLocationID), srd521.LocateKind(choice)); ok {
 			plan.Found = &find
 		}
+	case spell.ID == srd521.PlantGrowthSpell:
+		plan.Plants = ReadPlantRuling(pc.Stats, pc.CurrentLocationID)
+		if choice == srd521.PlantEnrichment {
+			if len(plan.Plants.Crops) == 0 {
+				return "Enrichment needs ruled food plants within half a mile of a point within 150 feet.", true, nil
+			}
+			plan.Targets = []CohortTarget{self}
+			break
+		}
+		if len(plan.Plants.Areas) == 0 {
+			return "Overgrowth needs ruled normal plants around a point within 150 feet.", true, nil
+		}
+		for _, area := range plan.Plants.Areas {
+			plan.Targets = append(plan.Targets, CohortTarget{ID: area.ID, Kind: "plant-area", Name: area.Name})
+		}
+		plan.MaxTargets = len(plan.Targets)
 	case spell.ID == srd521.SpeakWithPlantsSpell:
 		plan.Targets = []CohortTarget{self}
 		plan.PlantEvents = readPlantFacts(pc.Stats, pc.CurrentLocationID)

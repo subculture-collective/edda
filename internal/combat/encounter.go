@@ -463,6 +463,8 @@ type Encounter struct {
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
+	// Overgrown names who stands in plants Plant Growth thickened.
+	Overgrown []uuid.UUID `json:"overgrown,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
 	Foe      *srd521.FoeStatBlock `json:"foe,omitempty"`
 	Reaction *ReactionState       `json:"reaction,omitempty"`
@@ -1704,9 +1706,13 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	if e.Active().IsProne() {
 		cost += feet
 	}
-	if e.Difficult(e.Active().ID) {
+	switch {
+	case slices.Contains(e.Overgrown, e.Active().ID):
+		// Overgrown plants cost 4 feet a foot, in place of Difficult Terrain.
+		cost += (srd521.PlantMoveFeet - 1) * feet
+	case e.Difficult(e.Active().ID):
 		cost += feet
-	} else {
+	default:
 		cost += e.minorElementalsGroundFeet(kind)
 	}
 	if e.dragging() {

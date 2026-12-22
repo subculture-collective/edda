@@ -75,6 +75,7 @@ var rangerWave2Spells = []CohortSpell{
 	{ID: WaterBreathingSpell, Label: "Water Breathing", Level: 3, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a short reed and a piece of straw", MaxTargets: WaterTargets},
 	{ID: WaterWalkSpell, Label: "Water Walk", Level: 3, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a piece of cork", MaxTargets: WaterTargets},
 	{ID: SpeakWithPlantsSpell, Label: "Speak with Plants", Level: 3, Casting: CastingAction, Somatic: true},
+	{ID: PlantGrowthSpell, Label: "Plant Growth", Level: 3, Casting: CastingAction, RangeFeet: PlantGrowthRangeFeet, Somatic: true},
 	{ID: NondetectionSpell, Label: "Nondetection", Level: 3, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pinch of diamond dust worth 25+ GP, consumed", Costly: true},
 }
 
@@ -91,6 +92,8 @@ var sculptMaterials = []string{"dirt", "sand", "fire", "smoke", "mist", "water"}
 func wave2Choices(id string) []SpellChoice {
 	var out []SpellChoice
 	switch id {
+	case PlantGrowthSpell:
+		return []SpellChoice{{ID: PlantEnrichment, Label: "Enrichment: 8 hours of casting double the harvest within half a mile for a year"}}
 	case DruidcraftSpell:
 		return []SpellChoice{
 			{ID: DruidcraftWeather, Label: "Weather Sensor: a Tiny effect forecasting your location's next 24 hours"},

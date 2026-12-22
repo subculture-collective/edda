@@ -671,6 +671,9 @@ func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
 	case CastingHour:
 		normal = 3600
 	}
+	if s.ID == PlantGrowthSpell && choice == PlantEnrichment {
+		normal = EnrichmentCastSeconds
+	}
 	return ResolveCastTiming(s.Label, normal, s.Ritual, true, IsRitualChoice(choice), slot)
 }
 
@@ -1159,6 +1162,8 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingTenMinutes:
 		cost = fmt.Sprintf("ten uninterrupted minutes: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
+	case spell.ID == PlantGrowthSpell && choice == PlantEnrichment:
+		cost = fmt.Sprintf("eight uninterrupted hours: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingHour:
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}

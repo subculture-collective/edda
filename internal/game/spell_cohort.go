@@ -208,6 +208,8 @@ type CohortPlan struct {
 	Found   *srd521.NatureFind
 	// PlantEvents are what Speak with Plants hears.
 	PlantEvents []srd521.PlantEvent
+	// Plants is what Plant Growth's ruling says grows here.
+	Plants PlantRuling
 	// Chain is the ruling of who stands within 30 feet of whom. A multi-target
 	// cast reads it: each later target must be near the first (ChainFromFirst)
 	// or near the prior target.
@@ -485,7 +487,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	// is spent where the blow is struck.
 	if srd521.DominateOrder(s.Cohort.Choice) {
 		if encounter.Active().ID != actor || !encounter.Active().Player || encounter.Active().IsIncapacitated() {
-			return errors.New("You give commands on your turn, while you are not Incapacitated.")
+			return errors.New("command refused: you give commands on your turn, while you are not Incapacitated")
 		}
 		return nil
 	}
@@ -1038,7 +1040,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1192,6 +1194,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return false // prepareConjured read them from the encounter.
 		}
 		switch plan.Spell.ID {
+		case srd521.PlantGrowthSpell:
+			return false // Ruled plant areas, not creatures.
 		case srd521.DetectThoughtsSpell:
 			// The prepared target is an opaque alias, never a roster UUID.
 			// Look up the exact private creature under the current encounter.
@@ -2519,7 +2523,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
 	}
@@ -2898,6 +2902,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.IsRitualChoice(choice):
 		preview.Costs = []ActionCost{}
 		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes, a Magic action on each turn while concentrating, confirmed uninterrupted, and ends current concentration.")
+	case spell.ID == srd521.PlantGrowthSpell && choice == srd521.PlantEnrichment:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: srd521.EnrichmentCastSeconds / 60}}
+		preview.Options = append(preview.Options, "Confirm eight uninterrupted hours of casting; it ends current concentration.")
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")

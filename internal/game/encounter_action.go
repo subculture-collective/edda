@@ -1583,7 +1583,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/gameplay-toolbox/slippery-ice")
 			}
-			if encounter.Difficult(pc.ID) {
+			if slices.Contains(encounter.Overgrown, pc.ID) {
+				p.Options = append(p.Options, fmt.Sprintf("Overgrown plants: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
+				p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.PlantGrowthSpell))
+			} else if encounter.Difficult(pc.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/difficult-terrain")
 			}
