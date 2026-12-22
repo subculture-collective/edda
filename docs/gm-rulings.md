@@ -73,36 +73,70 @@ with `/spell geas:disobeyed` in the terminal, and the dice roll when they
 confirm. The declaration is then spent. There is no form for it on the web sheet
 and no `/gm` command yet; use the HTTP route.
 
-## Admit one Bandit for Cleric initiative on the Web
+## Admit foes for initiative
 
-In an active SRD 5.2.1 campaign, the owner opens **Character → GM rulings →
-Bandit initiative admission** for the current Human Acolyte Cleric, outside
-an encounter. The Bandit must already exist in that character’s current
-scene and be eligible. You need its exact existing name; this control
-does not browse the NPC directory or suggest hidden names.
+The campaign owner can put existing creatures in a fight with any supported
+character. This works in an active SRD 5.2.1 campaign for an active character
+of any level, class, species and background, with Hit Points and a current
+location, outside an encounter.
 
-1. Enter **Exact existing Bandit name** and choose **Review name disclosure**.
+The creature must already exist in the character's current scene. You need its
+exact existing name; this control does not browse the NPC directory or suggest
+hidden names. You choose its stat block: the [Bandit](bandit-encounter.md), the
+[Wolf or Brown Bear](beast-encounter.md) or any [roster foe](foe-roster.md).
+Each is listed with its Challenge Rating and XP, next to the
+[XP budget](encounter-budgets.md) of one character of that level and the XP of
+the foes already admitted. The budget is advice; nothing enforces it.
+
+On the Web, open **Character → GM rulings → Foe initiative admission**.
+
+1. Enter **Exact existing creature name** and choose **Review name disclosure**.
    Verify the name, then select **Confirm player-log name disclosure**.
    Only the name is shared in the player log. This does not reveal HP or
-   geometry, admit the Bandit, or start an encounter.
-2. Choose **Refresh Bandit admissions**, then select that **Disclosed Bandit**.
-   Verify its distance (0–80 feet), cover and light, that it is visible and
-   unobscured, and that the ground path is clear. If prompted, attest that
-   it is fresh and uninjured only if you know that to be true.
-   Choose **Review Bandit admission**, then **Confirm Bandit review**.
-   This records private eligibility only; it does not roll initiative.
-3. Separately, under **Character action**, choose **Start ordinary encounter
-   (Cleric)** and **Preview action**. Select the named Bandit in **Attack
-   target**, then choose **Confirm action** if you want to start the encounter.
+   geometry, admit the creature, or start an encounter.
+2. Choose **Refresh foe admissions**, pick the **Stat block**, then select that
+   **Disclosed creature**. Verify its distance (0–80 feet), cover and light,
+   that it is visible and unobscured, and that the ground path is clear. If
+   prompted, attest that it is fresh and uninjured only if you know that to be
+   true. Choose **Review foe admission**, then **Confirm foe review**. This
+   records private eligibility only; it does not roll initiative.
+3. Repeat for each other foe, up to six. Each has its own stat block, distance,
+   cover and light.
+4. Separately, under **Character action**, choose **Start ordinary encounter**
+   and **Preview action**. Select one admitted creature in **Attack target**,
+   then **Confirm action**. Every admitted creature joins that fight.
 
-To withdraw an admission before initiative, select that admitted Bandit,
-check **Withdraw this exact admission**, then choose **Review Bandit
-withdrawal** and **Confirm Bandit review**. Withdrawal does not undo the
-public name disclosure. If delivery is uncertain, check the player log
-and refresh current admission status before reviewing again. Current
-status does not prove which request took effect, and the Web controls
-do not retry writes. This flow does not add general foe admission or a
-terminal command.
+In the terminal app the owner uses:
+
+- `/gm foe-name EXACT NAME`, then `/confirm-gm`, to disclose a name.
+- `/gm foes [STAT-BLOCK]` to list the creatures, stat blocks and budget.
+- `/gm foe NUMBER STAT-BLOCK FEET COVER LIGHT visible-clear [fresh-uninjured]`,
+  then `/confirm-gm`, to admit the numbered creature.
+- `/gm foe-withdraw NUMBER`, then `/confirm-gm`.
+
+The terminal app starts a fight only for a Champion Fighter
+(`/champion-initiative`). Other characters start it on the Web.
+
+To withdraw an admission before initiative, select that admitted creature,
+check **Withdraw this exact admission**, then choose **Review foe withdrawal**
+and **Confirm foe review**. Withdrawal does not undo the public name
+disclosure. If delivery is uncertain, check the player log and refresh current
+admission status before reviewing again. Current status does not prove which
+request took effect, and the Web controls do not retry writes.
+
+A creature whose Hit Points are uninitialized gets the stat block's average
+when it joins. A creature with recorded Hit Points keeps them, and is offered
+only for a stat block whose average is at least that many. A creature is not
+eligible if its NPC data carries any `srd521_` property, which covers one that
+already awarded XP. Spells that need their own spell target
+or spell defense ruling on the creature cannot name a creature admitted this
+way. A ruled foe uses its default behaviour, with no `tactic`, special form or
+declared pack ally.
+
+The routes are `GET` and `PUT /campaigns/{id}/rulings/bandit-admission`. `GET`
+takes `actor_id` and an optional `stat_block`. `PUT` takes an optional
+`stat_block`. Without it the ruling is a Bandit and replaces every other
+pending admission.
 
 ### Shield of Faith during that encounter
 

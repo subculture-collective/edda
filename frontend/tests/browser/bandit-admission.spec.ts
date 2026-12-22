@@ -10,6 +10,10 @@ const name = 'Harrow';
 const revisionAt = (hex: string) => 'bandit-admission-v1:' + hex.repeat(64);
 const disclosureRevision = revisionAt('d');
 const secret = 'private backend message';
+const statBlocks = [
+  { slug: 'bandit', name: 'Bandit', challenge_rating: '1/8', xp: 25 },
+  { slug: 'skeleton', name: 'Skeleton', challenge_rating: '1/4', xp: 50 },
+];
 
 for (const width of [390, 1440]) {
   test(`reviews exact disclosure and admission separately at ${width}px`, async ({ page, game }) => {
@@ -42,9 +46,13 @@ for (const width of [390, 1440]) {
     });
     await page.route(root + '/rulings/bandit-admission?*', r => {
       auth(r.request());
-      expect(Object.fromEntries(new URL(r.request().url()).searchParams)).toEqual({ actor_id: actor });
+      const query = Object.fromEntries(new URL(r.request().url()).searchParams);
+      expect(query.actor_id).toBe(actor);
+      expect(['bandit', 'skeleton']).toContain(query.stat_block);
       if (flipRevision) { revision = revisionAt('b'); flipRevision = false; }
-      return r.fulfill({ json: { actor_id: actor, location_id: location, candidates: disclosed ? [{ id: npc, name, revision, admitted, needs_fresh_attestation: true }] : [] } });
+      return r.fulfill({ json: { actor_id: actor, location_id: location, stat_blocks: statBlocks, level: 5,
+        budget: { low: 500, moderate: 750, high: 1100 }, admitted_xp: admitted ? 50 : 0,
+        candidates: disclosed ? [{ id: npc, name, revision, admitted, needs_fresh_attestation: true, ...(admitted ? { stat_block: 'skeleton' } : {}) }] : [] } });
     });
     await page.route(root + '/rulings/bandit-admission', r => {
       auth(r.request());
@@ -55,7 +63,7 @@ for (const width of [390, 1440]) {
         expect(r.request().postDataJSON()).toEqual({ ...base, admit: false });
         return r.fulfill({ status: 409, json: { error: secret } });
       }
-      expect(r.request().postDataJSON()).toEqual({ ...base, admit: true, distance_feet: 17, cover: 'half', light: 'dim',
+      expect(r.request().postDataJSON()).toEqual({ ...base, admit: true, stat_block: 'skeleton', distance_feet: 17, cover: 'half', light: 'dim',
         visible: true, obscurement: 'none', clear_ground_path: true, fresh_uninjured: true });
       admitted = true;
       return r.fulfill({ status: 204 });
@@ -75,12 +83,12 @@ for (const width of [390, 1440]) {
     await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await page.getByRole('button', { name: 'GM rulings', exact: true }).click();
-    await page.getByRole('button', { name: 'Bandit initiative admission', exact: true }).click();
-    const panel = page.getByRole('region', { name: 'Bandit initiative admission' });
+    await page.getByRole('button', { name: 'Foe initiative admission', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Foe initiative admission' });
     const disclose = panel.getByRole('button', { name: 'Confirm player-log name disclosure' });
-    const select = panel.getByLabel('Disclosed Bandit');
-    await expect(panel.getByText('No eligible disclosed Bandits in this scene.')).toBeVisible();
-    await panel.getByLabel('Exact existing Bandit name').fill(name);
+    const select = panel.getByLabel('Disclosed creature');
+    await expect(panel.getByText('No eligible disclosed creatures in this scene.')).toBeVisible();
+    await panel.getByLabel('Exact existing creature name').fill(name);
     await panel.getByRole('button', { name: 'Review name disclosure' }).click();
     await expect(panel.getByText('No exact eligible name could be reviewed here. Nothing was submitted.')).toBeVisible();
     await expect(disclose).toHaveCount(0);
@@ -94,8 +102,11 @@ for (const width of [390, 1440]) {
     expect(admissionWrites).toBe(0);
     expect(startReads).toBe(0);
 
-    await panel.getByRole('button', { name: 'Refresh Bandit admissions' }).click();
+    await panel.getByRole('button', { name: 'Refresh foe admissions' }).click();
     await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (not admitted)');
+    await expect(panel.getByText('Admitted: 0 of 6 foes, 0 XP. Budget for one level 5 character: low 500, moderate 750, high 1100 XP.')).toBeVisible();
+    await panel.getByLabel('Stat block').selectOption('skeleton');
+    await expect(panel.getByLabel('Stat block').locator('option:checked')).toHaveText('Skeleton (CR 1/4, 50 XP)');
     async function review() {
       await select.selectOption(npc);
       await panel.getByLabel('Verified distance (feet)').fill('17');
@@ -103,15 +114,15 @@ for (const width of [390, 1440]) {
       await panel.getByLabel('Verified light').selectOption('dim');
       await panel.getByLabel('Visible and unobscured').check();
       await panel.getByLabel('Clear ground path').check();
-      await panel.getByLabel('This Bandit is fresh and uninjured').check();
-      await panel.getByRole('button', { name: 'Review Bandit admission' }).click();
+      await panel.getByLabel('This creature is fresh and uninjured').check();
+      await panel.getByRole('button', { name: 'Review foe admission' }).click();
     }
     await review();
-    const confirm = panel.getByRole('button', { name: 'Confirm Bandit review' });
-    await expect(panel.getByText(/Admit Harrow at 17 feet/)).toBeVisible();
+    const confirm = panel.getByRole('button', { name: 'Confirm foe review' });
+    await expect(panel.getByText(/Admit Harrow as Skeleton at 17 feet/)).toBeVisible();
     flipRevision = true;
     await confirm.click();
-    await expect(panel.getByText(/exact Bandit review changed. Nothing was submitted/)).toBeVisible();
+    await expect(panel.getByText(/exact foe review changed. Nothing was submitted/)).toBeVisible();
     expect(admissionWrites).toBe(0);
     await review();
     await confirm.click();
@@ -120,6 +131,7 @@ for (const width of [390, 1440]) {
     expect(startReads).toBe(0);
     await expect(panel).not.toContainText(npc);
     await expect(panel).not.toContainText(revision);
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (admitted as Skeleton)');
 
     await page.getByLabel('Character action').selectOption({ label: 'Start ordinary encounter (Cleric)' });
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
@@ -130,11 +142,11 @@ for (const width of [390, 1440]) {
 
     await select.selectOption(npc);
     await panel.getByLabel('Withdraw this exact admission').check();
-    await panel.getByRole('button', { name: 'Review Bandit withdrawal' }).click();
+    await panel.getByRole('button', { name: 'Review foe withdrawal' }).click();
     failWithdraw = true;
     await confirm.click();
     await expect(panel.getByText(/Delivery was not confirmed.*No write was retried/)).toBeVisible();
-    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (admitted)');
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (admitted as Skeleton)');
     await expect(panel).not.toContainText(secret);
     expect(admissionWrites).toBe(2);
   });

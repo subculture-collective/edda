@@ -16,6 +16,11 @@ A creature whose facts also say `"side": "ally"` is a friendly NPC. It is
 never offered as a target; it joins the encounter of its group's foes as an
 ally.
 
+The owner's [foe initiative ruling](gm-rulings.md#admit-foes-for-initiative)
+needs no property. Up to six creatures admitted for a character at its location
+join one fight, each with its own stat block, distance, cover and light. Two or
+more of them share the group `srd521-admitted-foes`.
+
 ## Data model
 
 - `Encounter.Actors` holds the player and every foe in initiative order. Each

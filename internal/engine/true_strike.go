@@ -13,7 +13,7 @@ import (
 // combine before Resistance; dissimilar types use their own mitigation.
 func damageTrueStrike(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, attack *srd521.AttackReceipt, encounter *combat.Encounter) (int, error) {
 	ctx = withCriticalHit(ctx, attack.Outcome == "critical-hit")
-	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target)
+	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target, encounter)
 	if err != nil {
 		return 0, err
 	}
