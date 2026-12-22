@@ -16,12 +16,15 @@ type HeldItem struct {
 	ID     uuid.UUID
 	Name   string
 	Shield bool
+	// Focus is the kind of Spellcasting Focus the item is, if any.
+	Focus      string `json:",omitempty"`
+	properties []byte
 }
 
 // HeldObjects is what becoming Unconscious does to a character's equipped
 // items (SRD 5.2.1 p. 191: an Unconscious creature drops whatever it is
-// holding). Drop lists equipped weapons and Shields, plus known held magic
-// items for Unconscious. Unclassified items stay equipped for adjudication.
+// holding). Drop lists equipped weapons, Shields, Spellcasting Foci and
+// spellbooks, plus known held magic items for Unconscious. Unclassified items stay equipped for adjudication.
 // Worn items appear in neither list. BuildShield is the build's Shield, from which the sheet's AC comes.
 type HeldObjects struct {
 	Drop, Unclassified []HeldItem
@@ -61,8 +64,10 @@ func readHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 			return h, err
 		}
 		item.Shield = kind == "armor" && (key == "shield" || key == "" && strings.Contains(strings.ToLower(item.Name), "shield"))
+		known, isHandItem := srd521.ReadHandItem(properties)
+		item.Focus, item.properties = known.Focus, properties
 		switch {
-		case kind == "weapon", item.Shield:
+		case kind == "weapon", item.Shield, kind == "misc" && isHandItem && quantity == 1:
 			h.Drop = append(h.Drop, item)
 		case kind != "armor":
 			// Never infer a position from a label, arbitrary flags or a stack.

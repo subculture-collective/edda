@@ -46,10 +46,13 @@ func IsWearable(id string) bool {
 // EquipmentReceipt records the authoritative build change and elapsed campaign time.
 // Source-derived values are adapted from SRD 5.2.1 p. 92; see Attribution.
 type EquipmentReceipt struct {
-	RulesVersion   string `json:"rules_version"`
-	Kind           string `json:"kind"`
-	ItemID         string `json:"item_id"`
-	Equipment      string `json:"equipment"`
+	RulesVersion string `json:"rules_version"`
+	Kind         string `json:"kind"`
+	ItemID       string `json:"item_id"`
+	Equipment    string `json:"equipment"`
+	// Held names a weapon, focus or spellbook taken in hand or put away. It is
+	// empty for armor and a Shield.
+	Held           string `json:"held,omitempty"`
 	EquippedBefore bool   `json:"equipped_before"`
 	EquippedAfter  bool   `json:"equipped_after"`
 	ACBefore       int    `json:"ac_before"`

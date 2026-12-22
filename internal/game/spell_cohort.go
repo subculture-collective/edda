@@ -131,38 +131,37 @@ type CohortPlan struct {
 	HurlTargets []MartialTarget `json:"-"`
 	// KnockOut is the choice to knock the target of a melee spell attack out,
 	// and KnockOutTargets are the stat blocks it reads outside an encounter.
-	KnockOut          bool            `json:"-"`
-	KnockOutTargets   []MartialTarget `json:"-"`
-	FamiliarTouch     *FamiliarTouchPlan
-	MajorImage        *srd521.MajorImageRuling
-	Illusion          *srd521.MinorIllusionRuling
-	ArcaneFocus       uuid.UUID
-	ArcaneFocusSource string
-	SurfaceThought    *SurfaceThought
-	Spell             srd521.CohortSpell
-	Choice            string
-	Level             int
-	MaxTargets        int
-	Targets           []CohortTarget
-	Findings          []CohortFinding
-	Objects           []LocatedObject
-	Holding           *CoinHolding
-	Message           *MessageState
-	WordsPair         *WordsPair
-	MagicAura         *MagicAuraPlan
-	Sending           *SendingState
-	Script            *ScriptPlan
-	DispelLinks       map[uuid.UUID][]DispelLink
-	DispelHigher      bool
-	ThoughtAttention  *ThoughtAttention
-	EvokerPotentSave  bool
-	MajorImageMove    *MajorImageMovePlan
-	DisguiseSelf      *srd521.DisguiseRuling
-	Seeming           []SeemingTargetPlan
-	DancingLights     *DancingLightsPlan
-	MageHand          *MageHandPlan
-	Pack              *PackPlacement
-	FlamingSphere     *FlamingSpherePlan
+	KnockOut         bool            `json:"-"`
+	KnockOutTargets  []MartialTarget `json:"-"`
+	FamiliarTouch    *FamiliarTouchPlan
+	MajorImage       *srd521.MajorImageRuling
+	Illusion         *srd521.MinorIllusionRuling
+	Focus            HeldFocus
+	SurfaceThought   *SurfaceThought
+	Spell            srd521.CohortSpell
+	Choice           string
+	Level            int
+	MaxTargets       int
+	Targets          []CohortTarget
+	Findings         []CohortFinding
+	Objects          []LocatedObject
+	Holding          *CoinHolding
+	Message          *MessageState
+	WordsPair        *WordsPair
+	MagicAura        *MagicAuraPlan
+	Sending          *SendingState
+	Script           *ScriptPlan
+	DispelLinks      map[uuid.UUID][]DispelLink
+	DispelHigher     bool
+	ThoughtAttention *ThoughtAttention
+	EvokerPotentSave bool
+	MajorImageMove   *MajorImageMovePlan
+	DisguiseSelf     *srd521.DisguiseRuling
+	Seeming          []SeemingTargetPlan
+	DancingLights    *DancingLightsPlan
+	MageHand         *MageHandPlan
+	Pack             *PackPlacement
+	FlamingSphere    *FlamingSpherePlan
 	// The recipient spends its action, using the concentrating caster's DC.
 	DragonBreathDC     int
 	DragonBreathCastID string
@@ -1702,12 +1701,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
 	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
-	if !casting.Focus && arcaneOrbCanSupply(&envelope.Build, spell, choice) {
-		plan.ArcaneFocus, plan.ArcaneFocusSource, err = heldArcaneFocus(ctx, database, campaign.ID, pc, lock, envelope.Build.Class == "wizard" && envelope.Build.Features.Spellbook != nil)
-		if err != nil {
+	if !casting.Focus && focusCanSupply(&envelope.Build, spell, choice) {
+		if plan.Focus, err = heldFocus(ctx, database, campaign.ID, pc, envelope.Build.Class, lock); err != nil {
 			return nil, err
 		}
-		casting.Focus = plan.ArcaneFocus != uuid.Nil
+		casting.Focus = plan.Focus.ID != uuid.Nil
 	}
 
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
@@ -2724,8 +2722,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.DispelLinks != nil {
 		revision = append(revision, plan.DispelLinks, plan.DispelHigher)
 	}
-	if plan.ArcaneFocus != uuid.Nil {
-		revision = append(revision, plan.ArcaneFocus, plan.ArcaneFocusSource)
+	if plan.Focus.ID != uuid.Nil {
+		revision = append(revision, plan.Focus.ID, plan.Focus.Source)
 	}
 
 	encoded, err := json.Marshal(revision)
@@ -2918,13 +2916,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID) && spell.Concentrates(intent.SlotLevel) {
 		preview.Options = append(preview.Options, "Extended Spell doubles this cast's Concentration duration and gives Advantage on every save to maintain it.")
 	}
-	if plan.ArcaneFocus != uuid.Nil {
-		focus := "arcane focus Orb"
-		if plan.ArcaneFocusSource == WizardBookFocusSource {
-			focus = "spellbook"
-		}
-		preview.Options = append(preview.Options, "Your held "+focus+" supplies the unpriced Material component.")
-		preview.SourceIDs = append(preview.SourceIDs, plan.ArcaneFocusSource)
+	if plan.Focus.ID != uuid.Nil {
+		preview.Options = append(preview.Options, fmt.Sprintf("The %s you hold is your Spellcasting Focus and replaces the unpriced Material component.", plan.Focus.Name))
+		preview.SourceIDs = append(preview.SourceIDs, plan.Focus.Source)
 	}
 
 	if srd521.FollowUp(choice) {
@@ -3136,6 +3130,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.NeedsComponents(choice) && srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks) != "":
 		preview.Reason = srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks)
+		// Name the focus to hold when it is all that is missing.
+		if !casting.Focus && focusCanSupply(&envelope.Build, spell, choice) {
+			casting.Focus = true
+			if srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks) == "" {
+				preview.Reason = focusReason(envelope.Build.Class)
+			}
+			casting.Focus = false
+		}
 	case slotMissing != "":
 		preview.Reason = slotMissing
 	case blocked != "":

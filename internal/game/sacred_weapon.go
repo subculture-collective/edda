@@ -50,13 +50,11 @@ func ReadSacredWeaponItem(ctx context.Context, database statedb.DBTX, campaign u
 	if err := rows.Scan(&item.Name, &item.Properties); err != nil {
 		return nil, err
 	}
-	var stored struct {
-		ID string `json:"srd521_id"`
-	}
-	if json.Unmarshal(item.Properties, &stored) != nil || !srd521.SacredWeaponImbuable(stored.ID) {
+	weapon, ok := srd521.HandWeapon(item.Properties)
+	if !ok || !srd521.SacredWeaponImbuable(weapon.ID) {
 		return nil, nil
 	}
-	item.Weapon = stored.ID
+	item.Weapon = weapon.ID
 	return item, rows.Err()
 }
 

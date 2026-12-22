@@ -181,6 +181,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = castHands(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		if held, err = meldGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
 			return nil, err
 		}
@@ -612,8 +617,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Reason = "True Strike requires your normal Magic action; slowed casting and Reactions are unavailable."
 		return result, nil
 	}
-	if result.DrawnDagger && intent.Kind != srd521.MartialAttack {
-		p.Available, p.Reason = false, "Drawing a Dagger to throw it requires your Attack turn, not a Reaction."
+	if result.Drawn && p.Available && intent.Kind != srd521.MartialAttack {
+		p.Available, p.Reason = false, "Hold this weapon first: only an attack on your own turn draws one."
 	}
 	if p.Available && (intent.Kind == srd521.SpellCast || intent.Kind == srd521.DetectMagicStudy || srd521.IsLifecycle(intent.Kind) || srd521.IsEquipment(intent.Kind) || intent.Kind == srd521.MartialAttack || strings.HasPrefix(intent.Kind, "combat-")) {
 		effects, err := faithRevision(ctx, database, campaign.ID, lock)
@@ -1018,7 +1023,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			switch {
 			case !active:
 				return unavailable("The Light property's extra attack needs your turn in an encounter.")
-			case encounter.Budget.LightWeapon == item:
+			case encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, result.Spare):
 				return unavailable("The Light property's extra attack needs a different Light weapon from the one your Attack action used.")
 			}
 		}
@@ -1261,7 +1266,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		weapon, knockOut := ReactionWeapon(intent.EntryID)
 		if weapon != trigger.WeaponID.String() {
-			return unavailable("The trigger requires its prepared equipped longsword.")
+			return unavailable("This Opportunity Attack uses the weapon that was offered with it.")
 		}
 		if knockOut {
 			p.Options = append(p.Options, srd521.KnockOutPreview())
@@ -1287,6 +1292,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	// Do not pretend arbitrary checks are encounter actions in this slice.
 	switch intent.Kind {
 	case srd521.ActionSurge:
+	case srd521.EquipmentEquip, srd521.EquipmentRemove:
+		if result.Hands == nil {
+			return unavailable("Armor and Shields are changed outside encounters. Weapons and Spellcasting Foci can be held or put away on your turn.")
+		}
+		if !p.Available {
+			return result, nil
+		}
+		handCost(result, encounter)
 	case combat.EncounterChampionCriticalMove:
 		prepareChampionCriticalMove(pc, intent, encounter, p)
 		if !p.Available {

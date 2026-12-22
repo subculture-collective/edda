@@ -311,7 +311,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
-		bonusBefore := encounter.Budget.BonusAction
+		bonusBefore, swapBefore := encounter.Budget.BonusAction, encounter.Budget.WeaponSwap
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
 		} else if request.Intent.Kind == combat.EncounterEscape && request.Intent.Skill == srd521.FreeEscapeSkill {
@@ -338,6 +338,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if spendErr != nil {
 			return nil, ErrActionRefresh
+		}
+		// Drawing the weapon was this attack's own swap, unless the attack
+		// before it still had one to give. A Thrown weapon needs none.
+		if _, options, ok := srd521.ParseWeaponEntry(request.Intent.EntryID); ok && prepared.Drawn && !options.Throw {
+			encounter.Budget.WeaponSwap = encounter.Budget.WeaponSwap && swapBefore
 		}
 		// Fleet Step: a Bonus Action other than Step of the Wind lets Step of
 		// the Wind follow at once.
@@ -1475,6 +1480,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		tool, label = "srd_ammunition", "Ammunition"
+	} else if prepared.Hands != nil {
+		if receipt, narrative, err = confirmHands(ctx, tx, campaignID, pc, prepared); err != nil {
+			return nil, err
+		}
+		tool, label = "srd_equipment", prepared.Hands.Name
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
 			return nil, ErrActionRefresh

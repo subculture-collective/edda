@@ -61,12 +61,15 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Only owned ordinary armor or a Shield can be changed, with free hands and nothing unrecognized equipped."
-	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		return r, nil
-	}
+	p.Reason = "Only armor, a Shield, a weapon, a Spellcasting Focus or your spellbook can be worn or held."
 	id, err := uuid.Parse(intent.EntryID)
 	if err != nil {
+		return r, nil
+	}
+	if hands, err := prepareHands(ctx, database, campaign, pc, intent, p, id, lock); err != nil || hands != nil {
+		return hands, err
+	}
+	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return r, nil
 	}
 	locking := ""
@@ -74,7 +77,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		locking = " FOR UPDATE"
 	}
 	// Fingerprint and lock the selected item plus ALL equipped items: a second
-	// suit, unknown weapon or changed ownership must invalidate the preview.
+	// suit, another held item or changed ownership must invalidate the preview.
 	rows, err := database.Query(ctx, `SELECT id,item_type,rarity,properties,equipped,quantity,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND (id=$3 OR equipped) ORDER BY id`+locking, campaign.ID, pc.ID, id)
 	if err != nil {
 		return nil, err
@@ -101,7 +104,6 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		return nil, err
 	}
 	var selected *item
-	hands := 0
 	worn, suits, shields := "none", 0, 0
 	for n := range items {
 		i := &items[n]
@@ -112,31 +114,28 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 				return r, nil
 			}
 		}
-		if !i.Equipped {
+		if !i.Equipped || i.Type != "armor" {
 			continue
 		}
-		if i.Quantity != 1 || key == "" || i.Rarity != "common" {
+		if i.Quantity != 1 || i.Rarity != "common" {
 			return r, nil
 		}
-		weapon, isWeapon := srd521.LookupWeapon(key)
 		switch {
-		case i.Type == "armor" && key == "shield":
+		case key == "shield":
 			shields++
-			hands++
-		case i.Type == "armor" && srd521.IsWearable(key):
+		case srd521.IsWearable(key):
 			suits++
 			worn = key
-		case i.Type == "weapon" && isWeapon:
-			hands++
-			if weapon.TwoHanded() {
-				hands++
-			}
 		default:
 			return r, nil
 		}
 	}
-	if selected == nil || hands > 2 || suits > 1 || shields > 1 {
+	if selected == nil || suits > 1 || shields > 1 {
 		return r, nil
+	}
+	held, err := ReadUnconsciousObjects(ctx, database, campaign.ID, pc.ID, lock)
+	if err != nil {
+		return nil, err
 	}
 	var e struct {
 		Build srd521.Build `json:"srd521"`
@@ -174,16 +173,27 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 			return r, nil
 		}
 	}
-	if intent.Kind == srd521.EquipmentEquip && key == "shield" && (hands >= 2 || e.Build.Shield) {
-		return r, nil
+	if intent.Kind == srd521.EquipmentEquip && key == "shield" {
+		if e.Build.Shield {
+			p.Reason = "You already carry a Shield; you can use only one."
+			return r, nil
+		}
+		grapples, err := grapplingHands(ctx, database, campaign.ID, pc.ID)
+		if err != nil {
+			return nil, err
+		}
+		if reason := handsReason(held, len(grapples)); reason != "" {
+			p.Reason = reason
+			return r, nil
+		}
 	}
 	if intent.Kind == srd521.EquipmentEquip && key != "shield" && worn != "none" {
 		p.Reason = "Take off the armor you are wearing first; one suit is worn at a time."
 		return r, nil
 	}
-	// A supported caster must retain a free hand for its recorded components.
-	// Broader focus/weapon and War Caster arrangements remain unavailable.
-	if e.Build.Casting != nil && (hands > 1 || (intent.Kind == srd521.EquipmentEquip && key == "shield" && hands >= 1)) {
+	// The older caster fixtures state their components as always at hand, so
+	// they must keep a hand free. A class record's hands are read at each cast.
+	if hands := len(held.Drop); e.Build.Casting != nil && e.Build.Features == nil && (hands > 1 || (intent.Kind == srd521.EquipmentEquip && key == "shield" && hands >= 1)) {
 		p.Reason = "The supported caster fixture requires a free hand for spell components."
 		return r, nil
 	}
@@ -212,7 +222,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	receipt.ACBefore = before.Defenses["armor-class"].Value
 	receipt.ACAfter = after.Defenses["armor-class"].Value
 	receipt.SpeedBefore, receipt.SpeedAfter = before.WalkingSpeed(), after.WalkingSpeed()
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, items, now, intent})
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, items, held, now, intent})
 	if err != nil {
 		return nil, err
 	}
@@ -256,12 +266,14 @@ func wearableName(key string) string {
 	return strings.Join(words, " ")
 }
 
-// ArmorHint reports that the owner can put on or take off this armor or Shield now.
+// ArmorHint reports that the owner can put on or take off this armor or
+// Shield, or hold or put away this weapon, focus or spellbook, now.
 func ArmorHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc statedb.PlayerCharacter, item statedb.Item) bool {
-	if db == nil || item.ItemType != "armor" || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
+	if db == nil || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
 		return false
 	}
-	if !srd521.IsWearable(equipmentActivationKey(item.Properties)) {
+	_, hand := srd521.ReadHandItem(item.Properties)
+	if !(item.ItemType == "armor" && srd521.IsWearable(equipmentActivationKey(item.Properties))) && !hand {
 		return false
 	}
 	kind := srd521.EquipmentEquip

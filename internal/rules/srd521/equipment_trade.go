@@ -50,6 +50,10 @@ func (l EquipmentListing) ItemType() string {
 	case "weapon", "armor":
 		return l.Category
 	}
+	// A focus staff is also a Quarterstaff.
+	if strings.HasPrefix(l.Identity, arcaneFocusIdentity+"staff") || strings.HasPrefix(l.Identity, druidicFocusIdentity+"wooden-staff") {
+		return "weapon"
+	}
 	return "misc"
 }
 

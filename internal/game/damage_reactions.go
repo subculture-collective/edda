@@ -76,7 +76,7 @@ func RebukeTargetReason(ctx context.Context, database statedb.DBTX, campaignID u
 // RetaliationWeapons are the equipped melee weapons Berserker Retaliation can
 // attack with.
 func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, actor uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := database.Query(ctx, `SELECT id,COALESCE(properties->>'srd521_id','') FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY id`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actor))
+	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY id`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actor))
 	if err != nil {
 		return nil, err
 	}
@@ -84,15 +84,47 @@ func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, 
 	var out []uuid.UUID
 	for rows.Next() {
 		var id uuid.UUID
-		var srd string
-		if err := rows.Scan(&id, &srd); err != nil {
+		var properties []byte
+		if err := rows.Scan(&id, &properties); err != nil {
 			return nil, err
 		}
-		if w, ok := srd521.LookupWeapon(srd); ok && !w.Ranged() {
+		if w, ok := srd521.HandWeapon(properties); ok && !w.Ranged() {
 			out = append(out, id)
 		}
 	}
 	return out, rows.Err()
+}
+
+// OpportunityWeapon is the weapon the character makes an Opportunity Attack with
+// when a creature steps out of its 5-foot reach: the held melee weapon it can
+// attack with that deals the most damage, or uuid.Nil. A weapon with the Reach
+// property still reaches that creature after its step.
+func OpportunityWeapon(ctx context.Context, database statedb.DBTX, campaignID, actor uuid.UUID) (uuid.UUID, error) {
+	held, err := ReadHeldObjects(ctx, database, campaignID, actor, true)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	best, most := uuid.Nil, 0
+	for _, item := range held.Drop {
+		others, shield := 0, held.BuildShield
+		for _, other := range held.Drop {
+			switch {
+			case other.Shield:
+				shield = true
+			case other.ID != item.ID:
+				others++
+			}
+		}
+		w, ok := srd521.HandWeapon(item.properties)
+		if !ok || w.Ranged() || w.Has("reach") || srd521.WeaponPlayableReason(w) != "" || srd521.WeaponHandsReason(w, others, shield) != "" {
+			continue
+		}
+		// Twice the average damage, so that it stays a whole number.
+		if damage := w.Damage.Dice*(w.Damage.Sides+1) + 2*w.Damage.Flat; damage > most {
+			best, most = item.ID, damage
+		}
+	}
+	return best, nil
 }
 
 // ReactionWeapon splits the entry of an Opportunity Attack or Retaliation into
