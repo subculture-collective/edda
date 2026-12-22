@@ -172,41 +172,26 @@ func RecordRecharge(applied []string, event string) []string {
 
 // SpellOnClassList says the spell is on the class's printed list.
 func SpellOnClassList(class, spell string) bool {
-	has := func(n int, id func(int) string) bool {
-		for i := range n {
-			if id(i) == spell {
-				return true
-			}
-		}
-		return false
-	}
+	on := false
 	switch class {
 	case "bard":
-		l := BardSpellList()
-		return has(len(l), func(i int) string { return l[i].ID })
+		_, on = BardListSpell(spell)
 	case "cleric":
-		l := ClericSpellList()
-		return has(len(l), func(i int) string { return l[i].ID })
+		_, on = ClericListSpell(spell)
 	case "druid":
-		l := DruidSpellList()
-		return has(len(l), func(i int) string { return l[i].ID })
+		_, on = DruidListSpell(spell)
 	case "paladin":
-		l := PaladinSpellList()
-		return has(len(l), func(i int) string { return l[i].ID })
+		_, on = PaladinListSpell(spell)
 	case "ranger":
-		l := RangerSpellList()
-		return has(len(l), func(i int) string { return l[i].ID })
-	case "warlock":
-		l := WarlockSpellList()
-		return has(len(l), func(i int) string { return l[i].ID })
-	case "wizard":
-		_, ok := WizardListSpell(spell)
-		return ok
+		_, on = RangerListSpell(spell)
 	case "sorcerer":
-		_, ok := SorcererListSpell(spell)
-		return ok
+		_, on = SorcererListSpell(spell)
+	case "warlock":
+		_, on = WarlockListSpell(spell)
+	case "wizard":
+		_, on = WizardListSpell(spell)
 	}
-	return false
+	return on
 }
 
 // NormalCastMax is the highest spell level the sheet can normally cast: the

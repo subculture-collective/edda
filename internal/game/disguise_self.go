@@ -61,7 +61,7 @@ func prepareDisguiseSelf(ctx context.Context, db statedb.DBTX, campaign domain.C
 		return "", err
 	}
 	if enc != nil && enc.Status == "active" {
-		return "Disguise Self witnessed appearance is currently qualified outside encounters.", nil
+		return "Disguise Self can't be cast during an encounter yet.", nil
 	}
 	p.DisguiseSelf = &d
 	return "", nil

@@ -27,7 +27,7 @@ func TestIntegrationClairvoyanceFixedSensor(t *testing.T) {
 	eng := f.featureEngine()
 	seeing := castIntent("clairvoyance:seeing", 3)
 	hearing := castIntent("clairvoyance:hearing", 3)
-	f.refused(seeing, "GM-authorized")
+	f.refused(seeing, "GM has not ruled")
 	var remote, known, door uuid.UUID
 	f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,location_type) VALUES($1,'PRIVATE VAULT','room') RETURNING id`, f.campaign).Scan(&remote))
 	f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,location_type,player_known,player_visited) VALUES($1,'Known distant grove','room',true,true) RETURNING id`, f.campaign).Scan(&known))

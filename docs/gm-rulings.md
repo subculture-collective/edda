@@ -1194,7 +1194,7 @@ An entitled Warlock of level 2 or higher who selected Otherworldly Leap may cast
 
 ### Conjure Animals: spectral pack
 
-For the isolated Ranger's level 3 placement, use **Spectral pack ruling** or
+To place the pack for any caster with the spell, use **Spectral pack ruling** or
 `/gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied` followed
 by `/confirm-gm`. The GM confirms a visible, clear, unoccupied space within
 60 feet and chooses the pack's appearance. Preview and confirm Conjure
@@ -1218,7 +1218,7 @@ ability test or attack.
 
 ### Dimension Door: surveyed map points
 
-This isolated Sorcerer fixture casts Dimension Door with a level-4 or higher
+Any class that has Dimension Door casts it with a level-4 or higher
 slot and a Verbal Magic action, outside an encounter. It does not open a
 reusable portal. Choose a player-known existing location used as a mapped
 arrival point, not an entire ambiguous room or an unnamed space. As GM, record
@@ -1282,7 +1282,7 @@ effects, the scene and items remain. Existing creature-recipient and written
 Illusory Script object targeting are unchanged. Other object or effect sources
 need their own verified runtime owner.
 
-For the isolated Major Image cast, slot 3 lasts up to ten minutes with
+A Major Image cast with slot 3 lasts up to ten minutes with
 Concentration. Slots 4–9 last until dispelled and leave the caster's current
 Concentration alone. These images keep their own cast IDs, can move only
 through the existing measured Magic-action ruling, and do not gain physical

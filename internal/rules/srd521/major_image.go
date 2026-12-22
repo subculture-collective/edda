@@ -268,12 +268,12 @@ func CanDismissSilentImage(b *Build, sheet *CharacterSheet, now int) bool {
 	return canDismissDepiction(b, sheet, now, SilentImageSpell)
 }
 func canDismissDepiction(b *Build, sheet *CharacterSheet, now int, id string) bool {
-	if b == nil || (b.Class != "sorcerer" && !(b.Class == "warlock" && id == SilentImageSpell)) || b.Casting == nil || sheet == nil || !IsClassFeatureFixture(sheet) || sheet.HP.Value <= 0 {
+	if b == nil || b.Casting == nil || sheet == nil || !IsClassFeatureFixture(sheet) || sheet.HP.Value <= 0 {
 		return false
 	}
 	c := b.Casting.Concentration
 	spell, known := CohortSpellByID(id)
-	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && (b.Class == "warlock" || CohortEntitledFor(b, CasterClassLevel(sheet), spell, ""))
+	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && (b.Class == "warlock" && id == SilentImageSpell || CohortEntitledFor(b, CasterClassLevel(sheet), spell, ""))
 }
 func DismissMajorImage(b *Build, sheet *CharacterSheet, now int) *EffectReceipt {
 	c := b.Casting.Concentration

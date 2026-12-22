@@ -35,7 +35,7 @@ func (e *Engine) messageActor(ctx context.Context, tx pgx.Tx, campaign, owner, a
 		return pc, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || pc.CurrentLocationID == nil || pc.Status != "active" || srd521.RangerCohortLevel(sheet) < 2 ||
+	if err != nil || pc.CurrentLocationID == nil || pc.Status != "active" ||
 		sheet.Spellcasting == nil || !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == srd521.MessageSpell && s.Prepared && s.Playable }) {
 		return pc, ErrRulingNotFound
 	}

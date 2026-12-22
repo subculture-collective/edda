@@ -160,7 +160,7 @@ func PackAuthor(pc domain.PlayerCharacter) bool {
 	var raw struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(pc.Stats, &raw) != nil || raw.Build.Class != "ranger" {
+	if json.Unmarshal(pc.Stats, &raw) != nil {
 		return false
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)

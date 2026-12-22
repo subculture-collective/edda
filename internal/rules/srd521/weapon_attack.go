@@ -143,7 +143,7 @@ func WeaponAttackerClass(sheet *CharacterSheet) string {
 	case ChampionCriticalMinimum(sheet) < 20:
 		class = "fighter"
 	case IsClassFeatureFixture(sheet) || IsBarbarianFixture(sheet) || IsSpellCohortFixture(sheet) || IsFeatSelectionFixture(sheet):
-		class, _, _ = strings.Cut(sheet.Scope, "-")
+		class = scopeClass(sheet)
 	case sheet.Spellcasting == nil && !IsClassFixture(sheet):
 		class = "fighter"
 	}
@@ -231,6 +231,10 @@ func attackAbility(sheet *CharacterSheet, w Weapon, facts IncomingAttack) string
 	return WeaponAbility(sheet, w)
 }
 
+func weaponTraining(class string, w Weapon, sheet *CharacterSheet) Term {
+	return Term{Label: fmt.Sprintf("%s %s weapon proficiency", featureClassLabels[class], w.ProficiencyCategory), Value: sheet.Proficiency.Value, SourceID: prefix + class + "/core-traits"}
+}
+
 // weaponModifierWith is WeaponModifier with the attack's ability chosen.
 func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value, error) {
 	return weaponModifierFor(sheet, w, ability, false)
@@ -245,14 +249,14 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 			return Value{}, fmt.Errorf("True Strike needs trained weapon use and your spellcasting ability")
 		}
 		return derived(term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers"),
-			Term{Label: "Sorcerer simple weapon proficiency", Value: sheet.Proficiency.Value, SourceID: prefix + "sorcerer/core-traits"}), nil
+			weaponTraining(scopeClass(sheet), w, sheet)), nil
 	}
 	if class == "" {
 		return Value{}, fmt.Errorf("this character's weapon training is unknown")
 	}
 	terms := []Term{term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers")}
 	if WeaponProficient(class, w.ItemWeapon) {
-		terms = append(terms, Term{Label: fmt.Sprintf("%s %s weapon proficiency", featureClassLabels[class], w.ProficiencyCategory), Value: sheet.Proficiency.Value, SourceID: prefix + class + "/core-traits"})
+		terms = append(terms, weaponTraining(class, w, sheet))
 	} else if pact && PactWeaponBonded(sheet, w.ID) {
 		terms = append(terms, Term{Label: "Pact of the Blade proficiency", Value: sheet.Proficiency.Value, SourceID: pactOfTheBladeSource})
 	}

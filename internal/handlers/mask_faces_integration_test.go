@@ -31,7 +31,7 @@ func TestIntegrationMaskOfManyFaces(t *testing.T) {
 	}) {
 		t.Fatalf("source projection %+v", sheet.Spellcasting.Spells)
 	}
-	f.refused(castIntent(entry, 1), "no slot")
+	f.refused(castIntent(entry, 1), "without one")
 	f.refused(castIntent(srd521.DisguiseSelfSpell, 1), "Mask of Many Faces")
 	build, err := srd521.SupportedBuildForConcept("Human Cleric", "Acolyte")
 	f.must(err)

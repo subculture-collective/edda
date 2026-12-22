@@ -97,7 +97,7 @@ func TestIntegrationMajorImageInitialSensorySource(t *testing.T) {
 	if rec := author(client); rec.Code != 204 {
 		t.Fatalf("author %d %s", rec.Code, rec.Body)
 	}
-	f.refused(castIntent("major-image", 2), "slot 3–9")
+	f.refused(castIntent("major-image", 2), "level 3 or higher slot")
 	initial := castIntent("major-image", 3)
 	for _, field := range []string{"verbal", "somatic", "focus"} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2],'false')WHERE id=$1`, f.actor, field)
@@ -347,7 +347,7 @@ func TestIntegrationMajorImageMovementAndDiscernment(t *testing.T) {
 	if rec := authorize(client); rec.Code != 204 {
 		t.Fatalf("move ruling %d %s", rec.Code, rec.Body)
 	}
-	f.refused(castIntent("major-image:move-image", 3), "slotless")
+	f.refused(castIntent("major-image:move-image", 3), "takes no slot")
 	for _, field := range []string{"verbal", "somatic", "focus"} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2],'false')WHERE id=$1`, f.actor, field)
 	}

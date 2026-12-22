@@ -28,7 +28,7 @@ func TestIntegrationSpeakDead(t *testing.T) {
 	ctx := context.Background()
 	en := f.featureEngine()
 	cast := castIntent(srd521.SpeakDeadSpell, 3)
-	f.refused(cast, "No qualified")
+	f.refused(cast, "No corpse")
 	corpse := f.addRemains("Known corpse", 10, "corpse", "medium")
 	f.exec("UPDATE npcs SET properties=jsonb_set(properties,'{srd521_death}',$2::jsonb) WHERE id=$1", corpse, encodeJSON(t, srd521.NewDeathRecord(100, srd521.DeathByDamage)))
 	yes, no := true, false
@@ -127,7 +127,7 @@ func TestIntegrationSpeakDead(t *testing.T) {
 		t.Fatalf("cross-caster repeat %+v", crossReceipt)
 	}
 
-	f.refused(castIntent("speak-with-dead:dead-ask-"+uuid.NewString(), 0), "No qualified")
+	f.refused(castIntent("speak-with-dead:dead-ask-"+uuid.NewString(), 0), "No corpse")
 	stale := f.request(f.previewIntent(ask(0)), corpse)
 	r.Questions[0].Answer = "PRIVATE-REVISED"
 	f.must(en.SetSpeakDeadRuling(ctx, f.campaign, testUserID, f.actor, r))
@@ -161,7 +161,7 @@ func TestIntegrationSpeakDead(t *testing.T) {
 			t.Fatal("question replay")
 		}
 	}
-	f.refused(ask(5), "No qualified")
+	f.refused(ask(5), "No corpse")
 	var history string
 	f.must(testPool.QueryRow(ctx, "SELECT COALESCE(string_agg(llm_response||COALESCE(tool_calls::text,''),' '),'') FROM session_logs WHERE campaign_id=$1", f.campaign).Scan(&history))
 	if strings.Contains(history, "PRIVATE") || strings.Contains(history, "Question 1?") {
@@ -175,7 +175,7 @@ func TestIntegrationSpeakDead(t *testing.T) {
 	if failed.Dead == nil || failed.Dead.Window != nil || failed.SlotsBefore != failed.SlotsAfter+1 || len(failed.Results) != 1 || failed.Results[0].Outcome != "The spell takes no effect." {
 		t.Fatalf("repeat %+v", failed)
 	}
-	f.refused(ask(0), "No qualified")
+	f.refused(ask(0), "No corpse")
 	// Ten complete days since the previous target allows a fresh window.
 	at += 10 * 86400
 	f.exec("UPDATE campaign_time SET day=$2,hour=$3,minute=$4,second=$5 WHERE campaign_id=$1", f.campaign, at/86400+1, (at/3600)%24, (at/60)%60, at%60)
@@ -185,7 +185,7 @@ func TestIntegrationSpeakDead(t *testing.T) {
 	}
 	end := fresh.Dead.Window.ExpiresAt
 	f.exec("UPDATE campaign_time SET day=$2,hour=$3,minute=$4,second=$5 WHERE campaign_id=$1", f.campaign, end/86400+1, (end/3600)%24, (end/60)%60, end%60)
-	f.refused(ask(0), "No qualified")
+	f.refused(ask(0), "No corpse")
 }
 
 func TestIntegrationSpeakDeadInvalidCorpseAndDeadCharacter(t *testing.T) {
@@ -244,5 +244,5 @@ func TestIntegrationSpeakDeadInvalidCorpseAndDeadCharacter(t *testing.T) {
 		t.Fatalf("dismiss %+v", p)
 	}
 	f.roll(f.request(p, dead))
-	f.refused(castIntent("speak-with-dead:dead-ask-"+ruling.Questions[0].ID.String(), 0), "No qualified")
+	f.refused(castIntent("speak-with-dead:dead-ask-"+ruling.Questions[0].ID.String(), 0), "No corpse")
 }

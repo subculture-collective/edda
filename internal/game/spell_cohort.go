@@ -153,7 +153,6 @@ type CohortPlan struct {
 	Sending           *SendingState
 	Script            *ScriptPlan
 	DispelLinks       map[uuid.UUID][]DispelLink
-	DispelHigher      bool
 	ThoughtAttention  *ThoughtAttention
 	EvokerPotentSave  bool
 	MajorImageMove    *MajorImageMovePlan
@@ -587,7 +586,7 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
 		return nil, false
 	}
-	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID], p.DispelHigher) {
+	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID]) {
 		return nil, false
 	}
 	// Improved Blessed Strikes for another creature: the cantrip's target,
@@ -1597,36 +1596,36 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 		return result, nil
 	}
-	if spell.ID == srd521.SeemingSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel < 5 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Seeming requires the isolated Sorcerer ordinary cast."
+	if spell.ID == srd521.SeemingSpell && (intent.SlotLevel < 5 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Cast Seeming with a level 5 or higher slot and no Metamagic."
 		return result, nil
 	}
-	if spell.ID == srd521.DisguiseSelfSpell && (!(envelope.Build.Class == "sorcerer" && choice == "" && intent.SlotLevel >= 1 || envelope.Build.Class == "warlock" && choice == srd521.CohortMaskOfManyFaces && intent.SlotLevel == 0) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Disguise Self requires the ordinary isolated Sorcerer cast or the selected Warlock Mask of Many Faces with no slot."
+	if spell.ID == srd521.DisguiseSelfSpell && ((choice == srd521.CohortMaskOfManyFaces) != (intent.SlotLevel == 0) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Cast Disguise Self with a spell slot, or through Mask of Many Faces without one. Metamagic can't be used with it."
 		return result, nil
 	}
-	if spell.ID == srd521.SilentImageSpell && (!(envelope.Build.Class == "sorcerer" && choice == "" && srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel) || envelope.Build.Class == "warlock" && choice == srd521.CohortMistyVisions && intent.SlotLevel == 0 || (envelope.Build.Class == "sorcerer" || envelope.Build.Class == "warlock") && choice == srd521.SilentImageMove && intent.SlotLevel == 0) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Silent Image requires the isolated Sorcerer slot, the selected Warlock Misty Visions with no slot, or actual slotless Magic movement of its live image."
+	if spell.ID == srd521.SilentImageSpell && ((choice == "") != srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Cast Silent Image with a spell slot, or through Misty Visions without one. Moving your image takes no slot. Metamagic can't be used with it."
 		return result, nil
 	}
-	if spell.ID == srd521.EnthrallSpell && (envelope.Build.Class != "warlock" || choice != "" || intent.SlotLevel < 2) {
-		preview.Reason = "Enthrall requires the isolated Warlock ordinary cast."
+	if spell.ID == srd521.EnthrallSpell && intent.SlotLevel < 2 {
+		preview.Reason = "Cast Enthrall with a level 2 or higher slot."
 		return result, nil
 	}
-	if spell.ID == srd521.MajorImageSpell && (envelope.Build.Class != "sorcerer" || !((choice == "" && srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel)) || (choice == srd521.MajorImageMove && intent.SlotLevel == 0)) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Major Image needs the isolated Sorcerer ordinary slot 3–9 cast or its own slotless Magic movement."
+	if spell.ID == srd521.MajorImageSpell && ((choice == "") != srd521.DepictionInitialSlot(spell.ID, intent.SlotLevel) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Cast Major Image with a level 3 or higher slot. Moving your image takes no slot. Metamagic can't be used with it."
 		return result, nil
 	}
 	if (spell.ID == srd521.DancingLightsSpell || spell.ID == srd521.MageHandSpell) && (intent.SlotLevel != 0 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
 		preview.Reason = "Choose this cantrip without a slot or Metamagic."
 		return result, nil
 	}
-	if spell.ID == srd521.FlamingSphereSpell && (envelope.Build.Class != "sorcerer" || choice != "" || intent.SlotLevel != 2 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Only the isolated Sorcerer level-two stationary placement is qualified."
+	if spell.ID == srd521.FlamingSphereSpell && (intent.SlotLevel < 2 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Cast Flaming Sphere with a level 2 or higher slot and no Metamagic."
 		return result, nil
 	}
-	if spell.ID == srd521.MinorIllusionSpell && (envelope.Build.Class != "sorcerer" || (choice != srd521.MinorIllusionSound && choice != srd521.MinorIllusionImage) || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Only the isolated Sorcerer sound or static object image modes are available. Other variants are not qualified."
+	if spell.ID == srd521.MinorIllusionSpell && len(srd521.MetamagicPicks(intent.EntryID)) > 0 {
+		preview.Reason = "Metamagic can't be used with Minor Illusion."
 		return result, nil
 	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
@@ -1634,9 +1633,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	casting := envelope.Build.Casting
-	dispelHigher := srd521.PaladinLevel(sheet) == 13 && casting.SpellCohort.Profile == srd521.PaladinCastProfile
-	if spell.ID == srd521.DispelMagicLow && (intent.SlotLevel != 3 && !(dispelHigher && intent.SlotLevel == 4) || len(srd521.MetamagicPicks(intent.EntryID)) != 0) {
-		preview.Reason = "Choose a slot authorized for this isolated Dispel Magic casting."
+	if spell.ID == srd521.DispelMagicLow && (intent.SlotLevel < 3 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
+		preview.Reason = "Cast Dispel Magic with a level 3 or higher slot and no Metamagic."
 		return result, nil
 	}
 	srd521.InitiateCastSheet(sheet, &envelope.Build, intent.EntryID)
@@ -1658,7 +1656,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	if spell.ID == srd521.SummonDragonSpell && len(picks) > 0 {
-		preview.Reason = "Metamagic is not qualified for this Summon Dragon manifestation."
+		preview.Reason = "Metamagic can't be used with Summon Dragon."
 		return result, nil
 	}
 	if len(picks) > 0 {
@@ -1731,22 +1729,17 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.ConjuredChoice(choice):
 		blocked, err = prepareConjured(ctx, database, campaign, pc, plan, self)
 	case spell.ID == srd521.ConjureAnimalsSpell:
-		if envelope.Build.Class != "ranger" || choice != "" || intent.SlotLevel < 3 || len(srd521.MetamagicPicks(intent.EntryID)) != 0 {
-			blocked = "Conjure Animals needs the isolated Ranger placement cast with a level 3 or higher slot."
+		if intent.SlotLevel < 3 || len(picks) > 0 {
+			blocked = "Cast Conjure Animals with a level 3 or higher slot and no Metamagic."
 		} else {
 			blocked, err = prepareConjureAnimals(ctx, database, campaign, pc, plan)
 		}
 	case spell.ID == srd521.DispelMagicLow:
-		plan.DispelHigher = dispelHigher
-		if dispelHigher {
-			preview.Options = append(preview.Options, "Spell effects at or below the selected slot end automatically. Each higher supported spell needs a separate Charisma check.")
-		} else {
-			preview.Options = append(preview.Options, "This isolated cast cannot check higher-level effects.")
-		}
+		preview.Options = append(preview.Options, "Spells cast at or below your slot's level end. Each higher spell needs its own "+srd521.AbilityLabel(sheet.Spellcasting.Ability)+" check.")
 		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
 	case srd521.FamiliarTouchEntry(intent.EntryID):
 		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) > 0 {
-			blocked = "Familiar touch delivery is qualified only for the native Wizard touch buff."
+			blocked = "Only a Wizard can deliver this spell through a familiar, without Metamagic."
 		} else {
 			blocked, err = prepareFamiliarTouch(ctx, database, campaign, pc, plan, now, lock)
 		}
@@ -1771,7 +1764,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 	case spell.ID == srd521.DimensionDoorSpell:
 		if len(picks) != 0 {
-			blocked = "Dimension Door only accepts the exact separately authorized offer."
+			blocked = "Metamagic can't be used with Dimension Door."
 		} else {
 			blocked, err = prepareDimensionDoor(ctx, database, campaign, pc, plan, now, lock)
 		}
@@ -1780,8 +1773,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
 		blocked, err = prepareHallucinatoryTerrain(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.ResilientSphereSpell:
-		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) != 0 {
-			blocked = "Resilient Sphere admission is available only to the native isolated Wizard."
+		if len(picks) > 0 {
+			blocked = "Metamagic can't be used with Resilient Sphere."
 		} else {
 			plan.Targets, err = sphereTargets(ctx, database, campaign, pc, self, lock)
 		}
@@ -2572,8 +2565,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if spell.ID == srd521.PrayerOfHealingSpell {
 			target.PrayerHitDice = srd521.PrayerHitDiceAvailable(t.Raw)
 		}
-		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID], plan.DispelHigher) {
-			target.UnavailableReason = "This fixture cannot resolve all spell effects on that target."
+		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID]) {
+			target.UnavailableReason = "Dispel Magic can't end every spell on that target yet."
 		}
 		if charmed.PlayerCharmedBy(t.ID) {
 			target.UnavailableReason = "You are Charmed by this creature and can't attack it."
@@ -2722,7 +2715,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, *plan.MagicAura)
 	}
 	if plan.DispelLinks != nil {
-		revision = append(revision, plan.DispelLinks, plan.DispelHigher)
+		revision = append(revision, plan.DispelLinks)
 	}
 	if plan.ArcaneFocus != uuid.Nil {
 		revision = append(revision, plan.ArcaneFocus, plan.ArcaneFocusSource)
@@ -3034,7 +3027,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1})
 	case choice == srd521.CohortIntervention:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceDivineIntervention, Amount: 1})
-	case choice == srd521.CohortArcanum:
+	case srd521.ArcanumCast(&envelope.Build, spell, choice):
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
 	case srd521.WildCompanionShapeCast(choice):

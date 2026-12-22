@@ -56,7 +56,7 @@ func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 			return "", err
 		}
 		if e != nil && e.Status == "active" {
-			return "Major Image movement is qualified outside encounters only.", nil
+			return "The image can't be moved during an encounter yet.", nil
 		}
 		p.MajorImageMove = &MajorImageMovePlan{Before: *m, Move: move}
 		return "", nil
@@ -77,7 +77,7 @@ func prepareMajorImage(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 		return "", err
 	}
 	if e != nil && e.Status == "active" {
-		return "Major Image initial placement is qualified outside encounters only.", nil
+		return "This image can't be cast during an encounter yet.", nil
 	}
 	if spell == srd521.MajorImageSpell && slot >= 4 {
 		active, ok := ReadPermanentMajorImages(pc.Stats)
@@ -253,7 +253,7 @@ func prepareMajorImageObservation(ctx context.Context, db statedb.DBTX, campaign
 			return nil, err
 		}
 		if e != nil && e.Status == "active" {
-			p.Reason = "Major Image Study/interaction is qualified outside encounters only."
+			p.Reason = "The image can't be studied or touched during an encounter yet."
 			return result, nil
 		}
 	}

@@ -13,8 +13,7 @@ Shocking Grasp, Sleep, Sleet Storm, Stinking Cloud and Web. It is a
 test fixture: it grants no production class, level or spell eligibility.
 The class feature Sorcerer, Wizard and [Paladin](paladin-features.md#spellcasting-855)
 cast cohort spells through the same path with their own entitlement and slots;
-the Paladin also casts Divine Smite, Divine Favor and Shield of Faith, which no
-other class can prepare. The class feature [Cleric](cleric-features.md#spellcasting-556-503) casts with Wisdom from the printed Cleric list and its Life Domain spells. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
+the Paladin also casts Divine Smite and Divine Favor, which only its list has. The class feature [Cleric](cleric-features.md#spellcasting-556-503) casts with Wisdom from the printed Cleric list and its Life Domain spells. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
 the printed Druid list and its Circle of the Land spells. The class feature [Bard](bard-features.md#spellcasting-502-503) casts with Charisma from the printed Bard list, with Magical Secrets and Magical Discoveries spells. The class feature [Warlock](warlock-features.md#pact-magic) casts with Charisma
 from its Pact Magic slots. A feat selection fixture with the Magic Initiate cast entitlement casts its chosen spells with each selection's ability, with a free cast of the level 1 spell once per Long Rest ([Magic Initiate casting](feat-selection.md#magic-initiate-casting-386)). An
 entitled test Ranger casts the [Ranger spells](#ranger-spells) below and any cohort
@@ -26,6 +25,17 @@ path; see [Wizard and Sorcerer fixtures](wizard-and-sorcerer.md#casting-1179-177
 Source: SRD 5.2.1 PDF pp. 104-107, 111, 121-123, 135, 137-138, 145-148,
 158-159, 163 and 173, and the Circle spell entries on pp. 107-175, CC-BY-4.0; see [the conformance notes](srd-5.2.1-conformance.md). The
 trusted facts, restrictions and turn rules below are Edda adaptations.
+
+## Which class can cast a spell
+
+A class casts each spell on its printed list, from the level that has a slot for it. The list
+is the only class check: `ClassSpellList` reads it for creation and `CohortEntitledAt` lets a
+class cast what it holds. Spells a feature adds, such as
+Magical Secrets, Book of Shadows, Druidic Warrior and subclass spells, cast the same way.
+Extras stay with their class: Metamagic (Sorcerer), Misty Visions and Mask of Many Faces
+(Warlock invocations), and Dragon Companion (Draconic Sorcerer).
+`TestEveryClassCastsItsPrintedSpells` and `TestIntegrationEveryClassPreviewsItsPrintedSpells`
+check every class and spell; `TestIntegrationSpellsConfirmForNewlyAllowedClasses` confirms casts.
 
 ## Entitlement
 
@@ -563,7 +573,7 @@ the caster ruled inside dispels a Continual Flame on an object it carries.
 An encounter without the ruling reads no light, so stored encounters play as
 before. Between two NPCs Edda keeps no sight ruling, so light doesn't change
 their attacks. [Dancing Lights and Mage Hand](wizard-cantrips.md) use
-explicit scene positions on isolated Wizard and Sorcerer fixtures.
+explicit scene positions, for any class that has the cantrip.
 **Not played:** Sunburst dispelling Darkness
 (#1413), which needs an overlap ruling between two areas; Blindsight in the
 dark. Truesight (True Seeing, or a stat block's) sees in Darkness and magical
@@ -725,6 +735,9 @@ Nothing here grants production casting.
 | Bestow Curse (3) | Touch (a foe the encounter holds within 5 feet), Concentration up to 1 minute, 10 minutes with a level 4 slot. A Wisdom save (the foe's ruled Wisdom save) or one curse of the caster's choice, a turn effect on the foe (`TurnEffectBestowCurse`): **an ability** (`:strength`, `:wisdom`...), Disadvantage on its saving throws with that ability (Edda rolls no NPC ability check); **`:attack`**, Disadvantage on its attack rolls against the player; **`:dodge`**, a Wisdom save at the start of each of its turns or it takes the Dodge action: no action, and attack rolls against it have Disadvantage and its Dexterity saves Advantage until its next turn; **`:necrotic`**, 1d8 Necrotic more (two dice on a Critical Hit) when the player's weapon attack, Unarmed Strike or spell attack hits it. A level 5 or higher slot (#1844) needs no Concentration and lasts 8 hours (level 5 or 6), 24 hours (7 or 8) or until dispelled (9): `BestowCurseDuration` gives the printed span, the cast keeps the caster's Concentration on another spell and starts none, and the turn effect is not tied to Concentration. Edda holds an effect only for an encounter, so such a curse lasts to the end of the encounter (`bestowCurseForeverRounds` stands for "until dispelled"); Dispel Magic does not reach it, and the receipt says so. Remove Curse ends any Bestow Curse on a creature the caster touches. The damage of a saving-throw spell adds no Necrotic yet. |
 | Confusion (4) | A ruled Sphere (a 10-foot radius, 5 feet more for each slot level above 4; the `srd521_spell_areas` ruling states it) within 90 feet, Concentration up to 1 minute. Each ruled creature makes a Wisdom save. A foe that fails can't take Reactions (no Opportunity Attack) and rolls a d10 at the start of each of its turns: 1 to 6 no action and no move (a 1 also moves it in a random direction, which Edda has no map to apply), 7 or 8 no move and one attack, if the player is within its reach, otherwise no action, 9 or 10 its usual turn. At the end of each of its turns it saves again; a success ends the spell on it. A creature outside the encounter saves and the receipt says no turn order is tracked for it. An ally within a foe's reach is not a candidate for the 7-8 attack. |
 
+Every class that has Dispel Magic casts it with a level 3 or higher slot. A spell above the slot's
+level needs a check with the caster's own spellcasting ability (DC 10 plus the spell's level).
+
 **Not done.** Dispel Magic's remaining parts wait for open blockers (#355, #359).
 Enlarge/Reduce's Enlarge option is in the [fifth wave](#fifth-wave-sorcerer-spell-items-2151) and its Reduce option waits for the other items (#1308, #1309); Counterspell's player trigger
 (#1277, #1278) is its own window.
@@ -846,8 +859,9 @@ cast with Subtle Spell, draws nothing. Edda's old d20 next-turn delay is not the
   outside are not stopped. Edda has no map to say who is inside an immobile barrier, so the spell is
   not a cohort spell and nothing calls the function.
 
-Not done: True Strike (#1429). It makes a weapon attack inside a cast, and the Sorcerer and Wizard
-fixtures have no weapon training for the weapon-attack path to check.
+True Strike (#1429) makes a weapon attack inside a cast. Any class that has the cantrip uses it, with
+its own spellcasting ability and a weapon it is proficient with. A weapon known only through Pact of
+the Blade is not accepted yet.
 
 Tests: `spell_coverage5_test.go` and `sorcerer_spells_wave2_integration_test.go`.
 

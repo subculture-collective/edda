@@ -67,7 +67,7 @@ func prepareSeeming(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 		return "", err
 	}
 	if e != nil && e.Status == "active" {
-		return "Seeming is qualified outside encounters only.", nil
+		return "Seeming can't be cast during an encounter yet.", nil
 	}
 	p.Targets, p.Seeming, err = SeemingCandidates(ctx, db, campaign, pc, r, rangeFeet, lock)
 	p.MaxTargets = srd521.SeemingMaxWitnesses
@@ -244,7 +244,7 @@ func prepareSeemingObservation(ctx context.Context, db statedb.DBTX, campaign do
 			return nil, err
 		}
 		if e != nil && e.Status == "active" {
-			p.Reason = "Seeming Study/inspection is qualified outside encounters only."
+			p.Reason = "The disguise can't be studied or inspected during an encounter yet."
 			return r, nil
 		}
 	}

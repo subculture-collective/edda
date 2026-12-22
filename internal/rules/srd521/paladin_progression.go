@@ -2,7 +2,6 @@ package srd521
 
 import (
 	"fmt"
-	"slices"
 )
 
 // The Paladin class table (SRD 5.2.1 PDF pp. 53-57; adapted, see Attribution)
@@ -79,12 +78,6 @@ func paladinAlwaysPrepared(b *Build, level int) []string {
 		out = append(out, DevotionSpells(level)...)
 	}
 	return out
-}
-
-// paladinDispel reports the Paladin that may cast Dispel Magic: the level 13
-// fixture that prepared it, or an Oath of Devotion Paladin that always has it.
-func paladinDispel(b *Build, level int) bool {
-	return level == 13 || slices.Contains(paladinAlwaysPrepared(b, level), DispelMagicLow)
 }
 
 // paladinRows adds the class table's rows that no other projection lists.

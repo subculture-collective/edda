@@ -2,12 +2,16 @@ package srd521
 
 import "strings"
 
-// TrueStrikeTraining reads the pinned Sorcerer's simple-weapon training
-// without opening ordinary weapon actions for the isolated caster.
+// TrueStrikeTraining reads the caster's class weapon training without opening
+// ordinary weapon actions for a character that only casts.
 func TrueStrikeTraining(sheet *CharacterSheet, w Weapon) bool {
 	return sheet != nil && IsSpellCohortFixture(sheet) && sheet.Spellcasting != nil &&
-		sheet.Spellcasting.Ability == "charisma" && CasterClassLevel(sheet) >= 1 && CasterClassLevel(sheet) <= 20 && strings.HasPrefix(sheet.Scope, "sorcerer-") &&
-		w.ProficiencyCategory == "simple"
+		WeaponProficient(scopeClass(sheet), w.ItemWeapon)
+}
+
+func scopeClass(sheet *CharacterSheet) string {
+	class, _, _ := strings.Cut(sheet.Scope, "-")
+	return class
 }
 
 func TrueStrikeModifier(sheet *CharacterSheet, w Weapon) (Value, error) {
