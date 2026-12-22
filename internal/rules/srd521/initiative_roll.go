@@ -3,7 +3,7 @@ package srd521
 import "fmt"
 
 // InitiativeRoll is the player's Initiative roll when Advantage or
-// Disadvantage touches it (SRD 5.2.1 PDF pp. 7, 13, 29 and 184). With one of
+// Disadvantage, or a Halfling's Luck, touches it (SRD 5.2.1 PDF pp. 7, 13, 29 and 184). With one of
 // them two d20s are rolled and one is kept; with both they cancel and one is
 // rolled.
 type InitiativeRoll struct {
@@ -11,7 +11,9 @@ type InitiativeRoll struct {
 	Dice         []CheckDie `json:"dice"`
 	Advantage    []string   `json:"advantage,omitempty"`
 	Disadvantage []string   `json:"disadvantage,omitempty"`
-	SourceIDs    []string   `json:"source_ids"`
+	// Luck records the 1 a Halfling's Luck rerolled; Dice hold the new face.
+	Luck      *LuckReroll `json:"luck,omitempty"`
+	SourceIDs []string    `json:"source_ids"`
 }
 
 // InitiativeCircumstances lists what gives the character's own Initiative roll
@@ -35,19 +37,26 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 }
 
 // RollInitiativeDie rolls the d20 once for the encounter and returns the kept
-// value. The receipt is nil for an ordinary roll.
-func RollInitiativeDie(advantage, disadvantage []string, dice Dice) (int, *InitiativeRoll, error) {
-	die, rolled, mode, err := rollNaturalD20(advantage, disadvantage, dice)
+// value. The receipt is nil for an ordinary roll. lucky says the roller has a
+// Halfling's Luck.
+func RollInitiativeDie(advantage, disadvantage []string, lucky bool, dice Dice) (int, *InitiativeRoll, error) {
+	die, rolled, mode, luck, err := rollNaturalD20(advantage, disadvantage, lucky, dice)
 	if err != nil {
 		if dice == nil {
 			return 0, nil, err
 		}
 		return 0, nil, fmt.Errorf("invalid initiative dice")
 	}
-	if len(advantage) == 0 && len(disadvantage) == 0 {
+	if len(advantage) == 0 && len(disadvantage) == 0 && luck == nil {
 		return die, nil, nil
 	}
-	sources := []string{prefix + "combat/initiative", prefix + "d20-tests/advantage-disadvantage"}
+	sources := []string{prefix + "combat/initiative"}
+	if len(advantage) > 0 || len(disadvantage) > 0 {
+		sources = append(sources, prefix+"d20-tests/advantage-disadvantage")
+	}
+	if luck != nil {
+		sources = append(sources, HalflingSource)
+	}
 	for _, label := range advantage {
 		if label == FeralInstinctAdvantage {
 			sources = append(sources, feralInstinctSource)
@@ -59,15 +68,12 @@ func RollInitiativeDie(advantage, disadvantage []string, dice Dice) (int, *Initi
 	if len(disadvantage) > 0 {
 		sources = append(sources, incapacitatedSource)
 	}
-	return die, &InitiativeRoll{Mode: mode, Dice: rolled, Advantage: advantage, Disadvantage: disadvantage, SourceIDs: sources}, nil
+	return die, &InitiativeRoll{Mode: mode, Dice: rolled, Advantage: advantage, Disadvantage: disadvantage, Luck: luck, SourceIDs: sources}, nil
 }
 
 // rollNaturalD20 keeps one face under the standard D20 Test cancellation
 // rule. Only supported callers identify the source of each circumstance.
-func rollNaturalD20(advantage, disadvantage []string, dice Dice) (int, []CheckDie, string, error) {
-	if dice == nil {
-		return 0, nil, "", fmt.Errorf("dice source required")
-	}
+func rollNaturalD20(advantage, disadvantage []string, lucky bool, dice Dice) (int, []CheckDie, string, *LuckReroll, error) {
 	mode := "ordinary"
 	switch {
 	case len(advantage) > 0 && len(disadvantage) == 0:
@@ -79,18 +85,18 @@ func rollNaturalD20(advantage, disadvantage []string, dice Dice) (int, []CheckDi
 	if mode != "ordinary" {
 		count = 2
 	}
+	faces, luck, err := rollD20s(count, roller{lucky: lucky}, dice)
+	if err != nil {
+		return 0, nil, "", nil, err
+	}
 	rolled := []CheckDie{}
 	kept := 0
-	for i := range count {
-		value := dice.Intn(20) + 1
-		if value < 1 || value > 20 {
-			return 0, nil, "", fmt.Errorf("invalid d20")
-		}
+	for i, value := range faces {
 		rolled = append(rolled, CheckDie{Sides: 20, Value: value})
 		if (mode == "advantage" && value > rolled[kept].Value) || (mode == "disadvantage" && value < rolled[kept].Value) {
 			kept = i
 		}
 	}
 	rolled[kept].Kept = true
-	return rolled[kept].Value, rolled, mode, nil
+	return rolled[kept].Value, rolled, mode, luck, nil
 }

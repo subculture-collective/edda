@@ -1,10 +1,12 @@
 import type { AttackReceipt as Receipt } from '../../api/types';
 import { BlessDie } from './BlessDie';
+import { LuckLine } from './LuckLine';
 import { ResistanceNote } from './ResistanceNote';
 
 export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  return <details className="border border-jade/20 p-3"><summary className="min-h-11 cursor-pointer py-2 text-jade">{receipt.weapon} against {receipt.target}: {receipt.outcome} · {receipt.damage} {receipt.damage_type}</summary>
  <p>Attack: d20 {receipt.die} + {receipt.modifier.value}{receipt.bless && ` + Bless ${receipt.bless.die}`} = {receipt.total}</p>
+ <LuckLine luck={receipt.luck} />
  <BlessDie bless={receipt.bless} />
  <p>Damage: {receipt.damage_dice.length ? receipt.damage_dice.join(' + ') : 'No damage dice'} + {receipt.damage_modifier} = {receipt.resistance?.before ?? receipt.damage}</p>
  {receipt.savage_attacker && <p>Savage Attacker: the weapon dice rolled {receipt.savage_attacker.rolls.map(roll => roll.dice.join(' + ')).join(' and ')}{receipt.savage_attacker.chosen ? `; you used the ${receipt.savage_attacker.chosen === 1 ? 'first' : 'second'} roll.` : '; the choice waits and no damage has applied yet.'}</p>}

@@ -11,13 +11,15 @@ function conditionText(actor: Actor) {
  return [...new Set([...flags, ...(actor.instances?.map(instance => instance.condition) ?? [])])].map(capitalized).join(', ');
 }
 
-// With only Advantage or Disadvantage two d20s were rolled; with both, one.
+// With only Advantage or Disadvantage two d20s were rolled; with both or neither, one.
 function initiativeText({ name, initiative_die, initiative_roll: roll }: Actor) {
  if (!roll) return '';
+ const luck = roll.luck ? ` Luck: ${roll.luck.rolled} rerolled to ${roll.luck.new}.` : '';
+ if (!roll.advantage?.length && !roll.disadvantage?.length) return `${name} rolled Initiative: d20 ${initiative_die}.${luck}`;
  const dice = roll.dice.map(die => die.value).join(' and ');
- if (roll.mode === 'ordinary') return `${name}'s Advantage (${roll.advantage?.join(', ')}) and Disadvantage (${roll.disadvantage?.join(', ')}) cancel: one d20, ${initiative_die}.`;
+ if (roll.mode === 'ordinary') return `${name}'s Advantage (${roll.advantage?.join(', ')}) and Disadvantage (${roll.disadvantage?.join(', ')}) cancel: one d20, ${initiative_die}.${luck}`;
  const sources = (roll.mode === 'advantage' ? roll.advantage : roll.disadvantage)?.join(', ');
- return `${name} rolled Initiative with ${roll.mode === 'advantage' ? 'Advantage' : 'Disadvantage'} (${sources}): d20 ${dice}, kept ${initiative_die}.`;
+ return `${name} rolled Initiative with ${roll.mode === 'advantage' ? 'Advantage' : 'Disadvantage'} (${sources}): d20 ${dice}, kept ${initiative_die}.${luck}`;
 }
 
 /** Public, server-derived initiative and the active actor's remaining budget. */

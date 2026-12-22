@@ -13,7 +13,7 @@ func TestHeroicInspirationRerollKeepsTheWorseFaceAndBless(t *testing.T) {
 	if !ok {
 		t.Fatal("window did not open")
 	}
-	r, err := ResolveHeroicInspiration(*w, true, HeroicUse, &zeroFaces{4})
+	r, err := ResolveHeroicInspiration(*w, true, false, HeroicUse, &zeroFaces{4})
 	if err != nil || r.HeldAfter || r.ReplacementDie != 4 || r.OriginalDie != 17 || r.Final.Total != 9 || r.Original.Total != 22 || r.Final.Dice[0].Value != 4 || r.Original.Dice[0].Value != 17 {
 		t.Fatalf("use: %+v %v", r, err)
 	}
@@ -21,7 +21,7 @@ func TestHeroicInspirationRerollKeepsTheWorseFaceAndBless(t *testing.T) {
 		t.Errorf("the reroll disclosed an outcome: %+v", r.Final)
 	}
 	// Declining rolls nothing, spends nothing and keeps the original.
-	d, err := ResolveHeroicInspiration(*w, true, HeroicDecline, nil)
+	d, err := ResolveHeroicInspiration(*w, true, false, HeroicDecline, nil)
 	if err != nil || !d.HeldAfter || d.Final.Total != 22 || d.ReplacementDie != 0 {
 		t.Fatalf("decline: %+v %v", d, err)
 	}
@@ -50,13 +50,13 @@ func TestHeroicInspirationWindowNeedsAHeldFlagAndOneReplaceableDie(t *testing.T)
 		}
 	}
 	w, _ := OpenHeroicWindow(true, "a", 5, HeroicAbilityCheck, check)
-	if _, err := ResolveHeroicInspiration(*w, false, HeroicUse, &zeroFaces{4}); err == nil {
+	if _, err := ResolveHeroicInspiration(*w, false, false, HeroicUse, &zeroFaces{4}); err == nil {
 		t.Error("used without holding it")
 	}
-	if _, err := ResolveHeroicInspiration(*w, true, "reroll-twice", &zeroFaces{4}); err == nil {
+	if _, err := ResolveHeroicInspiration(*w, true, false, "reroll-twice", &zeroFaces{4}); err == nil {
 		t.Error("an unknown choice resolved")
 	}
-	if _, err := ResolveHeroicInspiration(*w, true, HeroicUse, &zeroFaces{4, 5}); err != nil {
+	if _, err := ResolveHeroicInspiration(*w, true, false, HeroicUse, &zeroFaces{4, 5}); err != nil {
 		t.Error(err)
 	}
 }

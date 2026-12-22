@@ -118,7 +118,7 @@ func ResolveUnarmedStrike(sheet *CharacterSheet, armorClass int, facts IncomingA
 	if force {
 		damageType = "force"
 	}
-	facts.championCriticalMinimum = ChampionCriticalMinimum(sheet)
+	facts.championCriticalMinimum, facts.lucky = ChampionCriticalMinimum(sheet), HasLuck(sheet)
 	r, err := resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", withExhaustion(sheet, UnarmedModifier(sheet, c.Ability())), modifier, sides, damageType, armorClass, facts, dice)
 	if err != nil {
 		return nil, err

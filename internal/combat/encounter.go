@@ -162,7 +162,10 @@ type EncounterActor struct {
 	// InitiativeRoll records the dice when Advantage or Disadvantage touched
 	// the player's roll.
 	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
-	Speed          int                    `json:"speed,omitempty"`
+	// Lucky says a Halfling's Luck applies to this actor's Initiative roll. It
+	// is read only when the encounter starts and never saved.
+	Lucky bool `json:"-"`
+	Speed int  `json:"speed,omitempty"`
 	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
 	// supplies the turn budget. Zero keeps the legacy walking-only model.
 	WalkBeforeFlight int `json:"walk_before_flight,omitempty"`
@@ -477,6 +480,8 @@ type Encounter struct {
 	// normally five feet; Acrobatic Movement uses ten feet to cross a wall or
 	// liquid surface and end on safe ground.
 	ruledStepFeet int
+	// between is the ruling on the creature in the player's way (between.go).
+	between *Between
 	// jumpFeet comes from this action's live spell check. Never save it for reuse.
 	jumpFeet int
 
@@ -592,7 +597,7 @@ func NewEncounter(player, foe EncounterActor, dexterity int, dice srd521.Dice, a
 	if player.IsIncapacitated() {
 		disadvantage = []string{srd521.IncapacitatedDisadvantage}
 	}
-	p, roll, err := srd521.RollInitiativeDie(advantage, disadvantage, dice)
+	p, roll, err := srd521.RollInitiativeDie(advantage, disadvantage, player.Lucky, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -891,6 +896,17 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return fmt.Errorf("%s", reason)
 			}
 		}
+		var passage *Passage
+		feet := e.ruledMovementFeet()
+		if kind == EncounterApproach {
+			var err error
+			if passage, err = e.Passage(); err != nil {
+				return err
+			}
+			if passage != nil {
+				feet = passage.Feet
+			}
+		}
 		cost, err := e.moveCostFor(kind)
 		if err != nil {
 			return err
@@ -916,7 +932,12 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return fmt.Errorf("Clarify spatial facts before moving.")
 			}
 			space := *e.Space
-			if err := space.Move(kind); err != nil {
+			if passage != nil {
+				err = space.pass(passage)
+			} else {
+				err = space.Move(kind)
+			}
+			if err != nil {
 				return err
 			}
 			e.Space = &space
@@ -929,7 +950,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		e.Budget.Movement -= cost
 		// A jump leaves the ground: only the ground's own steps travel over it.
 		if kind != EncounterJump {
-			e.travel(actor, e.ruledMovementFeet())
+			e.travel(actor, feet)
 			if e.dragging() {
 				e.travel(e.other().ID, e.ruledMovementFeet())
 			}
@@ -942,7 +963,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			e.Budget.JumpUsed = true
 			e.jumpFeet = 0
 		} else {
-			e.Budget.Moved += e.ruledMovementFeet()
+			e.Budget.Moved += feet
 		}
 		if e.Active().Player {
 			e.clearEyebiteFlightRoutes()
@@ -1762,6 +1783,9 @@ func (e *Encounter) MoveCost() int {
 
 func (e *Encounter) moveCost() (int, error) { return e.moveCostFor("") }
 
+// PassageCost is the movement the step through a creature's space takes.
+func (e *Encounter) PassageCost() (int, error) { return e.moveCostFor(EncounterApproach) }
+
 // PrepareJump binds this action's declared distance to the affected
 // creature. Jump moves without changing the declared range to a foe.
 func (e *Encounter) PrepareJump(feet int) {
@@ -1778,7 +1802,16 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		}
 		return srd521.SpellJumpCost(e.jumpFeet, e.Budget.JumpUsed, e.Budget.Movement)
 	}
-	feet := e.ruledMovementFeet()
+	feet, rough := e.ruledMovementFeet(), 0
+	if kind == EncounterApproach {
+		passage, err := e.Passage()
+		if err != nil {
+			return 0, err
+		}
+		if passage != nil {
+			feet, rough = passage.Feet, passage.Rough
+		}
+	}
 	cost := feet + e.ruledStepExtra
 	if e.Active().IsProne() {
 		cost += feet
@@ -1790,7 +1823,7 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	case e.Difficult(e.Active().ID):
 		cost += feet
 	default:
-		cost += e.minorElementalsGroundFeet(kind)
+		cost += rough + e.minorElementalsGroundFeet(kind)
 	}
 	if e.dragging() {
 		drag := srd521.GrappleDragExtra

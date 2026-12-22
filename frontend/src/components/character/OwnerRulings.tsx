@@ -16,6 +16,7 @@ import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
 import { DimensionDoorControl } from './DimensionDoorControl';
 import {TravelMountControl} from './TravelMountControl';
+import { CreatureBetweenControl } from './CreatureBetweenControl';
 import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SeemingControl } from './SeemingControl';
@@ -133,6 +134,7 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
     {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <NutritionDayControl campaignId={campaign.id} actorId={actor}/>}
     {open && <TravelMountControl campaignId={campaign.id} actorId={actor} />}
+    {open && <CreatureBetweenControl key={"between:" + campaign.id + actor} campaignId={campaign.id} actorId={actor} />}
     <ScaledTravel key={"segment-travel:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />
     <ScaledTravel key={campaign.id + actor + "extended"} campaignId={campaign.id} actorId={actor} mode="extended" />
     <ScaledTravel key={campaign.id+actor+"mounted"} campaignId={campaign.id} actorId={actor} mode="mounted"/>

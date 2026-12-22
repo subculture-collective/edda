@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client';
+import type { CheckReceipt } from '../../api/types';
+import { LuckLine } from './LuckLine';
 
 type Choice = { target_id: string; name: string; expected_revision: string; influence: Record<string, string> };
 type Request = { actor_id: string; target_id: string; action_id: string; expected_revision: string; skill?: string };
-type Receipt = { action_id: string; response: string; perceptions?: string[]; check?: { total: number } };
+type Receipt = { action_id: string; response: string; perceptions?: string[]; check?: Pick<CheckReceipt, 'total' | 'luck'> };
 
 export function BeastSpeech({ campaignId, actorId, active }: { campaignId: string; actorId: string; active: boolean }) {
   const path = '/campaigns/' + campaignId + '/character/beast-speech';
@@ -60,7 +62,7 @@ export function BeastSpeech({ campaignId, actorId, active }: { campaignId: strin
     </>)}
     {result && <div aria-label="Saved Beast conversation">
       {result.perceptions?.length ? result.perceptions.map((text, i) => <p key={i}>{text}</p>) : <p>The Beast did not share any observations.</p>}
-      {result.check && <p>Influence check: {result.check.total}</p>}
+      {result.check && <><p>Influence check: {result.check.total}</p><LuckLine luck={result.check.luck} /></>}
     </div>}
   </section>;
 }

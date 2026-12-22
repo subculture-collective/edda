@@ -323,6 +323,8 @@ type EmanationCreature struct {
 	Name       string
 	WisdomSave int
 	Bless      string
+	// Lucky says the creature is a Halfling character: Luck rerolls a 1.
+	Lucky bool
 }
 
 // EmanationSave is the private record of one committed save. Die, modifier and
@@ -335,6 +337,7 @@ type EmanationSave struct {
 	Trigger    string       `json:"trigger"`
 	SaveDC     int          `json:"save_dc"`
 	Die        int          `json:"die"`
+	Luck       *LuckReroll  `json:"luck,omitempty"`
 	Modifier   int          `json:"modifier"`
 	Bless      *BlessRoll   `json:"bless,omitempty"`
 	Total      int          `json:"total"`
@@ -385,15 +388,15 @@ func ResolveEmanationSaves(cast *Concentration, casterID string, turn TurnIdenti
 	}
 	saves := make([]EmanationSave, 0, len(creatures))
 	for _, creature := range creatures {
-		v := dice.Intn(20)
-		if v < 0 || v >= 20 {
-			return nil, fmt.Errorf("invalid d20")
+		faces, luck, err := rollD20s(1, roller{lucky: creature.Lucky, creature: creature.Name}, dice)
+		if err != nil {
+			return nil, err
 		}
 		bless, err := rollBless(creature.Bless, dice)
 		if err != nil {
 			return nil, err
 		}
-		save := EmanationSave{CastID: cast.ID, CreatureID: creature.ID, Creature: creature.Name, Turn: turn, Trigger: trigger, SaveDC: effect.SaveDC, Die: v + 1, Modifier: creature.WisdomSave, Bless: bless, DamageType: effect.DamageType, DamageDice: slices.Clone(damageDice), Rolled: rolled, Damage: rolled}
+		save := EmanationSave{CastID: cast.ID, CreatureID: creature.ID, Creature: creature.Name, Turn: turn, Trigger: trigger, SaveDC: effect.SaveDC, Die: faces[0], Luck: luck, Modifier: creature.WisdomSave, Bless: bless, DamageType: effect.DamageType, DamageDice: slices.Clone(damageDice), Rolled: rolled, Damage: rolled}
 		save.Total = save.Die + save.Modifier + bless.Bonus()
 		save.Success = save.Total >= effect.SaveDC
 		save.Damage = SaveForHalfDamage("wisdom", rolled, save.Success, false)

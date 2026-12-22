@@ -149,6 +149,9 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	}
 	s.Character, s.sheet, s.ability = true, sheet, ability
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
+	if srd521.HasLuck(sheet) {
+		s.Save.Lucky = s.Name
+	}
 	// Haste gives Advantage on Dexterity saving throws.
 	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
 	s.against("")

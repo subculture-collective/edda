@@ -88,6 +88,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/disguise-self":             handlers.AnyRulesWrite,
 	"PUT /character/disguise-audience":         handlers.AnyRulesWrite,
 	"POST /rulings/oil-square":                 handlers.AnyRulesWrite,
+	"POST /rulings/creature-between":           handlers.AnyRulesWrite,
 	"PUT /character/terrain-discovery":         handlers.AnyRulesWrite,
 	"PUT /character/gaze-two-minds":            handlers.AnyRulesWrite,
 	"PUT /character/dispel-depiction":          handlers.AnyRulesWrite,

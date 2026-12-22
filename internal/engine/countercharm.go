@@ -21,6 +21,7 @@ func resolveCountercharm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil || !ok {
 		return nil, ErrActionRefresh
 	}
+	trigger.Lucky = targetID == pcID && srd521.HasLuck(sheet)
 	receipt, err := srd521.ResolveCountercharm(sheet, trigger, dice)
 	if err != nil {
 		return nil, ErrActionRefresh

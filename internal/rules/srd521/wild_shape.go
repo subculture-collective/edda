@@ -319,7 +319,9 @@ func LeaveWildShape(b *Build, now int) (*WildShapeReceipt, error) {
 // ApplyWildShape projects the form in force at now onto the sheet: the
 // form's Armor Class, Speeds, Strength, Dexterity and Constitution replace the
 // Druid's, its proficiencies are added (wild_shape_stats.go), and its attacks
-// are listed. Hit Points, mental scores and class features stay.
+// are listed. Hit Points, mental scores and class features stay. The
+// species traits that HasSpeciesTrait reads don't: they wait until the form
+// ends.
 func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	s := ActiveWildShape(b, now)
 	if s == nil || !HasFeature(sheet, FeatureWildShape) {
@@ -339,6 +341,10 @@ func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	if DruidLevel(sheet) >= BeastSpellsLevel {
 		castNote = "Beast Spells let you cast spells without a costly or consumed Material component"
 	}
+	if HasLuck(sheet) {
+		castNote += "; your Halfling traits wait until the form ends"
+	}
+	sheet.species = nil
 	sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-active", fmt.Sprintf("Wild Shape: %s until campaign second %d (%d seconds left); %s", m.Name, s.Until, s.Until-now, castNote), wildShapeSource, false})
 	for _, a := range wildShapeActions(m) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-attack:" + a.ID, m.Name + ": " + a.Name, m.ID, true})

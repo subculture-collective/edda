@@ -53,8 +53,12 @@ export interface CharacterAbility {
 
 export interface DerivedValue { value: number; derivation: { label: string; value: number; source_id: string }[] }
 export interface BlessRoll { cast_id: string; die: number }
+/** A Halfling's Luck: the d20 that showed a 1 and the roll that replaced it. */
+export interface LuckReroll { rolled: number; new?: number }
+
 export interface CheckReceipt {
   bless?: BlessRoll;
+  luck?: LuckReroll;
   guidance?: BlessRoll;
   burst_of_ingenuity?: number;
   rules_version: string;
@@ -190,6 +194,7 @@ export interface TravelReceipt {
 export interface DeathSaves { successes?: number; failures?: number; stable?: boolean; dead?: boolean }
 export interface ZeroHPReceipt {
   bless?: BlessRoll;
+  luck?: LuckReroll;
  rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'turned-to-dust' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing' | 'death-ward' | 'aura-of-life' | 'hit-point-maximum-0'; reason: string;
  damage?: number; critical?: boolean; remaining?: number; die?: number; outcome?: string; recovery_hours?: number;
  hp_before: number; hp_after: number; max_hp: number; before: DeathSaves; after: DeathSaves;
@@ -959,6 +964,7 @@ export interface ChapterResponse {
 
 export interface AttackReceipt {
   bless?: BlessRoll;
+  luck?: LuckReroll;
  rules_version: string;
  kind: 'martial-attack';
  weapon: string;
@@ -1085,7 +1091,7 @@ export interface SpeedReceipt {
 // Recorded only when Advantage or Disadvantage touched the player's Initiative roll.
 export interface InitiativeRoll {
  mode: 'ordinary' | 'advantage' | 'disadvantage'; dice: { sides: number; value: number; kept: boolean }[];
- advantage?: string[]; disadvantage?: string[]; source_ids: string[];
+ advantage?: string[]; disadvantage?: string[]; luck?: LuckReroll; source_ids: string[];
 }
 /** The player's open Savage Attacker choice: no damage has applied yet. */
 export interface SavageWindow {

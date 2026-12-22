@@ -17,16 +17,31 @@ type HideState struct {
 
 // HideReason says why the player can't Hide now, or "". It reads the declared
 // scene facts: the player's own Heavy Obscurement from a live area, the cover
-// and the line of sight, and the enemy's sight.
+// and the line of sight, the enemy's sight, and the larger creature a Halfling
+// may hide behind.
 func (e *Encounter) HideReason() string {
 	p := e.player()
 	if p.Hidden != nil || p.Conditions.HasFromSource(srd521.ConditionInvisible, srd521.HideSource) {
 		return "You are already hidden."
 	}
-	if e.Space == nil {
+	reason := e.hideReason(*e.npc(), e.Space)
+	if reason == "" {
+		return ""
+	}
+	if behind, refused := e.HiddenBehind(); behind != "" {
+		return ""
+	} else if refused != "" {
+		return refused
+	}
+	return reason
+}
+
+// hideReason says why the player can't Hide from one foe, or "".
+func (e *Encounter) hideReason(foe EncounterActor, space *Space) string {
+	if space == nil {
 		return "Clarify the line of sight and cover before hiding."
 	}
-	return srd521.HideReason(srd521.HideScene{Obscurement: e.Obscurement(p.ID), Cover: e.Space.Cover, LineOfSight: e.Space.LineOfSight, EnemyBlinded: e.npc().Has(srd521.ConditionBlinded)})
+	return srd521.HideReason(srd521.HideScene{Obscurement: e.Obscurement(e.player().ID), Cover: space.Cover, LineOfSight: space.LineOfSight, EnemyBlinded: foe.Has(srd521.ConditionBlinded)})
 }
 
 // StartHide gives the player the Invisible condition from Hide and records the
