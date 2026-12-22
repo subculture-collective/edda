@@ -718,7 +718,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if e.Budget.HasteAction {
 				e.Budget.HasteAction = false
 			} else if err := e.spendAction(true); err != nil {
-				return fmt.Errorf("You already handled one object this turn, and drawing or putting away another takes an action: none is left.")
+				return fmt.Errorf("You already handled one object this turn, and drawing or putting away another takes an action: none is left")
 			}
 		}
 	case srd521.ActionSurge:

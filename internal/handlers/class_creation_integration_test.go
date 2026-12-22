@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -120,9 +120,9 @@ func newCreatedTable(t *testing.T, id string) (*classTable, srd521.BackgroundCre
 	}
 	c := &classTable{t: t, campaign: response.Campaign.ID, dice: &lifecycleIntegrationDice{}, queries: api.queries}
 	t.Cleanup(func() { _, _ = testPool.Exec(context.Background(), "DELETE FROM campaigns WHERE id=$1", c.campaign) })
-	rows, err := api.queries.GetPlayerCharacterByCampaign(t.Context(), dbutil.ToPgtype(c.campaign))
+	rows, err := api.queries.GetPlayerCharacterByCampaign(t.Context(), db.ToPgUUID(c.campaign))
 	c.must(err)
-	c.actor, c.location = dbutil.FromPgtype(rows[0].ID), dbutil.FromPgtype(rows[0].CurrentLocationID)
+	c.actor, c.location = db.FromPgUUID(rows[0].ID), db.FromPgUUID(rows[0].CurrentLocationID)
 	return c, background, choices
 }
 

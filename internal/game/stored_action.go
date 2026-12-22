@@ -12,7 +12,6 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -290,7 +289,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	var updated time.Time
 	var stack int
 	var equipped bool
-	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity,equipped FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND quantity>0`+locking, dbutil.ToPgtype(itemID), dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
+	rows, err := database.Query(ctx, `SELECT properties,updated_at,quantity,equipped FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND item_type='weapon' AND quantity>0`+locking, db.ToPgUUID(itemID), db.ToPgUUID(campaign.ID), db.ToPgUUID(pc.ID))
 	if err != nil {
 		return nil, err
 	}

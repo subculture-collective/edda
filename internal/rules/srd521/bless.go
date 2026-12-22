@@ -165,7 +165,7 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 	source := prefix + "cleric/spellcasting"
 	if record {
 		if slot > 9 || class.Slots[slot-1] == 0 {
-			return nil, fmt.Errorf("Bless requires a spell slot of your class")
+			return nil, fmt.Errorf("casting Bless needs a spell slot of your class")
 		}
 		limit, available, source = slot+2, CastSlotsLeft(sheet, slot), prefix+strings.ToLower(class.Class)+"/spellcasting"
 	} else if slot != 1 {

@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
@@ -39,9 +39,9 @@ func createdPlayer(t *testing.T, class, background, pack string) *circleEnv {
 	e.must(json.Unmarshal(rec.Body.Bytes(), &response))
 	e.campaign = response.Campaign.ID
 	t.Cleanup(func() { _, _ = testPool.Exec(context.Background(), "DELETE FROM campaigns WHERE id=$1", e.campaign) })
-	rows, err := api.queries.GetPlayerCharacterByCampaign(t.Context(), dbutil.ToPgtype(e.campaign))
+	rows, err := api.queries.GetPlayerCharacterByCampaign(t.Context(), db.ToPgUUID(e.campaign))
 	e.must(err)
-	e.mira, e.location = dbutil.FromPgtype(rows[0].ID), dbutil.FromPgtype(rows[0].CurrentLocationID)
+	e.mira, e.location = db.FromPgUUID(rows[0].ID), db.FromPgUUID(rows[0].CurrentLocationID)
 	e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: srd521.ChooseStartingEquipment, EntryID: pack}))
 	return e
 }

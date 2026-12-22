@@ -273,7 +273,7 @@ func ArmorHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc stat
 		return false
 	}
 	_, hand := srd521.ReadHandItem(item.Properties)
-	if !(item.ItemType == "armor" && srd521.IsWearable(equipmentActivationKey(item.Properties))) && !hand {
+	if !hand && (item.ItemType != "armor" || !srd521.IsWearable(equipmentActivationKey(item.Properties))) {
 		return false
 	}
 	kind := srd521.EquipmentEquip

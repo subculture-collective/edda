@@ -45,8 +45,7 @@ for (const width of [1440, 390]) {
     const panel = page.getByRole('tabpanel', { name: 'Character', exact: true });
     const feats = panel.getByRole('region', { name: 'Feats' });
     await expect(feats).toContainText('Fighter level 1 Fighting Style: Defense');
-    await expect(feats).toContainText('Fighter level 4 Ability Score Improvement: open');
-    await expect(feats).toContainText('Preview and confirm the open feat');
+    await expect(feats).toContainText('Fighter level 4 Ability Score Improvement: open. Choose it in the action menu below.');
     const actions = page.getByLabel('Character action');
     await expect(actions.locator('optgroup[label="Feats (each grant taken once)"] option')).toHaveCount(3);
     await actions.selectOption('select-feat:level-4/ability-score-improvement/strength+1,constitution+1');

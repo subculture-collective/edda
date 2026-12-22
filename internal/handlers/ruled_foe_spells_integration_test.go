@@ -35,14 +35,6 @@ func (f ruledTable) confirm(request engine.PreparedAction, face int) *engine.Tur
 	return result
 }
 
-// cast previews a spell on the only target it offers that is npc, then
-// confirms it with every d20 showing face.
-func (f ruledTable) cast(spell string, slot int, npc uuid.UUID, face int) *engine.TurnResult {
-	f.t.Helper()
-	p := f.previewIntent(castIntent(spell, slot))
-	return f.confirm(f.request(p, npc), face)
-}
-
 // ruled replaces the table's fixture creatures with disclosed, admitted ones
 // of one stat block, 30 feet away, and returns them in order.
 func (f ruledTable) ruled(slug string, feet int, names ...string) []uuid.UUID {

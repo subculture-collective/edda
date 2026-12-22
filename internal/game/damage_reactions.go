@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -76,7 +76,7 @@ func RebukeTargetReason(ctx context.Context, database statedb.DBTX, campaignID u
 // RetaliationWeapons are the equipped melee weapons Berserker Retaliation can
 // attack with.
 func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, actor uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY id`, dbutil.ToPgtype(campaignID), dbutil.ToPgtype(actor))
+	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY id`, db.ToPgUUID(campaignID), db.ToPgUUID(actor))
 	if err != nil {
 		return nil, err
 	}
