@@ -311,6 +311,8 @@ export interface CharacterSheetProjection {
   // Exact, server-offered choices for the isolated Sorcerer advancement fixture.
   sorcerer_level_choices?: CasterLevelChoice[];
   wizard_level_choices?: CasterLevelChoice[];
+  // Exact, server-offered choices for the isolated casting Warlock's next level.
+  warlock_level_choices?: CasterLevelChoice[];
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
   progression: { current_xp: number; level_xp: number; next_level_xp: number; source_id: string };
@@ -1061,7 +1063,7 @@ export interface CasterLevelChoice {
   replace?: string[];
 }
 
-export interface AdvancementReceipt { bard_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
+export interface AdvancementReceipt { bard_choices?: string; warlock_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
 
 export interface EquipmentReceipt {
  rules_version: string; kind: string; item_id: string; equipment: string;
