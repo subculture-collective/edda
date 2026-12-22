@@ -514,7 +514,7 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	} else if enter.Skill != "" || enter.Instrument != "" {
 		return nil, fmt.Errorf("only a Bard, Ranger or Rogue entry gains a skill, and only a Bard an instrument")
 	}
-	if a := b.Advancement; a != nil && ((!raising && (a.Entered != enter.Class || a.Raised != "")) || (raising && (a.Raised != enter.Class || a.Entered != "")) || a.Level != level) {
+	if a := b.Advancement; len(b.PriorAdvancements) != 0 || a != nil && ((!raising && (a.Entered != enter.Class || a.Raised != "")) || (raising && (a.Raised != enter.Class || a.Entered != "")) || a.Level != level) {
 		return nil, fmt.Errorf("invalid saved advancement")
 	}
 	if druid := enter.Class == "druid" && !raising; (druid && !validDruidLevelOne(enter.PrimalOrder, enter.DruidSpells)) || (!druid && (enter.PrimalOrder != "" || len(enter.DruidSpells) > 0)) {

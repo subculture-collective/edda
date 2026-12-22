@@ -450,12 +450,6 @@ func (f *FeatureFixture) clone() FeatureFixture {
 var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeatureWildCompanion: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true,
 	FeaturePaladinsSmite: true, FeatureFaithfulSteed: true, FeaturePaladinOath: true, "ability-score-improvement-4": true, "ability-score-improvement-8": true, "ability-score-improvement-12": true, "ability-score-improvement-16": true, "epic-boon": true}
 
-// advancesAsFeatureFixture reports a class whose feature fixture may carry one
-// saved advancement (advancement.go).
-func advancesAsFeatureFixture(class string) bool {
-	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue" || class == "ranger"
-}
-
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
 func IsClassFeatureFixture(sheet *CharacterSheet) bool {
 	return sheet != nil && strings.HasSuffix(sheet.Scope, featureScopeSuffix)
@@ -498,7 +492,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if !supported || f.Profile != FeatureFixtureProfile || !f.Entitled || !validSubclass ||
 		(!druidUnarmored && !fighter && b.Class != "barbarian" && b.Class != "warlock" && (f.ArmorClass < 10 || f.ArmorClass > 30)) ||
 		(b.Casting != nil && !isClassCaster(b)) || b.Wizard != nil ||
-		(b.Advancement != nil && f.BarbarianChoices == nil && !advancesAsFeatureFixture(b.Class)) ||
+		(b.Advancement != nil && b.Class == "barbarian" && f.BarbarianChoices == nil) ||
 		b.FightingStyle != "" || (!fighter && b.Armor != "none" && (b.Armor != "leather-armor" || !trainedWarlockLeather(b))) ||
 		(b.Shield && !fighter && b.Class != "barbarian") || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil ||
 		(b.Class != "wizard" && b.Class != "ranger" && b.Class != "bard" && b.Class != "rogue" && len(b.Expertise) != 0) {
@@ -539,7 +533,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
 	if b.Class == "sorcerer" {
-		if b.Advancement != nil && (!supportedSorcererLevel(level) || !completeSorcererRow(b, level) || b.Advancement.Entered != "" || b.Advancement.Raised != "") {
+		if b.Advancement != nil && (!supportedSorcererLevel(level) || !completeSorcererRow(b, level)) {
 			return nil, fmt.Errorf("invalid saved Sorcerer advancement")
 		}
 		if err := validateSorcererFeatures(level, f); err != nil {
@@ -585,7 +579,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := validateWizardSpellbook(level, f.Subclass, f.Spellbook); err != nil {
 			return nil, err
 		}
-		if b.Advancement != nil && (level < 2 || level > 5 || !completeWizardRow(b, level) || b.Advancement.Entered != "" || b.Advancement.Raised != "") {
+		if b.Advancement != nil && !completeWizardRow(b, level) {
 			return nil, fmt.Errorf("invalid saved Wizard advancement")
 		}
 		if err := validateScholar(level, b); err != nil {
@@ -692,7 +686,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 	}
 	if f.BarbarianChoices != nil {
-		projectBarbarianProgression(sheet, f.BarbarianChoices, level, hp)
+		projectBarbarianProgression(sheet, b, level, hp, xp)
 	}
 	projectWildShape(sheet, f)
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.

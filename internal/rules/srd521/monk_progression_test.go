@@ -83,8 +83,8 @@ func TestMonkAdvancementMatchesSourceRows(t *testing.T) {
 						t.Errorf("missing %s", id)
 					}
 				}
-				if _, ok := SupportedTransition(&f.build, after, total); ok {
-					t.Fatal("repeated advancement")
+				if _, err := Advance(&f.build, after, total, "fixed", nil); err == nil {
+					t.Fatal("advanced again without the next level's XP")
 				}
 			})
 		}

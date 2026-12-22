@@ -20,11 +20,10 @@ var clericRowFeatures = [21][]string{
 	14: {"improved-blessed-strikes"},
 	16: {"ability-score-improvement"},
 	19: {"epic-boon"},
+	20: {"greater-divine-intervention"},
 }
 
-// Cleric level 20 is deliberately excluded. Greater Divine Intervention's
-// Wish choice remains owned by the unfinished Wish work.
-func supportedClericLevel(level int) bool { return level >= 2 && level < 20 }
+func supportedClericLevel(level int) bool { return level >= 2 && level <= 20 }
 
 func completeClericRow(b *Build, level int) bool {
 	if !isClericCaster(b) || level < 1 || level > 20 || b.Multiclass != nil || b.Monk != nil ||
@@ -52,7 +51,10 @@ func projectClericProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	if level >= 19 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/cleric/epic-boon", false})
 	}
-	if b.Advancement == nil && supportedClericLevel(level+1) && xp >= clericLevelXP[level+1] && completeClericRow(b, level) {
+	if level >= 20 {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"greater-divine-intervention", "Greater Divine Intervention (casting Wish isn't playable yet)", subclassCatalogue + "feature/cleric/greater-divine-intervention", false})
+	}
+	if supportedClericLevel(level+1) && xp >= clericLevelXP[level+1] && completeClericRow(b, level) {
 		sheet.ClericLevelChoices = clericLevelChoices(b, level+1)
 	}
 }
@@ -118,7 +120,7 @@ func bindClericStep(b *Build, from int, entries []string) error {
 	if !supportedClericLevel(level) {
 		return fmt.Errorf("this fixture cannot advance to Cleric level %d", level)
 	}
-	if b.Advancement != nil || !completeClericRow(b, from) {
+	if !completeClericRow(b, from) {
 		return fmt.Errorf("complete Divine Order, spells and any subclass or Blessed Strikes choices for the current Cleric level before advancing")
 	}
 	next := cloneWarlockBuild(b)
@@ -189,7 +191,7 @@ func bindClericStep(b *Build, from int, entries []string) error {
 		}
 	}
 	if slices.Contains(asiLevels("cleric"), level) || level == 19 {
-		details = append(details, "Select a feat on the separate feat fixture")
+		details = append(details, chooseFeatAfter)
 	}
 	before, after := FullCasterSlots(from), FullCasterSlots(level)
 	for i, count := range after {

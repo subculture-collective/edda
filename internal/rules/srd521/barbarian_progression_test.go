@@ -107,8 +107,8 @@ func TestBarbarianProgressionSourceRows(t *testing.T) {
 			if after.WalkingSpeed() != speed || BarbarianAttacks(after) != attacks {
 				t.Fatal("incorrect speed or Attack count")
 			}
-			if _, ok := SupportedTransition(&f.build, after, level); ok {
-				t.Fatal("advanced twice")
+			if _, err := Advance(&f.build, after, level, "fixed", nil); err == nil {
+				t.Fatal("advanced again without the next level's XP")
 			}
 		})
 	}

@@ -8,6 +8,9 @@ import (
 // AdvanceLevel is the bounded level transition. EntryID selects HP.
 const AdvanceLevel = "advance-level"
 
+// chooseFeatAfter ends the preview of a level that grants a feat.
+const chooseFeatAfter = "Choose a feat after advancing"
+
 // Advancement records the HP decision and newly acquired, read-only features.
 // Level is the level it gained; the Fighter's saved choice predates it.
 type Advancement struct {
@@ -115,10 +118,7 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 		}
 		return monkTransition(t, b, sheet)
 	}
-	if b.Advancement != nil {
-		return LevelTransition{}, false
-	}
-	if b.Class == "fighter" && level == 1 && sheet.Spellcasting == nil && !IsClassFixture(sheet) && !IsClassFeatureFixture(sheet) {
+	if b.Class == "fighter" && level == 1 && b.Advancement == nil && sheet.Spellcasting == nil && !IsClassFixture(sheet) && !IsClassFeatureFixture(sheet) {
 		return fighterTransition, true
 	}
 	if b.Class == "barbarian" && level == 4 && IsBarbarianFixture(sheet) {
@@ -260,6 +260,9 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 	if t.Raise {
 		a.Raised = t.Class
 	}
+	if b.Advancement != nil {
+		b.PriorAdvancements = append(slices.Clone(b.PriorAdvancements), *b.Advancement)
+	}
 	b.Advancement = a
 	b.HitDice++
 	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, WizardChoices: wizardChoices, ClericChoices: clericChoices, SorcererChoices: sorcererChoices, BardChoices: bardChoices, WarlockChoices: warlockChoices, ClassChoices: classChoices, FighterChoices: fighterChoices, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
@@ -271,6 +274,22 @@ func AdvanceFighter(b *Build, sheet *CharacterSheet, choice string, dice Dice) (
 		return nil, fmt.Errorf("fighter level 1, 300 earned XP and an explicit HP choice required")
 	}
 	return Advance(b, sheet, 1, choice, dice)
+}
+
+// advancementHistory returns every saved gain, oldest first. The gains end at
+// level with none missing. Levels below the first had the fixed Hit Points.
+func advancementHistory(b *Build, level int) ([]Advancement, error) {
+	if b.Advancement == nil {
+		if len(b.PriorAdvancements) != 0 {
+			return nil, fmt.Errorf("invalid saved advancements")
+		}
+		return nil, nil
+	}
+	history := append(slices.Clone(b.PriorAdvancements), *b.Advancement)
+	if len(history) > level-1 || slices.ContainsFunc(history, func(a Advancement) bool { return a.Entered != "" || a.Raised != "" }) {
+		return nil, fmt.Errorf("invalid saved advancements")
+	}
+	return history, nil
 }
 
 // savedAdvancementTerm validates a saved non-Fighter advancement at level and

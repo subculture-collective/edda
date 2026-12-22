@@ -24,7 +24,7 @@ func projectRangerProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	if level >= 19 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/ranger/epic-boon", false})
 	}
-	if b.Advancement == nil && level < 20 && xp >= clericLevelXP[level+1] && completeRangerRow(b, level) {
+	if level < 20 && xp >= clericLevelXP[level+1] && completeRangerRow(b, level) {
 		sheet.RangerLevelChoices = rangerLevelChoices(b, level+1)
 	}
 }
@@ -98,7 +98,7 @@ func bindRangerStep(b *Build, from int, entries []string) error {
 	if level < 2 || level > 20 {
 		return fmt.Errorf("this fixture cannot advance to Ranger level %d", level)
 	}
-	if b.Advancement != nil || !completeRangerRow(b, from) {
+	if !completeRangerRow(b, from) {
 		return fmt.Errorf("complete the current Ranger level's spells, Deft Explorer, Fighting Style and Hunter choices before advancing")
 	}
 	next := cloneWarlockBuild(b)

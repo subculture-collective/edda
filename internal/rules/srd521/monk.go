@@ -134,7 +134,7 @@ func monkAbilities(abilities map[string]int, level int) map[string]int {
 func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Monk
 	other := *b
-	other.Monk, other.Shield, other.Advancement = nil, false, nil
+	other.Monk, other.Shield, other.Advancement, other.PriorAdvancements = nil, false, nil, nil
 	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
 	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, monkAbilities(b.Abilities, level), level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Monk projection: the entitled isolated fixture, unarmored or in chain mail, only")

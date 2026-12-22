@@ -27,6 +27,21 @@ func completeProgressionWizard(t *testing.T, level int) *featureBuild {
 			}
 		}
 	}
+	book := f.build.Features.Spellbook
+	pick := func(spellLevel, count int, action bool) []string {
+		for _, spell := range WizardSpellList() {
+			if spell.Level == spellLevel && !slices.Contains(book.Book, spell.ID) {
+				book.Book = append(book.Book, spell.ID)
+			}
+		}
+		return unpreparedBookSpells(book, nil, spellLevel, action)[:count]
+	}
+	if level >= MasteryLevelMin {
+		book.Mastery = append(pick(1, 1, true), pick(2, 1, true)...)
+	}
+	if level >= SignatureLevelMin {
+		book.Signature = pick(SignatureSpellLevel, 2, false)
+	}
 	if !completeWizardRow(&f.build, level) {
 		t.Fatalf("incomplete constructed Wizard %d: %+v", level, f.build)
 	}
@@ -38,14 +53,15 @@ func wizardEntries(groups []CasterLevelChoice) string {
 	learned, prepared := map[string]bool{}, map[string]bool{}
 	for _, group := range groups {
 		for _, id := range group.Options {
-			if learned[id] || (group.Verb == "prepare-wizard-spell" && prepared[id]) {
+			keeps := group.Verb == "prepare-wizard-spell" || strings.HasPrefix(group.Verb, "mastery-level-") || group.Verb == "signature-spell"
+			if learned[id] || keeps && prepared[id] {
 				continue
 			}
 			entries = append(entries, group.Verb+"/"+id)
 			if group.Verb == "learn-wizard-spell" || group.Verb == "learn-savant" || group.Verb == "learn-wizard-cantrip" {
 				learned[id] = true
 			}
-			if group.Verb == "prepare-wizard-spell" {
+			if keeps {
 				prepared[id] = true
 			}
 			if len(entriesForVerb(entries, group.Verb)) == group.Count {
@@ -60,8 +76,8 @@ func entriesForVerb(entries []string, verb string) []string {
 	return slices.DeleteFunc(slices.Clone(entries), func(entry string) bool { return !strings.HasPrefix(entry, verb+"/") })
 }
 
-func TestWizardProgressionRowsTwoThroughFive(t *testing.T) {
-	for from := 1; from < 5; from++ {
+func TestWizardProgressionRows(t *testing.T) {
+	for from := 1; from < 20; from++ {
 		t.Run(fmt.Sprintf("from level %d", from), func(t *testing.T) {
 			f := completeProgressionWizard(t, from)
 			f.xp = clericLevelXP[from+1]
@@ -77,8 +93,8 @@ func TestWizardProgressionRowsTwoThroughFive(t *testing.T) {
 			if from+1 == 5 && len(next.Features.Spellbook.Savant) != 3 {
 				t.Fatalf("level 5 Savant records = %d, want 3", len(next.Features.Spellbook.Savant))
 			}
-			if from+1 == 4 && !strings.Contains(f.build.CasterSummary(), "separate feat fixture") {
-				t.Fatal("level 4 summary must direct feat selection to its fixture")
+			if from+1 == 4 && !strings.Contains(f.build.CasterSummary(), chooseFeatAfter) {
+				t.Fatal("level 4 summary must say a feat follows")
 			}
 		})
 	}

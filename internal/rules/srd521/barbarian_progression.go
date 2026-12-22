@@ -64,14 +64,14 @@ func (c *BarbarianChoices) valid(b *Build, level int) bool {
 	// Validate the whole list against the current row or the one additional
 	// selection allowed just before levels 4 and 10.
 	masteryLevel := level
-	if b.Advancement == nil && len(c.Masteries) > BarbarianMasteryKinds(level) {
+	if len(c.Masteries) > BarbarianMasteryKinds(level) {
 		masteryLevel++
 	}
 	if ValidateBarbarianMastery(masteryLevel, c.Masteries) != nil {
 		return false
 	}
 	switch {
-	case level == 2 && c.Berserker && b.Advancement == nil:
+	case level == 2 && c.Berserker:
 		p := ClassProvenance{Class: b.Class}
 		for _, skill := range b.Skills {
 			p.Skills = append(p.Skills, SkillProvenance{Skill: skill})
@@ -130,7 +130,81 @@ func barbarianAdvance(t LevelTransition, b *Build) (LevelTransition, bool) {
 	return t, true
 }
 
-func projectBarbarianProgression(sheet *CharacterSheet, c *BarbarianChoices, level, hp int) {
+// barbarianLevelChoices lists the choices the next level still needs: the
+// subclass and Primal Knowledge skill at 3, and one more mastered weapon at 4
+// and 10.
+func barbarianLevelChoices(b *Build, level int) []CasterLevelChoice {
+	c := b.Features.BarbarianChoices
+	groups := []CasterLevelChoice{}
+	if level == subclassLevel && !c.Berserker {
+		var skills []string
+		for _, skill := range BarbarianClassSkills {
+			if !slices.Contains(b.Skills, skill) {
+				skills = append(skills, skill)
+			}
+		}
+		groups = append(groups, CasterLevelChoice{"subclass", "Subclass", 1, []string{Berserker}, nil}, CasterLevelChoice{"primal-skill", "Primal Knowledge skill", 1, skills, nil})
+	}
+	if BarbarianMasteryKinds(level) > len(c.Masteries) {
+		groups = append(groups, CasterLevelChoice{"mastery", "New Weapon Mastery", 1, barbarianMasteryOptions(c.Masteries), nil})
+	}
+	return groups
+}
+
+// barbarianMasteryOptions are the weapons a Barbarian can still master, each
+// with "_" for a space so an entry stays one word.
+func barbarianMasteryOptions(held []string) []string {
+	LookupWeapon(Dagger) // loads the table
+	var out []string
+	for _, w := range weaponsTable {
+		if _, err := barbarianMasteryWeapon(w.Name); err == nil && !slices.Contains(held, w.Name) {
+			out = append(out, strings.ReplaceAll(w.Name, " ", "_"))
+		}
+	}
+	return out
+}
+
+// bindBarbarianStep stages the next level's choices on the request's private
+// build. A build that already holds them needs no entry.
+func bindBarbarianStep(b *Build, from int, entries []string) error {
+	level := from + 1
+	if level > 20 || !b.Features.BarbarianChoices.valid(b, from) {
+		return fmt.Errorf("complete the current Barbarian level's choices before advancing")
+	}
+	groups := barbarianLevelChoices(b, level)
+	c := *b.Features.BarbarianChoices
+	c.Masteries = slices.Clone(c.Masteries)
+	used := map[string]bool{}
+	for _, entry := range entries {
+		verb, id, _ := strings.Cut(entry, "/")
+		i := slices.IndexFunc(groups, func(g CasterLevelChoice) bool { return g.Verb == verb })
+		if i < 0 || used[verb] || !slices.Contains(groups[i].Options, id) {
+			return fmt.Errorf("choose only options offered for Barbarian level %d", level)
+		}
+		used[verb] = true
+		switch verb {
+		case "subclass":
+			c.Berserker = true
+		case "primal-skill":
+			c.PrimalSkill = id
+		case "mastery":
+			c.Masteries = append(c.Masteries, strings.ReplaceAll(id, "_", " "))
+		}
+	}
+	for _, g := range groups {
+		if !used[g.Verb] {
+			return fmt.Errorf("choose 1 for %s at Barbarian level %d (%s)", g.Label, level, g.Verb)
+		}
+	}
+	b.Features.BarbarianChoices = &c
+	return nil
+}
+
+func projectBarbarianProgression(sheet *CharacterSheet, b *Build, level, hp, xp int) {
+	c := b.Features.BarbarianChoices
+	if level < 20 && xp >= clericLevelXP[level+1] {
+		sheet.BarbarianLevelChoices = barbarianLevelChoices(b, level+1)
+	}
 	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
 	if level >= fastMovementLevel {
 		speed = append(speed, Term{"Fast Movement", fastMovementFeet, fastMovementSource})
@@ -188,11 +262,11 @@ func (t LevelTransition) BarbarianSummary(b *Build) string {
 	case l == 3:
 		s += " Confirm Path of the Berserker and proficiency in " + b.Features.BarbarianChoices.PrimalSkill + "."
 	case l == 19:
-		s += " Gain an Epic Boon choice on the separate feat fixture."
+		s += " " + chooseFeatAfter + "."
 	case l == 20:
 		s += " Strength and Constitution each increase by 4, to a maximum of 25. Recalculate maximum HP for all 20 levels."
 	case slices.Contains(asiLevels("barbarian"), l):
-		s += " Gain an Ability Score Improvement choice on the separate feat fixture."
+		s += " " + chooseFeatAfter + "."
 	}
 	if t.Entry && len(b.Multiclass.Enter.Masteries) > 0 {
 		s += " Master " + strings.Join(b.Multiclass.Enter.Masteries, " and ") + "."

@@ -275,11 +275,8 @@ func TestClassFixtureAdvancement(t *testing.T) {
 				}
 				f.build.Abilities["constitution"] = 14
 				f.hp -= tc.level + 1
-				if _, ok := SupportedTransition(&f.build, after, tc.level+1); ok {
-					t.Fatal("advanced twice")
-				}
 				if _, err := Advance(&f.build, after, tc.level+1, choice, dice); err == nil {
-					t.Fatal("advanced twice")
+					t.Fatal("advanced again without the next level's XP")
 				}
 			})
 		}

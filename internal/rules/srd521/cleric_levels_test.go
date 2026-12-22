@@ -119,12 +119,6 @@ func TestClericAdvancementMatchesCatalogue(t *testing.T) {
 			before := f.sheet()
 			entry := testClericEntries(before.ClericLevelChoices)
 			hp, err := BindAdvancementChoice(&f.build, from, entry)
-			if level == 20 {
-				if err == nil || len(before.ClericLevelChoices) > 0 {
-					t.Fatal("offered level 20 without Wish")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
