@@ -80,7 +80,8 @@ func TestIntegrationAdvancementProtocol(t *testing.T) {
 			if entry != (r.ClassChoices != "") || entry != strings.Contains(result.Narrative, summary) || entry != strings.Contains(strings.Join(p.Options, " "), summary) {
 				t.Fatalf("level 1 choices: %q %q", r.ClassChoices, result.Narrative)
 			}
-			if entry != slices.ContainsFunc(after.Resources, func(r srd521.Resource) bool { return r.ID == srd521.FeatureFavoredEnemy && r.Maximum == 2 }) {
+			// Favored Enemy follows the Ranger level, on the entry and on a raise.
+			if !slices.ContainsFunc(after.Resources, func(r srd521.Resource) bool { return r.ID == srd521.FeatureFavoredEnemy && r.Maximum == 2 }) {
 				t.Fatalf("Favored Enemy: %+v", after.Resources)
 			}
 			if f.previewIntent(intent).Available {
