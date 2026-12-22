@@ -74,6 +74,10 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 			}
 		}
 		encounter.SetActiveSpeed(r.SpeedFeet)
+		// The form has no wings of its species' own.
+		if _, err := endDraconicFlight(ctx, tx, campaignID, pc.ID); err != nil {
+			return nil, err
+		}
 	}
 	features, err := json.Marshal(envelope.Build.Features)
 	if err != nil {

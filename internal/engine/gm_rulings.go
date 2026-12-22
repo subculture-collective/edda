@@ -201,9 +201,10 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 	if fall.ID != "" {
 		return nil, RulingRefusal{Reason: "The server assigns the fall id."}
 	}
-	// A flying declaration records altitude while Fly is active. The
+	// A flying declaration records altitude while Fly or Draconic Flight is active. The
 	// ordinary fall belongs to the later instant when flight is lost.
 	aloft := fall.Flying != nil && *fall.Flying
+	means := "Fly"
 	if aloft {
 		now, err := game.ReadSpellClock(ctx, tx, campaignID)
 		if err != nil {
@@ -214,7 +215,16 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 			return nil, err
 		}
 		if len(sources) == 0 {
-			return nil, RulingRefusal{Reason: "Flight without an active Fly spell needs a GM ruling."}
+			var envelope struct {
+				Build *srd521.Build `json:"srd521"`
+			}
+			if json.Unmarshal(pc.Stats, &envelope) != nil {
+				return nil, RulingRefusal{Reason: "This character's flight can't be read."}
+			}
+			if _, out := srd521.DraconicFlightUntil(envelope.Build, now); !out {
+				return nil, RulingRefusal{Reason: "Flight without an active Fly spell or Draconic Flight needs a GM ruling."}
+			}
+			means = "Draconic Flight"
 		}
 		grounded := false
 		fall.Flying = &grounded
@@ -252,7 +262,7 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 			return nil, err
 		}
 		fall.Flying = &aloft
-		text := fmt.Sprintf("%s is %d feet above the landing while Fly lasts.", pc.Name, *fall.HeightFeet)
+		text := fmt.Sprintf("%s is %d feet above the landing while %s lasts.", pc.Name, *fall.HeightFeet, means)
 		if err := recordRuling(ctx, tx, campaignID, "gm_fly_height", fall, text); err != nil {
 			return nil, err
 		}

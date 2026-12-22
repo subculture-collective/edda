@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -83,6 +84,11 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 		if receipt.WildShapeEnded != "" {
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/feature/druid/wild-shape")
 		}
+		ended, err := endDraconicFlight(ctx, tx, campaignID, actorID)
+		if err != nil {
+			return nil, err
+		}
+		receipt.Note = strings.TrimSpace(receipt.Note + ended)
 	}
 	if actor != nil {
 		actor.Conditions = receipt.After
@@ -230,6 +236,11 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	// Concentration is tracked for characters only.
 	if player && len(events) > 0 {
 		if receipt.Concentration, err = ApplyConcentrationEvents(ctx, tx, campaignID, creatureID, hp, events, dice); err != nil {
+			return nil, err
+		}
+	}
+	if player && receipt.After.IsIncapacitated() && !before.IsIncapacitated() {
+		if _, err := endDraconicFlight(ctx, tx, campaignID, creatureID); err != nil {
 			return nil, err
 		}
 	}

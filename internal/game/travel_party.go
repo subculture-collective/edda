@@ -123,7 +123,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
-		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.DragonWingsFlyAt(&envelope.Build, sheet, now) > 0 {
+		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.WingsFlyAt(&envelope.Build, sheet, now) > 0 {
 			return nil, reason, nil
 		}
 		normal := 30

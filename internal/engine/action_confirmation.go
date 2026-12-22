@@ -736,6 +736,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = fmt.Sprintf("Step of the Wind: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
 			case srd521.ExpeditiousRetreatEntry:
 				narrative = fmt.Sprintf("Expeditious Retreat: Dash with a Bonus Action; %d feet added to this turn's movement.", encounter.BaseSpeed())
+			case srd521.AdrenalineRushEntry:
+				if receipt, narrative, err = resolveAdrenalineRush(ctx, tx, campaignID, pc, sheet, encounter, prepared.Clock); err != nil {
+					return nil, err
+				}
 			case srd521.StepOfTheWindFocusEntry:
 				// The Bonus Action, Disengage and Dash were spent above.
 				focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
@@ -1015,6 +1019,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = srd521.NightSpiritReceipt(), "srd_encounter", "Merge with Shadows"
 		narrative = "Merge with Shadows with a Bonus Action: you have the Invisible condition until you take another action, Bonus Action or Reaction."
+	} else if request.Intent.Kind == combat.EncounterBreathWeapon {
+		breath, narration, err := resolveBreathWeapon(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = breath, "srd_encounter", "Breath Weapon", narration
+	} else if request.Intent.Kind == combat.EncounterDraconicFlight {
+		flight, narration, err := resolveDraconicFlight(ctx, tx, campaignID, pc, sheet, request.Intent.EntryID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = flight, "srd_encounter", "Draconic Flight", narration
 	} else if request.Intent.Kind == combat.EncounterDragonWings {
 		wings, err := resolveDragonWings(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
 		if err != nil {

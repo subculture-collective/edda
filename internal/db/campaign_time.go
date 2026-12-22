@@ -231,7 +231,8 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 // ExpireCastingEffects runs in the same transaction as spell replacement,
 // dismissal, concentration loss or clock advancement. When the last Fly ends,
 // promote the ruled landing to the existing fall/Feather Fall reaction flow.
-// A second caster can sustain flight. Manifested Dragon Wings can stop a fall.
+// A second caster can sustain flight, and so can a Dragonborn's own Draconic
+// Flight. Manifested Dragon Wings can stop a fall.
 func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
 		return err
@@ -244,6 +245,7 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
  THEN '{}'::jsonb ELSE jsonb_build_object('srd521_fall',p.stats->'srd521_fly_landing') END,updated_at=clock_timestamp()
  FROM clock
  WHERE p.campaign_id=$1 AND p.stats ? 'srd521_fly_landing' AND NOT p.stats ? 'srd521_fall'
+ AND COALESCE((p.stats#>>'{srd521,species,flight_until}')::bigint,0)<=clock.seconds
  AND NOT EXISTS (
  SELECT 1 FROM player_characters c WHERE c.campaign_id=p.campaign_id AND c.status='active' AND c.hp>0
  AND c.stats#>>'{srd521,casting,concentration,spell}'='fly'

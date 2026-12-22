@@ -26,6 +26,8 @@ type SpeciesRecord struct {
 	// Used counts the spent uses of each limited trait or free spell, by its
 	// resource ID. A finished Long Rest clears it.
 	Used map[string]int `json:"used,omitempty"`
+	// FlightUntil is the campaign second a Dragonborn's Draconic Flight ends.
+	FlightUntil *int `json:"flight_until,omitempty"`
 }
 
 const (
@@ -139,8 +141,8 @@ var speciesTable = map[string]speciesEntry{
 			dragonAncestry("gold", "fire"), dragonAncestry("green", "poison"), dragonAncestry("red", "fire"), dragonAncestry("silver", "cold"), dragonAncestry("white", "cold"),
 		},
 		traits: []speciesTrait{
-			{id: TraitDragonbornBreath, label: "Breath Weapon", level: 1, uses: ProficiencyBonus},
-			{id: TraitDraconicFlight, label: "Draconic Flight", level: 5, uses: once},
+			{id: TraitDragonbornBreath, label: "Breath Weapon (replace one attack of your Attack action with a 15-foot Cone or 30-foot Line of your ancestry's damage)", level: 1, uses: ProficiencyBonus, playable: true},
+			{id: TraitDraconicFlight, label: "Draconic Flight (Bonus Action: wings give you a Fly Speed equal to your Speed for 10 minutes)", level: draconicFlightAt, uses: once, playable: true},
 		},
 	},
 	"dwarf": {
@@ -209,8 +211,8 @@ var speciesTable = map[string]speciesEntry{
 		name: "Orc", summary: "Dash as a Bonus Action with Temporary Hit Points, and drop to 1 Hit Point instead of 0 once per Long Rest.",
 		sizes: []string{"medium"}, speed: 30, darkvision: 120,
 		traits: []speciesTrait{
-			{id: TraitAdrenalineRush, label: "Adrenaline Rush", level: 1, uses: ProficiencyBonus, short: true},
-			{id: TraitRelentlessEndurance, label: "Relentless Endurance", level: 1, uses: once},
+			{id: TraitAdrenalineRush, label: "Adrenaline Rush (Dash as a Bonus Action and gain Temporary Hit Points equal to your Proficiency Bonus)", level: 1, uses: ProficiencyBonus, short: true, playable: true},
+			{id: TraitRelentlessEndurance, label: "Relentless Endurance (drop to 1 Hit Point instead of 0, unless the damage kills you outright)", level: 1, uses: once, playable: true},
 		},
 	},
 	"tiefling": {
@@ -356,6 +358,9 @@ func (r SpeciesRecord) validate(level int) error {
 		if s, listed := WizardListSpell(r.Cantrip); r.Lineage != "high-elf" || !listed || s.Level != 0 {
 			return fmt.Errorf("only a High Elf changes its cantrip, to another Wizard cantrip")
 		}
+	}
+	if r.FlightUntil != nil && (r.ID != "dragonborn" || level < draconicFlightAt || *r.FlightUntil < 0) {
+		return fmt.Errorf("only a Dragonborn of level %d or more has Draconic Flight", draconicFlightAt)
 	}
 	limits := map[string]int{}
 	for _, t := range r.traits(level) {

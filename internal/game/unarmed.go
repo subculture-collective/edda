@@ -714,8 +714,8 @@ func SpendKind(intent ActionIntent) string {
 		return combat.EncounterWildShapeAttack
 	}
 	// Dismissing Dragon Wings or restoring their use takes no action;
-	// manifesting them takes a Bonus Action.
-	if intent.Kind == combat.EncounterDragonWings && intent.EntryID != "" {
+	// manifesting them takes a Bonus Action. So with Draconic Flight.
+	if (intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterDraconicFlight) && intent.EntryID != "" {
 		return combat.EncounterWingsFree
 	}
 	// The Light property's extra attack spends the Bonus Action, or with Nick
@@ -730,7 +730,7 @@ func SpendKind(intent ActionIntent) string {
 	// Disengage or Hide with the Bonus Action.
 	if intent.Kind == combat.EncounterDash {
 		switch intent.EntryID {
-		case srd521.ExpeditiousRetreatEntry:
+		case srd521.ExpeditiousRetreatEntry, srd521.AdrenalineRushEntry:
 			return combat.EncounterBonusDash
 		case srd521.StepOfTheWindEntry:
 			return combat.EncounterStepDash
