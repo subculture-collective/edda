@@ -82,7 +82,7 @@ func (s *Space) nextEyebiteFlightStep() (Space, bool) {
 	step := route.Steps[0]
 	next := *s
 	next.DistanceFeet, next.LineOfSight, next.Cover = &step.DistanceFeet, step.LineOfSight, step.Cover
-	next.GroundPath, next.PackAlly, next.Near = nil, nil, nil
+	next.GroundPath, next.PackAlly, next.Near, next.Within30 = nil, nil, nil, nil
 	rest := *route
 	rest.Steps = route.Steps[1:]
 	next.EyebiteFlight = &rest

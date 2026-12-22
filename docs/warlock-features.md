@@ -294,6 +294,26 @@ capability.
 
 Bonding with a magic weapon is not played.
 
+## Lessons of the First Ones (#1515)
+
+From Warlock level 2 the invocation gives one Origin feat (PDF p. 73), and
+each time it is taken again it gives a different one. The choice names the
+feat:
+
+- `invocation/lessons-of-the-first-ones:alert` adds the Proficiency Bonus to
+  Initiative and opens the Alert Initiative Swap in an encounter.
+- `invocation/lessons-of-the-first-ones:savage-attacker` offers Savage
+  Attacker on weapon hits.
+- `invocation/lessons-of-the-first-ones:skilled:insight,stealth,perception`
+  adds three skills or tools the Warlock is not already proficient in. It is
+  typed with `/choose`, or after `/advance`; the menu does not list every
+  combination.
+
+A General feat, a feat already taken by another lesson and Magic Initiate,
+which this fixture cannot cast, are refused. The fixture records no
+background or species feat, so the lesson is compared only with other
+lessons.
+
 ## Mystic Arcanum (#1554, #1555, #1556, #1557)
 
 From Warlock level 11 the Warlock holds one Warlock spell of level 6, then
@@ -302,7 +322,9 @@ level 7 at 13, 8 at 15 and 9 at 17. Each has its own use, listed as
 and only a Long Rest restores the use. A Pact Magic slot can't cast it, a
 higher level is refused, and spending one level's use leaves the others. Only
 cohort spells cast: Circle of Death, Finger of Death and Power Word Stun today.
-Replacing an arcanum spell on a level gain is not played.
+An arcanum spell
+is replaced on a [level gain](character-advancement.md) or from the sheet's
+menu, once per Warlock level.
 
 ## Warlock subclass (#1491)
 
@@ -365,11 +387,19 @@ On a failed save the target disappears through the Lower Planes. It takes 8d10
 Psychic damage, through its own Resistances and Immunities, unless it is a
 Fiend; a Fiend takes none but is still transported. It has the Incapacitated
 condition until the end of the Warlock's next turn and is away until then: no
-weapon attack or Unarmed Strike can target it, and its turn passes. At the end
+weapon attack, Unarmed Strike or spell can target it, and its turn passes. At the end
 of the Warlock's next turn the condition ends and it returns to the space it
 left. A creature immune to Incapacitated is still away until then. On a
 success nothing happens. The attack receipt records the save, the restoring
 slot, the damage and the condition under `hurl_through_hell`.
+
+The same option works on the other attack rolls: a cantrip or spell entry
+such as `eldritch-blast+hurl-through-hell`, a True Strike attack, and an
+Unarmed Strike's damage entry (`damage+hurl-through-hell`). A spell without an
+attack roll, a Grapple and a Shove refuse it. With several beams or rays the
+first hit on a creature uses it; later ones aimed at the away creature roll
+nothing and hit nothing. A restoring entry on a spell that spends a Pact Magic
+slot itself needs two slots.
 
 The web client sends the option like Eldritch Smite's; it has no dedicated
 control for it.
@@ -433,12 +463,10 @@ Rituals are the saved `pact-of-the-tome:` entry.
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
-- Replacing Mystic Arcanum spells on a level gain.
-- Hurl Through Hell on a spell attack or an Unarmed Strike, outside an
-  encounter, and the return to the nearest unoccupied space: an encounter
-  declares only each creature's distance from the Warlock, so no one can
-  occupy the space the target left. A spell aimed at an away creature isn't
-  refused by the away check, only weapon attacks and Unarmed Strikes are.
+- Magic Initiate from Lessons of the First Ones.
+- Hurl Through Hell outside an encounter, and the return to the nearest
+  unoccupied space: an encounter declares only each creature's distance from
+  the Warlock, so no one can occupy the space the target left.
 - Investment of the Chain Master (#1546, #1548, #1549, #1550): it needs Pact of
   the Chain, which isn't played, and a familiar never attacks or forces a save.
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.

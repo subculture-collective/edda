@@ -661,6 +661,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == combat.EncounterDisengage {
 			narrative = "Disengage: your movement provokes no Opportunity Attacks for the rest of this turn."
 			switch request.Intent.EntryID {
+			case srd521.ConjureWoodlandBeingsSpell:
+				narrative = "Conjure Woodland Beings: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case combat.CunningActionEntry:
 				narrative = "Cunning Action: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case srd521.PatientDefenseEntry:
@@ -1527,7 +1529,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
+		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
 			b := &envelope.Build
 			f := b.Features
 			// Merge only the changed choices. Keep the existing concentration,
@@ -1545,6 +1547,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					"metamagic": f.Metamagic, "elemental_affinity": f.ElementalAffinity,
 					"sorcerer_cantrip_replaced_at": f.SorcererCantripReplacedAt,
 					"sorcerer_spell_replaced_at":   f.SorcererSpellReplacedAt,
+				}
+			case "warlock":
+				// Empty values are written too: replacing Pact of the Blade
+				// or Gift of the Protectors clears its weapon or page.
+				changes = map[string]any{
+					"subclass": f.Subclass, "invocations": f.Invocations, "mystic_arcanum": f.MysticArcanum,
+					"pact_weapon": f.PactWeapon, "book_names": f.BookNames,
+					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
+					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
 				}
 			case "bard":
 				patch["expertise"] = b.Expertise
@@ -1616,8 +1627,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if advancement.SorcererChoices != "" {
 			narrative += " " + advancement.SorcererChoices
 		}
+		if advancement.WarlockChoices != "" {
+			narrative += " " + advancement.WarlockChoices
+		}
 		if advancement.BardChoices != "" {
 			narrative += " " + advancement.BardChoices
+		}
+		if advancement.ClassChoices != "" {
+			narrative += " " + advancement.ClassChoices
 		}
 		if advancement.FighterChoices != "" {
 			narrative += " " + advancement.FighterChoices
@@ -2206,7 +2223,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			pack = cast != ""
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
 			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
 				return prepared.SceneWeather.CheckMode()
 			}
@@ -2616,6 +2633,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if recovered {
 			narrative += " You pick up your thrown weapons and recover any legacy unbound ammunition."
 		}
+		award, err := awardExperience(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if award != nil {
+			payload["experience_award"] = award
+			narrative += fmt.Sprintf(" You earn %d XP.", award.XP)
+		}
 	}
 	if prepared.MissileClock != nil {
 		recharges, err := rechargeMissileWands(ctx, tx, campaignID, prepared.MissileClock, dice)
@@ -2680,6 +2705,19 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		delete(payload, "encounter")
+	}
+	// A condition or Speed change committed here may end a flight.
+	var fighting *combat.Encounter
+	if startedActive || activeEncounter(encounter) {
+		fighting = encounter
+	}
+	fall, err := startFlyingFall(ctx, tx, campaignID, pc.ID, fighting)
+	if err != nil {
+		return nil, err
+	}
+	if fall != nil {
+		payload["flying_fall"] = fall
+		narrative += fall.note()
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

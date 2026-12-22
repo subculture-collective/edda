@@ -247,6 +247,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case DispelEvilAndGoodSpell:
 		out = append(out, SpellChoice{CohortBreak, "Break Enchantment: end the Charmed and Frightened conditions a Celestial, Elemental, Fey, Fiend or Undead gave a creature you touch (Magic action; ends the spell)", true})
+	case GeasSpell:
+		out = append(out, SpellChoice{GeasDisobeyed, "Resolve a declared act against your Geas (no action; 5d10 Psychic damage, once a day)", true})
 	case WardingBondSpell:
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case AnimateDeadSpell:
@@ -264,7 +266,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	case PowerWordHealSpell:
 		out = append(out, SpellChoice{ID: PowerWordHealStand, Label: "Also let a Prone target spend its Reaction to stand up (encounter only)"})
 	case GreaterRestoration:
-		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"})
+		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"}, SpellChoice{ID: GreaterRestorationCurse, Label: "One curse, or an Attunement to a cursed magic item"}, SpellChoice{ID: GreaterRestorationAbility, Label: "Every reduction to one ability score"})
 	case GuidanceSpell:
 		skills := make([]string, 0, len(skillAbilities))
 		for skill := range skillAbilities {
@@ -371,7 +373,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -389,6 +391,11 @@ type SpellCohortFixture struct {
 	// DruidicWarrior marks a Ranger who chose the Druidic Warrior Fighting
 	// Style, so Druid cantrips are on its list.
 	DruidicWarrior bool `json:"druidic_warrior,omitempty"`
+	// FightingStyle is the Ranger's saved Fighting Style choice, and
+	// CantripReplacedAt the Ranger level of its latest cantrip choice
+	// (ranger_style.go).
+	FightingStyle     string `json:"fighting_style,omitempty"`
+	CantripReplacedAt int    `json:"cantrip_replaced_at,omitempty"`
 	// Subclass is the Ranger's chosen Hunter and HuntersPrey its one Hunter's
 	// Prey option (hunter.go); both are empty for a Cleric.
 	Subclass    string `json:"subclass,omitempty"`
@@ -543,11 +550,15 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 		}
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: c.CohortComponents(spell) == "", SlotLevels: slots, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
 	}
+	if err := validateRangerStyle(class.id, level, f); err != nil {
+		return nil, err
+	}
 	if err := validateFavoredEnemy(class.id, level, f); err != nil {
 		return nil, err
 	}
 	if class.id == "ranger" {
 		projectFavoredEnemy(sheet, level, f)
+		projectRangerStyle(sheet, level, f)
 	}
 	if err := projectCohortHunter(sheet, class.id, level, f); err != nil {
 		return nil, err
@@ -593,7 +604,7 @@ func validCohortConcentration(c *Concentration) bool {
 		return duration == MinorElementalsSeconds && MinorElementalsSlot(&Concentration{Spell: c.Spell, StartedAt: c.StartedAt, ExpiresAt: c.ExpiresAt, Choice: c.Choice}, c.StartedAt) > 0 && len(c.RecipientIDs) == 0
 	} else if IsDominateSpell(c.Spell) {
 		// The span its slot gave; the charmed creatures are in the encounter.
-		return slices.ContainsFunc([]int{5, 6, 7, 8, 9}, func(slot int) bool { return DominateSeconds(c.Spell, slot) == duration }) && c.Choice == "" && len(c.RecipientIDs) == 0
+		return slices.ContainsFunc([]int{4, 5, 6, 7, 8, 9}, func(slot int) bool { return DominateSeconds(c.Spell, slot) == duration }) && c.Choice == "" && len(c.RecipientIDs) == 0
 	} else if c.Spell == BestowCurseSpell {
 		// 1 minute, or 10 minutes with a level 4 slot; the curse is in the encounter.
 		return (duration == BestowCurseSeconds(3) || duration == BestowCurseSeconds(4)) && c.Choice == "" && len(c.RecipientIDs) == 0
@@ -659,6 +670,9 @@ func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
 		normal = 600
 	case CastingHour:
 		normal = 3600
+	}
+	if s.ID == PlantGrowthSpell && choice == PlantEnrichment {
+		normal = EnrichmentCastSeconds
 	}
 	return ResolveCastTiming(s.Label, normal, s.Ritual, true, IsRitualChoice(choice), slot)
 }
@@ -884,16 +898,19 @@ type CohortCastReceipt struct {
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
-	SlowCast           *SlowCastReceipt    `json:"slow_cast,omitempty"`
-	Identified         *IdentifiedObject   `json:"identified,omitempty"`
-	Scrying            *ScryingReceipt     `json:"scrying,omitempty"`
-	MouthPlayback      *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
-	PrivateSanctum     *SanctumWard        `json:"private_sanctum,omitempty"`
-	MagicMouth         *MagicMouthMark     `json:"magic_mouth,omitempty"`
-	InstantSummons     *InstantSummonsMark `json:"instant_summons,omitempty"`
-	Glibness           *GlibnessReceipt    `json:"glibness,omitempty"`
-	Dead               *DeadReceipt        `json:"dead,omitempty"`
-	Contact            *ContactReceipt     `json:"contact,omitempty"`
+	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
+	Identified     *IdentifiedObject   `json:"identified,omitempty"`
+	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
+	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
+	PrivateSanctum *SanctumWard        `json:"private_sanctum,omitempty"`
+	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
+	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
+	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
+	Dead           *DeadReceipt        `json:"dead,omitempty"`
+	Contact        *ContactReceipt     `json:"contact,omitempty"`
+	// CommandedAttacks are the blows a dominated creature struck with its
+	// Reaction.
+	CommandedAttacks   []*AttackReceipt    `json:"commanded_attacks,omitempty"`
 	Results            []CohortResult      `json:"results"`
 	Reason             string              `json:"reason"`
 	SourceIDs          []string            `json:"source_ids"`
@@ -994,6 +1011,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if (choice == CohortRelease || choice == CohortReinvoke) && (spell.ID != FlameBladeSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("a live %s is required", spell.Label)
+		}
+		if DominateOrder(choice) && (spell.ID != DominateBeastSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if ConjuredChoice(choice) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
@@ -1142,6 +1162,8 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingTenMinutes:
 		cost = fmt.Sprintf("ten uninterrupted minutes: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
+	case spell.ID == PlantGrowthSpell && choice == PlantEnrichment:
+		cost = fmt.Sprintf("eight uninterrupted hours: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingHour:
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}

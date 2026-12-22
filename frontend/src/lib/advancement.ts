@@ -43,7 +43,8 @@ export function casterEntries(groups: CasterLevelChoice[], picks: Record<string,
       if (!options.includes(id) || selected.has(id)) return null;
       selected.add(id);
     }
-    if ((verb.startsWith('learn-') && verb !== 'learn-metamagic') || verb === 'prepare-wizard-spell') entries.push(...values.map(id => `${verb}/${id}`));
+    // Each new Warlock choice is its own entry, like a learned spell.
+    if ((verb.startsWith('learn-') && verb !== 'learn-metamagic') || verb === 'prepare-wizard-spell' || ['cantrip', 'spell', 'invocation', 'arcanum'].includes(verb)) entries.push(...values.map(id => `${verb}/${id}`));
     else entries.push([verb, ...values].join('/'));
   }
   return entries;

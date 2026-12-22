@@ -292,13 +292,18 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return result, nil
 	}
 	p.Targets = lightTargets(result.LightObjects)
-	option := fmt.Sprintf("Light (Magic Initiate cantrip); Magic action; verbal component and Holy Symbol focus; no slot. Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", color, srd521.LightDurationSeconds)
+	from := "Magic Initiate"
+	source := "srd-5.2.1:content/feats/magic-initiate"
+	if sheet.Spellcasting.Ability == "charisma" {
+		from, source = "Blessed Warrior", "srd-5.2.1:content/mechanic/paladin/fighting-style/blessed-warrior"
+	}
+	option := fmt.Sprintf("Light (%s cantrip); Magic action; verbal component and Holy Symbol focus; no slot. Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", from, color, srd521.LightDurationSeconds)
 	if current != nil {
 		option += fmt.Sprintf(" Ends your current Light on %s.", currentItem)
 	}
 	p.Options = []string{option}
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
-	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/magic-initiate")
+	p.SourceIDs = append(p.SourceIDs, source)
 	p.Available, p.Reason = true, ""
 	return result, nil
 }

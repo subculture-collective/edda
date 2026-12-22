@@ -191,3 +191,24 @@ func TestEyebiteEndingLeavesOtherPoison(t *testing.T) {
 		t.Fatal("Sickened did not end with its own casting")
 	}
 }
+
+// Damage owes one repeated save to each record that asks for one.
+func TestMarkDamageSave(t *testing.T) {
+	npc, caster := uuid.New(), uuid.New()
+	e := &Encounter{Status: "active", Afflictions: []Affliction{
+		{CastID: "a", TargetID: npc, CasterID: caster, DamageSave: "wisdom"},
+		{CastID: "b", TargetID: npc, CasterID: caster},
+	}}
+	e.MarkDamageSave(caster)
+	if len(e.TakeDamageSaves()) != 0 {
+		t.Fatal("damage to another creature owes a save")
+	}
+	e.MarkDamageSave(npc)
+	e.MarkDamageSave(npc)
+	if owed := e.TakeDamageSaves(); len(owed) != 1 || owed[0].CastID != "a" {
+		t.Fatalf("owed %+v", owed)
+	}
+	if len(e.TakeDamageSaves()) != 0 {
+		t.Fatal("the save is owed twice")
+	}
+}

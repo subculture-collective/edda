@@ -24,6 +24,7 @@ import (
 //	hurl-through-hell, hurl-through-hell-slot   Hurl Through Hell on a hit; -slot first restores its use with a Pact Magic slot
 //	cleave-<creature ID>        Cleave's second creature, if the attack hits
 //	horde-<creature ID>         Horde Breaker's second attack against another creature
+//	superior-<creature ID>      Superior Hunter's Prey's extra damage to another creature
 //	light                       the Light property's extra attack, a Bonus Action
 //	nick                        the same extra attack as part of the Attack action (Nick)
 //	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
@@ -70,6 +71,9 @@ type WeaponOptions struct {
 	// Horde is the ID of the creature Horde Breaker's second attack with the same
 	// weapon is made against, or "".
 	Horde string
+	// SuperiorPrey is the ID of the creature Superior Hunter's Prey's extra
+	// Hunter's Mark damage goes to.
+	SuperiorPrey string
 	// Light and Nick mark the Light property's extra attack, made with the
 	// Bonus Action or, with Nick, as part of the Attack action.
 	Light, Nick bool
@@ -140,6 +144,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			if o.Horde = strings.TrimPrefix(part, "horde-"); o.Horde == "" {
 				return "", o, false
 			}
+		case "superior-" + strings.TrimPrefix(part, "superior-"):
+			if o.SuperiorPrey = strings.TrimPrefix(part, "superior-"); o.SuperiorPrey == "" {
+				return "", o, false
+			}
 		case "cleave-" + strings.TrimPrefix(part, "cleave-"):
 			if o.Cleave = strings.TrimPrefix(part, "cleave-"); o.Cleave == "" {
 				return "", o, false
@@ -150,7 +158,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 	}
 	if o.TrueStrike != "" {
 		for _, other := range parts[1:] {
-			if !strings.HasPrefix(other, "true-strike-") && other != "throw" && other != "two-hands" {
+			if !strings.HasPrefix(other, "true-strike-") && !strings.HasPrefix(other, HurlOption) && other != "throw" && other != "two-hands" {
 				return "", o, false
 			}
 		}

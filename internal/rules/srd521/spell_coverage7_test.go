@@ -335,3 +335,21 @@ func TestPrismaticPair(t *testing.T) {
 		t.Fatalf("repeated ray: %+v %v", r, err)
 	}
 }
+
+// #1047: Dominate Beast lasts by slot, takes one Beast and repeats its save on
+// damage.
+func TestDominateBeast(t *testing.T) {
+	spell, ok := CohortSpellByID(DominateBeastSpell)
+	if !ok || spell.Level != 4 {
+		t.Fatalf("spell: %+v", spell)
+	}
+	for slot, want := range map[int]int{3: 0, 4: 60, 5: 600, 6: 3600, 7: 8 * 3600, 9: 8 * 3600, 10: 0} {
+		if got := DominateSeconds(DominateBeastSpell, slot); got != want {
+			t.Errorf("slot %d lasts %d, want %d", slot, got, want)
+		}
+	}
+	a, ok := AfflictionByID(DominateBeastSpell)
+	if !ok || !a.Beast || a.Humanoid || !a.DamageSave || a.DamageEnds || !a.Concentration || !a.FightAdvantage || a.Ability != "wisdom" || a.Repeat {
+		t.Fatalf("affliction: %+v", a)
+	}
+}

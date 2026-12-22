@@ -14,6 +14,7 @@ spellcasting Humanoids.
 | `ghoul` | Ghoul (PDF p. 288) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise two Bites (Piercing and Necrotic) |
 | `ghast` | Ghast (PDF p. 287) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise one Bite (Piercing and Necrotic); [Stench](ghast-stench.md); Necrotic Resistance, Poison Immunity |
 | `wight` | [Wight](wight.md) (PDF p. 341) | Undead | Two Necrotic Sword or Necrotic Bow attacks; Life Drain in place of one Sword attack; Sunlight Sensitivity |
+| `mummy` | [Mummy](mummy-glare.md) (PDF p. 309) | Undead | Two Rotting Fists and Dreadful Glare within 5 feet, otherwise Dreadful Glare alone |
 | `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance; Invisibility |
 | `quasit` | Quasit (PDF p. 317) | Fiend | Rend; Magic Resistance; Invisibility, Scare and Shape-Shift |
 | `sprite` | Sprite (PDF p. 329) | Fey | Needle Sword within 5 feet, Enchanting Bow beyond; Invisibility and Heart Sight |
@@ -187,6 +188,8 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
 - `internal/handlers/undead_actions_integration_test.go` (PostgreSQL): the
   Ghast's Claw, an allied Ghoul's Claw, and the Wight's attacks, Life Drain and
   sunlight.
+- `internal/handlers/rotting_fist_integration_test.go` (PostgreSQL): the Mummy's
+  Multiattack, its curse and its dust ([more](mummy-glare.md)).
 - `internal/handlers/foe_roster_integration_test.go` (PostgreSQL): the
   Counterspell window, its preview, each outcome, replay and the spent use;
   Healing Word without a reactor; Protection from Evil and Good, Fire Immunity

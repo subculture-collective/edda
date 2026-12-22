@@ -39,12 +39,16 @@ const (
 // (BarbarianArmorClass), and the Warlock, whose unarmored 10 plus Dexterity
 // is; their stated value is never used.
 type FeatureFixture struct {
-	PaladinStyle     string            `json:"paladin_style,omitempty"`
-	FighterChoices   *FighterChoices   `json:"fighter_choices,omitempty"`
-	BarbarianChoices *BarbarianChoices `json:"barbarian_choices,omitempty"`
-	Profile          string            `json:"profile"`
-	Entitled         bool              `json:"isolated_entitlement"`
-	ArmorClass       int               `json:"armor_class,omitempty"`
+	PaladinStyle string `json:"paladin_style,omitempty"`
+	// BlessedCantrips are the two Cleric cantrips of Blessed Warrior, and
+	// BlessedCantripReplacedAt the Paladin level of the latest choice.
+	BlessedCantrips          []string          `json:"blessed_cantrips,omitempty"`
+	BlessedCantripReplacedAt int               `json:"blessed_cantrip_replaced_at,omitempty"`
+	FighterChoices           *FighterChoices   `json:"fighter_choices,omitempty"`
+	BarbarianChoices         *BarbarianChoices `json:"barbarian_choices,omitempty"`
+	Profile                  string            `json:"profile"`
+	Entitled                 bool              `json:"isolated_entitlement"`
+	ArmorClass               int               `json:"armor_class,omitempty"`
 	// DruidUnarmored derives ordinary armor class for an admitted Druid, rather than a hand-authored fixture AC.
 	DruidUnarmored bool `json:"druid_unarmored,omitempty"`
 	// RageSpent counts the Barbarian's expended Rage uses.
@@ -493,6 +497,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "wizard" && f.WizardTraining) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
 		return nil, fmt.Errorf("invalid class feature fixture resources")
 	}
+	if err := validateBlessedCantrips(f, level); err != nil {
+		return nil, err
+	}
 	if err := validatePaladinStyle(b.Class, level, f.PaladinStyle); err != nil {
 		return nil, err
 	}
@@ -737,7 +744,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Capabilities = append(sheet.Capabilities, Capability{TacticalMaster, "Tactical Master (replace mastery for this attack)", TacticalMasterSource, true})
 	}
 	if b.Class == "paladin" {
-		projectPaladinStyle(sheet, level, f.PaladinStyle)
+		projectPaladinStyle(sheet, level, f)
 	}
 	if PaladinMasteryCount(sheet) > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two Paladin weapon kinds)", PaladinMasterySource, false})
@@ -820,6 +827,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := projectWarlockCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
+		projectWarlockProgression(sheet, b, level, xp)
 	}
 	if b.Class == "warlock" {
 		sheet.CreationChoices = warlockOpenChoices(b, level)

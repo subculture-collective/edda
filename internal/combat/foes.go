@@ -2,6 +2,7 @@ package combat
 
 import (
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -265,6 +266,17 @@ func (e *Encounter) Within5(a, b uuid.UUID) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// Within30 reports whether foes a and b stand within 30 feet of each other by
+// a declared ruling on either of them: Space.Within30, or Space.Near for a
+// creature within 5 feet. Without a ruling they do not.
+func (e *Encounter) Within30(a, b uuid.UUID) bool {
+	if near, err := e.Within5(a, b); err == nil && near {
+		return true
+	}
+	sa, sb := e.SpaceOf(a), e.SpaceOf(b)
+	return sa != nil && sb != nil && (slices.Contains(sa.Within30, b) || slices.Contains(sb.Within30, a))
 }
 
 // nextTurn moves the turn cursor to the next actor still in the fight,

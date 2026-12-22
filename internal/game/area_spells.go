@@ -698,9 +698,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if a, ok := srd521.AfflictionByID(spell.ID); ok {
 			humanoids = a.Humanoid
 		}
-		constructs := false
+		constructs, beasts := false, false
 		if a, ok := srd521.AfflictionByID(spell.ID); ok {
-			constructs = a.ConstructSucceeds
+			constructs, beasts = a.ConstructSucceeds, a.Beast
 		}
 		// Bane needs the creature's ruled Charisma save.
 		charisma := spell.ID == srd521.BaneSpell
@@ -714,7 +714,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 					return true
 				}
 			}
-			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (charisma && t.Defense.Charisma == nil)
+			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (beasts && srd521.StatedValidity(t.Defense.Beast) == srd521.TargetUnverified) || (charisma && t.Defense.Charisma == nil)
 		})
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		plan.MaxTargets = srd521.AnimalFriendshipTargets(slot)

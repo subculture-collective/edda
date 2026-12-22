@@ -220,7 +220,7 @@ var invocationRequires = map[string]string{
 }
 
 // repeatableInvocations may be taken again with a different cantrip.
-var repeatableInvocations = []string{FeatureAgonizingBlast, "eldritch-spear", "repelling-blast", "lessons-of-the-first-ones"}
+var repeatableInvocations = []string{FeatureAgonizingBlast, "eldritch-spear", "repelling-blast", FeatureLessons}
 
 // invocationID is the invocation an entry names, without its choice.
 func invocationID(invocation string) string {
@@ -291,6 +291,12 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 			add(GrantInvocation, instance, "spell", DisguiseSelfSpell, MaskOfManyFacesSource)
 		case FeatureArmorOfShadows:
 			add(GrantInvocation, instance, "spell", MageArmorSpell, source)
+		case FeatureLessons:
+			feat, proficiencies := lessonFeat(invocation)
+			add(GrantInvocation, instance, "feat", feat, source)
+			for _, p := range proficiencies {
+				add(GrantInvocation, instance, "proficiency", p, source)
+			}
 		case FeatureOtherworldlyLeap:
 			add(GrantInvocation, instance, "spell", JumpSpell, OtherworldlyLeapSource)
 		case FeatureWhispersGrave, FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
@@ -578,6 +584,8 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 		for _, id := range []string{FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
+		try("invocation/"+FeatureLessons+":"+FeatAlert, "Eldritch Invocation: Lessons of the First Ones (Alert)")
+		try("invocation/"+FeatureLessons+":"+FeatSavageAttacker, "Eldritch Invocation: Lessons of the First Ones (Savage Attacker)")
 		for _, damageType := range LifedrinkerTypes {
 			try("invocation/"+FeatureLifedrinker+":"+damageType, "Eldritch Invocation: Lifedrinker ("+damageLabel(damageType)+")")
 		}

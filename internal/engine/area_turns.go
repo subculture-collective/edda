@@ -75,6 +75,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err := r.laughterDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
+	if err := r.afflictionDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	caster, err := r.readAreaCaster(ctx, encounter)
 	if err != nil {
 		return err
@@ -88,10 +91,22 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err != nil {
 		return err
 	}
+	// Plant magic is saved on the caster, and who stands in the plants is the
+	// ruling's to say.
+	encounter.Overgrown, encounter.Tangled = game.ReadPlantState(caster.Stats, caster.Location, now).Occupants()
+	// A caster merged with stone can't be found by the creatures outside it.
+	encounter.Merged = uuid.Nil
+	if srd521.DecodeMelded(caster.Stats, now) != nil {
+		encounter.Merged = caster.ID
+	}
 	if encounter.Light, err = r.sceneLight(ctx, encounter, caster, now); err != nil {
 		return err
 	}
 	live := fixture != nil && concentration != nil && concentration.StartedAt <= now && concentration.ExpiresAt > now
+	encounter.Walled = nil
+	if live && concentration.Spell == srd521.WindWallSpell {
+		encounter.Walled = game.WindWalled(caster.Stats, caster.Location)
+	}
 	if live {
 		encounter.SetMinorElementalsGround(concentration)
 	} else {
@@ -520,7 +535,7 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		if !activeEncounter(encounter) {
 			break
 		}
-		if err := r.afflictionRepeat(ctx, encounter, a); err != nil {
+		if err := r.afflictionRepeat(ctx, encounter, a, false); err != nil {
 			return err
 		}
 	}

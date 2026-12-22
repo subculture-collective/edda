@@ -244,10 +244,31 @@ writes it, and it holds no slots.
 The cohort spells on the Paladin list that it can prepare today are Cure Wounds,
 Detect Evil and Good, Detect Magic, Detect Poison and Disease, Aid, Gentle
 Repose, Lesser Restoration, Locate Object, Magic Weapon, Warding Bond, Revivify,
-Aura of Life, Death Ward, Greater Restoration, Divine Smite and Divine Favor.
+Aura of Life, Death Ward, Greater Restoration, Divine Smite and Divine Favor. The
+later items ([spell cohort](spell-cohort.md#paladin-tracker-spells-later-items))
+add Beacon of Hope, Geas, Remove Curse and Daylight.
 Casting Detect Magic with a class slot, or as a prepared Ritual, is the Paladin
 extension of the Detect Magic study (#906): it behaves as the Cleric's does, and
 no Magic Initiate free use is read or recharged.
+
+## Fighting Style and Blessed Warrior (#861, #862)
+
+At Paladin level 2 the class feature fixture takes one Fighting Style choice
+through the shared preview and confirmation path (`paladin-style-choice`, the
+action menu on the web and `/choose` in the terminal):
+
+| Entry | Effect |
+|---|---|
+| `paladin-style/<feat>` | Saves Archery, Defense, Great Weapon Fighting or Two-Weapon Fighting. |
+| `paladin-style/blessed-warrior` | Saves Blessed Warrior. |
+| `paladin-style/blessed-cantrips/<a>/<b>` | Learns exactly two different Cleric cantrips. Guidance and Sacred Flame are the offered recommendation. |
+| `paladin-style/swap-cantrip/<old>/<new>` | Replaces one of them, once for each Paladin level. |
+
+The cantrips are Guidance, Light, Mending, Resistance, Sacred Flame, Spare the
+Dying and Thaumaturgy. They count as Paladin spells, use Charisma, don't use the
+prepared spell count and cast through the [cast
+entitlement](#spellcasting-855). Light casts on a touched object as the Cleric's
+[Light](spell-actions.md) does, with the Paladin's Holy Symbol.
 
 ## Divine Smite and Divine Favor (#911, #910)
 

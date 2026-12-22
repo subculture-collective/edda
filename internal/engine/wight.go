@@ -52,7 +52,7 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 		note += " Advantage from " + from + "."
 	}
 	if !save.Success {
-		damage, err := damagePlayerHit(ctx, r.tx, r.campaignID, player.ID, srd521.DamagePart{Type: "necrotic", Amount: receipt.Rolled}, nil, false, source, e, r.dice)
+		damage, err := damagePlayerDrain(ctx, r.tx, r.campaignID, player.ID, srd521.DamagePart{Type: "necrotic", Amount: receipt.Rolled}, source, e, r.dice)
 		if err != nil {
 			return err
 		}
@@ -65,7 +65,7 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 		for _, effect := range damage.Concentration {
 			note += " " + effect.Reason
 		}
-		if damage.Taken > 0 && (damage.ZeroHP == nil || !damage.ZeroHP.After.Dead) {
+		if damage.Taken > 0 && (damage.ZeroHP == nil || !damage.ZeroHP.After.Dead || damage.ZeroHP.Event == srd521.ZeroHPMaximum) {
 			lowered, err := ReduceHitPointMaximum(ctx, r.tx, r.campaignID, player.ID, e, srd521.HPMaxReduction{ID: uuid.NewString(), Source: srd521.WightSource, Amount: damage.Taken})
 			if err != nil {
 				return err
@@ -74,8 +74,11 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 			if lowered.Prevented {
 				note += " Aura of Life keeps the Hit Point maximum."
 			} else {
-				receipt.Reduction = damage.Taken
-				note += fmt.Sprintf(" Hit Point maximum reduced by %d, from %d to %d.", damage.Taken, lowered.MaxHPBefore, lowered.MaxHPAfter)
+				receipt.Reduction = lowered.Reduction.Amount
+				note += fmt.Sprintf(" Hit Point maximum reduced by %d, from %d to %d.", receipt.Reduction, lowered.MaxHPBefore, lowered.MaxHPAfter)
+				if lowered.MaxHPAfter == 0 && (damage.ZeroHP == nil || !damage.ZeroHP.After.Dead) {
+					note += " The Hit Point maximum reaches 0: " + player.Name + " dies."
+				}
 			}
 		}
 	}

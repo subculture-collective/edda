@@ -320,6 +320,11 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			return refuse(reason)
 		}
 	}
+	if choice.Hurl {
+		if reason := srd521.HurlChoiceReason(sheet, choice.HurlSlot, 0); reason != "" {
+			return refuse(reason)
+		}
+	}
 	if choice.Grab && !srd521.HasFeat(sheet, srd521.FeatGrappler) {
 		return refuse("Punch and Grab needs the Grappler feat.")
 	}
@@ -454,6 +459,10 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	case choice.Option == srd521.UnarmedShoveProne:
 		p.Options = []string{fmt.Sprintf("Unarmed Strike, Shove: the target chooses a Strength or Dexterity saving throw against DC %d. On a failure it has the Prone condition; it stands as its turn starts if its Speed allows.", dc)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
+	}
+	if choice.Hurl {
+		p.Options = append(p.Options, srd521.HurlPreview(sheet, choice.HurlSlot))
+		p.SourceIDs = append(p.SourceIDs, srd521.HurlThroughHellSource)
 	}
 	if choice.Grab {
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
@@ -727,6 +736,8 @@ func SpendKind(intent ActionIntent) string {
 	}
 	if intent.Kind == combat.EncounterDisengage {
 		switch intent.EntryID {
+		case srd521.ConjureWoodlandBeingsSpell:
+			return combat.EncounterBonusDisengage
 		case srd521.PatientDefenseEntry:
 			return combat.EncounterBonusDisengage
 		case srd521.PatientDefenseFocusEntry:

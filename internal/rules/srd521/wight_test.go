@@ -121,7 +121,7 @@ func TestRosterWightLifeDrain(t *testing.T) {
 		stats []byte
 		max   int
 		want  bool
-	}{{[]byte("{}"), 11, true}, {[]byte("{}"), 10, false}, {aid, 16, true}, {aid, 15, false}} {
+	}{{[]byte("{}"), 11, true}, {[]byte("{}"), 1, true}, {aid, 16, true}, {aid, 15, false}} {
 		if got, err := LifeDrainFits(tc.stats, tc.max); err != nil || got != tc.want {
 			t.Fatalf("maximum %d = %t %v", tc.max, got, err)
 		}

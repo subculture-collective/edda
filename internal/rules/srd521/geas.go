@@ -5,12 +5,15 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 )
 
 // Geas (SRD 5.2.1 p. 135). The isolated fixtures play the command, the Wisdom
-// save, the Charmed condition and its duration. The 5d10 Psychic damage for
-// acting against the command is not played: Edda never decides whether a
-// creature obeys.
+// save, the Charmed condition, its duration and the 5d10 Psychic damage for
+// acting directly against the command, at most once each campaign day. Edda
+// never decides whether a creature obeys: the damage needs the GM's recorded
+// declaration of one event.
 const (
 	GeasSpell = "geas"
 	// GeasKey holds a live Geas in a creature's properties.
@@ -18,6 +21,14 @@ const (
 	GeasRangeFeet    = 60
 	GeasCommandLimit = 200
 	geasDay          = 86400
+
+	// GeasDisobeyed resolves one declared act against the command: no action,
+	// slot or new cast.
+	GeasDisobeyed = "disobeyed"
+	// GeasViolationKey holds the declared act on the caster until it resolves.
+	GeasViolationKey = "srd521_geas_violation"
+	geasDamageDice   = 5
+	geasDamageSides  = 10
 )
 
 // GeasDuration is how long a Geas cast with a slot lasts, in seconds; 0 lasts
@@ -48,6 +59,40 @@ type GeasEffect struct {
 	SlotLevel int    `json:"slot_level"`
 	StartedAt int    `json:"started_at"`
 	ExpiresAt int    `json:"expires_at"`
+	// PunishedAt is when the last act it took damage for happened.
+	PunishedAt *int `json:"punished_at,omitempty"`
+}
+
+// PunishedOn reports a Geas that has dealt its damage on the campaign day of
+// second.
+func (g GeasEffect) PunishedOn(second int) bool {
+	return g.PunishedAt != nil && *g.PunishedAt/geasDay == second/geasDay
+}
+
+// GeasViolation is one act the GM declared directly counter to the command of
+// one cast. The server assigns its event ID and the second it happened.
+type GeasViolation struct {
+	EventID  uuid.UUID `json:"event_id"`
+	CastID   uuid.UUID `json:"cast_id"`
+	TargetID uuid.UUID `json:"target_id"`
+	At       int       `json:"at"`
+}
+
+// GeasViolationReason says why v deals no damage under a live Geas g cast by
+// caster, or "" when it does.
+func GeasViolationReason(g GeasEffect, v GeasViolation, caster string) string {
+	switch {
+	case v.EventID == uuid.Nil || g.CastID != v.CastID.String() || g.CasterID != caster || v.At < g.StartedAt || (g.ExpiresAt != 0 && v.At >= g.ExpiresAt):
+		return "That creature is not under this Geas."
+	case g.PunishedOn(v.At):
+		return "The Geas has already dealt its damage that day."
+	}
+	return ""
+}
+
+// RollGeasDamage rolls the 5d10 Psychic damage.
+func RollGeasDamage(dice Dice) ([]int, int, error) {
+	return RollCohortDice(geasDamageDice, geasDamageSides, dice)
 }
 
 // Live reports a well-formed Geas that still holds at now.

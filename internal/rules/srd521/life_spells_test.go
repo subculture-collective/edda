@@ -93,3 +93,21 @@ func TestHealingRolls(t *testing.T) {
 		}
 	}
 }
+
+// #2071: a reduction of at least the maximum stores 0, never a negative one.
+func TestHPMaxReductionReachesZero(t *testing.T) {
+	r := HPMaxReduction{ID: "a", Source: WightSource, Amount: 9}
+	for _, tc := range []struct{ max, after, amount int }{{9, 0, 9}, {7, 0, 7}, {10, 1, 9}} {
+		got, err := ResolveHPMaxReduction(tc.max, tc.max, 0, nil, r, "")
+		if err != nil || got.MaxHPAfter != tc.after || got.HPAfter != tc.after || got.Reduction.Amount != tc.amount {
+			t.Fatalf("maximum %d: %+v %v", tc.max, got, err)
+		}
+	}
+	// A maximum only Aid would hold above 0 is left to adjudication.
+	if _, err := ResolveHPMaxReduction(12, 12, 5, nil, r, ""); err == nil {
+		t.Fatal("held up only by Aid")
+	}
+	if got, err := ResolveHPMaxReduction(7, 7, 0, nil, r, "aura"); err != nil || !got.Prevented || got.MaxHPAfter != 7 {
+		t.Fatalf("aura: %+v %v", got, err)
+	}
+}

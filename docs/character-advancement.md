@@ -16,9 +16,9 @@ except Magic. Tactical Mind remains read only. Other level-one feature effects
 retain their existing boundaries. This progression fixture does not qualify
 full Fighter support.
 
-XP must already have been earned and recorded by a trusted source. This PR does
-not add an XP award button or infer rewards from narrative or defeated targets;
-encounter XP remains #149. Legacy XP, skill points, abilities and tools are not
+XP must already have been earned and recorded by a trusted source. The end of an
+encounter is that source (below); there is no XP award button, and narrative
+never grants XP. Legacy XP, skill points, abilities and tools are not
 converted; the legacy mutation guard still applies to versioned campaigns.
 There is no migration or production data mutation.
 
@@ -32,7 +32,25 @@ unsupported further advancement. Isolated PostgreSQL tests exercise rollback
 on history failure, idempotent receipt replay, reload, stale requests and
 unchanged unrelated stats/skill points. Browser fixtures exercise desktop and
 phone choice, preview, confirmation and refreshed level/HP. These tests do not
-qualify XP award generation, live providers, real device keyboards or deployment.
+qualify live providers, real device keyboards or deployment.
+
+## XP for defeated foes
+
+When the last foe of an encounter falls, the player's character earns the XP
+printed in each defeated foe's pinned stat block (SRD 5.2.1 PDF p. 255: "XP is
+awarded for defeating the monster in combat or otherwise neutralizing it").
+The award commits with the action that ended the encounter: the result carries
+`experience_award` with the XP earned and the totals before and after, and the
+narrative says "You earn 25 XP." A replay awards nothing again.
+
+- An encounter that ends with a foe standing, such as one the character dies
+  in, awards nothing.
+- Allies, and practice targets without a pinned stat block, are worth nothing.
+- Each creature is worth its XP once. One that recovers and is defeated again
+  earns nothing more.
+- Talking a foe down, driving it off or removing it by magic also neutralizes
+  it under the SRD, but Edda has no record of those outcomes, so they award
+  nothing yet.
 
 ## Shared transaction and the isolated Barbarian (#429)
 
@@ -241,6 +259,21 @@ The level and class rules are adapted from SRD 5.2.1 PDF pp. 23–26 and
 syntax and one-step fixtures are Edda conventions. These checks do not
 qualify a production Bard or enable higher-level character creation.
 
+Entering Ranger as a later class (#983) requires one new Ranger skill, two
+Weapon Mastery kinds (`masteries`) and two prepared level 1 Ranger spells
+(`ranger_spells`) that have a cast contract. Hunter's Mark is always prepared
+and is not one of the two. The sheet lists the choices and Favored Enemy's two
+uses; the multiclass fixture plays none of them. The preview and receipt name
+them.
+
+Entering Druid as a later class (#721) requires a Primal Order
+(`primal_order`: `magician` or `warden`) and the level 1 spells
+(`druid_spells`): two cantrips, three for a Magician, and four prepared level 1
+Druid spells with a cast contract. Druidic keeps Speak with Animals always
+prepared, so it is not one of the four. The sheet lists Druidic, the order and
+the spells, and a Magician's bonus applies to Arcana and Nature. A Warden's
+Martial weapon and Medium armor training is recorded, not played.
+
 ## Cleric levels 2 through 19 (#594–#611)
 
 Each isolated Cleric can advance once from the preceding level with enough
@@ -277,6 +310,38 @@ Improvement and Epic Boon choices separately.
 Adapted from [SRD 5.2.1](srd-5.2.1-conformance.md), pp. 23 and 36–40.
 Edda limits these choices to its isolated fixtures and implemented spell
 contracts. Advancement grants no production access.
+
+## Warlock levels 2 through 20 (#1559–#1577)
+
+An isolated [Warlock fixture](warlock-features.md) with the cast entitlement,
+a complete current row and enough XP takes the next level. Choose fixed HP
+(5) or a d8 roll, then every new invocation, cantrip, prepared spell and
+Mystic Arcanum the level's row adds. The terminal takes them after the HP
+choice, for example `/advance fixed subclass/fiend-patron spell/hold-person`.
+
+| Choice | When |
+| --- | --- |
+| `subclass/fiend-patron` | level 3 |
+| `invocation/id` | whenever the Eldritch Invocations column increases |
+| `cantrip/id` | levels 4 and 10 |
+| `spell/id` | whenever the Prepared Spells column increases |
+| `arcanum/id` | levels 11, 13, 15 and 17 |
+| `replace-invocation/old/new`, `replace-cantrip/old/new`, `replace-spell/old/new`, `replace-arcanum/old/new` | optional, one of each per level |
+
+Only spells the [spell cohort](spell-cohort.md) casts are offered. Choices
+apply in the order submitted, so a new cantrip can carry a new Agonizing
+Blast. The level's row also sets the Pact Magic slots and slot level; spent
+slots, HP and concentration carry over. The feats of levels 4, 8, 12, 16 and
+19 are chosen on the separate [feat fixture](feat-selection.md), and Pact of
+the Tome from the sheet's menu after advancing. A later-class Warlock and the
+Warlock fixture without the cast entitlement gain Hit Points and features
+only. A fixture takes one advancement, so each transition is tested on its
+own fixture.
+
+A level 1 Warlock from [native creation](warlock-native-creation.md) is
+stored in the same shape and takes level 2 the same way once
+[defeated foes](#xp-for-defeated-foes) have earned it 300 XP. Like the
+fixtures, it takes one advancement.
 
 ## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1239)
 

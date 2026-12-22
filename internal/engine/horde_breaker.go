@@ -44,6 +44,46 @@ func applyColossusSlayer(sheet *srd521.CharacterSheet, encounter *combat.Encount
 	return nil
 }
 
+// superiorHuntersPrey deals Hunter's Mark's extra damage to a second creature
+// after the Hunter damaged the marked one. It rolls one die, makes no attack
+// roll and spends nothing but the once-per-turn use. The sentence it returns
+// says why nothing happened when nothing did.
+func superiorHuntersPrey(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, encounter *combat.Encounter, first uuid.UUID, entry string, now int, attack *srd521.AttackReceipt, dice srd521.Dice) (string, error) {
+	second, err := uuid.Parse(entry)
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	if reason := srd521.SuperiorHuntersPreyReason(sheet, first.String(), now, encounter.Budget.SuperiorPreyUsed); reason != "" {
+		return " " + reason, nil
+	}
+	if second == first || !encounter.Living(second) || !encounter.PlayerSees(second) {
+		return " Superior Hunter's Prey has no effect: it needs a different creature you can see.", nil
+	}
+	if !encounter.Within30(first, second) {
+		return " Superior Hunter's Prey has no effect: that creature is not ruled within 30 feet of the marked one.", nil
+	}
+	extra, err := srd521.RollHuntersMarkDie("hit", srd521.HuntersMarkDieOf(sheet), dice)
+	if err != nil || extra == nil {
+		return "", err
+	}
+	extra.DamageType = "force"
+	actor := encounterActor(encounter, second)
+	if actor == nil {
+		return "", ErrActionRefresh
+	}
+	name := actor.Name
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, second, srd521.DamagePart{Type: extra.DamageType, Amount: extra.Damage}, encounter)
+	if err != nil {
+		return "", err
+	}
+	extra.Taken, extra.Resistance = taken, resisted
+	encounter.SetHP(second, hp)
+	encounter.Budget.SuperiorPreyUsed = true
+	attack.SuperiorPrey = &srd521.SuperiorPrey{TargetID: second.String(), Target: name, Damage: extra}
+	attack.SourceIDs = append(attack.SourceIDs, srd521.SuperiorHuntersPreySource)
+	return fmt.Sprintf(" Superior Hunter's Prey deals %d (%s) Force damage to %s; it takes %d.", extra.Damage, joinFaces(extra.Dice), name, taken), nil
+}
+
 // applyHordeBreaker makes Horde Breaker's second attack (SRD 5.2.1 PDF p. 61;
 // adapted, see Attribution) after the Hunter's first weapon attack on first,
 // hit or miss: another attack with the same weapon against a different living

@@ -144,9 +144,10 @@ func IsMeleeAttack(p *srd521.FoeStatBlock, id string) bool {
 // MeleeAttackOn is a roster foe's attack on a creature of creatureType beside
 // it: the first melee attack whose save rider can add something, or its last
 // melee attack when none can (the Ghoul bites an Undead or a Paralyzed
-// creature).
+// creature). A Mummy has none: Edda keeps Rotting Fist's curse only on a
+// character.
 func MeleeAttackOn(p *srd521.FoeStatBlock, creatureType string, held srd521.Conditions) string {
-	if p == nil {
+	if p == nil || p.Slug == srd521.FoeMummy {
 		return ""
 	}
 	chosen := ""

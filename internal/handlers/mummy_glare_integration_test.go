@@ -114,10 +114,11 @@ func TestIntegrationMummyStatsGlareAndCasterNextTurn(t *testing.T) {
 	if timed := e.encounter().Timed; len(timed) != 1 || timed[0].EndsOn != mummy || !timed[0].SkipApplied || timed[0].AtStart {
 		t.Fatalf("source timing %+v", timed)
 	}
-	// Retreating beyond the range doesn't end lasting fear. No new Glare
-	// can occur next turn, but the source must remove only its old instance.
-	e.action(combat.EncounterRetreat)
-	if !e.mira2().HasFromSource(srd521.ConditionFrightened, srd521.MummyGlareSource) || e.encounter().DistanceTo(mummy) != 65 {
+	// Becoming Invisible doesn't end lasting fear. No new Glare can occur next
+	// turn, but the source must remove only its old instance.
+	e.entitle("invisibility")
+	e.cast("invisibility", 2, e.mira)
+	if !e.mira2().HasFromSource(srd521.ConditionFrightened, srd521.MummyGlareSource) || e.mira2().SpellInvisible == "" {
 		t.Fatal("premature expiry")
 	}
 	calls = e.dice.calls
@@ -139,7 +140,7 @@ func TestIntegrationMummyGlareSightRangeAndImmunityBoundary(t *testing.T) {
 		distance  int
 		invisible bool
 		gap       int
-	}{{"one foot too far", 61, false, 0}, {"invisible", 60, true, 0}, {"one second early", 60, false, 1}, {"exact expiry", 60, false, 0}} {
+	}{{"one foot too far after moving", 81, false, 0}, {"invisible", 60, true, 0}, {"one second early", 60, false, 1}, {"exact expiry", 60, false, 0}} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newCircleEnv(t, tc.name)
 			mummy := e.placeMummy("Mummy", "medium", tc.distance)

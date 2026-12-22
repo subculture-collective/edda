@@ -76,6 +76,9 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			return ErrActionRefresh
 		}
 	}
+	if at == combat.TurnStart && activeEncounter(encounter) {
+		r.dominateOrder(encounter)
+	}
 	return nil
 }
 
@@ -121,6 +124,31 @@ func (r *emanationRun) searingBurn(ctx context.Context, encounter *combat.Encoun
 	return nil
 }
 
+// dominateOrder gives the dominated creature whose turn starts the command it
+// waits to follow (#1048).
+func (r *emanationRun) dominateOrder(encounter *combat.Encounter) {
+	id := encounter.Active().ID
+	order, target := encounter.TakeOrder(id)
+	if order == "" {
+		return
+	}
+	said := "protects itself"
+	switch order {
+	case srd521.DominateApproach:
+		encounter.Budget.Commanded, said = order, "comes to you as you commanded"
+	case srd521.DominateAway:
+		encounter.Budget.Commanded, said = srd521.CommandFlee, "moves away as you commanded"
+	case srd521.DominateHalt:
+		encounter.Budget.Commanded, said = srd521.ConfusionIdle, "stays where it is as you commanded"
+	case srd521.DominateAttack:
+		encounter.Budget.Commanded, encounter.Budget.CommandedAt = order, target
+		said = "attacks " + actorName(encounter, target) + " as you commanded"
+	default:
+		encounter.Budget.Commanded = srd521.BestowCurseDodgeCommand
+	}
+	r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s %s.", actorName(encounter, id), said))
+}
+
 // commandedTurn plays the word an NPC that failed Command's save follows on
 // this turn. It reports whether the word ended the turn: an Approach that does
 // not bring it within 5 feet of the caster leaves the rest of its turn.
@@ -161,7 +189,7 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 				return true, err
 			}
 		}
-	case srd521.CommandApproach:
+	case srd521.CommandApproach, srd521.DominateApproach:
 		if encounter.Space == nil || encounter.Space.Validate() != nil {
 			return true, ErrActionRefresh
 		}
@@ -176,7 +204,8 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return true, cmp.Or(stepErr, ErrActionRefresh)
 		}
-		return within || encounter.Status != "active", nil
+		// A dominated creature does only what it was told to.
+		return within || command == srd521.DominateApproach || encounter.Status != "active", nil
 	}
 	return true, nil
 }

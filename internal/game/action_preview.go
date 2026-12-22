@@ -76,7 +76,10 @@ type ActionPreview struct {
 	Modifier         *srd521.Value       `json:"modifier,omitempty"`
 	Targets          []ActionTarget      `json:"targets"`
 	// MaxTargets is set when a cast takes several of the offered targets.
-	MaxTargets           int                `json:"max_targets,omitempty"`
+	MaxTargets int `json:"max_targets,omitempty"`
+	// PreyTargets are the creatures the Hunter can see, offered to Superior
+	// Hunter's Prey beside the attack's own targets.
+	PreyTargets          []ActionTarget     `json:"prey_targets,omitempty"`
 	CarefulRecipients    *CarefulRecipients `json:"careful_recipients,omitempty"`
 	HeightenedRecipients *CarefulRecipients `json:"heightened_recipients,omitempty"`
 	Options              []string           `json:"options"`

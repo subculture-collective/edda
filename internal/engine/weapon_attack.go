@@ -118,6 +118,8 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		facts.SpellAbility = sheet.Spellcasting.Ability
 		factSources = append(factSources, srd521.SourceID(srd521.TrueStrikeSpell))
 	}
+	// An arrow, bolt, bullet or thrown weapon crossing Wind Wall misses.
+	facts.WindWall = active && (weapon.Ranged() || weapon.Thrown) && slices.Contains(encounter.Walled, target.ID) && srd521.WindDeflects(weapon.Name, weapon.Damage.Type)
 	attack, err := resolve(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return nil, "", err
@@ -325,6 +327,10 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			divineNote += " " + err.Error()
 		}
 	}
+	hpBefore := 0
+	if actor := encounterActor(encounter, target.ID); actor != nil {
+		hpBefore = actor.HP
+	}
 	// Colossus Slayer reads the creature's Hit Points before this hit lands.
 	if err := applyColossusSlayer(sheet, encounter, target, attack, dice); err != nil {
 		return nil, "", err
@@ -378,6 +384,13 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if active {
 		encounter.SetHP(target.ID, hp)
+	}
+	if options.SuperiorPrey != "" && active && hp < hpBefore {
+		note, err := superiorHuntersPrey(ctx, tx, campaignID, sheet, encounter, target.ID, options.SuperiorPrey, prepared.Clock, attack, dice)
+		if err != nil {
+			return nil, "", err
+		}
+		markNote += note
 	}
 	if attack.EldritchSmite != nil && options.SmiteProne && hp > 0 {
 		divineNote += eldritchSmiteProne(target, encounter, attack)

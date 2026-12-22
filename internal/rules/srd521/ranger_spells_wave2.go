@@ -75,6 +75,9 @@ var rangerWave2Spells = []CohortSpell{
 	{ID: WaterBreathingSpell, Label: "Water Breathing", Level: 3, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a short reed and a piece of straw", MaxTargets: WaterTargets},
 	{ID: WaterWalkSpell, Label: "Water Walk", Level: 3, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a piece of cork", MaxTargets: WaterTargets},
 	{ID: SpeakWithPlantsSpell, Label: "Speak with Plants", Level: 3, Casting: CastingAction, Somatic: true},
+	{ID: AnimalMessengerSpell, Label: "Animal Messenger", Level: 2, Casting: CastingAction, Ritual: true, RangeFeet: MessengerRangeFeet, Somatic: true, MaterialText: "a morsel of food"},
+	{ID: MeldStoneSpell, Label: "Meld into Stone", Level: 3, Casting: CastingAction, Ritual: true, Somatic: true},
+	{ID: PlantGrowthSpell, Label: "Plant Growth", Level: 3, Casting: CastingAction, RangeFeet: PlantGrowthRangeFeet, Somatic: true},
 	{ID: NondetectionSpell, Label: "Nondetection", Level: 3, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a pinch of diamond dust worth 25+ GP, consumed", Costly: true},
 }
 
@@ -91,6 +94,20 @@ var sculptMaterials = []string{"dirt", "sand", "fire", "smoke", "mist", "water"}
 func wave2Choices(id string) []SpellChoice {
 	var out []SpellChoice
 	switch id {
+	case SpeakWithPlantsSpell:
+		return []SpellChoice{
+			{ID: PlantsPart, Label: "Ask plants to part: their Difficult Terrain becomes ordinary", Slotless: true},
+			{ID: PlantsTangle, Label: "Ask plants to tangle: ordinary ground they cover becomes Difficult Terrain", Slotless: true},
+		}
+	case AnimalMessengerSpell:
+		return []SpellChoice{{ID: MessengerJourney, Label: "Settle the messengers whose journeys have ended", Slotless: true}}
+	case MeldStoneSpell:
+		return []SpellChoice{
+			{ID: MeldLeave, Label: "Leave the stone where you entered it (5 feet of movement; ends the spell)", Slotless: true},
+			{ID: MeldExpelled, Label: "Resolve your expulsion from a ruined stone", Slotless: true},
+		}
+	case PlantGrowthSpell:
+		return []SpellChoice{{ID: PlantEnrichment, Label: "Enrichment: 8 hours of casting double the harvest within half a mile for a year"}}
 	case DruidcraftSpell:
 		return []SpellChoice{
 			{ID: DruidcraftWeather, Label: "Weather Sensor: a Tiny effect forecasting your location's next 24 hours"},

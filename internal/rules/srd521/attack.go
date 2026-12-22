@@ -25,6 +25,8 @@ type AttackReceipt struct {
 	Damage         int      `json:"damage"`
 	DamageType     string   `json:"damage_type"`
 	SourceIDs      []string `json:"source_ids"`
+	// WindWall says a Wind Wall turned the missile aside: an automatic miss.
+	WindWall bool `json:"wind_wall,omitempty"`
 	// FoeExtra are a roster foe's further damage parts (the Ghoul's Necrotic
 	// damage after its Piercing): parts of the same instance, not included in
 	// DamageModifier. Damage is what the target took once the whole instance
@@ -65,6 +67,8 @@ type AttackReceipt struct {
 	// HordeBreaker is the Hunter's second attack with the same weapon against a
 	// different creature near the first (horde_breaker.go in the engine).
 	HordeBreaker *AttackReceipt `json:"horde_breaker,omitempty"`
+	// SuperiorPrey is Superior Hunter's Prey's extra damage to a second creature.
+	SuperiorPrey *SuperiorPrey `json:"superior_hunters_prey,omitempty"`
 	// Lifedrinker is the extra 1d6 a Warlock's pact weapon hit dealt, and
 	// LifedrinkerHealed the Hit Points a Hit Die it spent restored.
 	Lifedrinker *ExtraDamage `json:"lifedrinker,omitempty"`
@@ -194,6 +198,8 @@ type IncomingAttack struct {
 	// PeerlessAim turns a missed attack roll into a hit (Boon of Combat
 	// Prowess); the receipt says whether it did.
 	PeerlessAim bool
+	// WindWall says the missile crosses a Wind Wall and so misses.
+	WindWall bool
 }
 
 // MagicWeaponTerm is the weapon's Magic Weapon bonus to attack and damage.
@@ -308,6 +314,11 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 		if damageDie == 0 {
 			r.SourceIDs = append(r.SourceIDs, prefix+"damage/critical-hits")
 		}
+	}
+	if target.WindWall {
+		r.WindWall = true
+		r.SourceIDs = append(r.SourceIDs, WindWallSource)
+		return r, nil
 	}
 	if r.Die == 1 || (!naturalCritical && r.Total < armorClass) {
 		if !target.PeerlessAim {

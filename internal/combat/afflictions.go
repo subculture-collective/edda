@@ -24,6 +24,14 @@ type Affliction struct {
 	// for none; DC is the caster's spell save DC and is never shown.
 	Ability string `json:"ability,omitempty"`
 	DC      int    `json:"dc,omitempty"`
+	// DamageSave is the save the target repeats when it takes damage, and
+	// Damaged says one is owed.
+	DamageSave string `json:"damage_save,omitempty"`
+	Damaged    bool   `json:"damaged,omitempty"`
+	// Order is the command a dominated creature follows on its next turn, and
+	// OrderTarget the creature it names.
+	Order       string    `json:"order,omitempty"`
+	OrderTarget uuid.UUID `json:"order_target,omitzero"`
 	// DamageEnds marks a spell the caster's damage ends on this target.
 	DamageEnds bool `json:"damage_ends,omitempty"`
 	// Concentration marks a spell that lasts only while the caster concentrates
@@ -216,6 +224,50 @@ func (e *Encounter) EndOnDamage(target uuid.UUID) []Affliction {
 		}
 	}
 	return ended
+}
+
+// MarkDamageSave owes the repeated save of every spell that damage to target
+// calls for one. Damage from one settled action owes one save.
+func (e *Encounter) MarkDamageSave(target uuid.UUID) {
+	if e == nil || e.Status != "active" {
+		return
+	}
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == target && a.DamageSave != "" {
+			a.Damaged = true
+		}
+	}
+}
+
+// TakeDamageSaves returns the records that owe a save for damage and settles
+// the debt.
+func (e *Encounter) TakeDamageSaves() []Affliction {
+	var owed []Affliction
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.Damaged {
+			a.Damaged = false
+			owed = append(owed, *a)
+		}
+	}
+	return owed
+}
+
+// OrderSelfDefense is what a dominated creature does once an order is done and
+// no other was given: it looks after itself.
+const OrderSelfDefense = "protect"
+
+// TakeOrder returns the order the dominated creature id follows as its turn
+// starts, with the creature it names. A command is followed once; after it the
+// creature protects itself until it is commanded again.
+func (e *Encounter) TakeOrder(id uuid.UUID) (string, uuid.UUID) {
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == id && a.Order != "" {
+			order, target := a.Order, a.OrderTarget
+			a.Order, a.OrderTarget = OrderSelfDefense, uuid.Nil
+			return order, target
+		}
+	}
+	return "", uuid.Nil
 }
 
 // healBlock is the Timed record of a Chill Touch hit: its holder can't regain

@@ -377,6 +377,9 @@ type TurnBudget struct {
 	// ColossusSlayerUsed says the Hunter's Colossus Slayer dealt damage this
 	// turn, whoever's turn it is.
 	ColossusSlayerUsed bool `json:"colossus_slayer_used,omitempty"`
+	// SuperiorPreyUsed says Superior Hunter's Prey dealt damage this turn,
+	// whoever's turn it is.
+	SuperiorPreyUsed bool `json:"superior_prey_used,omitempty"`
 	// HordeBreakerUsed says the Hunter made Horde Breaker's second attack on
 	// this turn of its own, and Attacked lists the creatures it attacked this
 	// turn (Horde Breaker needs one it has not).
@@ -394,6 +397,8 @@ type TurnBudget struct {
 	LightUsed   bool   `json:"light_used,omitempty"`
 	// Commanded is the Command the active creature follows this turn.
 	Commanded string `json:"commanded,omitempty"`
+	// CommandedAt is the creature a commanded attack names.
+	CommandedAt uuid.UUID `json:"commanded_at,omitzero"`
 	// Dazed says the active creature failed Cunning Strike's Daze save: this
 	// turn it has only one of a move, an action or a Bonus Action.
 	Dazed bool `json:"dazed,omitempty"`
@@ -458,6 +463,14 @@ type Encounter struct {
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
+	// Walled names the creatures on the far side of the caster's Wind Wall.
+	Walled []uuid.UUID `json:"walled,omitempty"`
+	// Merged is the caster Meld into Stone hides, or nil.
+	Merged uuid.UUID `json:"merged,omitzero"`
+	// Overgrown names who stands in plants Plant Growth thickened.
+	Overgrown []uuid.UUID `json:"overgrown,omitempty"`
+	// Tangled names who else stands in plants that are Difficult Terrain.
+	Tangled []uuid.UUID `json:"tangled,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
 	Foe      *srd521.FoeStatBlock `json:"foe,omitempty"`
 	Reaction *ReactionState       `json:"reaction,omitempty"`
@@ -1699,9 +1712,13 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	if e.Active().IsProne() {
 		cost += feet
 	}
-	if e.Difficult(e.Active().ID) {
+	switch {
+	case slices.Contains(e.Overgrown, e.Active().ID):
+		// Overgrown plants cost 4 feet a foot, in place of Difficult Terrain.
+		cost += (srd521.PlantMoveFeet - 1) * feet
+	case e.Difficult(e.Active().ID):
 		cost += feet
-	} else {
+	default:
 		cost += e.minorElementalsGroundFeet(kind)
 	}
 	if e.dragging() {
@@ -1794,4 +1811,11 @@ func actorSpeed(actor EncounterActor) int {
 		speed = 0
 	}
 	return speed
+}
+
+// FlySpeed is actor's current Fly Speed from the Fly Speed it has unchanged. A
+// change to Speed changes every special speed equally (SRD 5.2.1 p. 188).
+func FlySpeed(actor EncounterActor, fly int) int {
+	actor.Speed = fly
+	return actorSpeed(actor)
 }

@@ -17,6 +17,8 @@ damage source through one engine function in the confirmation transaction:
   derives the Shield's AC from the build, so the build's Shield goes even when
   no item record holds it. The receipt's `dropped` lists item records only.
   See [Held items](#held-items).
+- A Mummy's [Rotting Fist](mummy-glare.md#rotting-fist) that drops the character to
+  0 HP kills it and turns it to dust, whatever damage remains.
 - Damage at 0 HP is one Death Saving Throw failure, or two from a Critical
   Hit. Damage of at least the HP maximum kills. Damage ends Stable.
 - Each Multiattack attack is a separate damage source. Each one rolls against

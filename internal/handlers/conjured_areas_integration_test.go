@@ -184,6 +184,11 @@ func TestIntegrationConjureWoodlandBeingsAura(t *testing.T) {
 	e.unavailable(srd521.ConjureWoodlandBeingsSpell, 4, "10-foot Emanation")
 	e.area(srd521.ConjureWoodlandBeingsSpell, outside)
 	e.unavailable(srd521.ConjureWoodlandBeingsSpell, 3, "level 4")
+	// The Bonus Action Disengage needs the live spell (#1045).
+	disengage := game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterDisengage, EntryID: srd521.ConjureWoodlandBeingsSpell}
+	if p := e.prepare(disengage); p.Available || !strings.Contains(p.Reason, "live spell") {
+		t.Fatalf("disengage without the spell: %+v", p)
+	}
 	cast := e.cast(srd521.ConjureWoodlandBeingsSpell, 4, e.mira)
 	if cast.After == nil || cast.After.ExpiresAt-cast.After.StartedAt != 600 || e.slotsLeft() != "[4, 3, 3, 0, 0, 0, 0, 0, 0]" || e.hp(rival) != "200" {
 		t.Fatalf("cast: %+v slots=%s", cast, e.slotsLeft())
@@ -204,11 +209,30 @@ func TestIntegrationConjureWoodlandBeingsAura(t *testing.T) {
 	if strings.Contains(e.encode(entry.Saves), "wisdom_save") || strings.Contains(e.encode(entry.Saves), "armor") {
 		t.Fatalf("receipt disclosed a modifier: %+v", entry.Saves)
 	}
+	// Disengage costs the Bonus Action only, once a turn, and a replay saves the
+	// same result.
+	r := e.request(disengage)
+	if p := e.prepare(disengage); len(p.Costs) != 1 || p.Costs[0].ResourceID != "bonus-action" {
+		t.Fatalf("disengage cost: %+v", p.Costs)
+	}
+	first := e.confirm(r)
+	if enc := e.encounter(); !enc.Budget.Disengaged || enc.Budget.BonusAction || !enc.Budget.Action {
+		t.Fatalf("budget: %+v", enc.Budget)
+	}
+	if again := e.confirm(r); again.Narrative != first.Narrative {
+		t.Fatalf("replay: %q then %q", first.Narrative, again.Narrative)
+	}
+	if p := e.prepare(disengage); p.Available {
+		t.Fatalf("a second Bonus Action: %+v", p)
+	}
 	e.cast("conjure-woodland-beings:spare-creature", 0, rival)
 	if turn := e.endTurnWith(3); len(turn.Saves) != 0 || e.hp(rival) != "165" {
 		t.Fatalf("spared: %+v", turn.Saves)
 	}
 	e.action(srd521.EndConcentration)
+	if p := e.prepare(disengage); p.Available {
+		t.Fatalf("disengage after the spell ended: %+v", p)
+	}
 	if e.encounter().Zone != nil {
 		t.Fatal("the aura outlived its concentration")
 	}

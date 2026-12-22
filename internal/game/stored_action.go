@@ -591,6 +591,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, "Colossus Slayer: once per turn, a hit on a creature that is missing Hit Points deals an extra 1d8 damage of the weapon's type, doubled on a Critical Hit.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")
 	}
+	if options.SuperiorPrey != "" {
+		preview.Options = append(preview.Options, fmt.Sprintf("Superior Hunter's Prey: once per turn, when this attack damages the creature your Hunter's Mark is on, the chosen different creature within 30 feet of it takes %s Force damage. No attack roll and no extra cost.", map[int]string{6: "1d6", 10: "1d10"}[srd521.HuntersMarkDieOf(sheet)]))
+		preview.SourceIDs = append(preview.SourceIDs, srd521.SuperiorHuntersPreySource)
+	}
 	if options.Horde != "" {
 		preview.Options = append(preview.Options, "Horde Breaker: once on each of your turns, this attack is followed by another with the same weapon against the chosen different creature within 5 feet of the first target and within the weapon's range, one you have not attacked this turn. It costs no extra action and needs no hit.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")
@@ -605,11 +609,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-irresistible-offense")
 	}
 	if options.Hurl {
-		restore := ""
-		if options.HurlSlot {
-			restore = fmt.Sprintf(" First, with no action, a level %d Pact Magic slot restores its expended use.", srd521.PactSlotLevel(srd521.WarlockLevel(sheet)))
-		}
-		preview.Options = append(preview.Options, fmt.Sprintf("Hurl Through Hell: once per turn in an encounter, a hit spends its use and the target makes a Charisma saving throw against DC %d. On a failure it disappears through the Lower Planes, takes %dd%d Psychic damage unless it is a Fiend, and has the Incapacitated condition until the end of your next turn, when it returns to the space it left. A miss spends nothing.%s", srd521.HurlDC(sheet), srd521.HurlDice, srd521.HurlDie, restore))
+		preview.Options = append(preview.Options, srd521.HurlPreview(sheet, options.HurlSlot))
 		preview.SourceIDs = append(preview.SourceIDs, srd521.HurlThroughHellSource)
 	}
 	if srd521.IgnoresPhysicalResistance(sheet) {

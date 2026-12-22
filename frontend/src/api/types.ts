@@ -189,7 +189,7 @@ export interface TravelReceipt {
 export interface DeathSaves { successes?: number; failures?: number; stable?: boolean; dead?: boolean }
 export interface ZeroHPReceipt {
   bless?: BlessRoll;
- rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing' | 'death-ward' | 'aura-of-life'; reason: string;
+ rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'turned-to-dust' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing' | 'death-ward' | 'aura-of-life' | 'hit-point-maximum-0'; reason: string;
  damage?: number; critical?: boolean; remaining?: number; die?: number; outcome?: string; recovery_hours?: number;
  hp_before: number; hp_after: number; max_hp: number; before: DeathSaves; after: DeathSaves;
  time_before?: number; time_after?: number; source_ids: string[];
@@ -311,6 +311,8 @@ export interface CharacterSheetProjection {
   // Exact, server-offered choices for the isolated Sorcerer advancement fixture.
   sorcerer_level_choices?: CasterLevelChoice[];
   wizard_level_choices?: CasterLevelChoice[];
+  // Exact, server-offered choices for the isolated casting Warlock's next level.
+  warlock_level_choices?: CasterLevelChoice[];
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
   progression: { current_xp: number; level_xp: number; next_level_xp: number; source_id: string };
@@ -863,6 +865,8 @@ export interface ActionPreview {
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string; prayer_hit_dice?: number }[];
   // Set when a cast takes several of the offered targets.
   max_targets?: number;
+  // Creatures a Hunter's Superior Hunter's Prey may also harm on this attack.
+  prey_targets?: { id: string; label: string }[];
   options: string[];
   costs: { resource_id: string; amount: number }[];
   cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter' | 'coins' | 'none';
@@ -1061,7 +1065,7 @@ export interface CasterLevelChoice {
   replace?: string[];
 }
 
-export interface AdvancementReceipt { bard_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
+export interface AdvancementReceipt { bard_choices?: string; warlock_choices?: string; class_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
 
 export interface EquipmentReceipt {
  rules_version: string; kind: string; item_id: string; equipment: string;

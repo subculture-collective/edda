@@ -30,12 +30,26 @@ const (
 	DominatePersonSpell  = "dominate-person"
 	DominatePersonSource = prefix + "spells/dominate-person"
 
+	// DominateBeastSpell is the same spell for a Beast, at level 4 (#1047). Each
+	// time the Beast takes damage it repeats the save.
+	DominateBeastSpell  = "dominate-beast"
+	DominateBeastSource = prefix + "spells/dominate-beast"
+
+	// The commands the caster may give a creature its Dominate Beast charmed
+	// (#1048): words for the creature's next turn, and a blow it strikes at once
+	// with its Reaction and the caster's.
+	DominateApproach = "command-approach"
+	DominateAway     = "command-away"
+	DominateHalt     = "command-halt"
+	DominateAttack   = "command-attack"
+	DominateReaction = "command-reaction"
+
 	// DominateMonsterSpell is the same spell for any creature, at level 8
 	// (#1296); its commands and repeated saves are #1297 and #1298.
 	DominateMonsterSpell  = "dominate-monster"
 	DominateMonsterSource = prefix + "spells/dominate-monster"
 
-	// DominateRangeFeet is both spells' range.
+	// DominateRangeFeet is the Dominate spells' range.
 	DominateRangeFeet = 60
 
 	// PrismaticSpraySpell is a level 7 Action, Self, instantaneous: each
@@ -85,6 +99,7 @@ var eyebiteSpells = []CohortSpell{
 
 // coverage7AreaSpells are this wave's spells that save creatures.
 var coverage7AreaSpells = []CohortSpell{
+	{ID: DominateBeastSpell, Label: "Dominate Beast", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: DominateRangeFeet, Somatic: true},
 	{ID: DominatePersonSpell, Label: "Dominate Person", Level: 5, Casting: CastingAction, Concentration: 60, RangeFeet: DominateRangeFeet, Somatic: true},
 	{ID: DominateMonsterSpell, Label: "Dominate Monster", Level: 8, Casting: CastingAction, Concentration: 3600, RangeFeet: DominateRangeFeet, Somatic: true},
 	{ID: PrismaticSpraySpell, Label: "Prismatic Spray", Level: 7, Casting: CastingAction, Somatic: true},
@@ -99,11 +114,26 @@ func init() {
 	// damage type is the one chosen at the cast, so the type here is a
 	// placeholder the engine replaces.
 	areaSpells[DragonsBreathSpell] = AreaSpell{Shape: "cone", SizeFeet: DragonsBreathCone, FromCaster: true, Ability: "dexterity", Damage: []DamageDice{{"fire", DragonsBreathDice, DragonsBreathDie}}, HalfOnSave: true}
+	afflictions[DominateBeastSpell] = Affliction{Source: DominateBeastSource, Ability: "wisdom", Seconds: 60, Beast: true, Creator: true, Concentration: true, FightAdvantage: true, DamageSave: true}
 	afflictions[DominatePersonSpell] = Affliction{Source: DominatePersonSource, Ability: "wisdom", Seconds: 60, Humanoid: true, Creator: true, Concentration: true, FightAdvantage: true}
 	afflictions[DominateMonsterSpell] = Affliction{Source: DominateMonsterSource, Ability: "wisdom", Seconds: 3600, Creator: true, Concentration: true, FightAdvantage: true}
 }
 
+// DominateOrder reports a command to a charmed creature.
+func DominateOrder(choice string) bool {
+	return choice == DominateApproach || choice == DominateAway || choice == DominateHalt || choice == DominateAttack || choice == DominateReaction
+}
+
 func coverage7Choices(id string) []SpellChoice {
+	if id == DominateBeastSpell {
+		return []SpellChoice{
+			{ID: DominateApproach, Label: "Command: come to you on its turn (no action)", Slotless: true},
+			{ID: DominateAway, Label: "Command: move away from you on its turn (no action)", Slotless: true},
+			{ID: DominateHalt, Label: "Command: stay where it is on its turn (no action)", Slotless: true},
+			{ID: DominateAttack, Label: "Command: attack the chosen creature on its turn (no action)", Slotless: true},
+			{ID: DominateReaction, Label: "Command: strike the chosen creature now (your Reaction and its Reaction)", Slotless: true},
+		}
+	}
 	if id == EyebiteSpell {
 		return []SpellChoice{
 			{ID: EyebiteAsleep, Label: "Asleep"},
@@ -163,11 +193,23 @@ func IsCoverage7Spell(id string) bool {
 }
 
 // DominateSeconds is how long a Dominate spell lasts, and how long the caster
-// concentrates, when cast with slot: Dominate Person 1 minute (level 5), 10
+// concentrates, when cast with slot: Dominate Beast 1 minute (level 4), 10
+// minutes (5), 1 hour (6) and 8 hours (7 or higher); Dominate Person 1 minute (level 5), 10
 // minutes (6), 1 hour (7) and 8 hours (8 or higher); Dominate Monster 1 hour
 // (8) and 8 hours (9). Anything else is no casting and says 0.
 func DominateSeconds(spell string, slot int) int {
 	switch spell {
+	case DominateBeastSpell:
+		switch {
+		case slot == 4:
+			return 60
+		case slot == 5:
+			return 600
+		case slot == 6:
+			return 3600
+		case slot >= 7 && slot <= 9:
+			return 8 * 3600
+		}
 	case DominatePersonSpell:
 		switch {
 		case slot == 5:
@@ -190,8 +232,10 @@ func DominateSeconds(spell string, slot int) int {
 	return 0
 }
 
-// IsDominateSpell reports Dominate Person and Dominate Monster.
-func IsDominateSpell(id string) bool { return id == DominatePersonSpell || id == DominateMonsterSpell }
+// IsDominateSpell reports Dominate Beast, Dominate Person and Dominate Monster.
+func IsDominateSpell(id string) bool {
+	return id == DominateBeastSpell || id == DominatePersonSpell || id == DominateMonsterSpell
+}
 
 // PrismaticRay is the ray one d8 face picks: the damage type of rays 1 to 5,
 // and false for 6, 7 and 8, which have no direct damage dice.

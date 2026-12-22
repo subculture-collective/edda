@@ -219,6 +219,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		lines = section(lines, fmt.Sprintf("Speed %d feet", speed.Value))
 		add("%s", termList(speed.Derivation))
 	}
+	if n := sheet.Exhaustion; n > 0 {
+		add("Exhaustion %d: -%d to D20 Tests, -%d feet Speed", n, 2*n, srd521.ExhaustionSpeedFeet(n))
+	}
 	if sheet.UntrainedArmor != "" {
 		add("%s", sheet.UntrainedArmor)
 	}

@@ -36,6 +36,9 @@ type Space struct {
 	// within 5 feet of this creature, read by Cleave, Sneak Attack and the
 	// allies' engagement. Nil means unresolved.
 	Near []uuid.UUID `json:"within_5_feet,omitempty"`
+	// Within30 is the declared ruling of the other creatures within 30 feet of
+	// this one, read by Superior Hunter's Prey. Nil means unresolved.
+	Within30 []uuid.UUID `json:"within_30_feet,omitempty"`
 	// Stench must not read a static group ruling after a motion the
 	// one-dimensional path didn't resolve for this pair.
 	StenchDistanceStale bool `json:"stench_distance_stale,omitempty"`

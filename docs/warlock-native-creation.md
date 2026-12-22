@@ -12,8 +12,9 @@ The existing equipment confirmation converts the pending class to native
 Charisma Pact Magic and saves the class and spell choices. Package A gives
 15 GP and the source-named items, allocating the actual Scholar's Pack contents
 including the second Book and ten Oil, without leaving a second unopened pack; Package B gives 100 GP and no item other
-than its coin record. No granted item is equipped, burning, or held. This does
-not admit a later Warlock level, Pact cross-casting, or another species.
+than its coin record. No granted item is equipped, burning, or held. Level 2
+follows at 300 XP with [its own choices](character-advancement.md#warlock-levels-2-through-20-15591577);
+no later level, Pact cross-casting or other species is admitted.
 
 The canonical shared Warlock engine still owns spell eligibility, short-rest
 Pact recovery, the selected invocation and every individual spell effect.

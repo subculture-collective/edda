@@ -77,6 +77,51 @@ type MulticlassEntry struct {
 	WizardScholar   string           `json:"wizard_scholar,omitempty"`
 	FighterChoices  *FighterChoices  `json:"fighter_choices,omitempty"`
 	Masteries       []string         `json:"masteries,omitempty"`
+	// RangerSpells are the two level 1 spells a later-class Ranger prepares.
+	RangerSpells []string `json:"ranger_spells,omitempty"`
+	// PrimalOrder and DruidSpells (cantrips and prepared spells) are a
+	// later-class Druid's level 1 choices.
+	PrimalOrder string   `json:"primal_order,omitempty"`
+	DruidSpells []string `json:"druid_spells,omitempty"`
+}
+
+// validRangerEntry reports the choices a later-class Ranger's level 1 makes
+// (PDF p. 57): two Weapon Mastery kinds and two prepared level 1 Ranger spells.
+// Hunter's Mark is always prepared and is not one of them. Only spells with an
+// executable cohort contract are accepted.
+func validRangerEntry(entry MulticlassEntry) bool {
+	if !correctMasteryKinds(entry.Masteries, RangerMasteryWeapons(), 2) || len(entry.RangerSpells) != rangerPrepared[0] || entry.RangerSpells[0] == entry.RangerSpells[1] {
+		return false
+	}
+	return !slices.ContainsFunc(entry.RangerSpells, func(id string) bool {
+		listed, onList := RangerListSpell(id)
+		_, executable := CohortSpellByID(id)
+		return !onList || !executable || listed.Level != 1 || id == HuntersMarkSpell
+	})
+}
+
+// ClassEntrySummary names the level 1 choices of a later-class Ranger or Druid
+// entry.
+func (t LevelTransition) ClassEntrySummary(b *Build) string {
+	if !t.Entry || b == nil || b.Multiclass == nil {
+		return ""
+	}
+	entry := b.Multiclass.Enter
+	labels := func(ids []string) string {
+		var out []string
+		for _, id := range ids {
+			spell, _ := CohortSpellByID(id)
+			out = append(out, spell.Label)
+		}
+		return strings.Join(out, ", ")
+	}
+	switch {
+	case t.Class == "ranger" && validRangerEntry(entry):
+		return fmt.Sprintf("Ranger features: Spellcasting, Favored Enemy (%d uses; Hunter's Mark always prepared) and Weapon Mastery (%s). Prepared level-one spells: %s.", FavoredEnemyUses(1), strings.Join(entry.Masteries, ", "), labels(entry.RangerSpells))
+	case t.Class == "druid" && validDruidLevelOne(entry.PrimalOrder, entry.DruidSpells):
+		return fmt.Sprintf("Druid features: Spellcasting, Druidic (Speak with Animals always prepared) and Primal Order (%s). Cantrips and prepared level-one spells: %s.", entry.PrimalOrder, labels(entry.DruidSpells))
+	}
+	return ""
 }
 
 // multiclassClass is what each admitted class contributes: Hit Die, fixed Hit
@@ -443,8 +488,11 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 			return nil, fmt.Errorf("invalid Wizard entry choices")
 		}
 	}
-	if len(enter.Masteries) > 0 && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
+	if len(enter.Masteries) > 0 && enter.Class != "ranger" && (raising || enter.Class != "barbarian" || ValidateBarbarianMastery(1, enter.Masteries) != nil) {
 		return nil, fmt.Errorf("invalid Barbarian entry mastery choices")
+	}
+	if ranger := enter.Class == "ranger" && !raising; (ranger && !validRangerEntry(enter)) || (!ranger && (len(enter.RangerSpells) > 0 || (enter.Class == "ranger" && len(enter.Masteries) > 0))) {
+		return nil, fmt.Errorf("a Ranger entry names two Weapon Mastery kinds and two prepared level-one Ranger spells")
 	}
 	if raising {
 		// Raising a class it has grants no new skill or instrument.
@@ -466,6 +514,9 @@ func validateMulticlass(b *Build, level int) ([]ClassLevel, error) {
 	}
 	if a := b.Advancement; a != nil && ((!raising && (a.Entered != enter.Class || a.Raised != "")) || (raising && (a.Raised != enter.Class || a.Entered != "")) || a.Level != level) {
 		return nil, fmt.Errorf("invalid saved advancement")
+	}
+	if druid := enter.Class == "druid" && !raising; (druid && !validDruidLevelOne(enter.PrimalOrder, enter.DruidSpells)) || (!druid && (enter.PrimalOrder != "" || len(enter.DruidSpells) > 0)) {
+		return nil, fmt.Errorf("a Druid entry names a Primal Order, its cantrips and four prepared level-one Druid spells")
 	}
 	levels, total := multiclassLevels(b), 0
 	for i, l := range levels {
@@ -627,6 +678,27 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			for _, id := range slices.Concat(b.Multiclass.Enter.BardCantrips, b.Multiclass.Enter.BardSpells) {
 				spell, _ := CohortSpellByID(id)
 				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-bard-" + id, "Bard entry spell: " + spell.Label, prefix + "spells/" + id, false})
+			}
+		}
+		if entry := b.Multiclass.Enter; l.Class == "ranger" && entry.Class == "ranger" && validRangerEntry(entry) {
+			uses := FavoredEnemyUses(l.Level)
+			sheet.Resources = append(sheet.Resources, Resource{FeatureFavoredEnemy, "Favored Enemy: Hunter's Mark without a slot", uses, uses, favoredEnemySource})
+			sheet.Capabilities = append(sheet.Capabilities,
+				Capability{FeatureFavoredEnemy, "Favored Enemy (Hunter's Mark is always prepared)", favoredEnemySource, false},
+				Capability{FeatureWeaponMastery, "Ranger Weapon Mastery (" + strings.Join(entry.Masteries, ", ") + ")", RangerMasterySource, false})
+			for _, id := range entry.RangerSpells {
+				spell, _ := RangerListSpell(id)
+				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-ranger-" + id, "Ranger entry spell: " + spell.Name, prefix + "spells/" + id, false})
+			}
+		}
+		if entry := b.Multiclass.Enter; l.Class == "druid" && entry.Class == "druid" && validDruidLevelOne(entry.PrimalOrder, entry.DruidSpells) {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{"druidic", "Druidic (Speak with Animals is always prepared)", DruidicSource, false})
+			projectPrimalOrder(sheet, &FeatureFixture{PrimalOrder: entry.PrimalOrder})
+			// The multiclass fixture lists features; it plays none.
+			sheet.Capabilities[len(sheet.Capabilities)-1].Playable = false
+			for _, id := range entry.DruidSpells {
+				spell, _ := DruidListSpell(id)
+				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-druid-" + id, "Druid entry spell: " + spell.Name, prefix + "spells/" + id, false})
 			}
 		}
 		if c := b.Multiclass.Enter.FighterChoices; l.Class == "fighter" && c != nil {

@@ -50,6 +50,11 @@ func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 // target adds to the first roll. A summoned target's stat block changes the
 // damage it takes, and a Dodging one gives the roll Disadvantage.
 func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
+	return npcAttacks(ctx, tx, campaignID, encounter, attacker, facts, target, false, dice)
+}
+
+// npcAttacks is npcStrike, held to one attack when one is set.
+func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	targetFacts := encounter.AllyFacts(target)
 	if targetFacts == nil {
@@ -83,7 +88,7 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 			attacks = facts.Foe.ActionSequence(id, false)
 		}
 	}
-	if encounter.Slowed(attacker) && len(attacks) > 1 {
+	if (one || encounter.Slowed(attacker)) && len(attacks) > 1 {
 		attacks = attacks[:1]
 	}
 	for _, id := range attacks {
@@ -319,4 +324,22 @@ func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
 	receipts, err := npcStrike(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, dice)
 	return receipts, true, err
+}
+
+// commandedStrike is a dominated creature's attack on the creature its charmer
+// named. A target that fell or moved out of its reach is not attacked.
+func commandedStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID, one bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
+	t := encounterActor(encounter, target)
+	if t == nil || t.HP <= 0 {
+		return []*srd521.AttackReceipt{}, nil
+	}
+	if within, err := encounter.Within5(attacker, target); err != nil || !within {
+		return []*srd521.AttackReceipt{}, nil
+	}
+	facts := encounter.AllyFacts(attacker)
+	if facts == nil {
+		bandit, beast := encounter.FoeProfile(attacker)
+		facts = &combat.FoeFacts{Bandit: bandit, Beast: beast, Foe: encounter.RosterOf(attacker)}
+	}
+	return npcAttacks(ctx, tx, campaignID, encounter, attacker, *facts, target, one, dice)
 }

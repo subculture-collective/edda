@@ -106,8 +106,12 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
 			return ErrActionRefresh
 		}
-		if a.Humanoid {
-			switch srd521.StatedValidity(t.Defense.Humanoid) {
+		if a.Humanoid || a.Beast {
+			stated := t.Defense.Humanoid
+			if a.Beast {
+				stated = t.Defense.Beast
+			}
+			switch srd521.StatedValidity(stated) {
 			case srd521.TargetUnverified:
 				return ErrActionRefresh
 			case srd521.TargetInvalid:
@@ -173,7 +177,11 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if a.Repeat {
 				ability = a.Ability
 			}
-			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration}, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
+			damageSave := ""
+			if a.DamageSave {
+				damageSave = a.Ability
+			}
+			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration}, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
@@ -220,7 +228,7 @@ func applyAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 
 // afflictionRepeat is an affected creature's save at the end of its turn. On a
 // success the spell ends on it, and only its own instance goes.
-func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction) error {
+func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction, damaged bool) error {
 	// A spell a foe cast on the player lasts only while the foe concentrates:
 	// it ends with the foe, or when the foe is Incapacitated.
 	if a.FoeCast {
@@ -238,6 +246,8 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if err != nil {
 		return err
 	}
+	// Damage in a fight means the caster's side is still fighting the target.
+	saver.Save.Advantage = saver.Save.Advantage || damaged
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -262,7 +272,15 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		receipt.Dice = save.Dice
 		return r.prismaticIndigoRepeat(ctx, encounter, a, receipt, ok)
 	}
-	if ok {
+	if damaged {
+		receipt.Trigger = "damage"
+		word := "fails the repeated %s save; %s holds."
+		if ok {
+			encounter.EndAffliction(a.TargetID, a.CastID)
+			word = "succeeds on the repeated %s save: %s ends on it."
+		}
+		receipt.Reason = fmt.Sprintf("Taking damage, %s saves with Advantage. %s "+word, name, name, abilityLabel(a.Ability), label)
+	} else if ok {
 		encounter.EndAffliction(a.TargetID, a.CastID)
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save: %s ends on it.", name, abilityLabel(a.Ability), label)
 	} else {
@@ -330,5 +348,75 @@ func recordCharmEnded(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ende
 			return err
 		}
 	}
+	return nil
+}
+
+// afflictionDamageSaves resolves the saves owed for the damage afflicted
+// creatures took since the engine last settled.
+func (r *emanationRun) afflictionDamageSaves(ctx context.Context, encounter *combat.Encounter) error {
+	for _, a := range encounter.TakeDamageSaves() {
+		if !activeEncounter(encounter) {
+			return nil
+		}
+		if actor := encounterActor(encounter, a.TargetID); actor == nil || actor.HP <= 0 {
+			encounter.EndAffliction(a.TargetID, a.CastID)
+			continue
+		}
+		a.Ability = a.DamageSave
+		if err := r.afflictionRepeat(ctx, encounter, a, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// confirmDominateOrder records the command the caster gives the creature its
+// Dominate Beast charmed, or has it strike at once with both Reactions (#1048).
+func confirmDominateOrder(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, caster uuid.UUID, choice string, targets []game.CohortTarget, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if !activeEncounter(encounter) || r.After == nil || len(targets) != 1 {
+		return ErrActionRefresh
+	}
+	thrall := game.Dominated(encounter, caster, r.After.ID)
+	if thrall == nil {
+		return ErrActionRefresh
+	}
+	id, target := thrall.TargetID, targets[0]
+	name := actorName(encounter, id)
+	outcome := ""
+	switch choice {
+	case srd521.DominateApproach:
+		outcome = name + " will come to you on its turn"
+	case srd521.DominateAway:
+		outcome = name + " will move away from you on its turn"
+	case srd521.DominateHalt:
+		outcome = name + " will stay where it is on its turn"
+	case srd521.DominateAttack:
+		thrall.OrderTarget = target.ID
+		outcome = name + " will attack " + target.Name + " on its turn if it is still within its reach"
+	case srd521.DominateReaction:
+		creature := encounterActor(encounter, id)
+		if creature == nil || creature.ReactionSpent || encounter.Reaction == nil || !encounter.Reaction.Available {
+			return ErrActionRefresh
+		}
+		encounter.Reaction.Available, creature.ReactionSpent = false, true
+		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, id, target.ID, true, dice)
+		if err != nil {
+			return err
+		}
+		if len(attacks) != 1 {
+			return ErrActionRefresh
+		}
+		r.CommandedAttacks = attacks
+		outcome = name + " strikes " + target.Name + " with its Reaction: " + attacks[0].Outcome
+		if attacks[0].Outcome != "miss" {
+			outcome += fmt.Sprintf(", %d %s damage", attacks[0].Damage, attacks[0].DamageType)
+		}
+	default:
+		return ErrActionRefresh
+	}
+	if choice != srd521.DominateReaction {
+		thrall.Order = choice
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
 	return nil
 }

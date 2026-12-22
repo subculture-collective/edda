@@ -102,6 +102,14 @@ func damagePlayerHit(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	return applyPlayerDamage(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, false)
 }
 
+// damagePlayerDrain is damagePlayerHit for damage that lowers the Hit Point
+// maximum by the amount taken, as Life Drain does. When that takes the maximum
+// to 0 the character dies at once, without the 0 Hit Point flow. The caller
+// commits the reduction with ReduceHitPointMaximum.
+func damagePlayerDrain(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, nil, false, source, encounter, dice, false, false, true, false)
+}
+
 // wakeStung ends a Sting's Unconscious condition on a character that took
 // damage.
 func wakeStung(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter) (bool, error) {
@@ -147,15 +155,25 @@ func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd5
 // applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond
 // caster takes: it is already the amount to apply.
 func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
-	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, shared, false)
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, shared, false, false, false)
+}
+
+// damageFoeAttack applies one settled foe attack, id in the roster foe's own
+// record, to the player: every damage part is one hit.
+func damageFoeAttack(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, id string, attack *srd521.AttackReceipt, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+	part := srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extraParts(attack), attack.Outcome == "critical-hit", source, encounter, dice, false, false, false, encounter.Foe.TurnsToDust(id))
 }
 
 // damagePlayerGroupedArea groups the damage parts of Ice Storm or Flame Strike as one instance.
 func damagePlayerGroupedArea(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
-	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, false, source, encounter, dice, false, true)
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, false, source, encounter, dice, false, true, false, false)
 }
 
-func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared, mitigateAllParts bool) (*playerDamage, error) {
+// applyPlayerDamageWithMitigation is every damage helper above. drainsMaximum marks
+// damage that also lowers the Hit Point maximum, and dust an attack that turns
+// the character to dust if it reduces it to 0 Hit Points.
+func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared, mitigateAllParts, drainsMaximum, dust bool) (*playerDamage, error) {
 	var bond *game.WardingBond
 	var reduction *srd521.DamageReduction
 	now, err := damageClock(ctx, tx, campaignID, encounter)
@@ -224,6 +242,8 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		return nil, err
 	}
 	var resistances []srd521.ResistanceSource
+	// An Aura of Life keeps the maximum, so a drain cannot take it to 0.
+	auraKeepsMaximum := false
 	if !shared {
 		if resistances, err = bondResistances(stats, bond); err != nil {
 			return nil, err
@@ -234,6 +254,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		}
 		if aura != nil {
 			resistances = append(resistances, srd521.AuraOfLifeResistance(aura.CastID))
+			auraKeepsMaximum = true
 		}
 		stone, err := game.ReadCohortEffects(ctx, tx, campaignID, actorID, srd521.StoneskinSpell, now)
 		if err != nil {
@@ -313,11 +334,19 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if err != nil {
 		return nil, err
 	}
-	if zero != nil && hp > 0 && ward.Live(now) {
+	if drainsMaximum && !auraKeepsMaximum && damage > 0 && damage >= maxHP {
+		// Death, not damage, ends this: nothing that answers a drop to 0 HP
+		// applies.
+		after, zero = 0, srd521.MaximumZeroDeath(hp, damage, saves)
+	} else if zero != nil && hp > 0 && ward.Live(now) {
 		after, zero = 1, srd521.DeathWardDrop(hp, maxHP, damage-absorbed, critical, saves)
 		if err := endDeathWard(ctx, tx, campaignID, actorID); err != nil {
 			return nil, err
 		}
+	}
+	// Death outright leaves nothing for the features below to answer.
+	if dust && zero != nil && hp > 0 && after == 0 {
+		zero = srd521.DustDeath(zero)
 	}
 	if zero != nil && zero.Event == srd521.ZeroHPDropped && encounter.RageOf(actorID) != nil {
 		if after, zero, err = relentlessRage(ctx, tx, campaignID, actorID, stats, encounter, zero, dice); err != nil {
@@ -345,8 +374,13 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		}
 		if zero.After.Dead {
 			cause := srd521.DeathByDamage
-			if zero.Event == srd521.ZeroHPMassiveDamage {
+			switch zero.Event {
+			case srd521.ZeroHPMassiveDamage:
 				cause = srd521.DeathByMassiveDamage
+			case srd521.ZeroHPMaximum:
+				cause = srd521.DeathByHPMaximum
+			case srd521.ZeroHPDust:
+				cause = srd521.DeathByDust
 			}
 			if err := recordDeath(ctx, tx, campaignID, actorID, now, cause); err != nil {
 				return nil, err

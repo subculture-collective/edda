@@ -14,8 +14,10 @@ const DeathSave = "death-save"
 
 // Zero-HP receipt events.
 const (
-	ZeroHPDropped        = "dropped-to-0"
-	ZeroHPMassiveDamage  = "massive-damage"
+	ZeroHPDropped       = "dropped-to-0"
+	ZeroHPMassiveDamage = "massive-damage"
+	// ZeroHPDust is a drop to 0 HP that turns the character to dust.
+	ZeroHPDust           = "turned-to-dust"
 	ZeroHPDamageAtZero   = "damage-at-0"
 	ZeroHPDeathSave      = "death-save"
 	ZeroHPStableRecovery = "stable-recovery"
@@ -121,6 +123,18 @@ func (r *ZeroHPReceipt) Regained() bool { return r.HPBefore == 0 && r.HPAfter > 
 
 func (s DeathSaves) counts() string {
 	return fmt.Sprintf("%d successes, %d failures", s.Successes, s.Failures)
+}
+
+// ZeroHPMaximum is a death from a Hit Point maximum reaching 0.
+const ZeroHPMaximum = "hit-point-maximum-0"
+
+// MaximumZeroDeath kills a creature whose Hit Point maximum reaches 0 (PDF
+// p. 17). It skips the 0 Hit Point flow: no Death Saving Throw, Unconscious
+// condition or Stable state.
+func MaximumZeroDeath(hp, damage int, saves DeathSaves) *ZeroHPReceipt {
+	return &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPMaximum, Outcome: "dead", Damage: damage, HPBefore: hp, Before: saves, After: DeathSaves{Dead: true},
+		SourceIDs: []string{prefix + "damage/instant-death"},
+		Reason:    "The Hit Point maximum reaches 0: the character dies."}
 }
 
 // ResolvePlayerDamage applies damage to a player character's Hit Points and

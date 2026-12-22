@@ -55,6 +55,15 @@ func GainExhaustion(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 		if activeEncounter(encounter) {
 			encounter.SetHP(actorID, 0)
 		}
+		return receipt, nil
+	}
+	// A lower Fly Speed can ground a flying character.
+	var held *combat.Encounter
+	if activeEncounter(encounter) {
+		held = encounter
+	}
+	if _, err := startFlyingFall(ctx, tx, campaignID, actorID, held); err != nil {
+		return nil, err
 	}
 	return receipt, nil
 }

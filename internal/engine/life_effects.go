@@ -76,7 +76,8 @@ func endDeathWard(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID)
 // caller's transaction. The effect's own resolver rolls the amount; nothing
 // here reads client input, and the caller writes the public history entry. A
 // character within an Aura of Life keeps its maximum. The reduction's ID is a
-// UUID, so Greater Restoration can name it.
+// UUID, so Greater Restoration can name it. A maximum that reaches 0 kills the
+// character in the same transaction.
 func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, reduction srd521.HPMaxReduction) (*srd521.HPMaxReductionReceipt, error) {
 	if _, err := uuid.Parse(reduction.ID); err != nil {
 		return nil, fmt.Errorf("a Hit Point maximum reduction needs a UUID")
@@ -85,7 +86,9 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if err != nil {
 		return nil, err
 	}
-	if saves.Dead {
+	// The damage that carries a lethal reduction has already killed the
+	// character; only that reduction may still lower a dead one's maximum.
+	if saves.Dead && reduction.Amount < maxHP {
 		return nil, ErrLifeEffectActor
 	}
 	aid, err := srd521.DecodeAid(stats)
@@ -115,8 +118,13 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if err != nil || receipt.Prevented {
 		return receipt, err
 	}
-	if err := saveHPMaximum(ctx, tx, campaignID, actorID, receipt.HPAfter, receipt.MaxHPAfter, append(stored, reduction)); err != nil {
+	if err := saveHPMaximum(ctx, tx, campaignID, actorID, receipt.HPAfter, receipt.MaxHPAfter, append(stored, receipt.Reduction)); err != nil {
 		return nil, err
+	}
+	if receipt.MaxHPAfter == 0 && !saves.Dead {
+		if err := killAtZeroMaximum(ctx, tx, campaignID, actorID, now, hp); err != nil {
+			return nil, err
+		}
 	}
 	if encounter != nil && encounter.Status == "active" {
 		for i := range encounter.Actors {
@@ -125,8 +133,26 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 			}
 		}
 		encounter.SetHP(actorID, receipt.HPAfter)
+		if receipt.MaxHPAfter == 0 {
+			encounter.Status = "completed"
+		}
 	}
 	return receipt, nil
+}
+
+// killAtZeroMaximum kills a character whose maximum a reduction without damage
+// took to 0.
+func killAtZeroMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, now, hp int) error {
+	if _, err := ApplyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDead}}, nil); err != nil {
+		return err
+	}
+	if err := endWardingBondAtZero(ctx, tx, campaignID, actorID); err != nil {
+		return err
+	}
+	if err := saveDeathSaves(ctx, tx, campaignID, actorID, srd521.DeathSaves{Dead: true}); err != nil {
+		return err
+	}
+	return recordDeath(ctx, tx, campaignID, actorID, now, srd521.DeathByHPMaximum)
 }
 
 // saveHPMaximum saves a character's vitals with its remaining reductions.

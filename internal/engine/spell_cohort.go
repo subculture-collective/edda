@@ -339,7 +339,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: fmt.Sprintf("your Darkness (level %d slot) is dispelled", plan.Daylight.DarknessSlot)})
 		}
 	case spell.ID == srd521.GeasSpell:
-		if err := confirmGeas(ctx, tx, campaignID, pc, plan.Geas, first, sheet, r, request, dice); err != nil {
+		if err := confirmGeas(ctx, tx, campaignID, pc, plan.Geas, first, sheet, encounter, r, request, dice); err != nil {
+			return nil, err
+		}
+	case srd521.DominateOrder(plan.Choice):
+		if err := confirmDominateOrder(ctx, tx, campaignID, encounter, pc.ID, plan.Choice, targets, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
@@ -1026,6 +1030,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		var outcome string
+		// In an encounter the caster's own actor holds its conditions and vitals.
+		var enc *combat.Encounter
+		if encounterActor(encounter, first.ID) != nil || encounterActor(encounter, first.Holder) != nil {
+			enc = encounter
+		}
 		switch plan.Choice {
 		case srd521.ConditionCharmed:
 			if first.Kind == "creature" {
@@ -1037,7 +1046,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				outcome = "is freed from its Geas and no longer Charmed by it"
 				break
 			}
-			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionCharmed}})
+			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, enc, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionCharmed}})
 			if err != nil {
 				return nil, err
 			}
@@ -1046,7 +1055,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 			outcome = "is no longer Charmed; other conditions remain"
 		case srd521.ConditionPetrified:
-			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, nil, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionPetrified}})
+			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, enc, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionPetrified}})
 			if err != nil {
 				return nil, err
 			}
@@ -1055,7 +1064,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 			outcome = "is no longer Petrified; its Hit Points stay as they are and other conditions remain"
 		case srd521.GreaterRestorationExhaustion:
-			exhaustion, removed, err := ReduceExhaustion(ctx, tx, campaignID, first.ID, nil, srd521.GreaterRestorationExhaustionSource)
+			exhaustion, removed, err := ReduceExhaustion(ctx, tx, campaignID, first.ID, enc, srd521.GreaterRestorationExhaustionSource)
 			if err != nil {
 				return nil, err
 			}
@@ -1068,7 +1077,32 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if err != nil {
 				return nil, err
 			}
+			if a := encounterActor(enc, first.Holder); a != nil {
+				a.MaxHP = after
+			}
 			outcome = fmt.Sprintf("is restored: maximum %d to %d; current Hit Points do not change", before, after)
+		case srd521.GreaterRestorationCurse:
+			if first.Kind == "item" {
+				if err := breakCursedAttunement(ctx, tx, campaignID, first.ID, first.Holder); err != nil {
+					return nil, err
+				}
+				outcome = "is no longer attuned; the item keeps its curse, and other Attunements remain"
+				break
+			}
+			ended, err := endCurses(ctx, tx, campaignID, first.Holder, func(c srd521.Curse) bool { return c.ID == first.ID.String() })
+			if err != nil {
+				return nil, err
+			}
+			if len(ended) != 1 {
+				return nil, ErrActionRefresh
+			}
+			outcome = "is freed from the " + curseWords(ended) + " curse; what it already took is not restored, and other curses remain"
+		case srd521.GreaterRestorationAbility:
+			restored, err := restoreAbilityScore(ctx, tx, campaignID, first.Holder, enc, first.Instance)
+			if err != nil {
+				return nil, err
+			}
+			outcome = fmt.Sprintf("regains %d %s; no other score changes and no Hit Points return", restored, srd521.AbilityLabel(first.Instance))
 		default:
 			return nil, ErrActionRefresh
 		}
@@ -1085,6 +1119,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 		result(first, outcome+". Diamond dust consumed")
+	case spell.ID == srd521.RemoveCurseSpell:
+		if err := confirmRemoveCurse(ctx, tx, campaignID, plan, first, encounter, casting, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.GentleReposeSpell:
 		after := plan.Holding.Coins
 		after.CP -= srd521.GentleReposeCopper

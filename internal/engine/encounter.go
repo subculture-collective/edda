@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -112,6 +113,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// A dominated creature strikes the creature its charmer named, if it can.
+	if encounter.Budget.Commanded == srd521.DominateAttack {
+		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, encounter.Active().ID, encounter.Budget.CommandedAt, false, dice)
+		if err != nil {
+			return nil, nil, err
+		}
+		return attacks, effects, emanation.endTurn(ctx, encounter)
+	}
 	// A creature that failed Command's save follows the word first.
 	if command := encounter.Budget.Commanded; command != "" {
 		done, err := commandedTurn(ctx, tx, campaignID, encounter, emanation, command)
@@ -126,6 +135,20 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if done || encounter.Status != "active" {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
+	}
+	// Nothing of a caster merged with stone can be detected: a foe turns on an
+	// ally in reach or holds.
+	if encounter.Merged != uuid.Nil {
+		if encounter.Space != nil && encounter.Space.Validate() == nil {
+			attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
+			if err != nil {
+				return nil, nil, err
+			}
+			if struck {
+				return attacks, effects, emanation.endTurn(ctx, encounter)
+			}
+		}
+		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// A foe held by Ensnaring Strike spends its action trying to break free.
 	if resume == nil {
@@ -156,10 +179,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
-	if resume == nil && encounter.Foe != nil && encounter.Foe.Slug == srd521.FoeMummy {
-		if err := emanation.mummyGlare(ctx, encounter); err != nil {
-			return nil, nil, err
-		}
+	mummy := encounter.Foe != nil && encounter.Foe.Slug == srd521.FoeMummy
+	// Among several creatures Dreadful Glare has no supported target, so a
+	// Mummy there takes no action.
+	if resume == nil && mummy && encounter.Multi() {
+		emanation.areaNotes = append(emanation.areaNotes, mummyGroupNote)
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// A Priest Acolyte missing Hit Points casts Healing Word on itself first,
@@ -198,8 +222,15 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A foe that failed Cunning Strike's Daze save does one thing this turn: out
 	// of reach it moves toward the player and takes no action; in reach it
-	// attacks from where it stands, without moving.
+	// attacks from where it stands, without moving. A Mummy out of reach uses
+	// Dreadful Glare if it can, rather than move.
 	if encounter.Budget.Dazed && resume == nil && encounter.Space.Melee() != nil {
+		if encounter.MummyGlareTarget() != uuid.Nil {
+			if err := emanation.mummyGlare(ctx, encounter, false); err != nil {
+				return nil, nil, err
+			}
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
 		emanation.noteSpeed(encounter)
 		var stepErr error
 		encounter.OnApproachStep(func() error {
@@ -255,6 +286,12 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		} else if encounter.Status != "active" {
 			return receipts, effects, nil
 		} else if foeAttack == "" {
+			// Beyond its Fists' reach, a Mummy's Action is the Glare alone.
+			if mummy {
+				if err := emanation.mummyGlare(ctx, encounter, false); err != nil {
+					return nil, nil, err
+				}
+			}
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 		encounter.Budget.FoeAttack = foeAttack
@@ -426,7 +463,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			receipts = append(receipts, attack)
 			continue
 		}
-		damage, err := damagePlayerHit(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, extraParts(attack), attack.Outcome == "critical-hit", fmt.Sprintf("npc-attack-%d", i), encounter, dice)
+		damage, err := damageFoeAttack(ctx, tx, campaignID, player.ID, id, attack, fmt.Sprintf("npc-attack-%d", i), encounter, dice)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -453,6 +490,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if err := applySpriteBow(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
 			return nil, nil, err
 		}
+		if err := applyRottingFist(ctx, tx, campaignID, encounter, player.ID, id, attack); err != nil {
+			return nil, nil, err
+		}
 		if damage.Woke {
 			emanation.areaNotes = append(emanation.areaNotes, "The damage wakes you.")
 		}
@@ -474,6 +514,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 				emanation.recordSpeed(encounter)
 			}
 			return receipts, effects, err
+		}
+	}
+	// The Mummy's Multiattack also uses Dreadful Glare, after both Fists. One
+	// attack alone, which Slow and Confusion leave it, isn't a Multiattack.
+	if mummy && len(attacks) > 1 && encounter.Status == "active" {
+		if err := emanation.mummyGlare(ctx, encounter, true); err != nil {
+			return nil, nil, err
 		}
 	}
 	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !encounter.Budget.Dazed && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
@@ -516,6 +563,10 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + cmp.Or(attack.Target, "You") + " is Charmed until the start of the Sprite's next turn."
 		case srd521.SpriteBowImmune:
 			narrative += " " + cmp.Or(attack.Target, "You") + " is immune to Charmed."
+		case srd521.RottingFistCursed:
+			narrative += " " + cmp.Or(attack.Target, "You") + " is cursed by Rotting Fist."
+		case srd521.RottingFistHeld:
+			narrative += " " + cmp.Or(attack.Target, "You") + " is already cursed by a Rotting Fist."
 		}
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
@@ -620,6 +671,17 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if srd521.MultiattackDefenseApplies(tactics, encounter.HitYouThisTurn(npc.ID)) {
 		target.Disadvantage = append(target.Disadvantage, srd521.MultiattackDefenseDisadvantage)
 	}
+	// A foe's ordinary missile across Wind Wall misses.
+	if slices.Contains(encounter.Walled, npc.ID) {
+		switch {
+		case bandit != nil:
+			target.WindWall = bandit.ActionID == "light-crossbow"
+		case encounter.Foe != nil:
+			if _, a, err := encounter.Foe.FoeAttack(id); err == nil {
+				target.WindWall = a.Attack.Kind != "melee" && *encounter.Space.DistanceFeet > 5 && srd521.WindDeflects(a.Name, a.Attack.DamageType)
+			}
+		}
+	}
 	var attack *srd521.AttackReceipt
 	switch {
 	case encounter.Bandit != nil:
@@ -723,7 +785,7 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	// One Opportunity hit settles all its rolled parts together, just like
 	// a normal NPC hit. Each type meets resistance, then a single
 	// Concentration save and zero-HP event use the combined damage.
-	damage, err := damagePlayerHit(ctx, tx, campaignID, player.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, extraParts(attack), attack.Outcome == "critical-hit", "npc-opportunity-attack", encounter, dice)
+	damage, err := damageFoeAttack(ctx, tx, campaignID, player.ID, id, attack, "npc-opportunity-attack", encounter, dice)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -739,6 +801,9 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 		}
 	}
 	if err := applyQuasitRend(ctx, tx, campaignID, encounter, foe.ID, player.ID, id, attack, dice); err != nil {
+		return nil, nil, err
+	}
+	if err := applyRottingFist(ctx, tx, campaignID, encounter, player.ID, id, attack); err != nil {
 		return nil, nil, err
 	}
 	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {

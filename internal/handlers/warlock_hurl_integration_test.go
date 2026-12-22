@@ -128,3 +128,66 @@ func TestIntegrationHurlThroughHellSparesAFiend(t *testing.T) {
 		t.Fatalf("hp %d to %d, weapon %d", before, after, hit.Damage)
 	}
 }
+
+// #1501: any attack roll hit can hurl. An Eldritch Blast beam that hits sends
+// the creature away, so the later beams of the cast find no one and roll
+// nothing. A spell without an attack roll refuses the option.
+func TestIntegrationHurlThroughHellOnASpellAttack(t *testing.T) {
+	f, dagger := hurlTable(t)
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	// The spell path reads the creature's own spell target and defense.
+	f.exec(`UPDATE npcs SET properties=properties||jsonb_build_object(
+ 'srd521_spell_target',jsonb_build_object('profile','spell-target-v1','actor_ids',jsonb_build_array($2::text),'location_id',location_id,'hidden',false,'distance_feet',5,'line_of_sight',true,'cover','none','willing',false,'max_hp',100,'dexterity_save_modifier',1),
+ 'srd521_spell_defense',jsonb_build_object('profile','spell-defense-v1','armor_class',14,'constitution_save_modifier',2,'wisdom_save_modifier',1,'plant',false,'sleeps',true,'exhaustion_immune',false)) WHERE id=$1`, f.target, f.actor.String())
+	f.act(combat.EncounterStart, dagger.String(), f.target, 18, 1)
+	p := f.cast("eldritch-blast+hurl-through-hell", 0)
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Charisma saving throw against DC 16") {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, f.target)
+	request.TargetID, request.TargetIDs = uuid.Nil, []uuid.UUID{f.target, f.target, f.target}
+	// Beam 1: two d20s (Disadvantage beside the Wolf) and d10 5. The
+	// Wolf's save d20 5 fails; 8d10 of 1 each.
+	faces := []int{15, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1}
+	f.rollsBack(request, faces, actionStages...)
+	r := receiptAs[srd521.CohortCastReceipt](t, f.roll(request, faces...))
+	if len(r.Results) != 3 || !strings.Contains(r.Results[0].Outcome, "Hurl Through Hell") || !strings.Contains(r.Results[1].Outcome, "Lower Planes") || !slices.Contains(r.SourceIDs, srd521.HurlThroughHellSource) {
+		t.Fatalf("receipt: %+v", r)
+	}
+	if hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target); hp != 87 || f.ledger().HurlSpent != 1 || f.hurled().HurledBy != f.actor {
+		t.Fatalf("hp %d, %+v, %+v", hp, f.ledger(), f.hurled())
+	}
+	// A spell on the Warlock's next turn can't be aimed at the away creature;
+	// once it has returned, one can.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil)
+	if p := f.cast("chill-touch", 0); p.Available || len(p.Targets) != 0 || !strings.Contains(p.Reason, "Lower Planes") {
+		t.Fatalf("away target: %+v", p)
+	}
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 3)
+	if p := f.cast("chill-touch", 0); !p.Available || len(p.Targets) != 1 {
+		t.Fatalf("returned target: %+v", p)
+	}
+}
+
+// #1501: an Unarmed Strike's damage roll can hurl too; a Grapple cannot.
+func TestIntegrationHurlThroughHellOnAnUnarmedStrike(t *testing.T) {
+	f, dagger := hurlTable(t)
+	f.monkWolfFoe(5)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, dagger.String(), f.target, 18, 1)
+	f.refused(game.ActionIntent{Kind: combat.EncounterUnarmed, EntryID: srd521.UnarmedGrapple + "+hurl-through-hell"}, "Choose Unarmed Strike")
+	before := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	result := f.act(combat.EncounterUnarmed, srd521.UnarmedDamage+"+hurl-through-hell", f.target, 18, 5, 1, 1, 1, 1, 1, 1, 1, 1)
+	hit := receiptAs[srd521.UnarmedReceipt](t, result).Attack
+	if hit == nil {
+		t.Fatalf("no attack: %s", result.Narrative)
+	}
+	h := hit.HurlThroughHell
+	if h == nil || !h.Transported || h.Psychic == nil || h.Psychic.Taken != 8 || f.ledger().HurlSpent != 1 {
+		t.Fatalf("hurl: %+v %+v", hit, h)
+	}
+	if after := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target); before-after != hit.Damage+8 {
+		t.Fatalf("hp %d to %d, strike %d", before, after, hit.Damage)
+	}
+}

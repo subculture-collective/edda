@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +31,10 @@ func TestIntegrationAdvancementProtocol(t *testing.T) {
 		t.Run(fmt.Sprintf("total-%d", tc.level+1), func(t *testing.T) {
 			f := newResourceTable(t, "fighter", 1, 13)
 			b := srd521.Build{Class: "fighter", Skills: []string{"athletics", "insight"}, Armor: "none", HitDice: tc.level, Abilities: map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 12}, Multiclass: &srd521.MulticlassFixture{Profile: srd521.MulticlassProfile, Entitled: true, Classes: tc.classes, Enter: srd521.MulticlassEntry{Class: "ranger", Skill: tc.skill}}}
+			entry := tc.skill != ""
+			if entry {
+				b.Multiclass.Enter.Masteries, b.Multiclass.Enter.RangerSpells = []string{"Longsword", "Longbow"}, []string{"cure-wounds", "goodberry"}
+			}
 			stats, err := json.Marshal(map[string]any{"srd521": b})
 			f.must(err)
 			f.exec(`UPDATE player_characters SET stats=$2::jsonb,hp=1,max_hp=$3,level=$4,experience=$5 WHERE id=$1`, f.actor, string(stats), tc.hp, tc.level, tc.xp-1)
@@ -70,6 +75,13 @@ func TestIntegrationAdvancementProtocol(t *testing.T) {
 			after := f.sheet()
 			if r.Class != "ranger" || r.ClassLevel != tc.level-3 || r.LevelAfter != tc.level+1 || r.Die != 7 || r.HPGain != 9 || r.Choice != "roll" || after.Proficiency.Value != 3 || after.MaxHP.Value != tc.hp+9 || f.hp() != 1 || !strings.Contains(result.Narrative, "d10 value 7") {
 				t.Fatalf("receipt %+v, narrative %s", r, result.Narrative)
+			}
+			const summary = "Weapon Mastery (Longsword, Longbow)"
+			if entry != (r.ClassChoices != "") || entry != strings.Contains(result.Narrative, summary) || entry != strings.Contains(strings.Join(p.Options, " "), summary) {
+				t.Fatalf("level 1 choices: %q %q", r.ClassChoices, result.Narrative)
+			}
+			if entry != slices.ContainsFunc(after.Resources, func(r srd521.Resource) bool { return r.ID == srd521.FeatureFavoredEnemy && r.Maximum == 2 }) {
+				t.Fatalf("Favored Enemy: %+v", after.Resources)
 			}
 			if f.previewIntent(intent).Available {
 				t.Fatal("offered duplicate transition")

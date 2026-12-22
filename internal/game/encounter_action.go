@@ -101,6 +101,23 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	return encounter, nil
 }
 
+const awayReason = "This creature is away in the Lower Planes until the end of the Warlock's next turn."
+
+// awayGate takes the creatures Hurl Through Hell sent away out of a spell's
+// targets, and holds a spell left with no one to aim at.
+func awayGate(encounter *combat.Encounter, result *StoredAction) string {
+	if encounter == nil || encounter.Status != "active" || result.Cohort == nil {
+		return ""
+	}
+	before := len(result.Cohort.Targets)
+	result.Cohort.Targets = slices.DeleteFunc(result.Cohort.Targets, func(t CohortTarget) bool { return encounter.Away(t.ID) })
+	result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool { return encounter.Away(t.ID) })
+	if before > 0 && len(result.Cohort.Targets) == 0 {
+		return awayReason
+	}
+	return ""
+}
+
 // PrepareStoredAction adds a durable encounter fingerprint and enforces turn
 // ownership on the same path used by confirmation. Preparation never rolls.
 // The actor's conditions gate every kind here, so web, TUI and confirmation
@@ -162,6 +179,14 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if held, err = silenceGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
 			return nil, err
 		}
+	}
+	if held == "" {
+		if held, err = meldGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
+		held = awayGate(encounter, result)
 	}
 	if held == "" {
 		if held, err = wildShapeGate(ctx, database, campaign.ID, pc, intent); err != nil {
@@ -350,6 +375,11 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		// An ally's aid is the ally's action, not the player's. Declining
 		// always closes a pending cast, even one its caster cannot finish.
 		return "", nil
+	case srd521.SpellCast:
+		// Being thrown from stone is no action, whatever the caster's state.
+		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled {
+			return "", nil
+		}
 	case srd521.DismissLight, DismissJump:
 		// The caster may dismiss a timed spell with no action whenever they are
 		// not Incapacitated. This remains available off turn in an encounter.
@@ -939,7 +969,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				// Hurl Through Hell sent it through the Lower Planes.
 				if spatialErr == nil && active && encounter.Away(target.ID) {
-					spatialErr = fmt.Errorf("This creature is away in the Lower Planes until the end of the Warlock's next turn.")
+					spatialErr = fmt.Errorf("%s", awayReason)
 				}
 				// Declared light (#145) must also let the actor see the target.
 				// Legacy facts without light keep the line-of-sight ruling.
@@ -989,6 +1019,23 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable("Cleave needs an encounter with a second foe.")
 			case err != nil || !slices.ContainsFunc(legal, func(t MartialTarget) bool { return t.ID == second }):
 				return unavailable("The Cleave target must be another foe within your reach.")
+			}
+		}
+		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && active && slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
+				return encounter.Living(a.ID) && srd521.SuperiorHuntersPreyReason(sheet, a.ID.String(), result.Clock, encounter.Budget.SuperiorPreyUsed) == ""
+			}) {
+				p.PreyTargets = preyTargets(encounter)
+			}
+			if options.SuperiorPrey != "" {
+				switch {
+				case !active || !encounter.Multi():
+					return unavailable("Superior Hunter's Prey needs an encounter with a second foe.")
+				case encounter.Budget.SuperiorPreyUsed:
+					return unavailable("Superior Hunter's Prey was already used this turn.")
+				case !slices.ContainsFunc(p.PreyTargets, func(t ActionTarget) bool { return t.ID.String() == options.SuperiorPrey }):
+					return unavailable("Superior Hunter's Prey needs your live Hunter's Mark and a different creature you can see.")
+				}
 			}
 		}
 		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Horde != "" {
@@ -1466,11 +1513,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		wind := intent.Kind == combat.EncounterDash && (intent.EntryID == srd521.StepOfTheWindEntry || intent.EntryID == srd521.StepOfTheWindFocusEntry)
 		retreat := intent.Kind == combat.EncounterDash && intent.EntryID == srd521.ExpeditiousRetreatEntry
 		patient := intent.Kind == combat.EncounterDisengage && (intent.EntryID == srd521.PatientDefenseEntry || intent.EntryID == srd521.PatientDefenseFocusEntry)
-		if intent.EntryID != "" && !crawl && !restoring && !cunning && !wind && !retreat && !patient && intent.Kind != combat.EncounterJump || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		spirits := intent.Kind == combat.EncounterDisengage && intent.EntryID == srd521.ConjureWoodlandBeingsSpell
+		if intent.EntryID != "" && !crawl && !restoring && !cunning && !wind && !retreat && !patient && !spirits && intent.Kind != combat.EncounterJump || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 			return unavailable("Choose a supported encounter action.")
 		}
 		if retreat && !encounter.Expeditious(encounter.Active().ID) {
 			return unavailable("Expeditious Retreat's Bonus Action Dash needs the spell, with your Concentration on it.")
+		}
+		if spirits && !woodlandActive(pc.Stats, result.Clock) {
+			return unavailable("Conjure Woodland Beings' Bonus Action Disengage needs your own live spell.")
 		}
 		if cunning || wind || patient {
 			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -1562,7 +1613,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/gameplay-toolbox/slippery-ice")
 			}
-			if encounter.Difficult(pc.ID) {
+			if slices.Contains(encounter.Overgrown, pc.ID) {
+				p.Options = append(p.Options, fmt.Sprintf("Overgrown plants: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
+				p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.PlantGrowthSpell))
+			} else if encounter.Difficult(pc.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/difficult-terrain")
 			}
@@ -1651,6 +1705,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Options = []string{fmt.Sprintf("Expeditious Retreat: Dash with your Bonus Action; %d feet are added to this turn's movement.", encounter.BaseSpeed())}
 			p.SourceIDs = append(p.SourceIDs, srd521.ExpeditiousRetreatSource)
 		}
+		if spirits {
+			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+			p.Options = []string{"Conjure Woodland Beings: Disengage with your Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."}
+			p.SourceIDs = append(p.SourceIDs, combat.DisengageSource, srd521.SourceID(srd521.ConjureWoodlandBeingsSpell))
+		}
 		if cunning {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 			p.Options = append(p.Options, "Cunning Action: you take this action with your Bonus Action instead of your action.")
@@ -1675,6 +1734,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if intent.Kind == combat.EncounterDropProne {
 			p.Options = []string{"Drop Prone without spending an action or movement."}
 			p.SourceIDs = append(p.SourceIDs, srd521.DropProneSource)
+			flight, err := ReadFlight(ctx, database, campaign.ID, pc.ID, pc.Stats)
+			if err != nil {
+				return unavailable(err.Error())
+			}
+			if flight != nil && !flight.Hover && flight.Known() {
+				p.Options = append(p.Options, fmt.Sprintf("You are flying and can't hover: dropping Prone starts a %d-foot fall.", *flight.HeightFeet))
+				p.SourceIDs = append(p.SourceIDs, FlyingSource)
+			}
 		}
 		if intent.Kind == combat.EncounterStand {
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: encounter.StandCost()}}

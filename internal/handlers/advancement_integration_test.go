@@ -297,6 +297,10 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 			if tc.enter == "rogue" {
 				enter["skill"] = "perception"
 			}
+			if tc.enter == "druid" {
+				enter["primal_order"] = srd521.PrimalOrderWarden
+				enter["druid_spells"] = []string{"druidcraft", "guidance", "cure-wounds", "entangle", "faerie-fire", "goodberry"}
+			}
 			stats, err := json.Marshal(map[string]any{"srd521": map[string]any{
 				"class": tc.first, "fighting_style": "", "skills": []string{"athletics", "insight"}, "armor": "none", "shield": false, "second_wind": 0, "hit_dice": tc.level,
 				"abilities":  map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 12},
