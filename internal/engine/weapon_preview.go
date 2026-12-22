@@ -31,13 +31,5 @@ func (e *Engine) PreviewWeaponAttack(ctx context.Context, campaign, item uuid.UU
 	if err != nil {
 		return nil, err
 	}
-	_, options, _ := srd521.ParseWeaponEntry(entry)
-	// Other weapons are available only for the qualified elemental, tactical or
-	// knock-out choice. The shared stored-action preview validates ownership, spell
-	// state, weapon ability, encounter budget and target availability.
-	if a.Preview.Available && options.Elemental == "" && options.TrueStrike == "" && !options.KnockOut && !strings.Contains(mode, "tactical-") && a.Weapon != "dagger" && a.Weapon != "sickle" && a.Ammo == nil {
-		a.Preview.Available, a.Preview.Targets, a.Preview.Options, a.Preview.Costs = false, nil, nil, nil
-		a.Preview.Reason = "This terminal command supports Daggers, Sickles, equipped ammunition weapons, and qualified Tactical Master, Minor Elementals or knock-out weapon attacks."
-	}
 	return a.Preview, nil
 }

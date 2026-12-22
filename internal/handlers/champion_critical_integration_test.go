@@ -58,7 +58,7 @@ func TestIntegrationChampionCriticalPhysicalAttacks(t *testing.T) {
 			var terminal *game.ActionPreview
 			var err error
 			if tc.unarmed {
-				terminal, err = c.engine().PreviewChampionUnarmed(t.Context(), c.campaign, false)
+				terminal, err = c.engine().PreviewUnarmed(t.Context(), c.campaign, false)
 			} else {
 				terminal, err = c.engine().PreviewWeaponAttack(t.Context(), c.campaign, weapon, "")
 			}

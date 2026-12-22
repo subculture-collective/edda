@@ -303,7 +303,10 @@ func TestIntegrationBerserkerRetaliation(t *testing.T) {
 		t.Fatalf("window: %+v hp %d", enc.Reaction, f.hp())
 	}
 	f.refused(game.ActionIntent{Kind: combat.EncounterHellishRebuke, SlotLevel: 1}, "Hellish Rebuke can't answer this hit")
-	f.refused(game.ActionIntent{Kind: combat.EncounterReact, EntryID: uuid.NewString()}, "equipped")
+	f.refused(game.ActionIntent{Kind: combat.EncounterReact, EntryID: uuid.NewString()}, "a weapon you own")
+	stowed := f.alsoEquip("mace", "Mace")
+	f.exec(`UPDATE items SET equipped=false WHERE id=$1`, stowed)
+	f.refused(game.ActionIntent{Kind: combat.EncounterReact, EntryID: stowed.String()}, "Hold the Mace first")
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterReact, EntryID: f.weapon.String()})
 	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "reaction", Amount: 1}) || !strings.Contains(strings.Join(p.Options, " "), "Retaliation") || campaignSnapshot(t, f.campaign) != before {

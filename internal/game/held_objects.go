@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -19,6 +20,14 @@ type HeldItem struct {
 	// Focus is the kind of Spellcasting Focus the item is, if any.
 	Focus      string `json:",omitempty"`
 	properties []byte
+}
+
+// pactWeapon reports the weapon a Warlock's Pact of the Blade bonds.
+func (h HeldItem) pactWeapon() bool {
+	var record struct {
+		Bonded bool `json:"srd521_pact_weapon"`
+	}
+	return json.Unmarshal(h.properties, &record) == nil && record.Bonded
 }
 
 // HeldObjects is what becoming Unconscious does to a character's equipped

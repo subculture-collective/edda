@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
@@ -13,7 +14,8 @@ import (
 // PreviewFight prepares the acting character's next step in a fight for the
 // trusted terminal: rolling Initiative (combat.EncounterStart) or a turn move.
 // An empty weapon starts the fight without one, or with the first equipped
-// weapon that can start it when the character needs a weapon to do so.
+// weapon that can start it when the character needs a weapon to do so. For the
+// attack of a pending reaction it is the weapon offered with that reaction.
 func (e *Engine) PreviewFight(ctx context.Context, campaignID uuid.UUID, kind, weapon string) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
@@ -22,10 +24,27 @@ func (e *Engine) PreviewFight(ctx context.Context, campaignID uuid.UUID, kind, w
 	if err != nil {
 		return nil, err
 	}
+	var trigger combat.ReactionTrigger
+	if kind == combat.EncounterReact {
+		encounter, err := game.ReadEncounter(ctx, e.baseDB, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		if encounter != nil && encounter.Reaction != nil && encounter.Reaction.Pending != nil {
+			trigger = *encounter.Reaction.Pending
+		}
+		if weapon == "" {
+			weapon = trigger.WeaponID.String()
+		}
+	}
 	intent := game.ActionIntent{ActorID: pc.ID, Kind: kind, EntryID: weapon}
 	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
 	if err != nil {
 		return nil, err
+	}
+	if kind == combat.EncounterReact {
+		// The reaction answers one creature.
+		p.Preview.Targets = slices.DeleteFunc(slices.Clone(p.Preview.Targets), func(t game.ActionTarget) bool { return t.ID != trigger.TargetID })
 	}
 	if p.Preview.Available || kind != combat.EncounterStart || weapon != "" {
 		return p.Preview, nil

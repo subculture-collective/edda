@@ -245,9 +245,13 @@ func TestIntegrationPaladinAdvancesThroughTheSharedTransaction(t *testing.T) {
 	if got := f.resources(f.sheet())[srd521.FeatureLayOnHands]; got != "10/10" {
 		t.Fatalf("pool %s", got)
 	}
-	// A second advancement is refused.
+	// The next level opens with its experience, not before.
+	next := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed"}
+	if p := f.previewIntent(next); p.Available {
+		t.Fatalf("advanced without the experience: %+v", p)
+	}
 	f.exec(`UPDATE player_characters SET experience=900 WHERE id=$1`, f.actor)
-	if p := f.previewIntent(game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed"}); p.Available {
-		t.Fatalf("advanced twice: %+v", p)
+	if p := f.previewIntent(next); !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Paladin 2 to 3") {
+		t.Fatalf("level 3: %+v", p)
 	}
 }

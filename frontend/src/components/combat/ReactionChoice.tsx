@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getCampaignCharacterInventory } from '../../api/characters';
 import type { CharacterSheetProjection, Encounter } from '../../api/types';
 import { ActionPreviewPanel } from '../character/ActionPreviewPanel';
+import { isHandItem } from '../character/handItems';
 
 /** A saved trigger offers consent; previewing either choice never spends it. */
 export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
@@ -12,8 +13,8 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  readonly encounter: Encounter;
 }) {
  const [selection, setSelection] = useState('');
- const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId), enabled: !!encounter.reaction?.pending?.damaged?.retaliation });
  const trigger = encounter.reaction?.pending;
+ const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId), enabled: !!trigger });
  if (!trigger) return null;
  const target = encounter.actors.find(actor => actor.id === trigger.target_id);
  const uncanny = trigger.deflect?.feature === 'uncanny-dodge';
@@ -39,13 +40,13 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
     ? `${target?.name ?? 'The foe'}'s ${trigger.cutting_words.attack.weapon} ${trigger.cutting_words.attack.outcome} (total ${trigger.cutting_words.attack.total} against your Armor Class ${trigger.cutting_words.armor_class}) for ${trigger.cutting_words.attack.damage} ${trigger.cutting_words.attack.damage_type} damage, which is waiting. You may use Cutting Words to subtract your Bardic Inspiration die from the attack roll or the damage roll, spending your reaction and one use, or decline and take it.`
     : trigger.deflect
     ? `${target?.name ?? 'The foe'}'s ${trigger.deflect.attack.weapon} hit you (total ${trigger.deflect.attack.total}) for ${trigger.deflect.attack.damage} ${trigger.deflect.attack.damage_type} damage, which is waiting. You may use ${uncanny ? 'Uncanny Dodge to halve it' : 'Deflect Attacks to reduce it'}, spending your reaction, or decline and take it.`
-    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Longsword opportunity attack before that movement, spending your reaction, or decline at no cost.`}</p>
+    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Opportunity Attack with your ${inventory.data?.find(item => item.id === trigger.weapon_id)?.name ?? 'weapon'} before that movement, spending your reaction, or decline at no cost.`}</p>
    {selection && <ActionPreviewPanel key={selection} campaignId={campaignId} actorId={actorId} sheet={sheet} initialSelection={selection} reaction={encounter.reaction} />}
   </div>
   {!selection && damaged && <div className="flex shrink-0 flex-col gap-2">
    {damaged.hunters_defense && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-hunters-defense')}>Preview Superior Hunter&apos;s Defense</button>}
    {damaged.hellish_rebuke && rebukeSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-hellish-rebuke:${rebukeSlot}`)}>Preview Hellish Rebuke</button>}
-   {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.quantity > 0 && item.item_type === 'weapon' && !!item.properties.srd521_id).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
+   {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.item_type === 'weapon' && isHandItem(item)).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && trigger.foe_spell && <div className="flex shrink-0 flex-col gap-2">

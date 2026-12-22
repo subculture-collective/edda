@@ -285,12 +285,14 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 	}
 	somatic, material := false, false
 	switch {
+	case itemCasts(intent, result):
+		return "", nil
 	case result.IsCohortCast():
 		c := result.Cohort
 		if !c.Spell.NeedsComponents(c.Choice) || c.Metamagic.Has("subtle-spell") {
 			return "", nil
 		}
-		somatic, material = c.Spell.Somatic, c.Spell.MaterialText != ""
+		somatic, material = c.Spell.Somatic, c.Spell.MaterialText != "" && intent.Kind != srd521.ItemUse
 		if c.Focus.ID != uuid.Nil {
 			return "", nil
 		}
@@ -322,7 +324,10 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 		return "", nil
 	}
 	if material {
-		if held.BuildShield && srd521.EmblemOnShield(envelope.Build.Class) || slices.ContainsFunc(held.Drop, func(h HeldItem) bool { return srd521.CastsThrough(envelope.Build.Class, h.Focus) }) {
+		pactFocus := srd521.WarlockFocus(&envelope.Build) != ""
+		if held.BuildShield && srd521.EmblemOnShield(envelope.Build.Class) || slices.ContainsFunc(held.Drop, func(h HeldItem) bool {
+			return srd521.CastsThrough(envelope.Build.Class, h.Focus) || pactFocus && h.pactWeapon()
+		}) {
 			return "", nil
 		}
 	}

@@ -1129,7 +1129,7 @@ export interface CasterLevelChoice {
 export interface AdvancementReceipt { bard_choices?: string; warlock_choices?: string; class_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
 
 export interface EquipmentReceipt {
- rules_version: string; kind: string; item_id: string; equipment: string;
+ rules_version: string; kind: string; item_id: string; equipment: string; held?: string;
  equipped_before: boolean; equipped_after: boolean; ac_before: number; ac_after: number;
  speed_before?: number; speed_after?: number;
  time_before: number; time_after: number; expired?: Concentration;

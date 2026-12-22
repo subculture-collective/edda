@@ -72,7 +72,7 @@ func (r *packRequest) command() string {
 		return "ammo"
 	}
 	if srd521.IsEquipment(r.Intent.Kind) {
-		return "armor"
+		return "equipment"
 	}
 	if r.Intent.Kind == srd521.HeroicWarrior {
 		return "heroic-warrior"
@@ -81,7 +81,7 @@ func (r *packRequest) command() string {
 		return "champion-end-turn"
 	}
 	if r.Intent.Kind == combat.EncounterUnarmed {
-		return "champion-unarmed"
+		return "unarmed"
 	}
 	if r.Intent.Kind == combat.EncounterChampionCriticalMove {
 		return "champion-critical-move"
@@ -182,7 +182,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
 		}
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
-			command, what, usage = "champion-unarmed", "Champion Unarmed Strike", "/champion-unarmed TARGET-ID [knock-out]"
+			command, what, usage = "unarmed", "Unarmed Strike", "/unarmed TARGET-ID [knock-out]"
 		}
 		if m.p.Intent.Kind == combat.EncounterChampionCriticalMove {
 			command, what, usage = "champion-critical-move", "Champion critical movement", "/champion-critical-move toward|away FEET"
@@ -262,7 +262,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -561,7 +561,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /ammo-store AMMO-ID STORE-ID or /ammo-store AMMO-ID remove; /recover-ammo searches the last battlefield.")
 			return nil, true
 		}
-		if f[0] == "/don" || f[0] == "/doff" {
+		if f[0] == "/don" || f[0] == "/doff" || f[0] == "/hold" || f[0] == "/stow" {
 			reader, supported := a.engine.(interface {
 				PreviewArmor(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
 			})
@@ -569,12 +569,12 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				if id, err := uuid.Parse(f[1]); err == nil {
 					a.turnBusy = true
 					return func() tea.Msg {
-						p, err := reader.PreviewArmor(ctx, campaign, id, f[0] == "/doff")
+						p, err := reader.PreviewArmor(ctx, campaign, id, f[0] == "/doff" || f[0] == "/stow")
 						return packPreparedMsg{campaign, p, err}
 					}, true
 				}
 			}
-			a.systemSay("Use /don or /doff ARMOR-ID from inventory.")
+			a.systemSay("Use /don or /doff ARMOR-ID for armor and Shields, and /hold or /stow ITEM-ID for weapons and Spellcasting Foci. The inventory lists the IDs.")
 			return nil, true
 		}
 		if f[0] == "/consult" {
@@ -663,25 +663,28 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay("Use /champion-critical-move decline or /champion-critical-move toward|away FEET immediately after a qualified Champion Critical Hit.")
 			return nil, true
 		}
-		if f[0] == "/champion-initiative" || f[0] == "/champion-unarmed" {
+		if f[0] == "/champion-unarmed" {
+			f[0] = "/unarmed"
+		}
+		if f[0] == "/champion-initiative" || f[0] == "/unarmed" {
 			reader, supported := a.engine.(interface {
 				PreviewChampionInitiative(context.Context, uuid.UUID) (*game.ActionPreview, error)
 			})
 			var prepare func(context.Context, uuid.UUID) (*game.ActionPreview, error)
-			usage := "Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a qualified target."
-			if f[0] == "/champion-unarmed" {
+			usage := "Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a target."
+			if f[0] == "/unarmed" {
 				usage += " Add knock-out to knock it out instead of killing it."
 				knockOut := f[len(f)-1] == srd521.KnockOutOption
 				if knockOut {
 					f = f[:len(f)-1]
 				}
 				other, ok := a.engine.(interface {
-					PreviewChampionUnarmed(context.Context, uuid.UUID, bool) (*game.ActionPreview, error)
+					PreviewUnarmed(context.Context, uuid.UUID, bool) (*game.ActionPreview, error)
 				})
 				supported = ok
 				if ok {
 					prepare = func(ctx context.Context, campaign uuid.UUID) (*game.ActionPreview, error) {
-						return other.PreviewChampionUnarmed(ctx, campaign, knockOut)
+						return other.PreviewUnarmed(ctx, campaign, knockOut)
 					}
 				}
 			} else if supported {
@@ -727,7 +730,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack EQUIPPED-ITEM-ID [KNOWN-TARGET-ID] [light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {

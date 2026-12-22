@@ -156,9 +156,13 @@ func itemLines(item domain.Item) []string {
 		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /utilize %s %d — %s", item.ID, i+1, label)))
 	}
 	if item.CanChangeArmor {
-		cmd := "/don "
+		take, leave := "/don ", "/doff "
+		if _, hand := srd521.ReadHandItem(item.Properties); hand {
+			take, leave = "/hold ", "/stow "
+		}
+		cmd := take
 		if item.Equipped {
-			cmd = "/doff "
+			cmd = leave
 		}
 		lines = append(lines, styles.Body.Render("  "+cmd+item.ID.String()))
 	}

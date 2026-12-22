@@ -313,7 +313,11 @@ func TestTUIConsult(t *testing.T) {
 }
 
 func (m *packMock) PreviewArmor(_ context.Context, _, id uuid.UUID, remove bool) (*game.ActionPreview, error) {
-	return &game.ActionPreview{Available: !remove, ExpectedRevision: "leather", Intent: game.ActionIntent{Kind: srd521.EquipmentEquip, EntryID: id.String()}}, nil
+	kind := srd521.EquipmentEquip
+	if remove {
+		kind = srd521.EquipmentRemove
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "leather", Intent: game.ActionIntent{Kind: kind, EntryID: id.String()}}, nil
 }
 func TestTUIArmor(t *testing.T) {
 	m := &packMock{}
@@ -333,17 +337,24 @@ func TestTUIArmor(t *testing.T) {
 
 	id := uuid.New().String()
 	send("/don " + id)
-	send("/cancel-armor")
-	send("/confirm-armor")
+	send("/cancel-equipment")
+	send("/confirm-equipment")
 	if len(m.requests) != 0 {
 		t.Fatal("cancel committed")
 	}
 	send("/don " + id)
-	send("/confirm-armor")
+	send("/confirm-equipment")
 	m.fail = false
-	send("/confirm-armor")
+	send("/confirm-equipment")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].Intent.EntryID != id || a.records.pack != nil {
 		t.Fatal("armor retry", m.requests)
+	}
+	for command, kind := range map[string]string{"/don": srd521.EquipmentEquip, "/hold": srd521.EquipmentEquip, "/doff": srd521.EquipmentRemove, "/stow": srd521.EquipmentRemove} {
+		send(command + " " + id)
+		if p := a.records.pack; p == nil || p.Intent.Kind != kind || p.Intent.EntryID != id {
+			t.Fatalf("%s: %+v", command, p)
+		}
+		send("/cancel-equipment")
 	}
 }
 
@@ -434,7 +445,7 @@ type championUnarmedMock struct {
 	target uuid.UUID
 }
 
-func (m *championUnarmedMock) PreviewChampionUnarmed(_ context.Context, _ uuid.UUID, knockOut bool) (*game.ActionPreview, error) {
+func (m *championUnarmedMock) PreviewUnarmed(_ context.Context, _ uuid.UUID, knockOut bool) (*game.ActionPreview, error) {
 	entry := srd521.UnarmedDamage
 	if knockOut {
 		entry += "+" + srd521.KnockOutOption
@@ -455,28 +466,28 @@ func TestTUIChampionUnarmed(t *testing.T) {
 			a = model.(App)
 		}
 	}
-	send("/champion-unarmed")
+	send("/unarmed")
 	view := a.narrativeView().View()
 	if !strings.Contains(view, "Known rival") || strings.Contains(view, "Ineligible rival") {
 		t.Fatal(view)
 	}
-	send("/champion-unarmed " + m.target.String())
+	send("/unarmed " + m.target.String())
 	if !strings.Contains(a.narrativeView().View(), "Superior Critical") {
 		t.Fatal("preview missing")
 	}
-	send("/cancel-champion-unarmed")
+	send("/cancel-unarmed")
 	if len(m.requests) != 0 || a.records.pack != nil {
 		t.Fatal("cancel committed")
 	}
-	send("/champion-unarmed " + m.target.String() + " knock-out")
+	send("/unarmed " + m.target.String() + " knock-out")
 	if a.records.pack == nil || a.records.pack.Intent.EntryID != "damage+knock-out" || a.records.pack.TargetID != m.target {
 		t.Fatalf("knock-out choice lost: %+v", a.records.pack)
 	}
-	send("/cancel-champion-unarmed")
-	send("/champion-unarmed " + m.target.String())
-	send("/confirm-champion-unarmed")
+	send("/cancel-unarmed")
+	send("/unarmed " + m.target.String())
+	send("/confirm-unarmed")
 	m.fail = false
-	send("/confirm-champion-unarmed")
+	send("/confirm-unarmed")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.target || a.records.pack != nil {
 		t.Fatal("sealed retry lost")
 	}

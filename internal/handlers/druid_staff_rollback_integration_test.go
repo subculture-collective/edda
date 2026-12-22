@@ -20,13 +20,13 @@ func TestIntegrationDruidStaffRouteDisabledAfterDrop(t *testing.T) {
 	c.must(testPool.QueryRow(t.Context(), `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_id'='druidic-focus-quarterstaff'`, c.campaign, c.actor).Scan(&item))
 	hold := game.ActionIntent{Kind: srd521.ItemUse, EntryID: item.String() + ":hold-druid-staff"}
 	spell := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.GoodberrySpell, SlotLevel: 1}
-	if c.prepare(hold).Available {
-		t.Fatal("removed action is available")
+	if c.prepare(hold).Available || c.prepare(spell).Available {
+		t.Fatal("the retired action or an unheld focus is available")
 	}
-	// Seed a staff already held by a saved pre-rollback character.
-	c.exec("UPDATE items SET equipped=true WHERE id=$1", item)
-	if c.prepare(spell).Available {
-		t.Fatal("removed focus reader is available")
+	take := game.ActionIntent{Kind: srd521.EquipmentEquip, EntryID: item.String()}
+	c.confirm(c.request(take, uuid.Nil))
+	if p := c.prepare(spell); !p.Available {
+		t.Fatalf("the held staff is not a focus: %+v", p)
 	}
 	f := &featureTable{spatialFixture: &spatialFixture{t: t, campaign: c.campaign, actor: c.actor}}
 	fall := &fallFixture{spatialFixture: f.spatialFixture, faces: &fallFaces{}}
@@ -52,6 +52,10 @@ func TestIntegrationDruidStaffRouteDisabledAfterDrop(t *testing.T) {
 	}
 	if c.prepare(hold).Available || c.prepare(spell).Available {
 		t.Fatal("dropped staff action or focus still available after recovery")
+	}
+	c.confirm(c.request(take, uuid.Nil))
+	if p := c.prepare(spell); !p.Available {
+		t.Fatalf("the staff taken up again is not a focus: %+v", p)
 	}
 	heal := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.CureWoundsSpell, SlotLevel: 1}
 	r := receiptAs[srd521.CohortCastReceipt](t, c.confirm(c.request(heal, c.actor), 2, 2))

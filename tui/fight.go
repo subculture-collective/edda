@@ -12,7 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 )
 
-const fightUsage = "Use /fight to list creatures, /fight TARGET-ID [WEAPON-ID] to roll Initiative, or /fight approach|retreat|move|end-turn|decline on your turn; then /confirm-fight or /cancel-fight."
+const fightUsage = "Use /fight to list creatures, /fight TARGET-ID [WEAPON-ID] to roll Initiative, or /fight approach|retreat|move|end-turn on your turn, or /fight react|decline when a creature gives you a reaction; then /confirm-fight or /cancel-fight."
 
 type fightEngine interface {
 	PreviewFight(context.Context, uuid.UUID, string, string) (*game.ActionPreview, error)
@@ -30,7 +30,13 @@ func (a *App) previewFight(ctx context.Context, campaign uuid.UUID, fields []str
 	se, ok := a.engine.(fightEngine)
 	kind, weapon, target := combat.EncounterStart, "", uuid.Nil
 	valid := ok && len(fields) <= 3
-	if valid && len(fields) == 2 && guardiansMoves[fields[1]] != "" {
+	if valid && len(fields) > 1 && fields[1] == "react" {
+		kind = combat.EncounterReact
+		if len(fields) == 3 {
+			weapon = fields[2]
+			valid = uuid.Validate(weapon) == nil
+		}
+	} else if valid && len(fields) == 2 && guardiansMoves[fields[1]] != "" {
 		kind = guardiansMoves[fields[1]]
 	} else if valid && len(fields) > 1 {
 		var err error
@@ -66,6 +72,9 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 	}
 	request := &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign, "fight"}
 	label := ""
+	if m.p.Intent.Kind == combat.EncounterReact && len(m.p.Targets) == 1 {
+		request.TargetID, label = m.p.Targets[0].ID, m.p.Targets[0].Label+": "
+	}
 	if m.p.Intent.Kind == combat.EncounterStart {
 		var known []string
 		for _, target := range m.p.Targets {

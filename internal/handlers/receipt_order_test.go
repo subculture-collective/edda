@@ -37,7 +37,7 @@ func TestResolutionEventsFollowResolutionOrder(t *testing.T) {
 		}, []string{"NPC Bite hit", "saved"}},
 		// A reaction can end the round: the expiry follows the player's attack.
 		"expiry after the action": {"srd_attack", map[string]any{
-			"receipt":                &srd521.AttackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.MartialAttack, Outcome: "miss"},
+			"receipt":                &srd521.AttackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.MartialAttack, Weapon: "Longsword (one hand)", Outcome: "miss"},
 			"concentration_receipts": []*srd521.EffectReceipt{effect("expired")},
 		}, []string{"Longsword attack miss", "expired"}},
 		"lifecycle receipt first": {"srd_effect", map[string]any{

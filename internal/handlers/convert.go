@@ -544,7 +544,11 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 				Receipt *srd521.AttackReceipt `json:"receipt"`
 			}
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.MartialAttack && (result.Receipt.Outcome == "hit" || result.Receipt.Outcome == "miss" || result.Receipt.Outcome == "critical-hit") {
-				out = append(out, api.ResolutionEvent{Type: "srd_attack", Label: "Longsword attack", Outcome: result.Receipt.Outcome, Details: map[string]any{"receipt": result.Receipt}})
+				label := "Weapon attack"
+				if weapon := srd521.WeaponBaseLabel(result.Receipt.Weapon); weapon != "" {
+					label = weapon + " attack"
+				}
+				out = append(out, api.ResolutionEvent{Type: "srd_attack", Label: label, Outcome: result.Receipt.Outcome, Details: map[string]any{"receipt": result.Receipt}})
 			}
 		case "srd_check":
 			if event, ok := srdCheckResolutionEvent(call); ok {

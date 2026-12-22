@@ -71,10 +71,18 @@ func WithSilence(ctx context.Context, database statedb.DBTX, campaignID, id uuid
 	return r.After, nil
 }
 
+// itemCasts reports a spell cast from a magic item, which needs none of its
+// components (SRD 5.2.1 p. 206). A Spell Scroll waives only the Material ones.
+func itemCasts(intent ActionIntent, result *StoredAction) bool {
+	return intent.Kind == srd521.ItemUse && (result.Item == nil || result.Item.Scroll == nil)
+}
+
 // silenceGate refuses a casting with a Verbal component from inside a Silence.
 func silenceGate(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) (string, error) {
 	verbal := false
 	switch {
+	case itemCasts(intent, result):
+		return "", nil
 	case result.IsCohortCast():
 		c := result.Cohort
 		verbal = c.Spell.NeedsComponents(c.Choice) && !c.Spell.NoVerbal && !c.Metamagic.Has("subtle-spell")
