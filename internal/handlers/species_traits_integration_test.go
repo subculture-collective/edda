@@ -124,3 +124,90 @@ func TestIntegrationHumanLongRestGrantsHeroicInspiration(t *testing.T) {
 		t.Fatalf("an Orc: %s", text)
 	}
 }
+
+// #2106, #2108: at level 5 each lineage or legacy casts its level 3 and level 5
+// spells once without a slot, with the ability its player chose, in a class
+// with no slots and in one that has them. Hellish Rebuke has its own test
+// above; Darkness, Faerie Fire and Misty Step wait for a ruled place.
+func TestIntegrationLineageSpellsCastWithoutASlot(t *testing.T) {
+	for _, tc := range []struct {
+		species, lineage, cantrip, third, fifth string
+		// fight says the spells need a foe and an encounter.
+		fight bool
+	}{
+		{"tiefling", "abyssal", srd521.PoisonSpraySpell, srd521.RayOfSicknessSpell, srd521.HoldPersonSpell, true},
+		{"tiefling", "chthonic", srd521.ChillTouchSpell, srd521.FalseLifeSpell, srd521.RayOfEnfeeblementSpell, true},
+		{"tiefling", "infernal", srd521.FireBoltSpell, "", "", true},
+		{"elf", "high-elf", "", "detect-magic", "", false},
+		{"elf", "wood-elf", "", srd521.LongstriderSpell, "pass-without-trace", false},
+		{"gnome", "forest-gnome", "", srd521.SpeakWithAnimalsSpell, "", false},
+	} {
+		for _, class := range []string{"fighter", "cleric"} {
+			t.Run(tc.lineage+" "+class, func(t *testing.T) {
+				background, pack, die := "soldier", "a", 10
+				if class == "cleric" {
+					background, pack, die = "acolyte", "b", 8
+				}
+				e := createdSpecies(t, class, background, pack, tc.species, tc.lineage)
+				e.levelled(5, class, die)
+				slots := e.resource("spell-slot-1") + e.resource("spell-slot-2")
+				target := e.mira
+				if tc.fight {
+					target = startWaveEncounter(t, e, true)
+				}
+				next := func() {
+					if tc.fight {
+						e.action(combat.EncounterEndTurn)
+					}
+				}
+				if tc.cantrip != "" {
+					e.cast(tc.cantrip, 0, target)
+					next()
+				}
+				for _, id := range []string{tc.third, tc.fifth} {
+					if id == "" {
+						continue
+					}
+					on := target
+					if id == srd521.FalseLifeSpell {
+						on = e.mira
+					}
+					// A Forest Gnome has as many as its Proficiency Bonus.
+					full, left := "1/1", "0/1"
+					if tc.species == "gnome" {
+						full, left = "3/3", "2/3"
+					}
+					if got := e.resource("species-spell-" + id); got != full {
+						t.Fatalf("%s free casts %q", id, got)
+					}
+					cast := e.cast(id+":species", 0, on)
+					if cast.SlotsAfter != cast.SlotsBefore || e.resource("species-spell-"+id) != left {
+						t.Fatalf("%s: %+v, %s left", id, cast, e.resource("species-spell-"+id))
+					}
+					next()
+					if tc.species == "gnome" {
+						e.cast(id+":species", 0, on)
+						e.cast(id+":species", 0, on)
+					}
+					e.unavailable(id+":species", 0, "Long Rest")
+				}
+				if got := e.resource("spell-slot-1") + e.resource("spell-slot-2"); got != slots {
+					t.Fatalf("slots %s after %s", got, slots)
+				}
+				if tc.fight {
+					return
+				}
+				// With a slot it casts the same spell again; without one it can't.
+				if class == "fighter" {
+					e.unavailable(tc.third, 1, "No level 1 spell slot remains.")
+				} else if e.cast(tc.third, 1, e.mira); e.resource("spell-slot-1") != "3/4" {
+					t.Fatalf("slot cast: %s", e.resource("spell-slot-1"))
+				}
+				e.rest("")
+				if got := e.resource("species-spell-" + tc.third); got[:1] != got[2:] {
+					t.Fatalf("after a Long Rest: %s", got)
+				}
+			})
+		}
+	}
+}
