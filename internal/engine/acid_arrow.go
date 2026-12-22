@@ -208,6 +208,7 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 	encounter.EndKnockOutOnDamage(creatureID)
 	// Hideous Laughter saves again when it takes damage.
 	encounter.MarkLaughterDamaged(creatureID)
+	encounter.MarkDamageSave(creatureID)
 	// Damage ends a charm on the creature, which then knows who charmed it.
 	if err == nil {
 		err = recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))

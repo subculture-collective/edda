@@ -75,6 +75,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err := r.laughterDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
+	if err := r.afflictionDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	caster, err := r.readAreaCaster(ctx, encounter)
 	if err != nil {
 		return err
@@ -520,7 +523,7 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		if !activeEncounter(encounter) {
 			break
 		}
-		if err := r.afflictionRepeat(ctx, encounter, a); err != nil {
+		if err := r.afflictionRepeat(ctx, encounter, a, false); err != nil {
 			return err
 		}
 	}

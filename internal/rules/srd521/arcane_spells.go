@@ -81,6 +81,11 @@ type Affliction struct {
 	// Repeat marks a save at the end of each of the creature's turns that ends
 	// the spell on it.
 	Repeat bool
+	// Beast restricts the spell to Beasts, like Humanoid.
+	Beast bool
+	// DamageSave marks a spell whose target repeats the save each time it
+	// takes damage.
+	DamageSave bool
 	// DamageEnds marks a spell the caster's damage ends.
 	DamageEnds bool
 	// Humanoid marks a spell that affects Humanoids only.
@@ -152,7 +157,7 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell, DominatePersonSpell, DominateMonsterSpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell:
 		return ConditionCharmed
 	case PowerWordStunSpell:
 		return ConditionStunned
@@ -194,6 +199,8 @@ func AfflictionLine(spell, choice string) string {
 		return "is Restrained while you concentrate, for up to 1 minute, and saves again at the end of each of its turns: three failures turn it to stone, three successes end the spell"
 	case CharmPersonSpell, CharmMonsterSpell:
 		return "is Charmed by you and regards you as a friendly acquaintance for up to 1 hour; it can't attack you, and your or your allies' damage ends it"
+	case DominateBeastSpell:
+		return "is Charmed by you while you concentrate, for the span your slot gives, and saves again each time it takes damage"
 	case DominatePersonSpell, DominateMonsterSpell:
 		return "is Charmed by you while you concentrate, for the span your slot gives; your telepathic commands, the Reaction you may command and its save when it takes damage are not played yet"
 	}

@@ -604,7 +604,7 @@ func validCohortConcentration(c *Concentration) bool {
 		return duration == MinorElementalsSeconds && MinorElementalsSlot(&Concentration{Spell: c.Spell, StartedAt: c.StartedAt, ExpiresAt: c.ExpiresAt, Choice: c.Choice}, c.StartedAt) > 0 && len(c.RecipientIDs) == 0
 	} else if IsDominateSpell(c.Spell) {
 		// The span its slot gave; the charmed creatures are in the encounter.
-		return slices.ContainsFunc([]int{5, 6, 7, 8, 9}, func(slot int) bool { return DominateSeconds(c.Spell, slot) == duration }) && c.Choice == "" && len(c.RecipientIDs) == 0
+		return slices.ContainsFunc([]int{4, 5, 6, 7, 8, 9}, func(slot int) bool { return DominateSeconds(c.Spell, slot) == duration }) && c.Choice == "" && len(c.RecipientIDs) == 0
 	} else if c.Spell == BestowCurseSpell {
 		// 1 minute, or 10 minutes with a level 4 slot; the curse is in the encounter.
 		return (duration == BestowCurseSeconds(3) || duration == BestowCurseSeconds(4)) && c.Choice == "" && len(c.RecipientIDs) == 0
