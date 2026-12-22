@@ -133,7 +133,7 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 			return nil, err
 		}
 		if fits {
-			return append(options, fmt.Sprintf("End turn resolves one %s attack and then Life Drain (Multiattack): %s On a failed DC 13 Constitution saving throw against Life Drain you take 1d8 + 2 Necrotic damage and your Hit Point maximum decreases by the damage taken.", m.Name, a.Text)), nil
+			return append(options, fmt.Sprintf("End turn resolves one %s attack and then Life Drain (Multiattack): %s On a failed DC 13 Constitution saving throw against Life Drain you take 1d8 + 2 Necrotic damage and your Hit Point maximum decreases by the damage taken. You die if it reaches 0.", m.Name, a.Text)), nil
 		}
 	}
 	if n := turn.Foe.AttackCount(id); n > 1 {

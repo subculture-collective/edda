@@ -123,6 +123,18 @@ func (s DeathSaves) counts() string {
 	return fmt.Sprintf("%d successes, %d failures", s.Successes, s.Failures)
 }
 
+// ZeroHPMaximum is a death from a Hit Point maximum reaching 0.
+const ZeroHPMaximum = "hit-point-maximum-0"
+
+// MaximumZeroDeath kills a creature whose Hit Point maximum reaches 0 (PDF
+// p. 17). It skips the 0 Hit Point flow: no Death Saving Throw, Unconscious
+// condition or Stable state.
+func MaximumZeroDeath(hp, damage int, saves DeathSaves) *ZeroHPReceipt {
+	return &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPMaximum, Outcome: "dead", Damage: damage, HPBefore: hp, Before: saves, After: DeathSaves{Dead: true},
+		SourceIDs: []string{prefix + "damage/instant-death"},
+		Reason:    "The Hit Point maximum reaches 0: the character dies."}
+}
+
 // ResolvePlayerDamage applies damage to a player character's Hit Points and
 // returns the HP after it and, when the damage reaches or lands at 0 HP, the
 // receipt. Reaching 0 HP with remaining damage of at least maxHP is death

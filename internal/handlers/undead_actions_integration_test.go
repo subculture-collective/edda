@@ -225,14 +225,93 @@ func TestIntegrationWightLifeDrainAgainstResistance(t *testing.T) {
 	}
 }
 
-// #1704: once reductions leave a maximum that Life Drain could take to 0, the
-// Wight attacks twice with its Sword instead.
+// lowerMaximum leaves Mira with hp of a maximum already lowered to max.
+func (e *circleEnv) lowerMaximum(hp, max int) {
+	e.t.Helper()
+	amount := e.maxHP() - max
+	e.exec(`UPDATE player_characters SET hp=$2,max_hp=$3,stats=jsonb_set(stats,ARRAY[$4::text],$5::jsonb) WHERE id=$1`, e.mira, hp, max, srd521.HPMaxReductionsKey,
+		e.encode([]srd521.HPMaxReduction{{ID: uuid.NewString(), Source: srd521.WightSource, Amount: amount}}))
+}
+
+// #2071: a failed Life Drain that takes the Hit Point maximum to 0 kills in the
+// same confirmation, without the 0 Hit Point flow. A maximum of 1 or more
+// never does.
+func TestIntegrationWightLifeDrainTakesMaximumToZero(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		hp, max, die      int
+		resist            bool
+		wantHP, wantMax   int
+		wantDead, wantOut bool
+	}{
+		{name: "maximum reaches 0", hp: 7, max: 7, die: 5, wantDead: true},
+		{name: "maximum stays 1", hp: 8, max: 8, die: 5, wantHP: 1, wantMax: 1},
+		{name: "ordinary drop to 0 HP", hp: 3, max: 20, die: 5, wantMax: 13, wantOut: true},
+		{name: "halved by Resistance", hp: 5, max: 5, die: 8, resist: true, wantDead: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newCircleEnv(t, "Wight "+tc.name)
+			e.startRoster("Wight", srd521.FoeWight, 82, 5)
+			e.lowerMaximum(tc.hp, tc.max)
+			if tc.resist {
+				e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_resistances}','[{"id":"n","damage_type":"necrotic","name":"Ward","origin":"o","ends":"e"}]') WHERE id=$1`, e.mira)
+			}
+			// The Sword misses and the save shows 4 + 2 = 6 against DC 13.
+			faces := []int{2, 4, tc.die}
+			req := e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEndTurn})
+			before := campaignSnapshot(t, e.campaign)
+			if tc.wantDead {
+				for _, stage := range [][2]string{{"player_characters", "UPDATE"}, {"session_logs", "INSERT"}, {"turn_attempts", "INSERT"}} {
+					restore := rejectWrite(t, stage[0], stage[1])
+					e.dice.queue = slices.Clone(faces)
+					_, err := e.engine().ConfirmAction(t.Context(), e.campaign, req)
+					restore()
+					if err == nil || campaignSnapshot(t, e.campaign) != before {
+						t.Fatalf("rollback %v: %v", stage, err)
+					}
+				}
+			}
+			e.dice.queue = slices.Clone(faces)
+			result := e.confirmTwice(req)
+			e.dice.queue = nil
+			drains := lifeDrainsOf(t, result)
+			if len(drains) != 1 || drains[0].Outcome != "failure" || drains[0].Reduction != drains[0].Damage || drains[0].MaxHPAfter != tc.wantMax || e.playerHP() != tc.wantHP || e.maxHP() != tc.wantMax {
+				t.Fatalf("drain %+v hp %d max %d: %s", drains, e.playerHP(), e.maxHP(), result.Narrative)
+			}
+			state := e.scalar(`SELECT concat_ws(' ',stats#>>'{srd521_death_saves,dead}',stats#>>'{srd521_death_saves,failures}',stats#>>'{srd521_death,cause}',stats#>>'{srd521_conditions,unconscious}') FROM player_characters WHERE id=$1`, e.mira)
+			switch {
+			case tc.wantDead:
+				zero := drains[0].ZeroHP
+				if state != "true "+srd521.DeathByHPMaximum || zero == nil || zero.Event != srd521.ZeroHPMaximum || zero.Condition != nil || zero.After != (srd521.DeathSaves{Dead: true}) || e.encounter().Status != "completed" {
+					t.Fatalf("dead: %q %+v", state, zero)
+				}
+				// The dead character starts no rest, so nothing restores it.
+				for _, kind := range []string{srd521.ShortRest, srd521.LongRest} {
+					if p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: kind}); p.Available {
+						t.Fatalf("%s: %+v", kind, p)
+					}
+				}
+			case tc.wantOut:
+				if zero := drains[0].ZeroHP; zero == nil || zero.Event != srd521.ZeroHPDropped || !e.mira2().Conditions.Unconscious {
+					t.Fatalf("ordinary 0 HP: %+v", zero)
+				}
+			default:
+				if drains[0].ZeroHP != nil || strings.HasPrefix(state, "true") {
+					t.Fatalf("alive: %q %+v", state, drains[0].ZeroHP)
+				}
+			}
+		})
+	}
+}
+
+// #1704: while only Aid would hold the maximum above 0 after Life Drain's
+// largest result, the Wight attacks twice with its Sword instead.
 func TestIntegrationWightSparesATinyMaximum(t *testing.T) {
 	e := newCircleEnv(t, "Wight two swords")
 	e.startRoster("Wight", srd521.FoeWight, 82, 5)
-	maxHP := e.maxHP()
-	e.exec(`UPDATE player_characters SET hp=10,max_hp=10,stats=jsonb_set(stats,ARRAY[$2::text],$3::jsonb) WHERE id=$1`, e.mira, srd521.HPMaxReductionsKey,
-		e.encode([]srd521.HPMaxReduction{{ID: uuid.NewString(), Source: srd521.WightSource, Amount: maxHP - 10}}))
+	e.exec(`UPDATE player_characters SET hp=hp+5,max_hp=max_hp+5,stats=jsonb_set(stats,ARRAY[$2::text],$3::jsonb) WHERE id=$1`, e.mira, srd521.AidKey,
+		e.encode(srd521.AidEffect{CastID: uuid.NewString(), CasterID: e.mira.String(), Bonus: 5, ExpiresAt: 28800}))
+	e.lowerMaximum(15, 15)
 	// Two Sword attacks that miss, and no saving throw.
 	result, hits := e.endWith(2, 2)
 	if len(hits) != 2 || hits[0].Weapon != "Necrotic Sword" || hits[1].Weapon != "Necrotic Sword" || len(lifeDrainsOf(t, result)) != 0 {

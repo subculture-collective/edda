@@ -11,9 +11,10 @@ Necrotic, within 5 feet) or its Necrotic Bow (+4, 1d8 + 2 Piercing and 1d8
 Necrotic, beyond 5 and within 150 feet).
 
 Within 5 feet of you it attacks once with the Sword and replaces the other
-attack with Life Drain. It never uses Life Drain twice in a turn. Life Drain is
-not played when its largest result, 10, could leave your Hit Point maximum,
-without a live Aid, below 1. The Wight then makes two Sword attacks.
+attack with Life Drain. It never uses Life Drain twice in a turn. While a live Aid holds up
+your Hit Point maximum, Life Drain is not played when its largest result, 10,
+could leave the maximum above 0 only because of Aid. The Wight then makes two
+Sword attacks.
 
 The Bow's long range (beyond 150, to 600 feet) is not played. An Opportunity
 Attack is one Sword attack. Against an ally it attacks twice with the Sword and
@@ -32,6 +33,20 @@ keeps the maximum. On a success nothing happens. The turn's receipt
 
 The reduction is saved on your character like other Hit Point maximum
 reductions. Edda's Long Rest does not restore it yet.
+
+## A maximum of 0 (#2071)
+
+SRD 5.2.1 p. 17: a creature dies if its Hit Point maximum reaches 0. When the
+damage Life Drain deals is at least your maximum, you die in that turn. There is
+no Death Saving Throw, Unconscious condition or Stable state, and nothing that
+answers a drop to 0 Hit Points applies (Death Ward, Relentless Rage, Gift of the
+Protectors). The stored maximum is 0, never below. Revivify and Raise Dead
+refuse this death (cause `hit-point-maximum`), and a dead character can't rest.
+An Aura of Life keeps the maximum, so it prevents this death.
+
+The rule also sits in `engine.ReduceHitPointMaximum` for any later reducer.
+No published reducer can take a monster's maximum to 0: Harm stops at 1, and
+the Wight drains only you.
 
 ## Sunlight
 

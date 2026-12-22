@@ -23,6 +23,9 @@ const (
 	DeathByInstantEffect = "instant-death"
 	// DeathByOldAge is only ever a trusted ruling. Revivify refuses it.
 	DeathByOldAge = "old-age"
+	// DeathByHPMaximum is a Hit Point maximum reaching 0. No revival restores
+	// a maximum, so Revivify and Raise Dead refuse it.
+	DeathByHPMaximum = "hit-point-maximum"
 
 	RevivifyMaxSeconds      = 60
 	RevivifyDiamondID       = "diamond"
@@ -194,9 +197,10 @@ type HPMaxReductionReceipt struct {
 
 // ResolveHPMaxReduction lowers a Hit Point maximum, capping current Hit Points
 // there. aura is the Aura of Life cast the creature is within, or "": it
-// prevents the reduction. aidBonus is a live Aid's part of maxHP, which ends on
-// its own, so the maximum without it must stay at least 1. A maximum of 0 kills
-// and is not supported.
+// prevents the reduction. A reduction of at least maxHP takes the maximum to 0,
+// never below, and kills (MaximumZeroDeath). aidBonus is a live Aid's part of
+// maxHP, which ends on its own, so a maximum that stays above 0 only because of
+// it is not supported.
 func ResolveHPMaxReduction(hp, maxHP, aidBonus int, stored []HPMaxReduction, r HPMaxReduction, aura string) (*HPMaxReductionReceipt, error) {
 	if err := r.Validate(); err != nil {
 		return nil, err
@@ -210,8 +214,11 @@ func ResolveHPMaxReduction(hp, maxHP, aidBonus int, stored []HPMaxReduction, r H
 		out.SourceIDs = append(out.SourceIDs, prefix+"spells/aura-of-life")
 		return out, nil
 	}
-	if maxHP-aidBonus-r.Amount < 1 {
-		return nil, fmt.Errorf("a Hit Point maximum of 0 is not supported; this requires adjudication")
+	if r.Amount >= maxHP {
+		r.Amount = maxHP
+		out.Reduction = r
+	} else if maxHP-aidBonus-r.Amount < 1 {
+		return nil, fmt.Errorf("a Hit Point maximum held up only by Aid is not supported; this requires adjudication")
 	}
 	out.MaxHPAfter = maxHP - r.Amount
 	out.HPAfter = min(hp, out.MaxHPAfter)
