@@ -199,3 +199,26 @@ for (const width of [1440,390]) {
  });
  }
 }
+
+for (const width of [1440, 390]) {
+  test(`disengages with a Bonus Action during Conjure Woodland Beings at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const concentration = { id: 'cast', spell: 'conjure-woodland-beings', started_at: 0, expires_at: 600 };
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, concentration } } }));
+    let asked: URL | undefined;
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      asked = new URL(route.request().url());
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-disengage', entry_id: 'conjure-woodland-beings' }, rules_version: 'srd-5.2.1', expected_revision: 'r1', available: true, targets: [], options: ['Conjure Woodland Beings: Disengage with your Bonus Action.'], costs: [{ resource_id: 'bonus-action', amount: 1 }], cost_status: 'fixture-only', source_ids: [] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
+    await signIn(page);
+    await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    await page.getByLabel('Character action').selectOption('combat-disengage:conjure-woodland-beings');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByText(/Conjure Woodland Beings: Disengage with your Bonus Action/).last()).toBeVisible();
+    expect(game.actions).toEqual([]);
+    expect(asked?.searchParams.get('entry_id')).toBe('conjure-woodland-beings');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
