@@ -16,9 +16,9 @@ except Magic. Tactical Mind remains read only. Other level-one feature effects
 retain their existing boundaries. This progression fixture does not qualify
 full Fighter support.
 
-XP must already have been earned and recorded by a trusted source. This PR does
-not add an XP award button or infer rewards from narrative or defeated targets;
-encounter XP remains #149. Legacy XP, skill points, abilities and tools are not
+XP must already have been earned and recorded by a trusted source. The end of an
+encounter is that source (below); there is no XP award button, and narrative
+never grants XP. Legacy XP, skill points, abilities and tools are not
 converted; the legacy mutation guard still applies to versioned campaigns.
 There is no migration or production data mutation.
 
@@ -32,7 +32,25 @@ unsupported further advancement. Isolated PostgreSQL tests exercise rollback
 on history failure, idempotent receipt replay, reload, stale requests and
 unchanged unrelated stats/skill points. Browser fixtures exercise desktop and
 phone choice, preview, confirmation and refreshed level/HP. These tests do not
-qualify XP award generation, live providers, real device keyboards or deployment.
+qualify live providers, real device keyboards or deployment.
+
+## XP for defeated foes
+
+When the last foe of an encounter falls, the player's character earns the XP
+printed in each defeated foe's pinned stat block (SRD 5.2.1 PDF p. 255: "XP is
+awarded for defeating the monster in combat or otherwise neutralizing it").
+The award commits with the action that ended the encounter: the result carries
+`experience_award` with the XP earned and the totals before and after, and the
+narrative says "You earn 25 XP." A replay awards nothing again.
+
+- An encounter that ends with a foe standing, such as one the character dies
+  in, awards nothing.
+- Allies, and practice targets without a pinned stat block, are worth nothing.
+- Each creature is worth its XP once. One that recovers and is defeated again
+  earns nothing more.
+- Talking a foe down, driving it off or removing it by magic also neutralizes
+  it under the SRD, but Edda has no record of those outcomes, so they award
+  nothing yet.
 
 ## Shared transaction and the isolated Barbarian (#429)
 

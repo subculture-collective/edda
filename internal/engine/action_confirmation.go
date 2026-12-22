@@ -2616,6 +2616,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if recovered {
 			narrative += " You pick up your thrown weapons and recover any legacy unbound ammunition."
 		}
+		award, err := awardExperience(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if award != nil {
+			payload["experience_award"] = award
+			narrative += fmt.Sprintf(" You earn %d XP.", award.XP)
+		}
 	}
 	if prepared.MissileClock != nil {
 		recharges, err := rechargeMissileWands(ctx, tx, campaignID, prepared.MissileClock, dice)
