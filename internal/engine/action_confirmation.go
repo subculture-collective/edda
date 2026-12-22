@@ -2223,7 +2223,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			pack = cast != ""
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Precipitation: func() string {
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
 			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
 				return prepared.SceneWeather.CheckMode()
 			}

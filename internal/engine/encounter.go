@@ -135,6 +135,20 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// Nothing of a caster merged with stone can be detected: a foe turns on an
+	// ally in reach or holds.
+	if encounter.Merged != uuid.Nil {
+		if encounter.Space != nil && encounter.Space.Validate() == nil {
+			attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
+			if err != nil {
+				return nil, nil, err
+			}
+			if struck {
+				return attacks, effects, emanation.endTurn(ctx, encounter)
+			}
+		}
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	// A foe held by Ensnaring Strike spends its action trying to break free.
 	if resume == nil {
 		spent, err := collectDance(ctx, tx, campaignID, encounter, emanation)

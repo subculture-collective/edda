@@ -208,6 +208,8 @@ type CohortPlan struct {
 	Found   *srd521.NatureFind
 	// PlantEvents are what Speak with Plants hears.
 	PlantEvents []srd521.PlantEvent
+	// Stone is the ruled stone of Meld into Stone.
+	Stone *StoneRuling
 	// Plants is what Plant Growth's ruling says grows here.
 	Plants PlantRuling
 	// Chain is the ruling of who stands within 30 feet of whom. A multi-target
@@ -489,6 +491,17 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		if encounter.Active().ID != actor || !encounter.Active().Player || encounter.Active().IsIncapacitated() {
 			return errors.New("command refused: you give commands on your turn, while you are not Incapacitated")
 		}
+		return nil
+	}
+	// Leaving stone is 5 feet of movement; being thrown out of it costs nothing.
+	if s.Cohort.Choice == srd521.MeldLeave {
+		if encounter.Active().ID != actor || encounter.Budget.Movement < srd521.MeldExitFeet {
+			return errors.New("command refused: leaving the stone takes 5 feet of movement on your turn")
+		}
+		encounter.Budget.Movement -= srd521.MeldExitFeet
+		return nil
+	}
+	if s.Cohort.Choice == srd521.MeldExpelled {
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
@@ -1040,7 +1053,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1194,6 +1207,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return false // prepareConjured read them from the encounter.
 		}
 		switch plan.Spell.ID {
+		case srd521.MeldStoneSpell:
+			return t.ID != pc.ID
 		case srd521.PlantGrowthSpell:
 			return false // Ruled plant areas, not creatures.
 		case srd521.DetectThoughtsSpell:
@@ -1664,6 +1679,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.MeldStoneSpell:
+		blocked, err = prepareMeld(ctx, database, campaign, pc, plan, self, now)
 	case srd521.DominateOrder(choice):
 		blocked, err = prepareDominateOrder(ctx, database, campaign, pc, plan, casting, now)
 	case srd521.ConjuredChoice(choice):
@@ -2523,7 +2540,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, plan.Stone, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
 	}
@@ -2853,6 +2870,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = []string{"Change your active Alter Self form as a Magic action. The concentration deadline stays the same."}
 		}
 		switch choice {
+		case srd521.MeldLeave:
+			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.MeldExitFeet}}
+		case srd521.MeldExpelled:
+			preview.Options = []string{"The ruled ruin of your stone deals Force damage, puts you in the closest unoccupied space and leaves you Prone."}
 		case srd521.DominateReaction:
 			preview.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 		case srd521.TeleportCircleStudy:

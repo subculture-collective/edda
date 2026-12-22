@@ -164,6 +164,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = meldGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		if held, err = wildShapeGate(ctx, database, campaign.ID, pc, intent); err != nil {
 			return nil, err
 		}
@@ -350,6 +355,11 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		// An ally's aid is the ally's action, not the player's. Declining
 		// always closes a pending cast, even one its caster cannot finish.
 		return "", nil
+	case srd521.SpellCast:
+		// Being thrown from stone is no action, whatever the caster's state.
+		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled {
+			return "", nil
+		}
 	case srd521.DismissLight, DismissJump:
 		// The caster may dismiss a timed spell with no action whenever they are
 		// not Incapacitated. This remains available off turn in an encounter.

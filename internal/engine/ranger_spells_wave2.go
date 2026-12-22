@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -50,6 +51,8 @@ func confirmWave2(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		}
 	case srd521.ProtectionFromEnergySpell:
 		result(first, fmt.Sprintf("has Resistance to %s damage for up to 1 hour", plan.Choice))
+	case srd521.MeldStoneSpell:
+		return confirmMeld(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dice)
 	case srd521.PlantGrowthSpell:
 		return confirmPlantGrowth(ctx, tx, campaignID, pc, plan, targets, request, r)
 	case srd521.SpeakWithPlantsSpell:
@@ -119,4 +122,78 @@ func confirmPlantGrowth(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return ErrActionRefresh
 	}
 	return err
+}
+
+// confirmMeld merges the caster with its stone, steps it out, or throws it
+// out of a ruined one.
+func confirmMeld(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, self game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	result := func(outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: self.ID.String(), Target: self.Name, Outcome: outcome})
+	}
+	if plan.Stone == nil || pc.CurrentLocationID == nil {
+		return ErrActionRefresh
+	}
+	if !srd521.MeldChoice(plan.Choice) {
+		merged, err := json.Marshal(srd521.MeldedStone{CastID: request.ActionID.String(), LocationID: pc.CurrentLocationID.String(), StoneID: plan.Stone.ID.String(), Name: plan.Stone.Name, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.MeldSeconds})
+		if err != nil {
+			return err
+		}
+		result("merges with " + plan.Stone.Name + " for up to 8 hours, unseen by nonmagical senses")
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$1]::text[],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, srd521.MeldedKey, string(merged), pc.ID, campaignID)
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-$1::text,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, srd521.MeldedKey, pc.ID, campaignID); err != nil {
+		return err
+	}
+	if plan.Choice == srd521.MeldLeave {
+		result("steps out of " + plan.Stone.Name + " where it entered; the spell ends")
+		return nil
+	}
+	count, total := srd521.StoneExpulsion(plan.Stone.State, plan.Stone.Fits)
+	rolled := ""
+	if count > 0 {
+		faces := make([]string, 0, count)
+		for range count {
+			face := dice.Intn(6) + 1
+			total += face
+			faces = append(faces, strconv.Itoa(face))
+		}
+		rolled = fmt.Sprintf(" (6d6: %s)", strings.Join(faces, ", "))
+	}
+	var follows *combat.Encounter
+	if activeEncounter(encounter) {
+		follows = encounter
+	}
+	if _, err := damagePlayer(ctx, tx, campaignID, pc.ID, srd521.DamagePart{Type: "force", Amount: total}, false, srd521.MeldStoneSpell+":"+request.ActionID.String(), follows, dice); err != nil {
+		return err
+	}
+	prone := srd521.ConditionInstance{ID: "meld-into-stone:" + request.ActionID.String(), Condition: srd521.ConditionProne, Source: srd521.SourceID(srd521.MeldStoneSpell)}
+	if actor := encounterActor(follows, pc.ID); actor != nil {
+		if !actor.IsProne() {
+			after, err := actor.WithInstance(prone)
+			if err != nil {
+				return err
+			}
+			actor.Conditions = after
+		}
+	} else {
+		var stats []byte
+		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID).Scan(&stats); err != nil {
+			return err
+		}
+		conditions, err := srd521.DecodeConditions(stats)
+		if err != nil {
+			return err
+		}
+		if !conditions.IsProne() {
+			if conditions, err = conditions.WithInstance(prone); err != nil {
+				return err
+			}
+			if err := saveConditions(ctx, tx, campaignID, pc.ID, conditions); err != nil {
+				return err
+			}
+		}
+	}
+	result(fmt.Sprintf("is expelled from %s into %s and lands Prone, taking %d Force damage%s", plan.Stone.Name, plan.Stone.Exit, total, rolled))
+	return nil
 }

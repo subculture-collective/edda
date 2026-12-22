@@ -94,6 +94,11 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	// Plant Growth's overgrowth is saved on the caster, and who stands in it is
 	// the ruling's to say.
 	encounter.Overgrown = game.Overgrown(caster.Stats, caster.Location)
+	// A caster merged with stone can't be found by the creatures outside it.
+	encounter.Merged = uuid.Nil
+	if srd521.DecodeMelded(caster.Stats, now) != nil {
+		encounter.Merged = caster.ID
+	}
 	if encounter.Light, err = r.sceneLight(ctx, encounter, caster, now); err != nil {
 		return err
 	}
