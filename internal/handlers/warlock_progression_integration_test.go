@@ -56,3 +56,56 @@ func TestIntegrationWarlockLevelThreeSavesItsRow(t *testing.T) {
 		t.Fatalf("sheet: %s %v", sheet.Scope, f.resources(sheet))
 	}
 }
+
+// A level 1 Warlock from guided creation earns its 300 XP in play, so the same
+// confirmation takes its level 2 row: two invocations and one prepared spell.
+func TestIntegrationNativeWarlockReachesLevelTwo(t *testing.T) {
+	c := newNativeWarlock(t)
+	c.confirm(c.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
+	advance := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: entry}
+	}
+	entry := "fixed+invocation/agonizing-blast:eldritch-blast+invocation/devils-sight+spell/comprehend-languages"
+	if c.prepare(advance(entry)).Available {
+		t.Fatal("advanced without the XP")
+	}
+	c.exec(`UPDATE player_characters SET experience=300 WHERE id=$1`, c.actor)
+	if len(c.sheet().WarlockLevelChoices) == 0 {
+		t.Fatal("no level 2 choices")
+	}
+	if p := c.prepare(advance("fixed")); p.Available {
+		t.Fatalf("advanced without its choices: %+v", p)
+	}
+	if p := c.prepare(advance(entry)); !p.Available {
+		t.Fatalf("preview: %+v", p)
+	}
+	c.confirm(c.request(advance(entry), uuid.Nil))
+	sheet := c.sheet()
+	level := 0
+	c.must(testPool.QueryRow(t.Context(), `SELECT level FROM player_characters WHERE id=$1`, c.actor).Scan(&level))
+	if level != 2 || sheet.Scope != "warlock-2-features-isolated-fixture" || sheet.MaxHP.Value != 17 {
+		t.Fatalf("level %d, scope %s, HP %d", level, sheet.Scope, sheet.MaxHP.Value)
+	}
+	for _, id := range []string{srd521.FeatureArmorOfShadows, "agonizing-blast:eldritch-blast", "devils-sight"} {
+		if !srd521.HasFeature(sheet, id) {
+			t.Fatalf("%s missing: %+v", id, sheet.Capabilities)
+		}
+	}
+	for _, r := range sheet.Resources {
+		if r.ID == "spell-slot-1" && r.Maximum != 2 {
+			t.Fatalf("slots: %+v", r)
+		}
+	}
+	// The row is full, and the new prepared spell casts with the orb in hand.
+	if p := c.prepare(game.ActionIntent{Kind: srd521.ChooseWarlock, EntryID: "invocation/misty-visions"}); p.Available {
+		t.Fatalf("a fourth invocation: %+v", p)
+	}
+	c.exec(`UPDATE items SET equipped=true WHERE player_character_id=$1 AND properties->>'srd521_id'='arcane-focus-orb'`, c.actor)
+	cast := c.request(game.ActionIntent{Kind: srd521.SpellCast, EntryID: "comprehend-languages", SlotLevel: 1}, c.actor)
+	c.confirm(cast)
+	for _, r := range c.sheet().Resources {
+		if r.ID == "spell-slot-1" && r.Current != 1 {
+			t.Fatalf("slots after a cast: %+v", r)
+		}
+	}
+}

@@ -324,8 +324,9 @@ only. A fixture takes one advancement, so each transition is tested on its
 own fixture.
 
 A level 1 Warlock from [native creation](warlock-native-creation.md) is
-stored in the same shape and is offered the same choices once it has 300 XP.
-SRD 5.2.1 campaigns award no XP, so play cannot reach that yet.
+stored in the same shape and takes level 2 the same way once
+[defeated foes](#xp-for-defeated-foes) have earned it 300 XP. Like the
+fixtures, it takes one advancement.
 
 ## Sorcerer admission and advancement (#1175, #1178, #1200, #1220–#1239)
 
