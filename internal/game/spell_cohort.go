@@ -126,6 +126,8 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
+	// HurlTargets are the stat blocks Hurl Through Hell reads on a hit.
+	HurlTargets       []MartialTarget `json:"-"`
 	FamiliarTouch     *FamiliarTouchPlan
 	MajorImage        *srd521.MajorImageRuling
 	Illusion          *srd521.MinorIllusionRuling
@@ -2369,6 +2371,20 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	result.Cohort = plan
+	hurl, hurlSlot := srd521.HurlEntry(intent.EntryID)
+	if hurl {
+		if _, attacks := srd521.AttackSpellByID(spell.ID); !attacks {
+			preview.Reason = "Hurl Through Hell needs an attack roll, which this spell does not make."
+			return result, nil
+		}
+		if reason := srd521.HurlChoiceReason(sheet, hurlSlot, intent.SlotLevel); reason != "" {
+			preview.Reason = reason
+			return result, nil
+		}
+		if plan.HurlTargets, err = readMartialTargets(ctx, database, campaign, pc, lock, true); err != nil {
+			return nil, err
+		}
+	}
 	// A caster Charmed by a creature can't attack it with a spell.
 	var charmed *combat.Encounter
 	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks {
@@ -2963,6 +2979,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Reason = "No eligible known target."
 	default:
 		preview.Available, preview.Reason = true, ""
+		if hurl {
+			preview.Options = append(preview.Options, srd521.HurlPreview(sheet, hurlSlot))
+			preview.SourceIDs = append(preview.SourceIDs, srd521.HurlThroughHellSource)
+		}
 	}
 	return result, nil
 }

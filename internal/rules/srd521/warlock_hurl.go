@@ -1,6 +1,9 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Hurl Through Hell (SRD 5.2.1 PDF p. 76, Fiend Patron; adapted, see
 // Attribution): from Warlock level 14, once per turn when the Warlock hits a
@@ -117,4 +120,50 @@ func HurlRestoreReason(sheet *CharacterSheet) string {
 		return "Restoring Hurl Through Hell expends a Pact Magic slot, and none is left."
 	}
 	return ""
+}
+
+// The options a weapon attack, an Unarmed Strike or a spell attack entry adds
+// with "+" to use Hurl Through Hell on a hit.
+const (
+	HurlOption     = "hurl-through-hell"
+	HurlSlotOption = "hurl-through-hell-slot"
+)
+
+// HurlEntry reports the Hurl Through Hell option of an entry, and whether it
+// first expends a Pact Magic slot to restore the use.
+func HurlEntry(entry string) (hurl, slot bool) {
+	for _, part := range strings.Split(entry, "+")[1:] {
+		if part == HurlOption || part == HurlSlotOption {
+			return true, part == HurlSlotOption
+		}
+	}
+	return false, false
+}
+
+// HurlChoiceReason names why an entry can't add Hurl Through Hell, or "".
+// castSlot is the slot level the attack itself spends, or 0: a restoring
+// entry needs a second Pact Magic slot then.
+func HurlChoiceReason(sheet *CharacterSheet, restore bool, castSlot int) string {
+	if !HasFeature(sheet, FeatureHurlThroughHell) {
+		return "Hurl Through Hell needs the isolated Fiend Patron Warlock of level 14 or higher."
+	}
+	if !restore {
+		return ""
+	}
+	if reason := HurlRestoreReason(sheet); reason != "" {
+		return reason
+	}
+	if slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", PactSlotLevel(WarlockLevel(sheet)))); castSlot > 0 && slots < 2 {
+		return "Casting this spell and restoring Hurl Through Hell expend two Pact Magic slots, and only one is left."
+	}
+	return ""
+}
+
+// HurlPreview describes what the Hurl Through Hell option does on a hit.
+func HurlPreview(sheet *CharacterSheet, restore bool) string {
+	text := fmt.Sprintf("Hurl Through Hell: once per turn in an encounter, a hit spends its use and the target makes a Charisma saving throw against DC %d. On a failure it disappears through the Lower Planes, takes %dd%d Psychic damage unless it is a Fiend, and has the Incapacitated condition until the end of your next turn, when it returns to the space it left. A miss spends nothing.", HurlDC(sheet), HurlDice, HurlDie)
+	if restore {
+		text += fmt.Sprintf(" First, with no action, a level %d Pact Magic slot restores its expended use.", PactSlotLevel(WarlockLevel(sheet)))
+	}
+	return text
 }

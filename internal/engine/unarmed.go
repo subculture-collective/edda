@@ -169,6 +169,13 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				hp = mark.HP
 				text += mark.Note()
 			}
+			if choice.Hurl && attack.Outcome != "miss" {
+				note := ""
+				if hp, note, err = hurlThroughHell(ctx, tx, campaignID, request.ActionID, pc, sheet, target, attack, encounter, choice.HurlSlot, hp, dice); err != nil {
+					return nil, "", err
+				}
+				text += note
+			}
 			if attack.RageDamage > 0 {
 				text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 			}

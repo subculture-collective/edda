@@ -150,7 +150,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 	}
 	if o.TrueStrike != "" {
 		for _, other := range parts[1:] {
-			if !strings.HasPrefix(other, "true-strike-") && other != "throw" && other != "two-hands" {
+			if !strings.HasPrefix(other, "true-strike-") && !strings.HasPrefix(other, HurlOption) && other != "throw" && other != "two-hands" {
 				return "", o, false
 			}
 		}

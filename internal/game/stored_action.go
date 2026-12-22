@@ -605,11 +605,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-irresistible-offense")
 	}
 	if options.Hurl {
-		restore := ""
-		if options.HurlSlot {
-			restore = fmt.Sprintf(" First, with no action, a level %d Pact Magic slot restores its expended use.", srd521.PactSlotLevel(srd521.WarlockLevel(sheet)))
-		}
-		preview.Options = append(preview.Options, fmt.Sprintf("Hurl Through Hell: once per turn in an encounter, a hit spends its use and the target makes a Charisma saving throw against DC %d. On a failure it disappears through the Lower Planes, takes %dd%d Psychic damage unless it is a Fiend, and has the Incapacitated condition until the end of your next turn, when it returns to the space it left. A miss spends nothing.%s", srd521.HurlDC(sheet), srd521.HurlDice, srd521.HurlDie, restore))
+		preview.Options = append(preview.Options, srd521.HurlPreview(sheet, options.HurlSlot))
 		preview.SourceIDs = append(preview.SourceIDs, srd521.HurlThroughHellSource)
 	}
 	if srd521.IgnoresPhysicalResistance(sheet) {

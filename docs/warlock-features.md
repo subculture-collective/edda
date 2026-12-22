@@ -371,6 +371,14 @@ left. A creature immune to Incapacitated is still away until then. On a
 success nothing happens. The attack receipt records the save, the restoring
 slot, the damage and the condition under `hurl_through_hell`.
 
+The same option works on the other attack rolls: a cantrip or spell entry
+such as `eldritch-blast+hurl-through-hell`, a True Strike attack, and an
+Unarmed Strike's damage entry (`damage+hurl-through-hell`). A spell without an
+attack roll, a Grapple and a Shove refuse it. With several beams or rays the
+first hit on a creature uses it; later ones aimed at the away creature roll
+nothing and hit nothing. A restoring entry on a spell that spends a Pact Magic
+slot itself needs two slots.
+
 The web client sends the option like Eldritch Smite's; it has no dedicated
 control for it.
 
@@ -434,11 +442,11 @@ Rituals are the saved `pact-of-the-tome:` entry.
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
 - Replacing Mystic Arcanum spells on a level gain.
-- Hurl Through Hell on a spell attack or an Unarmed Strike, outside an
-  encounter, and the return to the nearest unoccupied space: an encounter
-  declares only each creature's distance from the Warlock, so no one can
-  occupy the space the target left. A spell aimed at an away creature isn't
-  refused by the away check, only weapon attacks and Unarmed Strikes are.
+- Hurl Through Hell outside an encounter, and the return to the nearest
+  unoccupied space: an encounter declares only each creature's distance from
+  the Warlock, so no one can occupy the space the target left. A later spell
+  aimed at an away creature isn't refused by the away check, only weapon
+  attacks and Unarmed Strikes are.
 - Investment of the Chain Master (#1546, #1548, #1549, #1550): it needs Pact of
   the Chain, which isn't played, and a familiar never attacks or forces a save.
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.

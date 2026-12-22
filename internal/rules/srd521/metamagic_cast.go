@@ -55,7 +55,16 @@ type MetamagicPick struct {
 func SplitMetamagicEntry(entry string) (string, []MetamagicPick, bool) {
 	parts := strings.Split(entry, "+")
 	picks := []MetamagicPick{}
+	hurled := false
 	for _, part := range parts[1:] {
+		// Hurl Through Hell is not Metamagic; HurlEntry reads it.
+		if part == HurlOption || part == HurlSlotOption {
+			if hurled {
+				return "", nil, false
+			}
+			hurled = true
+			continue
+		}
 		option, ids, named := strings.Cut(part, "=")
 		option, waive := strings.CutPrefix(option, "free-")
 		if waive && slices.ContainsFunc(picks, func(p MetamagicPick) bool { return p.Waive }) {

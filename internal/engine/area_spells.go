@@ -579,6 +579,11 @@ func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 
 func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) ([]int, error) {
 	spell := plan.Spell
+	// A later beam or ray finds no one once Hurl Through Hell sent them away.
+	if hurl, _ := srd521.HurlEntry(request.Intent.EntryID); hurl && encounter != nil && encounter.Away(t.ID) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "it is away in the Lower Planes; this attack hits nothing"})
+		return nil, nil
+	}
 	cantrip, _ := srd521.AttackSpellByID(spell.ID)
 	// Chromatic Orb's damage type is the caster's choice.
 	damageType := ""
@@ -848,6 +853,25 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		return nil, err
 	}
 	outcome += push
+	if hurl, restore := srd521.HurlEntry(request.Intent.EntryID); hurl && t.Kind == "creature" {
+		i := slices.IndexFunc(plan.HurlTargets, func(m game.MartialTarget) bool { return m.ID == t.ID })
+		if i < 0 {
+			outcome += ". Hurl Through Hell needs a creature in an encounter."
+		} else {
+			hp := 1
+			if h.Killed {
+				hp = 0
+			}
+			// The hit's own receipt carries the sources to the cast's.
+			hit := &srd521.AttackReceipt{Outcome: attack.Outcome}
+			_, note, err := hurlThroughHell(ctx, tx, campaignID, request.ActionID, pc, sheet, &plan.HurlTargets[i], hit, encounter, restore, hp, dice)
+			if err != nil {
+				return nil, err
+			}
+			outcome += "." + note
+			r.SourceIDs = append(r.SourceIDs, hit.SourceIDs...)
+		}
+	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	return attack.DamageDice, nil
 }

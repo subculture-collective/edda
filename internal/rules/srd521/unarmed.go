@@ -51,6 +51,8 @@ const UnarmedReachFeet = 5
 
 // UnarmedChoice is one parsed Unarmed Strike entry.
 type UnarmedChoice struct {
+	// Hurl uses Hurl Through Hell on a hit, and HurlSlot first restores it.
+	Hurl, HurlSlot bool
 	// Base is the entry without its modifiers.
 	Base string
 	// Option is UnarmedDamage for every entry that makes an attack roll, or
@@ -105,6 +107,9 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 			return UnarmedChoice{}, false
 		case part == UnarmedGrab:
 			c.Grab = true
+		// Hurl Through Hell needs an attack roll, which only damage makes.
+		case (part == HurlOption || part == HurlSlotOption) && c.Option == UnarmedDamage && !c.Hurl:
+			c.Hurl, c.HurlSlot = true, part == HurlSlotOption
 		case part == UnarmedDexterity && !c.Dexterity && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
 			c.Dexterity = true
 		case part == UnarmedBonus && !c.Bonus && !c.Flurry && !c.Stun && !c.Palm && c.Brutal == "":
