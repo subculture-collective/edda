@@ -168,13 +168,15 @@ jobs:
           done <<< "$discovered"
           test "${#others[@]}" -gt 0
           exec go test -tags integration -run Integration -count=1 -timeout 10m "${others[@]}"
-      - name: Run database-backed handlers (shard 1/2)
-        env:
-          TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: exec bash scripts/run_pg_handler_shard.sh 1
 
-  integration-shard-two:
-    name: PostgreSQL integration (handlers shard 2/2)
+  # A shard must finish well inside go test's 10 minutes on a slow runner.
+  # Add a shard when one takes more than about 6.
+  integration-handlers:
+    name: PostgreSQL integration (handlers ${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
@@ -206,10 +208,10 @@ jobs:
           done
           echo "::error::could not pull $image"
           exit 1
-      - name: Run database-backed handlers (shard 2/2)
+      - name: Run database-backed handlers
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: exec bash scripts/run_pg_handler_shard.sh 2
+        run: exec bash scripts/run_pg_handler_shard.sh ${{ matrix.shard }} ${{ strategy.job-total }}
 
   frontend:
     name: Frontend image build
@@ -238,7 +240,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-24.04
@@ -287,7 +289,7 @@ jobs:
       - changes
       - test
       - integration
-      - integration-shard-two
+      - integration-handlers
       - frontend
       - frontend-behavior
     runs-on: ubuntu-24.04
@@ -300,7 +302,7 @@ jobs:
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
-          expected = {'changes', 'test', 'integration', 'integration-shard-two', 'frontend', 'frontend-behavior'}
+          expected = {'changes', 'test', 'integration', 'integration-handlers', 'frontend', 'frontend-behavior'}
           if set(results) != expected:
               raise SystemExit('required job results missing or unexpected')
           if results['changes']['result'] != 'success':
@@ -309,7 +311,7 @@ jobs:
           if go_changed not in ('true', 'false'):
               raise SystemExit('missing Go change detection result')
           integration_result = 'success' if go_changed == 'true' else 'skipped'
-          for job in ('test', 'integration', 'integration-shard-two'):
+          for job in ('test', 'integration', 'integration-handlers'):
               if results[job]['result'] != integration_result:
                   raise SystemExit(job + ' did not match Go change detection')
           # A job skipped because its area did not change counts as passing.
