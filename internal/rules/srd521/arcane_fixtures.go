@@ -92,7 +92,7 @@ func SorceryPoints(level int) int {
 	return level
 }
 
-// WizardSpellbook is the isolated Wizard's saved spell state. Spells are
+// WizardSpellbook is a Wizard's saved spell state. Spells are
 // printed Wizard list IDs. Cantrips are the known cantrips, Book the level 1 or
 // higher spells the book holds and Prepared the spells prepared from it.
 type WizardSpellbook struct {
@@ -215,7 +215,7 @@ const (
 // capacity.
 func ReadSpellbook(sheet *CharacterSheet, reader string) ([]string, error) {
 	if sheet == nil || sheet.Spellbook == nil || !IsClassFeatureFixture(sheet) {
-		return nil, fmt.Errorf("no isolated Wizard spellbook")
+		return nil, fmt.Errorf("this character has no spellbook")
 	}
 	if reader != SpellbookOwner && reader != SpellbookIdentify {
 		return nil, fmt.Errorf("only the owner or an Identify reader can read this spellbook")
@@ -267,7 +267,7 @@ func InnateSorceryReason(b *Build, sheet *CharacterSheet, now int) string {
 	current, _ := resourceUses(sheet, FeatureInnateSorcery)
 	switch {
 	case !HasFeature(sheet, FeatureInnateSorcery) || b == nil || b.Features == nil || b.Class != "sorcerer":
-		return "Innate Sorcery requires the isolated class feature Sorcerer."
+		return "Innate Sorcery requires a Sorcerer."
 	case current < 1 && !canPayIncarnate(b, sheet):
 		if HasFeature(sheet, FeatureSorceryIncarnate) {
 			return fmt.Sprintf("No Innate Sorcery use remains and fewer than %d Sorcery Points are left.", IncarnateCost)

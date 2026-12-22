@@ -22,7 +22,7 @@ for(const width of [390,1440]){
  await page.route(root+'/action/confirm',r=>{expect(r.request().postDataJSON().intent).toEqual(intent);posts++;saved={action_id:r.request().postDataJSON().action_id,turn_number:4,narrative:'Bullseye Lantern is lit.',combat_active:true,state_changes:[],resolution_events:[]};return r.abort('failed')});
  await signIn(page);await page.goto('/play/alpha');const tab=page.getByRole('tab',{name:'Character',exact:true});await tab.click();
  await page.getByRole('button',{name:'GM rulings'}).click();const gm=page.getByRole('region',{name:'GM rulings'});await gm.getByLabel('Ruling for Mira').selectOption('bullseye');
- const review=async()=>{await gm.getByLabel('Actual carried Bullseye Lantern').selectOption('item');await gm.getByLabel('In actual cone: Rival').check();await gm.getByLabel('Actual directional cone membership is adjudicated').check();await gm.getByRole('button',{name:'Review ruling'}).click();};
+ const review=async()=>{await gm.getByLabel('Actual carried Bullseye Lantern').selectOption('item');await gm.getByLabel('In actual cone: Rival').check();await gm.getByLabel('I have ruled on which creatures are in the Cone').check();await gm.getByRole('button',{name:'Review ruling'}).click();};
  await review();await gm.getByRole('button',{name:'Cancel ruling'}).click();expect(writes).toBe(0);
  await review();await gm.getByRole('button',{name:'Confirm ruling'}).click();await expect(gm).toContainText('Ruling recorded.');expect(writes).toBe(1);
  const panel=page.getByRole('region',{name:'Lamp fuel',exact:true});

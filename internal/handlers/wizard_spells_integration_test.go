@@ -49,7 +49,7 @@ func TestIntegrationIrresistibleDanceSuccess(t *testing.T) {
 	f.refused(dance, "active encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(castIntent(srd521.IrresistibleDanceSpell, 5), "level 6")
-	f.refused(castIntent(srd521.IrresistibleDanceSpell+":attack", 6), "Choose one of the entitled spells")
+	f.refused(castIntent(srd521.IrresistibleDanceSpell+":attack", 6), "Choose one of your spells")
 
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(dance)
@@ -207,7 +207,7 @@ func TestIntegrationConjureMinorElementalsAddsChosenDamage(t *testing.T) {
 	}
 	spell := castIntent(srd521.ConjureMinorElementalsSpell, 4)
 	f.refused(castIntent(srd521.ConjureMinorElementalsSpell, 3), "level 4")
-	f.refused(castIntent(srd521.ConjureMinorElementalsSpell+":fire", 4), "Choose one of the entitled spells")
+	f.refused(castIntent(srd521.ConjureMinorElementalsSpell+":fire", 4), "Choose one of your spells")
 
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(spell)

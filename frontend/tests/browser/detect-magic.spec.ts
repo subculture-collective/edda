@@ -42,7 +42,7 @@ for (const width of [1440, 390]) {
           uses = 0;
           concentration = { id: request.action_id, spell: 'detect-magic', started_at: 28800, expires_at: 29400 };
         } else expect(request.target_id).toBeUndefined();
-        reason = cast ? 'Detect Magic cast with the Magic Initiate (Cleric) free use. Adjudicated magic is sensed within 30 feet.' : 'Detect Magic study; Magic action; no slot or feat use. Faint aura around Warded door (20 feet): abjuration spell.';
+        reason = cast ? 'Detect Magic cast with the Magic Initiate (Cleric) free use. Recorded magic is sensed within 30 feet.' : 'Detect Magic study; Magic action; no slot or feat use. Faint aura around Warded door (20 feet): abjuration spell.';
         event = { type: 'srd_detect_magic', label: 'Detect Magic', outcome: reason, details: { receipt: { rules_version: 'srd-5.2.1', kind, spell: 'detect-magic', use: cast ? 'magic-initiate-free' : '', magic_initiate_uses_before: cast ? 1 : 0, magic_initiate_uses_after: 0, slots_before: 1, slots_after: 1, before, after: concentration, time_before: 28800, time_after: 28800, presence: true, auras: [], reason, source_ids: ['detect'] } } };
       }
       saved = { action_id: request.action_id, turn_number: confirmations + 2, narrative: reason, combat_active: false, state_changes: [], resolution_events: [event] };

@@ -25,7 +25,7 @@ type WaterDeclaration struct {
 
 func (d WaterDeclaration) Validate() error {
 	if d.Pints == nil || *d.Pints < 0 || *d.Pints > 8 {
-		return fmt.Errorf("Choose 0–8 actual pints for this Small/Medium daily fixture.")
+		return fmt.Errorf("Choose 0–8 pints for a Small or Medium creature’s day.")
 	}
 	if *d.Pints == 0 {
 		if d.Source != "" || d.Available != 0 || d.Waterskin != nil || len(d.Fills) > 0 || d.Empty != nil {

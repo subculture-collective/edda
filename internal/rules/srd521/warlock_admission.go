@@ -56,7 +56,7 @@ func (f *CreationChoiceFixture) validWarlockAdmission(b *Build, level int) bool 
 
 func (f *CreationChoiceFixture) WarlockFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validWarlockAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Warlock admission is required")
+		return nil, nil, fmt.Errorf("the Warlock’s level 1 choices are not complete")
 	}
 	return f.WarlockAdmission.native(b.Abilities)
 }

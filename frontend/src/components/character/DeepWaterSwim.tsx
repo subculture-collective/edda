@@ -104,7 +104,7 @@ export function DeepWaterSwim({ campaignId, actorId }: { campaignId: string; act
       setOpen(!open);
     }}>Swimming hour</button>
     {open && <>
-      <p>Confirm an adjudicated continuous hour of swimming with breathing throughout. At a depth over 100 feet, a character without a qualifying Swim Speed makes a DC 10 Constitution saving throw or gains one Exhaustion level.</p>
+      <p>Confirm one continuous hour of swimming with breathing throughout. At a depth over 100 feet, a character without a lasting Swim Speed makes a DC 10 Constitution saving throw or gains one Exhaustion level.</p>
       {history && history.length > 0 && <details><summary className="min-h-11 cursor-pointer">Your private swimming history</summary>{history.map(r => <p key={r.ruling_id}>{r.reason}</p>)}</details>}
       {saved && <p role="status">{saved.narrative}</p>}
       {!pending && <>

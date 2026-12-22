@@ -21,7 +21,7 @@ const (
 func RecklessReason(sheet *CharacterSheet, attackRolled bool) string {
 	switch {
 	case !HasFeature(sheet, FeatureRecklessAttack):
-		return "Reckless Attack requires the isolated class feature Barbarian."
+		return "Reckless Attack requires a Barbarian."
 	case attackRolled:
 		return "Decide on Reckless Attack with your first attack roll this turn."
 	}

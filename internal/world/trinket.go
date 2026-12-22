@@ -111,7 +111,7 @@ func ReadTrinketOffer(ctx context.Context, database statedb.DBTX, userID uuid.UU
 	}
 	offer.Reason = "Your roll is saved. Take it with the next character you create, or leave it; it can't be rolled again."
 	if source.String != srd521.TrinketSourcePin {
-		offer.Reason = "The saved roll was made from another source version and needs adjudication."
+		offer.Reason = "The saved roll was made from another source version and needs a GM ruling."
 		return offer, nil
 	}
 	offer.Roll, err = savedTrinketRoll(userID, dbutil.FromPgtype(pending), int(die.Int32))

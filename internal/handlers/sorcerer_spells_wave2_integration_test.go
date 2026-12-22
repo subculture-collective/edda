@@ -182,7 +182,7 @@ func TestIntegrationEnlargeAdvantageAndDamage(t *testing.T) {
 	f.refused(enlarge, "No eligible")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"gargantuan"') WHERE id=$1`, f.actor)
 	f.refused(enlarge, "No eligible")
-	f.refused(castIntent("enlarge-reduce", 2), "Choose one of the entitled spells")
+	f.refused(castIntent("enlarge-reduce", 2), "Choose one of your spells")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"medium"') WHERE id=$1`, f.actor)
 	if s := f.sheet(); s.Size != "medium" || s.EnlargedBy != "" {
 		t.Fatalf("before: %q %q", s.Size, s.EnlargedBy)

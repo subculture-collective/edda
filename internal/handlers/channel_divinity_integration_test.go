@@ -95,7 +95,7 @@ func TestIntegrationDivineSparkHealsAnAllyOrDamagesAFoe(t *testing.T) {
 	f.refused(channel(""), "Choose a Channel Divinity effect")
 	f.refused(channel("divine-spark"), "Choose divine-spark:heal")
 	f.refused(channel("divine-spark:fire"), "Choose divine-spark:heal")
-	f.refused(game.ActionIntent{Kind: combat.EncounterChannelDivinity, EntryID: "divine-spark:heal", Ability: "wisdom"}, "needs the isolated Cleric or Paladin")
+	f.refused(game.ActionIntent{Kind: combat.EncounterChannelDivinity, EntryID: "divine-spark:heal", Ability: "wisdom"}, "needs a Cleric or Paladin")
 
 	// Healing offers the Skeleton only, and a foe is never offered.
 	before := campaignSnapshot(t, f.campaign)
@@ -164,12 +164,12 @@ func TestIntegrationDivineSparkRefusesWhatIsOutOfReach(t *testing.T) {
 	low := newResourceTable(t, "cleric", 1, 10)
 	low.wolfFoe()
 	low.act(combat.EncounterStart, "", low.target, 18, 1)
-	low.refused(channel("divine-spark:heal"), "needs the isolated Cleric")
+	low.refused(channel("divine-spark:heal"), "needs a Cleric")
 	// A Fighter has none either.
 	fighter := newResourceTable(t, "fighter", 5, 10)
 	fighter.wolfFoe()
 	fighter.act(combat.EncounterStart, "", fighter.target, 18, 1)
-	fighter.refused(channel("turn-undead"), "needs the isolated Cleric")
+	fighter.refused(channel("turn-undead"), "needs a Cleric")
 }
 
 func TestIntegrationTurnUndeadFrightensAndIncapacitatesUndeadThatFailTheSave(t *testing.T) {
@@ -282,7 +282,7 @@ func TestIntegrationDivineSenseLocatesCelestialsFiendsAndUndead(t *testing.T) {
 	young := newResourceTable(t, "paladin", 2, 16)
 	young.wolfFoe()
 	young.act(combat.EncounterStart, "", young.target, 18, 1)
-	young.refused(channel("divine-sense"), "needs the isolated Paladin")
+	young.refused(channel("divine-sense"), "needs a Paladin")
 
 	// A Bonus Action and one use. The Wolf is a Beast, so only the Skeleton
 	// (Undead, 20 feet) is sensed.

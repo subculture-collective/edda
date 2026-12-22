@@ -21,7 +21,7 @@ for (const width of [1440, 390]) {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get('kind')).toBe('advance-level');
       expect(['fixed', 'roll']).toContain(params.get('entry_id'));
-      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 5, reason: 'Advance once.', targets: [], options: [`Raise ${name} from class level 1 to 2 (isolated multiclass fixture).`, `Fixed HP: ${fixed} + Constitution (minimum 1) added to maximum HP; Hit Die d${die}.`], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 5, reason: 'Advance once.', targets: [], options: [`Raise ${name} from class level 1 to 2.`, `Fixed HP: ${fixed} + Constitution (minimum 1) added to maximum HP; Hit Die d${die}.`], costs: [], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => {
       if (saved) recoveredID = new URL(route.request().url()).searchParams.get('action_id');

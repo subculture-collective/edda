@@ -308,9 +308,9 @@ export interface CharacterSheetProjection {
   defenses: Record<string, DerivedValue>;
   resources: { id: string; label: string; current: number; maximum: number; source_id: string }[];
   bard_level_choices?: CasterLevelChoice[];
-  // Exact, server-offered choices for the isolated Cleric advancement fixture.
+  // Exact, server-offered choices for a Cleric advancement fixture.
   cleric_level_choices?: CasterLevelChoice[];
-  // Exact, server-offered choices for the isolated Sorcerer advancement fixture.
+  // Exact, server-offered choices for a Sorcerer advancement fixture.
   sorcerer_level_choices?: CasterLevelChoice[];
   wizard_level_choices?: CasterLevelChoice[];
   // Exact, server-offered choices for the isolated casting Warlock's next level.

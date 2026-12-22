@@ -32,7 +32,7 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		Choices:     "Ally aid takes only the kind of help: medicine, a Potion of Healing, or a Healer’s Kit.",
 		NotZero:     "An ally's aid at 0 HP is for a character at 0 HP.",
 		Encounter:   "The two-actor encounter has no ally who can act. End your turn.",
-		Unconscious: "This character has 0 HP without the Unconscious condition; that state requires adjudication.",
+		Unconscious: "This character has 0 HP without the Unconscious condition; that state needs a GM ruling.",
 	})
 	if err != nil || !ok {
 		return result, err

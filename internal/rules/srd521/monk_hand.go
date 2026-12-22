@@ -7,7 +7,7 @@ import (
 )
 
 // The Warrior of the Open Hand's Open Hand Technique (level 3) and the
-// detonation of its Quivering Palm (level 17) on the isolated Monk (SRD 5.2.1
+// detonation of its Quivering Palm (level 17) on a Monk (SRD 5.2.1
 // PDF p. 52; adapted, see Attribution).
 
 const (

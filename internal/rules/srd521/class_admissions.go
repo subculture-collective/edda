@@ -171,7 +171,7 @@ func (a *PaladinAdmission) casting() *CastingBuild {
 // ClericFeatureFixture returns the Cleric's level 1 features and casting state.
 func (f *CreationChoiceFixture) ClericFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validClericAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Cleric admission is required")
+		return nil, nil, fmt.Errorf("the Cleric’s level 1 choices are not complete")
 	}
 	a := f.ClericAdmission
 	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, DivineOrder: a.Origin.Order},
@@ -181,7 +181,7 @@ func (f *CreationChoiceFixture) ClericFeatureFixture(b *Build, level int) (*Feat
 // MonkFeatureFixture returns the Monk's own level 1 record.
 func (f *CreationChoiceFixture) MonkFeatureFixture(b *Build, level int) (*MonkFixture, error) {
 	if !f.validMonkAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, fmt.Errorf("a complete authorized Monk admission is required")
+		return nil, fmt.Errorf("the Monk’s level 1 choices are not complete")
 	}
 	return &MonkFixture{Profile: MonkFixtureProfile, Entitled: true}, nil
 }
@@ -190,7 +190,7 @@ func (f *CreationChoiceFixture) MonkFeatureFixture(b *Build, level int) (*MonkFi
 // state.
 func (f *CreationChoiceFixture) PaladinFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validPaladinAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Paladin admission is required")
+		return nil, nil, fmt.Errorf("the Paladin’s level 1 choices are not complete")
 	}
 	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true}, f.PaladinAdmission.casting(), nil
 }
@@ -198,7 +198,7 @@ func (f *CreationChoiceFixture) PaladinFeatureFixture(b *Build, level int) (*Fea
 // RogueFeatureFixture returns the Rogue's level 1 features and its Expertise.
 func (f *CreationChoiceFixture) RogueFeatureFixture(b *Build, level int) (*FeatureFixture, []string, error) {
 	if !f.validRogueAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Rogue admission is required")
+		return nil, nil, fmt.Errorf("the Rogue’s level 1 choices are not complete")
 	}
 	return f.rogueFeatures(b)
 }

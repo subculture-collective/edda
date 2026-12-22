@@ -254,7 +254,7 @@ func bindOilSquare(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc 
 	p := a.Preview
 	if !e.OilSquareFixture() {
 		p.Available = false
-		p.Reason = "Oil square needs the known ordinary two-actor ground fixture."
+		p.Reason = "Pouring oil on a square needs a fight on open ground with one known creature."
 		return nil
 	}
 	r, err := ReadOilSquareRuling(pc.Stats)

@@ -58,11 +58,11 @@ func completeWizardRow(b *Build, level int) bool {
 func projectWizardProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	for _, l := range asiLevels("wizard") {
 		if level >= l {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (Wizard %d)", l), subclassCatalogue + "feature/wizard/ability-score-improvement", false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or another feat (Wizard %d)", l), subclassCatalogue + "feature/wizard/ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/wizard/epic-boon", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", subclassCatalogue + "feature/wizard/epic-boon", false})
 	}
 	if supportedWizardLevel(level+1) && xp >= clericLevelXP[level+1] && completeWizardRow(b, level) {
 		sheet.WizardLevelChoices = wizardLevelChoices(b, level+1)
@@ -171,7 +171,7 @@ func bindWizardStep(b *Build, from int, entries []string) error {
 	b.casterStep = nil
 	level := from + 1
 	if !supportedWizardLevel(level) {
-		return fmt.Errorf("this fixture cannot advance to Wizard level %d", level)
+		return fmt.Errorf("this character cannot advance to Wizard level %d", level)
 	}
 	if !completeWizardRow(b, from) {
 		return fmt.Errorf("complete the current Wizard level's spellbook, Scholar and subclass choices before advancing")

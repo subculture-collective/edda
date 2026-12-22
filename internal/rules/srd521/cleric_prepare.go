@@ -7,7 +7,7 @@ import (
 )
 
 // Choosing and changing a Cleric's spells (SRD 5.2.1 PDF pp. 36-37; adapted,
-// see Attribution), on the isolated class feature Cleric with the cast
+// see Attribution), on a Cleric with the cast
 // entitlement. The `cleric-choice` action changes the saved prepared spells
 // through the same preview, confirmation and receipt as the other
 // [creation choices](../../../docs/creation-choices.md). Its entry is one of:
@@ -63,7 +63,7 @@ func clericHeld(spells, domain []string) (cantrips, leveled int) {
 func clericChoosable(id string, level int, domain []string, cantrip bool) error {
 	listed, onList := ClericListSpell(id)
 	if _, cohort := CohortSpellByID(id); (!cohort && id != SanctuarySpell && id != BlessSpell) || !onList {
-		return fmt.Errorf("%s is not a Cleric spell the fixture can cast.", id)
+		return fmt.Errorf("%s is not a Cleric spell you can cast.", id)
 	}
 	if slices.Contains(domain, id) {
 		return fmt.Errorf("%s is always prepared by your domain.", listed.Name)
@@ -86,7 +86,7 @@ func clericChoosable(id string, level int, domain []string, cantrip bool) error 
 // and the prepared spells once for each completed Long Rest.
 func ApplyClericChoice(b *Build, level int, entry string) (*Build, *ClericChoice, error) {
 	if !isClericCaster(b) || level < 1 || level > 20 {
-		return nil, nil, fmt.Errorf("Cleric choices need the isolated Cleric with the cast entitlement.")
+		return nil, nil, fmt.Errorf("Cleric choices need a Cleric who can cast spells.")
 	}
 	verb, rest, _ := strings.Cut(entry, "/")
 	parts := strings.Split(rest, "/")
@@ -192,7 +192,7 @@ func ApplyClericChoice(b *Build, level int, entry string) (*Build, *ClericChoice
 func ResolveClericChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := ClericLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || level < 1 {
-		return nil, nil, fmt.Errorf("Cleric choices need the isolated Cleric.")
+		return nil, nil, fmt.Errorf("Cleric choices need a Cleric.")
 	}
 	next, choice, err := ApplyClericChoice(b, level, entry)
 	if err != nil {

@@ -255,7 +255,7 @@ func CraftProcedures() []CraftProcedure {
 // CraftRefusalFor names why a product no procedure makes is refused.
 func CraftRefusalFor(product string) string {
 	if product == ShieldIdentity {
-		return "No Craft entry lists the Shield, so it needs a GM tool assignment, and no Shield project is qualified. " + UnqualifiedCraftReason
+		return "No Craft entry lists the Shield, so the GM would have to name a tool. Edda has no Shield project yet. " + UnqualifiedCraftReason
 	}
 	if reason, ok := scribingRefusal(product); ok {
 		return reason

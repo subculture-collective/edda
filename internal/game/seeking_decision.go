@@ -23,7 +23,7 @@ func SeekingDecisionPlan(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet
 		return nil, err
 	}
 	if !srd521.SeekingDecisionSpell(spell.ID) || !srd521.CohortEntitledAt(&envelope.Build, pc.Level, spell.ID) {
-		return nil, fmt.Errorf("Seeking Spell has no qualified source for this attack")
+		return nil, fmt.Errorf("Seeking Spell doesn’t work with this attack")
 	}
 	return srd521.PlanMetamagic(&envelope.Build, sheet, []string{"seeking-spell"}, srd521.MetamagicCast{Spell: spell})
 }

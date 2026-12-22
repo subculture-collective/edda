@@ -51,7 +51,7 @@ func rangerHeld(spells []string) []string {
 func rangerChoosable(id string, level int) error {
 	listed, onList := RangerListSpell(id)
 	if _, cohort := CohortSpellByID(id); !cohort || !onList {
-		return playerError(fmt.Sprintf("%s is not a Ranger spell the fixture can cast.", id))
+		return playerError(fmt.Sprintf("%s is not a Ranger spell you can cast.", id))
 	}
 	if id == HuntersMarkSpell {
 		return playerError("Hunter's Mark is always prepared and is not one of your choices.")
@@ -129,7 +129,7 @@ func projectRangerCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureRangerSpellcasting {
-			c.Label, c.Playable = "Spellcasting (Wisdom; the entitled cohort spells are playable)", true
+			c.Label, c.Playable = "Spellcasting (Wisdom)", true
 		}
 	}
 	projectFavoredEnemy(sheet, level, f)
@@ -153,7 +153,7 @@ func ComposedRangerEntry(entry string) bool {
 func ResolveRangerChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := RangerCohortLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || !isRangerCaster(b) || level < 1 {
-		return nil, nil, playerError("Ranger choices need the isolated Ranger with the cast entitlement.")
+		return nil, nil, playerError("Ranger choices need a Ranger who can cast spells.")
 	}
 	parts := strings.Split(entry, "/")
 	if len(parts) != 3 || parts[0] != rangerSwapVerb || parts[1] == parts[2] {

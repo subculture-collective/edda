@@ -1260,7 +1260,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt = attack
 		tool = "srd_attack"
 		label = srd521.WeaponBaseLabel(attack.Weapon)
-		narrative = text + " One fixture Attack action recorded."
+		narrative = text + ""
 		if _, options, _ := srd521.ParseWeaponEntry(request.Intent.EntryID); options.TrueStrike != "" {
 			label = "True Strike"
 			narrative = text + " True Strike: one Magic action, no Attack action."
@@ -1732,7 +1732,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if advancement.Raised != "" {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d%d value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +%d from the character level; features follow each class's own level.", label, advancement.Choice, srd521.MulticlassHitDie(advancement.Raised), advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter, srd521.ProficiencyBonus(advancement.LevelAfter))
 		} else if advancement.Class == "" {
-			narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
+			narrative = fmt.Sprintf("Fighter level 2 saved: %s HP choice, d10 value %d, maximum HP %d to %d. Current HP unchanged. Defense and weapon mastery choices retained. Action Surge available on your encounter turn; Tactical Mind supports a saved failed check of Easy Strength (Athletics), DC 10.", advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else if advancement.Class == "barbarian" && advancement.ClassLevel == 0 {
 			narrative = fmt.Sprintf("%s saved: %s HP choice, d12 value %d, maximum HP %d to %d. Current HP unchanged. Proficiency Bonus +3; Fast Movement derived from the new level.", label, advancement.Choice, advancement.Die, advancement.MaxHPBefore, advancement.MaxHPAfter)
 		} else {
@@ -2214,8 +2214,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		check := resolution.PlayerReceipt()
 		receipt = check
-		label = "Easy Strength (Athletics) fixture"
-		narrative = fmt.Sprintf("Edda bounded adjudication fixture: Easy Strength (Athletics), DC 10; total %d: %s. No scene effect or time cost applied.", check.Total, check.Outcome)
+		label = "Easy Strength (Athletics)"
+		narrative = fmt.Sprintf("Easy Strength (Athletics), DC 10: total %d: %s. No scene effect or time cost applied.", check.Total, check.Outcome)
 		if champion {
 			narrative += " Remarkable Athlete granted Advantage; Disadvantage cancels it."
 		} else if !fixtureResolution.Success() {
@@ -2327,7 +2327,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		check := resolution.PlayerReceipt()
 		receipt = check
 		label = "Sight-based Wisdom (Perception)"
-		narrative = fmt.Sprintf("Sight-based Wisdom (Perception) check on %s recorded (%s light, %s obscurement; %s): total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", preview.Targets[0].Label, prepared.Sight.Light, prepared.Sight.Obscurement, check.Mode, check.Total)
+		narrative = fmt.Sprintf("Sight-based Wisdom (Perception) check on %s recorded (%s light, %s obscurement; %s): total %d. The outcome needs a GM ruling; no scene effect or time cost has been applied.", preview.Targets[0].Label, prepared.Sight.Light, prepared.Sight.Obscurement, check.Mode, check.Total)
 	} else {
 		var bless string
 		if preview.Intent.Kind == srd521.SavingThrow {
@@ -2375,7 +2375,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt = check
 		heroicCheck = &check
 		glibnessCheck = &check
-		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome requires adjudication; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
+		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome needs a GM ruling; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
 		if check.AutomaticFailure != "" {
 			narrative = fmt.Sprintf("%s %s recorded with no roll: %s. No scene effect or time cost has been applied.", label, preview.Intent.Kind, check.AutomaticFailure)
 		}

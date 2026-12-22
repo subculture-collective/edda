@@ -27,10 +27,10 @@ const (
 	EncounterDodge      = "combat-dodge"
 	EncounterHide       = "combat-hide"
 	EncounterEscape     = "combat-escape"
-	// EncounterRage enters or extends the isolated Barbarian's Rage with a
+	// EncounterRage enters or extends a Barbarian's Rage with a
 	// Bonus Action.
 	EncounterRage = "combat-rage"
-	// EncounterSecondWind is the isolated Fighter's Second Wind, a Bonus Action.
+	// EncounterSecondWind is a Fighter's Second Wind, a Bonus Action.
 	EncounterSecondWind = "combat-second-wind"
 	// EncounterUnarmed is one Unarmed Strike; the intent's entry names the
 	// damage, Grapple or Shove choice.
@@ -42,10 +42,10 @@ const (
 	// EncounterWholeness is the Open Hand Monk's Wholeness of Body, a Bonus
 	// Action.
 	EncounterWholeness = "combat-wholeness-of-body"
-	// EncounterLayOnHands is the isolated Paladin's Lay On Hands, a Bonus Action
+	// EncounterLayOnHands is a Paladin's Lay On Hands, a Bonus Action
 	// that touches the Paladin itself in this two-actor encounter.
 	EncounterLayOnHands = "combat-lay-on-hands"
-	// EncounterChannelDivinity is the isolated Cleric's or Paladin's Channel
+	// EncounterChannelDivinity is a Cleric's or Paladin's Channel
 	// Divinity: the entry names the effect. Every effect takes the Magic action
 	// except Divine Sense, whose Bonus Action is EncounterChannelBonus, never an
 	// intent's kind.
@@ -88,10 +88,10 @@ const (
 	// EncounterEndPalm ends the Open Hand Monk's Quivering Palm harmlessly. It
 	// takes no action.
 	EncounterEndPalm = "combat-end-quivering-palm"
-	// EncounterInnateSorcery is the isolated Sorcerer's Innate Sorcery, a Bonus
+	// EncounterInnateSorcery is a Sorcerer's Innate Sorcery, a Bonus
 	// Action.
 	EncounterInnateSorcery = "combat-innate-sorcery"
-	// EncounterNaturesVeil is the isolated Ranger's Nature's Veil, a Bonus
+	// EncounterNaturesVeil is a Ranger's Nature's Veil, a Bonus
 	// Action.
 	EncounterNaturesVeil = "combat-natures-veil"
 	// EncounterDragonWings is the isolated Draconic Sorcerer's Dragon Wings:
@@ -106,7 +106,7 @@ const (
 	// follows an Attack or Magic action immediately and costs nothing.
 	EncounterBlinkSteps = "combat-blink-steps"
 	EncounterWingsFree  = "dragon-wings-free"
-	// EncounterWildShape is the isolated Druid's Wild Shape: taking, replacing
+	// EncounterWildShape is a Druid's Wild Shape: taking, replacing
 	// or leaving a form is a Bonus Action. An "attack:" entry is one of the
 	// form's attacks and spends EncounterWildShapeAttack, the Attack action,
 	// which is never an intent's kind.
@@ -117,7 +117,7 @@ const (
 	// the Attack action, spends; they are never an intent's kind.
 	EncounterDetonatePalm = "detonate-quivering-palm"
 	EncounterForgoAttack  = "forgo-attack"
-	// EncounterSteadyAim is the isolated Rogue's Steady Aim, a Bonus Action
+	// EncounterSteadyAim is a Rogue's Steady Aim, a Bonus Action
 	// taken before any movement this turn.
 	EncounterSteadyAim = "combat-steady-aim"
 	// EncounterLightAttack and EncounterNickAttack are what the Light

@@ -10,7 +10,7 @@ import (
 )
 
 // Warlock source grants and choices (SRD 5.2.1 PDF pp. 24-25, 71-76 and 83;
-// adapted, see Attribution). Every grant of the isolated Warlock names the one
+// adapted, see Attribution). Every grant of a Warlock names the one
 // source instance that gave it: creation, a later entry, a Warlock level, the
 // Pact Magic choices, an Eldritch Invocation, the Pact of the Tome's book, the
 // Pact of the Blade's bond or the Fiend Patron. The record is derived from the
@@ -420,7 +420,7 @@ func ComposedWarlockEntry(entry string) bool {
 // never replaces a spell another source prepared.
 func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoice, error) {
 	if b == nil || b.Features == nil || b.Class != "warlock" || level < 1 || level > 20 {
-		return nil, nil, fmt.Errorf("Warlock choices need the isolated Warlock.")
+		return nil, nil, fmt.Errorf("Warlock choices need a Warlock.")
 	}
 	parts := strings.Split(entry, "/")
 	verb := parts[0]
@@ -471,7 +471,7 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 		f.Invocations = append(f.Invocations, chosen)
 	case "arcanum":
 		if !isWarlockCaster(next) || level < MysticArcanumLevel {
-			return nil, nil, fmt.Errorf("Mystic Arcanum needs Warlock level 11 and the cast entitlement.")
+			return nil, nil, fmt.Errorf("Mystic Arcanum needs Warlock level 11.")
 		}
 		chosen := parts[len(parts)-1]
 		listed, ok := WarlockListSpell(chosen)
@@ -479,7 +479,7 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 			return nil, nil, fmt.Errorf("%q is not a level 6–9 Warlock spell.", chosen)
 		}
 		if _, ready := CohortSpellByID(chosen); !ready {
-			return nil, nil, fmt.Errorf("%s does not have a qualified spell execution.", listed.Name)
+			return nil, nil, fmt.Errorf("Edda can’t play %s yet.", listed.Name)
 		}
 		if replace {
 			old := parts[1]
@@ -501,7 +501,7 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 		}
 	case "cantrip", "spell":
 		if !isWarlockCaster(next) {
-			return nil, nil, fmt.Errorf("Warlock spells need the cast entitlement.")
+			return nil, nil, fmt.Errorf("Warlock spells need Pact Magic.")
 		}
 		spells := &next.Casting.SpellCohort.Spells
 		chosen := parts[len(parts)-1]
@@ -641,7 +641,7 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 func ResolveWarlockChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := WarlockLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || level < 1 {
-		return nil, nil, fmt.Errorf("Warlock choices need the isolated Warlock.")
+		return nil, nil, fmt.Errorf("Warlock choices need a Warlock.")
 	}
 	next, choice, err := ApplyWarlockChoice(b, level, entry)
 	if err != nil {

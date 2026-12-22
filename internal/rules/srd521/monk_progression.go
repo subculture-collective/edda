@@ -12,11 +12,11 @@ var monkChoices = func() []monkFeature {
 	for _, level := range asiLevels("monk") {
 		choices = append(choices, monkFeature{
 			level, fmt.Sprintf("ability-score-improvement-%d", level),
-			fmt.Sprintf("Ability Score Improvement or another qualified feat (level %d)", level),
+			fmt.Sprintf("Ability Score Improvement or another feat (level %d)", level),
 			subclassCatalogue + "choice/monk/ability-score-improvement",
 		})
 	}
-	return append(choices, monkFeature{19, "epic-boon", "Epic Boon or another qualified feat", subclassCatalogue + "choice/monk/epic-boon"})
+	return append(choices, monkFeature{19, "epic-boon", "Epic Boon or another feat", subclassCatalogue + "choice/monk/epic-boon"})
 }()
 
 func projectMonkChoices(sheet *CharacterSheet, level int) {

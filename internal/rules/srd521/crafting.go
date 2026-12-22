@@ -72,7 +72,7 @@ type CraftDescriptor struct {
 func (d CraftDescriptor) Validate(qualified []CraftProcedure) error {
 	procedure, ok := CraftProcedureFor(qualified, d.Product.Identity)
 	if !ok || procedure.ID != d.Procedure {
-		return errors.New("that procedure is not qualified for this product")
+		return errors.New("that method doesn’t work for this product")
 	}
 	if d.Procedure == ProcedureEldritchScribing && (d.CostCP != 1500 || d.Days != 1 || len(d.Participants) != 1 ||
 		d.Tool != "" || d.Product.Slug != "" || d.Product.Base != "" || len(d.Rulings) != 0) {
@@ -329,7 +329,7 @@ func CraftProcedureFor(procedures []CraftProcedure, product string) (CraftProced
 }
 
 // UnqualifiedCraftReason is why any other product cannot be made.
-const UnqualifiedCraftReason = "Only the named qualified crafting products can be made. Other nonmagical Craft entries belong to the Craft roster spike (#2121); other magic items belong to the magic-item coverage spike (#2123)."
+const UnqualifiedCraftReason = "Only the products listed here can be made so far."
 
 // SheetCraftOption is one product the character could start.
 type SheetCraftOption struct {

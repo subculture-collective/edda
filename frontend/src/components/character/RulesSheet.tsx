@@ -66,12 +66,12 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     </section>}
     {sheet.fall && <section aria-label="Declared fall">
       <h3 className="font-heading text-gold">Declared fall</h3>
-      <p>{sheet.fall.height_feet === undefined ? 'A declared fall is waiting. Preview it to see why it requires adjudication.' : `A fall of ${sheet.fall.height_feet} feet onto ${sheet.fall.landing === 'water' ? 'water' : 'solid ground'} is waiting.`}</p>
+      <p>{sheet.fall.height_feet === undefined ? 'A declared fall is waiting. Preview it to see why it needs a GM ruling.' : `A fall of ${sheet.fall.height_feet} feet onto ${sheet.fall.landing === 'water' ? 'water' : 'solid ground'} is waiting.`}</p>
       <p className="text-sm text-pewter">Resolve it from the action menu. The server holds the declaration and rolls the dice.</p>
     </section>}
     {sheet.save_damage && <section aria-label="Declared saving throw">
       <h3 className="font-heading text-gold">Declared saving throw</h3>
-      <p>{sheet.save_damage.ability === undefined ? 'A declared effect is waiting. Preview it to see why it requires adjudication.' : `${capitalized(sheet.save_damage.ability)} save against ${sheet.save_damage.dc === undefined ? 'a DC you don’t know' : `DC ${sheet.save_damage.dc}`} for half of ${sheet.save_damage.dice_count}d${sheet.save_damage.die_sides} ${capitalized(sheet.save_damage.damage_type ?? '')} damage is waiting.`}</p>
+      <p>{sheet.save_damage.ability === undefined ? 'A declared effect is waiting. Preview it to see why it needs a GM ruling.' : `${capitalized(sheet.save_damage.ability)} save against ${sheet.save_damage.dc === undefined ? 'a DC you don’t know' : `DC ${sheet.save_damage.dc}`} for half of ${sheet.save_damage.dice_count}d${sheet.save_damage.die_sides} ${capitalized(sheet.save_damage.damage_type ?? '')} damage is waiting.`}</p>
       <p className="text-sm text-pewter">Make the save from the action menu. The server holds the effect and rolls the dice.</p>
     </section>}
     {!!sheet.resistances?.length && <section aria-label="Damage Resistances" className="wrap-break-word">

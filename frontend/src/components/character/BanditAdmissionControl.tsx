@@ -24,8 +24,8 @@ function same(a: Candidate, b: Candidate) {
 
 export function BanditAdmissionControl({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const [open, setOpen] = useState(false);
-  return <section aria-label="Foe initiative admission" className="space-y-2">
-    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>Foe initiative admission</button>
+  return <section aria-label="Foes for the next fight" className="space-y-2">
+    <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>Foes for the next fight</button>
     {open && <div key={campaignId + ':' + actorId} className="space-y-4">
       <BanditDisclosure campaignId={campaignId} actorId={actorId} />
       <AdmissionForm campaignId={campaignId} actorId={actorId} />
@@ -115,11 +115,11 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
           ...(reviewed.target.needs_fresh_attestation ? { fresh_uninjured: true } : {}) } : {}),
       } });
       if (!signal.aborted) setNotice(reviewed.admit
-        ? 'Admission recorded. Admit any other foes, then preview Start ordinary encounter under Character action.'
-        : 'Admission withdrawn. No encounter was started.');
+        ? 'Foe added. Add any others, then preview Start ordinary encounter under Character action.'
+        : 'Foe removed. No encounter was started.');
     } catch {
       if (!signal.aborted) setNotice(submitted
-        ? 'Delivery was not confirmed. Check current admission below. It does not establish whether this request took effect. No write was retried.'
+        ? 'Delivery was not confirmed. Check the list below: it shows whether the change was saved. Nothing was sent again.'
         : 'The exact foe could not be verified. Nothing was submitted.');
     } finally {
       if (!signal.aborted) {
@@ -133,12 +133,12 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
   }
 
   return <div className="space-y-2">
-    <p>Admit disclosed creatures in this character’s current scene to the next fight, up to {maxFoes}, one at a time. Choose each stat block. Admission does not start an encounter.</p>
-    <button type="button" className={button} disabled={busy || latest.isFetching} onClick={() => void latest.refetch()}>Refresh foe admissions</button>
+    <p>Add creatures the players know about in this character’s scene to the next fight, one at a time, up to {maxFoes}. Choose a stat block for each. This does not start the fight.</p>
+    <button type="button" className={button} disabled={busy || latest.isFetching} onClick={() => void latest.refetch()}>Refresh the list</button>
     {notice && <p role="status">{notice}</p>}
     {latest.isFetching && <p role="status">Checking current creatures…</p>}
-    {latest.isError && <p role="alert">Foe admission is unavailable for this character right now.</p>}
-    {scene && <p>Admitted: {admitted} of {maxFoes} foes, {scene.admitted_xp} XP. Budget for one level {scene.level} character: low {scene.budget.low}, moderate {scene.budget.moderate}, high {scene.budget.high} XP.</p>}
+    {latest.isError && <p role="alert">Foes can’t be added for this character right now.</p>}
+    {scene && <p>Added: {admitted} of {maxFoes} foes, {scene.admitted_xp} XP. Budget for one level {scene.level} character: low {scene.budget.low}, moderate {scene.budget.moderate}, high {scene.budget.high} XP.</p>}
     {blocks.length > 0 && !draft && !busy && <label className="block">Stat block<select className={field} value={statBlock} onChange={event => { setStatBlock(event.target.value); setChoiceId(''); setNotice(''); }}>
       {blocks.map(block => <option key={block.slug} value={block.slug}>{block.name} (CR {block.challenge_rating}, {block.xp} XP)</option>)}
     </select></label>}
@@ -146,11 +146,11 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
     {scene && scene.candidates.length > 0 && !draft && !busy && <>
       <label className="block">Disclosed creature<select className={field} value={choiceId} onChange={event => setChoiceId(event.target.value)}>
         <option value="">Choose a creature</option>
-        {scene.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.admitted ? 'admitted as ' + blockName(candidate.stat_block) : 'not admitted'})</option>)}
+        {scene.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.admitted ? 'added as ' + blockName(candidate.stat_block) : 'not added'})</option>)}
       </select></label>
-      {chosen && !chosen.admitted && admitted >= maxFoes && <p>{maxFoes} foes are already admitted. Withdraw one first.</p>}
+      {chosen && !chosen.admitted && admitted >= maxFoes && <p>{maxFoes} foes are already added. Remove one first.</p>}
       {chosen && (chosen.admitted || admitted < maxFoes) && <form className="space-y-2" key={chosen.id + ':' + chosen.revision} onSubmit={review}>
-        {chosen.admitted ? <label className="block"><input type="checkbox" name="withdraw" required /> Withdraw this exact admission</label> : <>
+        {chosen.admitted ? <label className="block"><input type="checkbox" name="withdraw" required /> Remove this foe</label> : <>
           <label className="block">Verified distance (feet)<input className={field} name="distance" type="number" min={0} max={80} step={1} required /></label>
           <label className="block">Verified cover<select className={field} name="cover" defaultValue="" required><option value="">Choose cover</option>
             {covers.map(value => <option key={value} value={value}>{value}</option>)}
@@ -162,13 +162,13 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
           <label className="block"><input type="checkbox" name="clear" required /> Clear ground path</label>
           {chosen.needs_fresh_attestation && <label className="block"><input type="checkbox" name="fresh" required /> This creature is fresh and uninjured</label>}
         </>}
-        <button type="submit" className={button}>Review foe {chosen.admitted ? 'withdrawal' : 'admission'}</button>
+        <button type="submit" className={button}>Review foe {chosen.admitted ? 'removal' : 'details'}</button>
       </form>}
     </>}
     {draft && !busy && <>
       {matches && <p>{draft.admit
-        ? `Admit ${draft.target.name} as ${draft.statBlock.name} at ${draft.facts.distance_feet} feet with ${draft.facts.cover} cover and ${draft.facts.light} light. Visible, unobscured, clear ground path.${draft.target.needs_fresh_attestation ? ' Confirmed fresh and uninjured.' : ''}`
-        : `Withdraw only ${draft.target.name}’s current admission.`}</p>}
+        ? `Add ${draft.target.name} as ${draft.statBlock.name} at ${draft.facts.distance_feet} feet with ${draft.facts.cover} cover and ${draft.facts.light} light. Visible, unobscured, clear ground path.${draft.target.needs_fresh_attestation ? ' Confirmed fresh and uninjured.' : ''}`
+        : `Remove only ${draft.target.name} from the next fight.`}</p>}
       <button type="button" className={button} disabled={!matches} onClick={() => void confirm(draft)}>Confirm foe review</button>
       <button type="button" className={button} onClick={() => setDraft(undefined)}>Cancel foe review</button>
     </>}
@@ -213,7 +213,7 @@ function BanditDisclosure({ campaignId, actorId }: { campaignId: string; actorId
       try {
         const current = await read(name, signal);
         signal.throwIfAborted();
-        if (current.disclosed) setNotice('This exact name is already disclosed here. Refresh foe admissions to see current choices.');
+        if (current.disclosed) setNotice('This exact name is already disclosed here. Refresh the list to see current choices.');
         else setReviewed(current);
       } catch {
         if (!signal.aborted) setNotice('No exact eligible name could be reviewed here. Nothing was submitted.');
@@ -235,7 +235,7 @@ function BanditDisclosure({ campaignId, actorId }: { campaignId: string; actorId
         await apiFetchVoid(path, { method: 'PUT', signal, body: {
           actor_id: actorId, location_id: draft.location_id, revision: draft.revision, name: draft.name,
         } });
-        if (!signal.aborted) setNotice('Name disclosed to the player log. Refresh foe admissions to review admission separately.');
+        if (!signal.aborted) setNotice('Name disclosed to the player log. Refresh the list to add the creature to a fight.');
       } catch {
         if (signal.aborted) return;
         if (!submitted) {
@@ -262,7 +262,7 @@ function BanditDisclosure({ campaignId, actorId }: { campaignId: string; actorId
       <button type="submit" className={button} disabled={busy}>Review name disclosure</button>
     </form>}
     {reviewed && !busy && <>
-      <p>Share only the name “{reviewed.name}” in the player log. No geometry or HP is revealed. This does not admit the creature or start an encounter.</p>
+      <p>Share only the name “{reviewed.name}” in the player log. No geometry or HP is revealed. This does not add the creature to a fight or start an encounter.</p>
       <button type="button" className={button} onClick={() => void confirm(reviewed)}>Confirm player-log name disclosure</button>
       <button type="button" className={button} onClick={() => setReviewed(undefined)}>Cancel name disclosure</button>
     </>}

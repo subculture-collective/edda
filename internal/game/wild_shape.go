@@ -18,7 +18,7 @@ func isWildShapeAttack(intent ActionIntent) bool {
 	return intent.Kind == combat.EncounterWildShape && strings.HasPrefix(intent.EntryID, srd521.WildShapeAttackPrefix)
 }
 
-// prepareWildShape previews the isolated Druid's Wild Shape on the player's
+// prepareWildShape previews a Druid's Wild Shape on the player's
 // encounter turn: take or replace a known form, leave it (each a Bonus
 // Action), or attack with the form's action. It rolls nothing.
 func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, result *StoredAction, p *ActionPreview) {
@@ -28,7 +28,7 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !srd521.HasFeature(sheet, srd521.FeatureWildShape) {
-		unavailable("Wild Shape needs the isolated Druid of level 2 or more with a known form.")
+		unavailable("Wild Shape needs a Druid of level 2 or more with a known form.")
 		return
 	}
 	if encounter == nil || encounter.Status != "active" || !encounter.Active().Player {
@@ -64,7 +64,7 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 		p.SourceIDs = append(p.SourceIDs, m.ID)
 		if primal != "" {
 			if !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike) {
-				unavailable("Primal Strike needs the isolated Druid of level 7 or higher that chose it for Elemental Fury.")
+				unavailable("Primal Strike needs a Druid of level 7 or higher that chose it for Elemental Fury.")
 				return
 			}
 			p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(pc.Level), primal))

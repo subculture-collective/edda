@@ -68,7 +68,7 @@ func validateRangerStyle(class string, level int, f *SpellCohortFixture) error {
 func ResolveRangerStyle(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *SpellCohortFixture, error) {
 	level := RangerCohortLevel(sheet)
 	if b == nil || b.Class != "ranger" || b.Casting == nil || b.Casting.SpellCohort == nil || !b.Casting.SpellCohort.Entitled || level < 2 {
-		return nil, nil, playerError("No open isolated Ranger level 2 Fighting Style choice.")
+		return nil, nil, playerError("No Ranger level 2 Fighting Style choice is open.")
 	}
 	rest, ok := strings.CutPrefix(entry, rangerStyleEntryPrefix)
 	if !ok || rest == "" {
@@ -83,7 +83,7 @@ func ResolveRangerStyle(b *Build, sheet *CharacterSheet, entry string) (*Creatio
 	switch parts[0] {
 	case druidicWarriorStyle:
 		if !open {
-			return nil, nil, playerError("No open isolated Ranger level 2 Fighting Style choice.")
+			return nil, nil, playerError("No Ranger level 2 Fighting Style choice is open.")
 		}
 		if len(parts) != 3 || parts[1] == parts[2] {
 			return nil, nil, playerError("Choose exactly two different Druid cantrips.")

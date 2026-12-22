@@ -48,7 +48,7 @@ const (
 	slowFallMultiplier = 5
 )
 
-// MonkFixture is the isolated Monk's entitlement.
+// MonkFixture is a Monk's entitlement.
 type MonkFixture struct {
 	Profile  string `json:"profile"`
 	Entitled bool   `json:"isolated_entitlement"`
@@ -225,7 +225,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	return sheet, nil
 }
 
-// IsMonkFixture reports a sheet projected from the isolated Monk.
+// IsMonkFixture reports a sheet projected from a Monk.
 func IsMonkFixture(sheet *CharacterSheet) bool {
 	return IsClassFeatureFixture(sheet) && strings.HasPrefix(sheet.Scope, "monk-") && sheet.MonkLevel > 0
 }
@@ -241,7 +241,7 @@ func (s *CharacterSheet) AttacksPerAction() int {
 	return max(attacks, FighterAttacks(s), RangerAttacks(s), BarbarianAttacks(s), PaladinAttacks(s), ThirstingAttacks(s))
 }
 
-// FighterAttacks is how many attacks the isolated Fighter's Attack action makes:
+// FighterAttacks is how many attacks a Fighter's Attack action makes:
 // 2 from level 5 (Extra Attack), 3 from level 11 (Two Extra Attacks) and 4 from
 // level 20 (Three Extra Attacks), or 1 without the feature. It counts only the
 // Attack action on the character's own turn: an Opportunity Attack, a Reaction

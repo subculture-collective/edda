@@ -33,11 +33,11 @@ const (
 	barbarianExtraAttackSource      = prefix + "barbarian/extra-attack"
 	barbarianExtraAttackLevel       = 5
 
-	untrainedHeavyArmor = "Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need adjudication and are unavailable."
+	untrainedHeavyArmor = "Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need a GM ruling and are unavailable."
 	barbarianDonReason  = "This Barbarian has no Heavy armor training; only removing worn chain mail is supported."
 )
 
-// BarbarianFixture is the isolated Barbarian's entitlement. Unarmored Defense
+// BarbarianFixture is a Barbarian's entitlement. Unarmored Defense
 // derives the Armor Class (BarbarianArmorClass). UnarmoredArmorClass is a
 // legacy statement kept so saved builds still read: it is never used, so a
 // stale or alternate base cannot replace the derived formula.
@@ -67,7 +67,7 @@ func BarbarianArmorClass(sheet *CharacterSheet, shield bool) Value {
 var barbarianClass = classFixture{class: "barbarian", label: "Barbarian", hitDie: 12, perLevel: 7, saves: []string{"strength", "constitution"},
 	levels: map[int]classFixtureLevel{4: {2, 2700, 6500}, 5: {3, 6500, 14000}}}
 
-// BarbarianAttacks is how many attacks the isolated Barbarian's Attack action
+// BarbarianAttacks is how many attacks a Barbarian's Attack action
 // makes (SRD 5.2.1 PDF p. 29; adapted, see Attribution): 2 from level 5 (Extra
 // Attack), 1 before it. It counts only the Attack action on the character's
 // own turn, never an extra Action, Bonus Action or Reaction attack, and it is
@@ -95,7 +95,7 @@ func (s *CharacterSheet) barbarianFixtureLevel() int {
 	return level
 }
 
-// IsBarbarianFixture reports a sheet projected from the isolated Barbarian.
+// IsBarbarianFixture reports a sheet projected from a Barbarian.
 func IsBarbarianFixture(sheet *CharacterSheet) bool {
 	return sheet != nil && strings.HasPrefix(sheet.Scope, barbarianScopePrefix) && strings.HasSuffix(sheet.Scope, barbarianScopeSuffix)
 }

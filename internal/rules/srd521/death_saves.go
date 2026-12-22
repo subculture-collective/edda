@@ -49,7 +49,7 @@ func (s DeathSaves) Validate() error {
 	if !bad {
 		return nil
 	}
-	return fmt.Errorf("this character's death saving throw state is not one the rules produce; it requires adjudication")
+	return fmt.Errorf("this character's death saving throw state is not one the rules produce; it needs a GM ruling")
 }
 
 // DecodeDeathSaves reads stats.srd521_death_saves strictly, like DecodeConditions.
@@ -70,7 +70,7 @@ func DecodeDeathSaves(stats []byte) (DeathSaves, error) {
 	decoder := json.NewDecoder(bytes.NewReader(envelope.Saves))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&s); err != nil {
-		return DeathSaves{}, fmt.Errorf("this character's death saving throw state is not one the rules produce; it requires adjudication")
+		return DeathSaves{}, fmt.Errorf("this character's death saving throw state is not one the rules produce; it needs a GM ruling")
 	}
 	return s, s.Validate()
 }

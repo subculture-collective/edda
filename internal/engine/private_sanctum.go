@@ -95,6 +95,6 @@ func confirmPrivateSanctum(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 	if ward.Permanent {
 		duration = "until dispelled"
 	}
-	r.Results = append(r.Results, srd521.CohortResult{Target: "Known cube", Outcome: fmt.Sprintf("Private Sanctum places your %s %s. The ward’s blocking properties are not applied in this fixture.", ward.Cube.Description(), duration)})
+	r.Results = append(r.Results, srd521.CohortResult{Target: "Known cube", Outcome: fmt.Sprintf("Private Sanctum places your %s %s. Edda records the ward but doesn’t apply what it blocks.", ward.Cube.Description(), duration)})
 	return nil
 }

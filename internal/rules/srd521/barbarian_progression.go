@@ -242,11 +242,11 @@ func projectBarbarianProgression(sheet *CharacterSheet, b *Build, level, hp, xp 
 	}
 	for _, l := range asiLevels("barbarian") {
 		if level >= l {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (level %d)", l), barbarianFeatureSource + "ability-score-improvement", false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or another feat (level %d)", l), barbarianFeatureSource + "ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", barbarianFeatureSource + "epic-boon", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", barbarianFeatureSource + "epic-boon", false})
 	}
 }
 

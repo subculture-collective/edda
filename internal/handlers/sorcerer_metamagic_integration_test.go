@@ -131,7 +131,7 @@ func TestIntegrationSeekingAndEmpoweredFireBolt(t *testing.T) {
 	for entry, want := range map[string]string{
 		"fire-bolt+careful-spell=" + f.target.String(): "not one you know",
 		"fire-bolt+distant-spell+quickened-spell":      "one Metamagic option",
-		"fire-bolt+bogus-spell":                        "Choose one of the entitled spells",
+		"fire-bolt+bogus-spell":                        "Choose one of your spells",
 		"fire-bolt+quickened-spell":                    "only an active encounter",
 	} {
 		f.refused(castIntent(entry, 0), want)
@@ -154,7 +154,7 @@ func TestIntegrationCarefulHeightenedAndEmpoweredBurningHands(t *testing.T) {
 		"burning-hands+careful-spell=" + f.actor.String():                      "not in the spell's area",
 		"burning-hands+heightened-spell=" + foe + "," + f.actor.String():       "names 1 to 1 creatures",
 		"burning-hands+careful-spell=" + foe + "+heightened-spell=" + foe:      "one Metamagic option",
-		"burning-hands+careful-spell=" + foe + "+careful-spell=" + foe:         "Choose one of the entitled spells",
+		"burning-hands+careful-spell=" + foe + "+careful-spell=" + foe:         "Choose one of your spells",
 		"burning-hands+empowered-spell+seeking-spell":                          "not one you know",
 		"burning-hands+careful-spell=" + uuid.NewString() + "+empowered-spell": "not in the spell's area",
 	} {
@@ -279,8 +279,8 @@ func TestIntegrationDistantSpellTypedRange(t *testing.T) {
 	distance := func(feet int) {
 		f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,distance_feet}',to_jsonb($2::int)) WHERE id=$1`, f.target, feet)
 	}
-	f.refused(castIntent("blur+distant-spell", 2), "has no qualified Touch")
-	f.refused(castIntent("vampiric-touch+distant-spell", 3), "has no qualified Touch")
+	f.refused(castIntent("blur+distant-spell", 2), "has no Touch")
+	f.refused(castIntent("vampiric-touch+distant-spell", 3), "has no Touch")
 	distance(121)
 	f.refused(castIntent(ranged, 0), "No eligible known target")
 	distance(120)
@@ -448,7 +448,7 @@ func TestIntegrationArcaneApotheosisOwnTurnWaiver(t *testing.T) {
 	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Turn = (own + 1) % len(e.Actors); return nil })
 	f.refused(castIntent(quick, 0), "own turn")
 	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Turn = own; return nil })
-	f.refused(castIntent("fire-bolt+free-subtle-spell+free-quickened-spell", 0), "entitled spells")
+	f.refused(castIntent("fire-bolt+free-subtle-spell+free-quickened-spell", 0), "one of your spells")
 	before := campaignSnapshot(t, f.campaign)
 	p := f.cast(pair, 1)
 	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.ResourceSorceryPoints, Amount: 1}) || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-1", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
@@ -482,10 +482,10 @@ func TestIntegrationTransmutedSpellChangesOnlyDamageTypeAndPaysPoint(t *testing.
 		slot   int
 		reason string
 	}{
-		{"fire-bolt+transmuted-spell=fire>fire", 0, "Choose one of the entitled spells"},
-		{"fire-bolt+transmuted-spell=fire>force", 0, "Choose one of the entitled spells"},
+		{"fire-bolt+transmuted-spell=fire>fire", 0, "Choose one of your spells"},
+		{"fire-bolt+transmuted-spell=fire>force", 0, "Choose one of your spells"},
 		{"fire-bolt+transmuted-spell=acid>cold", 0, "does not deal"},
-		{"ice-storm+transmuted-spell=bludgeoning>cold", 4, "Choose one of the entitled spells"},
+		{"ice-storm+transmuted-spell=bludgeoning>cold", 4, "Choose one of your spells"},
 		{"magic-missile+transmuted-spell=fire>cold", 1, "unavailable"},
 		{"fire-bolt+free-transmuted-spell=fire>cold", 0, "Arcane Apotheosis"},
 	} {

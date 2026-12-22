@@ -9,7 +9,7 @@ import (
 )
 
 // Druid casting (SRD 5.2.1 PDF pp. 41-45, 97 and 104-106; adapted, see
-// Attribution): the isolated class feature Druid casts cohort spells through
+// Attribution): a Druid casts cohort spells through
 // the same preview and confirmation path as the Cleric, Sorcerer, Wizard and
 // Paladin. The Druid's spellcasting ability is Wisdom, so the spell attack
 // bonus is the Proficiency Bonus plus the Wisdom modifier and the save DC is 8
@@ -284,7 +284,7 @@ func projectDruidCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureDruidSpellcasting {
-			c.Label, c.Playable = "Spellcasting (Wisdom; the entitled cohort spells are playable)", true
+			c.Label, c.Playable = "Spellcasting (Wisdom)", true
 		} else if c.ID == FeatureWildCompanion {
 			c.Playable = true
 		}

@@ -89,11 +89,11 @@ func projectBardProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	}
 	for _, l := range asiLevels("bard") {
 		if level >= l {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (Bard %d)", l), subclassCatalogue + "feature/bard/ability-score-improvement", false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or another feat (Bard %d)", l), subclassCatalogue + "feature/bard/ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/bard/epic-boon", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", subclassCatalogue + "feature/bard/epic-boon", false})
 	}
 	if level < 20 && xp >= clericLevelXP[level+1] && completeBardRow(b, level) {
 		sheet.BardLevelChoices = bardLevelChoices(b, level+1)

@@ -14,7 +14,7 @@ for (const width of [1440, 390]) for (const choice of ['use', 'decline', 'base-s
       const isBase = params.get('kind') === 'ability-check';
       expect(params.get('entry_id')).toBe(isBase ? 'easy-strength-athletics-dc10' : choice === 'decline' ? 'decline' : 'use');
       const intent = { actor_id: 'hero', kind: isBase ? 'ability-check' : 'tactical-mind', entry_id: params.get('entry_id') };
-      return route.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: isBase ? 'easy-v1' : 'tactical-v1', available: isBase || (baseConfirmed && !consumed && choice !== 'base-success'), reason: 'No eligible saved failed check.', targets: [], options: [isBase ? 'Edda bounded adjudication fixture: Easy Strength (Athletics), disclosed fixed DC 10; one ordinary d20.' : 'Apply one d10 to the saved failed check; spend Second Wind only on success. Decline closes the window without rolling or spending.'], costs: [], cost_status: isBase ? 'fixture-only' : 'conditional-on-success', source_ids: [] } });
+      return route.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: isBase ? 'easy-v1' : 'tactical-v1', available: isBase || (baseConfirmed && !consumed && choice !== 'base-success'), reason: 'No eligible saved failed check.', targets: [], options: [isBase ? 'Easy Strength (Athletics) check, DC 10; one ordinary d20.' : 'Apply one d10 to the saved failed check; spend Second Wind only on success. Decline closes the window without rolling or spending.'], costs: [], cost_status: isBase ? 'fixture-only' : 'conditional-on-success', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => {
       const id = new URL(route.request().url()).searchParams.get('action_id') ?? '';
@@ -32,7 +32,7 @@ for (const width of [1440, 390]) for (const choice of ['use', 'decline', 'base-s
         tacticalCalls++; consumed = true;
       }
       const receipt = isBase ? baseReceipt : { base: baseReceipt, die: choice === 'use' ? 1 : 0, total: choice === 'use' ? 10 : 9, outcome: choice === 'use' ? 'success' : 'declined', second_wind_before: 2, second_wind_after: choice === 'use' ? 1 : 2, source_ids: [] };
-      const result = { action_id: request.action_id, turn_number: isBase ? 1 : 2, narrative: isBase ? `Edda bounded adjudication fixture: DC 10; ${baseReceipt.outcome}. Inspect Tactical Mind only after failure.` : `Tactical Mind ${choice} saved. Original roll retained.`, combat_active: false, state_changes: [], resolution_events: [{ type: isBase ? 'srd_check' : 'srd_tactical_mind', label: isBase ? 'Easy Athletics' : 'Tactical Mind', outcome: receipt.outcome, details: { receipt } }] };
+      const result = { action_id: request.action_id, turn_number: isBase ? 1 : 2, narrative: isBase ? `Easy Strength (Athletics): DC 10; ${baseReceipt.outcome}. Inspect Tactical Mind only after failure.` : `Tactical Mind ${choice} saved. Original roll retained.`, combat_active: false, state_changes: [], resolution_events: [{ type: isBase ? 'srd_check' : 'srd_tactical_mind', label: isBase ? 'Easy Athletics' : 'Tactical Mind', outcome: receipt.outcome, details: { receipt } }] };
       saved.set(request.action_id, result);
       if (isBase) await route.fulfill({ json: result }); else await route.abort('failed');
     });
@@ -40,10 +40,10 @@ for (const width of [1440, 390]) for (const choice of ['use', 'decline', 'base-s
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await page.getByLabel('Character action').selectOption('ability-check-fixture:easy-strength-athletics-dc10');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-    await expect(page.getByText(/Edda bounded adjudication fixture: Easy Strength/)).toBeVisible();
+    await expect(page.getByLabel('Action preview').getByText(/Easy Strength/)).toBeVisible();
     expect(baseCalls).toBe(0); expect(tacticalCalls).toBe(0);
     await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
-    await expect(page.getByLabel('Action preview').getByText(/Edda bounded adjudication fixture: DC 10/)).toBeVisible();
+    await expect(page.getByLabel('Action preview').getByText('Easy Strength (Athletics): DC 10')).toBeVisible();
     expect(baseCalls).toBe(1); expect(tacticalCalls).toBe(0);
     await page.getByLabel('Character action').selectOption(`tactical-mind:${choice === 'decline' ? 'decline' : 'use'}`);
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();

@@ -45,7 +45,7 @@ func TestSecondWindNegatives(t *testing.T) {
 	}{
 		"no use left":     {3, 10, func(f *FeatureFixture) { f.SecondWindSpent = 2 }, "fighter", "No Second Wind use"},
 		"zero hit points": {3, 0, nil, "fighter", "at least 1 Hit Point"},
-		"not a fighter":   {3, 10, nil, "bard", "isolated class feature Fighter"},
+		"not a fighter":   {3, 10, nil, "bard", "a Fighter"},
 	} {
 		f := resourceBuild(t, tc.class, tc.level, 10)
 		if tc.mutate != nil {

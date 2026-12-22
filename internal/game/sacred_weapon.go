@@ -66,7 +66,7 @@ func prepareSacredWeapon(ctx context.Context, database statedb.DBTX, campaign do
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Channel Divinity needs the isolated Cleric or Paladin.")
+		unavailable("Channel Divinity needs a Cleric or Paladin.")
 		return nil
 	}
 	if reason := srd521.ChannelUnavailableReason(sheet, intent.EntryID); reason != "" {

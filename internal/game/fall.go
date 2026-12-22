@@ -18,7 +18,7 @@ import (
 type DeclaredFall struct {
 	ID         string `json:"id"`
 	HeightFeet *int   `json:"height_feet"`
-	// Landing is "solid" or "water"; any other medium requires adjudication.
+	// Landing is "solid" or "water"; any other medium needs a GM ruling.
 	Landing string `json:"landing"`
 	// Flying, OntoCreature and FallPrevention exclude falls out of flight,
 	// falls onto another creature and magic that stops or slows the fall.
@@ -52,7 +52,7 @@ func readDeclaredFall(stats []byte) (*DeclaredFall, bool, error) {
 	decoder.DisallowUnknownFields()
 	var fall DeclaredFall
 	if err := decoder.Decode(&fall); err != nil {
-		return nil, true, fmt.Errorf("This fall declares facts the supported rules do not cover; it requires adjudication.")
+		return nil, true, fmt.Errorf("This fall declares facts the supported rules do not cover; it needs a GM ruling.")
 	}
 	return &fall, true, nil
 }
@@ -86,13 +86,13 @@ func (f *DeclaredFall) Validate() error {
 	case "":
 		return fmt.Errorf("Clarify what the faller lands on.")
 	default:
-		return fmt.Errorf("Landing on %q requires adjudication; only solid ground and water are supported.", f.Landing)
+		return fmt.Errorf("Landing on %q needs a GM ruling; only solid ground and water are supported.", f.Landing)
 	}
 	if f.Flying == nil || f.OntoCreature == nil || f.FallPrevention == nil {
 		return fmt.Errorf("Clarify whether the faller was flying, lands on a creature, or has magic that prevents the fall.")
 	}
 	if *f.Flying || *f.OntoCreature || *f.FallPrevention {
-		return fmt.Errorf("Falls out of flight, onto a creature or with magic that prevents falling require adjudication.")
+		return fmt.Errorf("Falls out of flight, onto a creature or with magic that prevents falling need a GM ruling.")
 	}
 	return nil
 }

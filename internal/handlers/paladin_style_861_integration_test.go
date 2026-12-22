@@ -18,8 +18,8 @@ func TestIntegrationPaladinFightingStyleChoice(t *testing.T) {
 	for _, style := range []string{"defense", "blessed-warrior"} {
 		t.Run(style, func(t *testing.T) {
 			f := newResourceTable(t, "paladin", 2, 16)
-			f.refused(intent("alert"), "source-qualified")
-			f.refused(intent("defense+blessed-warrior"), "source-qualified")
+			f.refused(intent("alert"), "Fighting Style feat or Blessed Warrior")
+			f.refused(intent("defense+blessed-warrior"), "Fighting Style feat or Blessed Warrior")
 			before := campaignSnapshot(t, f.campaign)
 			p := f.previewIntent(intent(style))
 			if !p.Available || campaignSnapshot(t, f.campaign) != before {

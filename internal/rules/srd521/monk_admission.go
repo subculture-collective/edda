@@ -57,11 +57,11 @@ type MonkAdmission struct {
 func AdmitMonk(origin ClassOrigin, constitution int, state MonkAdmissionState) (*MonkAdmission, error) {
 	switch {
 	case state.ExpectedRevision == "" || state.ExpectedRevision != state.Revision:
-		return nil, fmt.Errorf("the character changed since the preview; preview the admission again")
+		return nil, fmt.Errorf("the character changed since the preview; preview it again")
 	case len(state.Classes) > 0:
-		return nil, fmt.Errorf("first-class admission is only at character level 1; a later class takes one adjacent Monk transition under the multiclass rules")
+		return nil, fmt.Errorf("a first class is chosen only at character level 1")
 	case origin.Class != "monk":
-		return nil, fmt.Errorf("only the Monk is admitted here")
+		return nil, fmt.Errorf("only a Monk can be created here")
 	case state.XP < clericLevelXP[1]:
 		return nil, fmt.Errorf("level 1 needs at least %d Experience Points", clericLevelXP[1])
 	case constitution < 1 || constitution > 30:

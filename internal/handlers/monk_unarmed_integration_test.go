@@ -200,7 +200,7 @@ func TestIntegrationUnarmedStrike(t *testing.T) {
 	}
 }
 
-// monk replaces the spatial campaign's Fighter with the isolated Monk.
+// monk replaces the spatial campaign's Fighter with a Monk.
 func newMonkTable(t *testing.T, level, xp int) *featureTable {
 	t.Helper()
 	f := &featureTable{spatialFixture: newSpatialFixture(t), faces: &fallFaces{}}

@@ -85,7 +85,7 @@ func TestIntegrationZeroHPRepairsMissingUnconscious(t *testing.T) {
 		t.Fatalf("athletics at 0 HP: %+v", p)
 	}
 	p := f.preview(srd521.DeathSave, "", "")
-	if !p.Available || !strings.Contains(p.Options[0], "applies Unconscious") || strings.Contains(p.Reason, "adjudication") {
+	if !p.Available || !strings.Contains(p.Options[0], "applies Unconscious") || strings.Contains(p.Reason, "GM ruling") {
 		t.Fatalf("repair preview: %+v", p)
 	}
 	request, result, err := f.confirmWith(p)

@@ -18,12 +18,12 @@ import (
 func init() {
 	for id, text := range map[string]string{
 		srd521.FalseLifeSpell:            "Self: gain 2d4 + 4 Temporary Hit Points, 5 more for each slot level above 1. They don't add to a pool you already have: you then choose which pool to keep. Healing can't restore them, and they last until spent or until you finish a Long Rest.",
-		srd521.MageArmorSpell:            "A willing creature you touch that wears no armor has a base Armor Class of 13 plus its Dexterity modifier for 8 hours. Donning armor ends the spell. A Shield still adds. Fixture restriction: yourself and your own characters.",
-		srd521.InvisibilitySpell:         "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Fixture restriction: yourself and your own characters.",
-		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Fixture restriction: yourself and your own characters.",
-		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Fixture restriction: yourself and your own characters.",
-		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Fixture restriction: yourself and your own characters.",
-		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). An explicitly unwilling co-owned character makes a Constitution save against Reduce; success has no effect. Willing creatures make no save. Unsupported NPC and object targets remain unavailable. Fixture restriction: yourself and your own characters.",
+		srd521.MageArmorSpell:            "A willing creature you touch that wears no armor has a base Armor Class of 13 plus its Dexterity modifier for 8 hours. Donning armor ends the spell. A Shield still adds. Edda’s limit: yourself and your own characters.",
+		srd521.InvisibilitySpell:         "A creature you touch (one more for each slot level above 2) is Invisible for up to 1 hour of concentration. The spell ends on a target right after it makes an attack roll, deals damage or casts a spell. Edda’s limit: yourself and your own characters.",
+		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Edda’s limit: yourself and your own characters.",
+		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Edda’s limit: yourself and your own characters.",
+		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Edda’s limit: yourself and your own characters.",
+		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). An explicitly unwilling co-owned character makes a Constitution save against Reduce; success has no effect. Willing creatures make no save. Unsupported NPC and object targets remain unavailable. Edda’s limit: yourself and your own characters.",
 		srd521.AlterSelfSpell:            "Self only, V/S, concentration up to one hour. Choose one form: a cosmetic same-size, same-basic-shape appearance with unchanged statistics; underwater breathing and a Swim Speed equal to Speed; or claws, fangs, horns, or hooves that make Unarmed Strikes use the spellcasting ability, 1d6, and the stated damage type. Change form with a later Magic action without a slot.",
 	} {
 		cohortRules[id] = text
@@ -224,7 +224,7 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	return nil
 }
 
-// prepareTireless previews one Tireless use of the isolated Ranger: a Magic
+// prepareTireless previews one Tireless use of a Ranger: a Magic
 // action that gives it 1d8 plus its Wisdom modifier Temporary Hit Points. In
 // an active encounter it needs the Ranger's own turn and its action. It rolls
 // and writes nothing.
@@ -239,7 +239,7 @@ func prepareTireless(ctx context.Context, database statedb.DBTX, campaign domain
 		return result, nil
 	}
 	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
-	p.Reason = "Tireless requires the isolated class feature Ranger of level 10 or more."
+	p.Reason = "Tireless requires a Ranger of level 10 or more."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || intent.SlotLevel != 0 {
 		return result, nil

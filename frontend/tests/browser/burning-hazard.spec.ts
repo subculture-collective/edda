@@ -47,7 +47,7 @@ for (const width of [390,1440]) {
     const form=page.getByRole('region',{name:'GM rulings'});
     await form.getByLabel('Ruling for Mira').selectOption('burning-contact');
     await form.getByLabel('Known burning object').selectOption('crate');
-    await form.getByLabel('Creature caught fire by contact, as adjudicated').check();
+    await form.getByLabel('The creature caught fire by contact').check();
     await form.getByRole('button',{name:'Review ruling'}).click();
     await expect(form).toContainText('caught fire from Known burning crate');
     expect(writes).toBe(0);
@@ -60,7 +60,7 @@ for (const width of [390,1440]) {
     await expect(panel.getByRole('button',{name:'Confirm extinguish'})).toHaveCount(0);
     await panel.getByRole('button',{name:'Cancel extinguish'}).click();
     await form.getByLabel('Ruling for Mira').selectOption('burning-ground');
-    await form.getByLabel('Safe ground for rolling is adjudicated at the current position').check();
+    await form.getByLabel('The ground here is safe to roll on').check();
     await form.getByRole('button',{name:'Review ruling'}).click();
     await expect(form).toContainText('existing Burning hazard');
     await form.getByRole('button',{name:'Confirm ruling'}).click();

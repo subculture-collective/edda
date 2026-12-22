@@ -210,7 +210,7 @@ func NewAppWithEngine(cfg config.Config, campaign statedb.Campaign, ctx context.
 	// Seed the narrative log with a welcome message for the selected campaign.
 	nv.AddEntry(narrative.Entry{
 		Kind: narrative.KindSystem,
-		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda's Easy Athletics check, DC 10 · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /saving-throw: save against a declared effect · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /mounts: animals, vehicles and ships · /craft: crafting projects · /choices: starting equipment or subclass · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
+		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /choices: open choices such as starting equipment · /advance: gain a level · /fight: encounters · /spell: cast a spell · /hold and /stow: items in hand · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /action-surge: Action Surge in an encounter · /easy-athletics: Athletics check, DC 10 · /fall: resolve a declared fall · /saving-throw: save against a declared effect · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /mounts: animals, vehicles and ships · /craft: crafting projects · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
 	})
 	if campaign.Name != "" {
 		nv.AddEntry(narrative.Entry{

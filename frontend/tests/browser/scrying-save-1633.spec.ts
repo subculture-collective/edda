@@ -6,7 +6,7 @@ for(const width of [1440,390]){
   await page.setViewportSize({width,height:844});
   const spell={id:'scrying',label:'Scrying',known:true,prepared:true,playable:true,components:['verbal','somatic','material'],components_available:true,source_id:'spell',slot_levels:[5],choices:[]};
   let saved:unknown=null;let posts=0;
-  const reason='The subject failed its save. Only source admission and pending concentration are recorded; remote observation and sensor control are not qualified.';
+  const reason='The subject failed its save. Edda records the spell and its Concentration, but not what the sensor sees or where it moves.';
   await page.route('**/api/v1/campaigns/alpha/character',route=>route.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:{...fixture.sheet,spellcasting:{ability:'charisma',modifier:{value:3,derivation:[]},spells:[spell]},resources:[],capabilities:[]}}}));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*',route=>{
    const params=new URL(route.request().url()).searchParams;expect(params.get('entry_id')).toBe('scrying');expect(params.get('slot_level')).toBe('5');
@@ -25,7 +25,7 @@ for(const width of [1440,390]){
   await page.getByLabel('Spell target').selectOption('hero');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
   await page.reload();await page.getByRole('tab',{name:'Character',exact:true}).click();
-  await expect(page.getByLabel('Saved spell receipt').first()).toContainText('remote observation and sensor control are not qualified');
+  await expect(page.getByLabel('Saved spell receipt').first()).toContainText('not what the sensor sees or where it moves');
   expect(posts).toBe(1);expect(game.actions).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  });
 }

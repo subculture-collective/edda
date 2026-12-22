@@ -133,7 +133,7 @@ func detectMagicCaster(b *Build, sheet *CharacterSheet) error {
 
 // CastDetectMagic spends the recorded Magic Initiate (Cleric) free use, never a
 // slot. It starts ten-minute concentration, replacing any current effect, and
-// reports only whether adjudicated magic is sensed within range.
+// reports only whether recorded magic is sensed within range.
 func CastDetectMagic(b *Build, sheet *CharacterSheet, subjects []DetectMagicSubject, actionID string, now int) (*DetectMagicReceipt, error) {
 	if err := detectMagicCaster(b, sheet); err != nil {
 		return nil, err
@@ -159,9 +159,9 @@ func CastDetectMagic(b *Build, sheet *CharacterSheet, subjects []DetectMagicSubj
 		r.Reason += " Replaced " + ConcentrationLabel(r.Before.Spell) + " concentration."
 	}
 	if r.Presence {
-		r.Reason += " Adjudicated magic is sensed within 30 feet; take the Magic action to study visible auras."
+		r.Reason += " Recorded magic is sensed within 30 feet; take the Magic action to study visible auras."
 	} else {
-		r.Reason += " No adjudicated magic is sensed within 30 feet; this does not establish that none is present."
+		r.Reason += " No magic the GM has recorded is sensed within 30 feet; this does not establish that none is present."
 	}
 	r.SourceIDs = []string{prefix + "spells/detect-magic", prefix + "feats/magic-initiate", prefix + "rules-glossary/concentration"}
 	return r, nil
@@ -181,7 +181,7 @@ func StudyDetectMagic(b *Build, sheet *CharacterSheet, subjects []DetectMagicSub
 	}
 	present := SensedDetectMagic(subjects)
 	if len(present) == 0 {
-		return nil, fmt.Errorf("no adjudicated magic sensed")
+		return nil, fmt.Errorf("no recorded magic sensed")
 	}
 	r := &DetectMagicReceipt{RulesVersion: "srd-5.2.1", Kind: DetectMagicStudy, Spell: DetectMagicID, SlotsBefore: c.Slots, SlotsAfter: c.Slots, Before: live, After: live, TimeBefore: now, TimeAfter: now, Presence: true, Auras: []DetectMagicAura{}}
 	if c.Choices != nil {

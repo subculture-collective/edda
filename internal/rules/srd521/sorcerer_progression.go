@@ -50,11 +50,11 @@ func projectSorcererProgression(sheet *CharacterSheet, b *Build, level, xp int) 
 	}
 	for _, l := range asiLevels("sorcerer") {
 		if level >= l {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (Sorcerer %d)", l), subclassCatalogue + "feature/sorcerer/ability-score-improvement", false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or another feat (Sorcerer %d)", l), subclassCatalogue + "feature/sorcerer/ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/sorcerer/epic-boon", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", subclassCatalogue + "feature/sorcerer/epic-boon", false})
 	}
 	if supportedSorcererLevel(level+1) && xp >= clericLevelXP[level+1] && completeSorcererRow(b, level) {
 		sheet.SorcererLevelChoices = sorcererLevelChoices(b, level+1)
@@ -120,7 +120,7 @@ func bindSorcererStep(b *Build, from int, entries []string) error {
 	b.casterStep = nil
 	level := from + 1
 	if !supportedSorcererLevel(level) {
-		return fmt.Errorf("this fixture cannot advance to Sorcerer level %d", level)
+		return fmt.Errorf("this character cannot advance to Sorcerer level %d", level)
 	}
 	if !completeSorcererRow(b, from) {
 		return fmt.Errorf("complete the current Sorcerer level's spells, Metamagic and subclass choices before advancing")

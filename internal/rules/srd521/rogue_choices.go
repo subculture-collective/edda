@@ -6,7 +6,7 @@ import (
 )
 
 // The Rogue's first-level choices (SRD 5.2.1 PDF pp. 61-62 and 18; adapted, see
-// Attribution), on the isolated Rogue class feature fixture: Expertise in two
+// Attribution), on a Rogue class feature fixture: Expertise in two
 // proficient skills at level 1 and two more at level 6, Thieves' Cant with one
 // more language of the Rogue's choice, and Weapon Mastery with two kinds of
 // weapon. The choices are recorded on the build: Expertise in b.Expertise, the
@@ -87,7 +87,7 @@ func validateRogueFields(level int, b *Build) error {
 
 func rogueFixture(b *Build, level int) error {
 	if b == nil || b.Features == nil || b.Class != "rogue" || level < 1 || level > 20 {
-		return fmt.Errorf("the isolated Rogue fixture is required")
+		return fmt.Errorf("a Rogue is required")
 	}
 	return nil
 }

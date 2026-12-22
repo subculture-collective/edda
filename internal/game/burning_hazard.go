@@ -35,10 +35,10 @@ func (d BurningContactDeclaration) Validate() error {
 	}
 	if d.Object == uuid.Nil {
 		if d.Contact != nil || !*d.Ground {
-			return fmt.Errorf("Ground adjudication must confirm safe ground and cannot create fire.")
+			return fmt.Errorf("The ground ruling must confirm safe ground and cannot create fire.")
 		}
 	} else if d.Contact == nil || !*d.Contact {
-		return fmt.Errorf("Explicitly adjudicate that the creature caught fire from this object.")
+		return fmt.Errorf("Rule that the creature caught fire from this object.")
 	}
 	return nil
 }

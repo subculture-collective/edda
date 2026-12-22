@@ -9,7 +9,7 @@ import (
 )
 
 // Bard casting (SRD 5.2.1 PDF pp. 31-33, 35, 97 and 104-106; adapted, see
-// Attribution): the isolated class feature Bard casts cohort spells through
+// Attribution): a Bard casts cohort spells through
 // the same preview and confirmation path as the Cleric, Druid, Paladin,
 // Sorcerer and Wizard fixtures. The Bard's spellcasting ability is Charisma, so
 // the spell attack bonus is the Proficiency Bonus plus the Charisma modifier
@@ -215,7 +215,7 @@ func validateBardFields(b *Build, level int) error {
 	}
 	if b.Class != "bard" {
 		if f.BardCantripReplacedAt != 0 || f.BardSpellReplacedAt != 0 || f.BardDiscoveryReplacedAt != 0 || len(f.Discoveries) != 0 {
-			return fmt.Errorf("invalid class feature fixture resources")
+			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 		return nil
 	}
@@ -342,7 +342,7 @@ func projectBardCasting(sheet *CharacterSheet, b *Build, level int) error {
 	for i := range sheet.Capabilities {
 		switch c := &sheet.Capabilities[i]; c.ID {
 		case FeatureBardSpellcasting:
-			c.Label, c.Playable = "Spellcasting (Charisma; a Musical Instrument is the focus; the entitled cohort spells are playable)", true
+			c.Label, c.Playable = "Spellcasting (Charisma; a Musical Instrument is the focus)", true
 		case FeatureMagicalSecrets:
 			c.Label, c.Playable = "Magical Secrets (new prepared spells and replacements from the Bard, Cleric, Druid and Wizard lists)", true
 		case FeatureMagicalDiscoveries:
@@ -357,7 +357,7 @@ func projectBardCasting(sheet *CharacterSheet, b *Build, level int) error {
 
 // bardCastingCapabilities adds the Bard fixture's casting rows.
 func bardCastingCapabilities(level int, add func(int, string, string, string)) {
-	add(1, FeatureBardSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", bardSpellcastingSource)
+	add(1, FeatureBardSpellcasting, "Spellcasting (Charisma)", bardSpellcastingSource)
 	add(countercharmLevel, FeatureCountercharm, "Countercharm (Reaction; reroll a failed Charmed or Frightened save within 30 feet with Advantage)", countercharmSource)
 	add(MagicalSecretsLevel, FeatureMagicalSecrets, "Magical Secrets (new prepared spells and replacements from the Bard, Cleric, Druid and Wizard lists)", magicalSecretsSource)
 	add(WordsOfCreationLevel, FeatureWordsOfCreation, "Words of Creation (Power Word Heal and Power Word Kill always prepared)", wordsOfCreationSource)

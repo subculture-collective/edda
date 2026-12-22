@@ -28,7 +28,7 @@ type bardOptions struct {
 	discoveries []string
 }
 
-// newBardEnv is one campaign with an isolated class feature Bard casting with
+// newBardEnv is one campaign with a Bard casting with
 // Charisma and the full caster slots from its class feature ledger. Bram, a
 // level 1 fighter, stands 5 feet away as a willing ally.
 func newBardEnv(t *testing.T, name string, o bardOptions, spells ...string) *circleEnv {

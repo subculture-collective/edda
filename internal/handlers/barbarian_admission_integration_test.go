@@ -51,7 +51,7 @@ func TestIntegrationBarbarianLevelOneAdmission(t *testing.T) {
 				t.Fatalf("preview=%+v", preview)
 			}
 			receipt := confirmChoiceOnce(t, c, intent, [2]string{"items", "INSERT"})
-			if !strings.Contains(receipt.Reason, "Barbarian level 1 admission") {
+			if !strings.Contains(receipt.Reason, "Barbarian level 1 confirmed") {
 				t.Fatalf("receipt=%+v", receipt)
 			}
 			sheet := c.sheet()
@@ -143,7 +143,7 @@ func TestIntegrationFighterLevelOneAdmission(t *testing.T) {
 				t.Fatalf("preview=%+v", preview)
 			}
 			receipt := confirmChoiceOnce(t, c, intent, [2]string{"items", "INSERT"})
-			if !strings.Contains(receipt.Reason, "Fighter level 1 admission") {
+			if !strings.Contains(receipt.Reason, "Fighter level 1 confirmed") {
 				t.Fatalf("receipt=%+v", receipt)
 			}
 			sheet := c.sheet()

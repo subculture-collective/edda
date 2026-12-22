@@ -132,7 +132,7 @@ func prepareFaithTargets(ctx context.Context, database statedb.DBTX, campaign do
 		return nil, err
 	}
 	result.Preview.ExpectedRevision = fmt.Sprintf("faith-v1:%x", sha256.Sum256(data))
-	result.Preview.Options = []string{"Shield of Faith; self or one explicitly entitled isolated known creature within 60 feet and clear path; Bonus Action; V/S and noncostly Holy Symbol focus; one level 1 slot; concentration up to 600 seconds. Equal +2 AC applies once; latest confirmed cast wins, including casts in the same second. Ending costs no action or refund."}
+	result.Preview.Options = []string{"Shield of Faith; self or one known creature within 60 feet and clear path; Bonus Action; V/S and noncostly Holy Symbol focus; one level 1 slot; concentration up to 600 seconds. Equal +2 AC applies once; latest confirmed cast wins, including casts in the same second. Ending costs no action or refund."}
 	return result, nil
 }
 

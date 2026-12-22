@@ -62,7 +62,7 @@ for (const width of [1440, 390]) {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get('kind')).toBe('advance-level');
       expect(params.get('entry_id')).toBe('fixed');
-      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'monk-8', available: level === 8, reason: 'Advance once.', targets: [], options: ['Monk 8 to 9 (isolated fixture).', 'Fixed HP: 5 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'monk-8', available: level === 8, reason: 'Advance once.', targets: [], options: ['Monk 8 to 9.', 'Fixed HP: 5 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {

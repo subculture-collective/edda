@@ -102,7 +102,7 @@ func prepareContact(pc domain.PlayerCharacter, plan *CohortPlan, now int) (strin
 	// path for this spell. Do not skip or spend those choices in this fixture.
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
-		return "Contact Other Plane has no qualified caster.", nil
+		return "Contact Other Plane has no caster here.", nil
 	}
 	held, err := srd521.DecodeHeldInspiration(pc.Stats)
 	heroic, heroicErr := srd521.DecodeHeroicInspiration(pc.Stats)

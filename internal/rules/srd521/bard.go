@@ -24,7 +24,7 @@ const (
 	jackOfAllTradesFeature = "jack-of-all-trades"
 )
 
-// BardFixture is the isolated Bard's entitlement.
+// BardFixture is a Bard's entitlement.
 type BardFixture struct {
 	Profile  string `json:"profile"`
 	Entitled bool   `json:"isolated_entitlement"`

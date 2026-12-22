@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// More Eldritch Invocations of the isolated Warlock (SRD 5.2.1 PDF pp. 72-74;
+// More Eldritch Invocations of a Warlock (SRD 5.2.1 PDF pp. 72-74;
 // adapted, see Attribution). Each is a saved choice in the class feature
 // fixture, listed as a capability row, that hooks into a system Edda already
 // plays: Concentration saves (Eldritch Mind), a cantrip's range (Eldritch
@@ -118,16 +118,16 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 		return fmt.Sprintf("%s needs Warlock level %d.", invocationName(id), need), true
 	}
 	if id == FeatureOtherworldlyLeap && !isWarlockCaster(b) {
-		return "Otherworldly Leap needs Pact Magic: the Warlock’s cast entitlement.", true
+		return "Otherworldly Leap needs Pact Magic.", true
 	}
 	if id == FeatureWhispersGrave && !isWarlockCaster(b) {
-		return "Whispers of the Grave needs Pact Magic and the qualified Speak with Dead effect.", true
+		return "Whispers of the Grave needs Pact Magic.", true
 	}
 	if id == FeatureFiendishVigor && !isWarlockCaster(b) {
-		return "Fiendish Vigor needs Pact Magic: the Warlock's cast entitlement.", true
+		return "Fiendish Vigor needs Pact Magic.", true
 	}
 	if id == FeatureOneWithShadows && !isWarlockCaster(b) {
-		return "One with Shadows needs Pact Magic: the Warlock's cast entitlement.", true
+		return "One with Shadows needs Pact Magic.", true
 	}
 	if need := invocationRequires[id]; need != "" && !slices.ContainsFunc(b.Features.Invocations, func(have string) bool { return invocationID(have) == need }) {
 		return fmt.Sprintf("%s needs the %s invocation.", invocationName(id), need), true
@@ -264,7 +264,7 @@ func LifedrinkerType(sheet *CharacterSheet) string {
 func LifedrinkerReason(sheet *CharacterSheet, pactWeapon bool, r *AttackReceipt, ownTurn, usedThisTurn bool) string {
 	switch {
 	case LifedrinkerType(sheet) == "":
-		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
+		return "Lifedrinker needs a Warlock of level 9 or higher that chose it."
 	case !pactWeapon:
 		return "Lifedrinker works only with your bonded pact weapon."
 	case !ownTurn:
@@ -333,7 +333,7 @@ func ThirstingOnly(sheet *CharacterSheet) bool {
 func EldritchSmiteReason(sheet *CharacterSheet, pactWeapon bool, r *AttackReceipt, ownTurn, usedThisTurn bool) string {
 	switch {
 	case !HasFeature(sheet, FeatureEldritchSmite):
-		return "Eldritch Smite needs the isolated Warlock of level 5 or higher that chose it."
+		return "Eldritch Smite needs a Warlock of level 5 or higher that chose it."
 	case !pactWeapon:
 		return "Eldritch Smite works only with your bonded pact weapon."
 	case !ownTurn:

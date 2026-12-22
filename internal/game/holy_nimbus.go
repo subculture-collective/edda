@@ -20,7 +20,7 @@ func prepareHolyNimbus(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Holy Nimbus needs the isolated Oath of Devotion Paladin.")
+		unavailable("Holy Nimbus needs an Oath of Devotion Paladin.")
 		return
 	}
 	if reason := srd521.HolyNimbusReason(envelope.Build, sheet, now, intent.EntryID); reason != "" {

@@ -245,7 +245,7 @@ func BackpackMeasureReason(ctx context.Context, db statedb.DBTX, campaign, actor
 	}
 	i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == item })
 	if i < 0 {
-		return "Only an owned qualifying item can be measured.", nil
+		return "Only an item you own that fits can be measured.", nil
 	}
 	if readItemIdentity(gear[i].Properties).Identity == srd521.BackpackIdentity {
 		return "Nested Backpacks are not supported.", nil

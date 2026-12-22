@@ -45,7 +45,7 @@ func confirmScryingSave(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 	if save.Success {
 		receipt.Outcome = "The subject resists; no effect. You cannot Scry on this subject for 24 hours."
 	} else {
-		receipt.Outcome = "The subject failed its save. Only source admission and pending concentration are recorded; remote observation and sensor control are not qualified."
+		receipt.Outcome = "The subject failed its save. Edda records the spell and its Concentration, but not what the sensor sees or where it moves."
 		receipt.SensorPending = true
 		if p.Ruling.SensorDistance != nil {
 			if r.After == nil {

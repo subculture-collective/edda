@@ -48,13 +48,13 @@ type SunburstDarknessSource struct {
 // SunburstCurrentDarkness binds only the actual sole supported encounter
 // Darkness source, owned by its current first-PC caster. It never guesses
 // geometry or exposes an unknown caster/area. Other magical darkness or
-// mismatched persisted sources require separate adjudication.
+// mismatched persisted sources need a GM ruling.
 func SunburstCurrentDarkness(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, e *combat.Encounter, now int) (*SunburstDarknessSource, string, error) {
 	var env struct {
 		Build srd521.Build `json:"srd521"`
 	}
 	if json.Unmarshal(pc.Stats, &env) != nil {
-		return nil, "A qualified current spell area is required.", nil
+		return nil, "Choose a spell area that is active now.", nil
 	}
 	var conc *srd521.Concentration
 	var area *srd521.AreaCast
@@ -70,11 +70,11 @@ func SunburstCurrentDarkness(ctx context.Context, db statedb.DBTX, campaign uuid
 		return nil, "", nil
 	}
 	if magical && e.Zone.CasterID != pc.ID {
-		return nil, "The current area's spell interaction requires separate adjudication.", nil
+		return nil, "The current area's spell interaction needs a GM ruling.", nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || !srd521.CohortEntitledAt(&env.Build, srd521.CasterClassLevel(sheet), srd521.SunburstSpell) {
-		return nil, "The current area's spell interaction requires separate adjudication.", nil
+		return nil, "The current area's spell interaction needs a GM ruling.", nil
 	}
 	reason := "Sunburst needs an authenticated current spell-created Darkness overlap ruling."
 	if !live || !magical || pc.CurrentLocationID == nil || e.Zone.Spell != srd521.DarknessSpell || e.Zone.CasterID != pc.ID || e.Zone.CastID != conc.ID || area == nil || area.CastID != conc.ID || area.SlotLevel != e.Zone.Slot || e.Zone.Slot < 2 || e.Zone.Slot > 9 {

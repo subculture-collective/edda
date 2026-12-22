@@ -20,7 +20,7 @@ func prepareLandsAid(pc domain.PlayerCharacter, intent ActionIntent, encounter *
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Land's Aid needs the isolated Circle of the Land Druid.")
+		unavailable("Land's Aid needs a Circle of the Land Druid.")
 		return
 	}
 	if reason := srd521.LandsAidReason(sheet); reason != "" {

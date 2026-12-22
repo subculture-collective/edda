@@ -73,7 +73,7 @@ func PlanSpecialTravel(route TravelRoute, pace string, speed int, terrainExcepti
 	// Arctic equipment and environmental hazards are not established by this
 	// fixture; do not infer they are supplied by an unrelated immunity.
 	if route.Terrain == "arctic" && pace == PaceFast && !terrainException {
-		return plan, fmt.Errorf("Fast arctic travel requires supported equipment or qualifying special movement.")
+		return plan, fmt.Errorf("Fast arctic travel needs supported equipment or a special way of moving.")
 	}
 	if feet != *route.DistanceFeet {
 		return plan, fmt.Errorf("The exact %d-hour %s leg at this Speed covers %d feet, not the declared distance.", hours, pace, feet)

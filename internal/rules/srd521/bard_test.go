@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// bardSheet projects the isolated Bard at a fixture level with its edits.
+// bardSheet projects a Bard at a fixture level with its edits.
 func bardSheet(t *testing.T, level int, edit func(map[string]any)) (*CharacterSheet, error) {
 	t.Helper()
 	vitals := map[int]struct{ hp, xp int }{1: {10, 0}, 2: {17, 300}, 5: {38, 6500}, 9: {66, 48000}}[level]

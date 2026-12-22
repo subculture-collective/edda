@@ -10,14 +10,14 @@ import (
 
 const naturesVeilSource = "srd-5.2.1:content/ranger/natures-veil"
 
-// prepareNaturesVeil previews the isolated Ranger's Nature's Veil: a Bonus
+// prepareNaturesVeil previews a Ranger's Nature's Veil: a Bonus
 // Action on its own encounter turn that makes it Invisible until the end of
 // its next turn. It rolls and writes nothing.
 func prepareNaturesVeil(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Nature's Veil requires the isolated class feature Ranger of level 14 or more.")
+		unavailable("Nature's Veil requires a Ranger of level 14 or more.")
 		return
 	}
 	if reason := srd521.NaturesVeilReason(sheet); reason != "" {

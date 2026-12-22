@@ -145,7 +145,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 }
 
 // restingLastLongRest is where a fixture that rests saves its last Long
-// Rest's finish: the class feature fixture or the isolated Monk. It is nil
+// Rest's finish: the class feature fixture or a Monk. It is nil
 // for any other build.
 func restingLastLongRest(b *Build) **int {
 	switch {

@@ -214,7 +214,7 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 			return nil, err
 		}
 		if len(sources) == 0 {
-			return nil, RulingRefusal{Reason: "Flight without an active Fly spell requires adjudication."}
+			return nil, RulingRefusal{Reason: "Flight without an active Fly spell needs a GM ruling."}
 		}
 		grounded := false
 		fall.Flying = &grounded

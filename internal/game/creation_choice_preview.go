@@ -308,7 +308,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		}
 		if f := envelope.Build.CreationChoices; f != nil && f.WizardAdmission != nil {
 			a := f.WizardAdmission
-			receipt.Reason += fmt.Sprintf(" Confirm Wizard level 1 with a d6 Hit Die, Intelligence Spellcasting, Ritual Adept and Arcane Recovery. Class skills include %s. The admission records %d cantrips, a six-spell initial book and %d prepared spells.", strings.Join(a.Origin.ClassSkills, ", "), len(a.Cantrips), len(a.Prepared))
+			receipt.Reason += fmt.Sprintf(" Confirm Wizard level 1 with a d6 Hit Die, Intelligence Spellcasting, Ritual Adept and Arcane Recovery. Class skills include %s. You learn %d cantrips, a six-spell initial book and %d prepared spells.", strings.Join(a.Origin.ClassSkills, ", "), len(a.Cantrips), len(a.Prepared))
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/wizard/1")
 		}
 		if summary := envelope.Build.CreationChoices.AdmissionSummary(); summary != "" {

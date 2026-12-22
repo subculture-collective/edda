@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// The Channel Divinity effects the isolated Cleric and Paladin play (SRD 5.2.1
+// The Channel Divinity effects a Cleric and Paladin play (SRD 5.2.1
 // PDF pp. 37, 40 and 55; adapted, see Attribution). Each spends one use of the
 // class's pool. The Holy Symbol each presents is not tracked for the isolated
 // class fixtures: the fixture holds one.
@@ -197,7 +197,7 @@ func ChannelUnavailableReason(sheet *CharacterSheet, entry string) string {
 	case class == "":
 		return "Choose a Channel Divinity effect."
 	case level == 0 || !HasFeature(sheet, FeatureChannelDivinity):
-		return "Channel Divinity needs the isolated " + strings.ToUpper(class[:1]) + class[1:] + "."
+		return "Channel Divinity needs a " + strings.ToUpper(class[:1]) + class[1:] + "."
 	case ChannelDivinityLeft(sheet) < 1:
 		return "You have no Channel Divinity use left. A Short Rest regains one and a Long Rest all of them."
 	}

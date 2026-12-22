@@ -7,7 +7,7 @@ import (
 )
 
 // Choosing and changing a Sorcerer's spells (SRD 5.2.1 PDF pp. 64-65; adapted,
-// see Attribution), on the isolated class feature Sorcerer with the cast
+// see Attribution), on a Sorcerer with the cast
 // entitlement. The `sorcerer-choice` action changes the saved prepared spells
 // through the same preview, confirmation and receipt as the other
 // [creation choices](../../../docs/creation-choices.md). Its entry is one of:
@@ -106,7 +106,7 @@ func sorcererHeld(spells, always []string) (cantrips, leveled int) {
 func sorcererChoosable(id string, level int, always []string, cantrip bool) error {
 	listed, onList := SorcererListSpell(id)
 	if _, cohort := CohortSpellByID(id); !cohort || !onList {
-		return fmt.Errorf("%s is not a Sorcerer spell the fixture can cast.", id)
+		return fmt.Errorf("%s is not a Sorcerer spell you can cast.", id)
 	}
 	if slices.Contains(always, id) {
 		return fmt.Errorf("%s is always prepared by Draconic Spells.", listed.Name)
@@ -129,7 +129,7 @@ func sorcererChoosable(id string, level int, always []string, cantrip bool) erro
 // level, so a Long Rest alone never allows one.
 func ApplySorcererChoice(b *Build, level int, entry string) (*Build, *SorcererChoice, error) {
 	if !isSorcererCaster(b) || level < 1 || level > 20 {
-		return nil, nil, fmt.Errorf("Sorcerer choices need the isolated Sorcerer with the cast entitlement.")
+		return nil, nil, fmt.Errorf("Sorcerer choices need a Sorcerer who can cast spells.")
 	}
 	verb, rest, _ := strings.Cut(entry, "/")
 	parts := strings.Split(rest, "/")
@@ -212,7 +212,7 @@ func ApplySorcererChoice(b *Build, level int, entry string) (*Build, *SorcererCh
 func ResolveSorcererChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := SorcererLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || level < 1 {
-		return nil, nil, fmt.Errorf("Sorcerer choices need the isolated Sorcerer.")
+		return nil, nil, fmt.Errorf("Sorcerer choices need a Sorcerer.")
 	}
 	next, choice, err := ApplySorcererChoice(b, level, entry)
 	if err != nil {

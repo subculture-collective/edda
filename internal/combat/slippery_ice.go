@@ -34,7 +34,7 @@ func (e *Encounter) IceStep(actor, location uuid.UUID, transition, kind string) 
 	switch transition {
 	case "enter":
 		if occupied {
-			return fmt.Errorf("Already on the ice; adjudicate staying or leaving.")
+			return fmt.Errorf("Already on the ice: rule whether the step stays on it or leaves.")
 		}
 	case "stay", "leave":
 		if !occupied {
@@ -42,10 +42,10 @@ func (e *Encounter) IceStep(actor, location uuid.UUID, transition, kind string) 
 		}
 	case "outside":
 		if e.Ice == nil || occupied {
-			return fmt.Errorf("Adjudicate entering or leaving the ice.")
+			return fmt.Errorf("Rule whether the step enters or leaves the ice.")
 		}
 	default:
-		return fmt.Errorf("Explicitly adjudicate the next step's ice occupancy.")
+		return fmt.Errorf("Rule whether the next step is on ice.")
 	}
 	e.iceStep = transition
 	e.iceStepKind = kind

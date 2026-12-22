@@ -149,7 +149,7 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if live {
 			result.Preview.Available = false
-			result.Preview.Reason = "Stationary Flaming Sphere combat damage and movement are not qualified; end its Concentration before beginning an encounter."
+			result.Preview.Reason = "Edda can’t play a Flaming Sphere that was cast before the fight. End its Concentration before you start an encounter."
 		}
 	}
 	championInitiative := false
@@ -231,7 +231,7 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if air != nil {
 			if (encounter == nil || encounter.Status != "active") && intent.Kind != combat.EncounterStart {
 				result.Preview.Available = false
-				result.Preview.Reason = "The current no-air exposure needs GM breathing adjudication before non-encounter actions."
+				result.Preview.Reason = "The current no-air exposure needs a GM ruling on breathing before non-encounter actions."
 			}
 			if intent.Kind == combat.EncounterEndTurn {
 				now, err := ReadSpellClock(ctx, database, campaign.ID)
@@ -266,7 +266,7 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		case srd521.SpellCast:
 			if result.Cohort != nil && result.Cohort.Teleport != nil {
 				result.Preview.Available = false
-				result.Preview.Reason = "Teleportation needs separately adjudicated ice occupancy."
+				result.Preview.Reason = "Teleportation needs a GM ruling on the ice at its destination."
 			}
 		}
 	}
@@ -802,7 +802,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					(beast == nil) != (member.Beast == nil) ||
 					(beast != nil && member.Beast != nil && *beast != *member.Beast) {
 					p.Encounter = nil
-					return unavailable("The stat-block profile changed; the encounter requires adjudication.")
+					return unavailable("The stat-block profile changed; the encounter needs a GM ruling.")
 				}
 			}
 			if space := encounter.SpaceOf(actor.ID); space == nil || space.Revision != member.Space.Revision {
@@ -867,7 +867,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		legacy := json.Unmarshal(pc.Stats, &envelope) == nil && srd521.SupportsActionSurge(pc.Stats, pc.Level) && srd521.ActionSurgeUses(envelope.Build) == 1
 		if (!legacy && fixtureUses < 1) || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-			return unavailable("Action Surge requires the level-two Human Soldier Fighter or an isolated Fighter, with one available use.")
+			return unavailable("Action Surge requires the level-two Human Soldier Fighter or a Fighter, with one available use.")
 		}
 		if !active {
 			return unavailable("Action Surge requires your active ordinary encounter turn.")
@@ -980,7 +980,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				// A creature ruled inside a Heavily Obscured area can't be seen.
 				if spatialErr == nil && active && encounter.Unseen(target.ID) {
-					spatialErr = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
+					spatialErr = fmt.Errorf("You can't see this target; unseen attacks need a GM ruling.")
 				}
 				// Hurl Through Hell sent it through the Lower Planes.
 				if spatialErr == nil && active && encounter.Away(target.ID) {
@@ -994,7 +994,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					if err != nil {
 						spatialErr = err
 					} else if !sight.Seen {
-						spatialErr = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
+						spatialErr = fmt.Errorf("You can't see this target; unseen attacks need a GM ruling.")
 					}
 				}
 			}
@@ -1148,7 +1148,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				p.Options = append(p.Options, beastOptions(m, attacks)...)
 			} else {
-				p.Options = append(p.Options, target.Name+": ordinary fixture; NPC Unarmed Strike +2, 1 bludgeoning; speed 30 feet.")
+				p.Options = append(p.Options, target.Name+": Unarmed Strike +2, 1 Bludgeoning; speed 30 feet.")
 				// It has no approach rule: out of reach, it passes its turn.
 				if distance := *target.Space.DistanceFeet; distance > 5 {
 					p.Options = append(p.Options, fmt.Sprintf("%s starts %d feet away, beyond its 5-foot reach. It does not move closer; on its turn it does not attack while you stay beyond 5 feet.", target.Name, distance))
@@ -1568,13 +1568,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 			switch {
 			case patient && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
-				return unavailable("Patient Defense needs the isolated Monk of level 2 or more.")
+				return unavailable("Patient Defense needs a Monk of level 2 or more.")
 			case intent.EntryID == srd521.PatientDefenseFocusEntry && srd521.FocusLeft(sheet) < 1:
 				return unavailable("Patient Defense's Disengage and Dodge needs 1 Focus Point; none is left.")
 			case cunning && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureCunningAction)):
-				return unavailable("Cunning Action needs the isolated Rogue of level 2 or more.")
+				return unavailable("Cunning Action needs a Rogue of level 2 or more.")
 			case wind && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
-				return unavailable("Step of the Wind needs the isolated Monk of level 2 or more.")
+				return unavailable("Step of the Wind needs a Monk of level 2 or more.")
 			case intent.EntryID == srd521.StepOfTheWindFocusEntry && srd521.FocusLeft(sheet) < 1:
 				return unavailable("Step of the Wind's Disengage and Dash needs 1 Focus Point; none is left.")
 			}

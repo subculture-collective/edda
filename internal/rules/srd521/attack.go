@@ -249,7 +249,7 @@ func ResolveFixtureUnarmedAgainst(armorClass int, target IncomingAttack, dice Di
 	if armorClass < 1 || dice == nil {
 		return nil, fmt.Errorf("target and dice required")
 	}
-	return resolveAttackRoll("srd-5.2.1", "Unarmed Strike", derived(term("Fixture attack proficiency", 2, "d20-tests/attack-rolls")), 1, 0, "bludgeoning", armorClass, target, dice)
+	return resolveAttackRoll("srd-5.2.1", "Unarmed Strike", derived(term("Attack proficiency", 2, "d20-tests/attack-rolls")), 1, 0, "bludgeoning", armorClass, target, dice)
 }
 
 // resolveAttackRoll rolls two d20s when only Advantage or only Disadvantage

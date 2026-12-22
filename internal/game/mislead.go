@@ -99,7 +99,7 @@ func prepareMisleadOperation(ctx context.Context, db statedb.DBTX, c domain.Camp
 		}
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 		if err != nil {
-			return "No qualified current Speed.", nil
+			return "You have no Speed to move with.", nil
 		}
 		speed := sheet.WalkingSpeed()
 		enc, err := ReadEncounter(ctx, db, c.ID)
@@ -116,11 +116,11 @@ func prepareMisleadOperation(ctx context.Context, db statedb.DBTX, c domain.Camp
 			}
 		} else {
 			if sheet.Speed == nil {
-				return "No qualified current Speed.", nil
+				return "You have no Speed to move with.", nil
 			}
 			conditions, err := srd521.DecodeConditions(pc.Stats)
 			if err != nil {
-				return "No qualified current Speed.", nil
+				return "You have no Speed to move with.", nil
 			}
 			if conditions.Effects().SpeedZero {
 				speed = 0
@@ -133,7 +133,7 @@ func prepareMisleadOperation(ctx context.Context, db statedb.DBTX, c domain.Camp
 	} else if p.Choice == srd521.MisleadSense {
 		view := read(srd521.MisleadSensesKey)
 		if view == nil || view.Op.Perception == nil || !view.Op.Perception.Valid(*d) {
-			return "No current observations have been adjudicated at the double's point.", nil
+			return "The GM has recorded nothing to observe at the double's point.", nil
 		}
 		p.MisleadOperation = &view.Op
 	}

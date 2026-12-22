@@ -45,7 +45,7 @@ func readDeclaredSaveDamage(stats []byte) (*DeclaredSaveDamage, bool, error) {
 	decoder.DisallowUnknownFields()
 	var effect DeclaredSaveDamage
 	if err := decoder.Decode(&effect); err != nil {
-		return nil, true, fmt.Errorf("This effect declares facts the supported rules do not cover; it requires adjudication.")
+		return nil, true, fmt.Errorf("This effect declares facts the supported rules do not cover; it needs a GM ruling.")
 	}
 	return &effect, true, nil
 }
@@ -57,7 +57,7 @@ func (d *DeclaredSaveDamage) Effect() (srd521.SaveDamage, error) {
 	}
 	effect := srd521.SaveDamage{Ability: d.Ability, DC: *d.DC, DCKnown: *d.DCKnown, DamageType: d.DamageType, DiceCount: d.DiceCount, DieSides: d.DieSides}
 	if err := effect.Validate(); err != nil {
-		return srd521.SaveDamage{}, fmt.Errorf("This effect needs a supported ability, a DC from 1 to 30 and 1 to %d damage dice of one type; it requires adjudication.", srd521.SaveDamageMaxDice)
+		return srd521.SaveDamage{}, fmt.Errorf("This effect needs a supported ability, a DC from 1 to 30 and 1 to %d damage dice of one type; it needs a GM ruling.", srd521.SaveDamageMaxDice)
 	}
 	return effect, nil
 }

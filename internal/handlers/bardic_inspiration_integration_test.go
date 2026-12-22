@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// newBardTable is an isolated Bard of level with Charisma charisma, weaponless,
+// newBardTable is a Bard of level with Charisma charisma, weaponless,
 // facing the spatial fixture's foe.
 func newBardTable(t *testing.T, level, charisma int) *featureTable {
 	t.Helper()
@@ -85,7 +85,7 @@ func TestIntegrationBardicInspirationGivesOneDieToAnotherCreature(t *testing.T) 
 		t.Fatalf("preview: %+v", p)
 	}
 	for _, intent := range []game.ActionIntent{{Kind: srd521.BardicInspirationGive, EntryID: "x"}, {Kind: srd521.BardicInspirationGive, Ability: "strength"}, {Kind: srd521.BardicInspirationGive, Skill: "athletics"}, {Kind: srd521.BardicInspirationGive, SlotLevel: 1}} {
-		f.refused(intent, "isolated class feature Bard")
+		f.refused(intent, "a Bard")
 	}
 
 	// Self, an unoffered creature and a missing target are refused with no write.
@@ -234,15 +234,15 @@ func TestIntegrationFontOfInspirationRefusals(t *testing.T) {
 	// Not earned before level 5.
 	f := newBardTable(t, 4, 16)
 	f.spend(map[string]any{"inspiration_spent": 1})
-	f.refused(game.ActionIntent{Kind: srd521.FontOfInspirationUse, SlotLevel: 1}, "isolated class feature Bard")
+	f.refused(game.ActionIntent{Kind: srd521.FontOfInspirationUse, SlotLevel: 1}, "a Bard")
 	// No slot of that level left.
 	f = newBardTable(t, 5, 16)
 	f.spend(map[string]any{"inspiration_spent": 1, "slots_spent": []int{4}})
 	f.refused(game.ActionIntent{Kind: srd521.FontOfInspirationUse, SlotLevel: 1}, "No level 1 spell slot remains")
 	// A Fighter has neither feature.
 	f = newFighterTable(t, 5)
-	f.refused(game.ActionIntent{Kind: srd521.FontOfInspirationUse, SlotLevel: 1}, "isolated class feature Bard")
-	f.refused(game.ActionIntent{Kind: srd521.BardicInspirationGive}, "isolated class feature Bard")
+	f.refused(game.ActionIntent{Kind: srd521.FontOfInspirationUse, SlotLevel: 1}, "a Bard")
+	f.refused(game.ActionIntent{Kind: srd521.BardicInspirationGive}, "a Bard")
 }
 
 func TestIntegrationSuperiorInspirationRestoresUsesOnInitiativeOnly(t *testing.T) {

@@ -169,10 +169,10 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 			t.Fatal("retained physical component consumed")
 		}
 	}
-	if rec := call(owner, "GET", "/action?action_id="+req.ActionID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "pending concentration") || strings.Contains(rec.Body.String(), remote.String()) || strings.Contains(rec.Body.String(), "private_save") || strings.Contains(rec.Body.String(), f.target.String()) {
+	if rec := call(owner, "GET", "/action?action_id="+req.ActionID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Edda records the spell and its Concentration") || strings.Contains(rec.Body.String(), remote.String()) || strings.Contains(rec.Body.String(), "private_save") || strings.Contains(rec.Body.String(), f.target.String()) {
 		t.Fatalf("private receipt %d %s", rec.Code, rec.Body)
 	}
-	if rec := call(foreign, "GET", "/action?action_id="+req.ActionID.String(), ""); rec.Code < 400 || strings.Contains(rec.Body.String(), "pending concentration") {
+	if rec := call(foreign, "GET", "/action?action_id="+req.ActionID.String(), ""); rec.Code < 400 || strings.Contains(rec.Body.String(), "Edda records the spell and its Concentration") {
 		t.Fatal("foreign receipt")
 	}
 	if rec := call(owner, "GET", "/character", ""); rec.Code != 200 || strings.Contains(rec.Body.String(), "srd521_scrying") || strings.Contains(rec.Body.String(), remote.String()) {
@@ -180,7 +180,7 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 	}
 	var history string
 	f.must(testPool.QueryRow(ctx, "SELECT COALESCE(string_agg(llm_response||COALESCE(tool_calls::text,''),' '),'') FROM session_logs WHERE campaign_id=$1", f.campaign).Scan(&history))
-	if strings.Contains(history, remote.String()) || strings.Contains(history, "private_save") || strings.Contains(history, "pending concentration") {
+	if strings.Contains(history, remote.String()) || strings.Contains(history, "private_save") || strings.Contains(history, "Edda records the spell and its Concentration") {
 		t.Fatalf("public private save leak %s", history)
 	}
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration}), uuid.Nil))

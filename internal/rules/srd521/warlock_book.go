@@ -8,7 +8,7 @@ import (
 
 // One with Shadows, Gift of the Depths, Gift of the Protectors and the Book of
 // Shadows' conjuring (SRD 5.2.1 PDF pp. 73-74; adapted, see Attribution). Each
-// is a saved choice of the isolated Warlock that hooks into a system Edda
+// is a saved choice of a Warlock that hooks into a system Edda
 // already plays: the light ruling and the Invisibility spell (One with
 // Shadows), Water Breathing and the Speed on the sheet (Gift of the Depths),
 // the Pact of the Tome's book and the 0 Hit Points rules (Gift of the
@@ -191,7 +191,7 @@ func BookPageReason(b *Build, sheet *CharacterSheet, entry string) string {
 	case !ok:
 		return "Choose a character to write on the page or to erase from it."
 	case !HasFeature(sheet, FeatureGiftOfTheProtectors):
-		return "Gift of the Protectors needs the isolated Warlock of level 9 or higher that chose it."
+		return "Gift of the Protectors needs a Warlock of level 9 or higher that chose it."
 	case !BookPresent(b):
 		return "Your Book of Shadows has disappeared; conjure another as a Short or Long Rest finishes."
 	}
@@ -234,7 +234,7 @@ func ApplyBookPage(b *Build, sheet *CharacterSheet, entry string) (*BookPageRece
 func ProtectorsReason(b *Build, character string) string {
 	switch {
 	case b == nil || b.Features == nil || b.Class != "warlock" || !invocationHeld(b.Features.Invocations, FeatureGiftOfTheProtectors):
-		return "Gift of the Protectors needs the isolated Warlock that chose it."
+		return "Gift of the Protectors needs a Warlock that chose it."
 	case !BookPresent(b):
 		return "The Book of Shadows has disappeared."
 	case !slices.Contains(b.Features.BookNames, character):

@@ -2,7 +2,7 @@ package srd521
 
 import "fmt"
 
-// Channel Divinity for the isolated Cleric and Paladin fixtures (SRD 5.2.1 PDF
+// Channel Divinity for a Cleric and Paladin fixtures (SRD 5.2.1 PDF
 // pp. 36-40 and 53-57; adapted, see Attribution). One pool is shared by every
 // class effect, and each effect spends one use. They run only on the entitled
 // class feature fixtures and grant no class eligibility or production access.
@@ -100,7 +100,7 @@ func ChannelDivinityLeft(sheet *CharacterSheet) int {
 // from.
 func SpendChannelDivinity(b *Build, sheet *CharacterSheet) error {
 	if b == nil || b.Features == nil || !HasFeature(sheet, FeatureChannelDivinity) {
-		return fmt.Errorf("Channel Divinity needs the isolated Cleric or Paladin.")
+		return fmt.Errorf("Channel Divinity needs a Cleric or Paladin.")
 	}
 	if ChannelDivinityLeft(sheet) < 1 {
 		return fmt.Errorf("You have no Channel Divinity use left; a Short Rest regains one and a Long Rest all of them.")

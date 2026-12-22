@@ -226,17 +226,14 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("%s", sheet.UntrainedArmor)
 	}
 	if srd521.IsBarbarianFixture(sheet) {
-		add("Isolated test fixture. The terminal has no Barbarian movement or armor commands; use the web app.")
+		add("The terminal has no Barbarian movement or armor commands; use the web app.")
 	}
 	if srd521.IsBardFixture(sheet) {
-		add("Isolated test fixture. Skill values include Jack of All Trades. The terminal has no skill check command; confirm skill checks in the web app.")
+		add("Skill values include Jack of All Trades. The terminal has no skill check command; confirm skill checks in the web app.")
 	}
 
 	if srd521.IsCreationChoiceFixture(sheet) {
 		add("This character has no Armor Class, attacks, spells or class features yet. They come with the choice below, once it is confirmed.")
-	}
-	if srd521.IsFeatSelectionFixture(sheet) {
-		add("Isolated feat selection test fixture. Its class levels, background and species grant the feats below; character creation and advancement never produce it.")
 	}
 	if len(sheet.FeatGrants) > 0 {
 		lines = section(lines, "Feats")
@@ -335,7 +332,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if fall := sheet.Fall; fall != nil {
 		lines = section(lines, "Declared fall")
 		if fall.HeightFeet == nil {
-			add("A declared fall is waiting. /fall shows why it requires adjudication.")
+			add("A declared fall is waiting. /fall shows why it needs a GM ruling.")
 		} else {
 			landing := "solid ground"
 			if fall.Landing == "water" {
@@ -347,7 +344,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if effect := sheet.SaveDamage; effect != nil {
 		lines = section(lines, "Declared saving throw")
 		if effect.Ability == "" {
-			add("A declared effect is waiting. /saving-throw shows why it requires adjudication.")
+			add("A declared effect is waiting. /saving-throw shows why it needs a GM ruling.")
 		} else {
 			against := "a DC you don't know"
 			if effect.DC != nil {

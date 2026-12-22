@@ -525,9 +525,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.DetectMagicID:
-		outcome := "no adjudicated magic is sensed within 30 feet; this does not establish that none is present"
+		outcome := "no magic the GM has recorded is sensed within 30 feet; this does not establish that none is present"
 		if len(srd521.SensedDetectMagic(prepared.Magic)) > 0 {
-			outcome = "adjudicated magic is sensed within 30 feet; study visible auras with a Magic action"
+			outcome = "recorded magic is sensed within 30 feet; study visible auras with a Magic action"
 		}
 		result(first, outcome)
 	case spell.ID == srd521.SendingSpell:

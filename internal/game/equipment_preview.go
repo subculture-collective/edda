@@ -144,7 +144,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		return nil, err
 	}
 	if build := cmp.Or(e.Build.Armor, "none"); build != worn || e.Build.Shield != (shields == 1) {
-		p.Reason = "Inventory and build disagree; equipment changes require a reconciled fixture."
+		p.Reason = "The inventory and the character record disagree about what is worn, so equipment can’t change here."
 		return r, nil
 	}
 	key := equipmentActivationKey(selected.Properties)
@@ -194,7 +194,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	// The older caster fixtures state their components as always at hand, so
 	// they must keep a hand free. A class record's hands are read at each cast.
 	if hands := len(held.Drop); e.Build.Casting != nil && e.Build.Features == nil && (hands > 1 || (intent.Kind == srd521.EquipmentEquip && key == "shield" && hands >= 1)) {
-		p.Reason = "The supported caster fixture requires a free hand for spell components."
+		p.Reason = "This character needs a free hand for spell components."
 		return r, nil
 	}
 	now, err := ReadSpellClock(ctx, database, campaign.ID)

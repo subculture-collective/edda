@@ -126,7 +126,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && CanEndFeatureConcentration(b.Casting.Concentration.Spell) && kind == EndConcentration {
 		spell := b.Casting.Concentration.Spell
 		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
-			return nil, fmt.Errorf("no qualified %s concentration to end", ConcentrationLabel(spell))
+			return nil, fmt.Errorf("no %s concentration to end", ConcentrationLabel(spell))
 		}
 		level := fmt.Sprint(max(5, b.Casting.Concentration.CastSlotLevel))
 		if spell == ClairvoyanceSpell {
@@ -154,7 +154,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		case LongRest:
 			return FeatureLongRest(b, sheet, entry, actionID, now)
 		}
-		return nil, fmt.Errorf("the class feature fixture supports only a Short or Long Rest")
+		return nil, fmt.Errorf("this character can take only a Short or Long Rest")
 	}
 	if b == nil || (b.Class != "cleric" && !isCohortBuild(b)) || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || now < 0 {
 		return nil, fmt.Errorf("conscious supported caster and campaign clock required")

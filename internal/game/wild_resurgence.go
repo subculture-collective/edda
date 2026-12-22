@@ -33,7 +33,7 @@ func prepareWildResurgence(ctx context.Context, database statedb.DBTX, campaign 
 		return result, nil
 	}
 	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
-	p.Reason = "Wild Resurgence and Nature Magician need the isolated Druid."
+	p.Reason = "Wild Resurgence and Nature Magician need a Druid."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`

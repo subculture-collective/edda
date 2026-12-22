@@ -303,7 +303,7 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 	}
 	if check.Precipitation != "" {
 		if check.Kind != AbilityCheck || check.Ability != "wisdom" || check.Skill != "perception" || !HeavyPrecipitation(check.Precipitation) {
-			return nil, fmt.Errorf("weather applies only to a qualified Wisdom (Perception) check")
+			return nil, fmt.Errorf("weather applies only to a Wisdom (Perception) check")
 		}
 		check.Disadvantage = true
 		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, "whole-scene "+check.Precipitation)

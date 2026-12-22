@@ -81,7 +81,7 @@ func WildShapeRecord(form string) (Monster, string, error) {
 		return Monster{}, "", err
 	}
 	if m.Type != "beast" || m.CR != crText(f.num, f.den) || (m.Speeds["fly"] > 0) != f.fly {
-		return Monster{}, "", fmt.Errorf("%s is not the qualified Beast form", m.Name)
+		return Monster{}, "", fmt.Errorf("%s is not a Beast form Edda knows", m.Name)
 	}
 	return m, revision, nil
 }
@@ -218,7 +218,7 @@ func WildShapeReason(b *Build, sheet *CharacterSheet, entry string, now int) str
 	left, _ := resourceUses(sheet, FeatureWildShape)
 	switch {
 	case !HasFeature(sheet, FeatureWildShape) || b == nil || b.Features == nil:
-		return "Wild Shape needs the isolated Druid of level 2 or more with a known form."
+		return "Wild Shape needs a Druid of level 2 or more with a known form."
 	case !ok:
 		return "Choose one of your known Beast forms."
 	case !slices.Contains(b.Features.KnownForms, form):

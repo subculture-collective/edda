@@ -53,7 +53,7 @@ func RangerSlots(level int) [9]int {
 	return FullCasterSlots((level + 1) / 2)
 }
 
-// RangerAttacks is how many attacks the isolated Ranger's Attack action makes
+// RangerAttacks is how many attacks a Ranger's Attack action makes
 // on its own turn: 2 from level 5 (Extra Attack), otherwise 1. It counts only
 // the Attack action. A Bonus Action or Reaction attack is a single attack, and
 // the Fighter's and Monk's Extra Attack never add to it (AttacksPerAction takes
@@ -90,7 +90,7 @@ func validateRangerExpertise(level int, b *Build) error {
 
 func rangerFixture(b *Build, level int) (*FeatureFixture, error) {
 	if b == nil || b.Features == nil || b.Class != "ranger" || level < 1 || level > 20 {
-		return nil, fmt.Errorf("the isolated Ranger fixture is required")
+		return nil, fmt.Errorf("a Ranger is required")
 	}
 	return b.Features, nil
 }

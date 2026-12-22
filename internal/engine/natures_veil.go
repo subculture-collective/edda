@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// resolveNaturesVeil uses the isolated Ranger's Nature's Veil in the active
+// resolveNaturesVeil uses a Ranger's Nature's Veil in the active
 // encounter, whose Bonus Action the caller already spent. The spent use saves
 // with the character; the Veil itself lives in the encounter, which the caller
 // saves with the action.

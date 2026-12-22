@@ -58,7 +58,7 @@ func (c Conditions) IsUnconscious() bool { return c.Unconscious || c.Has(Conditi
 // Validate refuses a state the supported rules cannot produce.
 func (c Conditions) Validate() error {
 	if c.IsUnconscious() && !c.IsProne() {
-		return fmt.Errorf("an Unconscious actor is Prone; this condition state requires adjudication")
+		return fmt.Errorf("an Unconscious actor is Prone; this condition state needs a GM ruling")
 	}
 	return validateInstances(c.Instances)
 }
@@ -83,7 +83,7 @@ func DecodeConditions(stats []byte) (Conditions, error) {
 	decoder := json.NewDecoder(bytes.NewReader(envelope.Conditions))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&c); err != nil {
-		return Conditions{}, fmt.Errorf("this character has conditions the supported rules do not cover; actions require adjudication")
+		return Conditions{}, fmt.Errorf("this character has conditions the supported rules do not cover; actions need a GM ruling")
 	}
 	return c, c.Validate()
 }

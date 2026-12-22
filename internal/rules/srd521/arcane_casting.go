@@ -6,7 +6,7 @@ import (
 )
 
 // Arcane casting (SRD 5.2.1 PDF pp. 64-69 and 77-79 and 104-106; adapted, see
-// Attribution): the isolated class feature Sorcerer and Wizard cast cohort
+// Attribution): a Sorcerer and Wizard cast cohort
 // spells through the spell cohort path. A Sorcerer casts with Charisma and a
 // Wizard with Intelligence, each from its own slot table and slot ledger. The
 // entitlement is `casting.spell_cohort` with ArcaneCastProfile beside the class
@@ -519,7 +519,7 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureSorcererSpellcasting || c.ID == FeatureWizardSpellcasting {
-			c.Label, c.Playable = fmt.Sprintf("Spellcasting (%s; the entitled cohort spells are playable)", abilityLabel(ability)), true
+			c.Label, c.Playable = fmt.Sprintf("Spellcasting (%s)", abilityLabel(ability)), true
 		}
 	}
 	sheet.Concentration = b.Casting.Concentration
@@ -539,7 +539,7 @@ func abilityLabel(ability string) string {
 // an encounter).
 func FlexibleCastingReason(b *Build, sheet *CharacterSheet, kind string, slot int) string {
 	if b == nil || b.Features == nil || b.Class != "sorcerer" || !HasFeature(sheet, FeatureFontOfMagic) {
-		return "Flexible Casting requires the isolated class feature Sorcerer of level 2 or higher."
+		return "Flexible Casting requires a Sorcerer of level 2 or higher."
 	}
 	if sheet.HP.Value < 1 {
 		return "Flexible Casting needs at least 1 Hit Point."

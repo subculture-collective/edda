@@ -94,13 +94,13 @@ func LayOnHandsPool(level int) int {
 	return LayOnHandsPerLevel * level
 }
 
-// IsPaladinFixture reports a sheet projected from the isolated Paladin.
+// IsPaladinFixture reports a sheet projected from a Paladin.
 func IsPaladinFixture(sheet *CharacterSheet) bool { return fixtureClassLevel(sheet, "paladin") > 0 }
 
 // PaladinLevel is the Paladin's class level, or 0 for any other sheet.
 func PaladinLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "paladin") }
 
-// PaladinAttacks is how many attacks the isolated Paladin's Attack action
+// PaladinAttacks is how many attacks a Paladin's Attack action
 // makes on its own turn: 2 from level 5 (Extra Attack), otherwise 1. Like the
 // Fighter's count it is a total, so it never adds to another class's.
 func PaladinAttacks(sheet *CharacterSheet) int {
@@ -150,7 +150,7 @@ func LayOnHandsReason(sheet *CharacterSheet) string {
 	pool, _ := resourceUses(sheet, FeatureLayOnHands)
 	switch {
 	case !HasFeature(sheet, FeatureLayOnHands) || !IsPaladinFixture(sheet):
-		return "Lay On Hands needs the isolated Paladin."
+		return "Lay On Hands needs a Paladin."
 	case sheet.HP.Value < 1:
 		return "You need at least 1 Hit Point to use Lay On Hands."
 	case pool < 1:

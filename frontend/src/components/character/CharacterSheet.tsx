@@ -143,7 +143,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
           choices={['colossus-slayer', 'horde-breaker', ...(character.sheet.capabilities.some(entry => entry.id === 'defensive-tactics') ? ['escape-the-horde', 'multiattack-defense'] : [])]} />}
       {character.sheet?.scope.startsWith('ranger-') && character.sheet.capabilities.some(entry => entry.id === 'deft-explorer') &&
         <DeftExplorer key={'deft:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet ? <RulesSheet sheet={localPaces && !character.sheet.travel_paces?.length ? { ...character.sheet, travel_paces: localPaces } : character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Rules projection unavailable for this build.'}</p>}
+      {character.sheet ? <RulesSheet sheet={localPaces && !character.sheet.travel_paces?.length ? { ...character.sheet, travel_paces: localPaces } : character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Edda can’t work out this character’s rules sheet.'}</p>}
     </HudPanel>;
   }
   const statEntries = Object.entries(character.stats);

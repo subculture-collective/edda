@@ -7,7 +7,7 @@ import (
 )
 
 // Rage (SRD 5.2.1 PDF pp. 28-29; adapted, see Attribution). Edda plays its
-// entry, extension and ending on the isolated class feature Barbarian, its
+// entry, extension and ending on a Barbarian, its
 // Resistance, Rage Damage and Strength Advantage, and its recovery on rests.
 // It imposes no casting restriction: no fixture that can Rage can cast.
 const (
@@ -174,7 +174,7 @@ func RageEntryReason(b *Build, sheet *CharacterSheet) string {
 	current, _ := RageUses(sheet)
 	switch {
 	case !HasFeature(sheet, FeatureRage) || b == nil || b.Features == nil:
-		return "Rage requires the isolated class feature Barbarian."
+		return "Rage requires a Barbarian."
 	case IsHeavyArmor(b.Armor):
 		return "You can't enter a Rage while wearing Heavy armor."
 	case current < 1:

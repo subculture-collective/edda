@@ -196,7 +196,7 @@ func TestIntegrationMislead67ControlAndSense(t *testing.T) {
 	move := srd521.MisleadSpell + ":" + srd521.MisleadMove
 	sense := srd521.MisleadSpell + ":" + srd521.MisleadSense
 	f.refused(castIntent(move, 0), "GM route and your own")
-	f.refused(castIntent(sense, 0), "No current observations")
+	f.refused(castIntent(sense, 0), "The GM has recorded nothing to observe")
 	tooFar, max := 61, 60
 	path := srd521.MisleadRoute{Cast: d.Cast, Scene: d.Scene, From: d.Point, To: uuid.New(), Distance: &tooFar}
 	draft := srd521.MisleadBehavior{Gesture: "points at the shutter", Speech: "Please wait outside.", Behavior: "walks in a slow circle"}
@@ -250,7 +250,7 @@ func TestIntegrationMislead67ControlAndSense(t *testing.T) {
 	apply(game.MisleadOperation{Route: &path2})
 	apply(game.MisleadOperation{Behavior: &draft})
 	f.refused(castIntent(move, 0), "")
-	f.refused(castIntent(sense, 0), "No current observations")
+	f.refused(castIntent(sense, 0), "The GM has recorded nothing to observe")
 	vision, sound := "The closed blue chest", "A private bell note"
 	view := srd521.MisleadPerception{Cast: d.Cast, Scene: d.Scene, Point: d.Point, Visible: &vision, Audible: &sound}
 	if w := stage(testUserID, game.MisleadOperation{Perception: &view}); w.Code < 400 {

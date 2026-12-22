@@ -13,8 +13,8 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
-// wizardOnlyReason refuses Cleric-only previews for the isolated Wizard.
-const wizardOnlyReason = "This is not supported for the isolated Wizard fixture."
+// wizardOnlyReason refuses Cleric-only previews for a Wizard.
+const wizardOnlyReason = "Edda doesn’t support this for this character."
 
 // acidArrowEncounterReason explains the only supported turn ownership.
 const acidArrowEncounterReason = "Acid Arrow needs your turn in an active encounter: its delayed damage happens at the end of the target's next turn, and no other timing is supported."
@@ -118,7 +118,7 @@ func applyAcidArrowTarget(ctx context.Context, database statedb.DBTX, campaign d
 	if spatial == nil {
 		switch {
 		case !*target.Space.LineOfSight:
-			spatial = fmt.Errorf("No clear line of sight; unseen attacks require adjudication.")
+			spatial = fmt.Errorf("No clear line of sight; unseen attacks need a GM ruling.")
 		case target.Space.Cover == "total":
 			spatial = fmt.Errorf("Total cover blocks this attack.")
 		case *target.Space.DistanceFeet > srd521.AcidArrowRangeFeet:
@@ -126,7 +126,7 @@ func applyAcidArrowTarget(ctx context.Context, database statedb.DBTX, campaign d
 		}
 	}
 	if spatial == nil && encounter.Unseen(target.ID) {
-		spatial = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
+		spatial = fmt.Errorf("You can't see this target; unseen attacks need a GM ruling.")
 	}
 	// Declared light must also let the caster see the target.
 	if spatial == nil && target.Space.Light != "" {
@@ -139,7 +139,7 @@ func applyAcidArrowTarget(ctx context.Context, database statedb.DBTX, campaign d
 		if err != nil {
 			spatial = err
 		} else if !sight.Seen {
-			spatial = fmt.Errorf("You can't see this target; unseen attacks require adjudication.")
+			spatial = fmt.Errorf("You can't see this target; unseen attacks need a GM ruling.")
 		}
 	}
 	if spatial != nil {

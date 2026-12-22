@@ -201,7 +201,7 @@ func DivineStrikeDice(level int) int {
 func DivineStrikeReason(sheet *CharacterSheet, r *AttackReceipt, ownTurn, usedThisTurn bool) string {
 	switch {
 	case !HasFeature(sheet, FeatureDivineStrike):
-		return "Divine Strike needs the isolated Cleric of level 7 or higher that chose it for Blessed Strikes."
+		return "Divine Strike needs a Cleric of level 7 or higher that chose it for Blessed Strikes."
 	case !ownTurn:
 		return "Divine Strike works only on your own turn."
 	case usedThisTurn:
@@ -231,7 +231,7 @@ func ApplyDivineStrike(sheet *CharacterSheet, r *AttackReceipt, damageType strin
 	return nil
 }
 
-// ClericLevel is the isolated Cleric's level, or 0.
+// ClericLevel is a Cleric's level, or 0.
 func ClericLevel(sheet *CharacterSheet) int {
 	if !IsClassFeatureFixture(sheet) || !strings.HasPrefix(sheet.Scope, "cleric-") {
 		return 0

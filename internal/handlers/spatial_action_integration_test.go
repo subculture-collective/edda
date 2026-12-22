@@ -260,7 +260,7 @@ func TestIntegrationSpatialEndTurnPreviewSaysWhetherFoeAttacks(t *testing.T) {
 	for name, tc := range map[string]struct{ facts, want string }{
 		"within reach": {`"distance_feet":5,"line_of_sight":true,"cover":"none"`, "End turn resolves the NPC turn through saved dice mechanics."},
 		"total cover":  {`"distance_feet":5,"line_of_sight":true,"cover":"total"`, "End turn: Practice foe does not attack Mira. Total cover blocks this attack."},
-		"no sight":     {`"distance_feet":5,"line_of_sight":false,"cover":"none"`, "End turn: Practice foe does not attack Mira. No clear line of sight; unseen attacks require adjudication."},
+		"no sight":     {`"distance_feet":5,"line_of_sight":false,"cover":"none"`, "End turn: Practice foe does not attack Mira. No clear line of sight; unseen attacks need a GM ruling."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSpatialFixture(t)

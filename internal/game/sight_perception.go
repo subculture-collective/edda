@@ -179,7 +179,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	result.Sight = &sight
 	p.Available = true
 	p.Reason = ""
-	p.Options = []string{fmt.Sprintf("Sight-based Wisdom (Perception): declared %s light, %s obscurement%s; %s. The outcome requires adjudication; no scene effect or time cost.", sight.Light, sight.Obscurement, darkvision, mode)}
+	p.Options = []string{fmt.Sprintf("Sight-based Wisdom (Perception): declared %s light, %s obscurement%s; %s. The outcome needs a GM ruling; no scene effect or time cost.", sight.Light, sight.Obscurement, darkvision, mode)}
 	p.SourceIDs = append(p.SourceIDs, sight.SourceIDs...)
 	return result, nil
 }

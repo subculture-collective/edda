@@ -75,7 +75,7 @@ func SuggestCharacterActions(ctx context.Context, campaign domain.Campaign, pc d
 				preview.SourceIDs = append(preview.SourceIDs, "known-location:"+scene.ID.String())
 			}
 			intent := preview.Intent
-			result.Candidates = append(result.Candidates, ActionSuggestion{ID: "skill:" + skill, Text: text, Reason: "Your current sheet supports this skill check. Circumstances and outcomes require adjudication.", Intent: &intent, SourceIDs: preview.SourceIDs})
+			result.Candidates = append(result.Candidates, ActionSuggestion{ID: "skill:" + skill, Text: text, Reason: "Your current sheet supports this skill check. Circumstances and outcomes need a GM ruling.", Intent: &intent, SourceIDs: preview.SourceIDs})
 		}
 	}
 	if err := ctx.Err(); err != nil {

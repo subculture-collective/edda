@@ -29,7 +29,7 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 		return result, nil
 	}
 	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
-	p.Reason = "Pact of the Blade needs the isolated Warlock with that invocation."
+	p.Reason = "Pact of the Blade needs a Warlock with that invocation."
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}

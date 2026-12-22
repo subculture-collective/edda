@@ -19,7 +19,7 @@ func (e *Engine) PreviewChampionInitiative(ctx context.Context, campaignID uuid.
 	intent := game.ActionIntent{ActorID: pc.ID, Kind: combat.EncounterStart}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || !srd521.HasRemarkableAthlete(sheet) {
-		return &game.ActionPreview{Intent: intent, Reason: "Champion Initiative is unavailable: no qualified isolated Champion is acting."}, nil
+		return &game.ActionPreview{Intent: intent, Reason: "Champion Initiative is unavailable: no Champion is acting."}, nil
 	}
 	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
 	if err != nil {

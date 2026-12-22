@@ -120,7 +120,7 @@ for (const width of [1440, 390]) {
     expect(game.actions).toEqual([]);
   });
 
-  for (const admit of [false, true]) test(`${admit ? 'admits an isolated Barbarian with equipment' : 'takes a starting equipment package'} once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
+  for (const admit of [false, true]) test(`${admit ? 'admits a Barbarian with equipment' : 'takes a starting equipment package'} once, surviving a lost response and reload, at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let taken = false;
     let lose = true;
@@ -213,7 +213,7 @@ for (const width of [1440, 390]) {
       const receipt = {
         rules_version: 'srd-5.2.1', kind: 'starting-equipment', class: 'fighter', class_level: 1, choice: 'c',
         name: 'Fighter starting equipment package C', gold_pieces: 155, source_ids: ['srd-5.2.1:character/level/fighter/1'],
-        reason: 'Fighter level 1 admission confirmed.',
+        reason: 'Fighter level 1 confirmed.',
       };
       saved = { ...startingEquipmentResult(request.action_id), narrative: receipt.reason, resolution_events: [
         { type: 'srd_creation_choice', label: 'Creation choice', outcome: receipt.name, details: { receipt } },

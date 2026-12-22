@@ -103,7 +103,7 @@ func (e *Engine) DeclareAir(ctx context.Context, campaign, owner uuid.UUID, d ga
 			active = &game.Suffocation{ID: uuid.New(), Location: d.Location, Mode: d.Mode, StartedAt: now, Mod: mod, BreathSeconds: srd521.BreathLimitSeconds(mod)}
 		} else {
 			if active.Mode == srd521.ChokingMode && d.Mode == srd521.AirlessMode {
-				return nil, RulingRefusal{Reason: "Adjudicate actual resumed breathing before beginning a new breath hold."}
+				return nil, RulingRefusal{Reason: "Rule that breathing has resumed before beginning a new breath hold."}
 			}
 			// Adjudicated continuation or choking retains the original interval.
 			active.Location = d.Location

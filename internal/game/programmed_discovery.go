@@ -185,7 +185,7 @@ func prepareProgrammedDiscovery(ctx context.Context, db statedb.DBTX, campaign d
 			return nil, err
 		}
 		if e != nil && e.Status == "active" {
-			p.Reason = "Programmed Illusion inspection is qualified outside encounters only."
+			p.Reason = "Programmed Illusion inspection works only outside encounters."
 			return r, nil
 		}
 	}

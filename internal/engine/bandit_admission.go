@@ -44,7 +44,7 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 		return ErrRulingNotFound
 	}
 	if !d.Valid() {
-		return RulingRefusal{Reason: "Choose a disclosed creature, a supported stat block, exact current distance and confirmed visible unobscured ground geometry, or revoke the reviewed admission."}
+		return RulingRefusal{Reason: "Choose a disclosed creature, a supported stat block, exact current distance and confirmed visible unobscured ground geometry, or remove the foe you reviewed."}
 	}
 	tx, done, err := e.beginRuling(ctx, campaign, owner)
 	if err != nil {
@@ -75,13 +75,13 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 	}
 	q := scene.Candidates[i]
 	if q.Revision != d.Revision {
-		return RulingRefusal{Reason: "Refresh the same actor, creature and scene before changing initiative admission.", Conflict: true}
+		return RulingRefusal{Reason: "Refresh the same actor, creature and scene before changing who joins the next fight.", Conflict: true}
 	}
 	if *d.Admit && (q.NeedsFreshAttestation != (d.FreshUninjured != nil && *d.FreshUninjured) || !q.NeedsFreshAttestation && d.FreshUninjured != nil) {
 		return RulingRefusal{Reason: "Attest a disclosed creature is fresh and uninjured only when its Hit Points are uninitialized."}
 	}
 	if !*d.Admit && !q.Admitted {
-		return RulingRefusal{Reason: "No current admission to revoke.", Conflict: true}
+		return RulingRefusal{Reason: "This creature is not in the next fight.", Conflict: true}
 	}
 	if *d.Admit {
 		slug := d.StatBlock
@@ -103,7 +103,7 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 		}
 		// A request without a stat block replaces the others.
 		if d.StatBlock != "" && others >= game.MaxAdmittedFoes {
-			return RulingRefusal{Reason: fmt.Sprintf("%d creatures are already admitted for this character. Withdraw one first.", others), Conflict: true}
+			return RulingRefusal{Reason: fmt.Sprintf("%d creatures are already added for this character. Remove one first.", others), Conflict: true}
 		}
 	}
 	if err := game.SaveBanditAdmission(ctx, tx, campaign, d, q); err != nil {

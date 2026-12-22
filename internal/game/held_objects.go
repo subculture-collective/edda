@@ -130,7 +130,7 @@ func (h HeldObjects) Note() string {
 	if len(names) > 1 {
 		verb, pronoun = "stay", "they are"
 	}
-	return fmt.Sprintf("%s %s equipped: Edda cannot tell whether %s held or worn, so that needs adjudication.", joinNames(names), verb, pronoun)
+	return fmt.Sprintf("%s %s equipped: Edda cannot tell whether %s held or worn, so that needs a GM ruling.", joinNames(names), verb, pronoun)
 }
 
 func joinNames(names []string) string {

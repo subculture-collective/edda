@@ -75,7 +75,6 @@ func TestSheetShowsJackOfAllTradesAndItsTerminalLimit(t *testing.T) {
 
 func TestSheetShowsFeatGrantsAndOpenFeats(t *testing.T) {
 	wantInView(t, fixtureRecord(t, "feat_selection.json", 4, 36, 2700), []string{
-		"Isolated feat selection test fixture.",
 		"Background origin feat (Soldier): open",
 		"Human Versatile origin feat: unavailable. Choose the earlier open feat first.",
 		"Open feat grant (taken once)",

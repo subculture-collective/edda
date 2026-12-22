@@ -28,7 +28,7 @@ func (d AirDeclaration) Validate() error {
 	case srd521.AirlessMode, srd521.ChokingMode, srd521.BreathingMode:
 		return nil
 	}
-	return fmt.Errorf("Explicitly adjudicate non-water airless exposure, choking, or resumed breathing.")
+	return fmt.Errorf("Rule on non-water airless exposure, choking, or resumed breathing.")
 }
 
 type Suffocation struct {

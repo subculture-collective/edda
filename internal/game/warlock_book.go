@@ -31,7 +31,7 @@ func prepareWarlockBook(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
-	p.Reason = "Gift of the Protectors needs the isolated Warlock that chose it."
+	p.Reason = "Gift of the Protectors needs a Warlock that chose it."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`

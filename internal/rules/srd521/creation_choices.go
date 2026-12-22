@@ -81,12 +81,12 @@ func (f *CreationChoiceFixture) chosen(class string) string {
 // CreationChoiceFixture is the isolated entitlement and the choice saved on it.
 type CreationChoiceFixture struct {
 	Origin *OriginRecord `json:"origin,omitempty"`
-	// BarbarianAdmission is the class-specific half of the isolated Barbarian
+	// BarbarianAdmission is the class-specific half of a Barbarian
 	// level-one admission. Origin retains score and language history until it
 	// is complete. Confirming equipment is the only transition to a playable
 	// class-feature fixture.
 	BarbarianAdmission *BarbarianAdmission `json:"barbarian_admission,omitempty"`
-	// FighterAdmission is the class-specific half of the isolated Fighter
+	// FighterAdmission is the class-specific half of a Fighter
 	// level-one admission. It remains fixture-only until starting equipment is
 	// confirmed and the feature fixture is saved.
 	FighterAdmission *FighterAdmission `json:"fighter_admission,omitempty"`
@@ -293,7 +293,7 @@ func (f *CreationChoiceFixture) admissionOriginComplete(abilities map[string]int
 // confirmation path persists its spell cohort beside this feature fixture.
 func (f *CreationChoiceFixture) BardFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validBardAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Bard admission is required")
+		return nil, nil, fmt.Errorf("the Bard’s level 1 choices are not complete")
 	}
 	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, BardInstruments: slices.Clone(f.BardAdmission.Instruments)}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: BardCastProfile, Entitled: true, Spells: slices.Clone(f.BardAdmission.Spells)}}, nil
 }
@@ -303,7 +303,7 @@ func (f *CreationChoiceFixture) BardFeatureFixture(b *Build, level int) (*Featur
 // feature fixture.
 func (f *CreationChoiceFixture) SorcererFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validSorcererAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Sorcerer admission is required")
+		return nil, nil, fmt.Errorf("the Sorcerer’s level 1 choices are not complete")
 	}
 	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, SorcererTraining: true}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true, Spells: slices.Clone(f.SorcererAdmission.Spells)}}, nil
 }
@@ -313,7 +313,7 @@ func (f *CreationChoiceFixture) SorcererFeatureFixture(b *Build, level int) (*Fe
 // fixture.
 func (f *CreationChoiceFixture) WizardFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validWizardAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Wizard admission is required")
+		return nil, nil, fmt.Errorf("the Wizard’s level 1 choices are not complete")
 	}
 	a := f.WizardAdmission
 	book, _ := InitialSpellbook(a.Cantrips, a.Book)

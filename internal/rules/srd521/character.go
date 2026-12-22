@@ -26,10 +26,10 @@ type Build struct {
 	// writes them.
 	Bard      *BardFixture      `json:"bard,omitempty"`
 	Barbarian *BarbarianFixture `json:"barbarian,omitempty"`
-	// Features is the isolated Barbarian or Monk class feature fixture's
+	// Features is a Barbarian or Monk class feature fixture's
 	// entitlement.
 	Features *FeatureFixture `json:"features,omitempty"`
-	// Monk is the isolated Monk's entitlement.
+	// Monk is a Monk's entitlement.
 	Monk *MonkFixture `json:"monk,omitempty"`
 	// Multiclass is the isolated multiclass fixture's entitlement.
 	Multiclass *MulticlassFixture `json:"multiclass,omitempty"`
@@ -111,7 +111,7 @@ type CharacterSheet struct {
 	// Senses are the senses a live spell gives the character, such as the
 	// Darkvision spell's 150 feet.
 	Senses []SheetSense `json:"senses,omitempty"`
-	// ClimbSpeed and SwimSpeed are the isolated Ranger's Roving Speeds in feet,
+	// ClimbSpeed and SwimSpeed are a Ranger's Roving Speeds in feet,
 	// equal to its Speed; 0 without the feature.
 	ClimbSpeed int `json:"climb_speed,omitempty"`
 	SwimSpeed  int `json:"swim_speed,omitempty"`
@@ -143,13 +143,13 @@ type CharacterSheet struct {
 	// TemporaryHPOffer is a grant of Temporary Hit Points waiting for the
 	// character's keep-or-replace choice; 0 when none waits.
 	TemporaryHPOffer int `json:"temporary_hp_offer,omitempty"`
-	// RageDamage is the isolated Barbarian's Rage Damage.
+	// RageDamage is a Barbarian's Rage Damage.
 	RageDamage int `json:"rage_damage,omitempty"`
 	// WizardLevel records the confirmed class level for mixed Wizard casts.
 	WizardLevel int `json:"wizard_level,omitempty"`
 	// MonkLevel is the class level of the isolated Monk fixture.
 	MonkLevel int `json:"monk_level,omitempty"`
-	// FocusSaveDC is the isolated Monk's Focus save DC from Monk level 2.
+	// FocusSaveDC is a Monk's Focus save DC from Monk level 2.
 	FocusSaveDC *Value `json:"focus_save_dc,omitempty"`
 	// QuiveringPalm is the creature the isolated Open Hand Monk's vibrations
 	// are in, from Monk level 17.
@@ -175,7 +175,7 @@ type CharacterSheet struct {
 	FighterMasteryOptions []string      `json:"fighter_mastery_options,omitempty"`
 	Progression           Progression   `json:"progression"`
 	Spellcasting          *Spellcasting `json:"spellcasting,omitempty"`
-	// Spellbook is the isolated Wizard's saved spells, shown to its owner.
+	// Spellbook is a Wizard's saved spells, shown to its owner.
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.
 	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
@@ -307,7 +307,7 @@ func projectAbilitiesWith(sheet *CharacterSheet, b *Build, raise func(name strin
 }
 
 // Project supports the level-one Fighter and unarmored Cleric casting fixtures
-// and the isolated Wizard, Spirit Guardians and class feature fixtures, each
+// and a Wizard, Spirit Guardians and class feature fixtures, each
 // with the character's saved damage Resistances. It rejects unsupported input
 // rather than manufacturing unearned features.
 func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {

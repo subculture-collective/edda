@@ -46,7 +46,7 @@ func rejectWrite(t *testing.T, table, operation string) func() {
 	}
 }
 
-// guardianTable is one campaign with the isolated Cleric and one known foe.
+// guardianTable is one campaign with a Cleric and one known foe.
 type guardianTable struct {
 	t                                  *testing.T
 	campaign, cleric, foe, location    uuid.UUID

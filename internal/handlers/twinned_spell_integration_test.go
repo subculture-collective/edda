@@ -26,7 +26,7 @@ func TestIntegrationTwinnedHoldUsesPaidAndEffectiveLevels(t *testing.T) {
 	}
 	f.act(combat.EncounterStart, "", f.target, 18, 1, 1)
 	f.refused(castIntent("fireball+twinned-spell", 3), "not played")
-	f.refused(castIntent("hold-person+twinned-spell", 9), "higher-level additional creature")
+	f.refused(castIntent("hold-person+twinned-spell", 9), "affects no additional creature")
 	p := f.cast("hold-person", 2)
 	if !p.Available || p.MaxTargets > 1 || len(p.Targets) != 2 {
 		t.Fatalf("ordinary Hold Person: %+v", p)

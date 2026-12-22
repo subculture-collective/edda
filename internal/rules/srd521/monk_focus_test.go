@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// focusMonk projects the isolated Monk with Dexterity 16, Strength 10 and
+// focusMonk projects a Monk with Dexterity 16, Strength 10 and
 // the given Wisdom score and fixture.
 func focusMonk(t *testing.T, level, wisdom int, f MonkFixture) (*Build, *CharacterSheet, error) {
 	t.Helper()

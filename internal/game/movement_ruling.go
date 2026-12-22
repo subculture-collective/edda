@@ -51,7 +51,7 @@ func (r MovementRuling) Validate() error {
 	switch r.Check {
 	case "not-required", "required-unresolved", "required-passed":
 	default:
-		return errors.New("Declare whether a check is required or already successfully adjudicated.")
+		return errors.New("Declare whether a check is required or already passed.")
 	}
 	if r.Ice != "" {
 		if r.IceStepKind != combat.EncounterMove && r.IceStepKind != combat.EncounterApproach && r.IceStepKind != combat.EncounterRetreat {
@@ -128,7 +128,7 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 	}
 	if r == nil {
 		if e.IceTracked() {
-			return nil, false, errors.New("Ask the GM to adjudicate the next step across or away from known slippery ice.")
+			return nil, false, errors.New("Ask the GM to rule on the next step across or away from known slippery ice.")
 		}
 		return nil, false, nil
 	}
@@ -136,7 +136,7 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		return nil, false, errors.New("Movement ruling changed; ask the GM to declare the next step again.")
 	}
 	if r.Check == "required-unresolved" {
-		return nil, false, errors.New("The GM must adjudicate the required movement check before this step.")
+		return nil, false, errors.New("The GM must rule on the required movement check before this step.")
 	}
 	if r.Mode == "walk" {
 		if r.Ice != "" || e.IceTracked() {
@@ -171,7 +171,7 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
-		return nil, false, errors.New("A qualified current Speed is required.")
+		return nil, false, errors.New("You need a Speed for this.")
 	}
 	if r.acrobatic() && !srd521.HasFeature(sheet, srd521.FeatureAcrobaticMovement) {
 		return nil, false, errors.New("this crossing needs an unarmored Monk of level 9 or higher without a Shield")

@@ -6,7 +6,7 @@ import (
 )
 
 // Bard Expertise and the College of Lore's Bonus Proficiencies (SRD 5.2.1 PDF
-// pp. 32 and 35; adapted, see Attribution), on the isolated Bard class feature
+// pp. 32 and 35; adapted, see Attribution), on a Bard class feature
 // fixture. Expertise doubles the Proficiency Bonus for two skills the Bard is
 // proficient in from Bard level 2, and for two more from level 9. A College of
 // Lore Bard of level 3 or more gains proficiency in three skills of its
@@ -68,10 +68,10 @@ func validateBardSkills(level int, b *Build) error {
 	return nil
 }
 
-// bardFixture checks that b is the isolated Bard class feature fixture.
+// bardFixture checks that b is a Bard class feature fixture.
 func bardFixture(b *Build, level int) error {
 	if b == nil || b.Features == nil || b.Class != "bard" || level < 1 || level > 20 {
-		return fmt.Errorf("the isolated Bard fixture is required")
+		return fmt.Errorf("a Bard is required")
 	}
 	return nil
 }

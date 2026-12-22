@@ -353,7 +353,7 @@ func TestIntegrationEvasionDeclaredSave(t *testing.T) {
 	}
 	unavailable(f.previewIntent(intent("s1")), "No declared effect")
 	f.declare(`{"id":"s1","ability":"dexterity","dc":14,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6,"damage":3}`)
-	unavailable(f.previewIntent(intent("s1")), "requires adjudication")
+	unavailable(f.previewIntent(intent("s1")), "needs a GM ruling")
 	if got := f.sheet().SaveDamage; got == nil || got.ID != "s1" || got.Ability != "" || got.DC != nil {
 		t.Fatalf("refused declaration projected: %+v", got)
 	}
@@ -362,7 +362,7 @@ func TestIntegrationEvasionDeclaredSave(t *testing.T) {
 	f.declare(`{"id":"s1","ability":"dexterity","on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6}`)
 	unavailable(f.previewIntent(intent("s1")), "Clarify")
 	f.declare(saveEffect("s1", "luck", 14, true))
-	unavailable(f.previewIntent(intent("s1")), "requires adjudication")
+	unavailable(f.previewIntent(intent("s1")), "needs a GM ruling")
 
 	// A DC the player does not know stays out of the sheet and the preview.
 	f.declare(saveEffect("s1", "dexterity", 14, false))

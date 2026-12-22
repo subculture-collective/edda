@@ -45,7 +45,7 @@ func (e *Engine) PreviewChampionEndTurn(ctx context.Context, campaignID uuid.UUI
 	intent := game.ActionIntent{ActorID: pc.ID, Kind: combat.EncounterEndTurn}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || (!srd521.HasHeroicRally(sheet) && !srd521.HasHeroicWarrior(sheet)) {
-		return &game.ActionPreview{Intent: intent, Reason: "Champion end turn is unavailable: no qualified Champion with Heroic Rally or Heroic Warrior is acting."}, nil
+		return &game.ActionPreview{Intent: intent, Reason: "Champion end turn is unavailable: no Champion with Heroic Rally or Heroic Warrior is acting."}, nil
 	}
 	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
 	if err != nil {

@@ -168,7 +168,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		return r, nil
 	}
 	if srd521.IsSpellCohortFixture(sheet) && intent.Kind != srd521.EndConcentration && intent.Kind != srd521.WaitMinute {
-		p.Reason = "The isolated spell cohort fixture has no rest or recovery."
+		p.Reason = "This character can’t rest."
 		return r, nil
 	}
 	switch intent.Kind {
@@ -270,7 +270,7 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		return
 	}
 	if intent.Kind != srd521.ShortRest {
-		p.Reason = "This isolated fixture has only a Short Rest and a Long Rest."
+		p.Reason = "This character can take only a Short Rest or a Long Rest."
 		return
 	}
 	entry, arcane, arcaneOK := srd521.ParseShortRestArcaneRecovery(intent.EntryID)

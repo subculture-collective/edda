@@ -46,7 +46,7 @@ type PactBladeReceipt struct {
 // its bond now, or "".
 func PactBladeReason(b *Build, entry string) string {
 	if !hasInvocation(b, FeaturePactOfTheBlade) {
-		return "Pact of the Blade needs the isolated Warlock with that invocation."
+		return "Pact of the Blade needs a Warlock with that invocation."
 	}
 	if entry == PactBladeEnd {
 		if b.Features.PactWeapon == "" {
