@@ -255,11 +255,12 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if (id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
 		return false
 	}
+	// Magic Initiate's spells are always prepared, for every class.
+	if initiateHolds(b, id) {
+		return true
+	}
 	if isWarlockCaster(b) {
 		return warlockEntitled(b, level, id)
-	}
-	if isInitiateCaster(b) {
-		return initiateHolds(b, id)
 	}
 	if !isArcaneCaster(b) {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (id == FindFamiliarSpell && hasWildCompanion(b, level)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && (slices.Contains(b.Features.BlessedCantrips, id) || slices.Contains(paladinAlwaysPrepared(b, level), id))) || (isRangerCaster(b) && id == HuntersMarkSpell)
@@ -419,11 +420,11 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if choice == CohortFavoredEnemy {
 		return FavoredEnemyReason(b, level, spell, slot)
 	}
+	if isInitiateChoice(choice) || isInitiateCaster(b) || initiateHolds(b, spell.ID) && !classPrepares(b, level, spell.ID) {
+		return initiateAccessReason(b, level, spell, choice, slot)
+	}
 	if isWarlockCaster(b) {
 		return WarlockAccessReason(b, level, spell, choice, slot)
-	}
-	if isInitiateCaster(b) {
-		return initiateAccessReason(b, spell, choice, slot)
 	}
 	if !isArcaneCaster(b) {
 		if FreeCast(choice) {

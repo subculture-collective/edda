@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -42,7 +43,7 @@ func TestLegacyFighterMovesOntoTheClassRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after.Scope != "fighter-2-features-isolated-fixture" || after.Defenses["armor-class"].Value != before.Defenses["armor-class"].Value || after.MaxHP.Value != 18 || after.HP.Value != 9 || !HasFeat(after, "defense") {
+	if after.Scope != "fighter-2-features-isolated-fixture" || after.Defenses["armor-class"].Value != before.Defenses["armor-class"].Value || after.MaxHP.Value != 18 || after.HP.Value != 9 || !HasFeat(after, "defense") || !HasFeat(after, "savage-attacker") || !strings.Contains(string(upgraded), `"feats":[{"grant":"background","feat":"savage-attacker"}]`) {
 		t.Fatalf("%s AC %d HP %d/%d", after.Scope, after.Defenses["armor-class"].Value, after.HP.Value, after.MaxHP.Value)
 	}
 	left := map[string]int{}
@@ -108,6 +109,26 @@ func TestLegacyClericMovesOntoTheClassRecord(t *testing.T) {
 		for _, r := range after.Resources {
 			if r.ID == "spell-slot-1" && r.Current != 1 {
 				t.Fatalf("slots %+v", r)
+			}
+		}
+		// The Acolyte's Magic Initiate keeps its spells and its free cast.
+		for _, uses := range []int{1, 0} {
+			raw := []byte(strings.Replace(string(raw), `"magic_initiate_uses":1`, fmt.Sprintf(`"magic_initiate_uses":%d`, uses), 1))
+			upgraded, _, err := UpgradeLegacyRecord(raw, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sheet, err := Project(upgraded, 1, 9, 10, 300)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if current, maximum := resourceUses(sheet, ResourceInitiatePrefix+"cleric"); current != uses || maximum != 1 || len(sheet.CreationChoices) != 0 {
+				t.Fatalf("free cast %d of %d, want %d; open %v", current, maximum, uses, sheet.CreationChoices)
+			}
+			for _, id := range []string{"light", "mending", "detect-magic"} {
+				if !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s Spell) bool { return s.ID == id && s.Prepared }) {
+					t.Errorf("lost %s", id)
+				}
 			}
 		}
 	}

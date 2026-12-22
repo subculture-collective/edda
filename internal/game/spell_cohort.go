@@ -1531,6 +1531,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell && spell.ID != srd521.LegendLoreSpell) {
 		return result, nil
 	}
+	// Magic Initiate's free cast has one level, so the player need not name it.
+	if isInitiateFree(choice) && intent.SlotLevel == 0 {
+		intent.SlotLevel = spell.Level
+		preview.Intent = intent
+	}
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}

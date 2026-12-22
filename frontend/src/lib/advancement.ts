@@ -1,4 +1,4 @@
-import type { CasterLevelChoice, CharacterSheetProjection } from '../api/types';
+import type { CasterLevelChoice, CharacterSheetProjection, InitiateOptions } from '../api/types';
 
 // The Hit Die and fixed Hit Points each advancing class uses.
 const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5], sorcerer: [6, 4], wizard: [6, 4], paladin: [10, 6], warlock: [8, 5], rogue: [8, 5], ranger: [10, 6] };
@@ -38,6 +38,22 @@ export const skilledLesson = 'lessons-of-the-first-ones:skilled';
 export const isSkilledLesson = (id: string) => id === skilledLesson || id.startsWith(`${skilledLesson}:`);
 export const skilledPicks = (id: string) => id.slice(skilledLesson.length + 1).split(',');
 export const completeLesson = (id: string) => !isSkilledLesson(id) || new Set(skilledPicks(id).filter(Boolean)).size === 3;
+
+/** What the player picked for Magic Initiate: a new feat, or one changed spell. */
+export type InitiatePicks = Partial<Record<'list' | 'ability' | 'first' | 'second' | 'spell' | 'drop' | 'add', string>>;
+
+export const initiateReplace = 'replace/magic-initiate';
+
+/** The offered list the picks use: the named one, or the only one. */
+export const initiateOffer = (offers: InitiateOptions[], picks: InitiatePicks) => offers.find(offer => offer.list === picks.list) ?? (offers.length === 1 ? offers[0] : undefined);
+
+/** The entry that names a Magic Initiate choice, or null while a pick is missing. */
+export function initiateEntry(name: string, offers: InitiateOptions[], picks: InitiatePicks): string | null {
+  const list = initiateOffer(offers, picks)?.list;
+  if (name === initiateReplace) return list && picks.drop && picks.add ? `${name}/list=${list}+drop=${picks.drop}+add=${picks.add}` : null;
+  if (!list || !picks.ability || !picks.first || !picks.second || picks.first === picks.second || !picks.spell) return null;
+  return `${name}/list=${list}+ability=${picks.ability}+cantrips=${picks.first},${picks.second}+spell=${picks.spell}`;
+}
 
 /** Wizard choices that name a spell already in the book or added this level. */
 export const fromSpellbook = (verb: string) => verb === 'prepare-wizard-spell' || verb === 'signature-spell' || verb.startsWith('mastery-level-');

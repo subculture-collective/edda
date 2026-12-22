@@ -341,8 +341,10 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		changes := map[string]any{}
 		if monk != nil {
+			monk.GrantBackgroundFeat(record.Class.Background)
 			changes["monk"] = monk
 		} else {
+			features.GrantBackgroundFeat(record.Class.Background)
 			changes["features"] = features
 		}
 		if casting != nil {
@@ -584,7 +586,8 @@ func confirmFeatSelection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	return err
 }
 
-// confirmClassFeat saves a feat on the class record, with the score increases
+// confirmClassFeat saves a feat, or a changed Magic Initiate spell, on the
+// class record, with the score increases
 // and skills it gives and the maximum Hit Points of a Constitution increase.
 // Current HP is unchanged.
 func confirmClassFeat(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, b *srd521.Build, chosen *srd521.SelectedFeat, selection *srd521.FeatSelection) error {
@@ -609,9 +612,16 @@ func confirmClassFeat(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	if err != nil {
 		return err
 	}
+	// Magic Initiate gives a class without Spellcasting its casting entry.
+	casting := []byte("{}")
+	if b.Casting != nil {
+		if casting, err = json.Marshal(map[string]any{"casting": b.Casting}); err != nil {
+			return err
+		}
+	}
 	var updated []byte
-	if err := tx.QueryRow(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(jsonb_set(jsonb_set(stats,ARRAY['srd521',$2::text,'feats'],$3::jsonb),'{srd521,abilities}',$4::jsonb),'{srd521,skills}',$5::jsonb),updated_at=clock_timestamp() WHERE id=$6 AND campaign_id=$7 RETURNING stats`,
-		selection.MaxHPAfter, record, saved, abilities, skills, pc.ID, campaignID).Scan(&updated); err != nil {
+	if err := tx.QueryRow(ctx, `UPDATE player_characters SET max_hp=$1,stats=jsonb_set(jsonb_set(jsonb_set(jsonb_set(stats,'{srd521}',(stats->'srd521')||$8::jsonb),ARRAY['srd521',$2::text,'feats'],$3::jsonb),'{srd521,abilities}',$4::jsonb),'{srd521,skills}',$5::jsonb),updated_at=clock_timestamp() WHERE id=$6 AND campaign_id=$7 RETURNING stats`,
+		selection.MaxHPAfter, record, saved, abilities, skills, pc.ID, campaignID, casting).Scan(&updated); err != nil {
 		return err
 	}
 	if _, err := srd521.Project(updated, pc.Level, pc.HP, selection.MaxHPAfter, pc.Experience); err != nil {

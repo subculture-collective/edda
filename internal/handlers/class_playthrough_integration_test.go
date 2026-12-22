@@ -13,6 +13,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
 // playthrough advances one character using only what its sheet offers, as a
@@ -41,6 +42,12 @@ func (p *playthrough) openChoices() {
 		entry := choice.EntryID
 		if strings.HasSuffix(entry, "/skilled") {
 			entry += "/" + strings.Join(p.unskilled(), "+")
+		}
+		if grant, ok := strings.CutSuffix(entry, "/magic-initiate"); ok {
+			grants := p.sheet().FeatGrants
+			offers := grants[slices.IndexFunc(grants, func(g srd521.FeatGrantStatus) bool { return g.Grant == grant })].InitiateSpells
+			offer := offers[p.turn%len(offers)]
+			entry += "/list=" + offer.List + "+ability=wisdom+cantrips=" + offer.Cantrips[0].ID + "," + offer.Cantrips[1].ID + "+spell=" + offer.Spells[p.turn%len(offer.Spells)].ID
 		}
 		p.confirm(p.request(game.ActionIntent{Kind: choice.Kind, EntryID: entry}, uuid.Nil))
 	}
@@ -127,8 +134,12 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 			p.t.Fatalf("level %d %s: %d of %d options left", level, g.Verb, len(picks), g.Count)
 		}
 		if old != "" {
-			// An invocation may name the cantrip it improves.
-			if slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return strings.HasSuffix(c.ID, ":"+old) }) {
+			// An invocation may name the cantrip it improves or need a pact.
+			named := strings.HasPrefix(old, "pact-of-")
+			for id := range taken {
+				named = named || strings.HasSuffix(id, ":"+old)
+			}
+			if named || slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return strings.HasSuffix(c.ID, ":"+old) }) {
 				continue
 			}
 			dropped[old] = true
@@ -197,6 +208,20 @@ func TestIntegrationClassPlaythroughs(t *testing.T) {
 	t.Run("warlock", func(t *testing.T) {
 		(&playthrough{classTable: newNativeWarlock(t)}).toTwenty("warlock", 8)
 	})
+	// Every new Human with a background keeps its Origin feat to level 20.
+	for _, tc := range []struct {
+		class, background string
+		die               int
+	}{{"fighter", "acolyte", 10}, {"monk", "sage", 8}, {"wizard", "sage", 6}, {"cleric", "acolyte", 8}, {"rogue", "criminal", 8}, {"warlock", "sage", 8}} {
+		t.Run("created-"+tc.class, func(t *testing.T) {
+			e := createdPlayer(t, tc.class, tc.background, "a")
+			c := &classTable{t: t, campaign: e.campaign, actor: e.mira, location: e.location, dice: &lifecycleIntegrationDice{}, queries: statedb.New(testPool)}
+			(&playthrough{classTable: c}).toTwenty(tc.class, tc.die)
+			if grant := c.sheet().FeatGrants[0]; grant.Grant != "background" || grant.Feat == "" {
+				t.Fatalf("background feat %+v", grant)
+			}
+		})
+	}
 	// Characters saved by the first release move onto the class record.
 	t.Run("first-release-fighter", func(t *testing.T) {
 		(&playthrough{classTable: newClassTable(t, "first_release_fighter.json", 1, 12, 0, nil)}).toTwenty("fighter", 10)

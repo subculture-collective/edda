@@ -63,13 +63,13 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 		}
 
 		saved := map[string]any{"hit_dice": b.HitDice, "features": b.Features}
+		if b.Monk != nil {
+			saved = map[string]any{"hit_dice": b.HitDice, "monk": b.Monk}
+		}
 		if b.Casting != nil {
 			saved["casting"] = b.Casting
 		}
 		fields, err := json.Marshal(saved)
-		if b.Monk != nil {
-			fields, err = json.Marshal(map[string]any{"hit_dice": b.HitDice, "monk": b.Monk})
-		}
 		if err != nil {
 			return err
 		}

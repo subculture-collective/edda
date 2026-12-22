@@ -700,7 +700,10 @@ export interface CreationChoiceReceipt {
   feat?: FeatSelection;
 }
 
-export interface FeatGrantStatus { grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; detail?: string; compose?: string[]; source_id: string; unavailable?: string }
+export interface InitiateOption { id: string; name: string }
+/** Magic Initiate spells of one list. `chosen` holds a saved feat's two cantrips, then its level 1 spell. */
+export interface InitiateOptions { list: string; cantrips: InitiateOption[]; spells: InitiateOption[]; chosen?: InitiateOption[] }
+export interface FeatGrantStatus { initiate_spells?: InitiateOptions[]; grant: string; label: string; feat?: string; name?: string; category?: string; increases?: string; detail?: string; compose?: string[]; source_id: string; unavailable?: string }
 export interface FeatSelection {
   grant: string; grant_label: string; feat: string; category: string; increases?: Record<string, number>;
   proficiencies?: string[]; magic_initiate?: { list: string; ability: string; cantrips: string[]; spell: string };

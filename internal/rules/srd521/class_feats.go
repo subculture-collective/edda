@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Feats from class levels (SRD 5.2.1 PDF pp. 28-88; adapted, see
@@ -13,8 +14,12 @@ import (
 // saved. A chosen feat is saved with its grant, and its score increases and
 // skills are saved in the build's own abilities and skills, so every reader of
 // the build sees them.
+//
+// The character's background gives an Origin feat before any level does
+// (PDF p. 83). Alert and Savage Attacker need no choice, so a character has
+// them whether or not the feat is saved; Magic Initiate is an open choice.
 
-// ClassFeats are the feats a class record chose for its levels.
+// ClassFeats are the feats a class record has from its background and levels.
 type ClassFeats struct {
 	Feats []SelectedFeat `json:"feats,omitempty"`
 	// FateSpent says Boon of Fate's Improve Fate is spent (boon_fate.go).
@@ -72,9 +77,50 @@ func scoreLimit(b *Build) int {
 	return 20
 }
 
+// recordBackground is the SRD background a character's stats name, or "". The
+// class record itself doesn't hold it.
+func recordBackground(stats []byte, class string) string {
+	var saved map[string]json.RawMessage
+	if json.Unmarshal(stats, &saved) != nil {
+		return ""
+	}
+	var creation struct {
+		Background string `json:"background"`
+	}
+	var admission struct {
+		Class ClassOrigin `json:"class"`
+	}
+	_ = json.Unmarshal(saved["srd521_creation"], &creation)
+	_ = json.Unmarshal(saved["srd521_"+class+"_admission"], &admission)
+	for _, name := range []string{creation.Background, admission.Class.Background} {
+		if id := strings.ToLower(name); originBackgrounds[id].feat != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// GrantBackgroundFeat saves the background's Origin feat on a new class
+// record when the feat needs no choice.
+func (c *ClassFeats) GrantBackgroundFeat(background string) {
+	if grant, ok := backgroundFeatGrant(background); ok && grant.Feat != magicInitiateFeat {
+		c.Feats = append(c.Feats, SelectedFeat{Grant: grant.ID, Feat: grant.Feat})
+	}
+}
+
+// classRecordGrants are the feats a class record's background and levels give.
+func classRecordGrants(class string, level int, background string) []FeatGrant {
+	var grants []FeatGrant
+	if grant, ok := backgroundFeatGrant(background); ok {
+		grants = append(grants, grant)
+	}
+	return append(grants, classLevelFeatGrants(class, level)...)
+}
+
 // classFeatState validates the saved feats in the order they were chosen and
-// returns the state the next choice reads.
-func classFeatState(b *Build, level int) (featState, error) {
+// returns the state the next choice reads. A background feat that needs no
+// choice counts as taken when an older record doesn't save it.
+func classFeatState(b *Build, level int, grants []FeatGrant) (featState, error) {
 	record := classFeats(b)
 	s := featState{class: b.Class, level: level, scores: maps.Clone(b.Abilities), proficient: map[string]bool{}, classRecord: true}
 	if s.scores == nil {
@@ -111,12 +157,16 @@ func classFeatState(b *Build, level int) (featState, error) {
 			s.proficient[p] = false
 		}
 	}
-	grants := classLevelFeatGrants(b.Class, level)
 	for _, saved := range record.Feats {
 		if _, _, err := s.choose(grants, saved); err != nil {
 			return featState{}, fmt.Errorf("invalid saved feat: %w", err)
 		}
 		s.apply(saved)
+	}
+	for _, grant := range grants {
+		if f, fixed := featByID(grant.Feat); fixed && f.multi == "" && s.eligible(grant, f) == "" {
+			s.apply(SelectedFeat{Grant: grant.ID, Feat: grant.Feat})
+		}
 	}
 	return s, nil
 }
@@ -128,22 +178,39 @@ func projectClassFeats(sheet *CharacterSheet, b *Build, level int) error {
 	if record == nil {
 		return nil
 	}
-	state, err := classFeatState(b, level)
+	grants := classRecordGrants(b.Class, level, sheet.background)
+	state, err := classFeatState(b, level, grants)
 	if err != nil {
 		return err
 	}
-	projectFeatGrants(sheet, state, classLevelFeatGrants(b.Class, level), record.Feats, &FeatSelectionFixture{})
-	return applyFeatBenefits(sheet, record.Feats, record.FateSpent)
+	held := slices.DeleteFunc(slices.Clone(state.taken), func(t SelectedFeat) bool { return t.Grant == "" })
+	projectFeatGrants(sheet, state, grants, held, &FeatSelectionFixture{Background: sheet.background})
+	projectInitiateOptions(sheet, b, level)
+	if err := applyFeatBenefits(sheet, held, record.FateSpent); err != nil {
+		return err
+	}
+	return projectClassInitiate(sheet, b, level)
 }
 
 // SaveClassFeat records a chosen feat with its score increases and skills on
-// the class record.
+// the class record, or a Magic Initiate spell change in place of its feat. A
+// class without Spellcasting also gets what casts Magic Initiate's spells.
 func SaveClassFeat(b *Build, chosen SelectedFeat) error {
 	record := classFeats(b)
 	if record == nil {
 		return fmt.Errorf("no class record holds this feat")
 	}
-	record.Feats = append(slices.Clone(record.Feats), chosen)
+	record.Feats = slices.Clone(record.Feats)
+	if chosen.Grant == InitiateReplaceGrant {
+		if !replaceInitiate(record.Feats, chosen) {
+			return fmt.Errorf("no Magic Initiate holds this spell")
+		}
+		return nil
+	}
+	record.Feats = append(record.Feats, chosen)
+	if chosen.Feat == magicInitiateFeat && b.Casting == nil && !slices.Contains(spellcastingClasses, b.Class) && b.Class != "warlock" {
+		b.Casting = initiateCasting()
+	}
 	abilities := maps.Clone(b.Abilities)
 	for ability, n := range chosen.Increases {
 		abilities[ability] += n

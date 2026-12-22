@@ -73,6 +73,11 @@ func TestClassRecordsTakeEveryOfferedFeat(t *testing.T) {
 				if strings.HasSuffix(entry, "/"+skilledFeat) {
 					entry += "/" + strings.Join(f.untrained(3), "+")
 				}
+				if strings.HasSuffix(entry, "/"+magicInitiateFeat) {
+					grant := f.sheet().FeatGrants[i]
+					offer := grant.InitiateSpells[turn%len(grant.InitiateSpells)]
+					entry += "/list=" + offer.List + "+ability=wisdom+cantrips=" + offer.Cantrips[0].ID + "," + offer.Cantrips[1].ID + "+spell=" + offer.Spells[0].ID
+				}
 				f.take(entry)
 			}
 			sheet := f.sheet()

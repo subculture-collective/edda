@@ -187,7 +187,8 @@ func confirmChoiceOnce(t *testing.T, c *classTable, intent game.ActionIntent, st
 	if preview := c.prepare(intent); preview.Available {
 		t.Fatalf("%s offered twice: %+v", intent.EntryID, preview)
 	}
-	if sheet := c.sheet(); len(sheet.CreationChoices) != 0 {
+	// Starting equipment can open the background's Magic Initiate.
+	if sheet := c.sheet(); slices.ContainsFunc(sheet.CreationChoices, func(o srd521.CreationChoice) bool { return o.EntryID != "background/magic-initiate" }) {
 		t.Fatalf("%s still open: %+v", intent.EntryID, sheet.CreationChoices)
 	}
 	var kept bool

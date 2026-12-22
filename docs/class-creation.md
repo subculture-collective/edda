@@ -17,6 +17,9 @@ Rules and page references are from the SRD 5.2.1 PDF, pp. 19–23, 28–82 and
 3. The player confirms one starting equipment package on the character sheet.
    That adds the items and coins and turns on the class features and spells, in
    one transaction. It can't be changed afterwards.
+4. An Acolyte or a Sage then chooses the spells of the background's Magic
+   Initiate feat on the character sheet. The choice stays open until it is made,
+   and the character can play without it.
 
 Until step 3 is done, the web shows a banner on the play page and a note on the
 sheet that both point to the choice. The terminal app says so when the campaign
@@ -91,8 +94,13 @@ with `equipment` or `warlock`.
 - Common, Dwarvish and Elvish. A Rogue also has Thieves' Cant and picks one more.
 - The class's level 1 features, spells and spell slots.
 
-Not granted: the background's own feat, tool and equipment. The form tells the
-player this.
+- The background's Origin feat: Alert for a Criminal, Savage Attacker for a
+  Soldier. An Acolyte gets Magic Initiate from the Cleric list and a Sage from
+  the Wizard list, and picks its ability and spells on the sheet. See
+  [feats on a class record](feat-selection.md#feats-on-a-class-record).
+
+Not granted: the background's own tool and equipment. The form tells the player
+this.
 
 Some choices are left out because Edda can't play them for these characters:
 
@@ -116,7 +124,8 @@ World creation saves two objects in the character's `stats`:
 
 Confirming the package replaces `creation_choices` with the class record, saves
 the confirmed choices as `srd521_<class>_admission`, and adds the items
-(unequipped) and one coin record.
+(unequipped) and one coin record. It also saves Alert or Savage Attacker in the
+record's `feats`, with the grant `background`.
 
 ## Tests
 

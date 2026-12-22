@@ -6,6 +6,65 @@ the grants its own class levels, background and species give (PDF pp. 83,
 in [SRD 5.2.1 conformance](srd-5.2.1-conformance.md). No creation, advancement
 or catalogue path writes the fixture, and it grants no class eligibility.
 
+A character a player makes takes feats too, on its class record. See
+[Feats on a class record](#feats-on-a-class-record).
+
+## Feats on a class record
+
+A class record is the character that [creation](class-creation.md) makes and
+levels 1 to 20 build on. Its feats are saved in `srd521.features.feats`, or
+`srd521.monk.feats` for a Monk. The rules below for linked choices and effects
+also hold there.
+
+**The background's feat** (PDF pp. 83 and 87) comes before any feat from a level.
+
+| Background | Feat | When the character has it |
+| --- | --- | --- |
+| Criminal | Alert | When the starting equipment is confirmed |
+| Soldier | Savage Attacker | When the starting equipment is confirmed |
+| Acolyte | Magic Initiate (Cleric) | When the player chooses its ability and spells |
+| Sage | Magic Initiate (Wizard) | When the player chooses its ability and spells |
+
+```json
+{"feats": [{"grant": "background", "feat": "alert"}]}
+{"feats": [{"grant": "background", "feat": "magic-initiate",
+  "magic_initiate": {"list": "cleric", "ability": "wisdom",
+    "cantrips": ["guidance", "sacred-flame"], "spell": "cure-wounds"}}]}
+```
+
+- **Characters made before this.** The feat follows from the background saved in
+  the character's `stats`, in `srd521_creation` or the class admission. Alert and
+  Savage Attacker work without being saved. Magic Initiate shows as an open
+  choice. A record with no known background gets no background feat.
+- **The first Fighter and Cleric records** keep their feats when they
+  [move to class records](character-advancement.md). The Cleric's Magic Initiate
+  keeps its spells and whether its free cast is spent.
+- **Order.** Only the first open feat can be chosen. A feat from a level waits
+  until the background's Magic Initiate is chosen.
+
+**Choosing Magic Initiate.** The sheet lists the feat as open. The web action
+menu asks for the ability, two cantrips and a level 1 spell. The terminal prints
+the spells and the entry to type after `/choose`. Edda offers only the spells it
+can cast for that character. A level's feat can be Magic Initiate again, with a
+list not yet used.
+
+**Casting.** The spells are always prepared and use the ability chosen with the
+feat.
+
+- The level 1 spell is cast once without a slot. A Long Rest gives that cast
+  back.
+- A class with spell slots, Pact Magic included, can also cast it with a slot.
+- A class without Spellcasting has only the free cast. Its record gains a
+  `casting` part with no slots when the feat is chosen.
+- A raging Barbarian can't cast.
+- A spell the class also has prepared is listed once and gains the free cast. It
+  uses the class's ability, except for the free cast.
+
+**Changing a spell.** At each new character level the player can change one
+Magic Initiate spell for another on the same list. The web offers "Change one
+Magic Initiate spell"; the terminal takes the `replace/magic-initiate` entry
+described [below](#magic-initiate-casting-386).
+
 ## The fixture
 
 A build with `srd521.feat_selection` (profile `feat-selection-isolated-v1`,
@@ -153,8 +212,8 @@ listed options. The choice is saved with its grant and can't be changed.
   records; a test compares them with those records and the printed Wizard list.
 
 The terminal's `/choose` takes the entry as typed, and the sheet prints the
-entry shapes of an open grant. The web sheet shows the same shapes but has no
-form for them yet, so a web player can't make these two choices.
+entry shapes of an open grant. On a class record the web has a form for both
+choices. For the fixture it shows only the shapes.
 
 ## Effects
 
@@ -262,8 +321,9 @@ cohort can't cast yet is listed but not playable.
   level 1 spell, on the same list. A selection may change one spell at each
   character level above the level of its grant and of its last change
   (`replaced_at`). The free use and the ability stay. The sheet shows the shape
-  while a change is open; the terminal's `/choose` takes it, and the web has no
-  form for it yet.
+  while a change is open. The terminal's `/choose` takes it. On a class record
+  the web has a form for it.
+
 
 ## Epic Boons (#395, #396, #397, #398, #399, #400)
 
