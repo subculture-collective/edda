@@ -1,4 +1,6 @@
 import type { CasterLevelChoice } from '../../api/types';
+import { isSkilledLesson, skilledLesson } from '../../lib/advancement';
+import { SkilledPicks } from './SkilledPicks';
 
 type Picks = Record<string, string[]>;
 
@@ -12,19 +14,26 @@ export function CasterLevelChoices({ groups, picks, disabled, change }: {
     <legend>Class level choices</legend>
     {groups.map(({ verb, label, count, replace, options }) => {
       const values = picks[verb] ?? [];
-      const select = (index: number, name: string, items: string[], placeholder = 'Choose one') =>
-        <label key={index} className="block">{name}
-          <select className="block min-h-11 w-full max-w-full bg-midnight p-2" value={values[index] ?? ''}
-            onChange={event => {
-              const next = values.slice();
-              next[index] = event.target.value;
-              if (replace && index === 0) next.length = 1;
-              change({ ...picks, [verb]: next });
-            }}>
-            <option value="">{placeholder}</option>
-            {items.map(id => <option key={id} value={id}>{id.replaceAll('-', ' ')}</option>)}
-          </select>
-        </label>;
+      const select = (index: number, name: string, items: string[], placeholder = 'Choose one') => {
+        const value = values[index] ?? '';
+        const set = (id: string) => {
+          const next = values.slice();
+          next[index] = id;
+          if (replace && index === 0) next.length = 1;
+          change({ ...picks, [verb]: next });
+        };
+        // The Skilled lesson is an outline that takes three proficiencies.
+        const skilled = isSkilledLesson(value) && items.includes(skilledLesson);
+        return <div key={index} className="space-y-2">
+          <label className="block">{name}
+            <select className="block min-h-11 w-full max-w-full bg-midnight p-2" value={skilled ? skilledLesson : value} onChange={event => set(event.target.value)}>
+              <option value="">{placeholder}</option>
+              {items.map(id => <option key={id} value={id}>{id.replaceAll('-', ' ')}</option>)}
+            </select>
+          </label>
+          {skilled && <SkilledPicks value={value} disabled={disabled} change={set} />}
+        </div>;
+      };
       return <div key={verb} className="space-y-2">
         {replace ? <>
           {select(0, label, replace, 'Keep current choices')}

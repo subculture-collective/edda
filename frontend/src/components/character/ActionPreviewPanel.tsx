@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APIError } from '../../api/client';
 import { confirmCharacterAction, readActionReceipt, publishConfirmedAction, type PreparedAction } from '../../api/actions';
 import { CasterLevelChoices } from './CasterLevelChoices';
+import { SkilledPicks } from './SkilledPicks';
 import { BlessRecipients } from './BlessRecipients';
 import { GuardianDesignation } from './GuardianDesignation';
 import { EncounterSummary } from '../combat/EncounterSummary';
 import { ResolutionEventBadge } from '../narrative/NarrativeEntry';
 import { concentrationName } from '../../lib/concentrationName';
-import { casterEntries, advancingFixture, className } from '../../lib/advancement';
+import { casterEntries, advancingFixture, className, completeLesson, isSkilledLesson, skilledLesson } from '../../lib/advancement';
 import { emptyCoinEntry, formatCoinValue, offerLabel, readCoinEntry } from '../../lib/coins';
 import { CoinFields } from './CoinFields';
 import { LoadFields } from './LoadFields';
@@ -161,6 +162,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [memorizeNew, setMemorizeNew] = useState('');
   // Fiendish Resilience: one damage type other than Force, chosen as a Short or Long Rest finishes.
   const [resilience, setResilience] = useState('');
+  const [lesson, setLesson] = useState(skilledLesson);
   // Null means the campaign clock's current day; a cleared box stays empty.
   const [craftDay, setCraftDay] = useState<string | null>(null);
   const storageKey = `edda:prepared-action:${campaignId}:${actorId}`;
@@ -232,6 +234,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     : advancing?.label === 'Warlock' ? sheet.warlock_level_choices ?? []
     : advancing?.label === 'Bard' ? sheet.bard_level_choices ?? [] : [];
   const casterChoices = casterEntries(casterGroups, casterPicks);
+  const choosingLesson = selection.startsWith('warlock-choice:invocation/') && isSkilledLesson(selection.slice('warlock-choice:invocation/'.length));
   const [style, setStyle] = useState('keep');
   const [additional, setAdditional] = useState('');
   const fighter = advancing?.label === 'Fighter' && sheet.capabilities.some(c => fightingStyles.some(([id]) => c.id === `feat-${id}`));
@@ -308,6 +311,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     if (kind === 'wild-resurgence-use' || kind === 'nature-magician') return previewCharacterAction(campaignId, { actor_id: actorId, kind, slot_level: Number(name) });
     if (kind === 'wild-resurgence-slot' || kind === 'magical-cunning') return previewCharacterAction(campaignId, { actor_id: actorId, kind });
     // A Warlock choice's entry may itself hold colons ("invocation/agonizing-blast:chill-touch").
+    if (choosingLesson) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `invocation/${lesson}` });
     if (kind === 'warlock-choice' || kind === 'pact-of-the-blade' || kind === 'warlock-book') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1) });
     if (kind === 'font-of-inspiration') return previewCharacterAction(campaignId, { actor_id: actorId, kind, slot_level: Number(name) });
     // Flexible Casting names only the slot level; the server holds the points and slots.
@@ -370,7 +374,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     <h3 className="font-heading text-gold">Preview a character action</h3>
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action
-      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|hellish-rebuke:|hunters-defense$|shield:|counterspell:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setCasterPicks({}); setAdditional(''); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
+      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|hellish-rebuke:|hunters-defense$|shield:|counterspell:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setCasterPicks({}); setLesson(skilledLesson); setAdditional(''); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
         <option value="">Choose an action</option>
         {!!sheet.creation_choices?.length && <optgroup label={sheet.creation_choices.some(c => c.kind === 'rest-long') ? 'Feats and Human rest choices' : sheet.feat_grants ? 'Feats (each grant taken once)' : sheet.creation_choices[0].kind === 'warlock-choice' ? 'Warlock invocations and spells' : 'Creation choices (taken once)'}>{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
         {sheet.failed_save && <optgroup label={`Failed ${sheet.failed_save.ability} save (total ${sheet.failed_save.total} against DC ${sheet.failed_save.dc}): damage waits`}>{hasCapability('indomitable') && <option value="failed-save-choice:indomitable">Reroll it with Indomitable</option>}<option value="failed-save-choice:bardic-inspiration">Add my Bardic Inspiration die</option>{hasCapability('dark-ones-own-luck') && <option value="failed-save-choice:dark-ones-own-luck">Add 1d10 with Dark One’s Own Luck</option>}{(sheet.resources.find(r => r.id === 'improve-fate')?.current ?? 0) > 0 && <option value="failed-save-choice:boon-of-fate">Add 2d4 with Improve Fate</option>}<option value="failed-save-choice:accept">Accept the failure and take the damage</option></optgroup>}
@@ -444,6 +448,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {(selectedKind === 'rest-short' || selectedKind === 'rest-long') && resilienceRest && <label className="block text-sm">Fiendish Resilience as this rest finishes (optional)<select value={resilience} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setResilience(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Keep my damage type</option>{resilienceTypes.map(type => <option key={type} value={type}>Resistance to {type}</option>)}</select></label>}
     {casterGroups.length > 0 && <CasterLevelChoices groups={casterGroups} picks={casterPicks} disabled={!!pending || preview.isPending}
       change={next => changeCoinInput(() => setCasterPicks(next))} />}
+    {choosingLesson && <SkilledPicks value={lesson} disabled={!!pending || preview.isPending} change={next => changeCoinInput(() => setLesson(next))} />}
     {choosingStyle && <fieldset disabled={!!pending || preview.isPending} className="space-y-2 text-sm">
       <legend>Fighting Style</legend>
       <label className="block">Base Fighting Style
@@ -476,7 +481,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {isCoinAction(selectedKind) && <CoinFields parts={selectedKind === 'trade-sell' ? ['received'] : ['paid', 'change']} entry={coinEntry} disabled={!!pending || preview.isPending} onChange={entry => changeCoinInput(() => setCoinEntry(entry))} />}
     {isCoinAction(selectedKind) && <p className="text-sm text-pewter">Leave every box empty to see the price, or when nothing is charged.</p>}
     {coinEntryInvalid && <p role="alert" className="text-ruby">{selectedKind === 'ship-repair' ? 'Coin counts and repaired Hit Points are whole numbers.' : 'Coin counts are whole numbers; a quantity is 1 to 100.'}</p>}
-    <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || !casterChoices || (needsAdditional && !additional) || coinEntryInvalid || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(() => previewRequest(selection)); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
+    <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || !casterChoices || (choosingLesson && !completeLesson(lesson)) || (needsAdditional && !additional) || coinEntryInvalid || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(() => previewRequest(selection)); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
     {preview.isError && <p role="alert" className="text-ruby">Could not prepare this action. Try the preview again.</p>}
     {pending && !result && <button type="button" disabled={confirmation.isPending} className="min-h-11 text-gold" onClick={() => confirmation.mutate(pending)}>Retry same action</button>}
     {confirmation.isError && <p role="alert">{confirmation.error instanceof APIError && confirmation.error.status === 409 ? confirmation.error.message : 'Could not confirm delivery. Retry the same action; its ID is retained.'}</p>}

@@ -28,6 +28,13 @@ export function advancingFixture(sheet: CharacterSheetProjection) {
 
 // Keep the player's selections separate from the sheet until confirmation.
 // Skill choices share one entry. Each spell has its own learn or swap entry.
+// A Warlock's Skilled lesson is offered as an outline: the player adds three
+// different skills or tools, "lessons-of-the-first-ones:skilled:a,b,c".
+export const skilledLesson = 'lessons-of-the-first-ones:skilled';
+export const isSkilledLesson = (id: string) => id === skilledLesson || id.startsWith(`${skilledLesson}:`);
+export const skilledPicks = (id: string) => id.slice(skilledLesson.length + 1).split(',');
+export const completeLesson = (id: string) => !isSkilledLesson(id) || new Set(skilledPicks(id).filter(Boolean)).size === 3;
+
 export function casterEntries(groups: CasterLevelChoice[], picks: Record<string, string[]>): string[] | null {
   const entries: string[] = [];
   const learned = new Set<string>();
@@ -40,8 +47,9 @@ export function casterEntries(groups: CasterLevelChoice[], picks: Record<string,
     const additions = replace ? values.slice(1) : values;
     if (additions.length !== count || (replace && !replace.includes(values[0]))) return null;
     for (const id of additions) {
-      if (!options.includes(id) || selected.has(id)) return null;
-      selected.add(id);
+      const offered = isSkilledLesson(id) ? skilledLesson : id;
+      if (!options.includes(offered) || selected.has(offered) || !completeLesson(id)) return null;
+      selected.add(offered);
     }
     // Each new Warlock choice is its own entry, like a learned spell.
     if ((verb.startsWith('learn-') && verb !== 'learn-metamagic') || verb === 'prepare-wizard-spell' || ['cantrip', 'spell', 'invocation', 'arcanum'].includes(verb)) entries.push(...values.map(id => `${verb}/${id}`));

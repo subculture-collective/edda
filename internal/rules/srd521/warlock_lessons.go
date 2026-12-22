@@ -18,6 +18,15 @@ const (
 	lessonsSource = prefix + "warlock/invocations/" + FeatureLessons
 )
 
+// skilledLesson is the menus' entry for Skilled. It is an outline: the player
+// adds the three proficiencies, and without them it is refused.
+const skilledLesson = FeatureLessons + ":" + skilledFeat
+
+// skilledLessonOpen reports that a Warlock of level may still take Skilled.
+func skilledLessonOpen(b *Build, level int) bool {
+	return level >= InvocationMinimumLevel && !lessonHeld(b.Features.Invocations, skilledLesson)
+}
+
 // lessonFeat is the feat a lesson names, or "" for another invocation.
 func lessonFeat(invocation string) (feat string, proficiencies []string) {
 	id, choice, _ := strings.Cut(invocation, ":")

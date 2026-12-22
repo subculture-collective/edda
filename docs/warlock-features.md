@@ -305,9 +305,9 @@ feat:
 - `invocation/lessons-of-the-first-ones:savage-attacker` offers Savage
   Attacker on weapon hits.
 - `invocation/lessons-of-the-first-ones:skilled:insight,stealth,perception`
-  adds three skills or tools the Warlock is not already proficient in. It is
-  typed with `/choose`, or after `/advance`; the menu does not list every
-  combination.
+  adds three skills or tools the Warlock is not already proficient in. The menu
+  and the level choices list it once, without the three names; the web form asks
+  for them, and in the terminal they are typed after `/choose` or `/advance`.
 
 A General feat, a feat already taken by another lesson and Magic Initiate,
 which this fixture cannot cast, are refused. The fixture records no
@@ -453,7 +453,7 @@ Rituals are the saved `pact-of-the-tome:` entry.
   or a familiar), writing a name as the named creature's own action, and the
   rescue when a character is brought to 0 Hit Points by an effect other than
   damage.
-- Devil's Sight (#1505), Lessons of the First Ones (#1515) and the invocations
+- Devil's Sight (#1505) and the invocations
   not listed above.
 - Eldritch Smite on an attack outside the Warlock's own turn, such as an
   Opportunity Attack, and as a choice made after the hit is known: the
