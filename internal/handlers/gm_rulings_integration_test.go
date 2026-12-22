@@ -157,9 +157,9 @@ func TestIntegrationGMRulings(t *testing.T) {
 	for body, reason := range map[string]string{
 		fall(actor, `"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":false`):                  "exact height",
 		fall(actor, `"height_feet":-5,"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":false`): "exact height",
-		fall(actor, `"height_feet":30,"landing":"lava","flying":false,"onto_creature":false,"fall_prevention":false`):  "adjudication",
+		fall(actor, `"height_feet":30,"landing":"lava","flying":false,"onto_creature":false,"fall_prevention":false`):  "GM ruling",
 		fall(actor, `"height_feet":30,"landing":"solid","onto_creature":false,"fall_prevention":false`):                "Clarify whether",
-		fall(actor, `"height_feet":30,"landing":"solid","flying":true,"onto_creature":false,"fall_prevention":false`):  "adjudication",
+		fall(actor, `"height_feet":30,"landing":"solid","flying":true,"onto_creature":false,"fall_prevention":false`):  "GM ruling",
 		fall(actor, solid30+`,"damage":12`):   "invalid fall",
 		fall(actor, `"id":"chosen",`+solid30): "server assigns",
 		`{` + solid30 + `}`:                   "actor_id",

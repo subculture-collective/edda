@@ -56,7 +56,7 @@ func TestIntegrationSorcererLevelOneAdmission(t *testing.T) {
 				t.Fatalf("preview=%+v", preview)
 			}
 			receipt := confirmChoiceOnce(t, c, intent, [2]string{"items", "INSERT"})
-			if !strings.Contains(receipt.Reason, "Sorcerer level 1 admission") {
+			if !strings.Contains(receipt.Reason, "Sorcerer level 1 confirmed") {
 				t.Fatalf("receipt=%+v", receipt)
 			}
 			sheet := c.sheet()

@@ -420,7 +420,7 @@ func (e *Engine) PreviewSpiritGuardians(ctx context.Context, campaignID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	refused := &game.ActionPreview{Reason: "Spirit Guardians is not available: it needs an explicitly entitled caster."}
+	refused := &game.ActionPreview{Reason: "Spirit Guardians is not available: this character can’t cast it."}
 	if len(casters) == 0 {
 		return refused, nil
 	}

@@ -16,7 +16,7 @@ import (
 // neither settlement, calendar day, nor percentile is accepted from a client.
 func (e *Engine) rollMagicMaterials(ctx context.Context, tx pgx.Tx, campaign, owner uuid.UUID, d CraftRulingDeclaration, procedure srd521.CraftProcedure) (*game.CraftRuling, error) {
 	if procedure.ID != srd521.ProcedureMagicCrafting || d.Kind != srd521.RulingMaterialAvailability || d.ActionID == uuid.Nil || len(d.Value) != 0 {
-		return nil, RulingRefusal{Reason: "A material check requires a qualified magic product, action_id and no client value."}
+		return nil, RulingRefusal{Reason: "A material check requires a magic product, action_id and no client value."}
 	}
 	// Recover the original result, even after its ruling has been consumed or
 	// replaced. Compare the original submitted fields, not today’s location.

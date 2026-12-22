@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// bardBuild is the isolated Bard feature fixture with four proficient skills.
+// bardBuild is a Bard feature fixture with four proficient skills.
 func bardBuild(t *testing.T, level int) *featureBuild {
 	t.Helper()
 	f := resourceBuild(t, "bard", level, 16)

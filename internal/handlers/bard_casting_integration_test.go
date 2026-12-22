@@ -28,7 +28,7 @@ type bardOptions struct {
 	discoveries []string
 }
 
-// newBardEnv is one campaign with an isolated class feature Bard casting with
+// newBardEnv is one campaign with a Bard casting with
 // Charisma and the full caster slots from its class feature ledger. Bram, a
 // level 1 fighter, stands 5 feet away as a willing ally.
 func newBardEnv(t *testing.T, name string, o bardOptions, spells ...string) *circleEnv {
@@ -82,7 +82,7 @@ func TestIntegrationBardCastsWithCharismaThroughTheCohortPath(t *testing.T) {
 	e.unavailable("revivify", 3, "not available")
 	e.unavailable("hold-person", 2, "not available")
 	e.unavailable("cure-wounds:"+srd521.CohortSignature, 3, "no free casting")
-	e.unavailable("cure-wounds:"+srd521.CohortIntervention, 1, "isolated Cleric")
+	e.unavailable("cure-wounds:"+srd521.CohortIntervention, 1, "needs a Cleric of level 10")
 	e.unavailable("cure-wounds", 4, "level 4")
 	e.unavailable("aid", 1, "needs a level 2 or higher slot")
 

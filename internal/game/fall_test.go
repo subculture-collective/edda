@@ -9,15 +9,15 @@ func TestDeclaredFallFailsClosed(t *testing.T) {
 	const ok = `"id":"f1","height_feet":30,"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":false`
 	tests := map[string]struct{ fall, reason string }{
 		"supported":           {`{` + ok + `}`, ""},
-		"unknown fact":        {`{` + ok + `,"spikes":true}`, "requires adjudication"},
+		"unknown fact":        {`{` + ok + `,"spikes":true}`, "needs a GM ruling"},
 		"missing height":      {`{"id":"f1","landing":"solid","flying":false,"onto_creature":false,"fall_prevention":false}`, "Clarify the exact height"},
 		"negative height":     {`{"id":"f1","height_feet":-5,"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":false}`, "Clarify the exact height"},
 		"missing landing":     {`{"id":"f1","height_feet":30,"flying":false,"onto_creature":false,"fall_prevention":false}`, "Clarify what the faller lands on"},
-		"other liquid":        {`{"id":"f1","height_feet":30,"landing":"acid","flying":false,"onto_creature":false,"fall_prevention":false}`, "requires adjudication"},
+		"other liquid":        {`{"id":"f1","height_feet":30,"landing":"acid","flying":false,"onto_creature":false,"fall_prevention":false}`, "needs a GM ruling"},
 		"eligibility unknown": {`{"id":"f1","height_feet":30,"landing":"water"}`, "Clarify whether"},
-		"flying":              {`{"id":"f1","height_feet":30,"landing":"solid","flying":true,"onto_creature":false,"fall_prevention":false}`, "require adjudication"},
-		"onto a creature":     {`{"id":"f1","height_feet":30,"landing":"solid","flying":false,"onto_creature":true,"fall_prevention":false}`, "require adjudication"},
-		"magic prevention":    {`{"id":"f1","height_feet":30,"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":true}`, "require adjudication"},
+		"flying":              {`{"id":"f1","height_feet":30,"landing":"solid","flying":true,"onto_creature":false,"fall_prevention":false}`, "need a GM ruling"},
+		"onto a creature":     {`{"id":"f1","height_feet":30,"landing":"solid","flying":false,"onto_creature":true,"fall_prevention":false}`, "need a GM ruling"},
+		"magic prevention":    {`{"id":"f1","height_feet":30,"landing":"solid","flying":false,"onto_creature":false,"fall_prevention":true}`, "need a GM ruling"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

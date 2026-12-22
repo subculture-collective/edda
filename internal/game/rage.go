@@ -11,7 +11,7 @@ import (
 
 const rageSource = "srd-5.2.1:content/barbarian/rage"
 
-// prepareRage previews entering or extending the isolated Barbarian's Rage
+// prepareRage previews entering or extending a Barbarian's Rage
 // with a Bonus Action on the player's encounter turn. It rolls nothing.
 func prepareRage(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
@@ -20,12 +20,12 @@ func prepareRage(pc domain.PlayerCharacter, intent ActionIntent, encounter *comb
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.HasFeature(sheet, srd521.FeatureRage) || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Rage requires the isolated class feature Barbarian.")
+		unavailable("Rage requires a Barbarian.")
 		return
 	}
 	pounce, ok := srd521.ParsePounceEntry(intent.EntryID)
 	if !ok || (pounce > 0 && !srd521.HasFeature(sheet, srd521.FeatureInstinctivePounce)) {
-		unavailable("Instinctive Pounce requires the isolated level 7 Barbarian.")
+		unavailable("Instinctive Pounce requires a level 7 Barbarian.")
 		return
 	}
 	if encounter == nil || encounter.Status != "active" || !encounter.Active().Player {

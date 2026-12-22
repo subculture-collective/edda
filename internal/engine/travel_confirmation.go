@@ -296,7 +296,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	if plan.SpecialHours != 0 {
 		receipt.Reason += fmt.Sprintf("Sustained Speed %d feet, %.1f mph normal rate; exact %d-hour leg. ", plan.SpecialSpeed, plan.SpecialMPH, plan.SpecialHours)
 		if plan.TerrainException {
-			receipt.Reason += "The full leg had the qualifying Difficult Terrain movement exception. "
+			receipt.Reason += "Difficult Terrain did not slow this leg. "
 		}
 		if slices.ContainsFunc(prepared.TravelMembers, func(m game.TravelPartyMember) bool {
 			return m.Character.ID == pc.ID && m.Special != nil && m.Special.EndsAt == after

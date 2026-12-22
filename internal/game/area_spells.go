@@ -45,7 +45,7 @@ const (
 	// StatueKey marks remains Cone of Cold froze.
 	StatueKey = "srd521_frozen_statue"
 
-	unresolvedArea = "The ruled area names something the fixture can't resolve; it needs adjudication."
+	unresolvedArea = "The ruled area names something Edda can't resolve; the GM must rule on it."
 )
 
 // SpellDefense is a creature's trusted Armor Class and the saving throw facts
@@ -1069,7 +1069,7 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 		// The restraint is tracked for the encounter's creatures only.
 		for _, c := range plan.Area.Creatures {
 			if c.ID != pc.ID && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == c.ID }) {
-				return "The ruled area names a creature this encounter doesn't track; its restraint needs adjudication."
+				return "The ruled area names a creature this encounter doesn't track; its restraint needs a GM ruling."
 			}
 		}
 	case plan.Area != nil:
@@ -1079,7 +1079,7 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 			for _, c := range plan.Area.Creatures {
 				// Each foe's own declared distance from the caster.
 				if encounter.IsFoe(c.ID) && (encounter.DistanceTo(c.ID) < 0 || encounter.DistanceTo(c.ID) > *plan.Area.Ruling.Size) {
-					return "The ruled area no longer reaches the foe at the encounter's distance; it needs adjudication."
+					return "The ruled area no longer reaches the foe at the encounter's distance; it needs a GM ruling."
 				}
 			}
 		}

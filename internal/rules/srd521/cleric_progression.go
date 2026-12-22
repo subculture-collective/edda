@@ -45,11 +45,11 @@ func completeClericRow(b *Build, level int) bool {
 func projectClericProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	for _, l := range asiLevels("cleric") {
 		if level >= l {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (Cleric %d)", l), subclassCatalogue + "feature/cleric/ability-score-improvement", false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or another feat (Cleric %d)", l), subclassCatalogue + "feature/cleric/ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/cleric/epic-boon", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", subclassCatalogue + "feature/cleric/epic-boon", false})
 	}
 	if level >= 20 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"greater-divine-intervention", "Greater Divine Intervention (casting Wish isn't playable yet)", subclassCatalogue + "feature/cleric/greater-divine-intervention", false})
@@ -118,7 +118,7 @@ func bindClericStep(b *Build, from int, entries []string) error {
 	b.casterStep = nil
 	level := from + 1
 	if !supportedClericLevel(level) {
-		return fmt.Errorf("this fixture cannot advance to Cleric level %d", level)
+		return fmt.Errorf("this character cannot advance to Cleric level %d", level)
 	}
 	if !completeClericRow(b, from) {
 		return fmt.Errorf("complete Divine Order, spells and any subclass or Blessed Strikes choices for the current Cleric level before advancing")

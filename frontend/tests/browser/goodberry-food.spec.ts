@@ -30,7 +30,7 @@ for(const width of [390,1440]){
    const review=async()=>{
      await form.getByRole('combobox',{name:"Whole day's food"}).selectOption('berry');
      await expect(form.getByRole('combobox',{name:'Known carried day-ration package'})).toHaveCount(0);
-     await form.getByLabel('Adjudicated complete intake for the current day with stable known Small or Medium size').check();
+     await form.getByLabel('Everything eaten and drunk today with stable known Small or Medium size').check();
      await form.getByRole('button',{name:'Review food day'}).click();
      await expect(form).toContainText('actual full-day Goodberry nourishment (no ration)');
    };

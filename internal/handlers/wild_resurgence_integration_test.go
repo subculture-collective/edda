@@ -157,8 +157,8 @@ func TestIntegrationWildResurgenceRefusals(t *testing.T) {
 	f.refused(game.ActionIntent{Kind: srd521.WildResurgenceSlot}, "No Wild Shape use remains")
 	// A Cleric has neither feature.
 	f = newResourceTable(t, "cleric", 20, 10)
-	f.refused(game.ActionIntent{Kind: srd521.WildResurgenceUse, SlotLevel: 1}, "isolated Druid")
-	f.refused(game.ActionIntent{Kind: srd521.NatureMagicianUse, SlotLevel: 2}, "isolated Druid")
+	f.refused(game.ActionIntent{Kind: srd521.WildResurgenceUse, SlotLevel: 1}, "need a Druid")
+	f.refused(game.ActionIntent{Kind: srd521.NatureMagicianUse, SlotLevel: 2}, "need a Druid")
 }
 
 func TestIntegrationLongRestReplacesAFormAndChoosesALand(t *testing.T) {

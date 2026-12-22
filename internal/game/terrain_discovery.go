@@ -171,7 +171,7 @@ func prepareTerrainDiscovery(ctx context.Context, db statedb.DBTX, campaign doma
 		return nil, err
 	}
 	if enc != nil && enc.Status == "active" {
-		p.Reason = "Terrain examination is qualified outside encounters only."
+		p.Reason = "Terrain examination works only outside encounters."
 		return res, nil
 	}
 	res.TerrainDiscovery = &TerrainDiscoveryPlan{Mark: *m, Ruling: r, Now: now, Touch: touch}

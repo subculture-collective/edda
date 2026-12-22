@@ -125,7 +125,7 @@ func PrimalStrikeDice(level int) int {
 func PrimalStrikeReason(sheet *CharacterSheet, hit, ownTurn, usedThisTurn bool) string {
 	switch {
 	case !HasFeature(sheet, FeaturePrimalStrike):
-		return "Primal Strike needs the isolated Druid of level 7 or higher that chose it for Elemental Fury."
+		return "Primal Strike needs a Druid of level 7 or higher that chose it for Elemental Fury."
 	case !ownTurn:
 		return "Primal Strike works only on your own turn."
 	case usedThisTurn:

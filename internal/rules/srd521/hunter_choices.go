@@ -25,7 +25,7 @@ type HunterChoiceChange struct {
 func ApplyHunterChoice(b *Build, sheet *CharacterSheet, choice string, replacement bool) (HunterChoiceChange, error) {
 	f := b.Features
 	if !IsClassFeatureFixture(sheet) || f == nil || b.Class != "ranger" || f.Subclass != Hunter {
-		return HunterChoiceChange{}, fmt.Errorf("A chosen Hunter in the isolated Ranger class fixture is required.")
+		return HunterChoiceChange{}, fmt.Errorf("This choice needs a Ranger with the Hunter subclass.")
 	}
 	level := fixtureClassLevel(sheet, "ranger")
 	var value *string

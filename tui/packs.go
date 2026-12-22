@@ -635,7 +635,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					return packPreparedMsg{campaign, p, err}
 				}, true
 			}
-			a.systemSay("Use /champion-end-turn on your own qualified Champion turn.")
+			a.systemSay("Use /champion-end-turn on your own Champion turn.")
 			return nil, true
 		}
 		if f[0] == "/champion-critical-move" {
@@ -660,7 +660,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /champion-critical-move decline or /champion-critical-move toward|away FEET immediately after a qualified Champion Critical Hit.")
+			a.systemSay("Use /champion-critical-move decline or /champion-critical-move toward|away FEET immediately after a Champion’s Critical Hit.")
 			return nil, true
 		}
 		if f[0] == "/champion-unarmed" {

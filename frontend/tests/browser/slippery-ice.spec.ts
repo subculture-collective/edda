@@ -17,7 +17,7 @@ for(const width of [390,1440]){
       expect(r.request().postDataJSON()).toEqual({actor_id:'hero',location_id:'gate',revision:'ice-1',mode:'walk',check:'not-required',ice_step_kind:'combat-move',ice_transition:'enter'});
       writes++;ruled=true;return r.fulfill({status:204,body:''});
     });
-    await page.route(root+'/character/action-preview?*',r=>r.fulfill({json:{intent,available:ruled&&!saved,rules_version:'srd-5.2.1',expected_revision:'ice-step-current',costs:[{resource_id:'movement-feet',amount:10}],options:['GM-ruled ice transition: enter. DC 10 Dexterity saving throw against Prone.','This first entry requires the save now.','Difficult Terrain: this 5-foot step costs 10 feet of movement in total.'],reason:ruled?'':'Ask the GM to adjudicate the next step.',targets:[],cost_status:'encounter',source_ids:[]}}));
+    await page.route(root+'/character/action-preview?*',r=>r.fulfill({json:{intent,available:ruled&&!saved,rules_version:'srd-5.2.1',expected_revision:'ice-step-current',costs:[{resource_id:'movement-feet',amount:10}],options:['GM-ruled ice transition: enter. DC 10 Dexterity saving throw against Prone.','This first entry requires the save now.','Difficult Terrain: this 5-foot step costs 10 feet of movement in total.'],reason:ruled?'':'Ask the GM to rule on the next step.',targets:[],cost_status:'encounter',source_ids:[]}}));
     await page.route(root+'/action?*',r=>{if(saved)recovered++;return r.fulfill({json:saved?{result:saved}:null});});
     await page.route(root+'/action/confirm',r=>{
       const req=r.request().postDataJSON();expect(req.intent).toEqual(intent);expect(req.expected_revision).toBe('ice-step-current');posts++;

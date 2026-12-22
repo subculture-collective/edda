@@ -381,7 +381,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		clericCapabilities(level, add)
 	case "paladin":
 		add(1, FeatureLayOnHands, "Lay On Hands (Bonus Action; touch)", layOnHandsSource)
-		add(1, FeaturePaladinSpellcasting, "Spellcasting (Charisma; slots, and casts when entitled)", paladinSpellcastingSrc)
+		add(1, FeaturePaladinSpellcasting, "Spellcasting (Charisma)", paladinSpellcastingSrc)
 		add(PaladinExtraAttackLevel, FeatureExtraAttack, "Extra Attack", paladinExtraAttackSource)
 		add(ChannelDivinityLevel, FeatureChannelDivinity, "Channel Divinity (a shared pool of uses: Divine Sense and Abjure Foes, and your oath's effects)", channelDivinitySource)
 		add(AuraOfProtectionLevel, FeatureAuraOfProtection, "Aura of Protection (saving throws)", auraOfProtectionSource)
@@ -395,7 +395,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "warlock":
 		warlockCapabilities(level, add)
 	case "druid":
-		add(1, FeatureDruidSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", druidSpellcastingSource)
+		add(1, FeatureDruidSpellcasting, "Spellcasting (Wisdom)", druidSpellcastingSource)
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
 		add(2, FeatureWildCompanion, "Wild Companion (Magic action: Find Familiar with no Material component, for a spell slot or a Wild Shape use; a Fey familiar until a Long Rest)", WildCompanionSource)
 		add(WildResurgenceLevel, FeatureWildResurgence, "Wild Resurgence (with no Wild Shape use, a slot for a use; a use for a level 1 slot once per Long Rest; no action)", wildResurgenceSource)
@@ -501,7 +501,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, fmt.Errorf("supported class feature projection: the entitled isolated class feature fixture only")
 	}
 	if (b.Class == "wizard") != (f.Spellbook != nil) || (b.Class != "wizard" && f.WizardTraining) || (b.Class != "sorcerer" && !sorcererFieldsEmpty(f)) {
-		return nil, fmt.Errorf("invalid class feature fixture resources")
+		return nil, fmt.Errorf("the saved class resources don’t match the class level")
 	}
 	if err := validateBlessedCantrips(f, level); err != nil {
 		return nil, err
@@ -532,7 +532,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			return nil, err
 		}
 	} else if b.Class != "sorcerer" && len(f.CreatedSlots) != 0 {
-		return nil, fmt.Errorf("invalid class feature fixture resources")
+		return nil, fmt.Errorf("the saved class resources don’t match the class level")
 	}
 	if b.Class == "sorcerer" {
 		if b.Advancement != nil && (!supportedSorcererLevel(level) || !completeSorcererRow(b, level)) {
@@ -633,11 +633,11 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.RageDamage = rageByLevel[level].damage
 	}
 	if maxHP != sheet.MaxHP.Value || hp < 0 || hp > maxHP || xp < table.xp || b.HitDice < 0 || b.HitDice > level || f.RageSpent < 0 || f.RageSpent > rages || f.RelentlessUses < 0 || f.RelentlessUses > 0 && (b.Class != "barbarian" || level < 11) || f.PersistentRageUsed && (b.Class != "barbarian" || level < 15) {
-		return nil, fmt.Errorf("invalid class feature fixture vitals or resources")
+		return nil, fmt.Errorf("the saved Hit Points or resources don’t match the class level")
 	}
 	sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
-	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class bound by the isolated fixture; Unarmored Defense is not derived", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
+	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class set on the saved record", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
 	// projectFighterProgression derives the chosen Fighter's below.
 	if derivedAC && !fighter {
 		ac, err := featureArmorClass(sheet, b)

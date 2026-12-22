@@ -538,7 +538,7 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if d.Procedure == srd521.ProcedureEldritchScribing {
 		if choice.Day != today || len(projectWorkers) != 1 || !projectWorkers[0].Arcana || projectWorkers[0].ScribedCantrip == nil || !completes {
-			return refuse("Scribe on the current campaign day with the original qualified crafter; earlier spell knowledge cannot be verified.")
+			return refuse("Scribe on the current campaign day with the original crafter; earlier spell knowledge cannot be verified.")
 		}
 		plan.Scribe = projectWorkers[0].ScribedCantrip
 	}

@@ -102,7 +102,7 @@ func exactKeys(raw json.RawMessage, keys ...string) bool {
 func bardFeatureReason(b *Build, sheet *CharacterSheet, feature, label string) string {
 	switch {
 	case sheet == nil || b == nil || b.Features == nil || b.Class != "bard" || !HasFeature(sheet, feature):
-		return label + " requires the isolated class feature Bard."
+		return label + " requires a Bard."
 	case sheet.HP.Value < 1:
 		return label + " needs at least 1 Hit Point."
 	}

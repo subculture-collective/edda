@@ -22,7 +22,7 @@ import (
 const wisdomSaveProfile = "wisdom-save-isolated-v1"
 
 const (
-	guardianOnlyReason       = "This is not supported for the isolated Spirit Guardians fixture."
+	guardianOnlyReason       = "Edda doesn’t support this for this character."
 	guardianUnavailable      = "Spirit Guardians is not available to this caster."
 	guardianEncounterReason  = "Spirit Guardians needs your turn in an active encounter: only a movement step or the end of a turn forces its save, and Edda tracks those only there."
 	guardianOverlapReason    = "A Spirit Guardians is already active in this encounter. The same spell's effects do not combine, and choosing between overlapping casts is not supported, so a second cast is unavailable until it ends."
@@ -128,7 +128,7 @@ func EmanationSaved(ctx context.Context, database statedb.DBTX, castID string, t
 // NPCWisdomSave is an NPC's trusted Wisdom saving throw modifier for a save
 // against damageType: from its pinned stat block, or from an exact reserved
 // ruling when it has none. It is server-only. A pinned block that changes the
-// damage taken needs adjudication.
+// damage taken needs a GM ruling.
 func NPCWisdomSave(target, ruling []byte, damageType string) (int, error) {
 	unknown := fmt.Errorf("its Wisdom saving throw modifier is unknown")
 	var facts struct {
@@ -173,7 +173,7 @@ func NPCWisdomSave(target, ruling []byte, damageType string) (int, error) {
 	if block != nil {
 		for _, kinds := range [][]string{block.Resistances, block.Immunities, block.Vulnerabilities} {
 			if slices.ContainsFunc(kinds, func(kind string) bool { return strings.EqualFold(kind, damageType) }) {
-				return 0, fmt.Errorf("its stat block changes %s damage, which needs adjudication", damageType)
+				return 0, fmt.Errorf("its stat block changes %s damage, which needs a GM ruling", damageType)
 			}
 		}
 		wisdom, ok := block.Abilities["wis"]

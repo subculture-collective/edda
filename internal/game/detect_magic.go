@@ -52,7 +52,7 @@ func prepareDetectMagic(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.ExpectedRevision = fmt.Sprintf("detect-magic-v1:%x", sha256.Sum256(encoded))
 	preview.CostStatus = "fixture-only"
 	if study {
-		preview.Options = []string{"Study with Detect Magic: Magic action; see a faint aura around each visible adjudicated creature or object in 30 feet that bears sensed magic, and learn the school of spell-created effects. No slot or feat use."}
+		preview.Options = []string{"Study with Detect Magic: Magic action; see a faint aura around each visible creature or object in 30 feet that bears sensed magic, and learn the school of spell-created effects. No slot or feat use."}
 		preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		preview.SourceIDs = []string{"srd-5.2.1:content/spells/detect-magic", "srd-5.2.1:content/rules-glossary/concentration"}
 		now, err := ReadSpellClock(ctx, database, campaign.ID)
@@ -67,14 +67,14 @@ func prepareDetectMagic(ctx context.Context, database statedb.DBTX, campaign dom
 		case c == nil || c.Spell != srd521.DetectMagicID || c.StartedAt > now || c.ExpiresAt <= now:
 			preview.Reason = "Detect Magic concentration is required."
 		case len(srd521.SensedDetectMagic(subjects)) == 0:
-			preview.Reason = "No adjudicated magic is sensed within 30 feet."
+			preview.Reason = "No magic the GM has recorded is sensed within 30 feet."
 		default:
 			preview.Available, preview.Reason = true, ""
 		}
 		return result, nil
 	}
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self; 30-foot sense)"}}
-	preview.Options = []string{"Detect Magic; Magic Initiate (Cleric) free use, no spell slot; Magic action; verbal and somatic components; sense adjudicated magic within 30 feet through open paths (1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead blocks it); concentration up to 10 minutes. Replaces current concentration. Slot and Ritual casting unavailable."}
+	preview.Options = []string{"Detect Magic; Magic Initiate (Cleric) free use, no spell slot; Magic action; verbal and somatic components; sense magic the GM has recorded within 30 feet through open paths (1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead blocks it); concentration up to 10 minutes. Replaces current concentration. Slot and Ritual casting unavailable."}
 	preview.Costs = []ActionCost{{ResourceID: "magic-initiate", Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/detect-magic", "srd-5.2.1:content/feats/magic-initiate", "srd-5.2.1:content/rules-glossary/concentration"}
 	choices := sheet.Spellcasting.Choices

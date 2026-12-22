@@ -31,7 +31,7 @@ for(const width of [390,1440]){
      await form.getByRole('combobox',{name:"Whole day's food"}).selectOption('2');
      await form.getByRole('combobox',{name:'Known carried day-ration package'}).selectOption('ration');
      await form.getByLabel('The remainder was discarded, not retained').check();
-     await form.getByLabel('Adjudicated complete intake for the current day with stable known Small or Medium size').check();
+     await form.getByLabel('Everything eaten and drunk today with stable known Small or Medium size').check();
      await form.getByRole('button',{name:'Review food day'}).click();
      await expect(form).toContainText('eat 2/4 of one actual day package');
      await expect(form).toContainText('Discard the remaining 2/4');

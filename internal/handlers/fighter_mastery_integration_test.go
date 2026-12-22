@@ -34,7 +34,7 @@ func TestIntegrationFighterMasteryTierChoices(t *testing.T) {
 				t.Fatalf("Fighter %d admitted %q", tc.level, bad)
 			}
 		}
-		f.refused(game.ActionIntent{Kind: srd521.RangerMasteryChoice, EntryID: "Dagger>Longsword"}, "isolated Ranger")
+		f.refused(game.ActionIntent{Kind: srd521.RangerMasteryChoice, EntryID: "Dagger>Longsword"}, "requires your Ranger level")
 		req := f.request(p, uuid.Nil)
 		foreign := req
 		foreign.Intent.ActorID, foreign.ActionID = uuid.New(), uuid.New()

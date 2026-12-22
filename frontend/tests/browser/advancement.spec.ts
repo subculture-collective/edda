@@ -48,7 +48,7 @@ for (const width of [1440, 390]) {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get('kind')).toBe('advance-level');
       expect(params.get('entry_id')).toBe('roll');
-      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'roll' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 4, reason: 'Advance only the isolated level 4 Barbarian fixture.', targets: [], options: ['Barbarian 4 to 5 (isolated fixture).', 'Rolled HP: d12 + Constitution (minimum 1); roll only on confirmation and save the result.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'roll' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 4, reason: 'Advance only the isolated level 4 Barbarian fixture.', targets: [], options: ['Barbarian 4 to 5.', 'Rolled HP: d12 + Constitution (minimum 1); roll only on confirmation and save the result.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
@@ -86,7 +86,7 @@ for (const width of [1440, 390]) for (const label of ['Cleric', 'Rogue']) {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get('kind')).toBe('advance-level');
       expect(params.get('entry_id')).toBe('fixed');
-      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 4, reason: 'Advance once.', targets: [], options: [`${label} 4 to 5 (isolated fixture).`, 'Fixed HP: 5 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'advance-level', entry_id: 'fixed' }, rules_version: 'srd-5.2.1', expected_revision: 'advancement', available: level === 4, reason: 'Advance once.', targets: [], options: [`${label} 4 to 5.`, 'Fixed HP: 5 + Constitution (minimum 1) added to maximum HP.'], costs: [], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
     await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {

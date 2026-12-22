@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// newFighterTable is an isolated Fighter of level facing the spatial fixture's
+// newFighterTable is a Fighter of level facing the spatial fixture's
 // foe at 5 feet, with no weapon held.
 func newFighterTable(t *testing.T, level int) *featureTable {
 	t.Helper()
@@ -42,7 +42,7 @@ func TestIntegrationSecondWind(t *testing.T) {
 		t.Fatalf("preview: %+v", p)
 	}
 	for _, intent := range []game.ActionIntent{{Kind: combat.EncounterSecondWind, Ability: "strength"}, {Kind: combat.EncounterSecondWind, Skill: "athletics"}} {
-		f.refused(intent, "isolated class feature Fighter")
+		f.refused(intent, "a Fighter")
 	}
 	f.refused(game.ActionIntent{Kind: combat.EncounterSecondWind, EntryID: "x"}, "Tactical Shift requires")
 

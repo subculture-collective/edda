@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// newSorcererTable is an isolated Sorcerer of level facing the spatial
+// newSorcererTable is a Sorcerer of level facing the spatial
 // fixture's foe at 5 feet.
 func newSorcererTable(t *testing.T, level int) *featureTable {
 	t.Helper()
@@ -48,7 +48,7 @@ func TestIntegrationInnateSorceryActivation(t *testing.T) {
 		t.Fatalf("preview: %+v", p)
 	}
 	for _, intent := range []game.ActionIntent{{Kind: combat.EncounterInnateSorcery, Ability: "strength"}, {Kind: combat.EncounterInnateSorcery, Skill: "arcana"}, {Kind: combat.EncounterInnateSorcery, EntryID: "x"}} {
-		f.refused(intent, "isolated class feature Sorcerer")
+		f.refused(intent, "a Sorcerer")
 	}
 
 	now := f.clock()
@@ -92,7 +92,7 @@ func TestIntegrationInnateSorceryWithNoUseOrAnotherClass(t *testing.T) {
 	wizard := newResourceTable(t, "wizard", 3, 10)
 	wizard.openFoe()
 	wizard.act(combat.EncounterStart, "", wizard.target, 18, 1)
-	wizard.refused(game.ActionIntent{Kind: combat.EncounterInnateSorcery}, "isolated class feature Sorcerer")
+	wizard.refused(game.ActionIntent{Kind: combat.EncounterInnateSorcery}, "a Sorcerer")
 }
 
 func TestIntegrationSorcererAndWizardRests(t *testing.T) {

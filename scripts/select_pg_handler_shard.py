@@ -3,10 +3,8 @@
 
 import argparse
 import hashlib
-import json
 import re
 import sys
-from pathlib import Path
 
 PACKAGE = "git.subcult.tv/subculture-collective/edda/internal/handlers"
 CASE = re.compile(r"(?:Test|Fuzz|Example)[A-Za-z0-9_]*")
@@ -42,39 +40,26 @@ def compiled_universe(lines):
     return names
 
 
-def partition(groups, universe):
-    if not isinstance(groups, list) or len(groups) != 2:
-        raise ValueError("expected exactly two measured handler shards")
-    assigned = set()
-    result = []
-    for group in groups:
-        if not isinstance(group, list) or not group:
-            raise ValueError("handler shard must be a nonempty measured list")
-        cases = set()
-        for name in group:
-            if not selected(name) or name in assigned:
-                raise ValueError("malformed or duplicate measured handler case")
-            if name not in universe:
-                raise ValueError(f"stale measured handler case: {name}")
-            assigned.add(name)
-            cases.add(name)
-        result.append(cases)
-    for name in sorted(universe - assigned):
-        index = hashlib.sha256(name.encode("ascii")).digest()[0] % 2
-        result[index].add(name)
-    if not all(result) or result[0] & result[1] or result[0] | result[1] != universe:
-        raise ValueError("handler shards must be nonempty, disjoint and complete")
+def partition(universe, total):
+    result = [set() for _ in range(total)]
+    for name in universe:
+        digest = hashlib.sha256(name.encode("ascii")).digest()
+        result[int.from_bytes(digest[:4], "big") % total].add(name)
+    if not all(result):
+        raise ValueError("a handler shard has no tests")
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("shard", type=int, choices=(1, 2))
+    parser.add_argument("shard", type=int, help="this shard, from 1")
+    parser.add_argument("total", type=int, help="how many shards there are")
     args = parser.parse_args()
+    if not 1 <= args.shard <= args.total:
+        parser.error("shard must be from 1 to total")
     try:
-        data = Path(__file__).with_name("pg_handler_shards.json").read_text()
-        tests = partition(json.loads(data), compiled_universe(sys.stdin))[args.shard - 1]
-    except (OSError, ValueError) as err:
+        tests = partition(compiled_universe(sys.stdin), args.total)[args.shard - 1]
+    except ValueError as err:
         parser.exit(1, f"handler shard selection: {err}\n")
     print("^(" + "|".join(sorted(tests)) + ")$")
 

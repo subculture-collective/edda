@@ -79,7 +79,9 @@ var consumedForms = map[string]formSpec{
 // type, one walking speed, no extra sense, trait, action or defense, and one
 // melee attack with the printed bonus, 5-foot reach and damage.
 func (f formSpec) matches(m Monster) error {
-	bad := func(what string) error { return fmt.Errorf("%s %s is not the qualified %s form", m.Name, what, f.name) }
+	bad := func(what string) error {
+		return fmt.Errorf("%s %s is not the %s form Edda knows", m.Name, what, f.name)
+	}
 	switch {
 	case m.ID != f.id || m.Name != f.name:
 		return bad("identity")

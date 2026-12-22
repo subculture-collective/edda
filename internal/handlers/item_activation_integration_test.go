@@ -16,7 +16,7 @@ import (
 // itemStages are the writes an item use makes after the item row.
 var itemStages = [][2]string{{"items", "UPDATE"}, {"turn_attempts", "INSERT"}, {"session_logs", "INSERT"}, {"campaigns", "UPDATE"}}
 
-// newThiefTable is the isolated Rogue of level, a Thief when thief is set.
+// newThiefTable is a Rogue of level, a Thief when thief is set.
 func newThiefTable(t *testing.T, level int, thief bool) *featureTable {
 	t.Helper()
 	f, _ := newRogueTable(t, level)

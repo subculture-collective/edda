@@ -19,13 +19,13 @@ func validatePaladinStyle(class string, level int, style string) error {
 		return nil
 	}
 	if class != "paladin" || level < 2 || level > 20 {
-		return fmt.Errorf("Fighting Style requires the isolated Paladin’s own level 2")
+		return fmt.Errorf("Fighting Style requires Paladin level 2")
 	}
 	if style == blessedWarriorStyle {
 		return nil
 	}
 	if _, ok := fighterStyle(style); !ok {
-		return fmt.Errorf("Choose one source-qualified Fighting Style feat or Blessed Warrior.")
+		return fmt.Errorf("Choose one Fighting Style feat or Blessed Warrior.")
 	}
 	return nil
 }
@@ -69,7 +69,7 @@ func validateBlessedCantrips(f *FeatureFixture, level int) error {
 func ResolvePaladinStyle(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *FeatureFixture, error) {
 	level := PaladinLevel(sheet)
 	if b == nil || b.Class != "paladin" || b.Features == nil || !b.Features.Entitled || !IsPaladinFixture(sheet) || level < 2 || level > 20 {
-		return nil, nil, playerError("No open isolated Paladin level 2 Fighting Style choice.")
+		return nil, nil, playerError("No Paladin level 2 Fighting Style choice is open.")
 	}
 	rest, ok := strings.CutPrefix(entry, "paladin-style/")
 	if !ok || rest == "" {
@@ -107,7 +107,7 @@ func ResolvePaladinStyle(b *Build, sheet *CharacterSheet, entry string) (*Creati
 		reason = "Blessed Warrior: replace " + blessedCantripName(parts[1]) + " with " + blessedCantripName(parts[2]) + "."
 	default:
 		if next.PaladinStyle != "" || len(parts) != 1 {
-			return nil, nil, playerError("No open isolated Paladin level 2 Fighting Style choice.")
+			return nil, nil, playerError("No Paladin level 2 Fighting Style choice is open.")
 		}
 		if err := validatePaladinStyle(b.Class, level, parts[0]); err != nil {
 			return nil, nil, err

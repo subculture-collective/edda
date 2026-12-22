@@ -221,7 +221,7 @@ func (d WeatherDeclaration) Validate() error {
 			return fmt.Errorf("Declare the known flame's actual open or protected state.")
 		}
 	} else if d.WholeScene == nil || !*d.WholeScene || (!srd521.HeavyPrecipitation(d.Mode) && d.Mode != srd521.ClearPrecipitation) {
-		return fmt.Errorf("Explicitly adjudicate known precipitation for the whole scene.")
+		return fmt.Errorf("Rule on known precipitation for the whole scene.")
 	}
 	return nil
 }

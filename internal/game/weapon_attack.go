@@ -59,9 +59,9 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 	case srd521.LightAttackReason(w, mastery, o) != "":
 		return srd521.LightAttackReason(w, mastery, o)
 	case o.Divine != "" && !srd521.HasFeature(sheet, srd521.FeatureDivineStrike):
-		return "Divine Strike needs the isolated Cleric of level 7 or higher that chose it for Blessed Strikes."
+		return "Divine Strike needs a Cleric of level 7 or higher that chose it for Blessed Strikes."
 	case o.Primal != "" && !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike):
-		return "Primal Strike needs the isolated Druid of level 7 or higher that chose it for Elemental Fury."
+		return "Primal Strike needs a Druid of level 7 or higher that chose it for Elemental Fury."
 	case o.Divine != "" && o.Primal != "":
 		return "Choose one extra damage option for this attack."
 	case o.Force && !shillelagh:
@@ -71,15 +71,15 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 	case o.Overwhelming && srd521.OverwhelmingAbility(sheet) == "":
 		return "Overwhelming Strike needs the Boon of Irresistible Offense."
 	case o.Lifedrinker && srd521.LifedrinkerType(sheet) == "":
-		return "Lifedrinker needs the isolated Warlock of level 9 or higher that chose it."
+		return "Lifedrinker needs a Warlock of level 9 or higher that chose it."
 	case o.Lifedrinker && !pact:
 		return "Lifedrinker works only with your bonded pact weapon."
 	case o.EldritchSmite && !srd521.HasFeature(sheet, srd521.FeatureEldritchSmite):
-		return "Eldritch Smite needs the isolated Warlock of level 5 or higher that chose it."
+		return "Eldritch Smite needs a Warlock of level 5 or higher that chose it."
 	case o.EldritchSmite && !pact:
 		return "Eldritch Smite works only with your bonded pact weapon."
 	case o.Hurl && !srd521.HasFeature(sheet, srd521.FeatureHurlThroughHell):
-		return "Hurl Through Hell needs the isolated Fiend Patron Warlock of level 14 or higher."
+		return "Hurl Through Hell needs a Fiend Patron Warlock of level 14 or higher."
 	case o.HurlSlot && srd521.HurlRestoreReason(sheet) != "":
 		return srd521.HurlRestoreReason(sheet)
 	case o.Pact != "" && !pact:
@@ -132,7 +132,7 @@ func WeaponSpace(space combat.Space, w srd521.Weapon, foeThreatens bool) (srd521
 		return srd521.WeaponRange{}, err
 	}
 	if !*space.LineOfSight {
-		return srd521.WeaponRange{}, fmt.Errorf("No clear line of sight; unseen attacks require adjudication.")
+		return srd521.WeaponRange{}, fmt.Errorf("No clear line of sight; unseen attacks need a GM ruling.")
 	}
 	if space.Cover == "total" {
 		return srd521.WeaponRange{}, fmt.Errorf("Total cover blocks this attack.")

@@ -138,7 +138,7 @@ func TestTUIBookStudyCancelAndLostDeliveryNeverRearmsWrite(t *testing.T) {
 	}
 	send("/confirm-gm")
 	u.shows("Book Study delivery was not confirmed")
-	u.shows("No write was retried")
+	u.shows("Nothing was sent again")
 	send("/confirm-gm")
 	if m.submits != 1 || u.a.records.gm.bookStudyPending != nil ||
 		strings.Contains(u.a.narrativeView().View(), "hidden book write") || strings.Contains(u.a.narrativeView().View(), "Book Study ruling recorded.") {

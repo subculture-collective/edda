@@ -36,7 +36,7 @@ func NewEmanation(caster uuid.UUID, c *srd521.Concentration) (*Emanation, error)
 	for _, raw := range effect.UnaffectedIDs {
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			return nil, fmt.Errorf("unknown designated creature; the designation requires adjudication")
+			return nil, fmt.Errorf("unknown designated creature; the designation needs a GM ruling")
 		}
 		e.UnaffectedIDs = append(e.UnaffectedIDs, id)
 	}

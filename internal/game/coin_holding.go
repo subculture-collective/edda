@@ -23,8 +23,8 @@ var coinFields = []struct{ denomination, field string }{
 
 const (
 	noCoinRecordReason   = "This character has no recorded coin holding."
-	manyCoinRecordReason = "More than one record holds this character's Gold Pieces; it requires adjudication."
-	badCoinRecordReason  = "The saved coin record does not hold whole coin counts; it requires adjudication."
+	manyCoinRecordReason = "More than one record holds this character's Gold Pieces; it needs a GM ruling."
+	badCoinRecordReason  = "The saved coin record does not hold whole coin counts; it needs a GM ruling."
 )
 
 // CoinHolding is the one coin record and its five counts.

@@ -27,7 +27,7 @@ type warlockOptions struct {
 	fiend           bool
 }
 
-// newWarlockEnv is one campaign with an isolated class feature Warlock casting
+// newWarlockEnv is one campaign with a Warlock casting
 // with Charisma from its Pact Magic slots.
 func newWarlockEnv(t *testing.T, name string, o warlockOptions, spells ...string) *circleEnv {
 	t.Helper()

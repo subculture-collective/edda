@@ -102,7 +102,7 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 		}
 	case "distant-spell":
 		if _, supported := DistantSpellRange(spell, spell.RangeFeet); !supported {
-			return spell.Label + " has no qualified Touch or distance range for Distant Spell."
+			return spell.Label + " has no Touch or distance range that Distant Spell can change."
 		}
 	case "extended-spell":
 		if !extendedConcentrationOwned(spell) && ExtendedRangerEffectSeconds(spell.ID) == 0 && ExtendedOwnedSpellDuration(spell.ID) == 0 && !(spell.ID == PrestidigitationSpell && ExtendedPrestidigitationSeconds(cast.Choice) > 0) {
@@ -116,7 +116,7 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 		}
 		if cast.PaidSlot < spell.Level || cast.PaidSlot >= 9 ||
 			HoldTargets(spell.ID, cast.PaidSlot+1) != HoldTargets(spell.ID, cast.PaidSlot)+1 {
-			return spell.Label + " has no qualified higher-level additional creature at this paid slot."
+			return spell.Label + " affects no additional creature with this slot."
 		}
 	case "transmuted-spell":
 		return transmutedReason(cast)
@@ -154,7 +154,7 @@ func metamagicLimit(sheet *CharacterSheet) int {
 // each refuse the whole plan.
 func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast MetamagicCast) (*MetamagicPlan, error) {
 	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) || !hasMetamagic(sheet) {
-		return nil, fmt.Errorf("Metamagic requires the isolated Sorcerer of level 2 or more")
+		return nil, fmt.Errorf("Metamagic needs a Sorcerer of level 2 or more")
 	}
 	if len(options) == 0 {
 		return nil, fmt.Errorf("choose at least one Metamagic option")

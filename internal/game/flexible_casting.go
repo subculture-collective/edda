@@ -29,7 +29,7 @@ func prepareFlexibleCasting(ctx context.Context, database statedb.DBTX, campaign
 		return result, nil
 	}
 	p.Available, p.Modifier, p.Targets = false, nil, []ActionTarget{}
-	p.Reason = "Flexible Casting requires the isolated class feature Sorcerer."
+	p.Reason = "Flexible Casting requires a Sorcerer."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`

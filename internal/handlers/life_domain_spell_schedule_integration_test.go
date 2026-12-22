@@ -71,7 +71,7 @@ func TestIntegrationLifeDomainSpellSchedule(t *testing.T) {
 			if tc.n == 0 {
 				e.unavailable("cure-wounds", 1, "not available")
 			} else {
-				e.unavailable("bless", 1, "entitled spells")
+				e.unavailable("bless", 1, "one of your spells")
 			}
 			if tc.n > 0 && tc.n < 10 {
 				p := e.prepare(e.spell(domainSchedule[tc.n], 5))

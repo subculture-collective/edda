@@ -19,7 +19,7 @@ func WeaponMasteryForStrike(sheet *CharacterSheet, stats []byte, weapon, tactica
 		return original, original, err
 	}
 	if !CanTacticalMaster(sheet) || original == "" {
-		return "", "", fmt.Errorf("Tactical Master needs an isolated Fighter at class level 9 or higher and one of your mastered weapons.")
+		return "", "", fmt.Errorf("Tactical Master needs a Fighter at class level 9 or higher and one of your mastered weapons.")
 	}
 	if tactical != MasteryPush && tactical != MasterySap && tactical != MasterySlow {
 		return "", "", fmt.Errorf("Tactical Master can only use Push, Sap or Slow.")

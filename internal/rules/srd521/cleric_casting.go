@@ -9,7 +9,7 @@ import (
 )
 
 // Cleric casting (SRD 5.2.1 PDF pp. 36-40, 97 and 104-106; adapted, see
-// Attribution): the isolated class feature Cleric casts cohort spells through
+// Attribution): a Cleric casts cohort spells through
 // the same preview and confirmation path as the spell cohort Cleric and the
 // Druid, Paladin, Sorcerer and Wizard fixtures. The Cleric's spellcasting
 // ability is Wisdom, so the spell attack bonus is the Proficiency Bonus plus
@@ -134,7 +134,7 @@ func validateClericFields(b *Build, level int) error {
 	f := b.Features
 	if b.Class != "cleric" {
 		if f.SpellsPreparedRest != nil || f.ClericCantripReplacedAt != 0 || f.DivineInterventionSpent != 0 || f.DivineOrder != "" {
-			return fmt.Errorf("invalid class feature fixture resources")
+			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 		return nil
 	}
@@ -250,7 +250,7 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureClericSpellcasting {
-			c.Label, c.Playable = "Spellcasting (Wisdom; the entitled cohort spells are playable)", true
+			c.Label, c.Playable = "Spellcasting (Wisdom)", true
 		}
 	}
 	sheet.Concentration = b.Casting.Concentration

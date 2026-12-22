@@ -102,7 +102,7 @@ func (s Space) Melee() error {
 		return err
 	}
 	if !*s.LineOfSight {
-		return fmt.Errorf("No clear line of sight; unseen attacks require adjudication.")
+		return fmt.Errorf("No clear line of sight; unseen attacks need a GM ruling.")
 	}
 	if s.Cover == "total" {
 		return fmt.Errorf("Total cover blocks this attack.")

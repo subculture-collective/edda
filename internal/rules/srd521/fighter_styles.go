@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// FighterChoices records an isolated Fighter's selected Fighting Style. A
+// FighterChoices records a Fighter's selected Fighting Style. A
 // replacement is staged while gaining a Fighter level. A Champion gains a
 // distinct additional style while gaining level 7. Masteries and NextMastery
 // are validated by the Fighter progression.

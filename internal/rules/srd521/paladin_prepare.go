@@ -7,7 +7,7 @@ import (
 )
 
 // Preparing and changing a Paladin's spells (SRD 5.2.1 PDF pp. 53-54;
-// adapted, see Attribution), on the isolated class feature Paladin with the
+// adapted, see Attribution), on a Paladin with the
 // cast entitlement. The `paladin-spell-choice` action changes the saved
 // prepared spells through the same preview, confirmation and receipt as the
 // other creation choices. Its entry is one of:
@@ -66,7 +66,7 @@ func paladinChoosable(b *Build, level int, id string) error {
 	listed, onList := PaladinListSpell(id)
 	_, cohort := CohortSpellByID(id)
 	if !onList || (!cohort && id != BlessSpell) {
-		return refusePaladin("%s is not a Paladin spell the fixture can cast.", id)
+		return refusePaladin("%s is not a Paladin spell you can cast.", id)
 	}
 	if slices.Contains(paladinAlwaysPrepared(b, level), id) {
 		return refusePaladin("%s is always prepared.", listed.Name)
@@ -91,7 +91,7 @@ func paladinChoosable(b *Build, level int, id string) error {
 // returns the copy and what changed.
 func ApplyPaladinSpellChoice(b *Build, level int, entry string) (*Build, *PaladinSpellChoice, error) {
 	if !isPaladinCaster(b) || level < 1 || level > 20 {
-		return nil, nil, refusePaladin("Paladin spell choices need the isolated Paladin with the cast entitlement.")
+		return nil, nil, refusePaladin("Paladin spell choices need a Paladin who can cast spells.")
 	}
 	verb, rest, _ := strings.Cut(entry, "/")
 	parts := strings.Split(rest, "/")
@@ -139,7 +139,7 @@ func ApplyPaladinSpellChoice(b *Build, level int, entry string) (*Build, *Paladi
 func ResolvePaladinSpellChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := PaladinLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || level < 1 {
-		return nil, nil, refusePaladin("Paladin spell choices need the isolated Paladin.")
+		return nil, nil, refusePaladin("Paladin spell choices need a Paladin.")
 	}
 	next, choice, err := ApplyPaladinSpellChoice(b, level, entry)
 	if err != nil {

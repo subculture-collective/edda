@@ -19,7 +19,7 @@ func testDescriptor(days int, costCP int64, participants ...string) CraftDescrip
 
 func TestCraftDescriptorNeedsAQualifiedProcedure(t *testing.T) {
 	d := testDescriptor(1, 2500, "a")
-	if err := d.Validate(CraftProcedures()); err == nil || !strings.Contains(err.Error(), "not qualified") {
+	if err := d.Validate(CraftProcedures()); err == nil || !strings.Contains(err.Error(), "doesn’t work for this product") {
 		t.Fatalf("unqualified procedure: %v", err)
 	}
 	qualified := append(CraftProcedures(), testCraftProcedure)
@@ -309,10 +309,10 @@ func TestNonmagicalCrafting(t *testing.T) {
 		"unavailable material": {longbow, []CraftWorker{carver}, carving, map[string]CraftRulingValue{RulingMaterialAvailability: {}}, "has not recorded that appropriate raw materials"},
 		"half a day":           {longbow, pair, carving, available, "shared time is 2.5 days"},
 		"hammer with helper":   {LightHammerIdentity, []CraftWorker{smith, craftWorker("b", "Smith's Tools")}, []string{SmithsToolsIdentity}, available, "shared time is 0.5 days"},
-		"Hide Armor":           {itemIdentityPrefix + "hide-armor/variant/standard", []CraftWorker{smith}, []string{SmithsToolsIdentity}, available, "Craft roster spike"},
-		"Musket":               {itemIdentityPrefix + "musket/variant/standard", []CraftWorker{carver}, carving, available, "Craft roster spike"},
-		"Shield":               {ShieldIdentity, []CraftWorker{smith}, []string{SmithsToolsIdentity}, available, "No Craft entry lists the Shield, so it needs a GM tool assignment"},
-		"another product":      {itemIdentityPrefix + "longsword/variant/standard", []CraftWorker{smith}, []string{SmithsToolsIdentity}, available, "Craft roster spike"},
+		"Hide Armor":           {itemIdentityPrefix + "hide-armor/variant/standard", []CraftWorker{smith}, []string{SmithsToolsIdentity}, available, "Only the products listed here"},
+		"Musket":               {itemIdentityPrefix + "musket/variant/standard", []CraftWorker{carver}, carving, available, "Only the products listed here"},
+		"Shield":               {ShieldIdentity, []CraftWorker{smith}, []string{SmithsToolsIdentity}, available, "No Craft entry lists the Shield, so the GM would have to name a tool"},
+		"another product":      {itemIdentityPrefix + "longsword/variant/standard", []CraftWorker{smith}, []string{SmithsToolsIdentity}, available, "Only the products listed here"},
 	} {
 		if _, reason := describeCraft(t, tc.product, tc.workers, tc.owned, tc.rulings); !strings.Contains(reason, tc.reason) {
 			t.Errorf("%s: want %q, got %q", name, tc.reason, reason)
@@ -341,7 +341,7 @@ func TestPotionBrewing(t *testing.T) {
 		"kit absent":     {HealingPotionIdentity, []CraftWorker{brewer}, nil, "does not carry Herbalism Kit"},
 		"substitute":     {HealingPotionIdentity, []CraftWorker{brewer}, []string{itemIdentityPrefix + "alchemists-supplies/variant/standard"}, "does not carry Herbalism Kit"},
 		"assistant":      {HealingPotionIdentity, []CraftWorker{brewer, craftWorker("b", "Herbalism Kit")}, kit, "takes no assistant"},
-		"greater":        {itemIdentityPrefix + "potions-of-healing/variant/greater", []CraftWorker{brewer}, kit, "Craft roster spike"},
+		"greater":        {itemIdentityPrefix + "potions-of-healing/variant/greater", []CraftWorker{brewer}, kit, "Only the products listed here"},
 	} {
 		if _, reason := describeCraft(t, tc.product, tc.workers, tc.owned, nil); !strings.Contains(reason, tc.reason) {
 			t.Errorf("%s: want %q, got %q", name, tc.reason, reason)

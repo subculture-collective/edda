@@ -3,7 +3,7 @@ package srd521
 import "fmt"
 
 // Cleric features that work through casting (SRD 5.2.1 PDF pp. 36-40;
-// adapted, see Attribution), on the isolated class feature Cleric with the
+// adapted, see Attribution), on a Cleric with the
 // cast entitlement (cleric_casting.go):
 //
 //   - Life Domain spells are always prepared from Cleric level 3, outside the
@@ -63,7 +63,7 @@ const (
 	CohortPotentAlly          = "potent-ally"
 	ImprovedPotentSource      = prefix + "cleric/improved-blessed-strikes/potent-spellcasting"
 	divineInterventionSource  = prefix + "cleric/divine-intervention"
-	divineInterventionNothing = "Divine Intervention needs the isolated Cleric of level 10 or higher."
+	divineInterventionNothing = "Divine Intervention needs a Cleric of level 10 or higher."
 )
 
 // lifeDomainSpells is the Life Domain's always-prepared schedule: the Cleric
@@ -278,7 +278,7 @@ func ImprovedPotentTempHP(sheet *CharacterSheet, spell CohortSpell) int {
 
 // clericCastingCapabilities adds the casting rows of the Cleric fixture.
 func clericCastingCapabilities(level int, add func(int, string, string, string)) {
-	add(1, FeatureClericSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", clericSpellcastingSrc)
+	add(1, FeatureClericSpellcasting, "Spellcasting (Wisdom)", clericSpellcastingSrc)
 	add(DivineInterventionLevel, FeatureDivineIntervention, "Divine Intervention (Magic action: cast a Cleric spell of level 1 to 5 with no slot or Material component; once until a Long Rest)", divineInterventionSource)
 }
 

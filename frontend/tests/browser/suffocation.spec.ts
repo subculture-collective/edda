@@ -52,7 +52,7 @@ for (const width of [390,1440]) {
     await actions.selectOption('');expect(posts).toBe(0);
     await form.getByLabel('Actual breathing fact').selectOption('choking');
     await form.getByRole('button',{name:'Review ruling'}).click();
-    await expect(form).toContainText('actual choking');
+    await expect(form).toContainText('choking has begun');
     await form.getByRole('button',{name:'Confirm ruling'}).click();
     await expect(form).toContainText('Current state: choking');
     await actions.selectOption('combat-end-turn');await preview.click();

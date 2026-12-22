@@ -55,7 +55,7 @@ func InitialSpellbook(cantrips, book []string) (*WizardSpellbook, error) {
 
 func wizardSpellbook(b *Build, level int) (*WizardSpellbook, error) {
 	if b == nil || b.Features == nil || b.Class != "wizard" || b.Features.Spellbook == nil || level < 1 || level > 20 {
-		return nil, fmt.Errorf("the isolated Wizard fixture is required")
+		return nil, fmt.Errorf("a Wizard is required")
 	}
 	return b.Features.Spellbook, nil
 }

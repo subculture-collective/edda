@@ -33,7 +33,7 @@ type ClassStanding struct {
 // entitlement has no standing.
 func StandingOf(sheet *CharacterSheet, b *Build) (ClassStanding, error) {
 	if !IsClassFeatureFixture(sheet) || b == nil || b.Features == nil || !b.Features.Entitled || b.Features.Profile != FeatureFixtureProfile {
-		return ClassStanding{}, fmt.Errorf("no admitted class feature fixture")
+		return ClassStanding{}, fmt.Errorf("this character has no class record")
 	}
 	_, level := hitDiceResource(sheet)
 	if level < 1 || level > 20 {

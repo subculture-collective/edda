@@ -109,7 +109,7 @@ export function NutritionDayControl({campaignId,actorId}:{campaignId:string;acto
       <label className="block">Actual fills (1–4 pints each, comma separated)<input className={field} name="fills" required placeholder="4,4"/></label>
       <label className="block"><input type="checkbox" name="empty" value="yes" required/> Started and ended with an empty waterskin; each measured fill was fully drunk</label></>}</>}
 
-      <label className="block"><input name="whole_day" type="checkbox" value="yes" required/> Adjudicated complete intake for the current day with stable known Small or Medium size</label>
+      <label className="block"><input name="whole_day" type="checkbox" value="yes" required/> Everything eaten and drunk today with stable known Small or Medium size</label>
       <button className={button} type="submit">{drink?'Review daily intake':'Review food day'}</button>
     </form>}
   </section>;

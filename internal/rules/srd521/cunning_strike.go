@@ -150,7 +150,7 @@ func CunningStrikeReason(sheet *CharacterSheet, effects []string, kit bool) stri
 	dice := SneakAttackDice(RogueLevel(sheet))
 	switch {
 	case !HasFeature(sheet, FeatureCunningStrike):
-		return "Cunning Strike needs the isolated Rogue of level 5 or higher."
+		return "Cunning Strike needs a Rogue of level 5 or higher."
 	case len(effects) == 0:
 		return "Choose a Cunning Strike effect."
 	case len(effects) > limit && limit == 1:

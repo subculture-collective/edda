@@ -210,7 +210,7 @@ func TestBarbarianAdvancementRejectsUnsupported(t *testing.T) {
 	}
 }
 
-// classAdvancer is an isolated Fighter, Bard, Cleric or Druid feature fixture,
+// classAdvancer is a Fighter, Bard, Cleric or Druid feature fixture,
 // or a Monk fixture, at level with Constitution 14 (+2).
 func classAdvancer(t *testing.T, class string, level int) *featureBuild {
 	t.Helper()

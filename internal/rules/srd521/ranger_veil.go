@@ -38,7 +38,7 @@ func NaturesVeilInstance() ConditionInstance {
 func NaturesVeilReason(sheet *CharacterSheet) string {
 	switch left, _ := resourceUses(sheet, FeatureNaturesVeil); {
 	case !HasFeature(sheet, FeatureNaturesVeil):
-		return "Nature's Veil requires the isolated class feature Ranger of level 14 or more."
+		return "Nature's Veil requires a Ranger of level 14 or more."
 	case sheet.HP.Value <= 0:
 		return "You can't act at 0 Hit Points."
 	case left < 1:

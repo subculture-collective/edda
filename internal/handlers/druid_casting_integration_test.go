@@ -28,7 +28,7 @@ type druidOptions struct {
 	forms      []string
 }
 
-// newDruidEnv is one campaign with an isolated class feature Druid casting
+// newDruidEnv is one campaign with a Druid casting
 // with Wisdom and the full caster slots from its class feature ledger.
 func newDruidEnv(t *testing.T, name string, o druidOptions, spells ...string) *circleEnv {
 	t.Helper()
@@ -369,7 +369,7 @@ func TestIntegrationNaturalRecoveryFreeCast(t *testing.T) {
 	}
 	e.unavailable("blur:natural", 3, "level 2 only")
 	e.unavailable("cure-wounds:natural", 1, "not one of your prepared Circle spells")
-	e.unavailable("fire-bolt:natural", 0, "Choose one of the entitled spells")
+	e.unavailable("fire-bolt:natural", 0, "Choose one of your spells")
 	p := e.prepare(e.spell("blur:natural", 2))
 	if !p.Available || slices.ContainsFunc(p.Costs, func(c game.ActionCost) bool { return strings.HasPrefix(c.ResourceID, "spell-slot") }) || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.ResourceNaturalRecovery, Amount: 1}) {
 		t.Fatalf("preview: %+v", p)

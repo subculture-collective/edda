@@ -176,11 +176,11 @@ func TestIntegrationMagicAuraAdmissionAndPermanence(t *testing.T) {
 	}
 	facts["distance_feet"] = 31
 	updateFacts()
-	study("No adjudicated magic")
+	study("No magic the GM has recorded")
 	facts["distance_feet"] = 30
 	facts["barrier"] = "lead-thin-sheet"
 	updateFacts()
-	study("No adjudicated magic")
+	study("No magic the GM has recorded")
 	facts["barrier"] = "none"
 	facts["visible"] = false
 	updateFacts()
@@ -201,7 +201,7 @@ func TestIntegrationMagicAuraAdmissionAndPermanence(t *testing.T) {
 		req, result := f.races(req)
 		f.replays(req, result)
 		if choice == srd521.FalseAuraNonmagical {
-			study("No adjudicated magic")
+			study("No magic the GM has recorded")
 			continue
 		}
 		if visible := study("").Auras; len(visible) != 1 || visible[0].School != "transmutation" {

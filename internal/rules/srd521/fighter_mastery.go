@@ -96,7 +96,7 @@ func SelectMastery(sheet *CharacterSheet, current []string, choiceKind, choice s
 		count, known, owner, ownerSource = PaladinMasteryCount(sheet), PaladinMasteryWeapons(), "Paladin", PaladinMasterySource
 	}
 	if (choiceKind != FighterMasteryChoice && choiceKind != PaladinMasteryChoice) || count == 0 {
-		return nil, "", fmt.Errorf("Weapon Mastery requires the isolated %s's own class level.", owner)
+		return nil, "", fmt.Errorf("Weapon Mastery needs a %s.", owner)
 	}
 	parts := strings.Split(choice, ">")
 	if !replacement && len(current) == 0 && correctMasteryKinds(parts, known, count) {

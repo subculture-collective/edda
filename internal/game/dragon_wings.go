@@ -20,7 +20,7 @@ func prepareDragonWings(pc domain.PlayerCharacter, intent ActionIntent, encounte
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Dragon Wings requires the isolated class feature Draconic Sorcerer.")
+		unavailable("Dragon Wings requires a Draconic Sorcerer.")
 		return
 	}
 	if encounter == nil || encounter.Status != "active" || !encounter.Active().Player {

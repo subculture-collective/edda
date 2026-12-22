@@ -281,19 +281,19 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if a := fixture.FighterAdmission; a != nil {
 			features, err = fixture.FighterFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Style, record.Masteries = a.Origin, a.Style, a.Masteries
-			receipt.Reason = "Fighter level 1 admission confirmed with a d10 Hit Die, " + a.Style + ", Second Wind and Weapon Mastery. " + receipt.Name + "."
+			receipt.Reason = "Fighter level 1 confirmed with a d10 Hit Die, " + a.Style + ", Second Wind and Weapon Mastery. " + receipt.Name + "."
 		} else if a := fixture.BarbarianAdmission; a != nil {
 			features, err = fixture.BarbarianFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Masteries = a.Origin, a.Masteries
-			receipt.Reason = "Barbarian level 1 admission confirmed with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery. " + receipt.Name + "."
+			receipt.Reason = "Barbarian level 1 confirmed with a d12 Hit Die, Rage, Unarmored Defense and Weapon Mastery. " + receipt.Name + "."
 		} else if a := fixture.SorcererAdmission; a != nil {
 			features, casting, err = fixture.SorcererFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells
-			receipt.Reason = "Sorcerer level 1 admission confirmed with a d6 Hit Die, Innate Sorcery and Spellcasting. " + receipt.Name + "."
+			receipt.Reason = "Sorcerer level 1 confirmed with a d6 Hit Die, Innate Sorcery and Spellcasting. " + receipt.Name + "."
 		} else if a := fixture.RangerAdmission; a != nil {
 			features, casting, err = fixture.RangerFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells, record.Masteries = a.Origin, a.Spells, a.Masteries
-			receipt.Reason = "Ranger level 1 admission confirmed with a d10 Hit Die, Wisdom Spellcasting, Favored Enemy and Weapon Mastery. " + receipt.Name + "."
+			receipt.Reason = "Ranger level 1 confirmed with a d10 Hit Die, Wisdom Spellcasting, Favored Enemy and Weapon Mastery. " + receipt.Name + "."
 		} else if a := fixture.WarlockAdmission; a != nil {
 			features, casting, err = fixture.WarlockFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Cantrips, record.Prepared, record.Invocation = a.Origin, a.Cantrips, a.Prepared, a.Invocation
@@ -308,11 +308,11 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		} else if a := fixture.DruidAdmission; a != nil {
 			features, casting, err = fixture.DruidFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells
-			receipt.Reason = "Druid level 1 admission confirmed with a d8 Hit Die, Wisdom Spellcasting, Druidic and " + a.Origin.Order + ". " + receipt.Name + "."
+			receipt.Reason = "Druid level 1 confirmed with a d8 Hit Die, Wisdom Spellcasting, Druidic and " + a.Origin.Order + ". " + receipt.Name + "."
 		} else if a := fixture.WizardAdmission; a != nil {
 			features, casting, err = fixture.WizardFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Cantrips, record.Book, record.Prepared = a.Origin, a.Cantrips, a.Book, a.Prepared
-			receipt.Reason = "Wizard level 1 admission confirmed with a d6 Hit Die, Intelligence Spellcasting, Ritual Adept and Arcane Recovery. " + receipt.Name + "."
+			receipt.Reason = "Wizard level 1 confirmed with a d6 Hit Die, Intelligence Spellcasting, Ritual Adept and Arcane Recovery. " + receipt.Name + "."
 		} else if a := fixture.ClericAdmission; a != nil {
 			features, casting, err = fixture.ClericFeatureFixture(&envelope.Build, pc.Level)
 			record.Class, record.Spells = a.Origin, a.Spells
@@ -334,7 +334,7 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features, casting, err = fixture.BardFeatureFixture(&envelope.Build, pc.Level)
 			record.Class = a.Origin
 			record.Instruments, record.Instrument, record.Spells = a.Instruments, a.Instrument, a.Spells
-			receipt.Reason = "Bard level 1 admission confirmed with a d8 Hit Die, Bardic Inspiration and Spellcasting. " + receipt.Name + "."
+			receipt.Reason = "Bard level 1 confirmed with a d8 Hit Die, Bardic Inspiration and Spellcasting. " + receipt.Name + "."
 		}
 		if err != nil {
 			return nil, ErrActionRefresh

@@ -169,7 +169,7 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 		}
 		limit, available, source = slot+2, CastSlotsLeft(sheet, slot), prefix+strings.ToLower(class.Class)+"/spellcasting"
 	} else if slot != 1 {
-		return nil, fmt.Errorf("the Cleric fixture casts Bless at level 1")
+		return nil, fmt.Errorf("this Cleric casts Bless with a level 1 slot")
 	}
 	if !validBlessCount(cast.RecipientIDs, limit) || len(cast.Recipients) != len(cast.RecipientIDs) {
 		return nil, fmt.Errorf("Bless takes one to %d distinct recipients", limit)

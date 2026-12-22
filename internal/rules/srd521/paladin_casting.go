@@ -6,7 +6,7 @@ import (
 )
 
 // Paladin casting (SRD 5.2.1 PDF pp. 53-56, 97 and 104-106; adapted, see
-// Attribution): the isolated class feature Paladin casts cohort spells through
+// Attribution): a Paladin casts cohort spells through
 // the same preview and confirmation path as the cohort Cleric and the
 // Sorcerer and Wizard fixtures. The Paladin's spellcasting ability is
 // Charisma, so the spell attack bonus is the Proficiency Bonus plus the
@@ -144,7 +144,7 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePaladinSpellcasting {
-			c.Label, c.Playable = "Spellcasting (Charisma; the entitled cohort spells are playable)", true
+			c.Label, c.Playable = "Spellcasting (Charisma)", true
 		}
 	}
 	sheet.Concentration = b.Casting.Concentration

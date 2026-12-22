@@ -264,20 +264,20 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
     } else if (kind==='ice-step'&&location_id&&ice_revision) {
       const ice_transition=value('ice_transition'),ice_step_kind=value('ice_step_kind');
       if(!ice_transition||!ice_step_kind)return;
-      setDraft({method:'POST',path:path('rulings','movement-step'),body:{actor_id:actor,location_id,revision:ice_revision,mode:'walk',check:'not-required',ice_transition,ice_step_kind},summary:`Adjudicate ${name}'s actual next five-foot step (${ice_step_kind}): ${ice_transition} slippery ice. Crossing ice costs Difficult Terrain movement; a first entry on this turn or a turn starting on ice calls for DC 10 Dexterity save or Prone. The movement is confirmed separately.`});
+      setDraft({method:'POST',path:path('rulings','movement-step'),body:{actor_id:actor,location_id,revision:ice_revision,mode:'walk',check:'not-required',ice_transition,ice_step_kind},summary:`Rule on ${name}'s actual next five-foot step (${ice_step_kind}): ${ice_transition} slippery ice. Crossing ice costs Difficult Terrain movement; a first entry on this turn or a turn starting on ice calls for DC 10 Dexterity save or Prone. The movement is confirmed separately.`});
     } else if (kind==='flame-exposure' && location_id && weather_revision) {
       const obj=weather_flames?.find(o=>o.id===value('flame_object')); const mode=value('flame_mode');
       if(!obj||!mode)return;
-      setDraft({method:'POST',path:path('rulings','weather'),body:{actor_id:actor,location_id,revision:weather_revision,object_id:obj.id,mode},summary:`Adjudicate known burning object ${obj.name} as ${mode}. Rain extinguishes exposed open flames only.`});
+      setDraft({method:'POST',path:path('rulings','weather'),body:{actor_id:actor,location_id,revision:weather_revision,object_id:obj.id,mode},summary:`Treat the burning object ${obj.name} as ${mode}. Rain extinguishes exposed open flames only.`});
     } else if (kind==='scene-weather' && location_id && weather_revision) {
       const mode=value('weather_mode');
       if(!mode||value('whole_scene')!=='yes'||(mode==='heavy-rain'&&!rain_ready))return;
-      setDraft({method:'POST',path:path('rulings','weather'),body:{actor_id:actor,location_id,revision:weather_revision,mode,whole_scene:true},summary:`Adjudicate ${mode} throughout this known scene. Heavy rain and snow impose light obscurement and Disadvantage on Wisdom (Perception); only rain extinguishes classified open flames.`});
+      setDraft({method:'POST',path:path('rulings','weather'),body:{actor_id:actor,location_id,revision:weather_revision,mode,whole_scene:true},summary:`Rule that there is ${mode} throughout this scene. Heavy rain and snow impose light obscurement and Disadvantage on Wisdom (Perception); only rain extinguishes classified open flames.`});
     } else if (kind==='air' && location_id && air_revision) {
       const mode=value('air_mode');
       if (!mode) return;
       setDraft({method:'POST',path:path('rulings','air'),body:{actor_id:actor,location_id,revision:air_revision,mode},
-        summary:mode==='breathing'?`Adjudicate ${name} can breathe again. Remove only Exhaustion gained from suffocation.`:mode==='choking'?`Adjudicate actual choking for ${name}; each own turn end gains one Exhaustion level until breathing resumes.`:`Adjudicate ${name} has no breathable air in a non-water environment; the actual Constitution modifier determines the breath limit and the campaign turn clock determines when suffocation begins. Repeating the ruling never resets the breath hold.`});
+        summary:mode==='breathing'?`Rule that ${name} can breathe again. Remove only Exhaustion gained from suffocation.`:mode==='choking'?`Rule that choking has begun for ${name}; each own turn end gains one Exhaustion level until breathing resumes.`:`Rule that ${name} has no breathable air in a non-water environment; the actual Constitution modifier determines the breath limit and the campaign turn clock determines when suffocation begins. Repeating the ruling never resets the breath hold.`});
     } else if ((kind==='burning-contact' ||kind==='burning-ground') && location_id && burning_revision) {
       const ground=value('burning_ground')==='yes';
       const object=burning_objects?.find(x=>x.id===value('burning_object'));
@@ -285,7 +285,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
       if (kind==='burning-ground' && !ground) return;
       setDraft({method:'POST',path:path('rulings','burning-contact'),
         body:{actor_id:actor,location_id,revision:burning_revision,ground,...(kind==='burning-contact'&&{object_id:object?.id,contact:true})},
-        summary:kind==='burning-contact'?`Adjudicate ${name} caught fire from ${object?.name}. Burning begins now and deals 1d4 Fire damage at the start of subsequent turns. ${ground?'Safe ground for rolling is confirmed on this turn.':'No safe ground is declared.'}`:`Confirm safe ground for ${name} to roll to extinguish the existing Burning hazard on this turn.`});
+        summary:kind==='burning-contact'?`Rule that ${name} caught fire from ${object?.name}. Burning begins now and deals 1d4 Fire damage at the start of subsequent turns. ${ground?'Safe ground for rolling is confirmed on this turn.':'No safe ground is declared.'}`:`Confirm safe ground for ${name} to roll to extinguish the existing Burning hazard on this turn.`});
     } else if (kind === 'party'  && location_id) {
       const member_ids = values.getAll('members').map(String);
       if (!member_ids.includes(actor)) member_ids.push(actor);
@@ -385,7 +385,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           </>}
           {kind === 'movement' && <>
             <label className="block">Mode<select className={field} required name="mode"><option>walk</option><option>climb</option><option>swim</option><option value="acrobatic-wall">Acrobatic Movement: wall</option><option value="acrobatic-liquid">Acrobatic Movement: liquid</option></select></label>
-            <label className="block">Surface or water check<select className={field} required name="movement_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
+            <label className="block">Surface or water check<select className={field} required name="movement_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and passed</option></select></label>
           </>}
           {kind === 'altitude' && <>
             {altitude_residence && <p>Current declared elevation {altitude_residence.feet} feet; {altitude_residence_days ?? 0} complete residence days. {altitude_acclimated?'Acclimated.':'Not acclimated.'}</p>}
@@ -394,15 +394,15 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           </>}
           {kind === 'swim-hour' && <>
             <label className="block">Water depth in feet<input className={field} required name="water_depth" type="number" min={1} step={1} max={Number.MAX_SAFE_INTEGER} /></label>
-            <label className="block">Water movement check<select className={field} required name="water_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and successfully adjudicated</option></select></label>
+            <label className="block">Water movement check<select className={field} required name="water_check"><option value="">Choose ruling</option><option value="not-required">Not required</option><option value="required-unresolved">Required, not resolved</option><option value="required-passed">Required and passed</option></select></label>
             <label className="block min-h-11"><input required type="checkbox" name="air_access" value="yes" /> Breathing is possible throughout the hour</label>
-            <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> Continuous swimming for the entire hour is adjudicated</label>
+            <label className="block min-h-11"><input required type="checkbox" name="continuous_swim" value="yes" /> The character swims without a break for the whole hour</label>
           </>}
           {kind==='bullseye'&&<>
             <label className="block">Actual carried Bullseye Lantern<select className={field} required name="bullseye_lantern"><option value="">Choose lantern</option>{bullseye_lanterns?.map(l=><option key={l.id} value={l.id}>{l.name} ({l.id.slice(0,8)})</option>)}</select></label>
             <p>Choose only actual targets inside the directional 60-foot bright cone or 60 feet farther of dim light. Unknown direction is not lit.</p>
             {bullseye_targets?.map(t=><label className="block min-h-11" key={t.id}><input type="checkbox" name="bullseye_inside" value={t.id}/> In actual cone: {t.name}</label>)}
-            <label className="block min-h-11"><input type="checkbox" name="bullseye_confirmed" value="yes" required/> Actual directional cone membership is adjudicated</label>
+            <label className="block min-h-11"><input type="checkbox" name="bullseye_confirmed" value="yes" required/> I have ruled on which creatures are in the Cone</label>
           </>}
           {kind==='tinderbox-fire'&&<>
             <label className="block">Known fire object<select className={field} required name="fire_target"><option value="">Choose actual object</option>{tinderbox_fire_choices?.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
@@ -422,14 +422,14 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <p>Exact five-foot diameter, not radius.</p>
             <label className="block min-h-11"><input type="checkbox" name="sphere_ground" value="yes" required/> The sphere is on actual ground</label>
             <label className="block min-h-11"><input type="checkbox" name="sphere_empty" value="yes" required/> The ground space is unoccupied</label>
-            <label className="block min-h-11"><input type="checkbox" name="sphere_clear" value="yes" required/> A clear path to the point is adjudicated</label>
+            <label className="block min-h-11"><input type="checkbox" name="sphere_clear" value="yes" required/> The path to the point is clear</label>
             <p>Choose every actual contacting flammable object; leave unselected if there is no contact.</p>
             {flaming_sphere_objects?.map(o=><label className="block min-h-11" key={o.id}><input type="checkbox" name="sphere_contact" value={o.id}/> Touches {o.name}</label>)}
             <p>Measure from the sphere itself, not from the caster. Leave unknown distances blank.</p>
             {flaming_sphere_targets?.map(t=><label className="block" key={t.id}>Sphere distance to {t.name} in feet<input className={field} type="number" name={'sphere_light_'+t.id} min={0} max={10000} step={1}/></label>)}
           </>}
           {kind==='ice-step'&&<>
-            <p>{ice_tracked?(ice_occupied?'Confirmed currently on ice.':'Confirmed currently outside ice.'):'No ice occupancy recorded. Only adjudicate entry from dry ground.'}</p>
+            <p>{ice_tracked?(ice_occupied?'Confirmed currently on ice.':'Confirmed currently outside ice.'):'No ice occupancy recorded. Rule only on entry from dry ground.'}</p>
             <label className="block">Actual next movement<select className={field} required name="ice_step_kind"><option value="">Choose movement</option><option value="combat-move">Five-foot step</option><option value="combat-approach">Approach</option><option value="combat-retreat">Retreat</option></select></label>
             <label className="block">Known ice transition<select className={field} required name="ice_transition"><option value="">Choose fact</option>{!ice_occupied&&<option value="enter">Enter ice from dry ground</option>}{ice_occupied&&<option value="stay">Stay on ice</option>}{ice_occupied&&<option value="leave">Leave ice for dry ground</option>}{ice_tracked&&!ice_occupied&&<option value="outside">Stay outside ice</option>}</select></label>
             <p>No ice is inferred by distance. Each later movement needs a fresh ruling; teleportation and unsupported movement are unavailable while tracked.</p>
@@ -439,7 +439,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
             <label className="block">Actual exposure<select className={field} required name="flame_mode"><option value="">Choose fact</option><option value="open">Open flame</option><option value="protected">Protected flame</option></select></label>
           </>}
           {kind==='scene-weather'&&<>
-            <p>Current precipitation: {weather_mode||'not adjudicated'}.</p>
+            <p>Current precipitation: {weather_mode||'no ruling yet'}.</p>
             <label className="block">Weather<select className={field} name="weather_mode" required><option value="">Choose fact</option><option value="clear">End heavy precipitation</option><option value="heavy-snow">Heavy snow</option><option value="heavy-rain" disabled={!rain_ready}>Heavy rain</option></select></label>
             {!rain_ready&&<p>Rain unavailable until all actual ordinary flame exposure facts are resolved.</p>}
             <label className="block min-h-11"><input type="checkbox" name="whole_scene" value="yes" required/> Applies throughout the known scene</label>
@@ -447,7 +447,7 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           {kind==='air'&&<>
             {air&&<p>Current state: {air.mode==='choking'?'choking':'non-water airless'}; {air.remaining_seconds} seconds of breath remain (limit {air.breath_seconds}).</p>}
             <label className="block">Actual breathing fact<select className={field} required name="air_mode">
-              <option value="">Choose adjudicated fact</option>
+              <option value="">Choose a ruling</option>
               {air_active_turn&&air?.mode!=='choking'&&<option value="airless-nonwater">No breathable air, non-water</option>}
               {air_active_turn&&<option value="choking">Choking</option>}
               {air&&air_recovery_available&&<option value="breathing">Breathing resumed</option>}
@@ -456,9 +456,9 @@ function RulingForm({ campaign, actor }: { campaign: string; actor: string }) {
           </>}
           {kind==='burning-contact' && <>
             <label className="block">Known burning object<select className={field} name="burning_object" required><option value="">Choose object</option>{burning_objects?.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-            <label className="block min-h-11"><input required type="checkbox" name="burning_contact" value="yes"/> Creature caught fire by contact, as adjudicated</label>
+            <label className="block min-h-11"><input required type="checkbox" name="burning_contact" value="yes"/> The creature caught fire by contact</label>
           </>}
-          {(kind==='burning-contact'||kind==='burning-ground')&&burning_ground_available&&<label className="block min-h-11"><input type="checkbox" name="burning_ground" value="yes" required={kind==='burning-ground'}/> Safe ground for rolling is adjudicated at the current position</label>}
+          {(kind==='burning-contact'||kind==='burning-ground')&&burning_ground_available&&<label className="block min-h-11"><input type="checkbox" name="burning_ground" value="yes" required={kind==='burning-ground'}/> The ground here is safe to roll on</label>}
           {kind === 'fall' && <label className="flex items-center min-h-11 gap-2"><input type="checkbox" name="flying" value="yes" />Record height while Fly is active</label>}
           {kind === 'fall' && <label className="block">Landing<select className={field} required name="landing"><option value="">Choose landing</option><option value="solid">Solid ground</option><option value="water">Water</option></select></label>}
           {kind === 'party' && <fieldset>

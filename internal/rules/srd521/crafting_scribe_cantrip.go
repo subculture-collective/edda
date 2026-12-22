@@ -42,7 +42,7 @@ func EldritchScribingProcedure() CraftProcedure {
 	return CraftProcedure{ID: ProcedureEldritchScribing, Products: []CraftOffering{{EldritchScrollIdentity, name}},
 		Describe: func(p CraftProposal) (CraftDescriptor, error) {
 			if p.Product != EldritchScrollIdentity || len(p.Workers) != 1 || !p.Workers[0].Arcana || p.Workers[0].ScribedCantrip == nil {
-				return CraftDescriptor{}, CraftRefusal("Scribing requires one admitted Warlock with Arcana proficiency and their own known Eldritch Blast.")
+				return CraftDescriptor{}, CraftRefusal("Scribing needs a Warlock with Arcana proficiency and their own known Eldritch Blast.")
 			}
 			return CraftDescriptor{Procedure: ProcedureEldritchScribing, Product: CraftProduct{Identity: EldritchScrollIdentity, Name: name, ItemType: "consumable"}, Participants: []string{p.Workers[0].ID}, Days: 1, CostCP: 1500,
 				SourceIDs: []string{EldritchScrollIdentity, SourceID("eldritch-blast")}}, nil

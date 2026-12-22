@@ -36,7 +36,7 @@ func (d SwimHourDeclaration) Validate() error {
 	case "not-required", "required-unresolved", "required-passed":
 		return nil
 	}
-	return errors.New("Declare whether the water needs an adjudicated movement check.")
+	return errors.New("Declare whether the water needs a movement check.")
 }
 
 type SwimHourRuling struct {
@@ -175,7 +175,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 		return result, nil
 	}
 	if ruling.Check == "required-unresolved" {
-		p.Reason = "The GM must adjudicate the required water movement check first."
+		p.Reason = "The GM must rule on the required water movement check first."
 		return result, nil
 	}
 	history, err := ReadSwimHistory(pc.Stats)
@@ -186,7 +186,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 	prepared := &PreparedSwimHour{Ruling: ruling, History: history}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || sheet.Speed == nil || sheet.WalkingSpeed() <= 0 {
-		p.Reason = "A qualified current walking Speed is required."
+		p.Reason = "You need a walking Speed for this."
 		return result, nil
 	}
 	walk := sheet.WalkingSpeed()
@@ -210,7 +210,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 		return nil, err
 	}
 	if sheet.WalkingSpeed() != walk || sheet.FlySpeed != 0 {
-		p.Reason = "A transient or flying Speed does not qualify for this swim."
+		p.Reason = "A temporary or Fly Speed doesn’t count for this swim."
 		return result, nil
 	}
 	for _, spell := range []string{srd521.HasteSpell, srd521.SlowSpell} {
@@ -232,7 +232,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 	aquatic := ActiveAlterSelf(pc.Stats, pc.ID, result.Clock)
 	if sheet.SwimSpeed > 0 {
 		if sheet.SwimSpeed != walk {
-			p.Reason = "Different Swim Speed budgets require adjudication."
+			p.Reason = "Different Swim Speed budgets need a GM ruling."
 			return result, nil
 		}
 		switch {
@@ -245,7 +245,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 		case aquatic != nil && aquatic.Choice == srd521.AlterSelfAquatic && aquatic.ExpiresAt >= fullEnd:
 			prepared.Source, prepared.EffectID = srd521.SourceID(srd521.AlterSelfSpell), aquatic.ID
 		default:
-			p.Reason = "The Swim Speed has no qualified sustained owner."
+			p.Reason = "Edda can’t tell how long this Swim Speed lasts."
 			return result, nil
 		}
 		prepared.SwimSpeed = current
@@ -261,7 +261,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 		prepared.EffectID = effect.CastID
 	}
 	prepared.Sheet = sheet
-	p.Options = []string{fmt.Sprintf("Swim continuously for one hour at the GM-declared water depth of %d feet, with breathing and water movement adjudicated. No distance or destination is inferred.", *ruling.Depth)}
+	p.Options = []string{fmt.Sprintf("Swim continuously for one hour at the GM-declared water depth of %d feet, with the GM’s rulings on breathing and water movement. No distance or destination is inferred.", *ruling.Depth)}
 	var modifier *srd521.Value
 	bless := ""
 	if srd521.DeepWaterNeedsSave(*ruling.Depth, prepared.SwimSpeed) {
@@ -286,7 +286,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 	} else if *ruling.Depth <= 100 {
 		p.Options = append(p.Options, "Water depth is 100 feet or less; no deep-water saving throw.")
 	} else {
-		p.Options = append(p.Options, fmt.Sprintf("Actual Swim Speed %d feet is qualified for the full hour; no deep-water saving throw.", prepared.SwimSpeed))
+		p.Options = append(p.Options, fmt.Sprintf("Your Swim Speed of %d feet covers the full hour: no deep-water saving throw.", prepared.SwimSpeed))
 	}
 	raw, err := json.Marshal([]any{p.ExpectedRevision, ruling, result.Clock, prepared.SwimSpeed, prepared.Source, prepared.EffectID, modifier, bless})
 	if err != nil {

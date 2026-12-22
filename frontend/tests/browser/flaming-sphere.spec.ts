@@ -32,7 +32,7 @@ for(const width of [390,1440]){
   });
   await signIn(page);await page.goto('/play/alpha');const tab=page.getByRole('tab',{name:'Character',exact:true});await tab.click();
   await page.getByRole('button',{name:'GM rulings'}).click();const gm=page.getByRole('region',{name:'GM rulings'});await gm.getByLabel('Ruling for Mira').selectOption('flaming-sphere');
-  const review=async()=>{await gm.getByLabel('Sphere centre distance from caster in feet').fill('60');await gm.getByLabel('The sphere is on actual ground').check();await gm.getByLabel('The ground space is unoccupied').check();await gm.getByLabel('A clear path to the point is adjudicated').check();await gm.getByLabel('Touches Dry crate').check();await gm.getByLabel('Sphere distance to Rival in feet').fill('20');await gm.getByRole('button',{name:'Review ruling'}).click();};
+  const review=async()=>{await gm.getByLabel('Sphere centre distance from caster in feet').fill('60');await gm.getByLabel('The sphere is on actual ground').check();await gm.getByLabel('The ground space is unoccupied').check();await gm.getByLabel('The path to the point is clear').check();await gm.getByLabel('Touches Dry crate').check();await gm.getByLabel('Sphere distance to Rival in feet').fill('20');await gm.getByRole('button',{name:'Review ruling'}).click();};
   await review();await gm.getByRole('button',{name:'Cancel ruling'}).click();expect(rulings).toBe(0);
   await review();await gm.getByRole('button',{name:'Confirm ruling'}).click();await expect(gm).toContainText('Ruling recorded.');expect(rulings).toBe(1);
   await page.getByLabel('Character action').selectOption('spell-cast:flaming-sphere');await page.getByLabel('Spell slot level').selectOption('2');

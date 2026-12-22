@@ -3,7 +3,7 @@ package srd521
 import "fmt"
 
 // Wild Resurgence (level 5) and Nature Magician (Archdruid, level 20) (SRD
-// 5.2.1 PDF p. 43; adapted, see Attribution): the isolated Druid converts
+// 5.2.1 PDF p. 43; adapted, see Attribution): a Druid converts
 // between its Wild Shape uses and spell slots with no action.
 //
 //   - A Druid with no Wild Shape use left expends one spell slot of any level
@@ -63,7 +63,7 @@ type WildResurgenceReceipt struct {
 
 func druidConversionReason(b *Build, sheet *CharacterSheet, feature, label string, level int) string {
 	if b == nil || b.Features == nil || b.Class != "druid" || !HasFeature(sheet, feature) {
-		return fmt.Sprintf("%s needs the isolated Druid of level %d or more.", label, level)
+		return fmt.Sprintf("%s needs a Druid of level %d or more.", label, level)
 	}
 	return ""
 }
@@ -190,7 +190,7 @@ func validateDruidConversions(level int, f *FeatureFixture) error {
 		return fmt.Errorf("invalid created spell slots")
 	}
 	if (f.WildResurgenceSpent != 0 && level < WildResurgenceLevel) || (f.NatureMagicianSpent != 0 && level < NatureMagicianLevel) {
-		return fmt.Errorf("invalid class feature fixture resources")
+		return fmt.Errorf("the saved class resources don’t match the class level")
 	}
 	return nil
 }

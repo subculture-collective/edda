@@ -206,7 +206,7 @@ func isWarlockCaster(b *Build) bool {
 // warlockCapabilities are the Warlock rows at level.
 func warlockCapabilities(level int, add func(int, string, string, string)) {
 	add(1, FeatureEldritchInvocations, "Eldritch Invocations (chosen invocations are listed below)", invocationsSource)
-	add(1, FeaturePactMagic, "Pact Magic (Charisma; slots of one level, back on a Short or Long Rest; casts when entitled)", pactMagicSource)
+	add(1, FeaturePactMagic, "Pact Magic (Charisma; slots of one level, back on a Short or Long Rest)", pactMagicSource)
 	add(MagicalCunningLevel, FeatureMagicalCunning, "Magical Cunning (1-minute rite; once per Long Rest)", magicalCunningSource)
 	add(ContactPatronLevel, FeatureContactPatron, "Contact Patron (always-prepared Contact Other Plane; one patron-only free casting per Long Rest)", ContactPatronSource)
 	add(MysticArcanumLevel, FeatureMysticArcanum, "Mystic Arcanum (one spell of each level 6 to 9 without a slot, once per Long Rest)", mysticArcanumSource)
@@ -289,7 +289,7 @@ func validateWarlockFeatures(b *Build, level int) error {
 	f := b.Features
 	if b.Class != "warlock" {
 		if !warlockFieldsEmpty(f) {
-			return fmt.Errorf("invalid class feature fixture resources")
+			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 		return nil
 	}
@@ -427,7 +427,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 		for _, feature := range fiendPatron.FeaturesAt(level) {
 			name := feature.Name
 			if feature.ID == FeatureFiendSpells {
-				name += " (always prepared: " + strings.Join(FiendSpells(level), ", ") + "; the cohort spells among them cast with Pact Magic)"
+				name += " (always prepared: " + strings.Join(FiendSpells(level), ", ") + "; cast with Pact Magic)"
 			}
 			if feature.ID == FeatureFiendishResilience {
 				name = projectResilience(sheet, f)
@@ -843,7 +843,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 			c.Playable = true
 		}
 		if c := &sheet.Capabilities[i]; c.ID == FeaturePactMagic {
-			c.Label, c.Playable = fmt.Sprintf("Pact Magic (Charisma; %d level %d slots, back on a Short or Long Rest; the entitled cohort spells are playable)", PactSlots(level), slot), true
+			c.Label, c.Playable = fmt.Sprintf("Pact Magic (Charisma; %d level %d slots, back on a Short or Long Rest)", PactSlots(level), slot), true
 		}
 		if c := &sheet.Capabilities[i]; c.ID == FeatureMysticArcanum {
 			c.Playable = true
@@ -907,7 +907,7 @@ func MagicalCunningRegain(maximum, expended int, master bool) int {
 // expended, and it needs its once-per-Long-Rest use.
 func MagicalCunningReason(b *Build, sheet *CharacterSheet) string {
 	if b == nil || b.Features == nil || b.Class != "warlock" || !HasFeature(sheet, FeatureMagicalCunning) {
-		return fmt.Sprintf("Magical Cunning needs the isolated Warlock of level %d or more.", MagicalCunningLevel)
+		return fmt.Sprintf("Magical Cunning needs a Warlock of level %d or more.", MagicalCunningLevel)
 	}
 	if left, _ := resourceUses(sheet, FeatureMagicalCunning); left < 1 {
 		return "You already performed Magical Cunning's rite; finish a Long Rest first."

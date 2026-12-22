@@ -50,7 +50,7 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 		human = b.FeatSelection.Resourceful()
 	}
 	if !human || b.Multiclass != nil {
-		return nil, "No qualified character carrying-capacity source is recorded.", nil
+		return nil, "No carrying capacity is recorded for this character.", nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {

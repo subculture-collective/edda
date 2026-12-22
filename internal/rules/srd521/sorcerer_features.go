@@ -80,7 +80,7 @@ func validMetamagic(known []string, level int) error {
 
 func sorcererFixture(b *Build, level int) (*FeatureFixture, error) {
 	if b == nil || b.Features == nil || b.Class != "sorcerer" || level < 1 || level > 20 {
-		return nil, fmt.Errorf("the isolated Sorcerer fixture is required")
+		return nil, fmt.Errorf("a Sorcerer is required")
 	}
 	return b.Features, nil
 }
@@ -148,7 +148,7 @@ type MetamagicSpend struct {
 // changes only b.
 func SpendMetamagic(b *Build, sheet *CharacterSheet, option string, used []string) (*MetamagicSpend, error) {
 	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) {
-		return nil, fmt.Errorf("the isolated Sorcerer fixture is required")
+		return nil, fmt.Errorf("a Sorcerer is required")
 	}
 	cost, printed := MetamagicCosts[option]
 	switch {
@@ -209,7 +209,7 @@ func restorationReason(b *Build, sheet *CharacterSheet, points int) string {
 	}
 	switch {
 	case b == nil || b.Class != "sorcerer" || !HasFeature(sheet, FeatureSorcerousRestoration):
-		return "Sorcerous Restoration requires the isolated class feature Sorcerer of level 5 or more."
+		return "Sorcerous Restoration requires a Sorcerer of level 5 or more."
 	case restorations > 0:
 		return "Sorcerous Restoration was already used since your last Long Rest."
 	case points < 1 || points > SorcerousRestorationMax(sorcererLevel(sheet)):

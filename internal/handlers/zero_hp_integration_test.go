@@ -97,7 +97,7 @@ func TestIntegrationZeroHPOutsideEncounter(t *testing.T) {
 	if r.HPAfter != 0 || r.ZeroHP == nil || r.ZeroHP.Event != srd521.ZeroHPDropped || r.ZeroHP.Remaining != 8 || r.ZeroHP.Condition == nil || !r.ZeroHP.Condition.After.Unconscious {
 		t.Fatalf("fall receipt: %+v zero=%+v", r, r.ZeroHP)
 	}
-	if strings.Contains(result.Narrative, "adjudication") || !strings.Contains(result.Narrative, "Unconscious") {
+	if strings.Contains(result.Narrative, "GM ruling") || !strings.Contains(result.Narrative, "Unconscious") {
 		t.Fatalf("narrative: %s", result.Narrative)
 	}
 	s := f.zero()

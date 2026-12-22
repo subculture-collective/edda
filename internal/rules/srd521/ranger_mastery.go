@@ -20,7 +20,7 @@ func SplitRangerMasteryRest(entry string) (base, choice string, ok bool) {
 
 func RangerMasterySelection(sheet *CharacterSheet, current []string, choice string, replacement bool) ([]string, error) {
 	if !IsClassFeatureFixture(sheet) || fixtureClassLevel(sheet, "ranger") < 1 {
-		return nil, fmt.Errorf("Weapon Mastery choice requires the isolated Ranger's own class level.")
+		return nil, fmt.Errorf("Weapon Mastery choice requires your Ranger level.")
 	}
 	known := RangerMasteryWeapons()
 	left, right, ok := strings.Cut(choice, ">")

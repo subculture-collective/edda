@@ -7,7 +7,7 @@ import (
 )
 
 // Monk's Focus and Wholeness of Body (SRD 5.2.1 PDF pp. 50 and 52; adapted,
-// see Attribution) on the isolated Monk. Focus Points are the Monk level from
+// see Attribution) on a Monk. Focus Points are the Monk level from
 // level 2; a level 1 Monk has none. Wholeness of Body belongs to a Warrior of
 // the Open Hand from Monk level 6. Each counts expended uses on the fixture,
 // and only a completed rest's recharge event restores them (RecoverMonk).
@@ -230,7 +230,7 @@ type PatientDefenseTempHPReceipt struct {
 }
 
 // PatientDefenseGivesTempHP reports whether the Monk's paid Patient Defense
-// rolls Martial Arts dice for Temporary Hit Points: it needs the isolated Monk
+// rolls Martial Arts dice for Temporary Hit Points: it needs a Monk
 // at level 10 (Heightened Focus). Its Focus Point cost is checked separately.
 func PatientDefenseGivesTempHP(sheet *CharacterSheet) bool {
 	return IsMonkFixture(sheet) && sheet.MonkLevel >= HeightenedFocusLevel

@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// resolveInnateSorcery activates the isolated Sorcerer's Innate Sorcery in the
+// resolveInnateSorcery activates a Sorcerer's Innate Sorcery in the
 // active encounter, whose Bonus Action the caller already spent. The spent use
 // and the end second save together.
 func resolveInnateSorcery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, now int) (*srd521.InnateSorceryReceipt, error) {

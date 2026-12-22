@@ -7,7 +7,7 @@ import (
 )
 
 // Choosing and changing a Druid's spells (SRD 5.2.1 PDF pp. 41-45; adapted,
-// see Attribution), on the isolated class feature Druid with the cast
+// see Attribution), on a Druid with the cast
 // entitlement. The `druid-choice` action changes the saved prepared spells
 // through the same preview, confirmation and receipt as the other
 // [creation choices](../../../docs/creation-choices.md) and the [Druid features](../../../docs/druid-features.md). Its entry is one of:
@@ -63,7 +63,7 @@ func druidHeld(spells, circle []string) (cantrips, leveled int) {
 func druidChoosable(id string, level int, circle []string, cantrip bool) error {
 	listed, onList := DruidListSpell(id)
 	if _, cohort := CohortSpellByID(id); !cohort || !onList {
-		return fmt.Errorf("%s is not a Druid spell the fixture can cast.", id)
+		return fmt.Errorf("%s is not a Druid spell you can cast.", id)
 	}
 	if slices.Contains(circle, id) {
 		if id == SpeakWithAnimalsSpell {
@@ -89,7 +89,7 @@ func druidChoosable(id string, level int, circle []string, cantrip bool) error {
 // and the prepared spells once for each completed Long Rest.
 func ApplyDruidChoice(b *Build, level int, entry string) (*Build, *DruidChoice, error) {
 	if !isDruidCaster(b) || level < 1 || level > 20 {
-		return nil, nil, fmt.Errorf("Druid choices need the isolated Druid with the cast entitlement.")
+		return nil, nil, fmt.Errorf("Druid choices need a Druid who can cast spells.")
 	}
 	verb, rest, _ := strings.Cut(entry, "/")
 	parts := strings.Split(rest, "/")
@@ -195,7 +195,7 @@ func ApplyDruidChoice(b *Build, level int, entry string) (*Build, *DruidChoice, 
 func ResolveDruidChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := DruidLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || level < 1 {
-		return nil, nil, fmt.Errorf("Druid choices need the isolated Druid.")
+		return nil, nil, fmt.Errorf("Druid choices need a Druid.")
 	}
 	next, choice, err := ApplyDruidChoice(b, level, entry)
 	if err != nil {
@@ -221,7 +221,7 @@ func validateDruidPreparation(b *Build, level int) error {
 	f := b.Features
 	if b.Class != "druid" {
 		if f.DruidCantripReplacedAt != 0 || f.DruidPreparedRest != nil || f.PrimalOrder != "" {
-			return fmt.Errorf("invalid class feature fixture resources")
+			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 		return nil
 	}

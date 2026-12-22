@@ -7,7 +7,7 @@ import (
 )
 
 // Choosing and changing a Bard's spells (SRD 5.2.1 PDF pp. 31-33 and 35;
-// adapted, see Attribution), on the isolated class feature Bard with the cast
+// adapted, see Attribution), on a Bard with the cast
 // entitlement. The `bard-choice` action changes the saved prepared spells
 // through the same preview, confirmation and receipt as the other
 // [creation choices](../../../docs/creation-choices.md). Its entry is one of:
@@ -76,7 +76,7 @@ func bardChoosable(id string, level int, always []string, cantrip, replacing boo
 		if _, other := otherListLevel(id); other && level < MagicalSecretsLevel {
 			return fmt.Errorf("%s is not a Bard spell; Magical Secrets comes at Bard level %d.", id, MagicalSecretsLevel)
 		}
-		return fmt.Errorf("%s is not a Bard spell the fixture can cast.", id)
+		return fmt.Errorf("%s is not a Bard spell you can cast.", id)
 	}
 	if slices.Contains(always, id) {
 		return fmt.Errorf("%s is always prepared by another feature.", id)
@@ -102,7 +102,7 @@ func bardChoosable(id string, level int, always []string, cantrip, replacing boo
 func discoveryChoosable(b *Build, id string, level int) error {
 	spellLevel, ok := otherListLevel(id)
 	if _, cohort := CohortSpellByID(id); !cohort || !ok {
-		return fmt.Errorf("%s is not a Cleric, Druid or Wizard spell the fixture can cast.", id)
+		return fmt.Errorf("%s is not a Cleric, Druid or Wizard spell you can cast.", id)
 	}
 	if spellLevel > 0 && FullCasterSlots(level)[spellLevel-1] == 0 {
 		return fmt.Errorf("You have no spell slot of level %d for %s.", spellLevel, id)
@@ -119,7 +119,7 @@ func discoveryChoosable(b *Build, id string, level int) error {
 // replacement happens once for each Bard level.
 func ApplyBardChoice(b *Build, level int, entry string) (*Build, *BardChoice, error) {
 	if !isBardCaster(b) || level < 1 || level > 20 {
-		return nil, nil, fmt.Errorf("Bard choices need the isolated Bard with the cast entitlement.")
+		return nil, nil, fmt.Errorf("Bard choices need a Bard who can cast spells.")
 	}
 	verb, rest, _ := strings.Cut(entry, "/")
 	parts := strings.Split(rest, "/")
@@ -227,7 +227,7 @@ func ApplyBardChoice(b *Build, level int, entry string) (*Build, *BardChoice, er
 func ResolveBardChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := BardLevel(sheet)
 	if !IsClassFeatureFixture(sheet) || level < 1 {
-		return nil, nil, fmt.Errorf("Bard choices need the isolated Bard.")
+		return nil, nil, fmt.Errorf("Bard choices need a Bard.")
 	}
 	next, choice, err := ApplyBardChoice(b, level, entry)
 	if err != nil {

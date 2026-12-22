@@ -18,11 +18,11 @@ import (
 func projectRangerProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	for _, l := range asiLevels("ranger") {
 		if level >= l {
-			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or qualified feat (Ranger %d)", l), subclassCatalogue + "feature/ranger/ability-score-improvement", false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{fmt.Sprintf("ability-score-improvement-%d", l), fmt.Sprintf("Ability Score Improvement or another feat (Ranger %d)", l), subclassCatalogue + "feature/ranger/ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or qualified feat", subclassCatalogue + "feature/ranger/epic-boon", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", subclassCatalogue + "feature/ranger/epic-boon", false})
 	}
 	if level < 20 && xp >= clericLevelXP[level+1] && completeRangerRow(b, level) {
 		sheet.RangerLevelChoices = rangerLevelChoices(b, level+1)
@@ -96,7 +96,7 @@ func bindRangerStep(b *Build, from int, entries []string) error {
 	b.casterStep = nil
 	level := from + 1
 	if level < 2 || level > 20 {
-		return fmt.Errorf("this fixture cannot advance to Ranger level %d", level)
+		return fmt.Errorf("this character cannot advance to Ranger level %d", level)
 	}
 	if !completeRangerRow(b, from) {
 		return fmt.Errorf("complete the current Ranger level's spells, Deft Explorer, Fighting Style and Hunter choices before advancing")

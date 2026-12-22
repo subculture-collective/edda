@@ -27,7 +27,7 @@ func (m *tacticalMock) PreviewEasyAthletics(context.Context, uuid.UUID) (*game.A
 	if m.athlete {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "champion-easy", Intent: game.ActionIntent{ActorID: uuid.New(), Kind: "ability-check", EntryID: game.EasyAthleticsEntry}, Options: []string{"Remarkable Athlete grants Advantage. Use /champion-initiative in the terminal to prepare Initiative."}}, nil
 	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "easy-rev", Intent: game.ActionIntent{ActorID: uuid.New(), Kind: "ability-check", EntryID: game.EasyAthleticsEntry}, Options: []string{"Edda bounded adjudication fixture: Easy Strength (Athletics), DC 10"}}, nil
+	return &game.ActionPreview{Available: true, ExpectedRevision: "easy-rev", Intent: game.ActionIntent{ActorID: uuid.New(), Kind: "ability-check", EntryID: game.EasyAthleticsEntry}, Options: []string{"Easy Strength (Athletics), DC 10"}}, nil
 }
 func (m *tacticalMock) ConfirmAction(_ context.Context, _ uuid.UUID, r engine.PreparedAction) (*engine.TurnResult, error) {
 	m.requests = append(m.requests, r)

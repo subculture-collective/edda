@@ -57,7 +57,7 @@ for (const width of [390,1440]) {
     await form.getByLabel('Water depth in feet').fill('101');
     await form.getByLabel('Water movement check').selectOption('required-passed');
     await form.getByLabel('Breathing is possible throughout the hour').check();
-    await form.getByLabel('Continuous swimming for the entire hour is adjudicated').check();
+    await form.getByLabel('The character swims without a break for the whole hour').check();
     await form.getByRole('button',{name:'Review ruling'}).click();
     await expect(form).toContainText('one continuous swimming hour at 101 feet');
     expect(writes).toBe(0);

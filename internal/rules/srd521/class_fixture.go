@@ -9,7 +9,7 @@ import (
 // its Proficiency Bonus and Experience Point range (SRD 5.2.1 PDF p. 23).
 type classFixtureLevel struct{ proficiency, xp, nextXP int }
 
-// classFixture is what the isolated Bard and Barbarian projections share.
+// classFixture is what a Bard and Barbarian projections share.
 type classFixture struct {
 	class, label     string
 	levels           map[int]classFixtureLevel
@@ -85,7 +85,7 @@ func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
 	return derived(terms...), nil
 }
 
-// IsClassFixture reports a sheet projected from the isolated Bard, Barbarian,
+// IsClassFixture reports a sheet projected from a Bard, Barbarian,
 // creation choice or feat selection fixture. None supports weapon attacks; only the Barbarian
 // advances (advancement.go).
 func IsClassFixture(sheet *CharacterSheet) bool {

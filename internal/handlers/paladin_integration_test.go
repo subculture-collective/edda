@@ -38,7 +38,7 @@ func TestIntegrationLayOnHandsHealsAndRemovesPoisonedInAnEncounter(t *testing.T)
 	f.refused(f.layOnHands("heal--3"), "choose heal-N")
 	f.refused(f.layOnHands("cure-everything"), "choose heal-N")
 	f.refused(f.layOnHands(""), "choose heal-N")
-	f.refused(game.ActionIntent{Kind: combat.EncounterLayOnHands, EntryID: "heal-3", Ability: "charisma"}, "needs the isolated Paladin")
+	f.refused(game.ActionIntent{Kind: combat.EncounterLayOnHands, EntryID: "heal-3", Ability: "charisma"}, "needs a Paladin")
 
 	// The preview is inert and states the whole cost: 3 healing and 5 for the removal.
 	before := campaignSnapshot(t, f.campaign)

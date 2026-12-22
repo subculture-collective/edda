@@ -221,7 +221,7 @@ func ResolveHPMaxReduction(hp, maxHP, aidBonus int, stored []HPMaxReduction, r H
 		r.Amount = maxHP
 		out.Reduction = r
 	} else if maxHP-aidBonus-r.Amount < 1 {
-		return nil, fmt.Errorf("a Hit Point maximum held up only by Aid is not supported; this requires adjudication")
+		return nil, fmt.Errorf("a Hit Point maximum held up only by Aid is not supported; this needs a GM ruling")
 	}
 	out.MaxHPAfter = maxHP - r.Amount
 	out.HPAfter = min(hp, out.MaxHPAfter)

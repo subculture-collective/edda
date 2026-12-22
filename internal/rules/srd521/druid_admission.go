@@ -55,7 +55,7 @@ func validDruidLevelOne(order string, spells []string) bool {
 
 func (f *CreationChoiceFixture) DruidFeatureFixture(b *Build, level int) (*FeatureFixture, *CastingBuild, error) {
 	if !f.validDruidAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
-		return nil, nil, fmt.Errorf("a complete authorized Druid admission is required")
+		return nil, nil, fmt.Errorf("the Druid’s level 1 choices are not complete")
 	}
 	a := f.DruidAdmission
 	// Starting items are owned, not held; the grant never infers focus in hand.

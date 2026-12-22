@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,7 +14,7 @@ from select_pg_handler_shard import PACKAGE, compiled_universe, partition
 
 ROOT = Path(__file__).resolve().parents[1]
 TERMINAL = f"ok\t{PACKAGE}\t0.005s"
-MEASURED = ROOT / "scripts" / "pg_handler_shards.json"
+CASES = {f"TestIntegrationCase{i}" for i in range(400)}
 GATE = textwrap.dedent((ROOT / ".github" / "workflows" / "mirror-ci.yml")
                        .read_text().rsplit("python3 - <<'PY'\n", 1)[1].rsplit("          PY", 1)[0])
 
@@ -40,50 +39,45 @@ class PartitionTests(unittest.TestCase):
             with self.subTest(listing=listing), self.assertRaises(ValueError):
                 compiled_universe(listing)
 
-    def test_measured_exact_and_new_cases_assigned_once(self):
-        manifest = json.loads(MEASURED.read_text())
-        flat = set().union(*manifest)
-        expected = [
-            (529, "ca995b79460e726e64896a89f0e3043b53cf6431bbfc2a0eba69289c97f9f9f2"),
-            (499, "38c5ad884e700dbbbe4ccc51fbbc9a0c538d04ad455161aec67ee00f18f1eb8d"),
-        ]
-        for cases, (count, checksum) in zip(partition(manifest, flat), expected, strict=True):
-            self.assertEqual(len(cases), count)
-            self.assertEqual(hashlib.sha256(("\n".join(sorted(cases))+"\n").encode()).hexdigest(), checksum)
-        new = flat | {"TestIntegrationNew", "TestAlsoIntegrationNew"}
-        a, b = partition(manifest, new)
-        self.assertFalse(a & b)
-        self.assertEqual(a | b, new)
-        self.assertEqual(partition(manifest, set(reversed(sorted(new)))), [a, b])
+    def test_every_case_is_in_one_shard_of_similar_size(self):
+        for total in (1, 2, 4):
+            shards = partition(CASES, total)
+            self.assertEqual(sum(map(len, shards)), len(CASES))
+            self.assertEqual(set().union(*shards), CASES)
+            self.assertLess(max(map(len, shards)), 1.3 * len(CASES) / total)
+            self.assertEqual(partition(set(reversed(sorted(CASES))), total), shards)
 
-    def test_malformed_duplicate_or_stale_partition_fails_closed(self):
-        first, second = "TestIntegrationFirst", "TestIntegrationSecond"
-        for groups in (None, [], [[first], [first]], [[first, first], [second]],
-                       [[first], [second + ".*"]], [[first], ["TestIntegrationStale"]],
-                       [["TestShortcut"], [second]], [[], []]):
-            with self.subTest(groups=groups), self.assertRaises(ValueError):
-                partition(groups, {first, second})
+    def test_a_new_case_moves_no_other(self):
+        before, after = partition(CASES, 4), partition(CASES | {"TestIntegrationNew"}, 4)
+        self.assertEqual([a - {"TestIntegrationNew"} for a in after], before)
 
-    def test_selector_is_anchored_and_cli_rejects_failed_discovery(self):
-        group = json.loads(MEASURED.read_text())
-        cases = sorted(set().union(*group, {"TestIntegrationAnotherCase"}))
+    def test_an_empty_shard_fails(self):
+        with self.assertRaises(ValueError):
+            partition({"TestIntegrationOnly"}, 2)
+
+    def test_selector_is_anchored_and_cli_rejects_bad_input(self):
         script = ROOT / "scripts" / "select_pg_handler_shard.py"
+
+        def run(*args, listing=(*sorted(CASES), TERMINAL)):
+            return subprocess.run([sys.executable, script, *args], text=True, capture_output=True,
+                                  input="\n".join(listing))
         result = []
-        for arg in ("1", "2"):
-            r = subprocess.run([sys.executable, script, arg], text=True, capture_output=True,
-                               input="\n".join([*cases, TERMINAL]), check=True)
+        for arg in "1234":
+            r = run(arg, "4")
+            self.assertEqual(r.returncode, 0)
             self.assertTrue(r.stdout.startswith("^("))
             self.assertTrue(r.stdout.rstrip().endswith(")$"))
             pattern = re.compile(r.stdout.strip())
-            self.assertFalse(pattern.search("prefix" + group[int(arg)-1][0]))
-            self.assertFalse(pattern.search(group[int(arg)-1][0] + "_unexpected"))
-            result.append({case for case in cases if pattern.fullmatch(case)})
-        self.assertFalse(result[0] & result[1])
-        self.assertEqual(result[0] | result[1], set(cases))
-        r = subprocess.run([sys.executable, script, "1"], text=True, capture_output=True,
-                           input="TestIntegrationAnotherCase\n")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(r.stdout, "")
+            chosen = {case for case in CASES if pattern.fullmatch(case)}
+            one = min(chosen)
+            self.assertFalse(pattern.search("prefix" + one))
+            self.assertFalse(pattern.search(one + "_unexpected"))
+            result.append(chosen)
+        self.assertEqual(sum(map(len, result)), len(CASES))
+        self.assertEqual(set().union(*result), CASES)
+        for bad in (run("1", "4", listing=["TestIntegrationAnotherCase"]), run("0", "4"), run("5", "4")):
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertEqual(bad.stdout, "")
 
 
 class ShellRunnerTests(unittest.TestCase):
@@ -91,15 +85,13 @@ class ShellRunnerTests(unittest.TestCase):
         script = ROOT / "scripts" / "run_pg_handler_shard.sh"
         driver = '''#!/usr/bin/env python3
 import json, os, signal, sys
-from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as f:
     f.write(json.dumps(args) + '\\n')
 if '-list' in args:
     if os.environ.get('LIST_FAILED'):
         sys.exit(2)
-    measured = json.loads(Path('scripts/pg_handler_shards.json').read_text())
-    print('\\n'.join(sorted(set().union(*measured))))
+    print('\\n'.join(f'TestIntegrationCase{i}' for i in range(40)))
     print(os.environ['PACKAGE_STATUS'])
 elif os.environ.get('SIGNAL'):
     os.kill(os.getpid(), signal.SIGTERM)
@@ -119,7 +111,7 @@ else:
                 ({"SIGNAL": "yes"}, -signal.SIGTERM, 2), ({"LIST_FAILED": "yes"}, 2, 1),
             ):
                 calls.write_text("")
-                r = subprocess.run(["bash", script, "1"], cwd=ROOT, env={**env, **change},
+                r = subprocess.run(["bash", script, "1", "4"], cwd=ROOT, env={**env, **change},
                                    capture_output=True)
                 self.assertEqual(r.returncode, expected)
                 argv = [json.loads(line) for line in calls.read_text().splitlines()]
@@ -140,18 +132,18 @@ class MirrorGateTests(unittest.TestCase):
         selected = "success" if go == "true" else "skipped"
         return {"changes": {"result": "success", "outputs": {"go": go}},
                 "test": {"result": selected}, "integration": {"result": selected},
-                "integration-shard-two": {"result": selected},
+                "integration-handlers": {"result": selected},
                 "frontend": {"result": "success"}, "frontend-behavior": {"result": "skipped"}}
 
     def evaluate(self, results):
         return subprocess.run([sys.executable, "-O", "-c", GATE], capture_output=True,
                               env={**os.environ, "RESULTS": json.dumps(results)}).returncode
 
-    def test_both_go_shards_must_succeed_or_legitimately_skip(self):
+    def test_the_go_jobs_must_succeed_or_legitimately_skip(self):
         for go in ("true", "false"):
             self.assertEqual(self.evaluate(self.results(go)), 0)
             wanted = self.results(go)["integration"]["result"]
-            for job in ("test", "integration", "integration-shard-two"):
+            for job in ("test", "integration", "integration-handlers"):
                 for state in ("success", "skipped", "failure", "cancelled"):
                     if state == wanted:
                         continue
@@ -161,7 +153,7 @@ class MirrorGateTests(unittest.TestCase):
                         self.assertNotEqual(self.evaluate(results), 0)
 
     def test_missing_changed_area_or_existing_required_result_fails_closed(self):
-        for absence in ("integration", "integration-shard-two", "changes"):
+        for absence in ("integration", "integration-handlers", "changes"):
             results = self.results("true")
             del results[absence]
             self.assertNotEqual(self.evaluate(results), 0)

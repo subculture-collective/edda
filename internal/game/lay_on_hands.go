@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// LayOnHandsTargetOf is the creature the isolated Paladin's Lay On Hands
+// LayOnHandsTargetOf is the creature a Paladin's Lay On Hands
 // touches in the encounter: the Paladin itself (id is nil or its own), with
 // its Hit Points from the sheet and its conditions from the encounter, or a
 // living ally, with its own Hit Points, conditions and ruled distance. A foe or
@@ -51,7 +51,7 @@ func layOnHandsPlanFor(b *srd521.Build, sheet *srd521.CharacterSheet, target srd
 	return plan, err
 }
 
-// prepareLayOnHands previews the isolated Paladin's Lay On Hands with a Bonus
+// prepareLayOnHands previews a Paladin's Lay On Hands with a Bonus
 // Action on the player's encounter turn. The only creature to touch is the
 // Paladin itself. It rolls nothing: the entry names the healing points and
 // whether to remove the Poisoned condition for 5 more.
@@ -62,7 +62,7 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Lay On Hands needs the isolated Paladin.")
+		unavailable("Lay On Hands needs a Paladin.")
 		return
 	}
 	if reason := srd521.LayOnHandsReason(sheet); reason != "" {

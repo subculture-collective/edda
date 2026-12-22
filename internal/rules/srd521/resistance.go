@@ -73,7 +73,7 @@ func DecodeResistances(raw []byte) ([]ResistanceSource, error) {
 	decoder.DisallowUnknownFields()
 	var sources []ResistanceSource
 	if err := decoder.Decode(&sources); err != nil {
-		return nil, fmt.Errorf("these damage Resistances are not covered by the supported rules; damage requires adjudication")
+		return nil, fmt.Errorf("these damage Resistances are not covered by the supported rules; damage needs a GM ruling")
 	}
 	return sources, validateResistances(sources)
 }

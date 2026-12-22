@@ -20,7 +20,7 @@ func prepareIntimidatingPresence(pc domain.PlayerCharacter, intent ActionIntent,
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Intimidating Presence needs the isolated Berserker.")
+		unavailable("Intimidating Presence needs a Berserker.")
 		return
 	}
 	if reason := srd521.PresenceReason(sheet, intent.EntryID); reason != "" {

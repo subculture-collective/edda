@@ -29,7 +29,7 @@ type clericOptions struct {
 	subclass, blessed string
 }
 
-// newClericEnv is one campaign with an isolated class feature Cleric casting
+// newClericEnv is one campaign with a Cleric casting
 // with Wisdom and the full caster slots from its class feature ledger. Bram, a
 // level 1 fighter, stands 5 feet away as a willing ally.
 func newClericEnv(t *testing.T, name string, o clericOptions, spells ...string) *circleEnv {

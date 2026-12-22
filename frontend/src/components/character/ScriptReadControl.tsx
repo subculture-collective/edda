@@ -22,7 +22,7 @@ export function ScriptReadControl({campaignId,actorId}:{campaignId:string;actorI
  return <section aria-label="Illusory Script reading ruling" className="mt-3 space-y-2">
  <button type="button" className={button} aria-expanded={open} onClick={()=>setOpen(!open)}>Illusory Script reading</button>
  {open&&<>
-  <p>Choose an actual known written item in the reader's scene. Record the reader's current measured distance and clear path. Outside encounters, Truesight within range reveals the original; a qualified Dispel Magic can select that specific effect only when the effect is actually known to the caster. Refresh the ruling if the reader, holder, or item changes. This ruling does not cast either spell.</p>
+  <p>Choose an actual known written item in the reader's scene. Record the reader's current measured distance and clear path. Outside encounters, Truesight within range reveals the original; Dispel Magic can select that specific effect only when the effect is actually known to the caster. Refresh the ruling if the reader, holder, or item changes. This ruling does not cast either spell.</p>
   <form className="space-y-2" onSubmit={review}>
     <label>Known written item ID<input className={field} name="item" required/></label>
     <label>Measured reading distance (feet)<input className={field} name="distance" type="number" min={0} step={1} required/></label>

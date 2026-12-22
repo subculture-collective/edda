@@ -474,7 +474,7 @@ func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan
 			return "Your stored Aid can't be read."
 		}
 		plan.Aid = stored
-		p.Options = append(p.Options, "Aid: your Hit Point maximum and current Hit Points rise by 5 for 8 hours. Fixture restriction: yourself only.")
+		p.Options = append(p.Options, "Aid: your Hit Point maximum and current Hit Points rise by 5 for 8 hours. Edda’s limit: yourself only.")
 	case srd521.LightSpell:
 		if len(result.LightObjects) == 0 {
 			return "Light needs one eligible carried or unattended object within touch."

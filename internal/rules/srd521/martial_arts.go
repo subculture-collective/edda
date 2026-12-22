@@ -6,7 +6,7 @@ import (
 )
 
 // Martial Arts and Empowered Strikes (SRD 5.2.1 PDF pp. 50-51; adapted, see
-// Attribution) on the isolated Monk. The Martial Arts die is owned by the Monk
+// Attribution) on a Monk. The Martial Arts die is owned by the Monk
 // class table and read from the Monk level, never the character level or a
 // subclass.
 

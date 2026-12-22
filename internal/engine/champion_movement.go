@@ -20,7 +20,7 @@ func (e *Engine) PreviewChampionCriticalMove(ctx context.Context, campaignID uui
 	intent := game.ActionIntent{ActorID: pc.ID, Kind: combat.EncounterChampionCriticalMove, EntryID: entry}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || !srd521.HasRemarkableAthlete(sheet) {
-		return &game.ActionPreview{Intent: intent, Reason: "Champion critical movement is unavailable: no qualified Champion is acting."}, nil
+		return &game.ActionPreview{Intent: intent, Reason: "Champion critical movement is unavailable: no Champion is acting."}, nil
 	}
 	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
 	if err != nil {

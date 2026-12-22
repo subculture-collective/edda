@@ -16,7 +16,7 @@ import (
 // production Cleric or Paladin spell access.
 const (
 	SpellCohortProfile = "cleric-spell-cohort-isolated-v1"
-	// RangerCohortProfile is the isolated Ranger caster's entitlement.
+	// RangerCohortProfile is a Ranger caster's entitlement.
 	RangerCohortProfile = "ranger-spell-cohort-isolated-v1"
 
 	SacredFlameSpell    = "sacred-flame"
@@ -495,7 +495,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 	return CohortClass(sheet) != ""
 }
 
-// projectSpellCohortFixture derives the isolated Cleric's or Ranger's sheet. Every
+// projectSpellCohortFixture derives a Cleric's or Ranger's sheet. Every
 // field another fixture owns must be empty. Proficiency and cantrips follow the
 // total character level; a Ranger's total level is its Ranger level.
 func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
@@ -960,7 +960,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		spell.Casting = CastingBonusAction
 	}
 	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
-		return nil, fmt.Errorf("spell is not entitled or needs a choice")
+		return nil, fmt.Errorf("this character can’t cast that spell, or it needs a choice")
 	}
 	arcanumCast := ArcanumCast(b, spell, choice)
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}

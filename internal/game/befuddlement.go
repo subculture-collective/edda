@@ -36,7 +36,7 @@ func decodeBefuddlement(raw []byte, target uuid.UUID) (*BefuddlementEffect, erro
 	}
 	var e BefuddlementEffect
 	if !exactFields(raw, "profile", "cast_id", "caster_id", "target_id") || json.Unmarshal(raw, &e) != nil || e.Profile != BefuddlementProfile || e.CastID == uuid.Nil || e.CasterID == uuid.Nil || e.TargetID != target || e.CasterID == target {
-		return nil, fmt.Errorf("The creature's saved Magic restriction needs adjudication.")
+		return nil, fmt.Errorf("The creature's saved Magic restriction needs a GM ruling.")
 	}
 	return &e, nil
 }
@@ -96,7 +96,7 @@ func verifiedBefuddlementSource(ctx context.Context, db statedb.DBTX, campaign u
 	var input string
 	var receipt []byte
 	if err := db.QueryRow(ctx, `SELECT player_input,final_result#>'{AppliedToolCalls,0,Result,receipt}' FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, e.CastID).Scan(&input, &receipt); err != nil {
-		return fmt.Errorf("The creature's saved Magic restriction needs adjudication.")
+		return fmt.Errorf("The creature's saved Magic restriction needs a GM ruling.")
 	}
 	raw, ok := strings.CutPrefix(input, "Prepared action: ")
 	var request struct {
@@ -107,7 +107,7 @@ func verifiedBefuddlementSource(ctx context.Context, db statedb.DBTX, campaign u
 	}
 	var r srd521.CohortCastReceipt
 	if !ok || json.Unmarshal([]byte(raw), &request) != nil || json.Unmarshal(receipt, &r) != nil || request.ActionID != e.CastID || request.Intent.ActorID != e.CasterID || request.Intent.Kind != srd521.SpellCast || request.TargetID != e.TargetID || len(request.TargetIDs) != 0 || r.Spell != srd521.BefuddlementSpell || r.BefuddlementSave == nil || r.BefuddlementSave.Success || len(r.Results) != 1 || r.Results[0].TargetID != e.TargetID.String() {
-		return fmt.Errorf("The creature's saved Magic restriction needs adjudication.")
+		return fmt.Errorf("The creature's saved Magic restriction needs a GM ruling.")
 	}
 	return nil
 }

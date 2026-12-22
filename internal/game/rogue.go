@@ -8,14 +8,14 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
-// prepareSteadyAim previews the isolated Rogue's Steady Aim on its encounter
+// prepareSteadyAim previews a Rogue's Steady Aim on its encounter
 // turn: a Bonus Action before any movement, giving the next attack roll this
 // turn Advantage and leaving Speed at 0. It rolls nothing.
 func prepareSteadyAim(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Steady Aim requires the isolated Rogue of level 3 or higher.")
+		unavailable("Steady Aim requires a Rogue of level 3 or higher.")
 		return
 	}
 	if reason := srd521.SteadyAimReason(sheet, encounter.Budget.BonusAction, encounter.Budget.Moved); reason != "" {

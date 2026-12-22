@@ -21,7 +21,7 @@ const (
 	calligraphers     = "Calligrapher’s Supplies"
 )
 
-// scribeFixture is an isolated Cleric of level with Wisdom 16 and these spells
+// scribeFixture is a Cleric of level with Wisdom 16 and these spells
 // prepared: the same casting entitlement the preparation owner uses.
 func scribeFixture(t *testing.T, level int, tool string, skills []string, pouch string, spells ...string) *coinFixture {
 	t.Helper()

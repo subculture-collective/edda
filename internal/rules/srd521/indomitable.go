@@ -44,7 +44,7 @@ func IndomitableReason(sheet *CharacterSheet, dcKnown bool) string {
 	current, _ := IndomitableUsesLeft(sheet)
 	switch {
 	case !HasFeature(sheet, FeatureIndomitable):
-		return "Indomitable requires the isolated Fighter of level 9 or higher."
+		return "Indomitable requires a Fighter of level 9 or higher."
 	case current < 1:
 		return "No Indomitable use remains."
 	case !dcKnown:

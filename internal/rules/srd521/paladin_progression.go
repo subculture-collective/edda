@@ -5,7 +5,7 @@ import (
 )
 
 // The Paladin class table (SRD 5.2.1 PDF pp. 53-57; adapted, see Attribution)
-// on the isolated class feature Paladin: the rows each level adds, the spells
+// on a Paladin: the rows each level adds, the spells
 // that are always prepared, Paladin's Smite and the level the oath's spells are
 // gained at.
 const (
@@ -87,9 +87,9 @@ func paladinRows(add func(min int, id, label, source string)) {
 	add(FaithfulSteedLevel, FeatureFaithfulSteed, "Faithful Steed (Find Steed is always prepared; one cast without a slot each Long Rest)", faithfulSteedSource)
 	add(AbjureFoesLevel, "abjure-foes", "Abjure Foes (a Channel Divinity effect)", abjureFoesSource)
 	for _, level := range []int{4, 8, 12, 16} {
-		add(level, fmt.Sprintf("ability-score-improvement-%d", level), fmt.Sprintf("Ability Score Improvement or qualified feat (Paladin %d)", level), subclassCatalogue+"feature/paladin/ability-score-improvement")
+		add(level, fmt.Sprintf("ability-score-improvement-%d", level), fmt.Sprintf("Ability Score Improvement or another feat (Paladin %d)", level), subclassCatalogue+"feature/paladin/ability-score-improvement")
 	}
-	add(19, "epic-boon", "Epic Boon or qualified feat", subclassCatalogue+"feature/paladin/epic-boon")
+	add(19, "epic-boon", "Epic Boon or another feat", subclassCatalogue+"feature/paladin/epic-boon")
 }
 
 // projectPaladinOathChoice offers the class feature Paladin its subclass from

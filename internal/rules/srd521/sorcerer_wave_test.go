@@ -65,7 +65,7 @@ func TestSorcererCantripsFollowTheTableAndLevelGain(t *testing.T) {
 			t.Errorf("%s accepted", entry)
 		}
 	}
-	// Only the isolated Sorcerer with the cast entitlement chooses.
+	// Only a Sorcerer with the cast entitlement chooses.
 	w := arcaneWizard(t, 3, wizardBook(3)).fresh()
 	if _, _, err := ApplySorcererChoice(&w, 3, "learn-sorcerer-cantrip/"+ChillTouchSpell); err == nil {
 		t.Error("a Wizard chose Sorcerer cantrips")

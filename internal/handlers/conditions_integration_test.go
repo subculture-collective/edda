@@ -164,7 +164,7 @@ func TestIntegrationConditionAdapter(t *testing.T) {
 	// Unknown saved condition state fails closed in previews and the adapter.
 	_, err = testPool.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}','{"stunned":true}'::jsonb) WHERE id=$1`, f.caster)
 	f.must(err)
-	if p := preview(check); p.Available || !strings.Contains(p.Reason, "adjudication") {
+	if p := preview(check); p.Available || !strings.Contains(p.Reason, "GM ruling") {
 		t.Fatalf("unknown conditions: %+v", p)
 	}
 	if _, err := apply(f.campaign, nil, unconscious, true); err == nil {

@@ -121,11 +121,11 @@ func TestIntegrationDeclaredFall(t *testing.T) {
 
 	// Excluded and unknown facts fail closed.
 	f.declare(`{"id":"f1","height_feet":30,"landing":"solid","flying":true,"onto_creature":false,"fall_prevention":false}`)
-	unavailable(f.preview(srd521.FallResolve, "f1", ""), "require adjudication")
+	unavailable(f.preview(srd521.FallResolve, "f1", ""), "need a GM ruling")
 	f.declare(`{"id":"f1","height_feet":30,"landing":"solid"}`)
 	unavailable(f.preview(srd521.FallResolve, "f1", ""), "Clarify whether")
 	f.declare(fallDecl("f1", 30, "lava"))
-	unavailable(f.preview(srd521.FallResolve, "f1", ""), "requires adjudication")
+	unavailable(f.preview(srd521.FallResolve, "f1", ""), "needs a GM ruling")
 	f.declare(fallDecl("f1", 30, "solid"))
 	unavailable(f.preview(srd521.FallResolve, "f1", "athletics"), "Choose no check")
 	unavailable(f.preview(srd521.FallResolve, "other", ""), "No declared fall")
@@ -159,7 +159,7 @@ func TestIntegrationDeclaredFall(t *testing.T) {
 	if got := pending(); got == nil || got.ID != "f1" || got.HeightFeet != nil || got.Landing != "" {
 		t.Fatalf("refused declaration projected: %+v", got)
 	}
-	unavailable(tuiPreview(), "requires adjudication")
+	unavailable(tuiPreview(), "needs a GM ruling")
 	f.declare(fallDecl("f1", 30, "solid"))
 	if got := pending(); got == nil || got.HeightFeet == nil || *got.HeightFeet != 30 || got.Landing != "solid" {
 		t.Fatalf("pending fall: %+v", got)

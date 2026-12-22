@@ -70,7 +70,7 @@ it('previews a selected sheet skill without confirming or performing an action',
   expect(await screen.findByText('Preview ready. No action has been performed.')).toBeVisible();
   expect(previewCharacterAction).toHaveBeenCalledWith('alpha', { actor_id: 'hero', kind: 'ability-check', skill: 'athletics' });
   expect(screen.getByText('Modifier: 5')).toBeVisible();
-  expect(screen.getByText(/No direct resource cost/)).toHaveTextContent('Action and time costs require adjudication.');
+  expect(screen.getByText(/No direct resource cost/)).toHaveTextContent('Action and time costs need a GM ruling.');
   expect(confirmCharacterAction).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
   await userEvent.click(screen.getByText('Inspect preview sources'));
@@ -260,11 +260,11 @@ it('routes Tactical Mind decline through preview and requires explicit confirmat
 });
 
 it('routes the explicitly selected Easy Athletics DC 10 fixture without accepting a DC', async () => {
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'ability-check', entry_id: 'easy-strength-athletics-dc10' }, options: ['Edda bounded adjudication fixture: Easy Strength (Athletics), DC 10.'] });
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'ability-check', entry_id: 'easy-strength-athletics-dc10' }, options: ['Easy Strength (Athletics), DC 10.'] });
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="easy" actorId="hero" sheet={{ ...sheet, scope: 'fighter-2-chain-mail-defense-fixture' }} /></QueryClientProvider>);
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'ability-check-fixture:easy-strength-athletics-dc10');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(await screen.findByText(/Edda bounded adjudication fixture: Easy Strength/)).toBeVisible();
+  expect(await screen.findByText(/Easy Strength \(Athletics\), DC 10/)).toBeVisible();
   expect(previewCharacterAction).toHaveBeenLastCalledWith('easy', { actor_id: 'hero', kind: 'ability-check', entry_id: 'easy-strength-athletics-dc10' });
   expect(confirmCharacterAction).not.toHaveBeenCalled();
 });
@@ -320,7 +320,7 @@ it('lists saved receipts in the order the server sent them', async () => {
   const attack = { rules_version: 'srd-5.2.1', weapon: 'Unarmed Strike', target: 'Mira', outcome: 'hit', damage: 1, damage_type: 'bludgeoning', die: 12, total: 14, damage_dice: [], damage_modifier: 1, modifier: { value: 2, derivation: [] }, source_ids: [] };
   const effect = { rules_version: 'srd-5.2.1', reason: 'Concentration expired after the round.', time_before: 0, time_after: 6, hp_before: 0, hp_after: 0, slots_before: 0, slots_after: 0, hit_dice_before: 1, hit_dice_after: 1, source_ids: [] };
   vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'saved', turn_number: 2, narrative: 'Player turn ended.', state_changes: [], combat_active: false, resolution_events: [
-    { type: 'srd_attack', label: 'NPC Unarmed Strike', outcome: 'hit', details: { receipt: attack } },
+    { type: 'srd_attack', label: 'Unarmed Strike', outcome: 'hit', details: { receipt: attack } },
     { type: 'srd_death_save', label: '0 HP', outcome: zero.reason, details: { receipt: zero } },
     { type: 'srd_effect', label: 'Caster effects and recovery', outcome: effect.reason, details: { receipt: effect } },
   ] });
@@ -558,7 +558,7 @@ it('offers Heroic Inspiration only to a character who holds it, naming only its 
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('heroic', { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' });
 });
-it('offers the isolated Bard its Bardic Inspiration and one Font entry for each unspent slot level', async () => {
+it('offers a Bard its Bardic Inspiration and one Font entry for each unspent slot level', async () => {
   const bard = {
     ...sheet, scope: 'bard-5-features-isolated-fixture',
     capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }, { id: 'font-of-inspiration', label: 'Font of Inspiration', source_id: 's', playable: true }],
@@ -574,7 +574,7 @@ it('offers the isolated Bard its Bardic Inspiration and one Font entry for each 
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('bard', { actor_id: 'hero', kind: 'font-of-inspiration', slot_level: 3 });
 });
-it('offers the isolated Sorcerer Flexible Casting for each unspent slot level and each creatable level', async () => {
+it('offers a Sorcerer Flexible Casting for each unspent slot level and each creatable level', async () => {
   const sorcerer = {
     ...sheet, scope: 'sorcerer-5-features-isolated-fixture',
     capabilities: [{ id: 'font-of-magic', label: 'Font of Magic', source_id: 's', playable: true }],
@@ -591,7 +591,7 @@ it('offers the isolated Sorcerer Flexible Casting for each unspent slot level an
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('sorc', { actor_id: 'hero', kind: 'flexible-casting-slot', slot_level: 3 });
 });
-it('offers the isolated Druid Wild Resurgence for each unspent slot level and Nature Magician at level 20', async () => {
+it('offers a Druid Wild Resurgence for each unspent slot level and Nature Magician at level 20', async () => {
   const druid = {
     ...sheet, scope: 'druid-20-features-isolated-fixture',
     capabilities: [{ id: 'wild-resurgence', label: 'Wild Resurgence', source_id: 's', playable: true }, { id: 'nature-magician', label: 'Nature Magician', source_id: 's', playable: true }],
@@ -614,7 +614,7 @@ it('offers the isolated Druid Wild Resurgence for each unspent slot level and Na
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'wild-resurgence-use', slot_level: 4 });
 });
-it('offers the isolated Warlock Magical Cunning only with the playable capability', async () => {
+it('offers a Warlock Magical Cunning only with the playable capability', async () => {
   const warlock = {
     ...sheet, scope: 'warlock-11-features-isolated-fixture',
     capabilities: [{ id: 'magical-cunning', label: 'Magical Cunning', source_id: 's', playable: true }],
@@ -780,7 +780,7 @@ it('hides the Monk Focus choices from a Monk that lacks them or the Focus to spe
 });
 
 // The isolated Fighter fixture's Second Wind, Action Surge and Indomitable.
-it('offers the isolated Fighter its class features and Indomitable after a failed save', async () => {
+it('offers a Fighter its class features and Indomitable after a failed save', async () => {
   const fighter = {
     ...sheet, scope: 'fighter-17-features-isolated-fixture',
     capabilities: [{ id: 'second-wind', label: 'Second Wind', source_id: 's', playable: true }, { id: 'action-surge', label: 'Action Surge', source_id: 's', playable: true }, { id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }],
@@ -850,7 +850,7 @@ it('lets a Wizard of level 5 memorize one book spell for a finished Short Rest',
 });
 
 // The isolated Paladin's Lay On Hands and its shared advancement.
-it('offers the isolated Paladin Lay On Hands with its choice as the entry', async () => {
+it('offers a Paladin Lay On Hands with its choice as the entry', async () => {
   const paladin = {
     ...sheet, scope: 'paladin-6-features-isolated-fixture',
     capabilities: [{ id: 'lay-on-hands', label: 'Lay On Hands', source_id: 's', playable: true }],
@@ -888,7 +888,7 @@ it('hides Lay On Hands from a sheet without the feature', () => {
 });
 
 // The isolated Rogue's Steady Aim, Dagger attack and Stroke of Luck.
-it('offers the isolated Rogue Steady Aim, its Dagger and Stroke of Luck', async () => {
+it('offers a Rogue Steady Aim, its Dagger and Stroke of Luck', async () => {
   const rogue = {
     ...sheet, scope: 'rogue-20-features-isolated-fixture',
     capabilities: ['sneak-attack', 'steady-aim', 'stroke-of-luck'].map(id => ({ id, label: id, source_id: 's', playable: true })),

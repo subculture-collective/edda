@@ -267,7 +267,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 	for _, r := range classResources(class, level, charisma, wisdom, &spent) {
 		known[r.spent] = true
 		if *r.spent < 0 || *r.spent > r.maximum {
-			return fmt.Errorf("invalid class feature fixture resources")
+			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 	}
 	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.DragonCompanionSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.ArcaneRecoverySpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ContactPatronSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent, &spent.PaladinSmiteSpent, &spent.FaithfulSteedSpent}
@@ -276,11 +276,11 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 	}
 	for _, counter := range counters {
 		if !known[counter] && *counter != 0 {
-			return fmt.Errorf("invalid class feature fixture resources")
+			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 	}
 	if len(f.SlotsSpent) > 9 {
-		return fmt.Errorf("invalid class feature fixture resources")
+		return fmt.Errorf("the saved class resources don’t match the class level")
 	}
 	return nil
 }

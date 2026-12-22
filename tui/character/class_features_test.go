@@ -35,7 +35,7 @@ func TestViewShowsClassFeatureSupportResistancesAndTheDeclaredSave(t *testing.T)
 		sheet.SaveDamage.DC = nil
 		assertShows(t, screen(record), "against a DC you don't know")
 		sheet.SaveDamage = &srd521.PendingSaveDamage{ID: "s1"}
-		assertShows(t, screen(record), "shows why it requires adjudication")
+		assertShows(t, screen(record), "shows why it needs a GM ruling")
 	}
 }
 

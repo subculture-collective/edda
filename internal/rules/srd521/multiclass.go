@@ -821,7 +821,7 @@ func multiclassArmorClass(sheet *CharacterSheet, levels []ClassLevel, chosen str
 // character has levels in more than one class (PDF p. 24).
 func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTransition, error) {
 	if !IsMulticlassFixture(sheet) || b.Advancement != nil || level >= 20 {
-		return LevelTransition{}, fmt.Errorf("the isolated multiclass fixture advances its named class once, below level 20")
+		return LevelTransition{}, fmt.Errorf("this character can’t gain a level in that class")
 	}
 	class, raising := b.Multiclass.Enter.Class, b.Multiclass.raising()
 	if !raising || len(b.Multiclass.Classes) > 1 {

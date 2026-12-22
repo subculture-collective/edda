@@ -367,7 +367,7 @@ func TestFeatSelectionRefusals(t *testing.T) {
 }
 
 // #652, #661: a Druid's Ability Score Improvement grants are its class levels
-// 4, 8, 12 and 16, and level 19 gives an Epic Boon or another qualified feat.
+// 4, 8, 12 and 16, and level 19 gives an Epic Boon or another feat.
 func TestDruidFeatOffersFollowItsClassLevels(t *testing.T) {
 	ids := func(level int) []string {
 		var out []string
@@ -476,7 +476,7 @@ func TestSorcererFeatOffersFollowItsClassLevels(t *testing.T) {
 // Barbarian #445/#460, Bard #520/#527, Cleric #568/#576, Fighter #740/#746,
 // Monk #799/#815, Paladin #867/#876, Rogue #1110/#1124, Warlock #1492/#1495
 // and Wizard #1782. Each Ability Score Improvement level is its own grant;
-// level 19 gives an Epic Boon or another qualified feat, never chosen for the
+// level 19 gives an Epic Boon or another feat, never chosen for the
 // character; Boon of Spell Recall needs the class's Spellcasting feature
 // (Pact Magic doesn't supply it); a score never passes 20 from an ordinary
 // feat.

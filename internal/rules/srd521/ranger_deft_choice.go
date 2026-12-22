@@ -34,7 +34,7 @@ func DeftChoiceOptions(b *Build, sheet *CharacterSheet) []string {
 }
 func ResolveRangerDeftChoice(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	if len(DeftChoiceOptions(b, sheet)) == 0 {
-		return nil, nil, fmt.Errorf("No Deft Explorer choice is open for this isolated Ranger")
+		return nil, nil, fmt.Errorf("No Deft Explorer choice is open for this Ranger")
 	}
 	parts := strings.Split(entry, "/")
 	if len(parts) != 4 || parts[0] != "deft-explorer" {

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// resolveSecondWind heals the isolated Fighter in the active encounter, whose
+// resolveSecondWind heals a Fighter in the active encounter, whose
 // Bonus Action the caller already spent. The healing, the spent use and the
 // encounter actor's Hit Points are saved together. An entry "shift-toward-N"
 // or "shift-away-N" also moves N feet (Tactical Shift).

@@ -76,7 +76,7 @@ func RestActionSurge(b *Build, sheet *CharacterSheet, kind, entry string, now in
 	return r, nil
 }
 
-// FixtureActionSurgeUses returns the isolated Fighter's remaining and maximum
+// FixtureActionSurgeUses returns a Fighter's remaining and maximum
 // Action Surge uses: one from level 2 and two from level 17.
 func FixtureActionSurgeUses(sheet *CharacterSheet) (current, maximum int) {
 	if !HasFeature(sheet, ActionSurge) {
@@ -85,7 +85,7 @@ func FixtureActionSurgeUses(sheet *CharacterSheet) (current, maximum int) {
 	return resourceUses(sheet, ActionSurge)
 }
 
-// UseFixtureActionSurge spends one use of the isolated Fighter's Action Surge.
+// UseFixtureActionSurge spends one use of a Fighter's Action Surge.
 // The encounter owns the grant and the once-per-turn limit, so a Fighter with
 // two uses still surges once a turn.
 func UseFixtureActionSurge(b *Build, sheet *CharacterSheet) (*ActionSurgeReceipt, error) {

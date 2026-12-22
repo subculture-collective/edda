@@ -59,7 +59,7 @@ func HurlReason(sheet *CharacterSheet, r *AttackReceipt, restore, usedThisTurn b
 	uses, _ := resourceUses(sheet, FeatureHurlThroughHell)
 	switch {
 	case !HasFeature(sheet, FeatureHurlThroughHell):
-		return "Hurl Through Hell needs the isolated Fiend Patron Warlock of level 14 or higher."
+		return "Hurl Through Hell needs a Fiend Patron Warlock of level 14 or higher."
 	case usedThisTurn:
 		return "Hurl Through Hell was already used this turn."
 	case r == nil || r.Outcome == "miss":
@@ -145,7 +145,7 @@ func HurlEntry(entry string) (hurl, slot bool) {
 // entry needs a second Pact Magic slot then.
 func HurlChoiceReason(sheet *CharacterSheet, restore bool, castSlot int) string {
 	if !HasFeature(sheet, FeatureHurlThroughHell) {
-		return "Hurl Through Hell needs the isolated Fiend Patron Warlock of level 14 or higher."
+		return "Hurl Through Hell needs a Fiend Patron Warlock of level 14 or higher."
 	}
 	if !restore {
 		return ""

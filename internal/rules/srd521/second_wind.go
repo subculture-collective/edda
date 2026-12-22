@@ -92,7 +92,7 @@ func SecondWindReason(b *Build, sheet *CharacterSheet) string {
 	current, _ := SecondWindUsesLeft(sheet)
 	switch {
 	case !HasFeature(sheet, FeatureSecondWind) || b == nil || b.Features == nil || b.Class != "fighter":
-		return "Second Wind requires the isolated class feature Fighter."
+		return "Second Wind requires a Fighter."
 	case sheet.HP.Value < 1:
 		return "Second Wind needs at least 1 Hit Point."
 	case current < 1:

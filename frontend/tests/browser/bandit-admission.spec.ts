@@ -83,8 +83,8 @@ for (const width of [390, 1440]) {
     await page.goto('/play/alpha');
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await page.getByRole('button', { name: 'GM rulings', exact: true }).click();
-    await page.getByRole('button', { name: 'Foe initiative admission', exact: true }).click();
-    const panel = page.getByRole('region', { name: 'Foe initiative admission' });
+    await page.getByRole('button', { name: 'Foes for the next fight', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Foes for the next fight' });
     const disclose = panel.getByRole('button', { name: 'Confirm player-log name disclosure' });
     const select = panel.getByLabel('Disclosed creature');
     await expect(panel.getByText('No eligible disclosed creatures in this scene.')).toBeVisible();
@@ -102,9 +102,9 @@ for (const width of [390, 1440]) {
     expect(admissionWrites).toBe(0);
     expect(startReads).toBe(0);
 
-    await panel.getByRole('button', { name: 'Refresh foe admissions' }).click();
-    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (not admitted)');
-    await expect(panel.getByText('Admitted: 0 of 6 foes, 0 XP. Budget for one level 5 character: low 500, moderate 750, high 1100 XP.')).toBeVisible();
+    await panel.getByRole('button', { name: 'Refresh the list' }).click();
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (not added)');
+    await expect(panel.getByText('Added: 0 of 6 foes, 0 XP. Budget for one level 5 character: low 500, moderate 750, high 1100 XP.')).toBeVisible();
     await panel.getByLabel('Stat block').selectOption('skeleton');
     await expect(panel.getByLabel('Stat block').locator('option:checked')).toHaveText('Skeleton (CR 1/4, 50 XP)');
     async function review() {
@@ -115,23 +115,23 @@ for (const width of [390, 1440]) {
       await panel.getByLabel('Visible and unobscured').check();
       await panel.getByLabel('Clear ground path').check();
       await panel.getByLabel('This creature is fresh and uninjured').check();
-      await panel.getByRole('button', { name: 'Review foe admission' }).click();
+      await panel.getByRole('button', { name: 'Review foe details' }).click();
     }
     await review();
     const confirm = panel.getByRole('button', { name: 'Confirm foe review' });
-    await expect(panel.getByText(/Admit Harrow as Skeleton at 17 feet/)).toBeVisible();
+    await expect(panel.getByText(/Add Harrow as Skeleton at 17 feet/)).toBeVisible();
     flipRevision = true;
     await confirm.click();
     await expect(panel.getByText(/exact foe review changed. Nothing was submitted/)).toBeVisible();
     expect(admissionWrites).toBe(0);
     await review();
     await confirm.click();
-    await expect(panel.getByText(/Admission recorded/)).toBeVisible();
+    await expect(panel.getByText(/Foe added/)).toBeVisible();
     expect(admissionWrites).toBe(1);
     expect(startReads).toBe(0);
     await expect(panel).not.toContainText(npc);
     await expect(panel).not.toContainText(revision);
-    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (admitted as Skeleton)');
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (added as Skeleton)');
 
     await page.getByLabel('Character action').selectOption({ label: 'Start ordinary encounter (Cleric)' });
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
@@ -141,12 +141,12 @@ for (const width of [390, 1440]) {
     expect(game.actions).toEqual([]);
 
     await select.selectOption(npc);
-    await panel.getByLabel('Withdraw this exact admission').check();
-    await panel.getByRole('button', { name: 'Review foe withdrawal' }).click();
+    await panel.getByLabel('Remove this foe').check();
+    await panel.getByRole('button', { name: 'Review foe removal' }).click();
     failWithdraw = true;
     await confirm.click();
-    await expect(panel.getByText(/Delivery was not confirmed.*No write was retried/)).toBeVisible();
-    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (admitted as Skeleton)');
+    await expect(panel.getByText(/Delivery was not confirmed.*Nothing was sent again/)).toBeVisible();
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (added as Skeleton)');
     await expect(panel).not.toContainText(secret);
     expect(admissionWrites).toBe(2);
   });

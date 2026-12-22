@@ -205,7 +205,7 @@ func FamiliarAction(action string) error {
 	case "attack", "multiattack":
 		return fmt.Errorf("a familiar can't attack")
 	}
-	return fmt.Errorf("the %s action is not qualified for a familiar", action)
+	return fmt.Errorf("a familiar can’t take the %s action", action)
 }
 
 // FamiliarContact is what a caster knows of its familiar.

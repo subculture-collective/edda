@@ -526,7 +526,7 @@ func (e *Encounter) EndFriendshipOnDamage(id uuid.UUID) bool {
 // feet, without provoking anything, and ends grapples that no longer reach.
 func (e *Encounter) Teleport(feet int) error {
 	if e.IceTracked() {
-		return fmt.Errorf("Teleportation needs separately adjudicated ice occupancy.")
+		return fmt.Errorf("Teleportation needs a GM ruling on the ice at its destination.")
 	}
 	if e.Space == nil || e.Space.DistanceFeet == nil {
 		return fmt.Errorf("Clarify spatial facts before teleporting.")

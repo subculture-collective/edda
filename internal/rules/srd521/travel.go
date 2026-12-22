@@ -136,7 +136,7 @@ func PlanTravel(route TravelRoute, pace string) (*TravelPlan, error) {
 		return nil, TravelUnresolved{"A foraging yield belongs only to a declared Forest Foraging check."}
 	}
 	if route.SpecialHours != nil {
-		return nil, TravelUnresolved{"This route requires qualified special movement."}
+		return nil, TravelUnresolved{"This route needs a special way of moving, such as a Fly Speed."}
 	}
 	if route.Profile != TravelRouteProfile || route.DistanceFeet == nil || route.GoodRoad == nil || route.Terrain == "" {
 		return nil, TravelUnresolved{"Route distance, terrain and road are not declared; travel time prose is not an SRD distance."}

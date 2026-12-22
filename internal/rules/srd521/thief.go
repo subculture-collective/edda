@@ -10,7 +10,7 @@ import (
 )
 
 // The Thief (SRD 5.2.1 PDF p. 64; adapted, see Attribution): the Rogue
-// subclass chosen at Rogue level 3. It is played on the isolated Rogue class
+// subclass chosen at Rogue level 3. It is played on a Rogue class
 // feature fixture (`features.subclass: "thief"`) and in the creation choice
 // fixture. The Thief's Fast Hands, Second-Story Work, Supreme Sneak, Use Magic
 // Device and Thief’s Reflexes are rules here: each function takes the
@@ -205,7 +205,7 @@ func thievesToolsProficient(sheet *CharacterSheet) bool {
 func FastHandsReason(sheet *CharacterSheet, bonusAction bool) string {
 	switch {
 	case !thiefHas(sheet, FeatureFastHands):
-		return "Fast Hands needs the isolated Thief of Rogue level 3 or higher."
+		return "Fast Hands needs a Thief of Rogue level 3 or higher."
 	case !bonusAction:
 		return "Your Bonus Action is already spent this turn."
 	}
@@ -225,7 +225,7 @@ func ResolveObjectCheck(sheet *CharacterSheet, f ObjectFacts, fastHands bool, di
 	check := Check{Kind: AbilityCheck, Ability: "dexterity"}
 	switch {
 	case fastHands && !thiefHas(sheet, FeatureFastHands):
-		return nil, fmt.Errorf("Fast Hands needs the isolated Thief of Rogue level 3 or higher")
+		return nil, fmt.Errorf("Fast Hands needs a Thief of Rogue level 3 or higher")
 	case fastHands || f.Kind == ObjectPocket:
 		check.Skill = "sleight-of-hand"
 	case thievesToolsProficient(sheet):

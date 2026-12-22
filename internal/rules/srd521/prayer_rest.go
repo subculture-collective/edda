@@ -54,7 +54,7 @@ func ApplyPrayerRestBenefit(b *Build, sheet *CharacterSheet, castID string, now 
 func ApplyPrayerRestBenefitWithDice(b *Build, sheet *CharacterSheet, castID string, now, spend int, dice Dice) (*PrayerRestBenefit, error) {
 	if b == nil || b.Features == nil || !restingFixture(sheet) || castID == "" || now < 0 {
 		if spend != 0 {
-			return nil, fmt.Errorf("recipient has no qualified Short Rest ledger")
+			return nil, fmt.Errorf("this creature has no Short Rest record")
 		}
 		return nil, nil
 	}

@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// newRogueTable is the isolated Rogue of level, Strength 16 (+3, which its
+// newRogueTable is a Rogue of level, Strength 16 (+3, which its
 // Dagger's Finesse uses) and Proficiency Bonus 3 at level 5, holding only an
 // equipped Dagger, against a Wolf with 40 Hit Points at 5 feet.
 func newRogueTable(t *testing.T, level int) (*featureTable, uuid.UUID) {

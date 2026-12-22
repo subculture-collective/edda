@@ -72,12 +72,12 @@ func rogueCapabilities(level int, add func(minLevel int, id, label, source strin
 	add(StrokeOfLuckLevel, FeatureStrokeOfLuck, "Stroke of Luck (a failed declared saving throw's d20 counts as 20)", strokeOfLuckSource)
 }
 
-// IsRogueFixture reports a sheet projected from the isolated Rogue.
+// IsRogueFixture reports a sheet projected from a Rogue.
 func IsRogueFixture(sheet *CharacterSheet) bool {
 	return IsClassFeatureFixture(sheet) && strings.HasPrefix(sheet.Scope, "rogue-")
 }
 
-// RogueLevel is the isolated Rogue's level, or 0.
+// RogueLevel is a Rogue's level, or 0.
 func RogueLevel(sheet *CharacterSheet) int {
 	if !IsRogueFixture(sheet) {
 		return 0
@@ -123,7 +123,7 @@ func finesseAbility(sheet *CharacterSheet) string {
 func ResolveDaggerAgainst(sheet *CharacterSheet, armorClass int, facts IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	w, ok := LookupWeapon(Dagger)
 	if !IsRogueFixture(sheet) || !ok {
-		return nil, fmt.Errorf("the isolated Rogue, a target and dice required")
+		return nil, fmt.Errorf("a Rogue, a target and dice required")
 	}
 	return ResolveWeaponAttack(sheet, w, armorClass, facts, dice)
 }
@@ -152,7 +152,7 @@ func SneakAttackReason(sheet *CharacterSheet, r *AttackReceipt, facts SneakAttac
 	ally := r != nil && facts.AllyWithinFive && len(r.Disadvantage) == 0
 	switch {
 	case !HasFeature(sheet, FeatureSneakAttack):
-		return "Sneak Attack needs the isolated Rogue."
+		return "Sneak Attack needs a Rogue."
 	case r == nil || r.Outcome == "miss":
 		return "Sneak Attack needs a hit."
 	case !facts.FinesseOrRanged:
@@ -195,7 +195,7 @@ func ApplySneakAttackForgoing(sheet *CharacterSheet, r *AttackReceipt, facts Sne
 func SteadyAimReason(sheet *CharacterSheet, bonusAction bool, moved int) string {
 	switch {
 	case !HasFeature(sheet, FeatureSteadyAim):
-		return "Steady Aim needs the isolated Rogue of level 3 or higher."
+		return "Steady Aim needs a Rogue of level 3 or higher."
 	case !bonusAction:
 		return "Your Bonus Action is already spent this turn."
 	case moved > 0:
@@ -259,7 +259,7 @@ func StrokeOfLuckReason(sheet *CharacterSheet, dcKnown bool) string {
 	current, _ := resourceUses(sheet, FeatureStrokeOfLuck)
 	switch {
 	case !HasFeature(sheet, FeatureStrokeOfLuck):
-		return "Stroke of Luck requires the isolated Rogue of level 20."
+		return "Stroke of Luck requires a Rogue of level 20."
 	case current < 1:
 		return "Stroke of Luck is spent until you finish a Short or Long Rest."
 	case !dcKnown:

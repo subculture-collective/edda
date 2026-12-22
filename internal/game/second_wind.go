@@ -11,7 +11,7 @@ import (
 
 const secondWindSource = "srd-5.2.1:content/fighter/second-wind"
 
-// prepareSecondWind previews the isolated Fighter's Second Wind as a Bonus
+// prepareSecondWind previews a Fighter's Second Wind as a Bonus
 // Action on the player's encounter turn. It rolls nothing.
 func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
@@ -20,12 +20,12 @@ func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Second Wind requires the isolated class feature Fighter.")
+		unavailable("Second Wind requires a Fighter.")
 		return
 	}
 	direction, shift, ok := srd521.ParseTacticalShiftEntry(intent.EntryID)
 	if !ok || (shift > 0 && !srd521.HasFeature(sheet, srd521.FeatureTacticalShift)) {
-		unavailable("Tactical Shift requires the isolated Fighter of level 5 or higher.")
+		unavailable("Tactical Shift requires a Fighter of level 5 or higher.")
 		return
 	}
 	if reason := srd521.SecondWindReason(envelope.Build, sheet); reason != "" {

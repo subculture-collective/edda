@@ -103,7 +103,7 @@ func TestIntegrationDominatePersonCharmsAHumanoid(t *testing.T) {
 	f.refused(dominate(7), "active encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(dominate(4), "level 5")
-	f.refused(castIntent(srd521.DominatePersonSpell+":attack", 7), "Choose one of the entitled spells")
+	f.refused(castIntent(srd521.DominatePersonSpell+":attack", 7), "Choose one of your spells")
 	// The foe's type is unstated, so it is not offered.
 	f.refused(dominate(7), "No eligible")
 
@@ -298,7 +298,7 @@ func TestIntegrationDragonsBreathGrantsABreath(t *testing.T) {
 	breathe := castIntent(srd521.DragonsBreathSpell+":repeat", 0)
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(castIntent(srd521.DragonsBreathSpell, 2), "Choose")
-	f.refused(cast("thunder", 2), "Choose one of the entitled spells")
+	f.refused(cast("thunder", 2), "Choose one of your spells")
 	f.refused(cast("poison", 1), "level 2")
 	f.refused(breathe, "concentration is required")
 

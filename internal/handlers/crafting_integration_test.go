@@ -164,7 +164,7 @@ func TestIntegrationCraftingLedger(t *testing.T) {
 	f.setPouch(`{"srd521_gold":300,"keepsake":"unchanged"}`)
 	// A descriptor from an unqualified procedure, a foreign actor and a foreign
 	// participant are refused.
-	f.unavailable(startQuery("test:unregistered", "25gp"), "Craft roster spike")
+	f.unavailable(startQuery("test:unregistered", "25gp"), "Only the products listed here")
 	f.unavailable(startQuery(testOneDayProduct, "25gp", "assistants", uuid.NewString()), "of this campaign")
 	f.unavailable(startQuery(testOneDayProduct, "25gp", "assistants", f.actor.String()), "never the crafter")
 	f.unavailable(startQuery(testOneDayProduct, "25gp", "day", "1"), "records no workday")
@@ -310,8 +310,8 @@ func TestIntegrationCraftingLedger(t *testing.T) {
 	left := f.startCraft(startQuery(testOneDayProduct, "25gp"))
 	restore()
 	f.setDay(12)
-	f.unavailable(workQuery(left, 12, 8), "not qualified")
-	f.unavailable(startQuery(testOneDayProduct, "25gp"), "Craft roster spike")
+	f.unavailable(workQuery(left, 12, 8), "doesn’t work for this product")
+	f.unavailable(startQuery(testOneDayProduct, "25gp"), "Only the products listed here")
 }
 
 // TestIntegrationCraftingRulings covers the saved GM rulings of #2114.
@@ -436,7 +436,7 @@ func TestIntegrationPotionBrewing(t *testing.T) {
 	}
 	helper := f.crafter("Bren", "Herbalism Kit")
 	f.unavailable(brew("25gp", "assistants", helper.String()), "takes no assistant")
-	f.unavailable(startQuery("srd-5.2.1:content/items/potions-of-healing/variant/greater", "25gp"), "Craft roster spike")
+	f.unavailable(startQuery("srd-5.2.1:content/items/potions-of-healing/variant/greater", "25gp"), "Only the products listed here")
 	mine := f.actor
 	f.actor = f.crafter("Cade", "Dice Set")
 	f.unavailable(brew("25gp"), "does not carry Herbalism Kit")
@@ -510,8 +510,8 @@ func TestIntegrationNonmagicalCrafting(t *testing.T) {
 	f.unavailable(bow("25gp", "assistants", helper.String()), "shared time is 2.5 days")
 	f.unavailable(bow("25gp", "assistants", helper.String()+","+f.crafter("Dell", "Woodcarver's Tools").String()), "Normally only one other character can assist")
 	f.unavailable(startQuery(srd521.PlateArmorIdentity, "75pp"), "does not carry Smith’s Tools")
-	f.unavailable(startQuery(srd521.ShieldIdentity, "5gp"), "needs a GM tool assignment")
-	f.unavailable(startQuery("srd-5.2.1:content/items/musket/variant/standard", "25pp"), "Craft roster spike")
+	f.unavailable(startQuery(srd521.ShieldIdentity, "5gp"), "the GM would have to name a tool")
+	f.unavailable(startQuery("srd-5.2.1:content/items/musket/variant/standard", "25pp"), "Only the products listed here")
 
 	// The Longbow: 25 GP of raw material and 5 days, the item only on day 5.
 	longbow := f.startCraft(bow("25gp"))

@@ -357,7 +357,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		facts := []any{p.ExpectedRevision}
 		for _, m := range result.TravelMembers {
 			if m.Special != nil || m.Current != m.Normal || m.Day.BurdenOn(result.Clock)+3600 > srd521.TravelDaySeconds {
-				p.Reason = "This mounted-hour fixture needs stable healthy riders within the ordinary daily travel interval."
+				p.Reason = "A mounted hour needs stable healthy riders within the ordinary daily travel interval."
 				return result, nil
 			}
 			mount, err := PrepareTravelMountPlan(ctx, database, campaign, m.Character, encounter, lock)
@@ -458,7 +458,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 
 		}
 		if option.Reason == "" && option.Plan.AltitudeFeet != nil && (special || scaled) {
-			option.Reason = "This altitude fixture supports explicitly declared ordinary routes only; split into ordinary legs."
+			option.Reason = "Altitude is tracked only on ordinary declared routes. Split the journey into ordinary legs."
 		}
 		if option.Reason == "" && len(result.TravelMembers) > 0 {
 			advances, fingerprint, reason, err := prepareTravelAdvances(ctx, database, campaign, result.TravelMembers, result.Clock, option.Plan, extended)
@@ -612,7 +612,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return result, nil
 	}
 	p.Reason = ""
-	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No unruled checks or environmental effects are inferred; qualified declared altitude changes only the daily burden.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
+	p.Options = []string{fmt.Sprintf("Travel one segment of at most one hour at a %s pace (%d miles an hour). Pace effect while travelling: %s. No unruled checks or environmental effects are inferred; declared altitude changes only how tiring the day is.", pace, srd521.TravelMilesPerHour(pace), strings.Join(srd521.TravelPaceEffects(pace), "; "))}
 	if len(checks) > 0 {
 		p.Options[0] = fmt.Sprintf("Travel at a %s pace. Roll only the selected route’s declared check at departure. The result is recorded for the GM. Either outcome takes you to the known destination. %s.", pace, strings.Join(srd521.TravelPaceEffects(pace), ". "))
 	}
@@ -623,7 +623,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 		p.Options[0] = "Travel on a declared whole-hour leg using every enrolled member's actual sustained Riding Horse Wild Shape walking Speed. The source must cover the entire interval. A full-interval Freedom of Movement may remove the terrain cap; no flight or temporary Speed boost is inferred. Normal miles per hour are Speed divided by ten; Fast and Slow fractions are rounded down in miles for the declared hours. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
 	}
 	if extended {
-		p.Options[0] = "Confirm this ordinary route of at most one hour as Extended Travel. Every enrolled traveller's actual daily time and qualified altitude burden are tracked separately. A completed hour beyond eight triggers an individual Constitution saving throw; failure adds one level of Exhaustion. Other travellers' saves are private. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
+		p.Options[0] = "Confirm this ordinary route of at most one hour as Extended Travel. Every enrolled traveller's own daily time and altitude are tracked separately. A completed hour beyond eight triggers an individual Constitution saving throw; failure adds one level of Exhaustion. Other travellers' saves are private. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."
 	}
 	if scaled {
 		p.Options[0] = "Choose a known route at the declared minute, hour or day scale. One exact printed distance is covered at its matching pace. Any declared check occurs at departure during this travel only; no pace effect applies to unrelated checks. " + strings.Join(srd521.TravelPaceEffects(pace), "; ") + "."

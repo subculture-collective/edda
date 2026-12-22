@@ -43,6 +43,6 @@ func confirmInstantSummons(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 		return err
 	}
 	r.InstantSummons = &mark
-	r.Results = append(r.Results, srd521.CohortResult{Target: o.Name, Outcome: fmt.Sprintf("An invisible mark is placed on this object (%s, longest dimension %d inches), and its name invisibly inscribed on %s (worth %d GP). The distinct sapphire is retained and cannot be used for another mark. The link has no scheduled expiry; recall remains unavailable; a qualified holder can be disclosed by crushing the marked sapphire.", o.Weight.String(), o.LongestInches, p.GemName, p.Gem.ValueGP)})
+	r.Results = append(r.Results, srd521.CohortResult{Target: o.Name, Outcome: fmt.Sprintf("An invisible mark is placed on this object (%s, longest dimension %d inches), and its name invisibly inscribed on %s (worth %d GP). The distinct sapphire is retained and cannot be used for another mark. The link has no scheduled expiry; recall remains unavailable; a holder can be disclosed by crushing the marked sapphire.", o.Weight.String(), o.LongestInches, p.GemName, p.Gem.ValueGP)})
 	return nil
 }

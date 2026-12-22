@@ -63,7 +63,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		level := t.ClassLevel
 		step := fmt.Sprintf("Monk %d to %d", t.From, level)
 		if t.Raise {
-			step = fmt.Sprintf("Raise Monk from class level %d to %d (isolated multiclass fixture), character level %d to %d", level-1, level, t.From, t.From+1)
+			step = fmt.Sprintf("Raise Monk from class level %d to %d, character level %d to %d", level-1, level, t.From, t.From+1)
 		}
 		summary := fmt.Sprintf("%s. Proficiency Bonus +%d to +%d. Gain one d8 Hit Die. Keep current HP and spent uses. Monk level %d requires %d total XP. Martial Arts d%d, maximum %d Focus Points, Unarmored Movement +%d feet without armor or a Shield.", step, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), level, t.XP(), srd521.MartialArtsDie(level), srd521.FocusPoints(level), srd521.UnarmoredMovementFeet(level))
 		var labels []string
@@ -75,7 +75,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		}
 		switch {
 		case t.Raise:
-			summary += " Multiclass fixtures only list these grants."
+			summary += " Multiclass characters only list these grants."
 		case level == 3:
 			summary += " Confirm your subclass separately after advancing."
 		case level == 4 || level == 8 || level == 12 || level == 16 || level == 19:
@@ -83,12 +83,12 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		}
 		p.Options = []string{summary}
 	} else if t.Class == "wizard" && t.Raise {
-		p.Options = []string{fmt.Sprintf("Wizard level %d (isolated multiclass fixture). Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.WizardMulticlassSummary(&envelope.Build))}
+		p.Options = []string{fmt.Sprintf("Wizard level %d. Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.WizardMulticlassSummary(&envelope.Build))}
 	} else if t.Class == "sorcerer" && t.Raise {
-		p.Options = []string{fmt.Sprintf("Sorcerer level %d (isolated multiclass fixture). Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.SorcererMulticlassSummary(&envelope.Build))}
+		p.Options = []string{fmt.Sprintf("Sorcerer level %d. Character level %d to %d, Proficiency Bonus +%d to +%d, %d total XP required. Gain one d6 Hit Die. Keep current HP, equipment and proficiencies. %s", t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.XP(), t.SorcererMulticlassSummary(&envelope.Build))}
 	} else if t.Entry {
 		grants := srd521.MulticlassEntryGrants(&envelope.Build)
-		p.Options = []string{fmt.Sprintf("Enter %s at class level 1 (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
+		p.Options = []string{fmt.Sprintf("Enter %s at class level 1; character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. Later-class proficiencies: %s. %s level 1 features only; no saving throws, other skills, tools, starting equipment or healing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, grants, t.Label)}
 		if t.Class == "wizard" {
 			p.Options[0] += fmt.Sprintf(" %d total XP required. %s", t.XP(), t.WizardMulticlassSummary(&envelope.Build))
 		}
@@ -108,9 +108,9 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 			p.Options[0] += " " + t.BarbarianSummary(&envelope.Build)
 		}
 	} else if t.Raise {
-		p.Options = []string{fmt.Sprintf("Raise %s from class level %d to %d (isolated multiclass fixture); character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. %s level %d features only; no new proficiency, subclass, spell, other choice or healing.", t.Label, t.ClassLevel-1, t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, t.Label, t.ClassLevel)}
+		p.Options = []string{fmt.Sprintf("Raise %s from class level %d to %d; character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die; keep current HP. %s level %d features only; no new proficiency, subclass, spell, other choice or healing.", t.Label, t.ClassLevel-1, t.ClassLevel, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die, t.Label, t.ClassLevel)}
 	} else if t.Legacy {
-		p.Options = []string{"Fighter 1 to 2; retain Defense and three weapon mastery choices. Gain one d10 Hit Die; keep current HP and spent Second Wind uses. Action Surge (one use; extra Action except Magic on your encounter turn) is available. Tactical Mind supports a saved failed check from the selected Edda Easy Strength (Athletics) DC 10 fixture."}
+		p.Options = []string{"Fighter 1 to 2; retain Defense and three weapon mastery choices. Gain one d10 Hit Die; keep current HP and spent Second Wind uses. Action Surge (one use; extra Action except Magic on your encounter turn) is available. Tactical Mind supports a saved failed check of Easy Strength (Athletics), DC 10."}
 	} else if envelope.Build.CasterSummary() != "" {
 		p.Options = []string{fmt.Sprintf("%s %d to %d. Proficiency Bonus +%d to +%d. Gain one d%d Hit Die. Keep current HP and spent uses and slots. %s", t.Label, t.From, t.ClassLevel, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.ClassLevel), t.Die, envelope.Build.CasterSummary())}
 	} else if t.Class == "fighter" && t.ClassLevel > 0 {
@@ -118,7 +118,7 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	} else if t.Class == "barbarian" && t.ClassLevel > 0 {
 		p.Options = []string{fmt.Sprintf("Barbarian %d to %d. Proficiency Bonus +%d to +%d. Gain one d12 Hit Die. Keep current HP and spent Rage uses. Barbarian level %d requires %d total XP. %s", t.From, t.ClassLevel, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.ClassLevel), t.ClassLevel, t.XP(), t.BarbarianSummary(&envelope.Build))}
 	} else if t.Class == "barbarian" {
-		p.Options = []string{"Barbarian 4 to 5 (isolated fixture); Proficiency Bonus +2 to +3. Gain one d12 Hit Die; keep current HP. Fast Movement is derived from the new level; no other feature, eligibility or healing is granted."}
+		p.Options = []string{"Barbarian 4 to 5; Proficiency Bonus +2 to +3. Gain one d12 Hit Die; keep current HP. Fast Movement is derived from the new level; no other feature, eligibility or healing is granted."}
 	} else {
 		p.Options = []string{fmt.Sprintf("%s %d to %d. Proficiency Bonus +%d to +%d. Gain one d%d Hit Die. Keep current HP and spent feature uses. Features and resources follow the new level. Choose this level's subclass, spells, skills or feat after advancing.", t.Label, t.From, t.From+1, srd521.ProficiencyBonus(t.From), srd521.ProficiencyBonus(t.From+1), t.Die)}
 	}

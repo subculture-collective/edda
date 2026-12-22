@@ -6,7 +6,7 @@ import (
 )
 
 // The Monk features that spend Focus Points (SRD 5.2.1 PDF pp. 50-52; adapted,
-// see Attribution) on the isolated Monk: Flurry of Blows, Uncanny Metabolism,
+// see Attribution) on a Monk: Flurry of Blows, Uncanny Metabolism,
 // Stunning Strike, the Deflect Attacks redirect, Disciplined Survivor,
 // Superior Defense and the Open Hand's Quivering Palm. Each is an explicit,
 // previewed choice; the engine spends Focus only when the choice resolves.
@@ -103,7 +103,7 @@ func FocusLeft(sheet *CharacterSheet) int {
 	return current
 }
 
-// featureReason names why the isolated Monk can't use feature, which needs
+// featureReason names why a Monk can't use feature, which needs
 // focus Focus Points, or "".
 func featureReason(sheet *CharacterSheet, feature, label string, level, focus int) string {
 	switch {

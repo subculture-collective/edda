@@ -3,7 +3,7 @@ package srd521
 import "fmt"
 
 // Beast Spells (SRD 5.2.1 PDF p. 43; adapted, see Attribution): from level 18
-// the isolated Druid casts spells while it is in a Wild Shape form, except
+// a Druid casts spells while it is in a Wild Shape form, except
 // any spell with a Material component that has a cost or that the spell
 // consumes. Nothing else changes: the cast still spends its slot, a Verbal,
 // Somatic or priceless Material component still needs the caster's own voice,

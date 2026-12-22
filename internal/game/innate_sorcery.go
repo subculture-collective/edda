@@ -11,7 +11,7 @@ import (
 
 const innateSorcerySource = "srd-5.2.1:content/sorcerer/innate-sorcery"
 
-// prepareInnateSorcery previews activating the isolated Sorcerer's Innate
+// prepareInnateSorcery previews activating a Sorcerer's Innate
 // Sorcery as a Bonus Action on the player's encounter turn. It rolls nothing
 // and starts no concentration.
 func prepareInnateSorcery(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, now int, p *ActionPreview) {
@@ -21,7 +21,7 @@ func prepareInnateSorcery(pc domain.PlayerCharacter, intent ActionIntent, encoun
 		Build *srd521.Build `json:"srd521"`
 	}
 	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		unavailable("Innate Sorcery requires the isolated class feature Sorcerer.")
+		unavailable("Innate Sorcery requires a Sorcerer.")
 		return
 	}
 	if reason := srd521.InnateSorceryReason(envelope.Build, sheet, now); reason != "" {

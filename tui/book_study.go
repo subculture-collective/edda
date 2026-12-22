@@ -198,6 +198,6 @@ func (a *App) showBookStudySaved(msg gmBookStudySavedMsg) {
 	if msg.saved {
 		a.systemSay("Book Study ruling recorded. No check was rolled. For your default character, use Consult on the carried Book outside combat.")
 	} else {
-		a.systemSay("Book Study delivery was not confirmed. Check public campaign history and list the current Book choices before a new review. No write was retried.")
+		a.systemSay("Book Study delivery was not confirmed. Check public campaign history and list the current Book choices before a new review. Nothing was sent again.")
 	}
 }

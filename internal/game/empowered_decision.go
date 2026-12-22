@@ -20,7 +20,7 @@ func EmpoweredDecisionPlan(pc domain.PlayerCharacter, sheet *srd521.CharacterShe
 		return nil, err
 	}
 	if !srd521.SeekingDecisionSpell(spell.ID) || !srd521.CohortEntitledAt(&envelope.Build, pc.Level, spell.ID) {
-		return nil, fmt.Errorf("Empowered Spell has no qualified damage source")
+		return nil, fmt.Errorf("Empowered Spell has no damage roll to change")
 	}
 	return srd521.PlanMetamagic(&envelope.Build, sheet, []string{srd521.EmpoweredDecision}, srd521.MetamagicCast{Spell: spell})
 }

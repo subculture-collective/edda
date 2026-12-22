@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// rangerCohortStats is the isolated Ranger spell caster: Wisdom 16,
+// rangerCohortStats is a Ranger spell caster: Wisdom 16,
 // Constitution 14, Dexterity 14.
 func rangerCohortStats(spells, slots string, druidic bool) []byte {
 	return []byte(fmt.Sprintf(`{"srd521":{"class":"ranger","abilities":{"strength":10,"dexterity":14,"constitution":14,"intelligence":10,"wisdom":16,"charisma":10},"skills":["survival","stealth","perception"],"armor":"none","hit_dice":5,"casting":{"verbal":true,"somatic":true,"focus":true,"prepared":false,"shield_prepared":false,"slots":0,"spell_cohort":{"profile":"ranger-spell-cohort-isolated-v1","isolated_entitlement":true,"druidic_warrior":%t,"spells":%s,"slots":%s}}}}`, druidic, spells, slots))

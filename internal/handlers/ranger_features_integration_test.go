@@ -11,7 +11,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
-// newRangerTable is an isolated Ranger of level facing the spatial fixture's
+// newRangerTable is a Ranger of level facing the spatial fixture's
 // foe at 5 feet, with no weapon held.
 func newRangerTable(t *testing.T, level int) *featureTable {
 	t.Helper()

@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// resolveWildShape takes, replaces or leaves the isolated Druid's Wild Shape
+// resolveWildShape takes, replaces or leaves a Druid's Wild Shape
 // form in the active encounter; the caller already spent the Bonus Action.
 // The use, the form, the Temporary Hit Points, the equipment that falls and
 // the encounter's Speed change together.

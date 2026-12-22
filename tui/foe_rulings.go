@@ -105,7 +105,7 @@ func (a *App) gmFoes(ctx context.Context, campaign, owner uuid.UUID, scenes gmEn
 			if fresh {
 				d.FreshUninjured = &yes
 			}
-			summary = fmt.Sprintf("Admit %s as %s at %d feet with %s cover and %s light: visible, unobscured, clear ground path.", q.Name, d.StatBlock, feet, d.Cover, d.Light)
+			summary = fmt.Sprintf("Add %s as %s at %d feet with %s cover and %s light: visible, unobscured, clear ground path.", q.Name, d.StatBlock, feet, d.Cover, d.Light)
 			if fresh {
 				summary += " Confirmed fresh and uninjured."
 			}
@@ -134,9 +134,9 @@ func (a *App) gmFoesListed(m gmFoesMsg) {
 	v := m.view
 	var text strings.Builder
 	for i, c := range v.Candidates {
-		state := "not admitted"
+		state := "not added"
 		if c.Admitted {
-			state = "admitted as " + c.StatBlock
+			state = "added as " + c.StatBlock
 		}
 		if c.NeedsFreshAttestation {
 			state += ", needs fresh-uninjured"
@@ -150,7 +150,7 @@ func (a *App) gmFoesListed(m gmFoesMsg) {
 	for _, b := range v.StatBlocks {
 		fmt.Fprintf(&text, "%s (CR %s, %d XP), ", b.Slug, b.CR, b.XP)
 	}
-	fmt.Fprintf(&text, "admitted now: %d XP. Budget for one level %d character: low %d, moderate %d, high %d XP. ",
+	fmt.Fprintf(&text, "added now: %d XP. Budget for one level %d character: low %d, moderate %d, high %d XP. ",
 		v.AdmittedXP, v.Level, v.Budget.Low, v.Budget.Moderate, v.Budget.High)
 	a.systemSay(text.String() + foeRulingHelp)
 }
@@ -173,5 +173,5 @@ func (a *App) gmFoeNamed(ctx context.Context, m gmFoeNameMsg) {
 	q := *m.choice
 	d := game.BanditDisclosureDeclaration{ActorID: q.ActorID, LocationID: q.LocationID, Name: q.Name, Revision: q.Revision}
 	a.records.gm.pending = func() tea.Msg { return gmFoeSavedMsg{service.ConfirmBanditDisclosure(ctx, m.campaign, owner, d)} }
-	a.systemSay("Share only the name " + q.Name + " in the player log. This does not admit the creature. /confirm-gm or /cancel-gm.")
+	a.systemSay("Share only the name " + q.Name + " in the player log. This does not add the creature to a fight. /confirm-gm or /cancel-gm.")
 }

@@ -18,7 +18,7 @@ func prepareSpell(ctx context.Context, campaign domain.Campaign, pc domain.Playe
 		return result, nil
 	}
 	preview.Available = false
-	preview.Reason = "Choose Cure Wounds with a level 1 slot on the supported Cleric fixture."
+	preview.Reason = "Choose Cure Wounds with a level 1 slot."
 	if intent.Ability != "" || intent.Skill != "" || (intent.EntryID != "cure-wounds" && intent.EntryID != "shield-of-faith") || intent.SlotLevel != 1 {
 		return result, nil
 	}

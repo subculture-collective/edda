@@ -91,7 +91,7 @@ func rollD4s(count int, dice Dice) (values []int, total int, err error) {
 // triggers and, as an Edda adaptation, is not doubled by a Critical Hit.
 func ResolveAcidArrow(sheet *CharacterSheet, slotLevel, armorClass int, facts IncomingAttack, dice Dice) (*AcidArrowReceipt, error) {
 	if !IsWizardFixture(sheet) || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || armorClass < 1 || dice == nil {
-		return nil, fmt.Errorf("supported conscious Wizard fixture required")
+		return nil, fmt.Errorf("a conscious Wizard is required")
 	}
 	if slotLevel != AcidArrowSlotLevel {
 		return nil, fmt.Errorf("only a level 2 slot is supported")

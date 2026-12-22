@@ -60,7 +60,7 @@ func (e *Engine) DeclareBurningContact(ctx context.Context, campaign, owner uuid
 	}
 	if d.Object == uuid.Nil {
 		if active == nil {
-			return nil, RulingRefusal{Reason: "No burning creature to adjudicate ground for."}
+			return nil, RulingRefusal{Reason: "No burning creature needs a ruling on the ground."}
 		}
 		active.GroundRevision = ground
 	} else {
@@ -93,7 +93,7 @@ func (e *Engine) DeclareBurningContact(ctx context.Context, campaign, owner uuid
 	}
 	text := "GM ruling: a creature caught fire from a known burning object."
 	if d.Object == uuid.Nil {
-		text = "GM ruling: grounded rolling is adjudicated for the current Burning hazard."
+		text = "GM ruling: rolling on the ground is allowed against the current Burning hazard."
 	}
 	if err := recordRuling(ctx, tx, campaign, "gm_burning_contact", struct{}{}, text); err != nil {
 		return nil, err

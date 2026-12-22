@@ -6,7 +6,7 @@ const jack = { label: 'Jack of All Trades (half Proficiency Bonus, rounded down)
 const athletics = { value: 1, derivation: [{ label: 'strength', value: 0, source_id: 'ability' }, jack] };
 const passive = { value: 12, derivation: [{ label: 'Passive Perception base', value: 10, source_id: 'srd-5.2.1:content/rules-glossary/passive-perception' }, { label: 'wisdom', value: 1, source_id: 'ability' }, { ...jack }] };
 const speed = (feet: number) => ({ value: feet, derivation: [{ label: 'Walking Speed (Human)', value: 30, source_id: 'srd-5.2.1:content/species/human' }, { label: feet === 40 ? 'Fast Movement (no Heavy armor)' : 'Fast Movement withheld while wearing Heavy armor', value: feet - 30, source_id: 'srd-5.2.1:content/barbarian/fast-movement' }] });
-const untrained = 'Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need adjudication and are unavailable.';
+const untrained = 'Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need a GM ruling and are unavailable.';
 
 for (const width of [1440, 390]) {
   test(`confirms a Jack of All Trades check and reconciles a lost response at ${width}px`, async ({ page, game }) => {

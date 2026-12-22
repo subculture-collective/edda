@@ -55,7 +55,7 @@ func bardBase(ctx context.Context, campaign domain.Campaign, pc domain.PlayerCha
 	p.Available = false
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
-	p.Reason = "This action requires the isolated class feature Bard."
+	p.Reason = "This action requires a Bard."
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`

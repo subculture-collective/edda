@@ -92,7 +92,7 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 			return nil, conflict("Use actual complete Goodberry coverage only when the full day is sustained.")
 		}
 		if plan.GoodberryPartial && *d.Quarters < 4 {
-			return nil, conflict("Partial-day Goodberry coverage is not a known ration fraction; this daily outcome needs adjudication.")
+			return nil, conflict("Partial-day Goodberry coverage is not a known ration fraction; this daily outcome needs a GM ruling.")
 		}
 		rule, err := srd521.ResolveNutritionDay(plan.ZeroStreak, *d.Quarters)
 		if err != nil {

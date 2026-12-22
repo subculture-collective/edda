@@ -1012,7 +1012,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				o := s.WeatherFlames[n-1]
 				d.Object = o.ID
 				d.Mode = fields[3]
-				summary = "Adjudicate " + o.Name + " flame exposure: " + d.Mode
+				summary = "Rule on " + o.Name + " flame exposure: " + d.Mode
 			} else {
 				if fields[3] != "whole-scene" || fields[2] == srd521.HeavyRain && !s.RainReady {
 					break
@@ -1020,7 +1020,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				yes := true
 				d.WholeScene = &yes
 				d.Mode = fields[2]
-				summary = "Adjudicate whole-scene precipitation: " + d.Mode + "; rain only extinguishes open flames"
+				summary = "Rule on whole-scene precipitation: " + d.Mode + "; rain only extinguishes open flames"
 			}
 			if d.Validate() != nil {
 				break
@@ -1038,7 +1038,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if !ok || d.Validate() != nil || (mode == srd521.BreathingMode && (!s.AirRecoveryAvailable || s.Air == nil)) || (mode != srd521.BreathingMode && !s.AirActiveTurn) || (mode == srd521.AirlessMode && s.Air != nil && s.Air.Mode == srd521.ChokingMode) {
 				break
 			}
-			summary = fmt.Sprintf("Adjudicate current breathing fact: %s; no player-entered duration or Exhaustion", mode)
+			summary = fmt.Sprintf("Rule on current breathing fact: %s; no player-entered duration or Exhaustion", mode)
 			g.pending = func() tea.Msg {
 				receipt, err := svc.DeclareAir(ctx, campaign, owner, d)
 				return gmAirSavedMsg{receipt, err}
@@ -1058,7 +1058,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if !ok || d.Validate() != nil {
 				break
 			}
-			summary = fmt.Sprintf("Adjudicate that %s caught fire from %s; grounded rolling: %t", s.Name, object.Name, ground)
+			summary = fmt.Sprintf("Rule that %s caught fire from %s; grounded rolling: %t", s.Name, object.Name, ground)
 			g.pending = func() tea.Msg { _, err := svc.DeclareBurningContact(ctx, campaign, owner, d); return gmSavedMsg{err} }
 		case fields[1] == "burning-ground" && len(fields) == 2 && s.Location != nil && s.BurningRevision != "" && s.BurningActive && s.BurningGroundAvailable:
 			yes := true
@@ -1069,7 +1069,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if !ok || d.Validate() != nil {
 				break
 			}
-			summary = "Adjudicate safe ground to roll and extinguish the current Burning hazard; no new fire created"
+			summary = "Rule on safe ground to roll and extinguish the current Burning hazard; no new fire created"
 			g.pending = func() tea.Msg { _, err := svc.DeclareBurningContact(ctx, campaign, owner, d); return gmSavedMsg{err} }
 		case fields[1] == "party" && len(fields) >= 3 && s.Location != nil:
 			roster := []uuid.UUID{}
@@ -1357,7 +1357,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if !valid || d.Validate() != nil {
 				break
 			}
-			summary = fmt.Sprintf("Adjudicate actual empty ground and clear path, 5-foot-diameter stationary sphere %d feet away, %d touching objects and %d point-relative light distances.", feet, len(d.Contacts), len(d.LightTargets))
+			summary = fmt.Sprintf("Rule on actual empty ground and clear path, 5-foot-diameter stationary sphere %d feet away, %d touching objects and %d point-relative light distances.", feet, len(d.Contacts), len(d.LightTargets))
 			g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareFlamingSphere(ctx, campaign, owner, d)} }
 		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
 			movement, ok := service.(interface {

@@ -51,7 +51,7 @@ func TestIntegrationRuledMovement(t *testing.T) {
 					if err := eng.DeclareMovementStep(ctx, f.campaign, testUserID, rule); err != nil {
 						t.Fatal(err)
 					}
-					f.refused(game.ActionIntent{Kind: combat.EncounterMove}, "must adjudicate")
+					f.refused(game.ActionIntent{Kind: combat.EncounterMove}, "must rule on")
 					rule.Check = "required-passed"
 					if err := eng.DeclareMovementStep(ctx, f.campaign, testUserID, rule); err != nil {
 						t.Fatal(err)
