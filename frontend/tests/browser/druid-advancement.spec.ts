@@ -51,3 +51,26 @@ for (const width of [1440, 390]) {
     expect(game.actions).toEqual([]);
   });
 }
+
+test("A Circle of the Land Druid previews Nature's Sanctuary and its move", async ({ page, game }) => {
+  await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
+    ...character(), rules_version: 'srd-5.2.1',
+    sheet: { ...fixture.sheet, scope: 'druid-14-features-isolated-fixture', capabilities: [{ id: 'natures-sanctuary', label: "Nature's Sanctuary", source_id: 'srd', playable: true }] },
+  } }));
+  const kinds: string[] = [];
+  await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+    const kind = new URL(route.request().url()).searchParams.get('kind')!;
+    kinds.push(kind);
+    return route.fulfill({ json: { intent: { actor_id: 'hero', kind }, rules_version: 'srd-5.2.1', expected_revision: 'druid-1', available: false, reason: "Nature's Sanctuary is ruled by the GM.", targets: [], options: [], costs: [], cost_status: 'fixture-only', source_ids: [] } });
+  });
+  await page.route('**/api/v1/campaigns/alpha/action?*', route => route.fulfill({ json: null }));
+  await signIn(page); await page.goto('/play/alpha');
+  await page.getByRole('tab', { name: 'Character', exact: true }).click();
+  for (const kind of ['combat-natures-sanctuary', 'combat-move-natures-sanctuary']) {
+    await page.getByLabel('Character action').selectOption(kind);
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect.poll(() => kinds.at(-1)).toBe(kind);
+    await expect(page.getByText("Nature's Sanctuary is ruled by the GM.")).toBeVisible();
+  }
+  expect(game.actions).toEqual([]);
+});
