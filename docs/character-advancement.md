@@ -266,6 +266,14 @@ and is not one of the two. The sheet lists the choices and Favored Enemy's two
 uses; the multiclass fixture plays none of them. The preview and receipt name
 them.
 
+Entering Druid as a later class (#721) requires a Primal Order
+(`primal_order`: `magician` or `warden`) and the level 1 spells
+(`druid_spells`): two cantrips, three for a Magician, and four prepared level 1
+Druid spells with a cast contract. Druidic keeps Speak with Animals always
+prepared, so it is not one of the four. The sheet lists Druidic, the order and
+the spells, and a Magician's bonus applies to Arcana and Nature. A Warden's
+Martial weapon and Medium armor training is recorded, not played.
+
 ## Cleric levels 2 through 19 (#594–#611)
 
 Each isolated Cleric can advance once from the preceding level with enough

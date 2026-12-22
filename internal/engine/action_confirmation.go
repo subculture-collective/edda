@@ -1631,8 +1631,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if advancement.BardChoices != "" {
 			narrative += " " + advancement.BardChoices
 		}
-		if advancement.RangerChoices != "" {
-			narrative += " " + advancement.RangerChoices
+		if advancement.ClassChoices != "" {
+			narrative += " " + advancement.ClassChoices
 		}
 		if advancement.FighterChoices != "" {
 			narrative += " " + advancement.FighterChoices

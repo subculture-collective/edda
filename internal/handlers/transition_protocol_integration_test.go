@@ -77,8 +77,8 @@ func TestIntegrationAdvancementProtocol(t *testing.T) {
 				t.Fatalf("receipt %+v, narrative %s", r, result.Narrative)
 			}
 			const summary = "Weapon Mastery (Longsword, Longbow)"
-			if entry != (r.RangerChoices != "") || entry != strings.Contains(result.Narrative, summary) || entry != strings.Contains(strings.Join(p.Options, " "), summary) {
-				t.Fatalf("level 1 choices: %q %q", r.RangerChoices, result.Narrative)
+			if entry != (r.ClassChoices != "") || entry != strings.Contains(result.Narrative, summary) || entry != strings.Contains(strings.Join(p.Options, " "), summary) {
+				t.Fatalf("level 1 choices: %q %q", r.ClassChoices, result.Narrative)
 			}
 			if entry != slices.ContainsFunc(after.Resources, func(r srd521.Resource) bool { return r.ID == srd521.FeatureFavoredEnemy && r.Maximum == 2 }) {
 				t.Fatalf("Favored Enemy: %+v", after.Resources)

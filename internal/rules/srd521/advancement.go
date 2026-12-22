@@ -34,7 +34,7 @@ type AdvancementReceipt struct {
 	SorcererChoices string   `json:"sorcerer_choices,omitempty"`
 	BardChoices     string   `json:"bard_choices,omitempty"`
 	WarlockChoices  string   `json:"warlock_choices,omitempty"`
-	RangerChoices   string   `json:"ranger_choices,omitempty"`
+	ClassChoices    string   `json:"class_choices,omitempty"`
 	FighterChoices  string   `json:"fighter_choices,omitempty"`
 	LevelBefore     int      `json:"level_before"`
 	LevelAfter      int      `json:"level_after"`
@@ -209,7 +209,7 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		warlockChoices = b.CasterSummary()
 		*b = *b.casterStep.after
 	}
-	rangerChoices := t.RangerEntrySummary(b)
+	classChoices := t.ClassEntrySummary(b)
 	var fighterChoices string
 	if t.Class == "fighter" && t.Entry {
 		fighterChoices = t.FighterSummary(b)
@@ -258,7 +258,7 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 	}
 	b.Advancement = a
 	b.HitDice++
-	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, WizardChoices: wizardChoices, ClericChoices: clericChoices, SorcererChoices: sorcererChoices, BardChoices: bardChoices, WarlockChoices: warlockChoices, RangerChoices: rangerChoices, FighterChoices: fighterChoices, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
+	return &AdvancementReceipt{RulesVersion: "srd-5.2.1", Kind: AdvanceLevel, Class: class, WizardChoices: wizardChoices, ClericChoices: clericChoices, SorcererChoices: sorcererChoices, BardChoices: bardChoices, WarlockChoices: warlockChoices, ClassChoices: classChoices, FighterChoices: fighterChoices, Advancement: *a, ClassLevel: t.ClassLevel, LevelBefore: level, LevelAfter: level + 1, MaxHPBefore: sheet.MaxHP.Value, MaxHPAfter: sheet.MaxHP.Value + a.HPGain, SourceIDs: t.sources}, nil
 }
 
 // AdvanceFighter applies the Fighter 1 to 2 transition.

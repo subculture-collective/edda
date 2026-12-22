@@ -34,6 +34,10 @@ func multiclassBuild(enter string, classes ...ClassLevel) Build {
 		b.Multiclass.Enter.Masteries = []string{"Longsword", "Longbow"}
 		b.Multiclass.Enter.RangerSpells = []string{"cure-wounds", "goodberry"}
 	}
+	if enter == "druid" && !b.Multiclass.raising() {
+		b.Multiclass.Enter.PrimalOrder = PrimalOrderMagician
+		b.Multiclass.Enter.DruidSpells = []string{"druidcraft", "guidance", "produce-flame", "cure-wounds", "entangle", "faerie-fire", "goodberry"}
+	}
 	if enter == "sorcerer" && !b.Multiclass.raising() {
 		b.Multiclass.Enter.SorcererCantrips = []string{"fire-bolt", "chill-touch", "acid-splash", "ray-of-frost"}
 		b.Multiclass.Enter.SorcererSpells = []string{"burning-hands", "magic-missile"}
@@ -105,6 +109,7 @@ func TestMulticlassEntry(t *testing.T) {
 		{"fighter-monk", "monk", "fixed", ClassLevel{"fighter", 4}, 36, 0, 7, map[int]int{10: 4, 8: 1}, nil, nil, "none"},
 		{"fighter-barbarian", "barbarian", "roll", ClassLevel{"fighter", 4}, 36, 11, 14, map[int]int{12: 1, 10: 4}, nil, nil, "martial-weapons, shields"},
 		{"barbarian-fighter", "fighter", "fixed", ClassLevel{"barbarian", 4}, 41, 0, 8, map[int]int{12: 4, 10: 1}, nil, nil, "martial-weapons, light-armor, medium-armor, shields"},
+		{"fighter-druid", "druid", "fixed", ClassLevel{"fighter", 4}, 36, 0, 7, map[int]int{10: 4, 8: 1}, nil, []int{2}, "light-armor, shields"},
 		{"cleric-druid", "druid", "fixed", ClassLevel{"cleric", 3}, 24, 0, 7, map[int]int{8: 4}, []int{4, 2}, []int{4, 3}, "light-armor, shields"},
 		{"druid-cleric", "cleric", "roll", ClassLevel{"druid", 2}, 17, 0, 3, map[int]int{8: 3}, []int{3}, []int{4, 2}, "light-armor, medium-armor, shields"},
 		{"fighter-bard", "bard", "fixed", ClassLevel{"fighter", 2}, 20, 0, 7, map[int]int{10: 2, 8: 1}, nil, []int{2}, "light-armor, perception skill, lute"},
@@ -183,14 +188,25 @@ func TestMulticlassEntry(t *testing.T) {
 					t.Fatalf("playable multiclass capability %+v", c)
 				}
 			}
+			if tc.enter == "druid" {
+				for _, id := range []string{"druidic", PrimalOrderMagician, "prepared-spell-druid-druidcraft", "prepared-spell-druid-goodberry"} {
+					if _, ok := capability(after, id); !ok {
+						t.Fatalf("level 1 %s: %+v", id, after.Capabilities)
+					}
+				}
+				bonus := max(1, after.Abilities["wisdom"].Modifier.Value)
+				if after.Skills["nature"].Value != after.Abilities["intelligence"].Modifier.Value+bonus || !strings.Contains(r.ClassChoices, "Speak with Animals") {
+					t.Fatalf("druid entry: %q nature %+v", r.ClassChoices, after.Skills["nature"])
+				}
+			}
 			if tc.enter == "ranger" {
 				for _, id := range []string{FeatureFavoredEnemy, FeatureWeaponMastery, "prepared-spell-ranger-cure-wounds", "prepared-spell-ranger-goodberry"} {
 					if _, ok := capability(after, id); !ok {
 						t.Fatalf("missing level 1 %s: %+v", id, after.Capabilities)
 					}
 				}
-				if resourceMax(after, FeatureFavoredEnemy) != 2 || !strings.Contains(r.RangerChoices, "Longsword, Longbow") {
-					t.Fatalf("ranger entry: %q %+v", r.RangerChoices, after.Resources)
+				if resourceMax(after, FeatureFavoredEnemy) != 2 || !strings.Contains(r.ClassChoices, "Longsword, Longbow") {
+					t.Fatalf("ranger entry: %q %+v", r.ClassChoices, after.Resources)
 				}
 			}
 			if tc.enter == "bard" && after.Skills["perception"].Value != after.Abilities["wisdom"].Modifier.Value+after.Proficiency.Value {
@@ -447,6 +463,11 @@ func TestMulticlassEntryRejections(t *testing.T) {
 		{"ranger skill off the list", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "arcana" }, false},
 		{"ranger without a skill", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Skill = "" }, false},
 		{"ranger instrument", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Instrument = "lute" }, false},
+		{"druid without an order", "druid", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.PrimalOrder = "" }, false},
+		{"druid Warden with the extra cantrip", "druid", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.PrimalOrder = PrimalOrderWarden }, false},
+		{"druid spell short", "druid", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.DruidSpells = b.Multiclass.Enter.DruidSpells[1:] }, false},
+		{"druid Speak with Animals as a choice", "druid", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.DruidSpells[6] = "speak-with-animals" }, false},
+		{"druid spell off the list", "druid", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.DruidSpells[6] = "magic-missile" }, false},
 		{"ranger one mastery", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Masteries = []string{"Longsword"} }, false},
 		{"ranger repeated mastery", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.Masteries = []string{"Longsword", "Longsword"} }, false},
 		{"ranger one spell", "ranger", ClassLevel{"fighter", 4}, func(b *Build) { b.Multiclass.Enter.RangerSpells = []string{"goodberry"} }, false},

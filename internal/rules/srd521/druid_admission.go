@@ -23,8 +23,15 @@ func (f *CreationChoiceFixture) validDruidAdmission(b *Build, level int) bool {
 	if a.Origin.Class != "druid" || !f.validAdmissionOrigin(b, level, a.Origin) {
 		return false
 	}
+	return validDruidLevelOne(a.Origin.Order, a.Spells)
+}
+
+// validDruidLevelOne reports the choices a Druid's level 1 makes: a Primal
+// Order, its cantrips (one more for a Magician) and four prepared level 1
+// spells. Speak with Animals is always prepared and is not one of them.
+func validDruidLevelOne(order string, spells []string) bool {
 	count := DruidCantrips(1)
-	switch a.Origin.Order {
+	switch order {
 	case PrimalOrderMagician:
 		count++
 	case PrimalOrderWarden:
@@ -32,9 +39,9 @@ func (f *CreationChoiceFixture) validDruidAdmission(b *Build, level int) bool {
 		return false
 	}
 	cantrips, prepared := 0, 0
-	for i, id := range a.Spells {
+	for i, id := range spells {
 		spell, exists := DruidListSpell(id)
-		if !exists || slices.Contains(a.Spells[:i], id) || druidChoosable(id, 1, []string{SpeakWithAnimalsSpell}, spell.Level == 0) != nil {
+		if !exists || slices.Contains(spells[:i], id) || druidChoosable(id, 1, []string{SpeakWithAnimalsSpell}, spell.Level == 0) != nil {
 			return false
 		}
 		if spell.Level == 0 {

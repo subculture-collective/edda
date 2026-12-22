@@ -94,8 +94,8 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 		if t.Class == "fighter" {
 			p.Options[0] += " " + t.FighterSummary(&envelope.Build)
 		}
-		if t.Class == "ranger" {
-			p.Options[0] += " " + t.RangerEntrySummary(&envelope.Build)
+		if t.Class == "ranger" || t.Class == "druid" {
+			p.Options[0] += " " + t.ClassEntrySummary(&envelope.Build)
 		}
 		if t.Class == "barbarian" {
 			p.Options[0] += " " + t.BarbarianSummary(&envelope.Build)
