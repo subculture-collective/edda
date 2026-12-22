@@ -229,7 +229,7 @@ func TestIntegrationScribedScrollInAnEncounter(t *testing.T) {
 		e.mutateEncounter(func(enc *combat.Encounter) {
 			for i := range enc.Actors {
 				if enc.Actors[i].ID == e.mira {
-					enc.Actors[i].Conditions.Instances = instances
+					enc.Actors[i].Instances = instances
 				}
 			}
 		})

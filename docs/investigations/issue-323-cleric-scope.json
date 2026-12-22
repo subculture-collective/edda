@@ -11229,7 +11229,7 @@
     "internal/game/ally_spell.go": "9c342403719745def5703aa892ef0bf0fdca872d47456e08a244a463035081cd",
     "internal/game/spell_preview.go": "15e97f6bb569b65fcbfdb50f93aa41385d9ab006da61963fc9839651d771a0c0",
     "frontend/src/components/character/RulesSheet.tsx": "0ece25e5fffd61badac680d30b505415ccf9b492cbe09759cf557faccfae1d4c",
-    "frontend/src/components/character/ActionPreviewPanel.tsx": "62ed9cb0ef8ddd2a3a8b58279be2e4316bf1a9b94107781f34659ca74d343099",
+    "frontend/src/components/character/ActionPreviewPanel.tsx": "baf2286618fef51a66b36823fc896873bba9571133a2e14dc32ff8186f2e0883",
     "tui/character/character.go": "8c8c992ab4235c62fc690df95d9d8f3355fbde5ecc570834bae0d1f381c02581",
     "frontend/src/data/srd-coverage.json": "59c68c92e5396d1faae922e8bcf93f54cf36611702e69637fe4b4f0280573e41",
     "tui/app.go": "a71074cbd75ea5a78d054476981261151f50c52e4cdc25b6e02a178a6d39ad6f",
