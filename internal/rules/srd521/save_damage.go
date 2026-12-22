@@ -36,14 +36,16 @@ type PendingSaveDamage struct {
 // SaveDamage is the trusted effect and the saver's facts at the moment of the
 // save. Nothing here comes from a client.
 type SaveDamage struct {
-	Ability      string
-	DC           int
-	DCKnown      bool
-	DamageType   string
-	DiceCount    int
-	DieSides     int
-	Conditions   Conditions
-	Bless        string
+	Ability    string
+	DC         int
+	DCKnown    bool
+	DamageType string
+	DiceCount  int
+	DieSides   int
+	Conditions Conditions
+	Bless      string
+	// Burst adds the Sphinx of Wonder's Burst of Ingenuity to the save.
+	Burst        bool
 	SpectralPack bool
 	// Survivor is the Monk's standing choice to reroll this save with
 	// Disciplined Survivor if it fails (monk_features.go).
@@ -168,7 +170,7 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/"+strings.ToLower(name))
 	} else {
 		conditions := effect.Conditions
-		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, SpectralPack: effect.SpectralPack, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
+		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Burst: effect.Burst, SpectralPack: effect.SpectralPack, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -248,6 +250,9 @@ func (r *SaveDamageReceipt) Narrative(name string) string {
 		fmt.Fprintf(&b, ": %s.", r.Outcome)
 		for _, source := range r.Check.AdvantageFrom {
 			fmt.Fprintf(&b, " Advantage from %s.", source)
+		}
+		if r.Check.Burst > 0 {
+			fmt.Fprintf(&b, " Burst of Ingenuity added %d.", r.Check.Burst)
 		}
 		if r.Check.Bless != nil {
 			fmt.Fprintf(&b, " Bless added %d (1d4).", r.Check.Bless.Die)

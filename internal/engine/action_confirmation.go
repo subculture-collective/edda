@@ -2296,7 +2296,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			pack = cast != ""
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Burst: prepared.Burst != nil, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
 			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
 				return prepared.SceneWeather.CheckMode()
 			}
@@ -2306,6 +2306,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		check := resolution.PlayerReceipt()
+		if check.Burst > 0 {
+			if err := spendBurst(ctx, tx, campaignID, prepared.Burst); err != nil {
+				return nil, err
+			}
+		}
 		receipt = check
 		heroicCheck = &check
 		glibnessCheck = &check
@@ -2315,6 +2320,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		for _, source := range check.AdvantageFrom {
 			narrative += fmt.Sprintf(" Advantage from %s.", source)
+		}
+		if check.Burst > 0 {
+			narrative += fmt.Sprintf(" Burst of Ingenuity added %d.", check.Burst)
 		}
 		if check.Bless != nil {
 			narrative += fmt.Sprintf(" Bless added %d (1d4).", check.Bless.Die)

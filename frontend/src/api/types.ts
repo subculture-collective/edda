@@ -56,6 +56,7 @@ export interface BlessRoll { cast_id: string; die: number }
 export interface CheckReceipt {
   bless?: BlessRoll;
   guidance?: BlessRoll;
+  burst_of_ingenuity?: number;
   rules_version: string;
   kind: 'ability-check' | 'saving-throw';
   ability: string;

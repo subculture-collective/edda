@@ -28,6 +28,9 @@ type Check struct {
 	// Guidance names the live Guidance cast on the roller for the chosen
 	// skill. Its d4 applies to ability checks only.
 	Guidance string
+	// Burst says the roller's Sphinx of Wonder uses Burst of Ingenuity on this
+	// roll. It adds 2 to an ability check or saving throw that rolls a die.
+	Burst bool
 	// Enhanced names the live Enhance Ability cast on the roller for this
 	// check's ability. It gives an ability check Advantage, never a save or an
 	// attack.
@@ -96,6 +99,8 @@ type CheckReceipt struct {
 	Bless        *BlessRoll `json:"bless,omitempty"`
 	// Guidance is the Guidance d4 added to this ability check.
 	Guidance *BlessRoll `json:"guidance,omitempty"`
+	// Burst is the Sphinx of Wonder's Burst of Ingenuity bonus.
+	Burst int `json:"burst_of_ingenuity,omitempty"`
 	// AdvantageFrom names the class features that gave this roll Advantage.
 	AdvantageFrom []string `json:"advantage_from,omitempty"`
 	// DisadvantageFrom names the conditions that gave this roll Disadvantage.
@@ -357,7 +362,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.SourceIDs = append(receipt.SourceIDs, reliableTalentSource)
 		die = 10
 	}
-	receipt.Total = die + modifier.Value + receipt.Bless.Bonus() + receipt.Guidance.Bonus()
+	if check.Burst {
+		receipt.Burst = BurstBonus
+		receipt.SourceIDs = append(receipt.SourceIDs, burstSource)
+	}
+	receipt.Total = die + modifier.Value + receipt.Bless.Bonus() + receipt.Guidance.Bonus() + receipt.Burst
 	// Indomitable Might (PDF p. 30): a Strength check or save total below the
 	// Strength score uses the score. Edda always takes it: it never lowers
 	// the total.

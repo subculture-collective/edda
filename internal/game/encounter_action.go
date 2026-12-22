@@ -445,6 +445,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.AmmoStoreAction || intent.Kind == srd521.AmmoRecoverAction {
 		return prepareAmmoAction(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.EntryID == srd521.BurstEntry && (intent.Kind == srd521.AbilityCheck || intent.Kind == srd521.SavingThrow) {
+		return prepareBurstCheck(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.Kind == srd521.AbilityCheck && intent.EntryID == EasyAthleticsEntry {
 		return prepareEasyAthletics(ctx, database, campaign, pc, intent)
 	}

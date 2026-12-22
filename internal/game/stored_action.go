@@ -59,6 +59,7 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
+	Burst                *BurstPlan            `json:"-"`
 	HealersKit           *HealersKitPlan       `json:"-"`
 	TerrainDiscovery     *TerrainDiscoveryPlan `json:"-"`
 	MajorObservation     *MajorObservationPlan `json:"-"`

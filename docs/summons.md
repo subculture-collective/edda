@@ -244,3 +244,18 @@ Find Steed is instantaneous. Its companion persists under the disappearance
 and replacement rules, independently of the three concentration durations.
 The catalogue creates no action, NPC, encounter, spell or campaign state.
 Find Steed above has its own block in `srd521`. #185 owns the lifecycle planning.
+
+## Burst of Ingenuity
+
+A Sphinx of Wonder familiar can add 2 to its Warlock's ability check or saving
+throw (#1688). The choice is made on the preview, before any die: tick "Add
+Burst of Ingenuity" on an ability check, a saving throw or a declared saving
+throw. The sphinx must be alive, within 30 feet and able to act. It has two uses
+a day, and they come back only when the sphinx itself completes a Long Rest
+after them. The Warlock's own rest, dawn and a new day return nothing. A save
+that fails without a die spends none.
+
+Not covered: the sphinx's own checks and saves, other characters' rolls,
+checks and saves inside an encounter, and the named checks with their own
+command (such as Study and sight-based Perception). Outside an encounter there
+is no Reaction to track, so only the daily uses limit it.
