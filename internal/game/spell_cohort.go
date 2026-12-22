@@ -208,6 +208,8 @@ type CohortPlan struct {
 	Found   *srd521.NatureFind
 	// PlantEvents are what Speak with Plants hears.
 	PlantEvents []srd521.PlantEvent
+	// Messenger is Animal Messenger's errand or ended journeys.
+	Messenger *MessengerPlan
 	// Stone is the ruled stone of Meld into Stone.
 	Stone *StoneRuling
 	// Plants is what Plant Growth's ruling says grows here.
@@ -1679,6 +1681,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.AnimalMessengerSpell:
+		blocked, err = prepareMessenger(ctx, database, campaign, pc, plan, self, now, lock)
 	case spell.ID == srd521.MeldStoneSpell:
 		blocked, err = prepareMeld(ctx, database, campaign, pc, plan, self, now)
 	case srd521.DominateOrder(choice):
@@ -2540,7 +2544,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, plan.Stone, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, plan.Stone, plan.Messenger, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -51,6 +52,8 @@ func confirmWave2(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		}
 	case srd521.ProtectionFromEnergySpell:
 		result(first, fmt.Sprintf("has Resistance to %s damage for up to 1 hour", plan.Choice))
+	case srd521.AnimalMessengerSpell:
+		return confirmMessenger(ctx, tx, campaignID, pc, sheet, plan, first, request, r, dice)
 	case srd521.MeldStoneSpell:
 		return confirmMeld(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dice)
 	case srd521.PlantGrowthSpell:
@@ -195,5 +198,73 @@ func confirmMeld(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	}
 	result(fmt.Sprintf("is expelled from %s into %s and lands Prone, taking %d Force damage%s", plan.Stone.Name, plan.Stone.Exit, total, rolled))
+	return nil
+}
+
+// confirmMessenger sends a Beast that fails its save on its errand, or settles
+// the journeys that have ended.
+func confirmMessenger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, first game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if plan.Messenger == nil {
+		return ErrActionRefresh
+	}
+	journeys := game.ReadMessengers(pc.Stats)
+	move := func(beast, location string) error {
+		_, err := tx.Exec(ctx, `UPDATE npcs SET location_id=NULLIF($1,'')::uuid,updated_at=clock_timestamp() WHERE id=$2::uuid AND campaign_id=$3`, location, beast, campaignID)
+		return err
+	}
+	save := func() error {
+		encoded, err := json.Marshal(journeys)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$1]::text[],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, srd521.MessengersKey, string(encoded), pc.ID, campaignID)
+		return err
+	}
+	if plan.Choice == srd521.MessengerJourney {
+		for _, s := range plan.Messenger.Settled {
+			i := slices.IndexFunc(journeys, func(j srd521.Messenger) bool { return j.CastID == s.Journey.CastID })
+			if i < 0 {
+				return ErrActionRefresh
+			}
+			journeys[i].Status = s.Status
+			// The caster learns where the Beast is bound, never who heard it.
+			location, outcome := s.Journey.DestinationID, "has reached "+s.Journey.Destination+"; you aren't told who heard it"
+			if s.Status == srd521.MessengerLost {
+				location, outcome = s.Journey.OriginID, "loses the message as the spell ends, and returns to where you cast it"
+			} else if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_messenger_heard}',jsonb_build_object('cast_id',$1::text,'message',$2::text)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, s.Journey.CastID, s.Journey.Message, s.Recipient, campaignID); err != nil {
+				return err
+			}
+			if err := move(s.Journey.BeastID, location); err != nil {
+				return err
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: s.Journey.BeastID, Target: s.Journey.Beast, Outcome: outcome})
+		}
+		return save()
+	}
+	i := slices.IndexFunc(plan.Messenger.Beasts, func(b game.MessengerBeast) bool { return b.ID == first.ID })
+	if i < 0 {
+		return ErrActionRefresh
+	}
+	beast := plan.Messenger.Beasts[i]
+	// A Beast above Challenge Rating 0 succeeds without a roll the caster sees.
+	accepted := false
+	if beast.ChallengeRating == 0 {
+		accepted = dice.Intn(20)+1+beast.Save < srd521.SpellSaveDC(sheet)
+	}
+	outcome := "succeeds on its Charisma saving throw; no message is sent"
+	if accepted {
+		errand := plan.Messenger.Errand
+		errand.CastID, errand.BeastID, errand.Beast, errand.Flies = request.ActionID.String(), first.ID.String(), first.Name, beast.Flies
+		errand.StartedAt, errand.ExpiresAt = r.TimeAfter, r.TimeAfter+srd521.MessengerSeconds(r.SlotLevel)
+		journeys = append(journeys, errand)
+		if err := move(errand.BeastID, ""); err != nil {
+			return err
+		}
+		if err := save(); err != nil {
+			return err
+		}
+		outcome = "fails its Charisma saving throw and sets off for " + errand.Destination + " with your message"
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: first.Name, Outcome: outcome})
 	return nil
 }
