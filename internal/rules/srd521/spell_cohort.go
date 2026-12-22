@@ -173,6 +173,7 @@ var cohortSpells = []CohortSpell{
 	{ID: AuraOfLifeSpell, Label: "Aura of Life", Level: 4, Casting: CastingAction, Concentration: 600, RangeFeet: AuraOfLifeRadiusFeet},
 	{ID: DeathWardSpell, Label: "Death Ward", Level: 4, Casting: CastingAction, RangeFeet: 5, Somatic: true},
 	{ID: MassCureWoundsSpell, Label: "Mass Cure Wounds", Level: 5, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaxTargets: 6},
+	{ID: ShieldOfFaithSpell, Label: "Shield of Faith", Level: 1, Casting: CastingBonusAction, Concentration: 600, RangeFeet: 60, Somatic: true, MaterialText: "a prayer scroll"},
 	{ID: DivineSmiteSpell, Label: "Divine Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
 	{ID: DivineFavorSpell, Label: "Divine Favor", Level: 1, Casting: CastingBonusAction, RangeFeet: 0, Somatic: true},
 	{ID: SearingSmiteSpell, Label: "Searing Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
@@ -951,7 +952,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if HasMetamagic(picks, "quickened-spell") {
 		spell.Casting = CastingBonusAction
 	}
-	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CohortCastingLevel(sheet, spell), spell, choice, slot) != "" {
+	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
@@ -1051,7 +1052,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
-	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
+	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		// CohortAccessReason fixed the level and checked the free use.
 	default:
 		if slot < spell.Level || slot > 9 || CastSlotsLeft(sheet, slot) < 1 {
@@ -1083,6 +1084,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortSignature:
 		*signatureSpent(b.Features, slices.Index(b.Features.Spellbook.Signature, spell.ID)) = 1
 		r.SlotLevel = slot
+	case choice == CohortPaladinSmite:
+		b.Features.PaladinSmiteSpent = 1
+		r.SlotLevel = slot
 	case choice == CohortFavoredEnemy:
 		f.FavoredEnemySpent++
 		r.SlotLevel = slot
@@ -1101,7 +1105,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
+	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1197,7 +1201,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
-	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
+	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		cost += "; Master of Myriad Forms, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MyriadFormsSource)
 	case choice == CohortDistantRealms:
@@ -1227,6 +1231,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortFavoredEnemy:
 		cost += fmt.Sprintf("; Favored Enemy at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, favoredEnemySource)
+	case choice == CohortPaladinSmite:
+		cost += fmt.Sprintf("; Paladin's Smite at level %d, no spell slot, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, paladinsSmiteSource)
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)

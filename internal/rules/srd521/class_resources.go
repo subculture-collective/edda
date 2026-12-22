@@ -154,6 +154,12 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		// Channel Divinity is one shared class pool: a Short Rest regains one
 		// expended use, a Long Rest all of them.
 		add(FeatureChannelDivinity, "Channel Divinity", channelDivinitySource, ChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
+		if level >= PaladinsSmiteLevel {
+			add(ResourcePaladinsSmite, "Paladin's Smite: cast Divine Smite without a slot", paladinsSmiteSource, 1, &f.PaladinSmiteSpent, recoversNothing, recoversAll)
+		}
+		if level >= FaithfulSteedLevel {
+			add(ResourceFaithfulSteed, "Faithful Steed: cast Find Steed without a slot", faithfulSteedSource, 1, &f.FaithfulSteedSpent, recoversNothing, recoversAll)
+		}
 		// Holy Nimbus' one use comes back on a Long Rest, or for a level 5 slot.
 		if f.Subclass == OathOfDevotion && level >= HolyNimbusLevel {
 			add(FeatureHolyNimbus, "Holy Nimbus", holyNimbusSource, 1, &f.HolyNimbusSpent, recoversNothing, recoversAll)
@@ -264,7 +270,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("invalid class feature fixture resources")
 		}
 	}
-	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.DragonCompanionSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.ArcaneRecoverySpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ContactPatronSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent}
+	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.DragonCompanionSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.ArcaneRecoverySpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ContactPatronSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent, &spent.PaladinSmiteSpent, &spent.FaithfulSteedSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}

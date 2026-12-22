@@ -119,6 +119,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if receipt.Kind == srd521.ChooseBard {
 		return confirmBardChoice(ctx, tx, campaignID, pc, receipt)
 	}
+	if receipt.Kind == srd521.ChoosePaladinSpells {
+		return confirmPaladinSpellChoice(ctx, tx, campaignID, pc, receipt)
+	}
 	if receipt.Kind == srd521.ChooseDruid {
 		return confirmDruidChoice(ctx, tx, campaignID, pc, receipt)
 	}
@@ -215,6 +218,21 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,subclass}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, receipt.Choice, pc.ID, campaignID)
 		return receipt, err
+	}
+	// The class feature Paladin keeps its level and spent uses; only the oath
+	// it swears changes.
+	if f := envelope.Build.Features; f != nil && envelope.Build.Class == "paladin" && receipt.Kind == srd521.ChooseSubclass {
+		if f.Subclass != "" || receipt.Choice != srd521.OathOfDevotion {
+			return nil, ErrActionRefresh
+		}
+		var updated []byte
+		if err := tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 RETURNING stats`, receipt.Choice, pc.ID, campaignID).Scan(&updated); err != nil {
+			return nil, err
+		}
+		if _, err := srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		return receipt, nil
 	}
 	fixture := envelope.Build.CreationChoices
 	if fixture == nil {
@@ -459,7 +477,7 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 	}
 	// A multi-part feat entry and a Warlock choice are composed by the
 	// player, so they are validated whole instead of matched against a menu.
-	if srd521.ComposedFeatEntry(entry) || srd521.ComposedWarlockEntry(entry) || srd521.ComposedClericEntry(entry) || srd521.ComposedBardEntry(entry) || srd521.ComposedDruidEntry(entry) || srd521.ComposedSorcererEntry(entry) {
+	if srd521.ComposedFeatEntry(entry) || srd521.ComposedWarlockEntry(entry) || srd521.ComposedClericEntry(entry) || srd521.ComposedBardEntry(entry) || srd521.ComposedDruidEntry(entry) || srd521.ComposedSorcererEntry(entry) || srd521.ComposedPaladinEntry(entry) {
 		kind := srd521.SelectFeat
 		if srd521.ComposedWarlockEntry(entry) {
 			kind = srd521.ChooseWarlock
@@ -475,6 +493,9 @@ func (e *Engine) PreviewCreationChoice(ctx context.Context, campaignID uuid.UUID
 		}
 		if srd521.ComposedSorcererEntry(entry) {
 			kind = srd521.ChooseSorcerer
+		}
+		if srd521.ComposedPaladinEntry(entry) {
+			kind = srd521.ChoosePaladinSpells
 		}
 		prepared, err := game.PrepareStoredAction(ctx, e.baseDB, campaign, pc, game.ActionIntent{ActorID: pc.ID, Kind: kind, EntryID: entry}, false)
 		if err != nil {
@@ -547,4 +568,43 @@ func (e *Engine) OriginResults(ctx context.Context, campaignID uuid.UUID) ([]str
 		}
 	}
 	return records, nil
+}
+
+// confirmPaladinSpellChoice saves a Paladin spell choice the locked row still
+// allows: only the prepared spells and the replacement record are written.
+func confirmPaladinSpellChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, receipt *srd521.CreationChoiceReceipt) (*srd521.CreationChoiceReceipt, error) {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	again, next, err := srd521.ResolvePaladinSpellChoice(&envelope.Build, sheet, receipt.Choice)
+	if err != nil || again.Reason != receipt.Reason {
+		return nil, ErrActionRefresh
+	}
+	spells, err := json.Marshal(next.Casting.SpellCohort.Spells)
+	if err != nil {
+		return nil, err
+	}
+	features := map[string]any{}
+	if next.Features.PaladinPreparedRest != nil {
+		features["paladin_prepared_rest"] = *next.Features.PaladinPreparedRest
+	}
+	changes, err := json.Marshal(features)
+	if err != nil {
+		return nil, err
+	}
+	var updated []byte
+	if err := tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,casting,spell_cohort,spells}',$3::jsonb),'{srd521,features}',(stats #> '{srd521,features}') || $4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, spells, changes).Scan(&updated); err != nil {
+		return nil, err
+	}
+	if _, err := srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+		return nil, ErrActionRefresh
+	}
+	return again, nil
 }

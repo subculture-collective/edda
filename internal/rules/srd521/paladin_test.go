@@ -45,7 +45,8 @@ func TestPaladinFixtureProjectsEveryLevel(t *testing.T) {
 		for _, row := range []struct {
 			level int
 			id    string
-		}{{5, FeatureExtraAttack}, {3, FeatureChannelDivinity}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion}, {1, FeatureWeaponMastery}} {
+		}{{5, FeatureExtraAttack}, {3, FeatureChannelDivinity}, {6, FeatureAuraOfProtection}, {10, FeatureAuraOfCourage}, {11, FeatureRadiantStrikes}, {14, FeatureRestoringTouch}, {18, FeatureAuraExpansion},
+			{2, FeaturePaladinsSmite}, {3, FeaturePaladinOath}, {5, FeatureFaithfulSteed}, {9, "abjure-foes"}, {4, "ability-score-improvement-4"}, {8, "ability-score-improvement-8"}, {12, "ability-score-improvement-12"}, {16, "ability-score-improvement-16"}, {19, "epic-boon"}, {1, FeatureWeaponMastery}} {
 			if level >= row.level {
 				want = append(want, row.id)
 			}
@@ -73,7 +74,20 @@ func TestPaladinFixtureProjectsEveryLevel(t *testing.T) {
 		if level >= 3 && got[FeatureChannelDivinity] != fmt.Sprintf("%d/%d", channel, channel) {
 			t.Errorf("level %d Channel Divinity %v", level, got)
 		}
-		if got[FeatureLayOnHands] != fmt.Sprintf("%d/%d", 5*level, 5*level) || len(got) != 1+slots+map[bool]int{false: 0, true: 1}[level >= 3] {
+		free := 0
+		for _, row := range []struct {
+			level int
+			id    string
+		}{{2, ResourcePaladinsSmite}, {5, ResourceFaithfulSteed}} {
+			if level < row.level {
+				continue
+			}
+			free++
+			if got[row.id] != "1/1" {
+				t.Errorf("level %d %s: %v", level, row.id, got)
+			}
+		}
+		if got[FeatureLayOnHands] != fmt.Sprintf("%d/%d", 5*level, 5*level) || len(got) != 1+free+slots+map[bool]int{false: 0, true: 1}[level >= 3] {
 			t.Errorf("level %d resources %v", level, got)
 		}
 		if hit := sheet.Resources[0]; hit.Maximum != level || !strings.Contains(hit.Label, "d10") {

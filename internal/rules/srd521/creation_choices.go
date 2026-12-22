@@ -39,7 +39,7 @@ const (
 // IsCreationChoice identifies the one-time creation choices and the feat
 // selection, which share their preview, confirmation and receipt.
 func IsCreationChoice(kind string) bool {
-	return kind == ChooseOrigin || kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer || kind == ChooseRangerDeft || kind == ChoosePaladinStyle || kind == ChooseRangerStyle
+	return kind == ChooseOrigin || kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer || kind == ChooseRangerDeft || kind == ChoosePaladinStyle || kind == ChoosePaladinSpells || kind == ChooseRangerStyle
 }
 
 // powerChoice is the one option a class takes at level 7. Only the chosen
@@ -649,6 +649,8 @@ type CreationChoiceReceipt struct {
 	Bard *BardChoice `json:"bard,omitempty"`
 	// Druid is a Druid choice's added and removed spells.
 	Druid *DruidChoice `json:"druid,omitempty"`
+	// Paladin is a Paladin choice's added and removed spells.
+	Paladin *PaladinSpellChoice `json:"paladin,omitempty"`
 	// Sorcerer is a Sorcerer choice's added and removed spells.
 	Sorcerer *SorcererChoice `json:"sorcerer,omitempty"`
 }
@@ -659,7 +661,8 @@ func ResolveCreationChoice(sheet *CharacterSheet, class string, level int, kind,
 	i := slices.IndexFunc(sheet.CreationChoices, func(c CreationChoice) bool { return c.Kind == kind && c.EntryID == entry })
 	monkSubclass := kind == ChooseSubclass && class == "monk" && entry == OpenHand &&
 		level == subclassLevel && IsMonkFixture(sheet) && sheet.MonkLevel == level
-	if i < 0 || (!IsCreationChoiceFixture(sheet) && kind != ChooseOrigin && !monkSubclass) {
+	paladinOath := kind == ChooseSubclass && class == "paladin" && entry == OathOfDevotion && IsClassFeatureFixture(sheet)
+	if i < 0 || (!IsCreationChoiceFixture(sheet) && kind != ChooseOrigin && !monkSubclass && !paladinOath) {
 		return nil, fmt.Errorf("unavailable creation choice")
 	}
 	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Class: class, ClassLevel: level, Choice: entry}

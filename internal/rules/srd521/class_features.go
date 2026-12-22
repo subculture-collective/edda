@@ -77,6 +77,13 @@ type FeatureFixture struct {
 	// ChannelDivinitySpent counts the spent Channel Divinity uses of the Paladin
 	// and the Cleric.
 	ChannelDivinitySpent int `json:"channel_divinity_spent,omitempty"`
+	// PaladinSmiteSpent and FaithfulSteedSpent are 1 once that slot-free cast
+	// is used, until a Long Rest.
+	PaladinSmiteSpent  int `json:"paladins_smite_spent,omitempty"`
+	FaithfulSteedSpent int `json:"faithful_steed_spent,omitempty"`
+	// PaladinPreparedRest is the LastLongRest at which the Paladin last
+	// replaced a prepared spell.
+	PaladinPreparedRest *int `json:"paladin_prepared_rest,omitempty"`
 	// HolyNimbusSpent is 1 once the level 20 Oath of Devotion Paladin used its
 	// Holy Nimbus since the last Long Rest or restoration, and HolyNimbusUntil
 	// the campaign second the nimbus ends (holy_nimbus.go).
@@ -381,6 +388,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
 		add(RestoringTouchLevel, FeatureRestoringTouch, "Restoring Touch (Lay On Hands also ends conditions, 5 points each)", restoringTouchSource)
 		add(AuraExpansionLevel, FeatureAuraExpansion, "Aura Expansion (your auras reach 30 feet)", auraExpansionSource)
+		paladinRows(add)
 	case "rogue":
 		rogueCapabilities(level, add)
 	case "warlock":
@@ -438,7 +446,8 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true,
+	FeaturePaladinsSmite: true, FeatureFaithfulSteed: true, FeaturePaladinOath: true, "ability-score-improvement-4": true, "ability-score-improvement-8": true, "ability-score-improvement-12": true, "ability-score-improvement-16": true, "epic-boon": true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
@@ -510,6 +519,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateClericFields(b, level); err != nil {
+		return nil, err
+	}
+	if err := validatePaladinPreparation(b); err != nil {
 		return nil, err
 	}
 	if err := validateDruidPreparation(b, level); err != nil {
@@ -745,6 +757,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "paladin" {
 		projectPaladinStyle(sheet, level, f)
+		projectPaladinOathChoice(sheet, b.Class, level, f)
 	}
 	if PaladinMasteryCount(sheet) > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two Paladin weapon kinds)", PaladinMasterySource, false})

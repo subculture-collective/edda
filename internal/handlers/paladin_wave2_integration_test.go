@@ -30,7 +30,7 @@ func TestIntegrationPaladinCastsThroughTheCohortPath(t *testing.T) {
 	f.exec(`UPDATE player_characters SET hp=10 WHERE id=$1`, f.actor)
 	f.entitlePaladinCasting(srd521.CureWoundsSpell, srd521.DetectMagicID, srd521.AidSpell)
 	sheet := f.sheet()
-	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" || len(sheet.Spellcasting.Spells) != 3 || sheet.Proficiency.Value != 3 {
+	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" || len(sheet.Spellcasting.Spells) != 4 || sheet.Proficiency.Value != 3 { // three prepared and the always-prepared Divine Smite
 		t.Fatalf("sheet: %+v", sheet.Spellcasting)
 	}
 	if got := f.resources(sheet); got["spell-slot-1"] != "4/4" || got["spell-slot-2"] != "2/2" {
@@ -256,9 +256,10 @@ func TestIntegrationDivineSmiteNeedsItsOwnBonusAction(t *testing.T) {
 	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DivineSmiteSpell, SlotLevel: 1}, "")
 }
 
-// A Cleric's cohort entitlement never gives Divine Smite or Divine Favor.
+// Divine Smite is always prepared only from Paladin level 2, with Paladin's
+// Smite.
 func TestIntegrationDivineSmiteIsThePaladinsOnly(t *testing.T) {
-	f := newResourceTable(t, "paladin", 5, 16)
+	f := newResourceTable(t, "paladin", 1, 16)
 	f.entitlePaladinCasting(srd521.CureWoundsSpell)
 	f.wolfFoe()
 	f.act(combat.EncounterStart, "", f.target, 18, 1)

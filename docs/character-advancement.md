@@ -568,8 +568,9 @@ and the spent Lay On Hands points do not change, and the pool, Proficiency Bonus
 and features follow the new level. Total-level XP and Proficiency Bonus come from
 the shared level table, not from the Fighter's eligibility. A d12, a fixed 7 or 5,
 a d8, a saved die that does not match the level and missing XP are refused. The
-first-level 10 HP is not applied on a later-class entry: the isolated multiclass
-entry still refuses the Paladin.
+first-level 10 HP is not applied on a later-class entry: the [multiclass
+entry](paladin-features.md#multiclass-entry-854) gives 6 or a d10 roll plus
+Constitution.
 
 ## Rogue (#1098)
 

@@ -114,3 +114,18 @@ export function StyleCantrips({ campaignId, actorId, source, swap }: { campaignI
     {select(swap ? 'New cantrip' : 'Second cantrip', second, setSecond)}
   </StyleChoice>;
 }
+
+// PaladinSpellSwap replaces one prepared spell after a completed Long Rest.
+export function PaladinSpellSwap({ campaignId, actorId, replacement }: { campaignId: string; actorId: string; replacement: { from: { id: string; label: string }[]; to: { id: string; label: string }[] } }) {
+  const [old, setOld] = useState('');
+  const [next, setNext] = useState('');
+  const select = (label: string, value: string, set: (value: string) => void, options: { id: string; label: string }[]) => <label className="block">{label} <select value={value} onChange={e => set(e.target.value)}>
+    <option value="">Choose a spell</option>
+    {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+  </select></label>;
+  return <StyleChoice campaignId={campaignId} actorId={actorId} title="Paladin spell replacement" field="paladin-spell-swap" kind="paladin-spell-choice"
+    entry={old && next ? `swap-paladin-spell/${old}/${next}` : ''} reset={() => { setOld(''); setNext(''); }}>
+    {select('Spell to replace', old, setOld, replacement.from)}
+    {select('New spell', next, setNext, replacement.to)}
+  </StyleChoice>;
+}

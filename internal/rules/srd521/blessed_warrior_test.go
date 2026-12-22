@@ -12,10 +12,13 @@ func TestBlessedWarriorCantrips(t *testing.T) {
 	g.build.Features.PaladinStyle = blessedWarriorStyle
 	b := g.fresh()
 	sheet := g.sheet()
-	if len(sheet.CreationChoices) != 1 {
+	styles := func(sheet *CharacterSheet) []CreationChoice {
+		return slices.DeleteFunc(slices.Clone(sheet.CreationChoices), func(c CreationChoice) bool { return c.Kind != ChoosePaladinStyle })
+	}
+	if len(styles(sheet)) != 1 {
 		t.Fatalf("open choices: %+v", sheet.CreationChoices)
 	}
-	receipt, next, err := ResolvePaladinStyle(&b, sheet, sheet.CreationChoices[0].EntryID)
+	receipt, next, err := ResolvePaladinStyle(&b, sheet, styles(sheet)[0].EntryID)
 	if err != nil || !slices.Equal(next.BlessedCantrips, []string{"guidance", "sacred-flame"}) || next.BlessedCantripReplacedAt != 2 || receipt.Kind != ChoosePaladinStyle {
 		t.Fatalf("%+v %+v %v", receipt, next, err)
 	}
@@ -40,7 +43,7 @@ func TestBlessedWarriorCantrips(t *testing.T) {
 			t.Fatalf("%s: %+v", id, s)
 		}
 	}
-	if sheet.Spellcasting.Ability != "charisma" || len(sheet.CreationChoices) != 0 {
+	if sheet.Spellcasting.Ability != "charisma" || len(styles(sheet)) != 0 {
 		t.Fatalf("spellcasting: %+v", sheet.Spellcasting)
 	}
 	// The cantrips don't use the prepared spell count.

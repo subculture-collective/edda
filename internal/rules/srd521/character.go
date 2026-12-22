@@ -164,6 +164,9 @@ type CharacterSheet struct {
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.
 	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
+	// PaladinReplacement is open after a Long Rest the Paladin has not yet
+	// used to replace a prepared spell.
+	PaladinReplacement *PaladinReplacement `json:"paladin_replacement,omitempty"`
 	// FeatGrants are the feat selection fixture's grants and saved feats.
 	FeatGrants []FeatGrantStatus `json:"feat_grants,omitempty"`
 

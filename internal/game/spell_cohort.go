@@ -528,7 +528,8 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
-	case intent.SlotLevel > 0:
+	// Paladin's Smite spends no slot, so it leaves the turn's one slotted spell.
+	case intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite:
 		return encounter.SpendSpell(actor, bonus)
 	case bonus:
 		return encounter.Spend(actor, srd521.ConsumableUse)
@@ -1069,7 +1070,7 @@ var cohortEncounterSpells = []string{srd521.SpeakWithPlantsSpell, srd521.MeldSto
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
-	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
+	srd521.ShieldOfFaithSpell, srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
@@ -1272,7 +1273,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
-		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
+		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -1335,6 +1336,7 @@ var cohortRules = map[string]string{
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
+	srd521.ShieldOfFaithSpell:             "On yourself: Bonus Action, +2 Armor Class, Concentration up to 10 minutes. A higher slot adds nothing.",
 	srd521.DivineFavorSpell:               "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
 	srd521.SacredFlameSpell:               "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:             "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
@@ -1513,11 +1515,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err == nil {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
 	}
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
-			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, intent.SlotLevel)
+			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
 		}
 		return result, nil
 	}
@@ -1990,7 +1992,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			break
 		}
 		plan.Targets, blocked, err = dispelBreakTargets(ctx, database, campaign, append([]CohortTarget{self}, found...))
-	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.ShieldOfFaithSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
 		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
@@ -2961,7 +2963,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
-	case srd521.MyriadFormsCast(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice):
+	case srd521.MyriadFormsCast(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.MyriadFormsSource)
 		preview.Options = append(preview.Options, "Master of Myriad Forms: the selected Alter Self form uses its usual components and Magic action, no spell slot.")
 	case dragon.Free:
@@ -2971,6 +2973,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
+	case choice == srd521.CohortPaladinSmite:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourcePaladinsSmite, Amount: 1})
 	case choice == srd521.CohortFavoredEnemy:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureFavoredEnemy, Amount: 1})
 		preview.Options = append(preview.Options, "Favored Enemy: Hunter's Mark at level 1 with no spell slot, for one hour; it is never cast at a higher level.")
@@ -3023,7 +3027,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
-	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
+	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
 	switch spell.ID {

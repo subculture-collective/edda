@@ -605,7 +605,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, err
 	}
-	ac += encounter.Space.CoverBonus() + encounter.ArmorBonus(player.ID)
+	cover := combat.Space{Cover: encounter.CoverOf(player.ID, encounter.Space.Cover)}
+	ac += cover.CoverBonus() + encounter.ArmorBonus(player.ID)
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err
 	}

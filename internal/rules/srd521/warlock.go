@@ -195,7 +195,7 @@ func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "
 // for its Circle spells, a Warlock's for its Mystic Arcanum, and a
 // Sorcerer's for its source-owned Draconic Spells.
 func CasterClassLevel(sheet *CharacterSheet) int {
-	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet))
+	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet), PaladinLevel(sheet))
 }
 
 // isWarlockCaster reports a class feature Warlock with the cast entitlement.

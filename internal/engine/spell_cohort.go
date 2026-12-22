@@ -1170,9 +1170,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		result(first, fmt.Sprintf("adds 1d4 to %s checks for up to 1 minute", strings.ReplaceAll(plan.Choice, "-", " ")))
 	case spell.ID == srd521.ResistanceSpell:
 		result(first, fmt.Sprintf("reduces %s damage by 1d4 once per turn for up to 1 minute", plan.Choice))
+	case spell.ID == srd521.ShieldOfFaithSpell:
+		result(first, "gains +2 Armor Class for up to 10 minutes while Concentration lasts")
 	case spell.ID == srd521.DivineSmiteSpell:
 		if err := confirmDivineSmite(ctx, tx, campaignID, first, encounter, r, dice); err != nil {
 			return nil, err
+		}
+		// Smite of Protection follows every Divine Smite, slotted or not.
+		if srd521.HasFeature(sheet, srd521.FeatureSmiteOfProtection) {
+			encounter.AddSmiteProtection(pc.ID, request.ActionID.String())
+			r.SourceIDs = append(r.SourceIDs, srd521.SmiteOfProtectionSource)
+			r.Reason += " Smite of Protection: Half Cover in your aura until your next turn."
 		}
 	case spell.ID == srd521.SearingSmiteSpell:
 		dc := srd521.SpellSaveDC(sheet)

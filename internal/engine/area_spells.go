@@ -60,7 +60,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 		return nil, err
 	}
 	s := &areaSaver{Save: srd521.AreaSave{DC: dc, Bless: bless}}
-	bonus := srd521.CoverSaveBonus(ability, cover)
+	bonus := srd521.CoverSaveBonus(ability, encounter.CoverOf(id, cover))
 	actor := encounterActor(encounter, id)
 	if facts != nil {
 		s.Name, s.Defense = facts.Name, facts.Defense

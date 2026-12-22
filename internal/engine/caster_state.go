@@ -44,11 +44,19 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 			if c != nil {
 				current = c.ID
 			}
-			if _, err := tx.Exec(ctx, `DELETE FROM concentration_recipients r USING concentration_casts c WHERE r.cast_id=c.id AND c.campaign_id=$1 AND c.caster_id=$2 AND c.spell='bless' AND c.id::text<>$3`, campaign, actor, current); err != nil {
+			if _, err := tx.Exec(ctx, `DELETE FROM concentration_recipients r USING concentration_casts c WHERE r.cast_id=c.id AND c.campaign_id=$1 AND c.caster_id=$2 AND c.spell IN ('bless','shield-of-faith') AND c.id::text<>$3`, campaign, actor, current); err != nil {
 				return err
 			}
 			if c != nil && c.Spell == srd521.BlessSpell {
 				if err := saveLinkedConcentration(ctx, tx, campaign, actor, c); err != nil {
+					return err
+				}
+			}
+			// Shield of Faith on yourself reads its Armor Class from the link.
+			if c != nil && c.Spell == srd521.ShieldOfFaithSpell {
+				linked := *c
+				linked.RecipientIDs = []string{actor.String()}
+				if err := saveLinkedConcentration(ctx, tx, campaign, actor, &linked); err != nil {
 					return err
 				}
 			}

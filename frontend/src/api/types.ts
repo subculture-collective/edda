@@ -255,6 +255,7 @@ export interface CharacterSheetProjection {
   starting_scores?: string;
   origin_results?: string[];
   creation_choices?: { kind: string; entry_id: string; label: string }[];
+  paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
   // The feat selection fixture's grants: the saved feat or why none is open.
   feat_grants?: FeatGrantStatus[];
   spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; mastery?: string[]; source_ids: string[] };
