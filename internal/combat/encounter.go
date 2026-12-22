@@ -99,6 +99,13 @@ const (
 	// with Sorcery Points take no action; they are an entry of this intent, and
 	// spend EncounterWingsFree, which is never an intent's kind.
 	EncounterDragonWings = "combat-dragon-wings"
+	// EncounterDraconicFlight is a Dragonborn's Draconic Flight, a Bonus
+	// Action. Retracting the wings takes no action: it is the "dismiss" entry
+	// and spends EncounterWingsFree.
+	EncounterDraconicFlight = "combat-draconic-flight"
+	// EncounterBreathWeapon is a Dragonborn's Breath Weapon, which takes the
+	// place of one attack of the Attack action.
+	EncounterBreathWeapon = "combat-breath-weapon"
 	// EncounterNightSpirit is the Boon of the Night Spirit's Merge with
 	// Shadows: a Bonus Action.
 	EncounterNightSpirit = "combat-night-spirit"
@@ -402,6 +409,9 @@ type TurnBudget struct {
 	// LoadingFired says a Loading weapon already fired its one shot in the
 	// Attack action under way.
 	LoadingFired bool `json:"loading_fired,omitempty"`
+	// BreathUsed says a Breath Weapon already replaced an attack of the Attack
+	// action under way.
+	BreathUsed bool `json:"breath_used,omitempty"`
 	// LightWeapon is the item ID of the Light weapon the Attack action last
 	// attacked with this turn; LightUsed says the Light property's extra
 	// attack was made.
@@ -726,9 +736,15 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack:
+	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack, EncounterBreathWeapon:
 		// A further attack of the Attack action already taken costs nothing.
 		if e.Budget.Attacks > 0 {
+			if kind == EncounterBreathWeapon {
+				if e.Budget.BreathUsed {
+					return fmt.Errorf("your Breath Weapon already replaced an attack of this Attack action")
+				}
+				e.Budget.BreathUsed = true
+			}
 			e.Budget.Attacks--
 			break
 		}
@@ -737,7 +753,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if !e.Budget.HasteAction {
 				return err
 			}
-			e.Budget.HasteAction, e.Budget.Attacks, e.Budget.LoadingFired = false, 0, false
+			e.Budget.HasteAction, e.Budget.Attacks, e.Budget.LoadingFired, e.Budget.BreathUsed = false, 0, false, kind == EncounterBreathWeapon
 			break
 		}
 		// A Slowed player makes one attack with the Attack action.
@@ -745,7 +761,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if e.Active().Player && e.Slowed(actor) {
 			perAction = srd521.SlowAttacks(perAction)
 		}
-		e.Budget.Attacks, e.Budget.LoadingFired = perAction-1, false
+		e.Budget.Attacks, e.Budget.LoadingFired, e.Budget.BreathUsed = perAction-1, false, kind == EncounterBreathWeapon
 	case EncounterDetonatePalm:
 		if err := e.spendAction(true); err != nil {
 			return err
@@ -791,7 +807,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -989,7 +1005,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	// action just taken, so any other action, a move included, closes it.
 	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
-		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
+		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == EncounterBreathWeapon || kind == srd521.SpellCast)
 	}
 	if kind == EncounterBlinkSteps {
 		e.Budget.BlinkWindow = false

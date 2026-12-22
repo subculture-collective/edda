@@ -477,6 +477,31 @@ it('offers Dragon Wings to manifest, dismiss and restore only when each applies'
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('wings-out', { actor_id: 'hero', kind: 'combat-dragon-wings', entry_id: 'restore' });
 });
+it('offers the Dragonborn and Orc traits a character has', async () => {
+  const trait = (id: string, playable = true) => ({ id, label: id, source_id: 's', playable });
+  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value).filter(v => /^combat-.*(breath-weapon|draconic-flight|adrenaline-rush)/.test(v));
+  const show = (campaign: string, capabilities: ReturnType<typeof trait>[]) => render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId={campaign} actorId="hero" sheet={{ ...sheet, capabilities }} /></QueryClientProvider>);
+  const low = show('dragonborn-1', [trait('breath-weapon')]);
+  expect(values()).toEqual(['combat-breath-weapon:cone', 'combat-breath-weapon:line']);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-breath-weapon', entry_id: 'line' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-breath-weapon:line');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('dragonborn-1', { actor_id: 'hero', kind: 'combat-breath-weapon', entry_id: 'line' });
+  low.unmount();
+  const flying = show('dragonborn-5', [trait('breath-weapon'), trait('draconic-flight'), trait('draconic-flight-active', false)]);
+  expect(values().slice(2)).toEqual(['combat-draconic-flight', 'combat-draconic-flight:dismiss']);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-draconic-flight', entry_id: 'dismiss' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-draconic-flight:dismiss');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('dragonborn-5', { actor_id: 'hero', kind: 'combat-draconic-flight', entry_id: 'dismiss' });
+  flying.unmount();
+  show('orc', [trait('adrenaline-rush'), trait('relentless-endurance')]);
+  expect(values()).toEqual(['combat-dash:adrenaline-rush']);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-dash', entry_id: 'adrenaline-rush' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-dash:adrenaline-rush');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('orc', { actor_id: 'hero', kind: 'combat-dash', entry_id: 'adrenaline-rush' });
+});
 it('lets a Wizard choose prepared spells and a cantrip swap for a finished Long Rest', async () => {
   const book = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['acid-splash', 'light', 'mage-hand'], book: ['magic-missile', 'shield', 'sleep'], prepared: ['magic-missile', 'shield'], prepared_max: 4, source_ids: ['s'] };
   const wizard = { ...sheet, scope: 'wizard-1-features-isolated-fixture', spellbook: book, resources: [{ id: 'hit-dice', label: 'Hit Dice', current: 1, maximum: 1, source_id: 's' }] };

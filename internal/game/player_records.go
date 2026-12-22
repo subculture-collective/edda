@@ -318,6 +318,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if json.Unmarshal(pc.Stats, &envelope) == nil {
 		srd521.ApplyInnateSorcery(envelope.Build, sheet, now)
 		srd521.ApplyDragonWings(envelope.Build, sheet, now)
+		srd521.ApplyDraconicFlight(envelope.Build, sheet, now)
 		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
 	}
 	weather, err := ReadScenePrecipitation(ctx, database, campaignID, actor.CurrentLocationID)

@@ -447,6 +447,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on a declared save in the web client only"
 			case capability.ID == srd521.FeatureReliableTalent && srd521.IsRogueFixture(sheet):
 				support = "supported on proficient skill checks"
+			case capability.Playable && slices.Contains([]string{srd521.TraitDragonbornBreath, srd521.TraitAdrenalineRush}, capability.ID):
+				support = "supported in web client encounters; the TUI has none"
+			case capability.Playable && capability.ID == srd521.TraitDraconicFlight:
+				support = "web client only; the TUI has no command"
+			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
+				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":
 				support = "saved failed-check window only"
 			case capability.Playable:

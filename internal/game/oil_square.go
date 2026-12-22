@@ -263,7 +263,7 @@ func bindOilSquare(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, pc 
 	}
 	fresh := r != nil && r.RulingID != e.OilSquare.LastRuling
 	step := intent.Kind == combat.EncounterMove
-	if intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterBlinkSteps || intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDragonWings || a.Cohort != nil && (a.Cohort.Teleport != nil || a.Cohort.Area != nil) {
+	if intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterBlinkSteps || intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterDraconicFlight || a.Cohort != nil && (a.Cohort.Teleport != nil || a.Cohort.Area != nil) {
 		p.Available = false
 		p.Reason = "Oil square membership needs a separately ruled ordinary 5-foot step."
 		return nil

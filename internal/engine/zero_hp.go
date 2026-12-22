@@ -365,6 +365,12 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			return nil, err
 		}
 	}
+	// The Orc's once-a-day trait answers only what nothing above did.
+	if zero != nil && zero.Event == srd521.ZeroHPDropped && hp > 0 {
+		if after, zero, err = relentlessEndurance(ctx, tx, campaignID, actorID, now, zero); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
