@@ -82,7 +82,7 @@ func TestIntegrationBardCastsWithCharismaThroughTheCohortPath(t *testing.T) {
 	e.unavailable("revivify", 3, "not available")
 	e.unavailable("hold-person", 2, "not available")
 	e.unavailable("cure-wounds:"+srd521.CohortSignature, 3, "no free casting")
-	e.unavailable("cure-wounds:"+srd521.CohortIntervention, 1, "isolated Cleric")
+	e.unavailable("cure-wounds:"+srd521.CohortIntervention, 1, "needs a Cleric of level 10")
 	e.unavailable("cure-wounds", 4, "level 4")
 	e.unavailable("aid", 1, "needs a level 2 or higher slot")
 

@@ -145,7 +145,7 @@ for (const width of [390, 1440]) {
     await panel.getByRole('button', { name: 'Review foe removal' }).click();
     failWithdraw = true;
     await confirm.click();
-    await expect(panel.getByText(/Delivery was not confirmed.*No write was retried/)).toBeVisible();
+    await expect(panel.getByText(/Delivery was not confirmed.*Nothing was sent again/)).toBeVisible();
     await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (added as Skeleton)');
     await expect(panel).not.toContainText(secret);
     expect(admissionWrites).toBe(2);

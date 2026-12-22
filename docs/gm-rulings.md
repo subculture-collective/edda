@@ -73,7 +73,7 @@ with `/spell geas:disobeyed` in the terminal, and the dice roll when they
 confirm. The declaration is then spent. There is no form for it on the web sheet
 and no `/gm` command yet; use the HTTP route.
 
-## Admit foes for initiative
+## Add foes to a fight
 
 The campaign owner can put existing creatures in a fight with any supported
 character. This works in an active SRD 5.2.1 campaign for an active character
@@ -86,32 +86,32 @@ hidden names. You choose its stat block: the [Bandit](bandit-encounter.md), the
 [Wolf or Brown Bear](beast-encounter.md) or any [roster foe](foe-roster.md).
 Each is listed with its Challenge Rating and XP, next to the
 [XP budget](encounter-budgets.md) of one character of that level and the XP of
-the foes already admitted. The budget is advice; nothing enforces it.
+the foes already added. The budget is advice; nothing enforces it.
 
-On the Web, open **Character → GM rulings → Foe initiative admission**.
+On the Web, open **Character → GM rulings → Foes for the next fight**.
 
 1. Enter **Exact existing creature name** and choose **Review name disclosure**.
    Verify the name, then select **Confirm player-log name disclosure**.
    Only the name is shared in the player log. This does not reveal HP or
-   geometry, admit the creature, or start an encounter.
-2. Choose **Refresh foe admissions**, pick the **Stat block**, then select that
+   geometry, add the creature to a fight, or start an encounter.
+2. Choose **Refresh the list**, pick the **Stat block**, then select that
    **Disclosed creature**. Verify its distance (0–80 feet), cover and light,
    that it is visible and unobscured, and that the ground path is clear. If
    prompted, attest that it is fresh and uninjured only if you know that to be
-   true. Choose **Review foe admission**, then **Confirm foe review**. This
-   records private eligibility only; it does not roll initiative.
+   true. Choose **Review foe details**, then **Confirm foe review**. This
+   only saves the foe for the next fight; it does not roll initiative.
 3. Repeat for each other foe, up to six. Each has its own stat block, distance,
    cover and light.
 4. Separately, under **Character action**, choose **Start ordinary encounter**
-   and **Preview action**. Select one admitted creature in **Attack target**,
-   then **Confirm action**. Every admitted creature joins that fight.
+   and **Preview action**. Select one of these creatures in **Attack target**,
+   then **Confirm action**. Every creature you added joins that fight.
 
 In the terminal app the owner uses:
 
 - `/gm foe-name EXACT NAME`, then `/confirm-gm`, to disclose a name.
 - `/gm foes [STAT-BLOCK]` to list the creatures, stat blocks and budget.
 - `/gm foe NUMBER STAT-BLOCK FEET COVER LIGHT visible-clear [fresh-uninjured]`,
-  then `/confirm-gm`, to admit the numbered creature.
+  then `/confirm-gm`, to add the numbered creature.
 - `/gm foe-withdraw NUMBER`, then `/confirm-gm`.
 
 Any supported character starts the fight from the terminal with
@@ -123,12 +123,11 @@ player's turn, `/fight approach`, `/fight retreat`, `/fight move` and
 Opportunity Attack, `/fight react [WEAPON-ID]` takes it and `/fight decline` lets
 it go. `/champion-initiative` still works for a Champion Fighter.
 
-To withdraw an admission before initiative, select that admitted creature,
-check **Withdraw this exact admission**, then choose **Review foe withdrawal**
-and **Confirm foe review**. Withdrawal does not undo the public name
-disclosure. If delivery is uncertain, check the player log and refresh current
-admission status before reviewing again. Current status does not prove which
-request took effect, and the Web controls do not retry writes.
+To remove a foe before initiative, select it, check **Remove this foe**, then
+choose **Review foe removal** and **Confirm foe review**. Removal does not undo
+the public name disclosure. If delivery is uncertain, check the player log and
+refresh the list before reviewing again. The list does not prove which request took effect,
+and the Web controls do not retry writes.
 
 A creature whose Hit Points are uninitialized gets the stat block's average
 when it joins. A creature with recorded Hit Points keeps them, and is offered
@@ -140,12 +139,12 @@ special form or declared pack ally.
 ### Spells and weapons against a ruled foe
 
 Spells that read a spell target or spell defense ruling take those facts for a
-ruled foe in the fight from two places. The admission gives distance, sight,
+ruled foe in the fight from two places. The ruling gives distance, sight,
 cover and light. The stat block gives Armor Class, saving throws, Hit Points,
 creature type, resistances, immunities and vulnerabilities. A ruling written on
 the creature still takes precedence.
 
-Edda keeps no map. The admission states how far each creature is from the
+Edda keeps no map. The ruling states how far each creature is from the
 player, not its direction or how far the creatures are from each other. So
 without an area ruling from the GM for the caster, a cone, cube, line, sphere
 or cylinder works only when exactly one creature of the fight is within its
@@ -163,13 +162,13 @@ training is on the character record.
 The routes are `GET` and `PUT /campaigns/{id}/rulings/bandit-admission`. `GET`
 takes `actor_id` and an optional `stat_block`. `PUT` takes an optional
 `stat_block`. Without it the ruling is a Bandit and replaces every other
-pending admission.
+foe waiting for the next fight.
 
 ### Shield of Faith during that encounter
 
 On the Human Acolyte Cleric’s turn, choose **Shield of Faith** under
 **Character action** and select **Preview action**. The already-disclosed
-Bandit admitted for this Cleric can appear under **Spell target** when it
+Bandit added for this Cleric can appear under **Spell target** when it
 is the one opponent that actually joined this encounter, is within
 60 feet, and remains in clear sight without total cover. Select it and
 choose **Confirm action** to spend a Bonus Action and one level 1 spell

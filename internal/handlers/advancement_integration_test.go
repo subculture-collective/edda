@@ -321,7 +321,7 @@ func TestIntegrationMulticlassEntry(t *testing.T) {
 			}
 			before := campaignSnapshot(t, f.campaign)
 			p := f.previewIntent(intent)
-			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], "isolated multiclass fixture") || !strings.Contains(p.Options[0], tc.grant) {
+			if !p.Available || len(p.Options) != 2 || campaignSnapshot(t, f.campaign) != before || !strings.Contains(p.Options[0], " at class level 1;") || !strings.Contains(p.Options[0], tc.grant) {
 				t.Fatalf("preview=%+v", p)
 			}
 			request := f.request(p, uuid.Nil)

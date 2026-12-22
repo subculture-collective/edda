@@ -40,7 +40,7 @@ for (const width of [1440, 390]) for (const choice of ['use', 'decline', 'base-s
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await page.getByLabel('Character action').selectOption('ability-check-fixture:easy-strength-athletics-dc10');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-    await expect(page.getByLabel('Action preview').getByText(/Easy Strength/)).toBeVisible();
+    await expect(page.getByLabel('Action preview').getByText(/^Roll options: Easy Strength/)).toBeVisible();
     expect(baseCalls).toBe(0); expect(tacticalCalls).toBe(0);
     await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect(page.getByLabel('Action preview').getByText('Easy Strength (Athletics): DC 10')).toBeVisible();
