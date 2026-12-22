@@ -85,11 +85,12 @@ sheet).
 
 ## Smite of Protection (#880)
 
-From level 15, every Divine Smite, with or without a slot, gives the Paladin
-Half Cover until the start of its next turn: +2 to Armor Class and Dexterity
-saving throws. It never adds to other cover, and gives nothing while the Paladin
-is Incapacitated. **Limit.** Only the Paladin's own cover is applied; allies in
-the aura get none yet.
+From level 15, every Divine Smite, with or without a slot, gives the Paladin and
+its allies in its Aura of Protection Half Cover until the start of the Paladin's
+next turn: +2 to Armor Class and Dexterity saving throws. An ally is in the aura
+while its ruled distance from the Paladin is within 10 feet, or 30 feet from
+level 18; an unresolved distance is outside it. The cover never adds to other
+cover, and there is none while the Paladin is Incapacitated.
 
 ## Channel Divinity (#864)
 

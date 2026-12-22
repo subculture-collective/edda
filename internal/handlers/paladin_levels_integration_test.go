@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // #884-#903: each adjacent Paladin level advances through the shared
@@ -166,6 +167,60 @@ func TestIntegrationPaladinsSmiteAndSmiteOfProtection(t *testing.T) {
 	f.roll(f.request(slotted, f.target), 1, 2)
 	if cover() != "half" || !slices.Equal(f.ledger().SlotsSpent, []int{1}) {
 		t.Fatalf("slotted: %+v %s", f.ledger(), cover())
+	}
+}
+
+// #880: Smite of Protection covers an ally in the aura too, against a foe's
+// attack, until the Paladin's next turn. Another smite gives no cover.
+func TestIntegrationSmiteOfProtectionCoversAnAlly(t *testing.T) {
+	f := newResourceTable(t, "paladin", 15, 16)
+	f.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+	f.entitlePaladinCasting(srd521.SearingSmiteSpell)
+	ally := f.addNPC("Hound", 60)
+	f.wolfFacts(f.target, 90, 5, "foe", ally)
+	f.wolfFacts(ally, 60, 10, "ally")
+	f.spellRuled(f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1, 1)
+	cover := func(id uuid.UUID) string { e := f.encounter(); return e.CoverOf(id, "none") }
+	foeAt := func(feet int) {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Space.DistanceFeet = &feet; return nil })
+	}
+	// endTurn moves the foe 30 feet away, so it bites the Hound (Armor Class
+	// 12) with a total of 12, and the Hound misses it.
+	endTurn := func(dice ...int) srd521.AttackReceipt {
+		foeAt(30)
+		got := npcReceipts(t, f.act(combat.EncounterEndTurn, "", uuid.Nil, dice...))
+		foeAt(5)
+		if len(got) != 2 || got[0].TargetID != ally.String() || got[0].Total != 12 {
+			t.Fatalf("turns: %+v", got)
+		}
+		return got[0]
+	}
+
+	f.act(combat.EncounterUnarmed, "damage", f.target, 15, 1)
+	f.roll(f.request(f.cast(srd521.SearingSmiteSpell, 1), f.target), 1)
+	if cover(f.actor) != "none" || cover(ally) != "none" {
+		t.Fatal("Searing Smite gave cover")
+	}
+	// The burn's d6, the save that ends it, the bite and the Hound's miss.
+	if bite := endTurn(1, 20, 8, 1, 1); bite.Outcome != "hit" {
+		t.Fatalf("no cover: %+v", bite)
+	}
+
+	f.act(combat.EncounterUnarmed, "damage", f.target, 15, 1)
+	slotted := f.previewIntent(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DivineSmiteSpell, SlotLevel: 1})
+	f.roll(f.request(slotted, f.target), 1, 2)
+	if cover(f.actor) != "half" || cover(ally) != "half" || cover(f.target) != "none" {
+		t.Fatalf("cover: %s %s %s", cover(f.actor), cover(ally), cover(f.target))
+	}
+	if bite := endTurn(8, 1); bite.Outcome != "miss" {
+		t.Fatalf("covered: %+v", bite)
+	}
+	if cover(ally) != "none" {
+		t.Fatal("the cover outlived the Paladin's turn start")
+	}
+	if bite := endTurn(8, 1, 1); bite.Outcome != "hit" {
+		t.Fatalf("after the cover: %+v", bite)
 	}
 }
 

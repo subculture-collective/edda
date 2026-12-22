@@ -15,7 +15,8 @@ import (
 // An ally attacks a foe ruled within 5 feet of it; a foe that is not within 5
 // feet of the player attacks an ally ruled within 5 feet of it. Each uses its
 // declared stat block's action against the other's Armor Class. Edda keeps no
-// ruling of cover between two NPCs, so it does not apply. A foe beast's Pack
+// ruling of cover between two NPCs, so only the Half Cover of Nature's
+// Sanctuary and Smite of Protection applies. A foe beast's Pack
 // Tactics reads another foe ruled within 5 feet of its target.
 
 // creatureArmorClass is a stat block's Armor Class; the unarmored fixture
@@ -79,6 +80,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
+	ac += combat.Space{Cover: encounter.CoverOf(target, "none")}.CoverBonus()
 	attacks := []string{""}
 	if facts.Beast != nil {
 		_, actions, err := facts.Beast.Record()

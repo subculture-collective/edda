@@ -1186,9 +1186,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		// Smite of Protection follows every Divine Smite, slotted or not.
 		if srd521.HasFeature(sheet, srd521.FeatureSmiteOfProtection) {
-			encounter.AddSmiteProtection(pc.ID, request.ActionID.String())
+			encounter.AddSmiteProtection(pc.ID, request.ActionID.String(), srd521.AuraRadius(srd521.PaladinLevel(sheet)))
 			r.SourceIDs = append(r.SourceIDs, srd521.SmiteOfProtectionSource)
-			r.Reason += " Smite of Protection: Half Cover in your aura until your next turn."
+			r.Reason += " Smite of Protection: you and your allies in your aura have Half Cover until your next turn."
 		}
 	case spell.ID == srd521.SearingSmiteSpell:
 		dc := srd521.SpellSaveDC(sheet)
