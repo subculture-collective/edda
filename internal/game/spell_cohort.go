@@ -714,7 +714,17 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,COALESCE(n.hp,0),n.updated_at,n.properties->'`+spellTargetKey+`',n.properties->'`+srd521.HPMaxReductionsKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND n.properties ? '`+spellTargetKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	ruled, err := readRuledSpellFacts(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	joined := []uuid.UUID{}
+	for id := range ruled {
+		joined = append(joined, id)
+	}
+	// A creature the owner ruled into the active encounter needs no ruling of
+	// its own: the encounter states one.
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,COALESCE(n.hp,0),n.updated_at,n.properties->'`+spellTargetKey+`',n.properties->'`+srd521.HPMaxReductionsKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND (n.id=ANY($3) OR n.properties ? '`+spellTargetKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved))) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID, joined)
 	if err != nil {
 		return nil, err
 	}
@@ -725,6 +735,9 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 		var reduced []byte
 		if err := rows.Scan(&t.ID, &t.Name, &t.HP, &t.UpdatedAt, &t.Raw, &reduced); err != nil {
 			return nil, err
+		}
+		if len(t.Raw) == 0 {
+			t.Raw = ruled[t.ID].target
 		}
 		f, ok := parseSpellTarget(t.Raw, pc.ID, pc.CurrentLocationID, true)
 		if !ok || !needs.allows(f) || f.MaxHP < t.HP {

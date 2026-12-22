@@ -107,6 +107,10 @@ more of them share the group `srd521-admitted-foes`.
 - Spell attacks, Chain Lightning and the afflictions offer each foe by its
   own distance, sight and cover. A Chromatic Orb focuses each foe it leaps
   to, so every attack reads that foe's facts.
+- A foe admitted by the owner's ruling carries no spell ruling of its own.
+  Spells read its facts from the admission and its stat block, and an area
+  without a written ruling needs exactly one creature in reach. See
+  [spells and weapons against a ruled foe](gm-rulings.md#spells-and-weapons-against-a-ruled-foe).
 
 ## Still single-foe
 
