@@ -904,7 +904,7 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		return false, nil
 	}
 	trigger := &combat.DamagedTrigger{Attack: attack, Index: next, Taken: taken}
-	if slot, _ := game.RebukeSlot(pc.Stats, sheet, 0); slot > 0 {
+	if game.RebukeReady(pc.Stats, sheet) {
 		reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker.ID, true)
 		if err != nil {
 			return false, err

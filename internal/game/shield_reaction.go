@@ -12,7 +12,7 @@ import (
 // now, or 0 with the reason it can't. slot 0 asks for any level; another value
 // checks that level only.
 func ShieldSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, string) {
-	return reactionSpellSlot(stats, sheet, srd521.ShieldSpell, slot)
+	return reactionSpellSlot(stats, sheet, srd521.ShieldSpell, "", slot)
 }
 
 // applyShield previews the caster's decision on a hit waiting for it: cast

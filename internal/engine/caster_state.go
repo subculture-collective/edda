@@ -165,10 +165,11 @@ func validCastID(id string) bool { _, err := uuid.Parse(id); return err == nil }
 
 // applyResourceful runs only after the rest owner emitted LongRestCompleted.
 // Preparation locked both characters and verified the recipient lacks the flag.
-func applyResourceful(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, actor domain.PlayerCharacter, recipient uuid.UUID) error {
+// It returns the receipt's sentence about the gain.
+func applyResourceful(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, actor domain.PlayerCharacter, recipient uuid.UUID) (string, error) {
 	held, err := srd521.DecodeHeroicInspiration(actor.Stats)
 	if err != nil {
-		return ErrActionRefresh
+		return "", ErrActionRefresh
 	}
 	var other *bool
 	if recipient != uuid.Nil {
@@ -176,20 +177,20 @@ func applyResourceful(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, actor 
 	}
 	gain := srd521.GainHeroicInspiration(held, other)
 	if gain.Lost {
-		return nil
+		return " You already hold Heroic Inspiration, so Resourceful adds none.", nil
 	}
-	id := actor.ID
+	id, text := actor.ID, " You gain Heroic Inspiration (Resourceful)."
 	if gain.Transferred {
-		id = recipient
+		id, text = recipient, " Your party member gains Heroic Inspiration (Resourceful)."
 	}
 	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats||'{"srd521_heroic_inspiration":true}'::jsonb,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND user_id=$3 AND status='active' AND COALESCE(stats->>'srd521_heroic_inspiration','false')='false'`, id, campaign, actor.UserID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if tag.RowsAffected() != 1 {
-		return ErrActionRefresh
+		return "", ErrActionRefresh
 	}
-	return nil
+	return text, nil
 }
 
 func saveLinkedConcentration(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, c *srd521.Concentration) error {

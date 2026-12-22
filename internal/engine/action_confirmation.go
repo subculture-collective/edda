@@ -1991,10 +1991,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			effect.SourceIDs = append(effect.SourceIDs, change.Source)
 			effect.WeaponMastery = change.After
 		}
-		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted && envelope.Build.FeatSelection.Resourceful() {
-			if err := applyResourceful(ctx, tx, campaignID, pc, prepared.ResourcefulRecipient); err != nil {
+		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted && srd521.HasResourceful(pc.Stats) {
+			gained, err := applyResourceful(ctx, tx, campaignID, pc, prepared.ResourcefulRecipient)
+			if err != nil {
 				return nil, err
 			}
+			effect.Reason += gained
 		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
 			if err := restSteedBonus(ctx, tx, campaignID, pc.ID); err != nil {

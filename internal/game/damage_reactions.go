@@ -18,13 +18,21 @@ import (
 // RebukeSlot is the lowest slot level at which the caster could cast Hellish
 // Rebuke now, or 0 with the reason it can't: the spell entitled and prepared,
 // a slot of that level left and the components at hand. slot 0 asks for any
-// level; another value checks that level only.
-func RebukeSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, string) {
-	return reactionSpellSlot(stats, sheet, srd521.HellishRebukeSpell, slot)
+// level; another value checks that level only. The choice "species" asks for
+// the free cast of an Infernal Tiefling instead of a slot.
+func RebukeSlot(stats []byte, sheet *srd521.CharacterSheet, choice string, slot int) (int, string) {
+	return reactionSpellSlot(stats, sheet, srd521.HellishRebukeSpell, choice, slot)
+}
+
+// RebukeReady reports a cast of Hellish Rebuke with a slot or without one.
+func RebukeReady(stats []byte, sheet *srd521.CharacterSheet) bool {
+	slot, _ := RebukeSlot(stats, sheet, "", 0)
+	free, _ := RebukeSlot(stats, sheet, srd521.CohortSpecies, 0)
+	return slot > 0 || free > 0
 }
 
 // reactionSpellSlot is RebukeSlot for any Reaction cohort spell.
-func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id string, slot int) (int, string) {
+func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id, choice string, slot int) (int, string) {
 	spell, _ := srd521.CohortSpellByID(id)
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
@@ -43,11 +51,11 @@ func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id string, sl
 			reason = fmt.Sprintf("%s needs a spell slot of level %d or higher.", spell.Label, spell.Level)
 			continue
 		}
-		if access := srd521.CohortAccessReasonAt(b, srd521.CasterClassLevel(sheet), spell, "", level); access != "" {
+		if access := srd521.CohortAccessReasonAt(b, srd521.CasterClassLevel(sheet), spell, choice, level); access != "" {
 			reason = access
 			continue
 		}
-		if srd521.CastSlotsLeft(sheet, level) < 1 {
+		if choice == "" && srd521.CastSlotsLeft(sheet, level) < 1 {
 			reason = fmt.Sprintf("No level %d spell slot remains.", level)
 			continue
 		}
@@ -179,7 +187,7 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Modifier = nil
 		p.Targets = []ActionTarget{}
 		p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.HellishRebukeSpell))
-		if intent.EntryID != "" || !d.Rebuke {
+		if intent.EntryID != "" && intent.EntryID != srd521.CohortSpecies || !d.Rebuke {
 			return refuse("Hellish Rebuke can't answer this hit.")
 		}
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -189,7 +197,7 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if intent.SlotLevel < 1 {
 			return refuse("Choose the spell slot for Hellish Rebuke.")
 		}
-		if _, reason := RebukeSlot(pc.Stats, sheet, intent.SlotLevel); reason != "" {
+		if _, reason := RebukeSlot(pc.Stats, sheet, intent.EntryID, intent.SlotLevel); reason != "" {
 			return refuse(reason)
 		}
 		if reason, err := RebukeTargetReason(ctx, database, campaign.ID, pc, encounter, attacker.ID, lock); err != nil || reason != "" {
@@ -202,7 +210,11 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err := copy.SpendRebuke(); err != nil {
 			return refuse(err.Error())
 		}
-		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+		spent := fmt.Sprintf("spell-slot-%d", intent.SlotLevel)
+		if intent.EntryID != "" {
+			spent, _ = srd521.GrantedFreeCast(srd521.HellishRebukeSpell, intent.EntryID)
+		}
+		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: spent, Amount: 1}}
 		p.Options = []string{fmt.Sprintf("%s Hellish Rebuke: %s makes a Dexterity saving throw, taking %dd10 Fire damage on a failure or half on a success.", hit, attacker.Name, srd521.HellishRebukeDice(intent.SlotLevel))}
 		return result, nil
 	case combat.EncounterHuntersDefense:

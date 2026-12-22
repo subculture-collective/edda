@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -65,6 +66,18 @@ func (f *FeatSelectionFixture) SelectHuman(entry string) (string, error) {
 
 func (f *FeatSelectionFixture) Resourceful() bool {
 	return f != nil && f.Profile == FeatSelectionFixtureProfile && f.Entitled && f.Species == "human" && f.HumanChoice != nil && f.HumanChoice.Version == "5.2.1" && f.HumanChoice.Skill != nil
+}
+
+// HasResourceful reports a Human whose finished Long Rest grants Heroic
+// Inspiration: a character guided creation made, or the isolated Human record.
+func HasResourceful(stats []byte) bool {
+	var saved struct {
+		Build Build `json:"srd521"`
+	}
+	if json.Unmarshal(stats, &saved) != nil {
+		return false
+	}
+	return saved.Build.FeatSelection.Resourceful() || SpeciesNamed(stats) == speciesHuman
 }
 
 // These menu entries are ordinary Long Rests. The second requests that
