@@ -33,6 +33,11 @@ before species were open has no such record and is a Human.
   Gnomish Cunning applies wherever the server rolls such a save.
 - A Human gains Heroic Inspiration when a Long Rest finishes, unless they
   already hold it.
+- In a [Wild Shape form](class-resources.md) a Druid keeps none of the species'
+  Resistances, save Advantages or active traits, because the Beast's statistics
+  replace them. They return when the form ends. The added Hit Points and the
+  species spells are not taken away. Edda still lets the Druid see with the
+  species' Darkvision, not with the Beast's.
 
 ## Species spells
 
@@ -44,3 +49,8 @@ spend one. The spell list shows both ways. A cast without a slot is named
 
 Hellish Rebuke is a Reaction, so an Infernal Tiefling is asked after a hit that
 damages them. The terminal app has no command for that Reaction yet.
+
+## Active traits
+
+- [Dragonborn and Orc](species-traits-dragonborn-orc.md): Breath Weapon,
+  Draconic Flight, Adrenaline Rush and Relentless Endurance.

@@ -131,6 +131,10 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	if err != nil {
 		return nil, err
 	}
+	// A Wild Shape form's statistics replace the Druid's before a bond adds to them.
+	if err := applyWildShape(ctx, tx, campaignID, id, now, sheet); err != nil {
+		return nil, err
+	}
 	if err := game.ApplyWardingBond(ctx, tx, campaignID, id, now, sheet); err != nil {
 		return nil, err
 	}

@@ -104,8 +104,10 @@ type DamagedTrigger struct {
 	Retaliate bool                  `json:"retaliation,omitempty"`
 	// Defense says Superior Hunter's Defense qualified, and HPLost is the Hit
 	// Points the hit took (Temporary Hit Points excluded).
-	Defense bool `json:"hunters_defense,omitempty"`
-	HPLost  int  `json:"hp_lost,omitempty"`
+	// Absorbed is what the Temporary Hit Points took.
+	Defense  bool `json:"hunters_defense,omitempty"`
+	HPLost   int  `json:"hp_lost,omitempty"`
+	Absorbed int  `json:"temp_hp_absorbed,omitempty"`
 }
 
 // DeflectTrigger holds the rolled hit and its place in the NPC's action, so

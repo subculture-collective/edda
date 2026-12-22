@@ -343,17 +343,23 @@ type HuntersDefenseReceipt struct {
 	SourceIDs    []string `json:"source_ids"`
 }
 
+// HuntersDefenseRestores is the Hit Points the halved hit gives back: those the
+// hit took (hpLost), less what half the damage takes past the Temporary Hit
+// Points (absorbed). A hit that something held at 1 Hit Point took fewer than
+// its damage, so half of it can still take them all.
+func HuntersDefenseRestores(taken, hpLost, absorbed int) int {
+	return max(0, hpLost-max(0, taken/2-absorbed))
+}
+
 // ApplyHuntersDefense gives the Hunter Resistance to the hit's damage type
 // until the end of the current turn (round, turn) and lowers the hit that
-// triggered it: halved, rounded down. The Hit Points given back are that
-// reduction, up to the Hit Points the hit took (hpLost); Temporary Hit Points
-// it spent stay spent.
-func ApplyHuntersDefense(sheet *CharacterSheet, attack *AttackReceipt, taken, hpLost, round, turn int) (*HuntersDefenseState, *HuntersDefenseReceipt, error) {
+// triggered it: halved, rounded down. Temporary Hit Points it spent stay spent.
+func ApplyHuntersDefense(sheet *CharacterSheet, attack *AttackReceipt, taken, hpLost, absorbed, round, turn int) (*HuntersDefenseState, *HuntersDefenseReceipt, error) {
 	if reason := HuntersDefenseReason(sheet, attack, taken); reason != "" || round < 1 || turn < 0 || hpLost < 0 {
 		return nil, nil, fmt.Errorf("Superior Hunter's Defense unavailable: %s", reason)
 	}
 	after := taken / 2
-	restored := min(taken-after, hpLost)
+	restored := HuntersDefenseRestores(taken, hpLost, absorbed)
 	return &HuntersDefenseState{DamageType: attack.DamageType, Round: round, Turn: turn}, &HuntersDefenseReceipt{RulesVersion: "srd-5.2.1", Kind: HuntersDefenseKind, DamageType: attack.DamageType, Taken: taken, After: after, Restored: restored, Round: round, SourceIDs: []string{superiorDefenseSource}}, nil
 }
 

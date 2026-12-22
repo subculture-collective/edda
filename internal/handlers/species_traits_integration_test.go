@@ -82,6 +82,17 @@ func TestIntegrationOwnResistanceHalvesDamage(t *testing.T) {
 		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,resilience}','"poison"') WHERE id=$1`, e.mira)
 		return e
 	}
+	// A form's statistics replace the Dwarf's Resistance.
+	shaped := func(t *testing.T) *circleEnv {
+		e := createdSpecies(t, "druid", "acolyte", "b", "dwarf", "")
+		e.levelled(2, "druid", 8)
+		_, revision, err := srd521.WildShapeRecord("wolf")
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',stats#>'{srd521,features}' || jsonb_build_object('known_forms',jsonb_build_array('wolf'),'wild_shape',jsonb_build_object('form','wolf','revision',$2::text,'started_at',0,'until',86400,'equipment','merge'))) WHERE id=$1`, e.mira, revision)
+		return e
+	}
 	for _, tc := range []struct {
 		name   string
 		player func(*testing.T) *circleEnv
@@ -90,6 +101,7 @@ func TestIntegrationOwnResistanceHalvesDamage(t *testing.T) {
 		{"dwarf", func(t *testing.T) *circleEnv { return createdSpecies(t, "fighter", "soldier", "a", "dwarf", "") }, 2},
 		{"human", func(t *testing.T) *circleEnv { return createdSpecies(t, "fighter", "soldier", "a", "human", "") }, 4},
 		{"fiendish resilience", fiend, 2},
+		{"dwarf in a Wild Shape form", shaped, 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := tc.player(t)

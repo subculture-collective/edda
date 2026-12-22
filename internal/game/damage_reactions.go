@@ -239,7 +239,7 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 		after := d.Taken / 2
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
-		p.Options = []string{fmt.Sprintf("%s Superior Hunter's Defense: you gain Resistance to %s damage until the end of this turn. The %d damage you took is halved to %d, so you regain %d Hit Points (at most what the hit took).", hit, d.Attack.DamageType, d.Taken, after, min(d.Taken-after, d.HPLost))}
+		p.Options = []string{fmt.Sprintf("%s Superior Hunter's Defense: you gain Resistance to %s damage until the end of this turn. The %d damage you took is halved to %d, so you regain %d Hit Points (at most what the hit took).", hit, d.Attack.DamageType, d.Taken, after, srd521.HuntersDefenseRestores(d.Taken, d.HPLost, d.Absorbed))}
 		return result, nil
 	}
 	// Berserker Retaliation: one melee attack against the creature.

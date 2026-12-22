@@ -526,7 +526,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		// A hit that damaged the player may open its Reaction to the damage;
 		// the action resumes from the next attack.
-		if offered, err := offerDamaged(ctx, tx, campaignID, encounter, player, npc, attack, damage.Taken, damage.HPBefore-damage.HP, i+1); err != nil || offered {
+		if offered, err := offerDamaged(ctx, tx, campaignID, encounter, player, npc, attack, damage, i+1); err != nil || offered {
 			if offered {
 				emanation.recordSpeed(encounter)
 			}
@@ -888,7 +888,8 @@ func enfeebleDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd
 // feet, Berserker Retaliation against one within 5 feet, or Superior Hunter's
 // Defense against a hit it can halve. Nothing is spent
 // until the player answers.
-func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, taken, lost, next int) (bool, error) {
+func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, damage *playerDamage, next int) (bool, error) {
+	taken := damage.Taken
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
 		return false, nil
 	}
@@ -917,7 +918,7 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	// Superior Hunter's Defense answers any single-type hit that damaged a
 	// Hunter of Ranger level 15 or more.
 	if trigger.Defense = srd521.HuntersDefenseReason(sheet, attack, taken) == ""; trigger.Defense {
-		trigger.HPLost = max(0, lost)
+		trigger.HPLost, trigger.Absorbed = max(0, damage.HPBefore-damage.HP), damage.TempHPAbsorbed
 	}
 	if !trigger.Rebuke && !trigger.Retaliate && !trigger.Defense {
 		return false, nil

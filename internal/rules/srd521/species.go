@@ -395,6 +395,24 @@ func HasSpeciesTrait(sheet *CharacterSheet, id string) bool {
 	return sheet != nil && sheet.species != nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == id && c.Playable })
 }
 
+// setAsideSpecies takes the species's Resistances, senses and traits off a
+// sheet a Wild Shape form is projected onto: the form's statistics replace
+// them, and only the creature type stays. Spells and Hit Points are kept.
+func setAsideSpecies(sheet *CharacterSheet) {
+	r := sheet.species
+	if r == nil {
+		return
+	}
+	source := r.source()
+	sheet.Resistances = slices.DeleteFunc(sheet.Resistances, func(s ResistanceSource) bool { return s.Origin == source })
+	sheet.Senses = slices.DeleteFunc(sheet.Senses, func(s SheetSense) bool { return s.Source == source })
+	for i, c := range sheet.Capabilities {
+		if c.SourceID == source && c.Playable {
+			sheet.Capabilities[i].Label, sheet.Capabilities[i].Playable = c.Label+" (not in a Wild Shape form)", false
+		}
+	}
+}
+
 // conditionTraits give Advantage on a saving throw to avoid or end a condition.
 var conditionTraits = map[string]struct{ trait, name string }{
 	ConditionPoisoned:   {TraitDwarvenResilience, "Dwarven Resilience"},

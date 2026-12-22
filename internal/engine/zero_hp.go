@@ -250,6 +250,9 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		}
 		// The sheet has these and the ones the class and the species give.
 		if sheet, err := srd521.Project(stats, level, hp, maxHP, xp); err == nil {
+			if err := applyWildShape(ctx, tx, campaignID, actorID, now, sheet); err != nil {
+				return nil, err
+			}
 			resistances = sheet.Resistances
 		}
 		if bond != nil {

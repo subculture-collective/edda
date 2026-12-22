@@ -516,3 +516,25 @@ func TestOnlyARangerCohortHoldsADefensiveTacticsOption(t *testing.T) {
 		}
 	}
 }
+
+// Half the hit is worked out again from the start: Temporary Hit Points stay
+// spent, and a hit that Death Ward or Relentless Endurance held at 1 Hit Point
+// gives back only what half of it would have left.
+func TestHuntersDefenseGivesBackWhatHalfTheHitLeaves(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		taken, lost, absorbed, expect int
+	}{
+		{"an ordinary hit", 9, 9, 0, 5},
+		{"some Temporary Hit Points", 9, 5, 4, 5},
+		{"mostly Temporary Hit Points", 9, 2, 7, 2},
+		{"held at 1, half drops it too", 8, 3, 0, 0},
+		{"held at 1, half takes all but 1", 8, 4, 0, 0},
+		{"held at 1, half leaves 3", 8, 6, 0, 2},
+		{"held at 1 after Temporary Hit Points", 10, 5, 3, 3},
+	} {
+		if got := HuntersDefenseRestores(tc.taken, tc.lost, tc.absorbed); got != tc.expect {
+			t.Errorf("%s: %d, want %d", tc.name, got, tc.expect)
+		}
+	}
+}
