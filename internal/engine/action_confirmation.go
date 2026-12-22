@@ -1572,6 +1572,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
+		// A first Fighter or Cleric record moves onto the class record first.
+		upgraded, changed, err := srd521.UpgradeLegacyRecord(pc.Stats, pc.Level)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if changed {
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=$1::jsonb WHERE id=$2 AND campaign_id=$3`, upgraded, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+			pc.Stats = upgraded
+			if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+				return nil, ErrActionRefresh
+			}
+		}
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}

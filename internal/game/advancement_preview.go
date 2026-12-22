@@ -24,6 +24,13 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	p.Modifier = nil
 	p.SourceIDs, p.Options = []string{}, []string{}
 	p.Reason = "A new level needs the next level's XP and every choice that level asks for. Level 20 is the last. Choose fixed or rolled HP."
+	// A first Fighter or Cleric record moves onto the class record here.
+	upgraded, _, err := srd521.UpgradeLegacyRecord(pc.Stats, pc.Level)
+	if err != nil {
+		p.Reason = err.Error()
+		return result, nil
+	}
+	pc.Stats = upgraded
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Load != nil || intent.Craft != nil {
 		return result, nil

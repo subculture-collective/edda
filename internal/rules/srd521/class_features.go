@@ -42,14 +42,14 @@ type FeatureFixture struct {
 	PaladinStyle string `json:"paladin_style,omitempty"`
 	// BlessedCantrips are the two Cleric cantrips of Blessed Warrior, and
 	// BlessedCantripReplacedAt the Paladin level of the latest choice.
-	BlessedCantrips          []string          `json:"blessed_cantrips,omitempty"`
-	BlessedCantripReplacedAt int               `json:"blessed_cantrip_replaced_at,omitempty"`
+	BlessedCantrips          []string `json:"blessed_cantrips,omitempty"`
+	BlessedCantripReplacedAt int      `json:"blessed_cantrip_replaced_at,omitempty"`
 	ClassFeats
-	FighterChoices           *FighterChoices   `json:"fighter_choices,omitempty"`
-	BarbarianChoices         *BarbarianChoices `json:"barbarian_choices,omitempty"`
-	Profile                  string            `json:"profile"`
-	Entitled                 bool              `json:"isolated_entitlement"`
-	ArmorClass               int               `json:"armor_class,omitempty"`
+	FighterChoices   *FighterChoices   `json:"fighter_choices,omitempty"`
+	BarbarianChoices *BarbarianChoices `json:"barbarian_choices,omitempty"`
+	Profile          string            `json:"profile"`
+	Entitled         bool              `json:"isolated_entitlement"`
+	ArmorClass       int               `json:"armor_class,omitempty"`
 	// DruidUnarmored derives ordinary armor class for an admitted Druid, rather than a hand-authored fixture AC.
 	DruidUnarmored bool `json:"druid_unarmored,omitempty"`
 	// RageSpent counts the Barbarian's expended Rage uses.

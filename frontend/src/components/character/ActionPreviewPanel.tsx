@@ -255,8 +255,10 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [burst, setBurst] = useState(false);
   const [knockOut, setKnockOut] = useState(false);
   const [additional, setAdditional] = useState('');
-  const fighter = advancing?.label === 'Fighter' && sheet.capabilities.some(c => fightingStyles.some(([id]) => c.id === `feat-${id}`));
-  const availableStyles = fightingStyles.filter(([id]) => !sheet.capabilities.some(c => c.id === `feat-${id}`));
+  // The first Fighter record has Defense without listing it as a feat.
+  const hasStyle = (id: string) => sheet.capabilities.some(c => c.id === `feat-${id}`) || id === 'defense' && sheet.scope.endsWith('-defense-fixture');
+  const fighter = advancing?.label === 'Fighter' && fightingStyles.some(([id]) => hasStyle(id));
+  const availableStyles = fightingStyles.filter(([id]) => !hasStyle(id));
   const choosingStyle = fighter && selection.startsWith('advance-level:');
   const levelChoice = advancing?.level === 2 ? 'Fighter subclass' : advancing?.level === 6 ? 'Additional Fighting Style' :
     sheet.fighter_mastery_options?.length ? 'New Weapon Mastery' : '';

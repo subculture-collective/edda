@@ -237,6 +237,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	}
 	if srd521.IsFeatSelectionFixture(sheet) {
 		add("Isolated feat selection test fixture. Its class levels, background and species grant the feats below; character creation and advancement never produce it.")
+	}
+	if len(sheet.FeatGrants) > 0 {
 		lines = section(lines, "Feats")
 		for _, g := range sheet.FeatGrants {
 			switch {
@@ -272,6 +274,21 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		lines = section(lines, heading)
 		for _, choice := range sheet.CreationChoices {
 			add("/choose %s: %s", choice.EntryID, choice.Label)
+		}
+	}
+
+	if groups := sheet.LevelChoices(); len(groups) > 0 && sheet.Progression.CurrentXP >= sheet.Progression.NextLevelXP {
+		lines = section(lines, "Next level (/advance fixed or /advance roll, then each choice)")
+		for _, g := range groups {
+			form := "ID"
+			if len(g.Replace) > 0 {
+				form = "OLD/NEW"
+			}
+			add("%s: %s/%s, %s", g.Label, g.Verb, form, map[bool]string{true: "optional", false: fmt.Sprintf("choose %d", g.Count)}[len(g.Replace) > 0])
+			if len(g.Replace) > 0 {
+				add("  OLD: %s", strings.Join(g.Replace, ", "))
+			}
+			add("  %s", strings.Join(g.Options, ", "))
 		}
 	}
 

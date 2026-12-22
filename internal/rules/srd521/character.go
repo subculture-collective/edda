@@ -82,6 +82,11 @@ type Progression struct {
 	SourceID    string `json:"source_id"`
 }
 
+// LevelChoices are the choices of the class's next level, in order.
+func (s *CharacterSheet) LevelChoices() []CasterLevelChoice {
+	return slices.Concat(s.BarbarianLevelChoices, s.BardLevelChoices, s.ClericLevelChoices, s.DruidLevelChoices, s.RangerLevelChoices, s.SorcererLevelChoices, s.WarlockLevelChoices, s.WizardLevelChoices)
+}
+
 // CharacterSheet is derived on the server; clients display values and sources.
 type CharacterSheet struct {
 	StartingScores string         `json:"starting_scores,omitempty"`
@@ -632,6 +637,7 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 			sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, shieldSpell(b.Casting))
 		}
 	}
+	legacyLevelChoices(sheet, stats, level, hp, maxHP, xp)
 	sheet.Progression = Progression{xp, 0, 300, prefix + "character/level-advancement"}
 	if level == 2 {
 		sheet.Progression.LevelXP, sheet.Progression.NextLevelXP = 300, 900

@@ -15,12 +15,15 @@ export const advancementDie = (klass: string) => hitDice[klass]?.[0] ?? 10;
  * The class sheet below level 20 that has earned the next level. The server still decides availability.
  */
 export function advancingFixture(sheet: CharacterSheetProjection) {
-  const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|sorcerer|wizard|warlock|rogue|ranger)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
+  // The first Fighter and Cleric records join the class records at their last level.
+  const match = /^(fighter)-(2)-(?:chain-mail|unarmored)-defense-fixture$/.exec(sheet.scope) ?? /^(cleric)-(1)-cure-wounds-self-fixture$/.exec(sheet.scope)
+    ?? /^(fighter|barbarian|bard|cleric|druid|monk|paladin|sorcerer|wizard|warlock|rogue|ranger)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
   if (!match) return null;
   const level = Number(match[2]);
   const [die, fixed] = hitDice[match[1]];
   if (level >= 20 || sheet.progression.current_xp < sheet.progression.next_level_xp) return null;
   if (match[1] === 'sorcerer' && !sheet.sorcerer_level_choices?.length) return null;
+  if (match[1] === 'cleric' && level === 1 && !sheet.cleric_level_choices?.length) return null;
   if (match[1] === 'wizard' && !sheet.wizard_level_choices?.length) return null;
   // Empty at a level with nothing to choose; absent when the Ranger can't advance.
   if (match[1] === 'ranger' && !sheet.ranger_level_choices) return null;
