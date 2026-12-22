@@ -37,6 +37,15 @@ func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry str
 	if strings.HasPrefix(entry, "wand:") {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "wand", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: strings.Split(entry, ":")[1] + ":missiles-1"}, Targets: m.targets, MaxTargets: 3}, nil
 	}
+	if scroll, ok := strings.CutPrefix(entry, "scroll:"); ok {
+		p := &game.ActionPreview{Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll}, Options: []string{"save DC 14, attack bonus +6, saved from its level 5 scribe."}}
+		if len(m.targets) == 0 {
+			p.Reason = "Edda does not play that spell's effect yet."
+			return p, nil
+		}
+		p.Available, p.ExpectedRevision, p.Targets = true, "scroll", m.targets
+		return p, nil
+	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}}, nil
 }
 
@@ -150,6 +159,53 @@ func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
 	send("/confirm-spell")
 	if last := m.requests[len(m.requests)-1]; last.TargetID != m.targets[1].ID || last.TargetIDs != nil {
 		t.Fatalf("single target: %+v", last)
+	}
+}
+
+// #2118: /spell scroll:<item> reads a scroll at one creature, and says what an
+// unreadable one holds.
+func TestTUIScribedScrollCancelConfirmAndRetry(t *testing.T) {
+	foe, scroll := uuid.New(), uuid.NewString()
+	m := &spellMock{targets: []game.ActionTarget{{ID: foe, Label: "Ghoul"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input, want string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+		if view := a.narrativeView().View(); !strings.Contains(view, want) {
+			t.Fatalf("%s: missing %q:\n%s", input, want, view)
+		}
+	}
+	send("/spell scroll:"+scroll, "1. Ghoul")
+	if m.entry != "scroll:"+scroll || m.slot != 0 || a.spellRequest != nil {
+		t.Fatalf("listing: %s %d", m.entry, m.slot)
+	}
+	send("/spell scroll:"+scroll+" 1", "saved from its level 5 scribe")
+	send("/cancel-spell", "")
+	if a.spellRequest != nil || len(m.requests) != 0 {
+		t.Fatal("cancel read the scroll")
+	}
+	send("/spell scroll:"+scroll+" 1", "")
+	m.fail = true
+	send("/confirm-spell", "")
+	m.fail = false
+	send("/confirm-spell", "")
+	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
+		t.Fatalf("retry changed: %+v", m.requests)
+	}
+	if got := m.requests[0]; got.Intent != (game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll}) || got.TargetID != foe || got.TargetIDs != nil {
+		t.Fatalf("request: %+v", got)
+	}
+	m.targets = nil
+	send("/spell scroll:"+scroll+" 1", "Edda does not play that spell's effect yet.")
+	if a.spellRequest != nil || strings.Count(a.narrativeView().View(), "saved from its level 5 scribe") < 2 {
+		t.Fatalf("an unavailable scroll hides its values:\n%s", a.narrativeView().View())
 	}
 }
 

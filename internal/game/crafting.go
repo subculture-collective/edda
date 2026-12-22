@@ -168,7 +168,7 @@ func readCraftParticipants(ctx context.Context, database statedb.DBTX, campaignI
 func craftWorkers(participants []craftParticipant) []srd521.CraftWorker {
 	out := []srd521.CraftWorker{}
 	for _, p := range participants {
-		w := srd521.CraftWorker{ID: p.ID.String(), Name: p.Name, ToolProficiency: p.Tool}
+		w := srd521.CraftWorker{ID: p.ID.String(), Name: p.Name, ToolProficiency: p.Tool, ClericScribe: srd521.ClericScribing(nil, nil, 0)}
 		// Use the protected projection as-is. The ledger must not infer a skill
 		// proficiency from a numerical modifier or spell preparation from list data.
 		if sheet, err := srd521.Project(p.Stats, p.Level, p.HP, p.MaxHP, p.Experience); err == nil {
@@ -180,6 +180,7 @@ func craftWorkers(participants []craftParticipant) []srd521.CraftWorker {
 			if w.Arcana {
 				w.ScribedCantrip = nativeEldritchScribe(p, sheet)
 			}
+			w.ClericScribe = clericScribe(p, sheet)
 			if sheet.Spellcasting != nil && hasClericPreparation(p.Stats) {
 				for _, spell := range sheet.Spellcasting.Spells {
 					if spell.ID == "detect-magic" && spell.Prepared && spell.Playable {
@@ -354,6 +355,14 @@ func (e *economyPreparation) craftStart(ctx context.Context) error {
 		days = hiddenDaysText
 	}
 	e.say("%s: pay %s once, now. %s Participants: %s. Nothing is refunded, and no item exists until the last workday.", descriptor.Product.Name, srd521.FormatCoinValue(descriptor.CostCP), days, strings.Join(names, ", "))
+	if spell, ok := srd521.ScribableSpellFor(descriptor.Product.Identity); ok {
+		e.say("Have %s prepared on every workday, and record each one on the campaign day you work it.", spell.Name)
+		if c := spell.Component; c != nil && c.Consumed {
+			e.say("Have %s at hand on every workday; the last one uses it up.", c.Text())
+		} else if c != nil {
+			e.say("Have %s at hand on every workday. It is not used up.", c.Text())
+		}
+	}
 	if ok, err := e.pay(ctx, descriptor.CostCP); err != nil || !ok {
 		return err
 	}
@@ -380,14 +389,18 @@ func campaignDay(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 
 // CraftWorkPlan is one prepared workday.
 type CraftWorkPlan struct {
-	Project        CraftProject
-	Participants   []uuid.UUID
-	Day            int
-	Hours          int
-	Completes      bool
-	ScribedCantrip *srd521.ScribedCantrip `json:",omitempty"`
-	Receipt        srd521.CraftReceipt
-	Narrative      string
+	Project      CraftProject
+	Participants []uuid.UUID
+	Day          int
+	Hours        int
+	Completes    bool
+	// Scribe is what a completed scroll keeps, Material the component the
+	// completion uses up, and Ruling the open GM ruling this workday relies on.
+	Scribe    *srd521.ScribeValues `json:",omitempty"`
+	Material  *CohortMaterial      `json:",omitempty"`
+	Ruling    *CraftRuling         `json:",omitempty"`
+	Receipt   srd521.CraftReceipt
+	Narrative string
 }
 
 // prepareCraftWorkday prepares one workday of the actor's own project. EntryID
@@ -479,6 +492,10 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 	if d.Product.Identity == srd521.MagicDetectionWandIdentity && choice.Day != today {
 		return refuse("A Wand of Magic Detection workday must be recorded on the current campaign day: earlier Detect Magic preparation cannot be verified.")
 	}
+	spell, scribing := srd521.ScribableSpellFor(d.Product.Identity)
+	if scribing && choice.Day != today {
+		return refuse("Record a scribing workday on the current campaign day: earlier spell preparation cannot be verified.")
+	}
 	workers, missing, err := readCraftParticipants(ctx, database, campaign.ID, ids, lock)
 	if err != nil {
 		return nil, err
@@ -489,6 +506,8 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 	var tools []string
 	if d.Tool != "" {
 		tools = []string{d.Tool}
+	} else if scribing {
+		tools = []string{srd521.CalligraphersSuppliesIdentity}
 	}
 	owned, err := craftOwned(ctx, database, campaign.ID, pc.ID, lock, tools)
 	if err != nil {
@@ -521,7 +540,17 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 		if choice.Day != today || len(projectWorkers) != 1 || !projectWorkers[0].Arcana || projectWorkers[0].ScribedCantrip == nil || !completes {
 			return refuse("Scribe on the current campaign day with the original qualified crafter; earlier spell knowledge cannot be verified.")
 		}
-		plan.ScribedCantrip = projectWorkers[0].ScribedCantrip
+		plan.Scribe = projectWorkers[0].ScribedCantrip
+	}
+	if scribing {
+		reason, notes, err := scribeDay(ctx, database, campaign.ID, plan, spell, projectWorkers[0], lock)
+		if err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			return refuse(reason)
+		}
+		preview.Options = append(preview.Options, notes...)
 	}
 	// The revision binds the request to everything it was prepared from,
 	// including the clock's current day.
@@ -538,7 +567,7 @@ func prepareCraftWorkday(ctx context.Context, database statedb.DBTX, campaign do
 // craftRelevant reports whether the sheet shows crafting: the character has a
 // project, or the proficiency or tool of a qualified procedure.
 func craftRelevant(self craftParticipant, owned []string, projects int) (bool, error) {
-	if w := craftWorkers([]craftParticipant{self})[0]; w.ScribedCantrip != nil && w.Arcana {
+	if w := craftWorkers([]craftParticipant{self})[0]; w.Arcana && (w.ScribedCantrip != nil || len(w.ClericScribe.Spells) > 0) {
 		return true, nil
 	}
 	if projects > 0 {

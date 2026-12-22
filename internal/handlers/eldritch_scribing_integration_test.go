@@ -79,8 +79,8 @@ func TestIntegrationNativeWarlockEldritchScribing(t *testing.T) {
 	c.must(testPool.QueryRow(t.Context(), `SELECT count(*) FROM items WHERE campaign_id=$1 AND properties->>'srd521_item'=$2`, c.campaign, srd521.EldritchScrollIdentity).Scan(&count))
 	c.must(testPool.QueryRow(t.Context(), `SELECT properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties->>'srd521_item'=$3`, c.campaign, c.actor, srd521.EldritchScrollIdentity).Scan(&raw))
 	var item struct {
-		Scribe      srd521.ScribedCantrip `json:"srd521_scribed_cantrip"`
-		Slug        string                `json:"srd521_id"`
+		Scribe      srd521.ScribeValues `json:"srd521_scribed_cantrip"`
+		Slug        string              `json:"srd521_id"`
 		Acquisition struct {
 			Project uuid.UUID `json:"project"`
 			Receipt uuid.UUID `json:"crafting_receipt"`
@@ -89,7 +89,7 @@ func TestIntegrationNativeWarlockEldritchScribing(t *testing.T) {
 	c.must(json.Unmarshal(raw, &item))
 	sheet := c.sheet()
 	bonus := sheet.Spellcasting.Modifier.Value + sheet.Proficiency.Value
-	if count != 1 || item.Scribe != (srd521.ScribedCantrip{Spell: "eldritch-blast", Class: "warlock", Level: 1, SaveDC: 8 + bonus, AttackBonus: bonus}) ||
+	if count != 1 || item.Scribe != (srd521.ScribeValues{Spell: "eldritch-blast", Class: "warlock", Level: 1, SaveDC: 8 + bonus, AttackBonus: bonus}) ||
 		item.Slug != "" || item.Acquisition.Project != project || item.Acquisition.Receipt != work.ActionID {
 		t.Fatalf("typed scribe output: count=%d %s", count, raw)
 	}

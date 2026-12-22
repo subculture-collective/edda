@@ -135,6 +135,13 @@ func itemLines(item domain.Item) []string {
 	if fields["srd521_id"] == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
+	if fields["srd521_id"] == srd521.SpellScrollID && item.ID != uuid.Nil {
+		if scroll, _ := fields[srd521.ItemScrollKey].(map[string]any); scroll["spell"] == srd521.SacredFlameSpell {
+			lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" lists creatures you can read it at."))
+		} else if scroll["spell"] == srd521.SanctuarySpell || scroll["spell"] == srd521.RevivifySpell {
+			lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" shows its save DC and attack bonus."))
+		}
+	}
 	// These rows already come from the current actor's private inventory.
 	if item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil &&
 		item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable && fields["srd521_id"] == "potion-of-healing" {

@@ -78,6 +78,11 @@ func (d CraftDescriptor) Validate(qualified []CraftProcedure) error {
 		d.Tool != "" || d.Product.Slug != "" || d.Product.Base != "" || len(d.Rulings) != 0) {
 		return errors.New("invalid Eldritch Blast scribing descriptor")
 	}
+	if d.Procedure == ProcedureScrollScribing {
+		if err := d.validateScribing(); err != nil {
+			return err
+		}
+	}
 	if d.Product.Name == "" || d.Product.ItemType == "" {
 		return errors.New("the product needs a name and an item type")
 	}
@@ -106,7 +111,9 @@ type CraftWorker struct {
 	ToolProficiency     string
 	Arcana              bool
 	PreparedDetectMagic bool
-	ScribedCantrip      *ScribedCantrip `json:",omitempty"`
+	ScribedCantrip      *ScribeValues `json:",omitempty"`
+	// ClericScribe is the worker's own Cleric preparation (#2117).
+	ClericScribe ClericScribe
 }
 
 func toolNameKey(name string) string {
@@ -121,6 +128,13 @@ func (w CraftWorker) ProficientWith(name string) bool {
 // CheckRequirements revalidates the saved tool and proficiency, at the start and
 // again at every workday. owned holds the identities of the crafter's items.
 func (d CraftDescriptor) CheckRequirements(workers []CraftWorker, owned []string) error {
+	if d.Procedure == ProcedureScrollScribing {
+		s, ok := ScribableSpellFor(d.Product.Identity)
+		if !ok || len(workers) != 1 {
+			return errors.New("a Spell Scroll has one scribe and one named spell")
+		}
+		return checkScribe(s, workers[0], owned, slices.Contains(d.Rulings, RulingAssignedTool))
+	}
 	if d.Procedure == ProcedureMagicCrafting {
 		for _, w := range workers {
 			if !w.Arcana {
@@ -315,7 +329,7 @@ func CraftProcedureFor(procedures []CraftProcedure, product string) (CraftProced
 }
 
 // UnqualifiedCraftReason is why any other product cannot be made.
-const UnqualifiedCraftReason = "Only the named qualified crafting products can be made. Other nonmagical Craft entries belong to the Craft roster spike (#2121); other magic items belong to the magic-item coverage spike (#2123); scroll scribing belongs to #2117."
+const UnqualifiedCraftReason = "Only the named qualified crafting products can be made. Other nonmagical Craft entries belong to the Craft roster spike (#2121); other magic items belong to the magic-item coverage spike (#2123)."
 
 // SheetCraftOption is one product the character could start.
 type SheetCraftOption struct {

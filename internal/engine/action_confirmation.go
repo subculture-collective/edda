@@ -1710,6 +1710,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = wand, "srd_missile_wand", "Wand of Magic Missiles", wand.Reason
+	} else if prepared.Item != nil && prepared.Item.Scroll != nil && prepared.IsCohortCast() {
+		item, err := confirmFlameScroll(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = item, "srd_item", item.Item, item.Reason
 	} else if prepared.IsCohortCast() {
 		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {
@@ -2344,7 +2350,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	ordinaryReveal := tool == "srd_missile_wand" || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
+	castFromItem := prepared.Item != nil && prepared.IsCohortCast()
+	ordinaryReveal := castFromItem || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
 	var revealSpells []string
 	if ordinaryReveal {
 		revealSpells = append(revealSpells, srd521.InvisibilitySpell)

@@ -92,9 +92,10 @@ sale needs both to match. Buying one enables no attunement, property or effect.
 
 The guide is for the GM only: the guide route and the response to opening a magic
 offer return it. No player sheet, preview, history or TUI command does. It lists
-the p. 206 value for the rarity, halved for a consumable other than a Spell
-Scroll, plus the incorporated item's cost. A consumable is a potion, a scroll, or
-a record that is used up (`item.consume`). The guide also quotes the p. 205 text
+the p. 206 value for the rarity, halved for a consumable, plus the incorporated
+item's cost. A Spell Scroll is worth double its scribing cost instead: 30 GP for
+a cantrip, 50 GP for level 1. A consumable is a potion, a scroll, or a record
+that is used up (`item.consume`). The guide also quotes the p. 205 text
 on where magic items are sold. "Often", "usually" and "might" leave that to the
 GM, so no location is checked. A seller who wants a service instead of coin is a
 GM fact, not a transaction.
@@ -102,7 +103,6 @@ GM fact, not a transaction.
 The guide gives no number for:
 
 - an Artifact, which is priceless;
-- a Spell Scroll, whose value depends on a scribing cost that is not supported;
 - magic ammunition. The source does not say whether it is a consumable, and
   prices ammunition by the bundle. The GM can still offer it at their own price.
 

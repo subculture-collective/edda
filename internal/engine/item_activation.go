@@ -227,12 +227,8 @@ func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.
 	}
 	r.Scroll, r.SourceIDs = scroll, scroll.SourceIDs
 	if scroll.Consumed {
-		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, plan.ItemID, campaignID, pc.ID, plan.Quantity)
-		if err != nil {
+		if err := consumeScroll(ctx, tx, campaignID, pc.ID, plan); err != nil {
 			return err
-		}
-		if tag.RowsAffected() != 1 {
-			return ErrActionRefresh
 		}
 	}
 	switch scroll.Outcome {
@@ -251,6 +247,18 @@ func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.
 		r.Reason = fmt.Sprintf("%s fails to read the Spell Scroll of %s; it disintegrates with no effect.", pc.Name, req.Spell)
 	case srd521.ScrollSpellGone:
 		r.Reason = fmt.Sprintf("%s fails to read the Spell Scroll of %s; the spell vanishes from it with no effect.", pc.Name, req.Spell)
+	}
+	return nil
+}
+
+// consumeScroll uses up one scroll of the prepared stack.
+func consumeScroll(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, plan *game.ItemPlan) error {
+	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, plan.ItemID, campaignID, actorID, plan.Quantity)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrActionRefresh
 	}
 	return nil
 }

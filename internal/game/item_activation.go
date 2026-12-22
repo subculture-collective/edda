@@ -52,7 +52,7 @@ type ItemPlan struct {
 }
 
 // scrollSpells are the Spell Scroll spells whose effect an item action plays.
-var scrollSpells = map[string]int{srd521.DetectMagicID: 1, srd521.AidSpell: srd521.AidScrollLevel, srd521.LightSpell: 0}
+var scrollSpells = map[string]int{srd521.DetectMagicID: 1, srd521.AidSpell: srd521.AidScrollLevel, srd521.LightSpell: 0, srd521.SacredFlameSpell: 0}
 
 // prepareItemActivation previews using, attuning to or ending attunement to
 // one owned item. It reads and fingerprints every item of the actor, rolls
@@ -322,6 +322,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	if missiles {
 		return prepareMissileWand(ctx, database, campaign, pc, result, level, lock)
 	}
+	if intent.Kind == srd521.ItemUse && !fastHands && item.ID == srd521.SpellScrollID && item.Scroll != nil && item.Scroll.Spell == srd521.SacredFlameSpell {
+		return prepareFlameScroll(ctx, database, campaign, pc, sheet, result, lock)
+	}
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
 	preview.CostStatus = "fixture-only"
 	reason := ""
@@ -434,17 +437,25 @@ func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan
 		return "Item actions are unavailable for this character build."
 	}
 	level, played := scrollSpells[item.Scroll.Spell]
-	req := srd521.ScrollRequest{ItemFacts: item.ItemFacts, Spell: item.Scroll.Spell, Level: item.Scroll.Level, EffectQualified: played && level == item.Scroll.Level, OnClassList: srd521.SpellOnClassList(envelope.Build.Class, item.Scroll.Spell), NormalMax: srd521.NormalCastMax(sheet)}
+	req := srd521.ScrollRequest{ItemFacts: item.ItemFacts, Spell: item.Scroll.Spell, Level: item.Scroll.Level, EffectQualified: played && level == item.Scroll.Level, OnClassList: srd521.SpellOnClassList(envelope.Build.Class, item.Scroll.Spell), NormalMax: srd521.NormalCastMax(sheet), Scribe: item.Scribe}
 	if sheet.Spellcasting != nil {
 		req.Ability = sheet.Spellcasting.Ability
 	}
+	values := fmt.Sprintf("save DC %d, attack bonus %+d", req.SaveDC(), req.AttackBonus())
+	if req.Scribe != nil {
+		values += fmt.Sprintf(", saved from its level %d scribe", req.Scribe.Level)
+	}
+	p.SourceIDs = []string{"srd-5.2.1:content/items/spell-scroll", "srd-5.2.1:content/spells/" + req.Spell}
+	if req.Scribe != nil {
+		p.SourceIDs = append(p.SourceIDs, srd521.ScrollScribingSourceID)
+	}
 	if reason := srd521.ScrollReason(sheet, req); reason != "" {
+		p.Options = []string{fmt.Sprintf("Spell Scroll of %s (level %d): %s.", req.SpellName(), req.Level, values)}
 		return reason
 	}
 	plan.Scroll = &req
 	p.Costs = []ActionCost{{ResourceID: "item:" + plan.ItemID.String(), Amount: 1}, {ResourceID: "action", Amount: 1}}
-	p.SourceIDs = []string{"srd-5.2.1:content/items/spell-scroll", "srd-5.2.1:content/spells/" + req.Spell}
-	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component; save DC %d, attack bonus +%d. The scroll is used up when the spell is cast.", req.Spell, req.Level, srd521.ScrollSaveDC(req.Level), srd521.ScrollAttackBonus(req.Level))
+	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component; %s. The scroll is used up when the spell is cast.", req.SpellName(), req.Level, values)
 	switch {
 	case srd521.HasUseMagicDevice(sheet) && srd521.ThiefScrollCheckDC(req.Level) > 0:
 		note += fmt.Sprintf(" Use Magic Device: Intelligence (Arcana) check, DC %d; on a failure the scroll disintegrates.", srd521.ThiefScrollCheckDC(req.Level))

@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Use Magic Device (SRD 5.2.1 PDF pp. 64 and 244; adapted, see Attribution),
@@ -124,6 +125,49 @@ type ScrollRequest struct {
 	Ability   string
 	// Interrupted says the casting was interrupted before it finished.
 	Interrupted bool
+	// Scribe is what a scribed scroll saved of its scribe. Its save DC and
+	// attack bonus take the printed table's place. It grants no permission to
+	// read and never enters the check against 10 plus the spell level.
+	Scribe *ScribeValues
+}
+
+// SpellName names the scroll's spell for a reader.
+func (r ScrollRequest) SpellName() string {
+	if s, ok := CohortSpellByID(r.Spell); ok {
+		return s.Label
+	}
+	for _, s := range scribableSpells {
+		if s.Spell == r.Spell {
+			return s.Name
+		}
+	}
+	return strings.ReplaceAll(r.Spell, "-", " ")
+}
+
+// SaveDC and AttackBonus are the scroll's own: its scribe's saved values, or
+// the printed table's for a found scroll. The reader's never count.
+func (r ScrollRequest) SaveDC() int {
+	if r.Scribe != nil {
+		return r.Scribe.SaveDC
+	}
+	return ScrollSaveDC(r.Level)
+}
+
+func (r ScrollRequest) AttackBonus() int {
+	if r.Scribe != nil {
+		return r.Scribe.AttackBonus
+	}
+	return ScrollAttackBonus(r.Level)
+}
+
+// CantripLevel is the caster level a scroll's cantrip works at: a scribed one
+// works as if its caster were the scribe's level, a found one at the reader's
+// level.
+func (r ScrollRequest) CantripLevel(reader int) int {
+	if r.Scribe != nil {
+		return r.Scribe.Level
+	}
+	return reader
 }
 
 // HasUseMagicDevice checks the passive feature, which has no activation of its own.
@@ -138,7 +182,7 @@ func ScrollReason(sheet *CharacterSheet, req ScrollRequest) string {
 	switch {
 	case !req.Owned || req.ID != SpellScrollID:
 		return "That is not your Spell Scroll."
-	case req.Spell == "" || req.Level < 0 || req.Level > 9:
+	case req.Spell == "" || req.Level < 0 || req.Level > 9 || (req.Scribe != nil && !req.Scribe.fits(req.Spell)):
 		return "The scroll's spell and level are not known."
 	case !req.EffectQualified:
 		return "Edda does not play that spell's effect yet."
@@ -167,6 +211,8 @@ type ScrollReceipt struct {
 	SlotSpent    int           `json:"slot_spent"`
 	SourceIDs    []string      `json:"source_ids"`
 	ThiefReading bool          `json:"thief_reading,omitempty"`
+	// Scribed says the save DC and attack bonus are the scribe's saved ones.
+	Scribed bool `json:"scribed,omitempty"`
 }
 
 // UseScroll reads a Spell Scroll. It spends no slot and needs no material
@@ -178,14 +224,17 @@ type ScrollReceipt struct {
 // no effect. Anyone else needs the spell on their class's list and, for a
 // level higher than they can normally cast, an ability check with their
 // spellcasting ability against 10 plus the level: a failure removes the spell
-// from the scroll with no other effect. Either way the scroll's fixed save DC
-// and attack bonus come from the printed table.
+// from the scroll with no other effect. Either way the save DC and attack bonus
+// are the scroll's: the printed table's, or a scribed scroll's saved ones.
 func UseScroll(sheet *CharacterSheet, req ScrollRequest, dice Dice) (*ScrollReceipt, error) {
 	if reason := ScrollReason(sheet, req); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
 	thief := HasUseMagicDevice(sheet)
-	r := &ScrollReceipt{Spell: req.Spell, Level: req.Level, SaveDC: ScrollSaveDC(req.Level), AttackBonus: ScrollAttackBonus(req.Level), SourceIDs: []string{spellScrollSource, prefix + "spells/" + req.Spell}, ThiefReading: thief}
+	r := &ScrollReceipt{Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), AttackBonus: req.AttackBonus(), SourceIDs: []string{spellScrollSource, prefix + "spells/" + req.Spell}, ThiefReading: thief, Scribed: req.Scribe != nil}
+	if r.Scribed {
+		r.SourceIDs = append(r.SourceIDs, ScrollScribingSourceID)
+	}
 	if req.Interrupted {
 		r.Outcome = ScrollInterrupted
 		return r, nil

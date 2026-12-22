@@ -70,7 +70,7 @@ func TestIntegrationMagicItemTrade(t *testing.T) {
 	if code, g := guide(itemVariant("dragon-orb", "standard"), ""); code != http.StatusOK || g.ValueCP != 0 || g.Value != "priceless" {
 		t.Fatalf("artifact guide: %d %+v", code, g)
 	}
-	if code, g := guide(itemVariant("spell-scroll", "level-1"), ""); code != http.StatusOK || g.ValueCP != 0 || !strings.Contains(g.Value, "No guide value") {
+	if code, g := guide(itemVariant("spell-scroll", "level-1"), ""); code != http.StatusOK || g.ValueCP != 5000 {
 		t.Fatalf("scroll guide: %d %+v", code, g)
 	}
 	stranger := f.call(f.stranger, http.MethodGet, "/economy/magic-item-guide?identity="+url.QueryEscape(potion), "")

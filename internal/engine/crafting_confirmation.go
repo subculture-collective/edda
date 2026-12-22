@@ -37,15 +37,20 @@ func confirmCraftStart(ctx context.Context, tx pgx.Tx, campaignID, characterID u
 		return uuid.Nil, fmt.Errorf("open crafting project: %w", err)
 	}
 	for _, ruling := range plan.Rulings {
-		tag, err := tx.Exec(ctx, `UPDATE srd521_crafting_rulings SET status='used',project_id=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND status='open' AND disclosed=$4`, projectID, ruling.ID, campaignID, ruling.Disclosed)
-		if err != nil {
+		if err := attachCraftRuling(ctx, tx, campaignID, projectID, ruling); err != nil {
 			return uuid.Nil, err
-		}
-		if tag.RowsAffected() != 1 {
-			return uuid.Nil, ErrActionRefresh
 		}
 	}
 	return projectID, nil
+}
+
+// attachCraftRuling binds one open ruling to the project that relies on it.
+func attachCraftRuling(ctx context.Context, tx pgx.Tx, campaignID, projectID uuid.UUID, ruling game.CraftRuling) error {
+	tag, err := tx.Exec(ctx, `UPDATE srd521_crafting_rulings SET status='used',project_id=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND status='open' AND disclosed=$4`, projectID, ruling.ID, campaignID, ruling.Disclosed)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrActionRefresh
+	}
+	return err
 }
 
 // confirmCraftWorkday records one workday for every participant and, on the
@@ -62,10 +67,20 @@ func confirmCraftWorkday(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, fmt.Errorf("record workday: %w", err)
 		}
 	}
+	if plan.Ruling != nil {
+		if err := attachCraftRuling(ctx, tx, campaignID, project.ID, *plan.Ruling); err != nil {
+			return nil, err
+		}
+	}
+	if plan.Material != nil {
+		if err := consumeMaterial(ctx, tx, campaignID, project.CharacterID, plan.Material); err != nil {
+			return nil, err
+		}
+	}
 	var itemID, completion *uuid.UUID
 	status := "open"
 	if plan.Completes {
-		id, err := createCraftedItem(ctx, tx, campaignID, project, request.ActionID, plan.ScribedCantrip)
+		id, err := createCraftedItem(ctx, tx, campaignID, project, request.ActionID, plan.Scribe)
 		if err != nil {
 			return nil, err
 		}
@@ -85,7 +100,7 @@ func confirmCraftWorkday(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // createCraftedItem creates the product once, unequipped and unused. Its
 // acquisition record names the completion, so the sale rule can tell it apart.
 // Only a procedure whose product has an existing resolver sets srd521_id.
-func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, project game.CraftProject, actionID uuid.UUID, scribe *srd521.ScribedCantrip) (uuid.UUID, error) {
+func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, project game.CraftProject, actionID uuid.UUID, scribe *srd521.ScribeValues) (uuid.UUID, error) {
 	product := project.Descriptor.Product
 	members := map[string]any{
 		"srd521_item":        product.Identity,
@@ -96,6 +111,17 @@ func createCraftedItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pro
 			return uuid.Nil, ErrActionRefresh
 		}
 		members["srd521_scribed_cantrip"] = scribe
+	}
+	if project.Descriptor.Procedure == srd521.ProcedureScrollScribing {
+		spell, ok := srd521.ScribableSpellFor(product.Identity)
+		if !ok || scribe == nil || scribe.Spell != spell.Spell {
+			return uuid.Nil, ErrActionRefresh
+		}
+		// The row is an ordinary Spell Scroll of the spell's level. The scribe's
+		// values are written here once and nothing updates them.
+		members["srd521_item"] = srd521.ScrollVariant(spell.Level)
+		members[srd521.ItemScrollKey] = srd521.ScrollFacts{Spell: spell.Spell, Level: spell.Level}
+		members[srd521.ItemScribeKey] = scribe
 	}
 	if product.Slug != "" {
 		members["srd521_id"] = product.Slug
