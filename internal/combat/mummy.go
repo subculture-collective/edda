@@ -7,11 +7,21 @@ import (
 	"github.com/google/uuid"
 )
 
-// MummyGlareTarget uses only the real symmetric player/foe sight of the
-// supported two-actor fixture. A sight ruling never overrides Invisible,
-// Blindness or heavy obscuration; range is not movement or knowledge.
+// MummyGlareTarget is the creature the active Mummy can use Dreadful Glare on
+// as its Action, or uuid.Nil.
 func (e *Encounter) MummyGlareTarget() uuid.UUID {
-	if e == nil || e.Status != "active" || e.Multi() || e.Foe == nil || e.Foe.Slug != srd521.FoeMummy || e.Space == nil || !e.Budget.Action {
+	if e == nil || !e.Budget.Action {
+		return uuid.Nil
+	}
+	return e.MummySees()
+}
+
+// MummySees is the creature within the reach of the active Mummy's Dreadful
+// Glare. It uses only the real symmetric player/foe sight of the supported
+// two-actor fixture. A sight ruling never overrides Invisible, Blindness or
+// heavy obscuration; range is not movement or knowledge.
+func (e *Encounter) MummySees() uuid.UUID {
+	if e.Status != "active" || e.Multi() || e.Foe == nil || e.Foe.Slug != srd521.FoeMummy || e.Space == nil {
 		return uuid.Nil
 	}
 	foe, p := e.Active(), e.player()

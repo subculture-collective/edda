@@ -12,19 +12,24 @@ import (
 )
 
 // Roster foes in encounter previews (docs/foe-roster.md).
-const mummyGlarePreview = "Dreadful Glare uses the Mummy’s Action: a visible creature within 60 feet that isn’t immune makes a DC 11 Wisdom save. On failure it is Frightened until the end of the Mummy’s next turn. On success it is immune to that Mummy’s glare for 24 hours."
+const (
+	mummyGlarePreview = "Dreadful Glare: a visible creature within 60 feet that isn’t immune makes a DC 11 Wisdom save. On failure it is Frightened until the end of the Mummy’s next turn. On success it is immune to that Mummy’s glare for 24 hours."
+	// The curse is recorded in play; what it does while it lasts is not.
+	rottingFistPreview = "Edda records Rotting Fist’s curse, which Remove Curse and Greater Restoration end. It does not yet stop healing or lower the Hit Point maximum."
+)
 
 // foeStartOptions describes a roster foe joining an encounter: its record's
 // public numbers, its approach and each attack it plays.
 func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
-	if target.Foe.Slug == srd521.FoeMummy {
-		return []string{fmt.Sprintf("%s: %s Mummy, AC %d; initiative %+d; speed %d feet.", target.Name, target.Foe.Size, m.AC, m.Initiative.Modifier, m.Speeds["walk"]), mummyGlarePreview}
+	name := m.Name
+	if target.Foe.Size != "" {
+		name = target.Foe.Size + " " + name
 	}
 	speed, other, shifted := srd521.QuasitFormSpeed(target.Foe.Form)
 	if !shifted {
 		speed = m.Speeds["walk"]
 	}
-	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, m.Name, m.AC, m.Initiative.Modifier, speed)}
+	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, name, m.AC, m.Initiative.Modifier, speed)}
 	if shifted {
 		options = append(options, fmt.Sprintf("%s is in the form of a %s (%s).", target.Name, target.Foe.Form, other))
 	}
@@ -67,6 +72,8 @@ func foeTraitOptions(slug string) []string {
 			"Multiattack: two Necrotic Sword or two Necrotic Bow attacks. Within 5 feet it replaces one Sword attack with Life Drain: on a failed DC 13 Constitution saving throw you take Necrotic damage and your Hit Point maximum decreases by the damage taken.",
 			"Sunlight Sensitivity: in sunlight it has Disadvantage on attack rolls and ability checks, its Initiative included. It has Necrotic Resistance and Poison Immunity.",
 		}
+	case srd521.FoeMummy:
+		return []string{"Within 5 feet it uses Multiattack: two Rotting Fist attacks and Dreadful Glare. Beyond that its Action is Dreadful Glare alone.", mummyGlarePreview, rottingFistPreview}
 	case srd521.FoeAnimatedArmor:
 		return []string{"It is a Construct: its Constitution saving throw against Shatter has Disadvantage. Multiattack: it makes two Slam attacks."}
 	}
@@ -81,11 +88,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	if err != nil {
 		return nil, err
 	}
-	if turn.Foe.Slug == srd521.FoeMummy {
-		if turn.MummyGlareTarget() == uuid.Nil {
-			return []string{"Dreadful Glare needs one visible character within 60 feet in the supported two-actor encounter. No Rotting Fist or Multiattack is available."}, nil
-		}
-		return []string{mummyGlarePreview}, nil
+	mummy := turn.Foe.Slug == srd521.FoeMummy
+	if mummy && turn.Multi() {
+		return []string{"The Mummy takes no action: Edda supports its Dreadful Glare and Multiattack only against one character alone."}, nil
 	}
 	if turn.FoeHoldPersonNow() {
 		return []string{fmt.Sprintf("The %s casts Hold Person on %s as its Action (1/Day). You may answer the casting with Counterspell; otherwise you make a Wisdom saving throw against DC 12 or have the Paralyzed condition. It does not attack this turn.", m.Name, pc.Name)}, nil
@@ -120,6 +125,12 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	if id != "" && turn.SunlightSensitive(turn.Active().ID) {
 		options = append(options, fmt.Sprintf("The %s is in sunlight: its attack rolls have Disadvantage.", m.Name))
 	}
+	if mummy && id == "" {
+		if turn.MummyGlareTarget() == uuid.Nil {
+			return append(options, "Dreadful Glare needs one visible character within 60 feet, and Rotting Fist one within 5 feet. The Mummy takes no action."), nil
+		}
+		return append(options, "End turn: the Mummy’s Action is Dreadful Glare.", mummyGlarePreview), nil
+	}
 	if id == "" {
 		return append(options, fmt.Sprintf("End turn: at %d feet the %s has no attack it makes without a ruling; it does not attack.", distance, m.Name)), nil
 	}
@@ -135,6 +146,13 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 		if fits {
 			return append(options, fmt.Sprintf("End turn resolves one %s attack and then Life Drain (Multiattack): %s On a failed DC 13 Constitution saving throw against Life Drain you take 1d8 + 2 Necrotic damage and your Hit Point maximum decreases by the damage taken. You die if it reaches 0.", m.Name, a.Text)), nil
 		}
+	}
+	if mummy {
+		multiattack := "End turn resolves the Mummy’s Multiattack: two Rotting Fist attacks, then Dreadful Glare. "
+		if turn.MummySees() == uuid.Nil {
+			multiattack = "End turn resolves the Mummy’s Multiattack: two Rotting Fist attacks. Dreadful Glare has no target the Mummy can see. "
+		}
+		return append(options, multiattack+a.Text, mummyGlarePreview, rottingFistPreview), nil
 	}
 	if n := turn.Foe.AttackCount(id); n > 1 {
 		return append(options, fmt.Sprintf("End turn resolves %d %s attacks (Multiattack): %s", n, m.Name, a.Text)), nil

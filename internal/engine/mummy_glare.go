@@ -7,7 +7,11 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
+
+// mummyGroupNote is the turn of a Mummy among several creatures.
+const mummyGroupNote = "The Mummy takes no action: Edda supports its Dreadful Glare and Multiattack only against one character alone."
 
 type mummyGlareReceipt struct {
 	Save    srd521.SaveRoll `json:"save"`
@@ -15,10 +19,15 @@ type mummyGlareReceipt struct {
 	Source  string          `json:"source"`
 }
 
-func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter) error {
+// mummyGlare uses Dreadful Glare on the player: as the Mummy's Action, or with
+// multiattack as the part of a Multiattack its Action already paid for.
+func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, multiattack bool) error {
 	target := e.MummyGlareTarget()
+	if multiattack {
+		target = e.MummySees()
+	}
 	if target == uuid.Nil {
-		r.areaNotes = append(r.areaNotes, "Dreadful Glare needs one visible creature within 60 feet in the supported two-actor encounter.")
+		r.areaNotes = append(r.areaNotes, "Dreadful Glare needs one visible creature within 60 feet.")
 		return nil
 	}
 	mummy := e.Active().ID
@@ -35,8 +44,10 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter) erro
 		r.areaNotes = append(r.areaNotes, "You are still immune to this Mummy’s Dreadful Glare.")
 		return nil
 	}
-	if err := e.SpendMummyGlare(target); err != nil {
-		return ErrActionRefresh
+	if !multiattack {
+		if err := e.SpendMummyGlare(target); err != nil {
+			return ErrActionRefresh
+		}
 	}
 	saver, err := saverForFacts(ctx, r.tx, r.campaignID, mummy, target, "wisdom", "none", srd521.MummyGlareDC, e, nil)
 	if err != nil {
@@ -72,5 +83,26 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter) erro
 	}
 	r.mummyGlareSaves = append(r.mummyGlareSaves, receipt)
 	r.areaNotes = append(r.areaNotes, note)
+	return nil
+}
+
+// applyRottingFist puts the curse of a Rotting Fist that hit on the player. A
+// character the hit killed is dust, and nothing is cursed.
+func applyRottingFist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e *combat.Encounter, target uuid.UUID, action string, attack *srd521.AttackReceipt) error {
+	if !e.Foe.TurnsToDust(action) || attack.Outcome != "hit" && attack.Outcome != "critical-hit" || attack.ZeroHP != nil && attack.ZeroHP.After.Dead {
+		return nil
+	}
+	now, err := damageClock(ctx, tx, campaignID, e)
+	if err != nil {
+		return err
+	}
+	placed, err := PlaceCurse(ctx, tx, campaignID, target, srd521.Curse{ID: uuid.NewString(), Source: srd521.RottingFistSource, StartedAt: now})
+	if err != nil {
+		return err
+	}
+	attack.Condition = srd521.RottingFistHeld
+	if placed {
+		attack.Condition = srd521.RottingFistCursed
+	}
 	return nil
 }

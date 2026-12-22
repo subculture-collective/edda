@@ -106,10 +106,10 @@ func FoeRosterSlugs() []string {
 var foeImplemented = map[string][]string{
 	FoeMummy: {"monster/stat-block", "defense/damage-vulnerability", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision",
 		"action/saving-throw", "save/wis", "target/creature", "condition/frightened", "save/success-immunity",
-		// Multiattack and the complete Rotting Fist contract are retained,
-		// not playable. No discarded curse or invented damage-only attack.
 		"action/multiattack", "multiattack/additional-action", "action/melee-attack", "effect/bludgeoning-damage", "effect/necrotic-damage", "requirement/target-creature",
-		"effect/curse", "effect/no-hit-point-recovery", "effect/hit-point-maximum-no-reset", "effect/hit-point-maximum-reduction", "effect/die-at-zero-hit-points"},
+		"effect/curse", "effect/die-at-zero-hit-points",
+		// What the curse does while it lasts, retained.
+		"effect/no-hit-point-recovery", "effect/hit-point-maximum-no-reset", "effect/hit-point-maximum-reduction"},
 	FoeQuasit: {"monster/stat-block", "monster/skills", "defense/damage-resistance", "defense/damage-immunity", "defense/condition-immunity", "sense/darkvision", "trait/magic-resistance", "save/advantage-against-magic", "action/melee-attack", "effect/slashing-damage", "condition/poisoned",
 		"action/special", "action/spellcasting", "spell/invisibility", "spellcasting/no-components", "spellcasting/charisma-ability", "action/saving-throw", "limit/per-day", "save/wis", "target/creature", "condition/frightened", "save/repeat", "save/automatic-success", "effect/shape-shift", "effect/shapechange-form-limits", "effect/equipment-not-transformed"},
 	FoeSprite: {"monster/stat-block", "monster/skills", "action/melee-attack", "effect/piercing-damage",
@@ -321,16 +321,19 @@ var foeAttacks = map[string][]string{
 	FoeSprite:         {SpriteNeedleSword, SpriteEnchantingBow},
 	FoePseudodragon:   {"bite"},
 	FoeWight:          {WightSword, WightBow},
+	FoeMummy:          {MummyRottingFist},
 }
 
 // foeMultiattack is how many times a foe makes an attack when it picks it:
-// the Ghoul's Multiattack is two Bites, the Animated Armor's two Slams and
-// the Wight's two Necrotic Swords or two Necrotic Bows.
+// the Ghoul's Multiattack is two Bites, the Animated Armor's two Slams, the
+// Wight's two Necrotic Swords or two Necrotic Bows and the Mummy's two Rotting
+// Fists, with which it also uses Dreadful Glare.
 var foeMultiattack = map[string]map[string]int{
 	FoeGhoul:         {"bite": 2},
 	FoeAnimatedArmor: {"slam": 2},
 	FoeWight:         {WightSword: 2, WightBow: 2},
 	FoePseudodragon:  {"bite": 2},
+	FoeMummy:         {MummyRottingFist: 2},
 }
 
 // AttackCount is how many attacks the foe makes with its Attack action when

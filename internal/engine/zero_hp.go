@@ -107,7 +107,7 @@ func damagePlayerHit(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 // to 0 the character dies at once, without the 0 Hit Point flow. The caller
 // commits the reduction with ReduceHitPointMaximum.
 func damagePlayerDrain(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
-	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, nil, false, source, encounter, dice, false, false, true)
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, nil, false, source, encounter, dice, false, false, true, false)
 }
 
 // wakeStung ends a Sting's Unconscious condition on a character that took
@@ -155,15 +155,25 @@ func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd5
 // applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond
 // caster takes: it is already the amount to apply.
 func applyPlayerDamage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared bool) (*playerDamage, error) {
-	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, shared, false, false)
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, critical, source, encounter, dice, shared, false, false, false)
+}
+
+// damageFoeAttack applies one settled foe attack, id in the roster foe's own
+// record, to the player: every damage part is one hit.
+func damageFoeAttack(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, id string, attack *srd521.AttackReceipt, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
+	part := srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extraParts(attack), attack.Outcome == "critical-hit", source, encounter, dice, false, false, false, encounter.Foe.TurnsToDust(id))
 }
 
 // damagePlayerGroupedArea groups the damage parts of Ice Storm or Flame Strike as one instance.
 func damagePlayerGroupedArea(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*playerDamage, error) {
-	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, false, source, encounter, dice, false, true, false)
+	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, extra, false, source, encounter, dice, false, true, false, false)
 }
 
-func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared, mitigateAllParts, drainsMaximum bool) (*playerDamage, error) {
+// applyPlayerDamageWithMitigation is every damage helper above. drainsMaximum marks
+// damage that also lowers the Hit Point maximum, and dust an attack that turns
+// the character to dust if it reduces it to 0 Hit Points.
+func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, part srd521.DamagePart, extra []srd521.DamagePart, critical bool, source string, encounter *combat.Encounter, dice srd521.Dice, shared, mitigateAllParts, drainsMaximum, dust bool) (*playerDamage, error) {
 	var bond *game.WardingBond
 	var reduction *srd521.DamageReduction
 	now, err := damageClock(ctx, tx, campaignID, encounter)
@@ -334,6 +344,10 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			return nil, err
 		}
 	}
+	// Death outright leaves nothing for the features below to answer.
+	if dust && zero != nil && hp > 0 && after == 0 {
+		zero = srd521.DustDeath(zero)
+	}
 	if zero != nil && zero.Event == srd521.ZeroHPDropped && encounter.RageOf(actorID) != nil {
 		if after, zero, err = relentlessRage(ctx, tx, campaignID, actorID, stats, encounter, zero, dice); err != nil {
 			return nil, err
@@ -365,6 +379,8 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 				cause = srd521.DeathByMassiveDamage
 			case srd521.ZeroHPMaximum:
 				cause = srd521.DeathByHPMaximum
+			case srd521.ZeroHPDust:
+				cause = srd521.DeathByDust
 			}
 			if err := recordDeath(ctx, tx, campaignID, actorID, now, cause); err != nil {
 				return nil, err

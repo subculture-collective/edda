@@ -26,6 +26,9 @@ const (
 	// DeathByHPMaximum is a Hit Point maximum reaching 0. No revival restores
 	// a maximum, so Revivify and Raise Dead refuse it.
 	DeathByHPMaximum = "hit-point-maximum"
+	// DeathByDust leaves no body: every supported revival and Speak with Dead
+	// refuse it.
+	DeathByDust = "dust"
 
 	RevivifyMaxSeconds      = 60
 	RevivifyDiamondID       = "diamond"
@@ -74,7 +77,7 @@ func strictKey(data []byte, key string, out any) (found bool, err error) {
 
 // Revivable reports whether the creature whose stats or properties these are
 // can be revived by Revivify at campaign second now: its death is recorded,
-// was not from old age, and at most one minute of it counts. Time under Gentle
+// was not from old age and left a body, and at most one minute of it counts. Time under Gentle
 // Repose does not count. A missing, unreadable or future record is unknown.
 func Revivable(data []byte, now int) bool {
 	var death DeathRecord

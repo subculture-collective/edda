@@ -48,3 +48,41 @@ func TestMummyGlareRequiresLiveSightAndOneNormalAction(t *testing.T) {
 		t.Fatal("same Action used twice")
 	}
 }
+
+// #1708: the Mummy walks its 20 feet, uses its Fists only within 5 feet, and
+// its Multiattack's Glare needs the same sight without a second Action.
+func TestMummyApproachesAndUsesItsFists(t *testing.T) {
+	_, v, err := srd521.FoeRecord(srd521.FoeMummy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		from, to int
+		attack   string
+	}{{5, 5, srd521.MummyRottingFist}, {25, 5, srd521.MummyRottingFist}, {30, 10, ""}} {
+		player, mummy := uuid.New(), uuid.New()
+		e, err := NewEncounter(EncounterActor{ID: player, Name: "Target", HP: 10}, EncounterActor{ID: mummy, Name: "Mummy", HP: 58, Speed: 20}, 0, &queueEncounterDice{3, 15})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.Foe = &srd521.FoeStatBlock{Slug: srd521.FoeMummy, Version: v, Size: "medium"}
+		if e.Active().ID != mummy {
+			e.Advance()
+		}
+		e.Space = foeSpace(tc.from)
+		_, attack, err := e.FoeTurn()
+		if err != nil || attack != tc.attack || *e.Space.DistanceFeet != tc.to {
+			t.Fatalf("from %d feet: %q at %d feet, %v", tc.from, attack, *e.Space.DistanceFeet, err)
+		}
+		if err := e.Spend(mummy, srd521.MartialAttack); err != nil {
+			t.Fatal(err)
+		}
+		if e.MummyGlareTarget() != uuid.Nil || e.MummySees() != player {
+			t.Fatal("the Glare of a Multiattack is part of the Action already spent")
+		}
+	}
+	p := &srd521.FoeStatBlock{Slug: srd521.FoeMummy, Version: v, Size: "medium"}
+	if MeleeAttack(p) != srd521.MummyRottingFist || MeleeAttackOn(p, "humanoid", srd521.Conditions{}) != "" {
+		t.Fatal("a Mummy strikes a character, not another creature")
+	}
+}

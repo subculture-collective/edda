@@ -14,8 +14,10 @@ const DeathSave = "death-save"
 
 // Zero-HP receipt events.
 const (
-	ZeroHPDropped        = "dropped-to-0"
-	ZeroHPMassiveDamage  = "massive-damage"
+	ZeroHPDropped       = "dropped-to-0"
+	ZeroHPMassiveDamage = "massive-damage"
+	// ZeroHPDust is a drop to 0 HP that turns the character to dust.
+	ZeroHPDust           = "turned-to-dust"
 	ZeroHPDamageAtZero   = "damage-at-0"
 	ZeroHPDeathSave      = "death-save"
 	ZeroHPStableRecovery = "stable-recovery"

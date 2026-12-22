@@ -102,7 +102,7 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 |---|---|---|
 | Creature or other character | `srd521_spell_target` | `profile` (`spell-target-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `willing`; a creature adds `max_hp` and `dexterity_save_modifier` |
 | The caster | `srd521_spell_point` | `profile` (`sphere-point-v1`), `location_id`, `hidden`, `distance_feet` (at most 60), `line_of_sight`, `creature_ids` (those within 30 feet of the point) |
-| Dead creature or character | `srd521_death` | `profile` (`death-v1`), `died_at` (campaign second), `cause` (`damage`, `massive-damage`, `death-saves`, `instant-death` or `old-age`) |
+| Dead creature or character | `srd521_death` | `profile` (`death-v1`), `died_at` (campaign second), `cause` (`damage`, `massive-damage`, `death-saves`, `instant-death`, `old-age` or `dust`, which leaves no body to revive) |
 | Dead creature | `srd521_remains` | `profile` (`remains-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover` |
 | NPC row | `srd521_sense` | `profile` (`sense-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `direction`, `barrier`, `sense` (`creature-type`, `hallow`, `poison`, `poisonous-creature`, `magical-contagion`), `kind` |
 | NPC row for an object | `srd521_locate` | `profile` (`locate-object-v1`), `actor_ids`, `location_id` (the caster's), `kind`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path` |

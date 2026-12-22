@@ -19,7 +19,8 @@ narration, a client's claim or an ordinary spell is never a curse.
 An entry in `srd521_curses` holds an `id`, the `source` and `started_at` in
 campaign seconds. The source says what the curse does. `srd521.DecodeCurses`
 refuses a source that places no curse, a repeated ID and an unknown field. A
-second curse from the same source adds nothing.
+second curse from the same source adds nothing. In play the Mummy's
+[Rotting Fist](mummy-glare.md#rotting-fist) places one.
 
 `engine.PlaceCurse` is the trusted adapter that adds an entry. It takes a curse
 built by the source's own resolver, never client input. No public route writes
@@ -66,6 +67,8 @@ stores as one number does not change.
 
 ## Limits
 
+- What Rotting Fist's curse does while it lasts is not played yet: it does not stop
+  healing or lower the Hit Point maximum (#1709).
 - Nothing in play lowers an ability score yet, so only tests call
   `ReduceAbilityScore`.
 - No rest ends a curse or a reduction.
