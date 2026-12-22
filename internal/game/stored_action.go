@@ -89,11 +89,13 @@ type StoredAction struct {
 	HealingTargets []HealingTarget
 	// Inspiration is the recipients a Bardic Inspiration die may go to.
 	Inspiration []InspirationTarget
-	Equipment   *srd521.EquipmentReceipt
-	Build       *srd521.Build
-	Clock       int
-	Preview     *ActionPreview
-	Targets     []MartialTarget
+	// Species is what a species action does.
+	Species   *SpeciesPlan `json:"-"`
+	Equipment *srd521.EquipmentReceipt
+	Build     *srd521.Build
+	Clock     int
+	Preview   *ActionPreview
+	Targets   []MartialTarget
 	// Allies are the legal allies an encounter start brings in with their
 	// group.
 	Dragon        *combat.EncounterActor

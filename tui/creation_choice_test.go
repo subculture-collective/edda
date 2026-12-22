@@ -544,3 +544,30 @@ func TestTUIMysticArcanumReplacement(t *testing.T) {
 		t.Fatal("request remained")
 	}
 }
+
+// A species trait's action goes through the same list, preview and
+// confirmation, but isn't taken once.
+func TestTUISpeciesTraitAction(t *testing.T) {
+	m := &creationChoiceMock{choices: []srd521.CreationChoice{{Kind: srd521.SpeciesAction, EntryID: srd521.StonecunningEntry, Label: "Stonecunning"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) string {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+		return a.narrativeView().View()
+	}
+	if view := send("/choices"); !strings.Contains(view, "/choose "+srd521.StonecunningEntry+": Stonecunning") || !strings.Contains(view, "again") || strings.Contains(view, "taken once") {
+		t.Fatal(view)
+	}
+	send("/choose " + srd521.StonecunningEntry)
+	send("/confirm-choice")
+	if len(m.requests) != 1 || m.requests[0].Intent.Kind != srd521.SpeciesAction || m.requests[0].Intent.EntryID != srd521.StonecunningEntry {
+		t.Fatalf("requests: %+v", m.requests)
+	}
+}

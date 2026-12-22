@@ -51,7 +51,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// The locked preparation authorized this particular held focus for this
 	// cast only. Never save its equipment position as a fixture focus bit.
 	usedFocus := plan.Focus.ID != uuid.Nil
-	if usedFocus {
+	supplied := usedFocus || plan.SpeciesMaterial
+	if supplied {
 		envelope.Build.Casting.Focus = true
 	}
 	// Beginning a concentration cast stages auxiliary spell state as well as
@@ -63,7 +64,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		liveImage = &plan.MajorImageMove.Before
 	}
 	r, err := srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, liveImage)
-	if usedFocus {
+	if supplied {
 		envelope.Build.Casting.Focus = false
 	}
 	if err != nil || len(targets) == 0 {

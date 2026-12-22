@@ -187,6 +187,12 @@ type CharacterSheet struct {
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.
 	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
+	// SpeciesActions are the actions the character's species traits give, and
+	// the clockwork devices in reach. A sheet that is served carries them.
+	SpeciesActions []CreationChoice `json:"species_actions,omitempty"`
+	// LineageCantrips are the Wizard cantrips a High Elf can take in place of
+	// its own as a Long Rest finishes.
+	LineageCantrips []CreationOption `json:"lineage_cantrips,omitempty"`
 	// PaladinReplacement is open after a Long Rest the Paladin has not yet
 	// used to replace a prepared spell.
 	PaladinReplacement *PaladinReplacement `json:"paladin_replacement,omitempty"`

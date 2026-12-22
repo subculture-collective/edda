@@ -360,6 +360,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			add("  Origin: %s", source.Origin)
 		}
 	}
+	if len(sheet.Senses) > 0 {
+		lines = section(lines, "Senses")
+		for _, sense := range sheet.Senses {
+			add("%s: %d feet", sense.Label, sense.Feet)
+		}
+	}
 	if sheet.Prone {
 		lines = section(lines, "Conditions")
 		add("Prone")

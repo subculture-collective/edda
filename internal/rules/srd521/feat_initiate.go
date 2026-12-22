@@ -539,8 +539,8 @@ func initiateRecovery(b *Build, sheet *CharacterSheet, event *RechargeEvent, app
 			}
 		}
 	}
-	// A Long Rest's sleep ends concentration.
-	if apply && b.Casting.Concentration != nil {
+	// A Long Rest's sleep ends concentration. An Elf in a Trance stays awake.
+	if c := b.Casting.Concentration; apply && c != nil && (!HasSpeciesTrait(sheet, TraitTrance) || c.ExpiresAt <= event.CompletedAt) {
 		b.Casting.Concentration = nil
 	}
 	return changes

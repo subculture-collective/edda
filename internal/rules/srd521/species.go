@@ -26,6 +26,10 @@ type SpeciesRecord struct {
 	// Used counts the spent uses of each limited trait or free spell, by its
 	// resource ID. A finished Long Rest clears it.
 	Used map[string]int `json:"used,omitempty"`
+	// TremorsenseUntil is the campaign second a Dwarf's Stonecunning ends.
+	TremorsenseUntil int `json:"tremorsense_until,omitempty"`
+	// Devices are the Rock Gnome's clockwork devices.
+	Devices []ClockworkDevice `json:"devices,omitempty"`
 }
 
 const (
@@ -149,7 +153,7 @@ var speciesTable = map[string]speciesEntry{
 		traits: []speciesTrait{
 			{id: TraitDwarvenResilience, label: "Dwarven Resilience (Resistance to Poison damage; Advantage on saving throws against being Poisoned)", level: 1, playable: true},
 			{id: TraitDwarvenToughness, label: "Dwarven Toughness (Hit Point maximum +1 for each level)", level: 1, playable: true},
-			{id: TraitStonecunning, label: "Stonecunning", level: 1, uses: ProficiencyBonus},
+			{id: TraitStonecunning, label: "Stonecunning (Bonus Action on stone: Tremorsense 60 feet for 10 minutes)", level: 1, uses: ProficiencyBonus, playable: true},
 		},
 	},
 	"elf": {
@@ -162,7 +166,7 @@ var speciesTable = map[string]speciesEntry{
 		},
 		traits: []speciesTrait{
 			{id: TraitFeyAncestry, label: "Fey Ancestry (Advantage on saving throws against being Charmed)", level: 1, playable: true},
-			{id: TraitTrance, label: "Trance (a Long Rest takes 4 hours; magic can't put you to sleep)", level: 1},
+			{id: TraitTrance, label: "Trance (a Long Rest takes 4 hours; magic can't put you to sleep)", level: 1, playable: true},
 		},
 	},
 	"gnome": {
@@ -171,7 +175,7 @@ var speciesTable = map[string]speciesEntry{
 		lineages: []speciesLineage{
 			{id: "forest-gnome", name: "Forest Gnome", summary: "Minor Illusion, and Speak with Animals without a slot as often as your Proficiency Bonus.", spells: []speciesSpell{{id: MinorIllusionSpell, level: 1}, {id: SpeakWithAnimalsSpell, level: 1, uses: ProficiencyBonus}}},
 			{id: "rock-gnome", name: "Rock Gnome", summary: "Mending, Prestidigitation and small clockwork devices.", spells: []speciesSpell{{id: MendingSpell, level: 1}, {id: PrestidigitationSpell, level: 1}},
-				traits: []speciesTrait{{id: TraitClockworkDevice, label: "Clockwork devices", level: 1}}},
+				traits: []speciesTrait{{id: TraitClockworkDevice, label: "Clockwork devices (up to three Tiny devices, each with one Prestidigitation effect)", level: 1, playable: true}}},
 		},
 		traits: []speciesTrait{{id: TraitGnomishCunning, label: "Gnomish Cunning (Advantage on Intelligence, Wisdom and Charisma saving throws)", level: 1, playable: true}},
 	},
@@ -356,6 +360,12 @@ func (r SpeciesRecord) validate(level int) error {
 		if s, listed := WizardListSpell(r.Cantrip); r.Lineage != "high-elf" || !listed || s.Level != 0 {
 			return fmt.Errorf("only a High Elf changes its cantrip, to another Wizard cantrip")
 		}
+	}
+	if err := r.validateDevices(); err != nil {
+		return err
+	}
+	if r.TremorsenseUntil < 0 || r.TremorsenseUntil > 0 && r.ID != "dwarf" {
+		return fmt.Errorf("only a Dwarf has Stonecunning")
 	}
 	limits := map[string]int{}
 	for _, t := range r.traits(level) {
@@ -571,6 +581,9 @@ func applySpecies(sheet *CharacterSheet, stats []byte, level int) error {
 	}
 	for _, damage := range r.resistances() {
 		sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "species-" + damage, DamageType: damage, Name: r.Label(), Origin: r.source(), Ends: "never: it is part of your species"})
+	}
+	if r.Lineage == "high-elf" {
+		sheet.LineageCantrips = lineageCantrips(sheet, stats, level)
 	}
 	for _, t := range r.traits(level) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{t.id, t.label, r.source(), t.playable})

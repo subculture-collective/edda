@@ -60,13 +60,18 @@ func LongRestWait(last *int, now int) string {
 }
 
 // FeatureLongRest completes one Long Rest for a class feature fixture under
-// the caller's transaction: at least 8 hours, at least 6 of them asleep. It
-// needs at least 1 HP and 16 hours since the last one finished. A completed
+// the caller's transaction: at least 8 hours, at least 6 of them asleep, or an
+// Elf's 4 hours in a Trance. It needs at least 1 HP and 16 hours since the
+// last one finished. A completed
 // rest restores all HP and Hit Dice and emits LongRestCompleted. A rest
 // stopped after at least one hour gives a Short Rest's benefits without
 // spending Hit Dice, and emits RestCompleted. Edda models no Exhaustion or
 // reduced maximum HP or ability scores, so there are none to restore.
 func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int) (*EffectReceipt, error) {
+	if reason := RestCantripReason(sheet, LongRest, entry); reason != "" {
+		return nil, fmt.Errorf("lineage cantrip refused: %s", reason)
+	}
+	entry, cantrip, _ := SplitRestCantrip(entry)
 	if reason := RestResilienceReason(b, sheet, entry); reason != "" {
 		return nil, fmt.Errorf("Fiendish Resilience refused: %s", reason)
 	}
@@ -87,6 +92,9 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	if reason := LongRestWait(*last, now); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
+	if reason := LongRestStopReason(sheet, stopped); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
 	// The Wizard changes its spells as the rest finishes, so a refused choice
 	// refuses the whole rest before anything changes.
 	if err := applyLongRestChoices(b, hitDiceLevel(sheet), choices); err != nil {
@@ -99,12 +107,16 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		r.Recharge = &RechargeEvent{Event: RestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/short-rest")
 	} else {
-		r.TimeAfter = now + (8+resumed)*3600
+		r.TimeAfter = now + (LongRestHours(sheet)+resumed)*3600
 		r.HPAfter = sheet.MaxHP.Value
 		_, level := hitDiceResource(sheet)
 		b.HitDice = level
 		*last = &r.TimeAfter
 		r.Reason = "Completed an eight-hour Long Rest, at least six hours asleep; all HP and Hit Dice recovered."
+		if HasSpeciesTrait(sheet, TraitTrance) {
+			r.Reason = "Completed a four-hour Long Rest in a Trance, awake throughout; all HP and Hit Dice recovered."
+			r.SourceIDs = append(r.SourceIDs, sheet.species.source())
+		}
 		if resumed > 0 {
 			r.Reason = fmt.Sprintf("Completed a Long Rest resumed after %d interruptions, one extra hour each; all HP and Hit Dice recovered.", resumed)
 		}
@@ -139,6 +151,9 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		return nil, err
 	}
 	if err := applyRestResilience(b, sheet, resilience, r); err != nil {
+		return nil, err
+	}
+	if err := applyRestCantrip(b, sheet, cantrip, r); err != nil {
 		return nil, err
 	}
 	return r, nil

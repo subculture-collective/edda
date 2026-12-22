@@ -463,7 +463,10 @@ type TurnBudget struct {
 type Encounter struct {
 	DragonBreath []*srd521.DraconicBreathReceipt `json:"-"`
 	// Actual current location precipitation is re-read from its GM owner.
-	SceneWeather                  string       `json:"-"`
+	SceneWeather string `json:"-"`
+	// Felt are the foes the player can't see but locates by Tremorsense. It is
+	// worked out again for every preview and confirmation.
+	Felt                          []uuid.UUID  `json:"-"`
 	OilSquare                     *OilSquare   `json:"oil_square,omitempty"`
 	Ice                           *SlipperyIce `json:"slippery_ice,omitempty"`
 	iceStep                       string
@@ -791,7 +794,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -1415,6 +1418,10 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 	facts, err := srd521.ConditionAttack(e.seenBy(*e.player(), *e.npc()), e.seenBy(*e.npc(), *e.player()), distance <= 5, e.Sees)
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
+	}
+	if slices.Contains(e.Felt, e.npc().ID) && !slices.Contains(facts.Disadvantage, srd521.TargetObscured) {
+		facts.Disadvantage = append(facts.Disadvantage, srd521.TremorsenseUnseen)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.TremorsenseSourceID)
 	}
 	exposed := e.AdvantageAgainst(e.npc().ID, e.player().ID)
 	facts.Advantage = append(facts.Advantage, exposed.Labels...)

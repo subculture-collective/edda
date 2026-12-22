@@ -463,6 +463,11 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		if weather != nil {
 			scene.WeatherMode = weather.Mode
 		}
+		ground, err := game.ReadSceneGround(ctx, e.baseDB, campaign, pc.CurrentLocationID)
+		if err != nil {
+			return nil, err
+		}
+		scene.GroundRevision, scene.GroundMode = game.GroundRevision(pc, ground), ground.Ground()
 	}
 	scene.Nutrition, err = game.PrepareNutritionPlan(ctx, e.baseDB, c, pc, encounter, false)
 	if err != nil {

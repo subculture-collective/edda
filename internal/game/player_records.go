@@ -335,6 +335,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		}
 		sheet.PassivePerception = srd521.ProjectPassivePerception(sheet.Skills["perception"], sources...)
 	}
+	if err := ApplySpeciesActions(ctx, database, campaignID, actor, sheet, now); err != nil {
+		return fmt.Errorf("read species actions: %w", err)
+	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)
 	}

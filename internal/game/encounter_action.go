@@ -520,6 +520,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.BardicInspirationGive {
 		return prepareBardicInspiration(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.Kind == srd521.SpeciesAction {
+		return prepareSpeciesAction(ctx, database, campaign, pc, intent, lock)
+	}
 	if intent.Kind == srd521.FontOfInspirationUse {
 		return prepareFontOfInspiration(ctx, database, campaign, pc, intent, lock)
 	}
@@ -912,6 +915,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 			p.ExpectedRevision = fmt.Sprintf("lit-v1:%x", sha256.Sum256(encoded))
 		}
+		tremorsense := 0
+		if active {
+			if tremorsense, err = feltThroughStone(ctx, database, campaign.ID, pc, encounter, result.Clock); err != nil {
+				return nil, err
+			}
+			if tremorsense > 0 {
+				p.ExpectedRevision = fmt.Sprintf("felt-v1:%x", sha256.Sum256([]byte(p.ExpectedRevision)))
+			}
+		}
 		legal := []MartialTarget{}
 		p.Targets = []ActionTarget{}
 		// A start brings in a whole encounter group: its beasts that have Pack
@@ -979,9 +991,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					_, spatialErr = WeaponSpace(target.Space, weapon, true)
 				}
 				// A creature ruled inside a Heavily Obscured area can't be seen.
-				if spatialErr == nil && active && encounter.Unseen(target.ID) {
-					spatialErr = fmt.Errorf("You can't see this target; unseen attacks need a GM ruling.")
-				}
+				unseen := spatialErr == nil && active && encounter.Unseen(target.ID)
 				// Hurl Through Hell sent it through the Lower Planes.
 				if spatialErr == nil && active && encounter.Away(target.ID) {
 					spatialErr = fmt.Errorf("%s", awayReason)
@@ -994,6 +1004,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					if err != nil {
 						spatialErr = err
 					} else if !sight.Seen {
+						unseen = true
+					}
+				}
+				// Tremorsense still locates a creature on the same stone.
+				if spatialErr == nil && unseen {
+					if target.felt(tremorsense) {
+						encounter.Felt = append(encounter.Felt, target.ID)
+						p.Options = append(p.Options, fmt.Sprintf("Tremorsense: you can't see %s, but you feel where it stands. Your attack has Disadvantage.", target.Name))
+					} else {
 						spatialErr = fmt.Errorf("You can't see this target; unseen attacks need a GM ruling.")
 					}
 				}
