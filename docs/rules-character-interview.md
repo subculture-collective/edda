@@ -9,7 +9,9 @@ The versioned tool proposes structured `rules_choices`: origin, class and
 background. Human Soldier Fighter and Human Acolyte Cleric select exactly the
 fixed builds documented in [character creation](character-projection.md) and
 [caster creation](spell-actions.md). Required feats, skill choices, ability
-scores, equipment and spells come from that catalogue. The interview cannot
+scores, equipment and spells come from that catalogue. The guided form, not the
+interview, makes [the other ten classes and other builds](class-creation.md). The
+interview cannot
 invent or override these mechanics. The player reviews the same detailed
 confirmation as guided creation and explicitly begins generation.
 

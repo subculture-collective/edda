@@ -131,7 +131,7 @@ func barbarianAdvance(t LevelTransition, b *Build) (LevelTransition, bool) {
 }
 
 func projectBarbarianProgression(sheet *CharacterSheet, c *BarbarianChoices, level, hp int) {
-	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
+	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
 	if level >= fastMovementLevel {
 		speed = append(speed, Term{"Fast Movement", fastMovementFeet, fastMovementSource})
 	}

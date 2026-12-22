@@ -30,7 +30,7 @@ type acidArrowConfirmedMsg struct {
 	err    error
 }
 
-const acidArrowUsage = "On the isolated Wizard's encounter turn, use /acid-arrow to preview; then /confirm-acid-arrow or /cancel-acid-arrow."
+const acidArrowUsage = "On your Wizard's encounter turn, use /acid-arrow to preview; then /confirm-acid-arrow or /cancel-acid-arrow."
 
 // updateAcidArrow handles the Acid Arrow commands and their results. It
 // reports whether the message belonged to them.

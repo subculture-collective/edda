@@ -15,7 +15,7 @@ func startingHumanSize(selected *string, build *srd521.SupportedBuild) (humanSta
 	if selected == nil {
 		return "", nil
 	}
-	if build == nil || build.Origin != "Human" || build.Class != "Cleric" || build.Background != "Acolyte" {
+	if build == nil || build.Pending() || build.Origin != "Human" || build.Class != "Cleric" || build.Background != "Acolyte" {
 		return "", ErrStartingHumanSize
 	}
 	switch *selected {

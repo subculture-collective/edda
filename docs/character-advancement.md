@@ -127,7 +127,7 @@ multiclassing on pp. 22–25. See [attribution and adaptations](srd-5.2.1-confor
 Production admission and end-to-end qualification remain separate under #728.
 
 **Starting as a Fighter.** A level 1 creation fixture with `fighter_admission`
-requires a completed Human Soldier origin, matching scores and skills, one
+requires a completed Human origin, matching scores and skills, one
 Fighting Style, three distinct weapon masteries, a d10 Hit Die, full HP and
 zero XP. Review the choices in the character menu or use `/choices` and
 `/choose a`, `/choose b` or `/choose c`. Confirming the package adds the

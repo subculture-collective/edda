@@ -528,8 +528,50 @@ export interface CampaignProfile {
   political_complexity: string;
 }
 
+// One level 1 character's class choices: option IDs from CreationCatalogue.
+export interface StartingChoices {
+  alignment: string;
+  size: string;
+  class_skills: string[];
+  style?: string;
+  masteries?: string[];
+  expertise?: string[];
+  order?: string;
+  instruments?: string[];
+  tool?: string;
+  language?: string;
+  invocation?: string;
+  cantrips?: string[];
+  book?: string[];
+  prepared?: string[];
+}
+
+export interface CreationOption {
+  id: string;
+  name: string;
+}
+
+export interface CreationPick {
+  field: string;
+  label: string;
+  count: number;
+  list: boolean;
+  options: CreationOption[];
+  within?: string;
+  extra?: { option: string; count: number };
+}
+
+// GET /campaigns/start/creation-options: what each class chooses at level 1.
+export interface CreationCatalogue {
+  classes: { id: string; name: string; hit_die: number; background: string; abilities: Record<string, number>; summary: string; picks: CreationPick[] }[];
+  backgrounds: { id: string; name: string; skills: string[]; tool?: string; abilities: string[] }[];
+  alignments: CreationOption[];
+  human_skills: CreationOption[];
+  notes: string[];
+}
+
 export interface CharacterProfile {
-  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b'; warlock?: { alignment: string; class_skills: string[]; invocation: string; cantrips: string[]; prepared: string[] } };
+  rules_choices?: { origin: string; class: string; background: string; equipment?: 'a' | 'b'; choices?: StartingChoices };
   name: string;
   concept: string;
   background: string;

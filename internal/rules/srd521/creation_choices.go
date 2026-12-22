@@ -100,10 +100,14 @@ type CreationChoiceFixture struct {
 	// WizardAdmission is the isolated level-one Wizard row. Its spellbook is
 	// checked before starting-equipment confirmation makes the caster fixture
 	// playable.
-	WizardAdmission  *WizardAdmission  `json:"wizard_admission,omitempty"`
-	DruidAdmission   *DruidAdmission   `json:"druid_admission,omitempty"`
-	WarlockAdmission *WarlockAdmission `json:"warlock_admission,omitempty"`
-	RangerAdmission  *RangerAdmission  `json:"ranger_admission,omitempty"`
+	WizardAdmission  *WizardAdmission       `json:"wizard_admission,omitempty"`
+	DruidAdmission   *DruidAdmission        `json:"druid_admission,omitempty"`
+	WarlockAdmission *WarlockAdmission      `json:"warlock_admission,omitempty"`
+	RangerAdmission  *RangerAdmission       `json:"ranger_admission,omitempty"`
+	ClericAdmission  *ClericAdmission       `json:"cleric_admission,omitempty"`
+	PaladinAdmission *PaladinAdmission      `json:"paladin_admission,omitempty"`
+	RogueAdmission   *RogueAdmission        `json:"rogue_admission,omitempty"`
+	MonkAdmission    *MonkStartingAdmission `json:"monk_admission,omitempty"`
 	// Trusted fixture state only. Both package options checkpoint the same
 	// pre-existing facts. Neither equipment nor client input supplies grants.
 	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
@@ -130,7 +134,7 @@ type BarbarianAdmission struct {
 }
 
 // FighterAdmission holds the verified origin, Fighting Style, and Weapon
-// Mastery choices for the one supported Human Soldier Fighter fixture.
+// Mastery choices of a level-one Fighter.
 type FighterAdmission struct {
 	Origin    ClassOrigin `json:"origin"`
 	Style     string      `json:"style"`
@@ -261,8 +265,7 @@ func (f *CreationChoiceFixture) validFighterAdmission(b *Build, level int) bool 
 	}
 	a := f.FighterAdmission
 	choices := FighterChoices{Style: a.Style, Masteries: a.Masteries}
-	return a.Origin.Class == "fighter" && a.Origin.Species == "human" && a.Origin.Background == "soldier" &&
-		f.validAdmissionOrigin(b, level, a.Origin) && ValidateFighterChoices(&choices, level, "") == nil &&
+	return a.Origin.Class == "fighter" && f.validAdmissionOrigin(b, level, a.Origin) && ValidateFighterChoices(&choices, level, "") == nil &&
 		correctMasteryKinds(choices.Masteries, FighterMasteryWeapons(), 3)
 }
 
@@ -276,7 +279,7 @@ func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) boo
 }
 
 func (f *CreationChoiceFixture) admissionOriginComplete(abilities map[string]int) bool {
-	if f == nil || (f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil && f.RangerAdmission == nil) || f.Origin == nil {
+	if !f.admitted() || f.Origin == nil {
 		return false
 	}
 	if choices, err := f.Origin.options(); err != nil || len(choices) != 0 {
@@ -292,7 +295,7 @@ func (f *CreationChoiceFixture) BardFeatureFixture(b *Build, level int) (*Featur
 	if !f.validBardAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
 		return nil, nil, fmt.Errorf("a complete authorized Bard admission is required")
 	}
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"]), BardInstruments: slices.Clone(f.BardAdmission.Instruments)}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: BardCastProfile, Entitled: true, Spells: slices.Clone(f.BardAdmission.Spells)}}, nil
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: startingArmorClass(b.Abilities), BardInstruments: slices.Clone(f.BardAdmission.Instruments)}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: BardCastProfile, Entitled: true, Spells: slices.Clone(f.BardAdmission.Spells)}}, nil
 }
 
 // SorcererFeatureFixture returns Sorcerer's initial resource and casting
@@ -302,7 +305,7 @@ func (f *CreationChoiceFixture) SorcererFeatureFixture(b *Build, level int) (*Fe
 	if !f.validSorcererAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
 		return nil, nil, fmt.Errorf("a complete authorized Sorcerer admission is required")
 	}
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, SorcererTraining: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"])}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true, Spells: slices.Clone(f.SorcererAdmission.Spells)}}, nil
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, SorcererTraining: true, ArmorClass: startingArmorClass(b.Abilities)}, &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true, Spells: slices.Clone(f.SorcererAdmission.Spells)}}, nil
 }
 
 // WizardFeatureFixture returns Wizard's initial resource and casting
@@ -315,7 +318,7 @@ func (f *CreationChoiceFixture) WizardFeatureFixture(b *Build, level int) (*Feat
 	a := f.WizardAdmission
 	book, _ := InitialSpellbook(a.Cantrips, a.Book)
 	book.Prepared = slices.Clone(a.Prepared)
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, WizardTraining: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"]), Spellbook: book}, &CastingBuild{Verbal: true, Somatic: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true}}, nil
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, WizardTraining: true, ArmorClass: startingArmorClass(b.Abilities), Spellbook: book}, &CastingBuild{Verbal: true, Somatic: true, SpellCohort: &SpellCohortFixture{Profile: ArcaneCastProfile, Entitled: true}}, nil
 }
 
 // BarbarianFeatureFixture returns the only saved form of a completed isolated
@@ -438,10 +441,10 @@ var creationChoiceClasses = map[string]creationChoiceClass{
 	"wizard":    {"Wizard", 6, 4, []string{"intelligence", "wisdom"}},
 }
 
-// creationChoiceKind is the choice a class has at a level, or "". The Cleric
-// takes its starting equipment in the supported Human Cleric creation instead.
-func creationChoiceKind(class string, level int) string {
-	if _, ok := classStartingEquipment[class]; ok && level == startingEquipmentLevel && class != "cleric" {
+// creationChoiceKind is the choice a class has at a level, or "". A Cleric
+// without an admission takes its starting equipment at creation instead.
+func (f *CreationChoiceFixture) creationChoiceKind(class string, level int) string {
+	if _, ok := classStartingEquipment[class]; ok && level == startingEquipmentLevel && (class != "cleric" || f.ClericAdmission != nil) {
 		return ChooseStartingEquipment
 	}
 	if _, ok := classSubclass(class); ok && level == subclassLevel {
@@ -463,7 +466,7 @@ func IsCreationChoiceFixture(sheet *CharacterSheet) bool {
 func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.CreationChoices
 	class, known := creationChoiceClasses[b.Class]
-	kind := creationChoiceKind(b.Class, level)
+	kind := f.creationChoiceKind(b.Class, level)
 	power, hasPower := powerChoices[b.Class]
 	// Higher-level Champion fixtures represent a choice already made at
 	// Fighter 3. They cannot select a subclass or gain public admission.
@@ -479,28 +482,7 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if !known || kind == "" || f.Profile != CreationChoiceFixtureProfile || !f.Entitled || b.Bard != nil || b.Barbarian != nil || martialOrCasterFields(b) || b.Armor != "none" || len(b.Expertise) > 0 {
 		return nil, unsupported
 	}
-	if f.BarbarianAdmission != nil && !f.validBarbarianAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.FighterAdmission != nil && !f.validFighterAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.BardAdmission != nil && !f.validBardAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.SorcererAdmission != nil && !f.validSorcererAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.WizardAdmission != nil && !f.validWizardAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.DruidAdmission != nil && !f.validDruidAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.WarlockAdmission != nil && !f.validWarlockAdmission(b, level) {
-		return nil, unsupported
-	}
-	if f.RangerAdmission != nil && !f.validRangerAdmission(b, level) {
+	if f.admitted() && !f.validAdmission(b, level) {
 		return nil, unsupported
 	}
 	if (b.Class == "bard" && f.BardAdmission == nil) || (b.Class == "sorcerer" && f.Origin != nil && f.SorcererAdmission == nil) || (b.Class == "wizard" && f.Origin != nil && f.WizardAdmission == nil) {
@@ -543,14 +525,14 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
-	if (f.BarbarianAdmission != nil || f.FighterAdmission != nil || f.BardAdmission != nil || f.SorcererAdmission != nil || f.WizardAdmission != nil || f.DruidAdmission != nil || f.WarlockAdmission != nil || f.RangerAdmission != nil) && (xp != 0 || hp != sheet.MaxHP.Value) {
+	if f.admitted() && (xp != 0 || hp != sheet.MaxHP.Value) {
 		return nil, unsupported
 	}
 	// Armor Class is not derived: some of these classes replace the unarmored
 	// formula, and a starting package equips nothing.
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
-	if f.Origin != nil && ((f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil && f.RangerAdmission == nil) || !f.admissionOriginComplete(b.Abilities)) {
-		if level != 1 || (b.Class != "barbarian" && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil && f.RangerAdmission == nil) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+	if f.Origin != nil && !f.admissionOriginComplete(b.Abilities) {
+		if level != 1 || (b.Class != "barbarian" && !f.admitted()) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
 			return nil, unsupported
 		}
 		if len(f.Origin.Adjustment) > 0 {
@@ -596,6 +578,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 				}
 				if b.Class == "ranger" && f.RangerAdmission != nil {
 					label += ". " + RangerAdmissionSummary(f.RangerAdmission)
+				}
+				if summary := f.AdmissionSummary(); summary != "" {
+					label += ". " + summary
 				}
 				sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, id, label, tool})
 			}

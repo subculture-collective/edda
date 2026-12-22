@@ -145,7 +145,7 @@ func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditi
 		sheet.Defenses["armor-class"] = derived(terms...)
 		sheet.UntrainedArmor = untrainedHeavyArmor
 	}
-	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
+	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
 	if level >= fastMovementLevel {
 		label, bonus := "Fast Movement (no Heavy armor)", fastMovementFeet
 		if heavy {

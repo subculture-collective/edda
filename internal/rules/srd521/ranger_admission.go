@@ -27,7 +27,7 @@ func (f *CreationChoiceFixture) RangerFeatureFixture(b *Build, level int) (*Feat
 	if !f.validRangerAdmission(b, level) || !f.admissionOriginComplete(b.Abilities) {
 		return nil, nil, fmt.Errorf("a complete authorized Ranger admission is required")
 	}
-	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: 10 + abilityModifier(b.Abilities["dexterity"])},
+	return &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true, ArmorClass: startingArmorClass(b.Abilities)},
 		&CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: RangerCastProfile, Entitled: true, Spells: slices.Clone(f.RangerAdmission.Spells)}}, nil
 }
 

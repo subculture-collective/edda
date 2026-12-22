@@ -147,7 +147,7 @@ func ChooseRangerExpertise(b *Build, level int, skills []string) error {
 // applies. A creature at 0 Hit Points is Unconscious and its Speed is 0, which
 // also zeroes the Climb and Swim Speeds that equal it.
 func rangerSpeed(level, hp int) *Value {
-	speed := []Term{term("Walking Speed (Human fixture)", humanSpeedFeet, "species/human")}
+	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
 	if level >= rovingLevelMin {
 		speed = append(speed, Term{Label: "Roving (no Heavy armor)", Value: RovingFeet, SourceID: rovingSource})
 	}

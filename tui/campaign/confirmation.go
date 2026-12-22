@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/internal/world"
 	"git.subcult.tv/subculture-collective/edda/tui/styles"
 )
@@ -18,7 +19,7 @@ const confirmationFooterRows = 2
 
 // trinketUnavailable explains why this setup offers no creation trinket roll or
 // SRD starting equipment package.
-const trinketUnavailable = "SRD trinket roll: unavailable here. This setup creates characters without SRD 5.2.1 rules, so it offers no Cleric starting equipment package either; use the web app's Crunch setup."
+const trinketUnavailable = "SRD trinket roll: unavailable here. This character uses no SRD 5.2.1 rules, so it has no rules sheet and chooses no starting equipment; pick those rules in the guided character form."
 
 // ConfirmationModel shows campaign + character details for final review.
 type ConfirmationModel struct {
@@ -163,19 +164,42 @@ func (m ConfirmationModel) details() string {
 	b.WriteString("\n")
 	b.WriteString(styles.Body.Render(fmt.Sprintf("Background: %s", m.characterProfile.Background)))
 	b.WriteString("\n\n")
-	if c := m.characterProfile.RulesChoices; c != nil && c.Warlock != nil {
-		w := c.Warlock
-		b.WriteString(styles.Body.Render("SRD 5.2.1 Human Soldier Warlock · 10 HP · Charisma Pact Magic"))
-		b.WriteString("\n")
-		b.WriteString(styles.Body.Render("Class skills: " + strings.Join(w.ClassSkills, ", ") + " · invocation: " + w.Invocation))
-		b.WriteString("\n")
-		b.WriteString(styles.Body.Render("Cantrips: " + strings.Join(w.Cantrips, ", ") + " · prepared: " + strings.Join(w.Prepared, ", ")))
-		b.WriteString("\n")
-		b.WriteString(styles.Muted.Render("Confirm one starting equipment package on the character sheet after creation. No creation trinket roll here."))
+	if c := m.characterProfile.RulesChoices; c != nil && c.Choices != nil {
+		for _, line := range creationLines(c) {
+			b.WriteString(styles.Body.Render(line))
+			b.WriteString("\n")
+		}
+		b.WriteString(styles.Muted.Render("Choose your starting equipment when the campaign starts: /choices lists the packages. The web app offers a creation trinket roll; the terminal does not."))
 	} else {
 		b.WriteString(styles.Muted.Render(trinketUnavailable))
 	}
 	return b.String()
+}
+
+// creationLines describes the level 1 character the choices make.
+func creationLines(c *world.RulesChoices) []string {
+	catalogue := srd521.CreationOptions()
+	class, ok := catalogue.Class(strings.ToLower(c.Class))
+	if !ok {
+		return nil
+	}
+	first := fmt.Sprintf("SRD 5.2.1 Human %s %s, level 1", c.Background, c.Class)
+	if build, err := srd521.SupportedBuildForChoices(class.ID, strings.ToLower(c.Background), *c.Choices); err == nil {
+		first += fmt.Sprintf(" · %d HP", build.StartingHP())
+	}
+	lines := []string{first}
+	for _, pick := range class.Picks {
+		names := []string{}
+		for _, id := range c.Choices.Picked(pick.Field) {
+			for _, option := range pick.Options {
+				if option.ID == id {
+					names = append(names, option.Name)
+				}
+			}
+		}
+		lines = append(lines, strings.ToUpper(pick.Label[:1])+pick.Label[1:]+": "+strings.Join(names, ", "))
+	}
+	return lines
 }
 
 // View implements tea.Model.

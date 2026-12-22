@@ -210,7 +210,7 @@ func NewAppWithEngine(cfg config.Config, campaign statedb.Campaign, ctx context.
 	// Seed the narrative log with a welcome message for the selected campaign.
 	nv.AddEntry(narrative.Entry{
 		Kind: narrative.KindSystem,
-		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda Easy Athletics DC 10 fixture · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /saving-throw: save against a declared effect · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /mounts: animals, vehicles and ships · /craft: crafting projects · /choices: starting equipment or subclass · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
+		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /action-surge: preview level-two Fighter encounter feature · /easy-athletics: Edda's Easy Athletics check, DC 10 · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /fall: resolve a declared fall · /saving-throw: save against a declared effect · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /mounts: animals, vehicles and ships · /craft: crafting projects · /choices: starting equipment or subclass · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
 	})
 	if campaign.Name != "" {
 		nv.AddEntry(narrative.Entry{
@@ -446,7 +446,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		_ = nv.SetLoading(false)
 		if msg.err != nil || msg.preview == nil {
-			nv.AddEntry(narrative.Entry{Kind: narrative.KindSystem, Text: "The Easy Athletics fixture or Tactical Mind choice is unavailable; requires the owned level-two Human Soldier Fighter and its supported check window."})
+			nv.AddEntry(narrative.Entry{Kind: narrative.KindSystem, Text: "The Easy Athletics check or Tactical Mind choice is unavailable; requires the owned level-two Human Soldier Fighter and its supported check window."})
 			return a, nil
 		}
 		if !msg.preview.Available {

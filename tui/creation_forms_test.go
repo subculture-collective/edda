@@ -3,13 +3,17 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/prompt"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/internal/world"
 	"git.subcult.tv/subculture-collective/edda/tui/campaign"
 )
@@ -89,6 +93,7 @@ func TestCharacterFormSendsTheChosenValues(t *testing.T) {
 
 	m = send(t, m, typed("Mara"))
 	m = send(t, m, key(tea.KeyEnter))
+	m = choose(t, m, 0)                       // story-only rules
 	for _, steps := range []int{1, 2, 3, 4} { // race, class, background, alignment
 		m = choose(t, m, steps)
 	}
@@ -106,5 +111,74 @@ func TestCharacterFormSendsTheChosenValues(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("character = %+v, want %+v", *got, *want)
+	}
+}
+
+// Every class can be made with SRD rules from the keyboard alone.
+func TestCharacterFormMakesEverySRDClass(t *testing.T) {
+	catalogue := srd521.CreationOptions()
+	for i, class := range catalogue.Classes {
+		t.Run(class.ID, func(t *testing.T) {
+			launcher := newTestLauncherWithProvider(stubLLMProvider{})
+			profile := testCampaignProfile()
+			launcher.campaignProfile = &profile
+			var m tea.Model = resize(t, launcher, 80, 24)
+			m = send(t, m, campaign.CharMethodChosenMsg{Method: campaign.MethodAttributes})
+			m = send(t, m, typed("Mara"))
+			m = send(t, m, key(tea.KeyEnter))
+			m = choose(t, m, 1) // SRD rules
+			m = choose(t, m, i)
+			background := slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })
+			m = choose(t, m, background)
+			m = choose(t, m, 1)
+			if view := m.View(); !strings.Contains(view, "Level 1 "+class.Name) || !strings.Contains(view, "Enter continues") || strings.Contains(strings.ToLower(view), "fixture") {
+				t.Fatalf("no introduction to the class:\n%s", view)
+			}
+			m = send(t, m, key(tea.KeyEnter))
+
+			// The last order gives one more cantrip where an order does.
+			want := srd521.StartingChoices{Alignment: catalogue.Alignments[1].Name}
+			for _, pick := range class.Picks {
+				offered := pick.Offered(class.Background, &want)
+				if !pick.List {
+					last := len(offered) - 1
+					want.Pick(pick.Field, []string{offered[last].ID})
+					m = choose(t, m, last)
+					continue
+				}
+				count := pick.Required(&want)
+				ids := []string{}
+				for n := range count {
+					if n == count-1 {
+						// One too few does not go on.
+						before := m.(Launcher).characterProfile
+						m = send(t, m, key(tea.KeyEnter))
+						if m.(Launcher).characterProfile != before || !strings.Contains(m.View(), fmt.Sprintf("choose %d; you have %d", count, n)) {
+							t.Fatalf("%s went on with %d of %d:\n%s", pick.Field, n, count, m.View())
+						}
+					}
+					ids = append(ids, offered[n].ID)
+					m = send(t, m, key(tea.KeySpace))
+					m = send(t, m, key(tea.KeyDown))
+				}
+				want.Pick(pick.Field, ids)
+				m = send(t, m, key(tea.KeyEnter))
+			}
+
+			got := m.(Launcher).characterProfile
+			if got == nil || got.RulesChoices == nil || got.RulesChoices.Choices == nil {
+				t.Fatalf("the form did not finish:\n%s", m.View())
+			}
+			if !reflect.DeepEqual(*got.RulesChoices.Choices, want) {
+				t.Errorf("choices = %+v, want %+v", *got.RulesChoices.Choices, want)
+			}
+			build, err := world.ValidateRulesCharacter(got)
+			if err != nil || !build.Pending() {
+				t.Fatalf("the server refuses it: %v", err)
+			}
+			if view := m.View(); !strings.Contains(view, "level 1 · "+fmt.Sprint(build.StartingHP())+" HP") {
+				t.Errorf("no summary of the character:\n%s", view)
+			}
+		})
 	}
 }

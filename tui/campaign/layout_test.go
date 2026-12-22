@@ -158,7 +158,7 @@ func TestConfirmationSaysWhyNoTrinketIsOffered(t *testing.T) {
 	m := NewConfirmationModel("The Drowned Crown", "Short.", world.CampaignProfile{}, world.CharacterProfile{Name: "Mara"})
 	m.SetSize(100, 60)
 	view := strings.Join(strings.Fields(m.View()), " ")
-	for _, want := range []string{"SRD trinket roll: unavailable here.", "web app's Crunch setup."} {
+	for _, want := range []string{"SRD trinket roll: unavailable here.", "pick those rules in the guided character form."} {
 		if !strings.Contains(view, want) {
 			t.Errorf("missing %q:\n%s", want, view)
 		}

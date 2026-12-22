@@ -1,18 +1,13 @@
 import { test, expect, signIn } from './fixtures';
 import { campaign } from '../fixtures/data';
+import { fighterPicks, makePicks, reachCharacterMethod } from './creation';
 
 const can = 'A metal can that has no opening but sounds as if it is filled with liquid, sand, spiders, or broken glass (your choice)';
 const receipt = { rules_version: 'srd-5.2.1', die: 47, printed: '47', id: 'srd-5.2.1:content/trinkets/47', description: can, size: 'Tiny', choices: ['liquid', 'sand', 'spiders', 'broken glass'], source_ids: ['srd-5.2.1:content/character/trinkets'] };
 const roll = { roll_id: 'saved-roll', expected_revision: 'trinket-roll-fixture', receipt };
 
 async function reachConfirmation(page: import('@playwright/test').Page, rules: RegExp) {
-  await page.goto('/new');
-  await page.getByRole('button', { name: /Campaign interview/ }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByLabel('Your campaign notes').fill('A hopeful frontier');
-  await page.getByRole('button', { name: 'Send reply' }).click();
-  await page.getByRole('button', { name: rules }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await reachCharacterMethod(page, rules);
   await page.getByRole('button', { name: /Guided character build/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Character name').fill('Mira');
@@ -20,6 +15,7 @@ async function reachConfirmation(page: import('@playwright/test').Page, rules: R
   await page.getByLabel('Class', { exact: true }).selectOption('Fighter');
   await page.getByLabel('Background', { exact: true }).selectOption('Soldier');
   await page.getByLabel('Alignment', { exact: true }).selectOption('Lawful Good');
+  if (rules.source.includes('SRD')) await makePicks(page, fighterPicks);
   await page.getByRole('button', { name: 'Continue to confirmation' }).click();
 }
 

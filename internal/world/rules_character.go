@@ -2,11 +2,15 @@ package world
 
 import (
 	"fmt"
+	"strings"
+
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
-// RulesChoices selects a fixed catalogue build; it cannot grant custom mechanics.
+// RulesChoices selects a catalogue build; it cannot grant custom mechanics.
+// Choices makes a level 1 character of any class. Without it, the fixed Human
+// Soldier Fighter and Human Acolyte Cleric are the only builds.
 type RulesChoices struct {
 	Origin     string `json:"origin"`
 	Class      string `json:"class"`
@@ -15,6 +19,7 @@ type RulesChoices struct {
 	// "b"; empty takes package b.
 	Equipment string                         `json:"equipment,omitempty"`
 	Warlock   *srd521.WarlockStartingChoices `json:"warlock,omitempty"`
+	Choices   *srd521.StartingChoices        `json:"choices,omitempty"`
 }
 
 // ValidateRulesCharacter is shared by guided creation, interview and persistence.
@@ -25,6 +30,15 @@ func ValidateRulesCharacter(p *CharacterProfile) (*srd521.SupportedBuild, error)
 	}
 	if err := domain.ValidateCharacterName(p.Name); err != nil {
 		return nil, err
+	}
+	if c := p.RulesChoices; c != nil && c.Choices != nil {
+		if c.Origin != "Human" || c.Equipment != "" || c.Warlock != nil {
+			return nil, fmt.Errorf("choose the Human origin and one set of class choices, then confirm equipment on the sheet")
+		}
+		if !strings.EqualFold(p.Concept, "Human "+c.Class) || p.Background != c.Background {
+			return nil, fmt.Errorf("structured rules choices must match the displayed concept and background")
+		}
+		return srd521.SupportedBuildForChoices(c.Class, c.Background, *c.Choices)
 	}
 	if c := p.RulesChoices; c != nil && c.Warlock != nil {
 		if c.Origin != "Human" || c.Class != "Warlock" || c.Background != "Soldier" || c.Equipment != "" {

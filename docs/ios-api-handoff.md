@@ -333,6 +333,10 @@ Request:
 }
 ```
 
+For an SRD 5.2.1 character of any class, read
+`GET /api/v1/campaigns/start/creation-options` and send `rules_choices` as
+[Creating a level 1 character](class-creation.md) describes.
+
 Response:
 
 ```json
