@@ -47,7 +47,7 @@ type emanationCreature struct {
 
 // readEmanationCreature locks one creature and reads its server-only save
 // facts. It returns nil for a creature with no Hit Points left.
-func readEmanationCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damageType string) (*emanationCreature, error) {
+func readEmanationCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damageType string, encounter *combat.Encounter) (*emanationCreature, error) {
 	var name string
 	var hp int
 	var alive bool
@@ -56,6 +56,11 @@ func readEmanationCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureI
 	if err == nil {
 		if !alive || hp <= 0 {
 			return nil, nil
+		}
+		if len(target) == 0 {
+			if target, err = game.EncounterTargetProfile(encounter, creatureID); err != nil {
+				return nil, err
+			}
 		}
 		save, err := game.NPCWisdomSave(target, ruling, damageType)
 		if err != nil {
@@ -124,7 +129,7 @@ func ApplyEmanationTrigger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	characters := map[string]bool{}
 	for _, raw := range due {
 		id := uuid.MustParse(raw)
-		creature, err := readEmanationCreature(ctx, tx, campaignID, id, cast.SpiritGuardians.DamageType)
+		creature, err := readEmanationCreature(ctx, tx, campaignID, id, cast.SpiritGuardians.DamageType, trigger.Encounter)
 		if err != nil {
 			return nil, err
 		}

@@ -114,8 +114,13 @@ In the terminal app the owner uses:
   then `/confirm-gm`, to admit the numbered creature.
 - `/gm foe-withdraw NUMBER`, then `/confirm-gm`.
 
-The terminal app starts a fight only for a Champion Fighter
-(`/champion-initiative`). Other characters start it on the Web.
+Any supported character starts the fight from the terminal with
+`/fight TARGET-ID`, then `/confirm-fight`. `/fight` alone lists the creatures.
+Add a weapon's item ID after the target to choose it; without one, a character
+who needs a weapon to start uses the first equipped weapon that can. On the
+player's turn, `/fight approach`, `/fight retreat`, `/fight move`,
+`/fight end-turn` and `/fight decline` work the same way.
+`/champion-initiative` still works for a Champion Fighter.
 
 To withdraw an admission before initiative, select that admitted creature,
 check **Withdraw this exact admission**, then choose **Review foe withdrawal**
@@ -128,10 +133,31 @@ A creature whose Hit Points are uninitialized gets the stat block's average
 when it joins. A creature with recorded Hit Points keeps them, and is offered
 only for a stat block whose average is at least that many. A creature is not
 eligible if its NPC data carries any `srd521_` property, which covers one that
-already awarded XP. Spells that need their own spell target
-or spell defense ruling on the creature cannot name a creature admitted this
-way. A ruled foe uses its default behaviour, with no `tactic`, special form or
-declared pack ally.
+already awarded XP. A ruled foe uses its default behaviour, with no `tactic`,
+special form or declared pack ally.
+
+### Spells and weapons against a ruled foe
+
+Spells that read a spell target or spell defense ruling take those facts for a
+ruled foe in the fight from two places. The admission gives distance, sight,
+cover and light. The stat block gives Armor Class, saving throws, Hit Points,
+creature type, resistances, immunities and vulnerabilities. A ruling written on
+the creature still takes precedence.
+
+Edda keeps no map. The admission states how far each creature is from the
+player, not its direction or how far the creatures are from each other. So
+without an area ruling from the GM for the caster, a cone, cube, line, sphere
+or cylinder works only when exactly one creature of the fight is within its
+reach. With two or more in reach, the preview refuses and says so. There is no
+Web or terminal control for writing an area ruling yet. Spells that leave a
+zone behind, restrain, or choose "up to" a number of creatures, and Web, still
+need their area ruling even with one creature.
+
+Sleep refuses a ruled foe unless its stat block makes it immune to Exhaustion,
+because neither source says whether the creature sleeps. Grapple and Shove
+refuse a ruled foe whose size, or the player's size, is not stated. Weapon
+attacks and damaging Unarmed Strikes work for every class whose weapon
+training is on the character record.
 
 The routes are `GET` and `PUT /campaigns/{id}/rulings/bandit-admission`. `GET`
 takes `actor_id` and an optional `stat_block`. `PUT` takes an optional

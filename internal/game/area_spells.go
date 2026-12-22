@@ -81,6 +81,8 @@ type SpellDefense struct {
 	MagicResistance bool `json:"-"`
 	// Type is a roster foe's creature type, for a Holy Ward save it forces.
 	Type string `json:"-"`
+	// SleepUnstated marks a ruled foe: nothing states whether it sleeps.
+	SleepUnstated bool `json:"-"`
 }
 
 var defenseKeys = []string{"profile", "armor_class", "constitution_save_modifier", "wisdom_save_modifier", "plant", "sleeps", "exhaustion_immune"}
@@ -417,6 +419,15 @@ func attachDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	if ok && withStatBlock(d, target) != nil {
 		d, ok = nil, false
 	}
+	if len(raw) == 0 {
+		ruled, err := readRuledSpellFacts(ctx, database, campaignID)
+		if err != nil {
+			return false, err
+		}
+		if f, found := ruled[t.ID]; found {
+			d, ok = &f.defense, true
+		}
+	}
 	if ok {
 		kind, err := MagicCreatureType(ctx, database, campaignID, t.ID, d.Type)
 		if err != nil {
@@ -455,7 +466,11 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	area, _ := srd521.AreaSpellByID(spell.ID)
 	ruling, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot)
 	if !ok {
-		return nil, fmt.Sprintf("%s needs a ruled %s you can reach with a clear path.", spell.Label, area.Shape), nil
+		derived, reason, err := ruledFightArea(ctx, database, campaign.ID, pc, spell, slot)
+		if err != nil || reason != "" {
+			return nil, reason, err
+		}
+		ruling = derived
 	}
 	if area.FromCaster && slices.Contains(ruling.Creatures, pc.ID) {
 		return nil, unresolvedArea, nil
@@ -885,6 +900,10 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			// Zone of Truth reads a Charisma saving throw; a creature without a
 			// ruled modifier would be spared by a guess.
 			return unresolvedArea, nil
+		case spell.ID == srd521.SleepSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
+			return t.Defense != nil && t.Defense.SleepUnstated && !t.Defense.ExhaustionImmune
+		}):
+			return "Sleep needs to know whether each creature sleeps: the initiative ruling and the stat block don't state it.", nil
 		case spell.ID == srd521.SleepSpell || spell.ID == srd521.SlowSpell:
 			for _, t := range plan.Area.Creatures {
 				if t.Kind == "creature" {
@@ -1131,12 +1150,38 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 		}
 		return nil, err
 	}
+	var ruled *ruledSpellFacts
+	if len(ruling) == 0 || len(defense) == 0 {
+		all, err := readRuledSpellFacts(ctx, database, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		if r, found := all[id]; found {
+			ruled = &r
+		}
+	}
+	if ruled != nil && len(ruling) == 0 {
+		ruling = ruled.target
+	}
 	facts, ok := parseSpellTarget(ruling, caster, location, true)
 	if !alive || f.HP <= 0 || !ok {
 		return nil, nil
 	}
 	f.Dex = facts.DexSave
-	if d, ok := ParseSpellDefense(defense); ok && withStatBlock(d, target) == nil {
+	d, ok := ParseSpellDefense(defense)
+	ok = ok && withStatBlock(d, target) == nil
+	if ruled != nil {
+		// The creature's target facts come from the encounter too.
+		if len(target) == 0 {
+			if f.Properties, err = withTargetFacts(f.Properties, ruled.profile); err != nil {
+				return nil, err
+			}
+		}
+		if len(defense) == 0 {
+			d, ok = &ruled.defense, true
+		}
+	}
+	if ok {
 		kind, err := MagicCreatureType(ctx, database, campaignID, id, d.Type)
 		if err != nil {
 			return nil, err

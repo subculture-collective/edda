@@ -284,6 +284,12 @@ func withStatBlock(d *SpellDefense, target []byte) error {
 	if err != nil || block == nil {
 		return err
 	}
+	fillStatBlock(d, *block)
+	return nil
+}
+
+// fillStatBlock states what a stat block states about a creature's defense.
+func fillStatBlock(d *SpellDefense, block srd521.Monster) {
 	kind := srd521.CreatureTypeOf(block.Type)
 	humanoid, beast, construct := kind == "humanoid", kind == "beast", kind == "construct"
 	strength, charisma := block.Abilities["str"].Save, block.Abilities["cha"].Save
@@ -294,6 +300,5 @@ func withStatBlock(d *SpellDefense, target []byte) error {
 	d.Humanoid, d.Beast, d.Construct = &humanoid, &beast, &construct
 	d.Plant = kind == "plant"
 	d.ExhaustionImmune = slices.Contains(block.ConditionImmunities, "exhaustion")
-	d.MagicResistance, d.Type = srd521.MagicResistant(*block), kind
-	return nil
+	d.MagicResistance, d.Type = srd521.MagicResistant(block), kind
 }

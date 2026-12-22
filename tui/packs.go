@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -22,6 +23,8 @@ const purchasedKitSuffix = ":purchased-healers-kit"
 type packRequest struct {
 	engine.PreparedAction
 	campaign uuid.UUID
+	// name is the command that previewed it, when the intent alone doesn't say.
+	name string
 }
 type advancementEngine interface {
 	PreviewAdvancement(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
@@ -34,6 +37,9 @@ type toolEngine interface {
 }
 
 func (r *packRequest) command() string {
+	if r.name != "" {
+		return r.name
+	}
 	if r.Intent.Kind == srd521.FeaturePactOfTheBlade {
 		return "pact-blade"
 	}
@@ -206,11 +212,16 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				a.systemSay(target.UnavailableReason)
 				return nil, true
 			}
-			a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent, TargetID: target.ID}, m.campaign}
+			a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent, TargetID: target.ID}, m.campaign, ""}
 			a.systemSay(target.Label + ": " + strings.Join(m.p.Options, " ") + " /confirm-" + command + " or /cancel-" + command)
 			return nil, true
 		}
 		a.systemSay("That target is unavailable.")
+		return nil, true
+	case fightPreparedMsg:
+		if m.campaign == db.FromPgUUID(a.campaign.ID) {
+			a.fightPrepared(m)
+		}
 		return nil, true
 	case packPreparedMsg:
 		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
@@ -225,7 +236,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			return nil, true
 		}
-		a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign}
+		a.records.pack = &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign, ""}
 		cmd := a.records.pack.command()
 		a.systemSay(strings.Join(m.p.Options, " ") + " /confirm-" + cmd + " or /cancel-" + cmd)
 	case packConfirmedMsg:
@@ -251,7 +262,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/confirm-armor", "/cancel-armor", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/champion-unarmed", "/confirm-champion-unarmed", "/cancel-champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -276,6 +287,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			a.systemSay("Use /confirm-" + cmd + " or /cancel-" + cmd + ".")
 			return nil, true
+		}
+		if f[0] == "/fight" {
+			return a.previewFight(ctx, campaign, f), true
 		}
 		if f[0] == "/pact-blade" {
 			return a.previewPactBlade(ctx, campaign, strings.Fields(m.Input)), true

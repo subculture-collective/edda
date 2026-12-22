@@ -297,21 +297,15 @@ func readAdmittedBandit(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 			return nil, nil
 		}
 		var result []MartialTarget
-		for _, x := range enc.Actors {
-			a := rulings[x.ID]
-			if x.Player || x.Ally || x.HP <= 0 || !slices.Contains(admitted, x.ID) || a.joined == nil || *a.joined != enc.ID {
+		for _, f := range joinedFoes(enc, rulings, size) {
+			if !slices.Contains(admitted, f.actor.ID) {
 				continue
 			}
-			block, err := readRuledFoe(a.statBlock, size)
-			if err != nil || block.version != a.version {
-				continue
+			profile, err := encounterTargetProfile(f.facts, f.block.monster.Sizes)
+			if err != nil {
+				return nil, err
 			}
-			facts, ok := enc.FactsOf(x.ID)
-			space := enc.SpaceOf(x.ID)
-			if !ok || space == nil || !block.matches(facts) {
-				continue
-			}
-			result = append(result, MartialTarget{ID: x.ID, Name: x.Name, HP: x.HP, Space: *space, Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe})
+			result = append(result, MartialTarget{ID: f.actor.ID, Name: f.actor.Name, HP: f.actor.HP, Space: f.space, Bandit: f.facts.Bandit, Beast: f.facts.Beast, Foe: f.facts.Foe, targetFacts: profile})
 		}
 		return result, nil
 	}
@@ -344,7 +338,11 @@ func readAdmittedBandit(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 		if q.NeedsFreshAttestation {
 			hp = average
 		}
-		target := MartialTarget{ID: q.ID, Name: q.Name, HP: hp, Space: space, Bandit: block.bandit, Beast: block.beast, Foe: block.foe, BanditAdmission: &BanditAdmissionJoin{
+		profile, err := encounterTargetProfile(combat.FoeFacts{Bandit: block.bandit, Beast: block.beast, Foe: block.foe}, block.monster.Sizes)
+		if err != nil {
+			return nil, err
+		}
+		target := MartialTarget{targetFacts: profile, ID: q.ID, Name: q.Name, HP: hp, Space: space, Bandit: block.bandit, Beast: block.beast, Foe: block.foe, BanditAdmission: &BanditAdmissionJoin{
 			Actor: pc.ID, NPC: q.ID, Location: *pc.CurrentLocationID, Revision: a.revision, Basis: q.basis, StatBlock: a.statBlock, Version: block.version, Average: average, Fresh: q.NeedsFreshAttestation, HP: hp,
 		}}
 		if len(joining) > 1 {
