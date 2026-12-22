@@ -46,6 +46,11 @@ type Check struct {
 	// ruling, read when a Frightened roller's source of fear may be in sight.
 	Roller string
 	Sees   func(observer, creature string) (seen, known bool)
+	// Against is the condition a saving throw avoids or ends, or "": several
+	// species have Advantage against one.
+	Against string
+	// EndsGrapple marks an ability check that ends the Grappled condition.
+	EndsGrapple bool
 	// Tool names a tool the roller uses for this ability check. A Rogue
 	// proficient with Thieves’ Tools adds its Proficiency Bonus (thief.go).
 	Tool          string
@@ -226,6 +231,20 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, eldritchMindSource)
+	}
+	if check.Kind == SavingThrow {
+		if name, source := SpeciesSaveAdvantage(sheet, check.Ability, check.Against); name != "" {
+			check.Advantage = true
+			receipt.AdvantageFrom = append(receipt.AdvantageFrom, name)
+			receipt.SourceIDs = append(receipt.SourceIDs, source)
+		}
+	}
+	if check.Kind == AbilityCheck && check.EndsGrapple {
+		if name, source := EscapeAdvantage(sheet); name != "" {
+			check.Advantage = true
+			receipt.AdvantageFrom = append(receipt.AdvantageFrom, name)
+			receipt.SourceIDs = append(receipt.SourceIDs, source)
+		}
 	}
 	if check.Kind == SavingThrow && HolyWardApplies(check.HolyNimbus, check.Conditions, check.ForcedByType) {
 		check.Advantage = true

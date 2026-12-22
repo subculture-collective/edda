@@ -312,8 +312,8 @@ func (r SpeciesRecord) Label() string {
 
 func (r SpeciesRecord) source() string { return speciesSource + r.ID }
 
-// speed is the walking Speed in feet.
-func (r SpeciesRecord) speed() int { return max(r.entry().speed, r.lineage().speed) }
+// Speed is the walking Speed in feet.
+func (r SpeciesRecord) Speed() int { return max(r.entry().speed, r.lineage().speed) }
 
 func (r SpeciesRecord) darkvision() int { return max(r.entry().darkvision, r.lineage().darkvision) }
 
@@ -379,7 +379,7 @@ func (r SpeciesRecord) validate(level int) error {
 // speciesSpeedTerm is the walking Speed every class's Speed starts from.
 func speciesSpeedTerm(b *Build) Term {
 	r := b.species()
-	return Term{Label: "Walking Speed (" + r.entry().name + ")", Value: r.speed(), SourceID: r.source()}
+	return Term{Label: "Walking Speed (" + r.entry().name + ")", Value: r.Speed(), SourceID: r.source()}
 }
 
 // speciesHP is what the species adds to the Hit Point maximum.
@@ -388,6 +388,45 @@ func speciesHP(b *Build, level int) int { return b.species().entry().hpPerLevel 
 // HasSpeciesTrait reports a trait of the character's species that Edda plays.
 func HasSpeciesTrait(sheet *CharacterSheet, id string) bool {
 	return sheet != nil && sheet.species != nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == id && c.Playable })
+}
+
+// conditionTraits give Advantage on a saving throw to avoid or end a condition.
+var conditionTraits = map[string]struct{ trait, name string }{
+	ConditionPoisoned:   {TraitDwarvenResilience, "Dwarven Resilience"},
+	ConditionCharmed:    {TraitFeyAncestry, "Fey Ancestry"},
+	ConditionFrightened: {TraitBrave, "Brave"},
+}
+
+// SpeciesSaveAdvantage names the species trait that gives a saving throw with
+// this ability Advantage, and its source, or "". against is the condition the
+// save avoids or ends, or "".
+func SpeciesSaveAdvantage(sheet *CharacterSheet, ability, against string) (name, source string) {
+	if slices.Contains(speciesAbilities, ability) && HasSpeciesTrait(sheet, TraitGnomishCunning) {
+		return "Gnomish Cunning", sheet.species.source()
+	}
+	if t, ok := conditionTraits[against]; ok && HasSpeciesTrait(sheet, t.trait) {
+		return t.name, sheet.species.source()
+	}
+	return "", ""
+}
+
+// EscapeAdvantage names the species trait that gives an ability check to end
+// the Grappled condition Advantage, and its source, or "".
+func EscapeAdvantage(sheet *CharacterSheet) (name, source string) {
+	if HasSpeciesTrait(sheet, TraitPowerfulBuild) {
+		return "Powerful Build", sheet.species.source()
+	}
+	return "", ""
+}
+
+// CarryingSize is the size a character counts as for its carrying capacity: a
+// Goliath's Powerful Build makes it one size larger.
+func CarryingSize(sheet *CharacterSheet) string {
+	i := slices.Index(creatureSizes, sheet.Size)
+	if i < 0 || i+1 == len(creatureSizes) || !HasSpeciesTrait(sheet, TraitPowerfulBuild) {
+		return sheet.Size
+	}
+	return creatureSizes[i+1]
 }
 
 // SpeciesOf is the character's species record; a Human's for an older record.
@@ -475,6 +514,27 @@ func recordSpecies(stats []byte) *SpeciesRecord {
 		return &SpeciesRecord{ID: speciesHuman}
 	}
 	return b.Species
+}
+
+// OriginSpecies is the species ID a character's creation record names, or "".
+func OriginSpecies(stats []byte) string {
+	var saved struct {
+		Creation struct {
+			Origin string `json:"origin"`
+		} `json:"srd521_creation"`
+	}
+	if json.Unmarshal(stats, &saved) != nil {
+		return ""
+	}
+	return SpeciesID(saved.Creation.Origin)
+}
+
+// SpeciesNamed is the ID of the species a character's stats name, or "".
+func SpeciesNamed(stats []byte) string {
+	if r := recordSpecies(stats); r != nil {
+		return r.ID
+	}
+	return ""
 }
 
 // SpeciesDarkvision is the Darkvision of the species a character's stats name,

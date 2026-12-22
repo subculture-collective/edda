@@ -60,7 +60,7 @@ func PublicFaithCaster(c domain.Campaign, pc domain.PlayerCharacter) bool {
 		} `json:"srd521_creation"`
 	}
 	if json.Unmarshal(pc.Stats, &stored) != nil || stored.Build.Class != "cleric" ||
-		stored.Origin.Origin != "Human" || stored.Origin.Background != "Acolyte" {
+		srd521.SpeciesID(stored.Origin.Origin) == "" || stored.Origin.Background != "Acolyte" {
 		return false
 	}
 	cast := stored.Build.Casting

@@ -246,6 +246,13 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if err != nil {
 		return err
 	}
+	if actor := encounterActor(encounter, a.TargetID); actor != nil {
+		for _, instance := range actor.Instances {
+			if instance.ID == a.InstanceID {
+				saver.against(instance.Condition)
+			}
+		}
+	}
 	// Damage in a fight means the caster's side is still fighting the target.
 	saver.Save.Advantage = saver.Save.Advantage || damaged
 	save, err := saver.Save.Roll(r.dice)

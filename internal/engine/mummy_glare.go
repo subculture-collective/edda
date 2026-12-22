@@ -53,6 +53,7 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 	if err != nil {
 		return err
 	}
+	saver.against(srd521.ConditionFrightened)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err

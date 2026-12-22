@@ -114,11 +114,14 @@ func TestCharacterFormSendsTheChosenValues(t *testing.T) {
 	}
 }
 
-// Every class can be made with SRD rules from the keyboard alone.
-func TestCharacterFormMakesEverySRDClass(t *testing.T) {
+// Every class and species can be made with SRD rules from the keyboard alone.
+func TestCharacterFormMakesEverySRDClassAndSpecies(t *testing.T) {
 	catalogue := srd521.CreationOptions()
 	for i, class := range catalogue.Classes {
-		t.Run(class.ID, func(t *testing.T) {
+		// Twelve classes cover the nine species.
+		kind := i % len(catalogue.Species)
+		species := catalogue.Species[kind]
+		t.Run(species.ID+"/"+class.ID, func(t *testing.T) {
 			launcher := newTestLauncherWithProvider(stubLLMProvider{})
 			profile := testCampaignProfile()
 			launcher.campaignProfile = &profile
@@ -127,18 +130,19 @@ func TestCharacterFormMakesEverySRDClass(t *testing.T) {
 			m = send(t, m, typed("Mara"))
 			m = send(t, m, key(tea.KeyEnter))
 			m = choose(t, m, 1) // SRD rules
+			m = choose(t, m, kind)
 			m = choose(t, m, i)
 			background := slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })
 			m = choose(t, m, background)
 			m = choose(t, m, 1)
-			if view := m.View(); !strings.Contains(view, "Level 1 "+class.Name) || !strings.Contains(view, "Enter continues") || strings.Contains(strings.ToLower(view), "fixture") {
+			if view := m.View(); !strings.Contains(view, "Level 1 "+species.Name+" "+class.Name) || !strings.Contains(view, "Enter continues") || strings.Contains(strings.ToLower(view), "fixture") {
 				t.Fatalf("no introduction to the class:\n%s", view)
 			}
 			m = send(t, m, key(tea.KeyEnter))
 
 			// The last order gives one more cantrip where an order does.
-			want := srd521.StartingChoices{Alignment: catalogue.Alignments[1].Name}
-			for _, pick := range class.Picks {
+			want := srd521.StartingChoices{Species: species.ID, Alignment: catalogue.Alignments[1].Name}
+			for _, pick := range catalogue.Picks(species.ID, class.ID) {
 				offered := pick.Offered(class.Background, &want)
 				if !pick.List {
 					last := len(offered) - 1

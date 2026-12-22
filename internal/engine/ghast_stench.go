@@ -139,7 +139,12 @@ func ghastStenchNear(e *combat.Encounter, actor *combat.EncounterActor, source u
 
 func (r *emanationRun) ghastStenchSaver(ctx context.Context, e *combat.Encounter, source uuid.UUID, actor *combat.EncounterActor) (*areaSaver, error) {
 	if actor.Player {
-		return saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e, nil)
+		saver, err := saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e, nil)
+		if err != nil {
+			return nil, err
+		}
+		saver.against(srd521.ConditionPoisoned)
+		return saver, nil
 	}
 	// Stench isn't magical. The pinned Constitution save still flows
 	// through the normal save owner for Bless, Bane and condition modifiers.

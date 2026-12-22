@@ -83,10 +83,15 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		rider.Outcome = "none"
 		return nil
 	}
-	// Edda records no species but Human, so a character is a Human Humanoid.
-	creatureType, species := "humanoid", "human"
-	if !target.Player {
-		creatureType, species = npcType(encounter, target.ID), ""
+	creatureType, species := "humanoid", ""
+	if target.Player {
+		var stats []byte
+		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, target.ID, campaignID).Scan(&stats); err != nil {
+			return err
+		}
+		species = srd521.SpeciesNamed(stats)
+	} else {
+		creatureType = npcType(encounter, target.ID)
 	}
 	spared, err := stat.RiderSpares(actionID, creatureType, species)
 	if err != nil {
@@ -109,6 +114,7 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		rider.Outcome = "unresolved"
 		return nil
 	}
+	saver.against(rider.Condition)
 	roll, err := saver.Save.Roll(dice)
 	if err != nil {
 		return err

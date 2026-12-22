@@ -50,7 +50,7 @@ func TestCreationMakesEverySpeciesOfEveryClass(t *testing.T) {
 					if sheet.Species != record.Label() || sheet.MaxHP.Value != hp {
 						t.Fatalf("sheet %q with %d HP, want %q with %d", sheet.Species, sheet.MaxHP.Value, record.Label(), hp)
 					}
-					if sheet.Speed == nil || sheet.Speed.Value < record.speed() {
+					if sheet.Speed == nil || sheet.Speed.Value < record.Speed() {
 						t.Fatalf("speed %+v", sheet.Speed)
 					}
 					// Every spell of the species is on the sheet and castable now.

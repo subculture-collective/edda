@@ -151,7 +151,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			if effect.Live(now) {
 				special.TerrainUntil = effect.ExpiresAt
 			}
-		} else if sheet.Speed == nil || sheet.WalkingSpeed() != 30 {
+		} else if normal = srd521.SpeciesOf(&envelope.Build).Speed(); sheet.Speed == nil || sheet.WalkingSpeed() != normal {
 			return nil, reason, nil
 		}
 		// No live transient Speed increase, flight or combat-only spell crosses this walking contract.

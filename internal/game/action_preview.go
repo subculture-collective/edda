@@ -157,6 +157,10 @@ func prepareCharacterAction(ctx context.Context, campaign domain.Campaign, pc do
 	}
 	auraNote := ""
 	if intent.Kind == srd521.SavingThrow {
+		if name, source := srd521.SpeciesSaveAdvantage(sheet, intent.Ability, ""); name != "" {
+			preview.Options = []string{"Advantage from " + name + " (two d20s, keep the higher)"}
+			preview.SourceIDs = append(preview.SourceIDs, source)
+		}
 		if conditions, err := srd521.DecodeConditions(pc.Stats); err == nil {
 			// An active Aura of Protection adds to a Paladin's own saving throw.
 			withAura := *sheet

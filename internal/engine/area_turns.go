@@ -375,6 +375,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	if err != nil {
 		return err
 	}
+	if zone.Spell == srd521.StinkingCloudSpell {
+		saver.against(srd521.ConditionPoisoned)
+	}
 	ok, err := saver.Save.Resolve(r.dice)
 	if err != nil {
 		return err

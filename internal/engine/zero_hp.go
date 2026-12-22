@@ -232,9 +232,9 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			}
 		}
 	}
-	var hp, maxHP int
+	var hp, maxHP, level, xp int
 	var stats []byte
-	if err := tx.QueryRow(ctx, `SELECT hp,max_hp,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&hp, &maxHP, &stats); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT hp,max_hp,level,experience,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&hp, &maxHP, &level, &xp, &stats); err != nil {
 		return nil, err
 	}
 	saves, err := srd521.DecodeDeathSaves(stats)
@@ -245,8 +245,15 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	// An Aura of Life keeps the maximum, so a drain cannot take it to 0.
 	auraKeepsMaximum := false
 	if !shared {
-		if resistances, err = bondResistances(stats, bond); err != nil {
+		if resistances, err = srd521.CharacterResistances(stats); err != nil {
 			return nil, err
+		}
+		// The sheet has these and the ones the class and the species give.
+		if sheet, err := srd521.Project(stats, level, hp, maxHP, xp); err == nil {
+			resistances = sheet.Resistances
+		}
+		if bond != nil {
+			resistances = append(resistances, srd521.WardingBondResistances(bond.Link.CastID)...)
 		}
 		aura, err := game.ReadAuraOfLife(ctx, tx, campaignID, actorID, now, false)
 		if err != nil {

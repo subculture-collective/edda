@@ -95,6 +95,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	if err != nil {
 		return err
 	}
+	saver.against(srd521.ConditionPoisoned)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -183,6 +184,7 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 	if err != nil {
 		return err
 	}
+	saver.against(srd521.ConditionFrightened)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err

@@ -517,6 +517,16 @@ func (p CreationPick) Required(c *StartingChoices) int {
 	return p.Count
 }
 
+// Summary describes one option, or is "".
+func (p CreationPick) Summary(id string) string {
+	for _, o := range p.Options {
+		if o.ID == id {
+			return o.Summary
+		}
+	}
+	return ""
+}
+
 // Offered are the options still open beside the background and the choices
 // made so far.
 func (p CreationPick) Offered(background string, c *StartingChoices) []CreationOption {

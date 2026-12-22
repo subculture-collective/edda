@@ -183,12 +183,12 @@ func creationLines(c *world.RulesChoices) []string {
 	if !ok {
 		return nil
 	}
-	first := fmt.Sprintf("SRD 5.2.1 Human %s %s, level 1", c.Background, c.Class)
+	first := fmt.Sprintf("SRD 5.2.1 %s %s %s, level 1", c.Origin, c.Background, c.Class)
 	if build, err := srd521.SupportedBuildForChoices(class.ID, strings.ToLower(c.Background), *c.Choices); err == nil {
 		first += fmt.Sprintf(" · %d HP", build.StartingHP())
 	}
 	lines := []string{first}
-	for _, pick := range class.Picks {
+	for _, pick := range catalogue.Picks(srd521.SpeciesID(c.Origin), class.ID) {
 		names := []string{}
 		for _, id := range c.Choices.Picked(pick.Field) {
 			for _, option := range pick.Options {
