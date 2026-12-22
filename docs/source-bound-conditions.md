@@ -158,6 +158,95 @@ Restrained instance whose source is a spell. A Heavily Obscured area makes its
 occupant unseen, which `CanSee` and `ConditionAttack` read like an Invisible
 creature that no observer can see.
 
+## Knocking out a creature (#2066)
+
+SRD 5.2.1 pp. 17, 184, 187 and 191. A player who hits with a melee attack may
+leave the creature at 1 Hit Point instead of 0. It is then Unconscious and
+starts a 1-hour Short Rest.
+
+This is not Cunning Strike's [Knock Out](rogue.md). That one costs Sneak Attack
+dice, allows a saving throw and lasts 1 minute. Each has its own `source`, and
+ending one never ends the other.
+
+### The attack
+
+The choice is part of the attack: add `+knock-out` to its `entry_id`. It can't
+be made after the roll. These accept it:
+
+- weapon attacks made in melee, in or out of an encounter;
+- an Unarmed Strike for damage, Martial Arts strikes included, in an encounter;
+- the melee weapon attacks of an Opportunity Attack and a Berserker's
+  Retaliation.
+
+The preview says what the choice does and refuses it for a ranged or thrown
+attack. The choice matters only when the hit would take the creature from at
+least 1 Hit Point to 0:
+
+- The creature is left at exactly 1. The rest of that hit's damage, such as
+  Sneak Attack or Hex, is discarded.
+- It gets Prone and one Unconscious instance with source
+  `srd-5.2.1:content/rules-glossary/knocking-out-a-creature`. A creature already
+  knocked out gets a new instance and a new rest in place of the old ones.
+- A creature immune to Unconscious stays conscious at 1 Hit Point and starts no
+  rest. The preview says so for every creature; the receipt says when it
+  happened.
+- It counts as defeated. An encounter ends when every foe is dead or knocked
+  out, and each one gives its XP. Allies leave it alone.
+
+A miss, or a hit that leaves the creature above 0, changes nothing else.
+
+### How it ends
+
+The rest is saved on the NPC in `properties.srd521_knock_out`: its start on the
+campaign clock, its state, and what ended the condition. The API does not
+return it. The Unconscious instance ends in one of three ways, and the creature
+stays Prone each time:
+
+| Ending | When |
+|---|---|
+| Short Rest | the campaign clock reaches the start plus 3,600 seconds and nothing interrupted the rest |
+| Healing | the creature has more than 1 Hit Point. Healing does not interrupt the rest |
+| First aid | a player succeeds on the check below |
+
+Initiative interrupts the rest when the creature is part of the encounter, and
+so does damage. At 1 Hit Point most damage kills the creature; a Zombie's Undead
+Fortitude can keep it alive. An interrupted rest can no longer wake the
+creature, and no new one starts by itself, so it stays Unconscious until it is
+healed or gets first aid. It is still Unconscious when it joins an encounter.
+
+### First aid
+
+`first-aid` costs an action on your own turn in an encounter, or 6 seconds
+outside one. It needs you within 5 feet of a creature that was knocked out this
+way. Roll Wisdom (Medicine) against DC 10. A success wakes the creature. A
+failure changes nothing, and the action or the time is spent.
+
+### Web and terminal
+
+- Web: the action menu shows "Knock the creature out instead of killing it
+  (melee only)" for the attacks above, and has a First aid group.
+- TUI: `/weapon-attack ITEM-ID TARGET-ID knock-out`,
+  `/champion-unarmed TARGET-ID knock-out` and `/first-aid [TARGET-ID]`. Each
+  shows a preview first. Use `/confirm-first-aid` or `/cancel-first-aid`, and
+  the matching pair for the attacks.
+
+### Limits
+
+- Melee spell attacks, Wild Shape attacks and the second attacks of Cleave,
+  Horde Breaker and Superior Hunter's Prey don't offer the choice. The separate
+  web panels for Tactical Master, True Strike and Dagger attacks don't show it.
+- A smite cast after a hit is its own confirmation and can't knock out.
+- The TUI offers it for an Unarmed Strike only through the Champion command, and
+  has no Reaction attack command.
+- Only a player gives first aid, not an ally. Class features that change a failed
+  check are not offered for it.
+- A finished rest only wakes the creature. It gives no Hit Dice and recharges
+  nothing.
+- A knocked-out creature rolls Initiative without the Disadvantage that
+  Incapacitated gives.
+- Edda shows no message when a creature wakes outside an encounter.
+- A GM has no ruling that ends the condition.
+
 ## Not covered
 
 - The web panel offers Escape; the TUI has no encounter actions, like the rest

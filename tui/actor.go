@@ -40,7 +40,7 @@ var actorCommands = map[string]bool{
 	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false, "/spell": false,
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/jump": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/scroll-light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
-	"/unpack": false, "/item": false, "/ally-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
+	"/unpack": false, "/item": false, "/ally-aid": false, "/first-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
 	"/berry-eat":  false,
 	"/pact-blade": false,
 	"/backpack":   false,
@@ -49,7 +49,7 @@ var actorCommands = map[string]bool{
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/craft": false, "/make": false, "/workday": false,
 	"/choices": true, "/choose": false,
-	"/champion-initiative": true, "/champion-unarmed": true, "/champion-end-turn": true, "/heroic-warrior": true, "/action-surge": true, "/easy-athletics": true, "/tactical-mind": true, "/decline-tactical-mind": true,
+	"/champion-initiative": true, "/champion-unarmed": false, "/champion-end-turn": true, "/heroic-warrior": true, "/action-surge": true, "/easy-athletics": true, "/tactical-mind": true, "/decline-tactical-mind": true,
 	"/dragon-command": false,
 }
 

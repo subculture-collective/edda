@@ -3,7 +3,9 @@
 Tracker #2164. SRD 5.2.1 PDF pp. 17–18 ("Dropping to 0 Hit Points", "Death
 Saving Throws", "Stabilizing a Character"), p. 181 ("Death Saving Throw"),
 p. 188 ("Stable") and p. 191 ("Unconscious"). This covers the player character only.
-It is partial evidence, not Full Rules support.
+It is partial evidence, not Full Rules support. A player's melee hit can leave a
+foe Unconscious at 1 HP instead of dead; see [knocking out a
+creature](source-bound-conditions.md#knocking-out-a-creature-2066).
 
 ## Damage
 

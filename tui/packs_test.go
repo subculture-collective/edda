@@ -434,8 +434,12 @@ type championUnarmedMock struct {
 	target uuid.UUID
 }
 
-func (m *championUnarmedMock) PreviewChampionUnarmed(context.Context, uuid.UUID) (*game.ActionPreview, error) {
-	return &game.ActionPreview{Available: true, ExpectedRevision: "champion", Intent: game.ActionIntent{Kind: "combat-unarmed-strike", EntryID: "damage"}, Options: []string{"Superior Critical"}, Targets: []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}}, nil
+func (m *championUnarmedMock) PreviewChampionUnarmed(_ context.Context, _ uuid.UUID, knockOut bool) (*game.ActionPreview, error) {
+	entry := srd521.UnarmedDamage
+	if knockOut {
+		entry += "+" + srd521.KnockOutOption
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "champion", Intent: game.ActionIntent{Kind: "combat-unarmed-strike", EntryID: entry}, Options: []string{"Superior Critical"}, Targets: []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}}, nil
 }
 func TestTUIChampionUnarmed(t *testing.T) {
 	m := &championUnarmedMock{target: uuid.New()}
@@ -464,6 +468,11 @@ func TestTUIChampionUnarmed(t *testing.T) {
 	if len(m.requests) != 0 || a.records.pack != nil {
 		t.Fatal("cancel committed")
 	}
+	send("/champion-unarmed " + m.target.String() + " knock-out")
+	if a.records.pack == nil || a.records.pack.Intent.EntryID != "damage+knock-out" || a.records.pack.TargetID != m.target {
+		t.Fatalf("knock-out choice lost: %+v", a.records.pack)
+	}
+	send("/cancel-champion-unarmed")
 	send("/champion-unarmed " + m.target.String())
 	send("/confirm-champion-unarmed")
 	m.fail = false

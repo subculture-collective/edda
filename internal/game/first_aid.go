@@ -111,10 +111,11 @@ func prepareFirstAid(ctx context.Context, database statedb.DBTX, campaign domain
 	}
 	p.ExpectedRevision = fmt.Sprintf("first-aid-v1:%x", sha256.Sum256(encoded))
 	p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-	p.CostStatus = "fixture-only"
+	p.CostStatus = "encounter"
 	p.SourceIDs = append([]string{srd521.KnockOutSource}, p.SourceIDs...)
 	p.Options = []string{fmt.Sprintf("First aid: spend your action on a DC %d Wisdom (Medicine) check. On a success the creature is no longer Unconscious; it stays Prone at its current Hit Points. On a failure nothing changes, and the action is spent.", srd521.FirstAidDC)}
 	if !active {
+		p.CostStatus = "fixture-only"
 		p.Options = append(p.Options, "Outside an encounter this takes 6 seconds.")
 	}
 	if !slices.ContainsFunc(p.Targets, func(t ActionTarget) bool { return t.UnavailableReason == "" }) {

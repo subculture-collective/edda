@@ -267,6 +267,12 @@ func TestIntegrationKnockOutOnOtherMeleeHits(t *testing.T) {
 			t.Fatalf("zombie: %+v", r)
 		}
 		f.asleep(f.target, srd521.KnockOutResting)
+		// Damage interrupts the rest. Undead Fortitude (d20 20) keeps the
+		// Zombie at 1 Hit Point, and no later hour wakes it.
+		f.act(srd521.MartialAttack, f.weapon.String(), f.target, 15, 6, 20)
+		f.asleep(f.target, srd521.KnockOutInterrupted)
+		f.advance(2, 0)
+		f.asleep(f.target, srd521.KnockOutInterrupted)
 	})
 	t.Run("outside an encounter", func(t *testing.T) {
 		f := newKnockOutTable(t, 5)

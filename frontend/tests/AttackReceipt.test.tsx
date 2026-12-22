@@ -32,3 +32,8 @@ it('shows the two Savage Attacker rolls and Great Weapon Fighting', () => {
   expect(screen.getByText(/you used the second roll\./)).toBeInTheDocument();
   expect(screen.queryByText(/Great Weapon Fighting/)).not.toBeInTheDocument();
 });
+
+it('says that a hit knocked its target out', () => {
+  render(<AttackReceipt receipt={{ ...base, knock_out: { applied: true, rest_started_at: 60, effect: 'Knock out: Bandit is Unconscious instead of dying, and starts a 1-hour Short Rest.', source_ids: [] } }} />);
+  expect(screen.getByText(/Bandit is Unconscious instead of dying/)).toBeInTheDocument();
+});

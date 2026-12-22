@@ -961,7 +961,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					spatialErr = combat.BeastFactsWith(target.Beast, &target.Space, target.Group != "" && groupFoes[target.Group] > 1)
 				}
 				if spatialErr == nil && target.KnockOut.Live() && !standing[target.Group] {
-					spatialErr = fmt.Errorf("It is knocked out, and no standing foe here would fight beside it.")
+					spatialErr = fmt.Errorf("%s", "It is knocked out, and no standing foe here would fight beside it.")
 				}
 			} else {
 				spatialErr = target.Space.Melee()
