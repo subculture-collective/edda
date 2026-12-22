@@ -118,6 +118,8 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		facts.SpellAbility = sheet.Spellcasting.Ability
 		factSources = append(factSources, srd521.SourceID(srd521.TrueStrikeSpell))
 	}
+	// An arrow, bolt, bullet or thrown weapon crossing Wind Wall misses.
+	facts.WindWall = active && (weapon.Ranged() || weapon.Thrown) && slices.Contains(encounter.Walled, target.ID) && srd521.WindDeflects(weapon.Name, weapon.Damage.Type)
 	attack, err := resolve(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return nil, "", err

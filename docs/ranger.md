@@ -215,8 +215,9 @@ creature the Ranger could not otherwise be told about.
 
 Casting is a separate isolated caster, not this fixture: see [Ranger
 spells](spell-cohort.md#ranger-spells) (#1035, #1036, #1039, #1046, #1054, #1057,
-#1058, #1059, #1062, #1066, #1072, #1075, #1083, #1086). This fixture still has
-no `casting`.
+#1058, #1059, #1062, #1066, #1072, #1075, #1083, #1086), and #1037, #1038, #1045,
+#1047, #1048, #1067 to #1069, #1073, #1074 and #1082, with Wind Wall (#1091) in
+part. This fixture still has no `casting`.
 
 ## Fighting Style and Druidic Warrior (#988, #1004)
 

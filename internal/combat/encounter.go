@@ -463,6 +463,8 @@ type Encounter struct {
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
+	// Walled names the creatures on the far side of the caster's Wind Wall.
+	Walled []uuid.UUID `json:"walled,omitempty"`
 	// Merged is the caster Meld into Stone hides, or nil.
 	Merged uuid.UUID `json:"merged,omitzero"`
 	// Overgrown names who stands in plants Plant Growth thickened.

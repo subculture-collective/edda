@@ -4,10 +4,12 @@ package handlers_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -335,6 +337,46 @@ func TestIntegrationRangerWindWall(t *testing.T) {
 	e.action(srd521.EndConcentration)
 	if e.concentrating() != "" {
 		t.Fatal("concentration")
+	}
+}
+
+// Wind Wall turns aside an ordinary missile crossing it, either way: the
+// bandit's bolt and the ranger's arrow miss on a natural 20, and hit when the
+// ruling puts the bandit on the caster's side.
+func TestIntegrationRangerWindWallDeflectsMissiles(t *testing.T) {
+	_, version, err := srd521.BanditRecord()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, walled := range map[string]bool{"across the wall": true, "same side": false} {
+		e := newRangerEnv(t, "Ranger Wind Wall "+name, "wind-wall")
+		var bow uuid.UUID
+		e.must(testPool.QueryRow(context.Background(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Longbow','weapon','common',true,'{"srd521_id":"longbow"}')RETURNING id`, e.campaign, e.mira).Scan(&bow))
+		e.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties)VALUES($1,$2,'Arrows','misc','common',5,'{"srd521_id":"arrows"}')`, e.campaign, e.mira)
+		bandit := e.creature("Bandit", 200, 30, "none")
+		e.exec(`UPDATE npcs SET properties=properties||jsonb_build_object('srd521_target',$2::jsonb) WHERE id=$1`, bandit, fmt.Sprintf(`{"profile":"bandit-v1","actor_id":"%s","distance_feet":30,"line_of_sight":true,"cover":"none","bandit":{"version":"%s","action_id":"light-crossbow"}}`, e.mira, version))
+		e.area("wind-wall", areaOptions{distance: 60, size: 20})
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas,wind-wall,grounded}','true') WHERE id=$1`, e.mira)
+		behind := []uuid.UUID{}
+		if walled {
+			behind = append(behind, bandit)
+		}
+		e.setStat("srd521_wind_wall_barrier", map[string]any{"profile": "wind-wall-barrier-v1", "location_id": e.location, "behind_ids": behind})
+		// Cast before the fight; its Concentration carries the wall into it.
+		e.cast("wind-wall", 3, e.mira)
+		e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, bandit))
+		if !e.encounter().Active().Player {
+			t.Fatal("the foe went first")
+		}
+		e.dice.face = 20
+		turn := e.action(combat.EncounterEndTurn)
+		if strings.Contains(e.encode(turn), `"wind_wall":true`) != walled {
+			t.Fatalf("%s: the bolt: %s", name, e.encode(turn))
+		}
+		shot := e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: srd521.MartialAttack, EntryID: bow.String()}, bandit))
+		if strings.Contains(e.encode(shot), `"wind_wall":true`) != walled || (e.hp(bandit) == "200") != walled {
+			t.Fatalf("%s: the arrow: hp=%s %s", name, e.hp(bandit), e.encode(shot))
+		}
 	}
 }
 

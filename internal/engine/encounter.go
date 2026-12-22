@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -669,6 +670,17 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	if srd521.MultiattackDefenseApplies(tactics, encounter.HitYouThisTurn(npc.ID)) {
 		target.Disadvantage = append(target.Disadvantage, srd521.MultiattackDefenseDisadvantage)
+	}
+	// A foe's ordinary missile across Wind Wall misses.
+	if slices.Contains(encounter.Walled, npc.ID) {
+		switch {
+		case bandit != nil:
+			target.WindWall = bandit.ActionID == "light-crossbow"
+		case encounter.Foe != nil:
+			if _, a, err := encounter.Foe.FoeAttack(id); err == nil {
+				target.WindWall = a.Attack.Kind != "melee" && *encounter.Space.DistanceFeet > 5 && srd521.WindDeflects(a.Name, a.Attack.DamageType)
+			}
+		}
 	}
 	var attack *srd521.AttackReceipt
 	switch {
