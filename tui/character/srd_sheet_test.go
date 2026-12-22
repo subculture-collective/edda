@@ -108,3 +108,11 @@ func TestSheetShowsComposedFeatEntriesAndSavedChoices(t *testing.T) {
 		"Feat: Magic Initiate (supported)",
 	})
 }
+
+// #2064: the terminal shows the level and both penalties, as the web sheet does.
+func TestSheetShowsExhaustionPenalties(t *testing.T) {
+	record := fixtureRecord(t, "fighter1.json", 1, 12, 0)
+	wantInView(t, record, nil, "Exhaustion")
+	record.Sheet.Exhaustion = 2
+	wantInView(t, record, []string{"Exhaustion 2: -4 to D20 Tests, -10 feet Speed"})
+}

@@ -56,13 +56,15 @@ In an encounter each level takes 5 feet from the actor's Speed
 condition sets to 0 stays 0. The level is copied when the encounter starts and
 whenever the ledger changes during one.
 
-The web sheet shows the level and both penalties.
+The reduced Speed is what Dash adds and what standing from Prone halves: at
+level 3 a Speed of 30 is 15, Dash adds 15 and standing costs 7. At a Speed of 0
+a creature can't stand. A Fly Speed takes the same reduction, and at 0 the
+[flying fall](declared-fall.md) starts.
+
+The web sheet and the TUI sheet show the level and both penalties.
 
 ## Not covered
 
-- Prone movement (#2061) and flying falls (#2062) are not done, so their
-  compositions with a reduced Speed are untested.
 - Death Saving Throws take no reduction.
 - Wild Shape and other borrowed stat-block attacks take no reduction.
-- The TUI does not show the level.
 - Contagion-length levels and "remove all levels" effects stay unavailable.
