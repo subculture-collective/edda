@@ -37,6 +37,9 @@ func TestIntegrationClassHPAdapters(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%s", tc.class, tc.choice), func(t *testing.T) {
 				f := newResourceTable(t, "fighter", 1, 13)
 				b := srd521.Build{Class: "fighter", Skills: []string{"athletics", "insight"}, Armor: "none", HitDice: tc.level, Abilities: map[string]int{"strength": 16, "dexterity": 14, "constitution": 14, "intelligence": 13, "wisdom": 13, "charisma": 13}, Multiclass: &srd521.MulticlassFixture{Profile: srd521.MulticlassProfile, Entitled: true, Classes: tc.classes, Enter: srd521.MulticlassEntry{Class: tc.class, Skill: tc.skill}}}
+				if tc.class == "ranger" && tc.skill != "" {
+					b.Multiclass.Enter.Masteries, b.Multiclass.Enter.RangerSpells = []string{"Longsword", "Longbow"}, []string{"cure-wounds", "goodberry"}
+				}
 				if tc.class == "sorcerer" {
 					b.Multiclass.Enter = sorcererMulticlassChoices(tc.level - 3)
 				}
