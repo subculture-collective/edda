@@ -342,6 +342,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmGeas(ctx, tx, campaignID, pc, plan.Geas, first, sheet, encounter, r, request, dice); err != nil {
 			return nil, err
 		}
+	case srd521.DominateOrder(plan.Choice):
+		if err := confirmDominateOrder(ctx, tx, campaignID, encounter, pc.ID, plan.Choice, targets, r, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
 		if r.After == nil || len(targets) != 1 {
 			return nil, ErrActionRefresh

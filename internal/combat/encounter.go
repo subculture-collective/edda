@@ -397,6 +397,8 @@ type TurnBudget struct {
 	LightUsed   bool   `json:"light_used,omitempty"`
 	// Commanded is the Command the active creature follows this turn.
 	Commanded string `json:"commanded,omitempty"`
+	// CommandedAt is the creature a commanded attack names.
+	CommandedAt uuid.UUID `json:"commanded_at,omitzero"`
 	// Dazed says the active creature failed Cunning Strike's Daze save: this
 	// turn it has only one of a move, an action or a Bonus Action.
 	Dazed bool `json:"dazed,omitempty"`

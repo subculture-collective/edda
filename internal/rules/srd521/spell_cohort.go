@@ -373,7 +373,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -895,16 +895,19 @@ type CohortCastReceipt struct {
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
-	SlowCast           *SlowCastReceipt    `json:"slow_cast,omitempty"`
-	Identified         *IdentifiedObject   `json:"identified,omitempty"`
-	Scrying            *ScryingReceipt     `json:"scrying,omitempty"`
-	MouthPlayback      *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
-	PrivateSanctum     *SanctumWard        `json:"private_sanctum,omitempty"`
-	MagicMouth         *MagicMouthMark     `json:"magic_mouth,omitempty"`
-	InstantSummons     *InstantSummonsMark `json:"instant_summons,omitempty"`
-	Glibness           *GlibnessReceipt    `json:"glibness,omitempty"`
-	Dead               *DeadReceipt        `json:"dead,omitempty"`
-	Contact            *ContactReceipt     `json:"contact,omitempty"`
+	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
+	Identified     *IdentifiedObject   `json:"identified,omitempty"`
+	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
+	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
+	PrivateSanctum *SanctumWard        `json:"private_sanctum,omitempty"`
+	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
+	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
+	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`
+	Dead           *DeadReceipt        `json:"dead,omitempty"`
+	Contact        *ContactReceipt     `json:"contact,omitempty"`
+	// CommandedAttacks are the blows a dominated creature struck with its
+	// Reaction.
+	CommandedAttacks   []*AttackReceipt    `json:"commanded_attacks,omitempty"`
 	Results            []CohortResult      `json:"results"`
 	Reason             string              `json:"reason"`
 	SourceIDs          []string            `json:"source_ids"`
@@ -1005,6 +1008,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if (choice == CohortRelease || choice == CohortReinvoke) && (spell.ID != FlameBladeSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("a live %s is required", spell.Label)
+		}
+		if DominateOrder(choice) && (spell.ID != DominateBeastSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if ConjuredChoice(choice) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {

@@ -481,6 +481,14 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.ScryingObserve || s.Cohort.Choice == srd521.ClairvoyancePerceive || s.Cohort.Choice == srd521.MagicMouthTrigger || s.Cohort.Choice == srd521.GeasDisobeyed || contactQuestionTarget(s, actor) || deadFollowUpTarget(s) || glibnessFollowUpTarget(s, actor) {
 		return nil
 	}
+	// A command to a dominated creature takes no action; the commanded Reaction
+	// is spent where the blow is struck.
+	if srd521.DominateOrder(s.Cohort.Choice) {
+		if encounter.Active().ID != actor || !encounter.Active().Player || encounter.Active().IsIncapacitated() {
+			return errors.New("You give commands on your turn, while you are not Incapacitated.")
+		}
+		return nil
+	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
 	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
@@ -1652,6 +1660,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case srd521.DominateOrder(choice):
+		blocked, err = prepareDominateOrder(ctx, database, campaign, pc, plan, casting, now)
 	case srd521.ConjuredChoice(choice):
 		blocked, err = prepareConjured(ctx, database, campaign, pc, plan, self)
 	case spell.ID == srd521.ConjureAnimalsSpell:
@@ -2839,6 +2849,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = []string{"Change your active Alter Self form as a Magic action. The concentration deadline stays the same."}
 		}
 		switch choice {
+		case srd521.DominateReaction:
+			preview.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 		case srd521.TeleportCircleStudy:
 			preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 			preview.Options = append(preview.Options, "Spend one uninterrupted minute studying the observed sigil; no spell or component is used.")

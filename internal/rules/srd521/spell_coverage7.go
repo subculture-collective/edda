@@ -35,6 +35,15 @@ const (
 	DominateBeastSpell  = "dominate-beast"
 	DominateBeastSource = prefix + "spells/dominate-beast"
 
+	// The commands the caster may give a creature its Dominate Beast charmed
+	// (#1048): words for the creature's next turn, and a blow it strikes at once
+	// with its Reaction and the caster's.
+	DominateApproach = "command-approach"
+	DominateAway     = "command-away"
+	DominateHalt     = "command-halt"
+	DominateAttack   = "command-attack"
+	DominateReaction = "command-reaction"
+
 	// DominateMonsterSpell is the same spell for any creature, at level 8
 	// (#1296); its commands and repeated saves are #1297 and #1298.
 	DominateMonsterSpell  = "dominate-monster"
@@ -110,7 +119,21 @@ func init() {
 	afflictions[DominateMonsterSpell] = Affliction{Source: DominateMonsterSource, Ability: "wisdom", Seconds: 3600, Creator: true, Concentration: true, FightAdvantage: true}
 }
 
+// DominateOrder reports a command to a charmed creature.
+func DominateOrder(choice string) bool {
+	return choice == DominateApproach || choice == DominateAway || choice == DominateHalt || choice == DominateAttack || choice == DominateReaction
+}
+
 func coverage7Choices(id string) []SpellChoice {
+	if id == DominateBeastSpell {
+		return []SpellChoice{
+			{ID: DominateApproach, Label: "Command: come to you on its turn (no action)", Slotless: true},
+			{ID: DominateAway, Label: "Command: move away from you on its turn (no action)", Slotless: true},
+			{ID: DominateHalt, Label: "Command: stay where it is on its turn (no action)", Slotless: true},
+			{ID: DominateAttack, Label: "Command: attack the chosen creature on its turn (no action)", Slotless: true},
+			{ID: DominateReaction, Label: "Command: strike the chosen creature now (your Reaction and its Reaction)", Slotless: true},
+		}
+	}
 	if id == EyebiteSpell {
 		return []SpellChoice{
 			{ID: EyebiteAsleep, Label: "Asleep"},

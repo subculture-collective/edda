@@ -28,6 +28,10 @@ type Affliction struct {
 	// Damaged says one is owed.
 	DamageSave string `json:"damage_save,omitempty"`
 	Damaged    bool   `json:"damaged,omitempty"`
+	// Order is the command a dominated creature follows on its next turn, and
+	// OrderTarget the creature it names.
+	Order       string    `json:"order,omitempty"`
+	OrderTarget uuid.UUID `json:"order_target,omitzero"`
 	// DamageEnds marks a spell the caster's damage ends on this target.
 	DamageEnds bool `json:"damage_ends,omitempty"`
 	// Concentration marks a spell that lasts only while the caster concentrates
@@ -246,6 +250,24 @@ func (e *Encounter) TakeDamageSaves() []Affliction {
 		}
 	}
 	return owed
+}
+
+// OrderSelfDefense is what a dominated creature does once an order is done and
+// no other was given: it looks after itself.
+const OrderSelfDefense = "protect"
+
+// TakeOrder returns the order the dominated creature id follows as its turn
+// starts, with the creature it names. A command is followed once; after it the
+// creature protects itself until it is commanded again.
+func (e *Encounter) TakeOrder(id uuid.UUID) (string, uuid.UUID) {
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == id && a.Order != "" {
+			order, target := a.Order, a.OrderTarget
+			a.Order, a.OrderTarget = OrderSelfDefense, uuid.Nil
+			return order, target
+		}
+	}
+	return "", uuid.Nil
 }
 
 // healBlock is the Timed record of a Chill Touch hit: its holder can't regain

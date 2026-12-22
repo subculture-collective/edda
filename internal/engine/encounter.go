@@ -112,6 +112,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// A dominated creature strikes the creature its charmer named, if it can.
+	if encounter.Budget.Commanded == srd521.DominateAttack {
+		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, encounter.Active().ID, encounter.Budget.CommandedAt, false, dice)
+		if err != nil {
+			return nil, nil, err
+		}
+		return attacks, effects, emanation.endTurn(ctx, encounter)
+	}
 	// A creature that failed Command's save follows the word first.
 	if command := encounter.Budget.Commanded; command != "" {
 		done, err := commandedTurn(ctx, tx, campaignID, encounter, emanation, command)

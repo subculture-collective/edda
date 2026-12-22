@@ -369,3 +369,54 @@ func (r *emanationRun) afflictionDamageSaves(ctx context.Context, encounter *com
 	}
 	return nil
 }
+
+// confirmDominateOrder records the command the caster gives the creature its
+// Dominate Beast charmed, or has it strike at once with both Reactions (#1048).
+func confirmDominateOrder(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, caster uuid.UUID, choice string, targets []game.CohortTarget, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if !activeEncounter(encounter) || r.After == nil || len(targets) != 1 {
+		return ErrActionRefresh
+	}
+	thrall := game.Dominated(encounter, caster, r.After.ID)
+	if thrall == nil {
+		return ErrActionRefresh
+	}
+	id, target := thrall.TargetID, targets[0]
+	name := actorName(encounter, id)
+	outcome := ""
+	switch choice {
+	case srd521.DominateApproach:
+		outcome = name + " will come to you on its turn"
+	case srd521.DominateAway:
+		outcome = name + " will move away from you on its turn"
+	case srd521.DominateHalt:
+		outcome = name + " will stay where it is on its turn"
+	case srd521.DominateAttack:
+		thrall.OrderTarget = target.ID
+		outcome = name + " will attack " + target.Name + " on its turn if it is still within its reach"
+	case srd521.DominateReaction:
+		creature := encounterActor(encounter, id)
+		if creature == nil || creature.ReactionSpent || encounter.Reaction == nil || !encounter.Reaction.Available {
+			return ErrActionRefresh
+		}
+		encounter.Reaction.Available, creature.ReactionSpent = false, true
+		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, id, target.ID, true, dice)
+		if err != nil {
+			return err
+		}
+		if len(attacks) != 1 {
+			return ErrActionRefresh
+		}
+		r.CommandedAttacks = attacks
+		outcome = name + " strikes " + target.Name + " with its Reaction: " + attacks[0].Outcome
+		if attacks[0].Outcome != "miss" {
+			outcome += fmt.Sprintf(", %d %s damage", attacks[0].Damage, attacks[0].DamageType)
+		}
+	default:
+		return ErrActionRefresh
+	}
+	if choice != srd521.DominateReaction {
+		thrall.Order = choice
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
+	return nil
+}
