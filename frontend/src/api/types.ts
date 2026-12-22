@@ -529,8 +529,13 @@ export interface CampaignProfile {
   political_complexity: string;
 }
 
-// One level 1 character's class choices: option IDs from CreationCatalogue.
+// One level 1 character's species and class choices: option IDs from
+// CreationCatalogue.
 export interface StartingChoices {
+  species?: string;
+  lineage?: string;
+  species_skill?: string;
+  spell_ability?: string;
   alignment: string;
   size: string;
   class_skills: string[];
@@ -550,6 +555,7 @@ export interface StartingChoices {
 export interface CreationOption {
   id: string;
   name: string;
+  summary?: string;
 }
 
 export interface CreationPick {
@@ -562,8 +568,11 @@ export interface CreationPick {
   extra?: { option: string; count: number };
 }
 
-// GET /campaigns/start/creation-options: what each class chooses at level 1.
+// GET /campaigns/start/creation-options: what each species and class chooses at
+// level 1. A species' spells are the ones it always has, by lineage or under ''
+// for every lineage; hit_points is what it adds to the level 1 maximum.
 export interface CreationCatalogue {
+  species: { id: string; name: string; summary: string; hit_points?: number; picks: CreationPick[]; spells?: Record<string, string[]> }[];
   classes: { id: string; name: string; hit_die: number; background: string; abilities: Record<string, number>; summary: string; picks: CreationPick[] }[];
   backgrounds: { id: string; name: string; skills: string[]; tool?: string; abilities: string[] }[];
   alignments: CreationOption[];

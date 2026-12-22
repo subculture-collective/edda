@@ -69,6 +69,7 @@
    "id": "dwarf",
    "name": "Dwarf",
    "summary": "One more Hit Point each level, Resistance to Poison damage, Advantage against being Poisoned and Darkvision 120 feet.",
+   "hit_points": 1,
    "picks": []
   },
   {

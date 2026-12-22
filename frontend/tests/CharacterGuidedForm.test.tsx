@@ -7,7 +7,7 @@ import { CharacterGuidedForm, type CharacterGuidedFormData } from '../src/compon
 
 import creationOptions from './fixtures/creation-options.json';
 import type { CreationCatalogue } from '../src/api/types';
-import { prunePicks, requiredCount } from '../src/lib/creationChoices';
+import { creationSummary, prunePicks, requiredCount, startingChoices } from '../src/lib/creationChoices';
 
 const catalogue = creationOptions as unknown as CreationCatalogue;
 const blank: CharacterGuidedFormData = { name: '', race: '', class: '', background: '', alignment: '' };
@@ -35,7 +35,7 @@ it('blocks an unfinished Crunch character and submits the finished choices', asy
   await user.click(screen.getByRole('checkbox', { name: 'Javelin' }));
   await user.click(screen.getByRole('button', { name: 'Continue to confirmation' }));
   expect(submit).not.toHaveBeenCalled();
-  expect(screen.getByText('Finish your Fighter choices: weapons to master.')).toBeVisible();
+  expect(screen.getByText('Finish your Human Fighter choices: weapons to master.')).toBeVisible();
   await user.click(screen.getByRole('checkbox', { name: 'Javelin' }));
   // A full list takes no more.
   expect(screen.getByRole('checkbox', { name: 'Glaive' })).toBeDisabled();
@@ -43,11 +43,43 @@ it('blocks an unfinished Crunch character and submits the finished choices', asy
   expect(submit).toHaveBeenCalledWith({ name: 'Mira', race: 'Human', class: 'Fighter', background: 'Soldier', alignment: 'Lawful Good', picks: { size: ['medium'], class_skills: ['acrobatics', 'perception'], style: ['defense'], masteries: ['Greatsword', 'Flail', 'Javelin'] } });
 });
 
+it('offers each species its own choices and keeps them when the class changes', async () => {
+  const submit = vi.fn();
+  render(<Harness submit={submit} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Character name'), 'Mira');
+  await user.selectOptions(screen.getByLabelText('Species'), 'Elf');
+  await user.selectOptions(screen.getByLabelText('Elven Lineage'), 'high-elf');
+  expect(screen.getByText(/^Prestidigitation, which you can change/)).toBeVisible();
+  await user.selectOptions(screen.getByLabelText('Skill from your species'), 'perception');
+  await user.selectOptions(screen.getByLabelText("Ability for your species' spells"), 'charisma');
+  await user.selectOptions(screen.getByLabelText('Class'), 'Fighter');
+  expect(screen.getByLabelText('Species')).toHaveValue('Elf');
+  expect(screen.getByLabelText('Elven Lineage')).toHaveValue('high-elf');
+  // An Elf is always Medium, and its Perception is no longer a class choice.
+  expect(screen.queryByLabelText('Size')).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: 'Perception' })).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Class'), 'Wizard');
+  // The lineage already gives Prestidigitation.
+  expect(screen.queryByRole('checkbox', { name: 'Prestidigitation' })).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Elven Lineage'), 'drow');
+  expect(screen.getByRole('checkbox', { name: 'Prestidigitation' })).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Species'), 'Dwarf');
+  expect(screen.queryByLabelText('Elven Lineage')).not.toBeInTheDocument();
+});
+
+it('sends the species and sums up its Hit Points', () => {
+  const origin = { race: 'Dwarf', class: 'Barbarian', background: 'Soldier' };
+  const choices = startingChoices(catalogue, origin, 'Neutral Good', { class_skills: ['nature', 'survival'], masteries: ['Club', 'Dagger'] });
+  expect(choices).toEqual({ species: 'dwarf', alignment: 'Neutral Good', class_skills: ['nature', 'survival'], masteries: ['Club', 'Dagger'] });
+  expect(creationSummary(catalogue, origin, choices)).toMatch(/^SRD 5\.2\.1 Dwarf Soldier Barbarian, level 1 · 15 HP .* other skills: Athletics, Intimidation ·/);
+});
+
 it('drops the picks a later change closes', () => {
   // The Soldier gives Athletics, so it leaves the class skills.
-  expect(prunePicks(catalogue, 'Fighter', 'Soldier', { class_skills: ['athletics', 'history'] }).class_skills).toEqual(['history']);
+  expect(prunePicks(catalogue, { race: 'Human', class: 'Fighter', background: 'Soldier' }, { class_skills: ['athletics', 'history'] }).class_skills).toEqual(['history']);
   // A spell that leaves the spellbook is no longer prepared.
-  expect(prunePicks(catalogue, 'Wizard', 'Sage', { book: ['alarm'], prepared: ['alarm', 'shield'] }).prepared).toEqual(['alarm']);
+  expect(prunePicks(catalogue, { race: 'Human', class: 'Wizard', background: 'Sage' }, { book: ['alarm'], prepared: ['alarm', 'shield'] }).prepared).toEqual(['alarm']);
   const cantrips = catalogue.classes.find(entry => entry.name === 'Cleric')!.picks.find(pick => pick.field === 'cantrips')!;
   expect([requiredCount(cantrips, { order: ['protector'] }), requiredCount(cantrips, { order: ['thaumaturge'] })]).toEqual([3, 4]);
 });

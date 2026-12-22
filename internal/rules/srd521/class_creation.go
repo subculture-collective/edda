@@ -87,11 +87,13 @@ type ClassCreation struct {
 // before the class's. Spells are the ones it always has prepared at level 1, by
 // lineage, or under "" for every lineage: the class can't choose them again.
 type SpeciesCreation struct {
-	ID      string              `json:"id"`
-	Name    string              `json:"name"`
-	Summary string              `json:"summary"`
-	Picks   []CreationPick      `json:"picks"`
-	Spells  map[string][]string `json:"spells,omitempty"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+	// HitPoints is what the species adds to the level 1 Hit Point maximum.
+	HitPoints int                 `json:"hit_points,omitempty"`
+	Picks     []CreationPick      `json:"picks"`
+	Spells    map[string][]string `json:"spells,omitempty"`
 }
 
 // BackgroundCreation is one background: its two skills, the tool it would make
@@ -180,7 +182,7 @@ var CreationOptions = sync.OnceValue(func() *CreationCatalogue {
 	}
 	for _, id := range sortedKeys(speciesTable) {
 		entry := speciesTable[id]
-		c.Species = append(c.Species, SpeciesCreation{ID: id, Name: entry.name, Summary: entry.summary, Picks: entry.picks(), Spells: entry.startingSpells()})
+		c.Species = append(c.Species, SpeciesCreation{ID: id, Name: entry.name, Summary: entry.summary, HitPoints: entry.hpPerLevel, Picks: entry.picks(), Spells: entry.startingSpells()})
 	}
 	for _, id := range sortedKeys(originBackgrounds) {
 		bg, raised := originBackgrounds[id], backgroundAbilities[id]
