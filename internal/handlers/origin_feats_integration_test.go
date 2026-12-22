@@ -23,10 +23,17 @@ import (
 // confirms an equipment package.
 func createdPlayer(t *testing.T, class, background, pack string) *circleEnv {
 	t.Helper()
+	return createdSpecies(t, class, background, pack, "human", "")
+}
+
+// createdSpecies does the same for any species. An empty lineage takes the
+// species' first one.
+func createdSpecies(t *testing.T, class, background, pack, species, lineage string) *circleEnv {
+	t.Helper()
 	api := newCreationAPI(t)
 	catalogue := api.options()
 	entry := catalogue.Classes[slices.IndexFunc(catalogue.Classes, func(c srd521.ClassCreation) bool { return c.ID == class })]
-	rec := api.create(entry.Name, strings.ToUpper(background[:1])+background[1:], firstPicks(entry, background))
+	rec := api.create(entry.Name, strings.ToUpper(background[:1])+background[1:], firstPicks(catalogue, species, lineage, class, background))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("creation: %d %s", rec.Code, rec.Body.String())
 	}

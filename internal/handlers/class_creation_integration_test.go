@@ -69,12 +69,16 @@ func (a *creationAPI) options() srd521.CreationCatalogue {
 
 func (a *creationAPI) create(class, background string, choices srd521.StartingChoices) *httptest.ResponseRecorder {
 	a.t.Helper()
+	species := "Human"
+	if choices.Species != "" {
+		species = srd521.SpeciesName(choices.Species)
+	}
 	body, err := json.Marshal(map[string]any{
 		"name": "Class creation", "rules_version": "srd-5.2.1", "rules_mode": "crunch",
 		"profile": map[string]any{"genre": "fantasy", "tone": "hopeful", "themes": []string{}},
 		"character_profile": map[string]any{
-			"name": "New " + class, "concept": "Human " + class, "background": background,
-			"rules_choices": map[string]any{"origin": "Human", "class": class, "background": background, "choices": choices},
+			"name": "New " + class, "concept": species + " " + class, "background": background,
+			"rules_choices": map[string]any{"origin": species, "class": class, "background": background, "choices": choices},
 		},
 	})
 	if err != nil {
@@ -84,10 +88,13 @@ func (a *creationAPI) create(class, background string, choices srd521.StartingCh
 }
 
 // firstPicks takes the first open options of every pick, as a player who only
-// presses Next would.
-func firstPicks(class srd521.ClassCreation, background string) srd521.StartingChoices {
-	c := srd521.StartingChoices{Alignment: "Neutral Good"}
-	for _, p := range class.Picks {
+// presses Next would. A lineage given is the one picked.
+func firstPicks(catalogue srd521.CreationCatalogue, species, lineage, class, background string) srd521.StartingChoices {
+	c := srd521.StartingChoices{Species: species, Lineage: lineage, Alignment: "Neutral Good"}
+	for _, p := range catalogue.Picks(species, class) {
+		if p.Field == "lineage" && lineage != "" {
+			continue
+		}
 		ids := []string{}
 		for _, o := range p.Offered(background, &c)[:p.Required(&c)] {
 			ids = append(ids, o.ID)
@@ -97,15 +104,22 @@ func firstPicks(class srd521.ClassCreation, background string) srd521.StartingCh
 	return c
 }
 
-// newCreatedTable makes a level 1 character of class in guided creation, with
-// the first open option of every choice.
+// newCreatedTable makes a level 1 Human of class in guided creation, with the
+// first open option of every choice.
 func newCreatedTable(t *testing.T, id string) (*classTable, srd521.BackgroundCreation, srd521.StartingChoices) {
+	t.Helper()
+	return newSpeciesTable(t, id, "human", "")
+}
+
+// newSpeciesTable does the same for any species. An empty lineage takes the
+// species' first one.
+func newSpeciesTable(t *testing.T, id, species, lineage string) (*classTable, srd521.BackgroundCreation, srd521.StartingChoices) {
 	t.Helper()
 	api := newCreationAPI(t)
 	catalogue := api.options()
 	class := catalogue.Classes[slices.IndexFunc(catalogue.Classes, func(c srd521.ClassCreation) bool { return c.ID == id })]
 	background := catalogue.Backgrounds[slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })]
-	choices := firstPicks(class, background.ID)
+	choices := firstPicks(catalogue, species, lineage, id, background.ID)
 	rec := api.create(class.Name, background.Name, choices)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("creation: %d %s", rec.Code, rec.Body.String())
@@ -224,7 +238,7 @@ func TestIntegrationCreationRefusesUnlawfulChoices(t *testing.T) {
 		"spell off the list": {"Bard", "fire-bolt", func(c *srd521.StartingChoices) { c.Cantrips[0] = "fire-bolt" }},
 		"unknown class":      {"Artificer", "unknown class", func(*srd521.StartingChoices) {}},
 	} {
-		choices := firstPicks(bard, bard.Background)
+		choices := firstPicks(catalogue, "human", "", "bard", bard.Background)
 		tc.change(&choices)
 		rec := api.create(tc.class, "Acolyte", choices)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
