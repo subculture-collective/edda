@@ -59,6 +59,7 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
+	Burst                *BurstPlan            `json:"-"`
 	HealersKit           *HealersKitPlan       `json:"-"`
 	TerrainDiscovery     *TerrainDiscoveryPlan `json:"-"`
 	MajorObservation     *MajorObservationPlan `json:"-"`
@@ -215,7 +216,26 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		if intent.EntryID == srd521.PaladinBlessEntry {
 			return prepareBless(ctx, database, campaign, pc, intent, lock)
 		}
-		return prepareStoredSpell(ctx, database, campaign, pc, intent, lock)
+		cast := intent
+		var prey string
+		cast.EntryID, prey = srd521.SplitSuperiorPrey(intent.EntryID)
+		stored, err := prepareStoredSpell(ctx, database, campaign, pc, cast, lock)
+		if err != nil || stored == nil || stored.Preview == nil {
+			return stored, err
+		}
+		if stored.Preview.Available {
+			encounter, err := ReadEncounter(ctx, database, campaign.ID)
+			if err != nil {
+				return nil, err
+			}
+			clock, err := ReadSpellClock(ctx, database, campaign.ID)
+			if err != nil {
+				return nil, err
+			}
+			offerSpellPrey(stored.Preview, pc, encounter, clock, cast.EntryID, prey)
+		}
+		stored.Preview.Intent.EntryID = intent.EntryID
+		return stored, nil
 	}
 	if intent.Kind == srd521.ItemUse && strings.Contains(intent.EntryID, ":lamp-") {
 		return prepareLamp(ctx, database, campaign, pc, intent, lock)

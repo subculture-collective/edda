@@ -195,7 +195,7 @@ func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "
 // for its Circle spells, a Warlock's for its Mystic Arcanum, and a
 // Sorcerer's for its source-owned Draconic Spells.
 func CasterClassLevel(sheet *CharacterSheet) int {
-	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet))
+	return max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet), PaladinLevel(sheet))
 }
 
 // isWarlockCaster reports a class feature Warlock with the cast entitlement.
@@ -456,7 +456,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, level int, f *FeatureFixture)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Mask of Many Faces (cast Disguise Self without a spell slot)", MaskOfManyFacesSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths:
+		case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureInvestment:
 			projectMoreInvocation(sheet, invocation)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
@@ -604,6 +604,12 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		if spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain) || slot != 0 {
 			return "Pact of the Chain casts only Find Familiar as a Magic action with no spell slot."
 		}
+		if invested := hasInvocation(b, FeatureInvestment); invested != (InvestmentChoice(choice) != "") {
+			if invested {
+				return "Investment of the Chain Master: choose the familiar's Fly or Swim Speed with the casting."
+			}
+			return "A familiar's Fly or Swim Speed of 40 feet needs Investment of the Chain Master."
+		}
 	case spell.ID == FindFamiliarSpell && FamiliarFollowUp(choice) && hasInvocation(b, FeaturePactOfTheChain):
 		if slot != 0 {
 			return "Familiar follow-up spends no slot."
@@ -710,7 +716,7 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	var out []SpellChoice
 	if spell.ID == FindFamiliarSpell && hasInvocation(b, FeaturePactOfTheChain) {
-		out = append(out, chainCastChoices()...)
+		out = append(out, chainCastChoices(hasInvocation(b, FeatureInvestment))...)
 	}
 	if spell.ID == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
 		out = append(out, SpellChoice{ID: CohortOtherworldlyLeap, Label: "Otherworldly Leap: cast Jump on yourself without a slot", Slotless: true})

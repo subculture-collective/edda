@@ -77,6 +77,12 @@ func keepControlledSummons(ctx context.Context, database statedb.DBTX, campaign 
 		if !ok {
 			continue
 		}
+		// A steed attacks and saves against with its caster's current numbers.
+		if summon.Steed() {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && sheet.Spellcasting != nil {
+				summon.AttackBonus, summon.SaveDC = sheet.Proficiency.Value+sheet.Spellcasting.Modifier.Value, srd521.SpellSaveDC(sheet)
+			}
+		}
 		t.Summon, t.Ally = summon, true
 		out = append(out, t)
 	}

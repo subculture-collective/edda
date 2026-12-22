@@ -148,9 +148,12 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	// An entry ending in ":survivor" or ":stroke-of-luck" is the
 	// declaration's ID plus a standing choice to act on a known failure.
 	// Indomitable is chosen after the failure instead (failed_save.go).
-	id, survivor := strings.CutSuffix(intent.EntryID, srd521.SurvivorEntry)
-	luck := false
-	if !survivor {
+	id, burst := strings.CutSuffix(intent.EntryID, srd521.BurstSuffix)
+	survivor, luck := false, false
+	if !burst {
+		id, survivor = strings.CutSuffix(intent.EntryID, srd521.SurvivorEntry)
+	}
+	if !burst && !survivor {
 		// The Rogue's standing choice to turn a failure's d20 into a 20.
 		id, luck = strings.CutSuffix(id, srd521.StrokeOfLuckEntry)
 	}
@@ -285,5 +288,8 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	p.Available, p.Reason = true, ""
 	result.SaveDamage = declared
+	if burst {
+		return result, addBurst(ctx, database, campaign, pc, result)
+	}
 	return result, nil
 }

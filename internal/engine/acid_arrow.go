@@ -119,6 +119,9 @@ func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaign
 		}
 	}
 	resistances := slices.Clone(t.resistances)
+	if damage := encounter.SanctuaryResistance(creatureID); damage != "" {
+		resistances = append(resistances, srd521.ResistanceSource{ID: "natures-sanctuary-" + damage, DamageType: damage, Name: "Nature's Sanctuary", Origin: srd521.NaturesSanctuarySource, Ends: "when it leaves the Cube or the Cube ends"})
+	}
 	if t.block != nil {
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(*t.block, part.Type, part.Amount)
@@ -199,6 +202,10 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 		recordKill(ctx, creatureID)
 		// A spell the creature cast on the player ends with its Concentration.
 		encounter.EndFoeCasts(creatureID)
+		// A steed at 0 Hit Points disappears.
+		if _, err := tx.Exec(ctx, `UPDATE npcs SET location_id=NULL WHERE id=$1 AND campaign_id=$2 AND properties->'`+srd521.SummonKey+`'->>'source'=$3`, creatureID, campaignID, srd521.FindSteedSpell); err != nil {
+			return 0, 0, err
+		}
 	}
 	// Damage ends Sleep on the creature that takes it, and only Sleep.
 	encounter.WakeOnDamage(creatureID)

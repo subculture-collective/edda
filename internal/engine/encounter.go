@@ -59,6 +59,10 @@ type npcResume struct {
 	// window may still open on it, against Armor Class ac.
 	fated bool
 	ac    int
+	// ward is a hit on the invested familiar that waited for the player;
+	// resist says the Reaction gave it Resistance.
+	ward   *combat.FamiliarWardTrigger
+	resist bool
 }
 
 // resolveEncounterNPC runs the fixture's NPC turn under the confirmation
@@ -71,6 +75,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	effects := []*srd521.EffectReceipt{}
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Ally || encounter.Reaction == nil || encounter.Reaction.Pending != nil {
 		return receipts, effects, nil
+	}
+	// A hit on the familiar settles first; the foe's action goes on against it.
+	if resume != nil && resume.ward != nil {
+		attacks, err := resumeFoeOnAlly(ctx, tx, campaignID, encounter, resume.ward, resume.resist, dice)
+		if err != nil || encounter.Reaction.Pending != nil {
+			return attacks, effects, err
+		}
+		return attacks, effects, emanation.endTurn(ctx, encounter)
 	}
 	// A settled spell leaves the rest of the turn to run as usual.
 	cast := resume != nil && resume.cast
@@ -144,6 +156,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if err != nil {
 				return nil, nil, err
 			}
+			if struck && encounter.Reaction.Pending != nil {
+				return attacks, effects, nil
+			}
 			if struck {
 				return attacks, effects, emanation.endTurn(ctx, encounter)
 			}
@@ -215,6 +230,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
 		if err != nil {
 			return nil, nil, err
+		}
+		if struck && encounter.Reaction.Pending != nil {
+			return attacks, effects, nil
 		}
 		if struck {
 			return attacks, effects, emanation.endTurn(ctx, encounter)
@@ -605,7 +623,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, err
 	}
-	ac += encounter.Space.CoverBonus() + encounter.ArmorBonus(player.ID)
+	cover := combat.Space{Cover: encounter.CoverOf(player.ID, encounter.Space.Cover)}
+	ac += cover.CoverBonus() + encounter.ArmorBonus(player.ID)
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err
 	}

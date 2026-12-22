@@ -77,6 +77,13 @@ type FeatureFixture struct {
 	// ChannelDivinitySpent counts the spent Channel Divinity uses of the Paladin
 	// and the Cleric.
 	ChannelDivinitySpent int `json:"channel_divinity_spent,omitempty"`
+	// PaladinSmiteSpent and FaithfulSteedSpent are 1 once that slot-free cast
+	// is used, until a Long Rest.
+	PaladinSmiteSpent  int `json:"paladins_smite_spent,omitempty"`
+	FaithfulSteedSpent int `json:"faithful_steed_spent,omitempty"`
+	// PaladinPreparedRest is the LastLongRest at which the Paladin last
+	// replaced a prepared spell.
+	PaladinPreparedRest *int `json:"paladin_prepared_rest,omitempty"`
 	// HolyNimbusSpent is 1 once the level 20 Oath of Devotion Paladin used its
 	// Holy Nimbus since the last Long Rest or restoration, and HolyNimbusUntil
 	// the campaign second the nimbus ends (holy_nimbus.go).
@@ -381,6 +388,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 		add(RadiantStrikesLevel, FeatureRadiantStrikes, "Radiant Strikes (+1d8 Radiant)", radiantStrikesSource)
 		add(RestoringTouchLevel, FeatureRestoringTouch, "Restoring Touch (Lay On Hands also ends conditions, 5 points each)", restoringTouchSource)
 		add(AuraExpansionLevel, FeatureAuraExpansion, "Aura Expansion (your auras reach 30 feet)", auraExpansionSource)
+		paladinRows(add)
 	case "rogue":
 		rogueCapabilities(level, add)
 	case "warlock":
@@ -388,6 +396,7 @@ func classCapabilities(class string, level int) []fixtureFeature {
 	case "druid":
 		add(1, FeatureDruidSpellcasting, "Spellcasting (Wisdom; slots, and casts when entitled)", druidSpellcastingSource)
 		add(2, FeatureWildShape, "Wild Shape (capacity and recovery only)", wildShapeSource)
+		add(2, FeatureWildCompanion, "Wild Companion (Magic action: Find Familiar with no Material component, for a spell slot or a Wild Shape use; a Fey familiar until a Long Rest)", WildCompanionSource)
 		add(WildResurgenceLevel, FeatureWildResurgence, "Wild Resurgence (with no Wild Shape use, a slot for a use; a use for a level 1 slot once per Long Rest; no action)", wildResurgenceSource)
 		add(BeastSpellsLevel, FeatureBeastSpells, "Beast Spells (cast spells in a Wild Shape form, except any with a costly or consumed Material component)", beastSpellsSource)
 		add(NatureMagicianLevel, FeatureNatureMagician, "Nature Magician (Wild Shape uses for one slot, 2 levels each; no action)", archdruidSource)
@@ -438,12 +447,13 @@ func (f *FeatureFixture) clone() FeatureFixture {
 
 // capacityOnlyFeatures are capability rows whose capacity and recovery are
 // playable but whose activation is not yet.
-var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true}
+var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildShape: true, FeatureWizardSpellcasting: true, FeatureSorcererSpellcasting: true, FeatureRangerSpellcasting: true, FeaturePaladinSpellcasting: true, FeatureDruidSpellcasting: true, FeatureClericSpellcasting: true, FeatureBardSpellcasting: true, FeatureMagicalSecrets: true, FeatureWordsOfCreation: true, FeaturePactMagic: true, FeatureContactPatron: true, FeatureEldritchInvocations: true, FeatureMysticArcanum: true, FeatureDeftExplorer: true, FeatureRelentlessHunter: true, FeatureFeralSenses: true, FeatureWildCompanion: true, FeaturePreciseHunter: true, FeatureForeSlayer: true, FeatureRangerExpertise: true, FeatureRoving: true, FeatureRogueExpertise: true, FeatureThievesCant: true,
+	FeaturePaladinsSmite: true, FeatureFaithfulSteed: true, FeaturePaladinOath: true, "ability-score-improvement-4": true, "ability-score-improvement-8": true, "ability-score-improvement-12": true, "ability-score-improvement-16": true, "epic-boon": true}
 
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
+	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue" || class == "ranger"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
@@ -510,6 +520,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateClericFields(b, level); err != nil {
+		return nil, err
+	}
+	if err := validatePaladinPreparation(b); err != nil {
 		return nil, err
 	}
 	if err := validateDruidPreparation(b, level); err != nil {
@@ -735,7 +748,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			}
 			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
 			// Strike option; the other subclass features have no activation.
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && feature.ID == FeatureLandsAid})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && (feature.ID == FeatureLandsAid || feature.ID == FeatureNaturesSanctuary)})
 		}
 	}
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
@@ -745,6 +758,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	if b.Class == "paladin" {
 		projectPaladinStyle(sheet, level, f)
+		projectPaladinOathChoice(sheet, b.Class, level, f)
 	}
 	if PaladinMasteryCount(sheet) > 0 {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two Paladin weapon kinds)", PaladinMasterySource, false})
@@ -823,11 +837,20 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		}
 		projectBardProgression(sheet, b, level, xp)
 	}
+	if isRangerCaster(b) {
+		if err := projectRangerCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+		projectRangerProgression(sheet, b, level, xp)
+	}
 	if isWarlockCaster(b) {
 		if err := projectWarlockCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
 		projectWarlockProgression(sheet, b, level, xp)
+	}
+	if isDruidCaster(b) {
+		projectDruidProgression(sheet, b, level, xp)
 	}
 	if b.Class == "warlock" {
 		sheet.CreationChoices = warlockOpenChoices(b, level)

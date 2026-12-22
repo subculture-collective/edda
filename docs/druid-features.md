@@ -137,10 +137,42 @@ The [feat selection](feat-selection.md) fixture already offers a Druid its
 Ability Score Improvement grants at levels 4, 8, 12 and 16 and an Epic Boon or
 other qualified feat at 19. A test now pins those grants for the Druid.
 
+## Wild Companion (#650)
+
+A Druid of level 2 or more with the cast entitlement casts Find Familiar
+without its Material component, and pays with one spell slot or one Wild Shape
+use. The sheet lists it as *Find Familiar (Wild Companion)*. It is a Magic
+action. The familiar is Fey and disappears when the Druid completes a Long
+Rest. Its follow-ups are the [Find Familiar](summons.md#find-familiar-17111716)
+ones and spend nothing.
+
+## Nature's Sanctuary (#674, #675)
+
+A Circle of the Land Druid of level 14 with a chosen land raises a 15-foot
+Cube in an encounter as a Magic action, spending one Wild Shape use. The point
+is within 120 feet, on the ground. The Cube lasts 1 minute and ends early when
+the Druid is Incapacitated or at 0 Hit Points. The Druid and its allies in the
+Cube have Half Cover, and the allies have the Druid's Nature's Ward
+Resistance. As a Bonus Action the Druid moves the Cube up to 60 feet.
+
+The GM says who stands in the Cube. The ruling is saved on the Druid as
+`stats.srd521_sanctuary`, and the model cannot write it:
+
+```json
+{"profile": "natures-sanctuary-v1", "location_id": "…", "point_id": "…",
+ "point_distance_feet": 30, "move_feet": 0, "on_ground": true,
+ "occupants": ["…"]}
+```
+
+To move the Cube the GM rules a new `point_id` with `move_feet` from the old
+point. The ruling alone does not move it: the Druid spends the Bonus Action.
+In Edda foes attack only the player, so an ally gets the Cover and Resistance
+against area effects and saving throws. The web lists both actions. The
+terminal has none.
+
 ## Not covered
 
-- Nature's Sanctuary (#674, #675), Wild Companion (#650) and Druidic (#640):
-  not done here.
+- Druidic (#640): not done here.
 - Nature's Ward's Poisoned immunity applies to condition instances applied
   during an encounter; the other condition paths keep their own rules.
 

@@ -103,8 +103,10 @@ Each confirmation checks the flight before it commits, and so does
 `engine.GainExhaustion`. A character that can't stay aloft gets one declared
 fall of that height and landing, and the flight ends in the same transaction.
 The narrative and the receipt's `flying_fall` name the cause. The declared fall
-above owns the damage and the landing. Without a height and a landing nothing
-starts. The preview of Drop Prone warns of the fall.
+above owns the damage and the landing. Without a height and a landing no
+fall starts and the flight goes on; the narrative and `flying_fall.unavailable`
+ask the GM to rule them. The preview of Drop Prone says which of the two
+happens.
 
 Limits: the check covers the player character only. A fall declared during an
 encounter waits until the encounter ends, and a fall at 0 HP stays unresolved,

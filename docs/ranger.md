@@ -3,15 +3,16 @@
 Part of #2155. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Ranger of any level from 1 to 20, built the same way as the Fighter,
 Bard, Cleric, Druid, Wizard and Sorcerer in [class resources](class-resources.md).
-No player can reach one. Nothing here adds class creation, advancement, spell
-casting or production eligibility.
+No player can reach one, and nothing here adds production eligibility. A Ranger
+with the cast entitlement also casts, prepares and gains levels (see [Casting
+Ranger](#casting-ranger-984-990-998-1015-to-1034)).
 
 ## Entry
 
 `stats.srd521` is a `ranger` build with the usual `features` object
 (`profile: "class-features-isolated-v1"`, `isolated_entitlement: true`,
-`armor_class`), `armor: "none"`, no `casting`, and none of the Fighter's, Bard's,
-Sorcerer's or Wizard's fields. Hit Die is d10 with a fixed 6 per level after the
+`armor_class`), `armor: "none"`, no `casting` unless it is the casting Ranger
+below, and none of the Fighter's, Bard's, Sorcerer's or Wizard's fields. Hit Die is d10 with a fixed 6 per level after the
 first. Saves are Strength and Dexterity.
 
 | Field | Meaning |
@@ -129,8 +130,14 @@ declared space, or `within_5_feet`. Nothing is inferred from each creature's
 distance to the Ranger. If it is not met, the attack resolves and the result
 says why the second creature was unharmed.
 
+An Unarmed Strike's damage option (`damage+superior-<creature>`) and the
+casting Ranger's own spell that damages the marked creature
+(`<spell>+superior-<creature>`) trigger it the same way, once on each turn
+between all three. A spell that needs other Concentration would end the Mark, so
+it is not offered the choice.
+
 The web action preview offers the choice while a living foe is marked. The TUI
-has no weapon attack command. Unarmed Strikes and spell damage do not trigger it.
+has no weapon attack command.
 
 ## Defensive Tactics (#1009, #1010)
 
@@ -150,8 +157,15 @@ Both apply to a foe's attack roll against the Ranger in the encounter
   does one a Mirror Image duplicate took) and the next turn clears it. The first
   hit and another creature's rolls are unaffected.
 
-The Ranger swaps the option on a Short or Long Rest in the source; no action
-changes it here.
+The Ranger swaps the option on a Short or Long Rest (below).
+
+## Choosing and swapping Hunter options (#1013, #1014)
+
+`hunter-choice` records a first Hunter's Prey or Defensive Tactics option. After
+that the option changes only with a completed Short or Long Rest that names the
+other one (`+hunter=<option>`), one option for each rest. The receipt keeps the
+option before and after with its source. The web character page and the terminal
+sheet offer both. A casting Ranger's level up at 3 and 7 makes the first choice.
 
 ## Superior Hunter's Defense (#1012)
 
@@ -211,13 +225,43 @@ Ranger within range. Total Cover still blocks it, because the declared line of
 sight is checked first, and nothing beyond the range is seen. It discloses no
 creature the Ranger could not otherwise be told about.
 
-## Spell casting
+## Casting Ranger (#984, #990, #998, #1015 to #1034)
 
-Casting is a separate isolated caster, not this fixture: see [Ranger
-spells](spell-cohort.md#ranger-spells) (#1035, #1036, #1039, #1046, #1054, #1057,
-#1058, #1059, #1062, #1066, #1072, #1075, #1083, #1086), and #1037, #1038, #1045,
-#1047, #1048, #1067 to #1069, #1073, #1074 and #1082, with Wind Wall (#1091) in
-part. This fixture still has no `casting`.
+A class feature Ranger with `casting.spell_cohort` profile
+`ranger-cast-isolated-v1` casts on the same sheet as its class features. Slots
+are spent from the feature object's `slots_spent`. The casting ability is
+Wisdom, and a Druidic Focus replaces only an unpriced Material component. It
+casts the cohort spells in [Ranger spells](spell-cohort.md#ranger-spells).
+
+**Preparation.** `spells` holds the prepared level 1 to 5 spells and the
+Druidic Warrior cantrips. A Ranger of levels 1 to 20 prepares 2, 3, 4, 5, 6, 6,
+7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15 and 15 spells. Hunter's Mark is
+always prepared, so it is never stored or counted. A spell must be on the Ranger
+list, castable in Edda and of a level the Ranger has slots for. Find Traps and
+Tree Stride are on the list but Edda does not cast them, so they are not offered.
+
+**Replacing a spell.** Once after each completed Long Rest,
+`ranger-choice` `swap-spell/<old>/<new>` replaces one prepared spell. The same
+Long Rest restores Favored Enemy and spell slots. The sheet offers the
+replacement while it is open: the web action menu asks for the old and new
+spell, and the terminal sheet lists both for `/choose`.
+
+**Level 1.** A Ranger admission (`creation_choices.ranger_admission`) names the
+origin and three class skills, two level 1 spells and two Weapon Mastery kinds.
+Confirming the starting equipment saves them with a d10 Hit Die, Wisdom
+Spellcasting and Favored Enemy.
+
+**Levels 2 to 20.** `advance-level` takes one level at the next level's XP,
+with a d10 roll or 6, plus Constitution. The level up asks for the new prepared
+spells, the Hunter and its Hunter's Prey at 3, Defensive Tactics at 7 and two
+Expertise skills at 9. It is offered only when the current level's choices are
+complete, so a level 2 Ranger first takes its Fighting Style and Deft Explorer
+choices. The Hunter is the only subclass. The Ability Score Improvements at 4,
+8, 12 and 16 and the Epic Boon at 19 are taken through the [feat
+selection](feat-selection.md). Like the other isolated fixtures, one fixture
+advances once. A later-class Ranger is entered and raised through the
+[multiclass fixture](character-advancement.md), which lists Favored Enemy at the
+Ranger's level and plays no spells.
 
 ## Fighting Style and Druidic Warrior (#988, #1004)
 
@@ -248,14 +292,8 @@ modifier (at least 1 in total) and grants that many
 [Temporary Hit Points](spell-cohort.md#temporary-hit-points). The features
 object saves `tireless_spent`. A Long Rest restores every use; a Short Rest
 restores none. The web action panel offers it under Class features; the TUI
-has no class feature actions. Edda has no Exhaustion, so the Short Rest
-Exhaustion reduction is not played.
-
-## Not played
-
-Weapon Mastery, the ability
-score increases, Tireless's Exhaustion reduction, the Epic Boon and the Defensive
-Tactics swap on a rest are not played.
+has no class feature actions. Finishing a Short Rest also removes one
+Exhaustion level.
 
 ## Verification
 
@@ -276,6 +314,15 @@ Tactics swap on a rest are not played.
 - `internal/rules/srd521/superior_prey_test.go` and
   `internal/handlers/superior_prey_1011_integration_test.go` (PostgreSQL):
   Superior Hunter's Prey and its refusals.
+- `internal/rules/srd521/ranger_casting_test.go` and
+  `ranger_multiclass_levels_test.go`: preparation counts and refusals, and every
+  later-class level row.
+- `internal/handlers/ranger_admission_integration_test.go` and
+  `ranger_progression_integration_test.go` (PostgreSQL): admission, every level,
+  spell replacement, the Hunter's swaps on a rest, and Superior Hunter's Prey
+  from Unarmed Strikes and spells.
+- `internal/handlers/hunter_choices_integration_test.go` (PostgreSQL): the first
+  choice and the swap on a rest, with replay, rollback and a race.
 
 ## Source
 

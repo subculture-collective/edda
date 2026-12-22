@@ -186,8 +186,8 @@ the Druid level and below, cumulative within that table only:
 The land is the player's choice, not the map's biome. With the Druid [cast
 entitlement](druid-features.md#spellcasting-637) the land's spells are always
 prepared and outside the prepared count. Natural Recovery's free cast and
-Nature's Ward are in [Druid features](druid-features.md#circle-of-the-land-671-673);
-Land's Aid, the Short Rest slot recovery and Nature's Sanctuary have no effect.
+Nature's Ward are in [Druid features](druid-features.md#circle-of-the-land-671-673),
+with Land's Aid and Nature's Sanctuary.
 
 ## Action Surge (#737)
 
@@ -244,10 +244,9 @@ Sorcerer](wizard-and-sorcerer.md).
   are in [Bardic Inspiration](bardic-inspiration.md).
 - Wild Shape: Pack Tactics, which needs a declared ally next to the target;
   the Beast's senses; Incapacitated from condition instances that bypass the
-  trusted condition adapter; Wild Companion (no Find Familiar or summons exist
-  yet) and the rest of Circle of the Land (Land's Aid, the Short Rest slot
-  recovery, Nature's Sanctuary). Casting, Beast Spells and Elemental Fury are
-  in [Druid features](druid-features.md).
+  trusted condition adapter. Casting, Beast Spells, Elemental Fury, Wild
+  Companion and the Circle of the Land are in [Druid
+  features](druid-features.md).
 - Countercharm's trigger and Peerless Skill. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.

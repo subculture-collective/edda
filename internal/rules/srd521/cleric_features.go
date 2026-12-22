@@ -218,15 +218,6 @@ func CohortBuildComponentsFor(b *Build, spell CohortSpell, choice string) string
 	return CohortBuildComponents(b, spell)
 }
 
-// CohortCastingLevel uses the exact Paladin own-level gate for this
-// isolated Dispel fixture without changing other cohort level owners.
-func CohortCastingLevel(sheet *CharacterSheet, spell CohortSpell) int {
-	if spell.ID == DispelMagicLow && PaladinLevel(sheet) > 0 {
-		return PaladinLevel(sheet)
-	}
-	return CasterClassLevel(sheet)
-}
-
 // CohortEntitledFor is CohortEntitledAt for the chosen casting: Divine
 // Intervention casts a Cleric spell the Cleric did not prepare.
 func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bool {
@@ -238,7 +229,7 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 			return false
 		}
 		return level == 5 && isClericCaster(b) && b.Casting.SpellCohort.Profile == ClericCastProfile ||
-			level == 13 && isPaladinCaster(b) && b.Casting.SpellCohort.Profile == PaladinCastProfile
+			isPaladinCaster(b) && paladinDispel(b, level) && b.Casting.SpellCohort.Profile == PaladinCastProfile
 	}
 	if choice == CohortIntervention {
 		_, cohort := CohortSpellByID(spell.ID)

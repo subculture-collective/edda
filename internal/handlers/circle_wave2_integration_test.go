@@ -335,6 +335,55 @@ func TestIntegrationWebEscapeAndCollapse(t *testing.T) {
 	}
 }
 
+// #726: fire in one 5-foot Cube of the webs burns it away in 1 round. A
+// creature that starts its turn in the fire takes 2d4 Fire damage once, and
+// leaves the webs when the Cube is gone; the rest of the Web stays.
+func TestIntegrationWebFire(t *testing.T) {
+	e := newCircleEnv(t, "Web fire")
+	rival := startWaveEncounter(t, e, false)
+	e.area("web", areaOptions{distance: 60, size: 20, creatures: []uuid.UUID{rival}, anchor: srd521.WebAnchored})
+	e.cast("web", 2, e.mira)
+	e.endTurnWith(3)
+	if !e.actorOf(rival).Has(srd521.ConditionRestrained) {
+		t.Fatal("the foe was not held")
+	}
+	castID := e.scalar(`SELECT stats#>>'{srd521,casting,concentration,id}' FROM player_characters WHERE id=$1`, e.mira)
+	rule := func(ruling map[string]any) {
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_web_fire}',$2::jsonb) WHERE id=$1`, e.mira, e.encode(ruling))
+	}
+	hp := func() int { return e.actorOf(rival).HP }
+	before := hp()
+
+	// Fire in another cast, another place or an unnamed Cube is no fire.
+	for name, change := range map[string]map[string]any{
+		"stale cast": {"cast_id": "gone"}, "elsewhere": {"location_id": uuid.New()}, "no cube": {"cube_id": ""}, "extra field": {"note": "x"},
+	} {
+		ruling := map[string]any{"profile": "web-fire-v1", "location_id": e.location, "cast_id": castID, "cube_id": name, "creatures": []uuid.UUID{rival}}
+		for k, v := range change {
+			ruling[k] = v
+		}
+		rule(ruling)
+		e.endTurnWith(3)
+		if z := e.encounter().Zone; z == nil || len(z.Fires) != 0 || hp() != before {
+			t.Fatalf("%s: %+v", name, z)
+		}
+	}
+
+	rule(map[string]any{"profile": "web-fire-v1", "location_id": e.location, "cast_id": castID, "cube_id": "north", "creatures": []uuid.UUID{rival}})
+	turn := e.endTurnWith(3)
+	zone := e.encounter().Zone
+	if zone == nil || len(zone.Fires) != 1 || !zone.Fires[0].Burned || hp() != before-6 || e.actorOf(rival).Has(srd521.ConditionRestrained) || slices.Contains(zone.Members, rival) {
+		t.Fatalf("burn: hp %d of %d zone %+v saves %+v", hp(), before, zone, turn.Saves)
+	}
+	if e.concentrating() != "web" {
+		t.Fatal("burning one Cube ended Web")
+	}
+	// The Cube is gone: no more fire damage and no save for the creature in it.
+	if turn = e.endTurnWith(3); hp() != before-6 || len(turn.Saves) != 0 {
+		t.Fatalf("after: hp %d %+v", hp(), turn.Saves)
+	}
+}
+
 func TestIntegrationHoldPerson(t *testing.T) {
 	e := newCircleEnv(t, "Hold Person")
 	rival := e.creature("Rival", 200, 5, "none")

@@ -313,6 +313,7 @@ type ZoneRule struct {
 }
 
 var zoneRules = map[string]ZoneRule{
+	GuardianOfFaithSpell:       {Triggers: []string{ZoneEnters, ZoneTurnStart}},
 	ConjureAnimalsSpell:        {Triggers: []string{ZoneEnters, ZoneTurnEnd}},
 	ConjureWoodlandBeingsSpell: {Triggers: []string{ZoneEnters, ZoneTurnEnd}},
 	InsectPlagueSpell:          {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},

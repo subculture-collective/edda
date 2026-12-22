@@ -1,4 +1,4 @@
-# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #859, #858, #865, #866, #868, #870, #871, #872, #873, #874, #875, #879, #881, #882, #883, #910, #911, #963, #964)
+# Paladin fixture and features (#851, #852, #853, #854, #855, #856, #857, #859, #858, #863, #865, #877, #880, #884 to #904, #866, #868, #870, #871, #872, #873, #874, #875, #879, #881, #882, #883, #910, #911, #963, #964)
 
 Part of #2156. These run on the isolated [class feature
 fixtures](class-features.md): an entitled Paladin of any level from 1 to 20,
@@ -17,21 +17,79 @@ advancement. Saves are Wisdom and Charisma. The one extra field is
 `features.lay_on_hands_spent`. A counter above the pool, below 0 or set on another
 class makes the build unreadable.
 
-| Level | Capability rows |
-|---|---|
-| 1 | Lay On Hands, Spellcasting (slots; casts only with the [cast entitlement](#spellcasting-855)) |
-| 3 | Channel Divinity (a pool of uses; Divine Sense and, from 9, Abjure Foes spend one) |
-| 3 | Oath of Devotion, if chosen ([Channel Divinity and oaths](channel-divinity.md)): Aura of Devotion at 7, Holy Nimbus at 20 |
-| 5 | Extra Attack |
-| 6 | Aura of Protection |
-| 10 | Aura of Courage |
-| 11 | Radiant Strikes |
-| 14 | Restoring Touch |
-| 18 | Aura Expansion |
+The class table (#884 to #903). Each level keeps the rows of the levels before
+it; the resources are the spell slots, the Lay On Hands pool and the uses below.
 
-The fixture shows the half caster slots (the table of the [Ranger](ranger.md),
-which has the same slots) as spell slot resources. Weapon Mastery, Fighting
-Style, the subclass and every other Paladin feature are not on the fixture.
+| Level | Added rows | Added resources |
+|---|---|---|
+| 1 | Lay On Hands, Spellcasting (slots; casts only with the [cast entitlement](#spellcasting-855)), Weapon Mastery | |
+| 2 | Paladin's Smite; the [Fighting Style choice](#fighting-style-and-blessed-warrior-861-862) | 1 Paladin's Smite cast |
+| 3 | Channel Divinity, Paladin subclass | 2 Channel Divinity uses |
+| 4, 8, 12, 16 | Ability Score Improvement or a feat (recorded, not playable) | |
+| 5 | Extra Attack, Faithful Steed | 1 Faithful Steed cast |
+| 6 | Aura of Protection | |
+| 9 | Abjure Foes | |
+| 10 | Aura of Courage | |
+| 11 | Radiant Strikes | a third Channel Divinity use |
+| 14 | Restoring Touch | |
+| 18 | Aura Expansion | |
+| 19 | Epic Boon or a feat (recorded, not playable) | |
+
+The subclass is the Oath of Devotion: from level 3 a Paladin with none saved is
+offered it as a `choose-subclass` choice, once. Its features are Sacred Weapon
+and the oath's spells at 3, Aura of Devotion at 7, Smite of Protection at 15 and
+Holy Nimbus at 20. The fixture shows the half caster slots (the table of the
+[Ranger](ranger.md), which has the same slots).
+
+A later-class level 1 Paladin (#904) is the [multiclass entry](#multiclass-entry-854).
+
+## Preparing spells (#857)
+
+The `paladin-spell-choice` action changes the entitlement's prepared spells
+through the usual preview, confirmation and receipt. `learn-paladin-spell/<spell>`
+(listed on the sheet and in `/choose`) prepares one more spell while fewer than
+the table's count are held: 2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12,
+12, 14, 14, 15 and 15 by level. `swap-paladin-spell/<old>/<new>` replaces one,
+once for each completed Long Rest; the web sheet shows two pickers then. A spell
+must be on the Paladin list, castable by the fixture and of a level the Paladin
+has Paladin slots for. Always-prepared spells are never learned, replaced or
+counted.
+
+## Paladin's Smite (#863)
+
+From level 2 Divine Smite is always prepared, and its `paladins-smite` casting
+option casts it at level 1 with no slot, once until a Long Rest
+(`features.paladins_smite_spent`). It still needs the hit, the Bonus Action and
+the Verbal component. A slot can still be spent on it.
+
+## Oath of Devotion spells (#877)
+
+| Level | Always prepared |
+|---|---|
+| 3 | Protection from Evil and Good, Shield of Faith |
+| 5 | Aid, Zone of Truth |
+| 9 | Beacon of Hope, Dispel Magic |
+| 13 | Freedom of Movement, Guardian of Faith |
+| 17 | Commune, Flame Strike |
+
+They use Charisma and don't count against the prepared spells. Shield of Faith is
+cast on the Paladin only: a Bonus Action, +2 Armor Class for up to 10 minutes of
+Concentration.
+
+## Faithful Steed (#869)
+
+From level 5 the Paladin always has [Find Steed](summons.md#find-steed-918-921-and-faithful-steed-869)
+prepared, outside its prepared spell count, with one cast without a slot until a
+Long Rest (`features.faithful_steed_spent`, `faithful-steed-free-cast` on the
+sheet).
+
+## Smite of Protection (#880)
+
+From level 15, every Divine Smite, with or without a slot, gives the Paladin
+Half Cover until the start of its next turn: +2 to Armor Class and Dexterity
+saving throws. It never adds to other cover, and gives nothing while the Paladin
+is Incapacitated. **Limit.** Only the Paladin's own cover is applied; allies in
+the aura get none yet.
 
 ## Channel Divinity (#864)
 
@@ -324,9 +382,8 @@ These cast through the same cohort path and use [turn effects](turn-effects.md).
 ## Not covered
 
 The Bless extension (#905, Bless runs on its own Cleric fixture path),
-Find Steed, Banishment, Zone of Truth, Magic Circle
-and the other feature and level applications of #846 stay in their
-own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
+Banishment, Magic Circle and the other feature and level applications of #846
+stay in their own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
 and the [later items](spell-cohort.md#paladin-tracker-spells-later-items)
 are in the spell cohort document. The web offers Lay On Hands
 and the cohort spell panel; the terminal lists the capabilities, casts through

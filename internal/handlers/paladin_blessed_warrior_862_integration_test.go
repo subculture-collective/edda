@@ -40,7 +40,7 @@ func TestIntegrationPaladinBlessedWarriorCantrips(t *testing.T) {
 
 	f.entitlePaladinCasting()
 	sheet := f.sheet()
-	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" || len(sheet.Spellcasting.Spells) != 2 {
+	if sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "charisma" || len(sheet.Spellcasting.Spells) != 3 { // two cantrips and Paladin's Smite's Divine Smite
 		t.Fatalf("sheet %+v", sheet.Spellcasting)
 	}
 	cast := f.previewIntent(game.ActionIntent{Kind: srd521.SpellCast, EntryID: "guidance:stealth"})

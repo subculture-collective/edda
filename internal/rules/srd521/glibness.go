@@ -52,7 +52,7 @@ func GlibnessKept(r CheckReceipt) (int, bool) {
 			kept = d.Value
 		}
 	}
-	return kept, kept != 0 && r.Total == kept+r.Modifier.Value+r.Bless.Bonus()+r.Guidance.Bonus()
+	return kept, kept != 0 && r.Total == kept+r.Modifier.Value+r.Bless.Bonus()+r.Guidance.Bonus()+r.Burst
 }
 func (w GlibnessWindow) Valid() bool {
 	_, ok := GlibnessKept(w.Receipt)

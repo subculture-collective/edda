@@ -17,6 +17,7 @@ export function CheckReceipt({ receipt }: { readonly receipt: Receipt }) {
     </ul>
     <BlessDie bless={receipt.bless} />
     <GuidanceDie guidance={receipt.guidance} />
+    {!!receipt.burst_of_ingenuity && <p>Burst of Ingenuity: +{receipt.burst_of_ingenuity}</p>}
     <p>Modifier: {receipt.modifier.value}</p>
     <ul aria-label="Modifier sources" className="my-3 space-y-2 text-sm">
       {receipt.modifier.derivation.map((term, index) => <li key={index}>{term.label}: {term.value}<small className="block break-all text-pewter">{term.source_id}</small></li>)}

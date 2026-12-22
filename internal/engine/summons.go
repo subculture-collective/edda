@@ -24,6 +24,8 @@ func summonDamage(s *srd521.Summon, hp int, attack *srd521.AttackReceipt, dice s
 	switch {
 	case amount > attack.Damage:
 		attack.Defense = "Vulnerability to " + attack.DamageType + " damage: doubled"
+	case amount < attack.Damage && srd521.SummonDamage(*s, attack.DamageType, 100) > 0:
+		attack.Defense = "Resistance to " + attack.DamageType + " damage: halved"
 	case amount < attack.Damage:
 		attack.Defense = "Immunity to " + attack.DamageType + " damage"
 	}

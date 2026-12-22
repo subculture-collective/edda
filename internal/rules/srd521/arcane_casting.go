@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortOtherworldlyLeap || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice)
+	return choice == CohortOtherworldlyLeap || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || WildCompanionShapeCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortPaladinSmite || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice) || FaithfulSteedChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -249,7 +249,7 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if id == CommuneNatureSpell && !((b.Class == "ranger" && level >= 17 && isCohortBuild(b)) || (b.Class == "druid" && level >= 9 && isDruidCaster(b))) {
 		return false
 	}
-	if (id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
+	if (id == ShieldOfFaithSpell || id == DivineSmiteSpell || id == DivineFavorSpell || id == SearingSmiteSpell || id == ShiningSmiteSpell) && !isPaladinCaster(b) {
 		return false
 	}
 	if isWarlockCaster(b) {
@@ -259,7 +259,7 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 		return initiateHolds(b, id)
 	}
 	if !isArcaneCaster(b) {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && slices.Contains(b.Features.BlessedCantrips, id))
+		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (id == FindFamiliarSpell && hasWildCompanion(b, level)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && (slices.Contains(b.Features.BlessedCantrips, id) || slices.Contains(paladinAlwaysPrepared(b, level), id))) || (isRangerCaster(b) && id == HuntersMarkSpell)
 	}
 	// A Draconic Spells spell counts as a Sorcerer spell, listed or not.
 	if _, listed := classListSpell(b.Class, id); !listed && !slices.Contains(sorcererAlwaysPrepared(b, level), id) {
@@ -280,8 +280,14 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 
 // CohortAccessReasonAt is CohortAccessReason for a caster of this class level.
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	if FaithfulSteedChoice(choice) {
+		return FaithfulSteedAccessReason(b, level, spell, slot)
+	}
 	if ChainCast(choice) && (!isWarlockCaster(b) || spell.ID != FindFamiliarSpell || !hasInvocation(b, FeaturePactOfTheChain)) {
 		return "Pact of the Chain requires the chosen invocation and casts only Find Familiar."
+	}
+	if WildCompanionCast(choice) || (isDruidCaster(b) && spell.ID == FindFamiliarSpell) {
+		return wildCompanionAccessReason(b, level, spell, choice, slot)
 	}
 	if choice == CohortDistantRealms && (!isWarlockCaster(b) || level < DistantRealmsLevel || spell.ID != ArcaneEyeSpell || !hasInvocation(b, FeatureDistantRealms)) {
 		return "Visions of Distant Realms requires Warlock level 9 and the selected invocation."
@@ -403,6 +409,9 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if choice == CohortNatural {
 		return NaturalRecoveryCastReason(b, level, spell, slot)
+	}
+	if choice == CohortPaladinSmite {
+		return PaladinSmiteReason(b, level, spell, slot)
 	}
 	if choice == CohortFavoredEnemy {
 		return FavoredEnemyReason(b, level, spell, slot)

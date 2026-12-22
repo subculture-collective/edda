@@ -266,10 +266,33 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		if sheet.CreationChoices[0].Kind == srd521.ChooseWarlock {
 			heading = "Open Warlock choice (replacements: /choose replace-invocation/OLD/NEW, replace-cantrip/…, replace-spell/…)"
 		}
+		if sheet.CreationChoices[0].Kind == srd521.ChoosePaladinSpells {
+			heading = "Open Paladin spell preparation"
+		}
 		lines = section(lines, heading)
 		for _, choice := range sheet.CreationChoices {
 			add("/choose %s: %s", choice.EntryID, choice.Label)
 		}
+	}
+
+	if r := sheet.PaladinReplacement; r != nil {
+		lines = section(lines, "Replace one prepared spell (/choose swap-paladin-spell/OLD/NEW)")
+		ids := func(choices []srd521.SpellChoice) string {
+			out := make([]string, len(choices))
+			for i, c := range choices {
+				out[i] = c.ID
+			}
+			return strings.Join(out, ", ")
+		}
+		add("OLD: %s", ids(r.From))
+		add("NEW: %s", ids(r.To))
+	}
+
+	if swap := sheet.RangerSwap; swap != nil {
+		lines = section(lines, swap.Label+" (after a Long Rest)")
+		add("/choose %s/OLD/NEW", swap.Verb)
+		add("OLD: %s", strings.Join(swap.Replace, ", "))
+		add("NEW: %s", strings.Join(swap.Options, ", "))
 	}
 
 	if saves := sheet.DeathSaves; saves != nil {
@@ -361,7 +384,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on Strength checks and saves"
 			case capability.ID == srd521.FeatureSlowFall && srd521.IsMonkFixture(sheet):
 				support = "supported on /fall slow-fall"
-			case slices.Contains([]string{srd521.FeaturePrimalKnowledge, srd521.FeatureBrutalStrike, srd521.FeatureImprovedBrutalStrike, srd521.FeatureRelentlessRage, srd521.FeaturePersistentRage, srd521.FeatureFrenzy, srd521.FeatureTacticalShift, srd521.FeatureArchdruid, srd521.FeatureImprovedBrutalStrike17, srd521.FeatureMindlessRage, srd521.FeatureIntimidatingPresence, srd521.FeatureLandsAid}, capability.ID) && srd521.IsClassFeatureFixture(sheet),
+			case slices.Contains([]string{srd521.FeaturePrimalKnowledge, srd521.FeatureBrutalStrike, srd521.FeatureImprovedBrutalStrike, srd521.FeatureRelentlessRage, srd521.FeaturePersistentRage, srd521.FeatureFrenzy, srd521.FeatureTacticalShift, srd521.FeatureArchdruid, srd521.FeatureImprovedBrutalStrike17, srd521.FeatureMindlessRage, srd521.FeatureIntimidatingPresence, srd521.FeatureLandsAid, srd521.FeatureNaturesSanctuary}, capability.ID) && srd521.IsClassFeatureFixture(sheet),
 				slices.Contains([]string{srd521.FeatureMartialArts, srd521.FeatureWholenessOfBody, srd521.FeatureFleetStep}, capability.ID) && srd521.IsMonkFixture(sheet):
 				support = "supported in web client encounters; the TUI has none"
 			case capability.ID == srd521.FeatureMonksFocus && srd521.IsMonkFixture(sheet):

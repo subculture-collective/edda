@@ -1,9 +1,28 @@
 package srd521
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
+
+// #1515: both menus offer Skilled's outline until a lesson gives Skilled.
+func TestSkilledLessonIsOffered(t *testing.T) {
+	offered := func(level int, invocations ...string) (open, step bool) {
+		b := warlockCaster(resourceBuild(t, "warlock", level, 16), invocations, "eldritch-blast").build
+		open = slices.ContainsFunc(warlockOpenChoices(&b, level), func(c CreationChoice) bool { return c.EntryID == "invocation/"+skilledLesson })
+		return open, slices.Contains(warlockStepInvocations(&b, level+1), skilledLesson)
+	}
+	if open, step := offered(2); !open || !step {
+		t.Fatalf("level 2: menu %t, level gain %t", open, step)
+	}
+	if open, step := offered(1); open || !step {
+		t.Fatalf("level 1: menu %t, level gain %t", open, step)
+	}
+	if open, step := offered(2, skilledLesson+":insight,stealth,perception"); open || step {
+		t.Fatalf("held: menu %t, level gain %t", open, step)
+	}
+}
 
 // #1515: Alert then Skilled, each once, with their sheet effects; every other
 // lesson is refused.

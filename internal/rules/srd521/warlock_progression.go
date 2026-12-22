@@ -68,7 +68,7 @@ func warlockStepInvocations(b *Build, level int) []string {
 	ids := []string{FeatureArmorOfShadows, FeaturePactOfTheBlade, FeaturePactOfTheChain, FeatureGazeTwoMinds, FeatureDistantRealms,
 		FeatureMyriadForms, FeatureMistyVisions, FeatureMaskOfManyFaces, FeatureOtherworldlyLeap, FeatureWhispersGrave,
 		FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite,
-		FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors,
+		FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment,
 		FeatureLessons + ":" + FeatAlert, FeatureLessons + ":" + FeatSavageAttacker}
 	for _, kind := range LifedrinkerTypes {
 		ids = append(ids, FeatureLifedrinker+":"+kind)
@@ -77,9 +77,13 @@ func warlockStepInvocations(b *Build, level int) []string {
 	for _, id := range cantrips {
 		ids = append(ids, FeatureAgonizingBlast+":"+id, FeatureEldritchSpear+":"+id, FeatureRepelling+":"+id)
 	}
-	return slices.DeleteFunc(ids, func(id string) bool {
+	ids = slices.DeleteFunc(ids, func(id string) bool {
 		return slices.Contains(b.Features.Invocations, id) || lessonHeld(b.Features.Invocations, id) || invocationReason(b, level, id) != ""
 	})
+	if skilledLessonOpen(b, level) {
+		ids = append(ids, skilledLesson)
+	}
+	return ids
 }
 
 // warlockSpellOptions are the cohort cantrips, spells and Mystic Arcanum

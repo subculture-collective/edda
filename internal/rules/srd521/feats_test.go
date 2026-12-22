@@ -493,6 +493,7 @@ func TestClassFeatGrantsAndEpicBoons(t *testing.T) {
 		{"fighter", []int{4, 6, 8, 12, 14, 16}, false, "strength"},
 		{"monk", []int{4, 8, 12, 16}, false, "dexterity"},
 		{"paladin", []int{4, 8, 12, 16}, true, "charisma"},
+		{"ranger", []int{4, 8, 12, 16}, true, "dexterity"},
 		{"rogue", []int{4, 8, 10, 12, 16}, false, "dexterity"},
 		{"warlock", []int{4, 8, 12, 16}, false, "charisma"},
 		{"wizard", []int{4, 8, 12, 16}, true, "intelligence"},

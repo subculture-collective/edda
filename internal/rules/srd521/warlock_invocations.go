@@ -87,7 +87,7 @@ var invocationLevels = map[string]int{
 	FeatureEldritchSpear:    InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
 	FeatureRepelling: InvocationMinimumLevel, FeatureThirsting: ThirstingBladeLevel, FeatureLifedrinker: LifedrinkerLevel,
 	FeatureEldritchSmite: EldritchSmiteLevel, FeatureDevouring: DevouringBladeLevel, FeatureWitchSight: WitchSightLevel,
-	FeatureWhispersGrave: WhispersGraveLevel, FeatureOneWithShadows: OneWithShadowsLevel, FeatureGiftOfTheDepths: GiftOfTheDepthsLevel, FeatureGiftOfTheProtectors: GiftOfTheProtectorsLevel,
+	FeatureWhispersGrave: WhispersGraveLevel, FeatureOneWithShadows: OneWithShadowsLevel, FeatureGiftOfTheDepths: GiftOfTheDepthsLevel, FeatureGiftOfTheProtectors: GiftOfTheProtectorsLevel, FeatureInvestment: InvestmentLevel,
 }
 
 // moreInvocationReason names why a Warlock can't hold one of these
@@ -96,7 +96,7 @@ var invocationLevels = map[string]int{
 func moreInvocationReason(b *Build, level int, invocation string) (reason string, ok bool) {
 	id, choice, _ := strings.Cut(invocation, ":")
 	switch id {
-	case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors:
+	case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment:
 		if choice != "" {
 			return fmt.Sprintf("Eldritch Invocation %q takes no choice.", invocation), true
 		}
@@ -137,7 +137,7 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 
 // invocationName is an invocation's name for a refusal.
 func invocationName(id string) string {
-	return map[string]string{FeatureOtherworldlyLeap: "Otherworldly Leap", FeatureWhispersGrave: "Whispers of the Grave", FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors"}[id]
+	return map[string]string{FeatureOtherworldlyLeap: "Otherworldly Leap", FeatureWhispersGrave: "Whispers of the Grave", FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors", FeatureInvestment: "Investment of the Chain Master"}[id]
 }
 
 // projectMoreInvocation adds the capability row of one of these invocations.
@@ -182,6 +182,8 @@ func projectMoreInvocation(sheet *CharacterSheet, invocation string) {
 			speed = rangerSpeed(0, sheet.HP.Value)
 		}
 		sheet.Speed, sheet.SwimSpeed = speed, GiftOfTheDepthsSpeed(speed.Value)
+	case FeatureInvestment:
+		add("Investment of the Chain Master (your Pact of the Chain familiar gains a 40-foot Fly or Swim Speed, attacks on your Bonus Action command and can take Resistance with your Reaction)", investmentSource)
 	case FeatureWitchSight:
 		add("Witch Sight (Truesight 30 feet)", witchSightSource)
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Witch Sight)", Feet: WitchSightFeet, Source: witchSightSource})

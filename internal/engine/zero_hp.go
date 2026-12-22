@@ -599,6 +599,11 @@ func saveDeathSaves(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 		_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_death_saves'-'srd521_death',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID)
 		return err
 	}
+	if saves.Dead {
+		if err := steedVanishes(ctx, tx, campaignID, actorID); err != nil {
+			return err
+		}
+	}
 	encoded, err := json.Marshal(saves)
 	if err != nil {
 		return err

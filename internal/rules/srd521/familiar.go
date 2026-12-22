@@ -57,10 +57,17 @@ func FamiliarTypes() []string { return slices.Clone(familiarTypes) }
 // ParseFamiliarChoice reads a cast choice: "bat" is a Bat that stays a Beast,
 // "bat.fey" a Fey Bat, and a "ritual-" prefix casts it as a Ritual.
 func ParseFamiliarChoice(choice string) (form, creatureType string, ritual, ok bool) {
+	if form, _, companion := WildCompanionForm(choice); companion {
+		return form, "fey", false, true
+	}
 	choice, chain := strings.CutPrefix(choice, ChainCastPrefix)
+	choice, movement, known := cutInvestment(choice)
+	if !known || (movement != "" && !chain) {
+		return "", "", false, false
+	}
 	rest, ritual := strings.CutPrefix(choice, CohortRitualPrefix)
 	form, creatureType, typed := strings.Cut(rest, ".")
-	if chain && !ritual && !typed && form == VenomousSnakeForm {
+	if chain && !ritual && !typed && chainForm(form) {
 		return form, "", false, true
 	}
 	if !IsFamiliarForm(form) || (chain && ritual) || (typed && !slices.Contains(familiarTypes, creatureType)) {
@@ -120,7 +127,7 @@ func NewFamiliar(choice, caster, cast string) (Summon, Monster, error) {
 	if err != nil {
 		return Summon{}, Monster{}, err
 	}
-	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: form == VenomousSnakeForm}, c.Record, nil
+	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: chainForm(form), WildCompanion: WildCompanionCast(choice), Investment: InvestmentChoice(choice)}, c.Record, nil
 }
 
 // Adopt is a recast while the caster has a familiar: the same familiar, the
@@ -133,10 +140,16 @@ func (s Summon) Adopt(choice, caster, cast string) (Summon, Monster, error) {
 	return NewFamiliar(choice, caster, cast)
 }
 
-// CreatureType is the familiar's type: Beast unless the caster chose another.
+// CreatureType is the familiar's type: a special form's own, or Beast unless
+// the caster chose another.
 func (s Summon) CreatureType() string {
 	if s.Type != "" {
 		return s.Type
+	}
+	if s.ChainForm {
+		if record, err := s.Record(); err == nil {
+			return record.Type
+		}
 	}
 	return "beast"
 }
@@ -261,8 +274,15 @@ const FeaturePactOfTheChain = "pact-of-the-chain"
 const PactOfTheChainSource = prefix + "warlock/invocations/pact-of-the-chain"
 const ChainCastPrefix = "chain-"
 
-// VenomousSnakeForm is the Pact-only CR 1/8 special form qualified here.
-const VenomousSnakeForm = "venomous-snake"
+// The Pact-only special forms qualified here (#1535 names the rest).
+const (
+	VenomousSnakeForm = "venomous-snake"
+	SphinxForm        = "sphinx-of-wonder"
+)
+
+var chainForms = []string{VenomousSnakeForm, SphinxForm}
+
+func chainForm(slug string) bool { return slices.Contains(chainForms, slug) }
 
 func ChainCast(choice string) bool {
 	rest, yes := strings.CutPrefix(choice, ChainCastPrefix)
@@ -273,20 +293,33 @@ func ChainCast(choice string) bool {
 	return ok && !ritual
 }
 
-func chainCastChoices() []SpellChoice {
-	out := []SpellChoice{{ID: ChainCastPrefix + VenomousSnakeForm, Label: "Pact of the Chain: Venomous Snake (Magic action; no slot)", Slotless: true}}
+// chainCastChoices lists Pact of the Chain's castings. With Investment of the
+// Chain Master each casting also chooses the familiar's Fly or Swim Speed.
+func chainCastChoices(investment bool) []SpellChoice {
+	casts := []SpellChoice{}
+	for _, form := range chainForms {
+		casts = append(casts, SpellChoice{ID: form, Label: titleSlug(form)})
+	}
 	for _, c := range FamiliarChoices() {
 		if !c.Slotless {
-			out = append(out, SpellChoice{ID: ChainCastPrefix + c.ID, Label: "Pact of the Chain: " + c.Label + " (Magic action; no slot)", Slotless: true})
+			casts = append(casts, c)
 		}
 	}
-	for _, c := range []SpellChoice{
-		{ID: CohortFamiliarSenses, Label: "See and hear through your familiar (Bonus Action; no cost)", Slotless: true},
-		{ID: CohortFamiliarDismiss, Label: "Dismiss your familiar to a pocket dimension (Magic action; no cost)", Slotless: true},
-		{ID: CohortFamiliarDismissForever, Label: "Dismiss your familiar forever (Magic action; no cost)", Slotless: true},
-		{ID: CohortFamiliarReappear, Label: "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", Slotless: true},
-	} {
-		out = append(out, c)
+	out := []SpellChoice{}
+	for _, c := range casts {
+		id, label := ChainCastPrefix+c.ID, "Pact of the Chain: "+c.Label
+		if !investment {
+			out = append(out, SpellChoice{ID: id, Label: label + " (Magic action; no slot)", Slotless: true})
+			continue
+		}
+		for _, movement := range investmentMovements {
+			out = append(out, SpellChoice{ID: id + "@" + movement, Label: fmt.Sprintf("%s, %s %d ft. (Magic action; no slot)", label, titleSlug(movement), InvestmentFeet), Slotless: true})
+		}
 	}
-	return out
+	return append(out,
+		SpellChoice{ID: CohortFamiliarSenses, Label: "See and hear through your familiar (Bonus Action; no cost)", Slotless: true},
+		SpellChoice{ID: CohortFamiliarDismiss, Label: "Dismiss your familiar to a pocket dimension (Magic action; no cost)", Slotless: true},
+		SpellChoice{ID: CohortFamiliarDismissForever, Label: "Dismiss your familiar forever (Magic action; no cost)", Slotless: true},
+		SpellChoice{ID: CohortFamiliarReappear, Label: "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", Slotless: true},
+	)
 }

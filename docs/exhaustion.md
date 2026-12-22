@@ -58,7 +58,8 @@ whenever the ledger changes during one.
 
 The reduced Speed is what Dash adds and what standing from Prone halves: at
 level 3 a Speed of 30 is 15, Dash adds 15 and standing costs 7. At a Speed of 0
-a creature can't stand. A Fly Speed takes the same reduction, and at 0 the
+a creature can't stand. A Climb Speed equal to Speed uses the same movement, so
+at level 2 a Climb Speed of 30 climbs 20 feet. A Fly Speed takes the same reduction, and at 0 the
 [flying fall](declared-fall.md) starts.
 
 The web sheet and the TUI sheet show the level and both penalties.

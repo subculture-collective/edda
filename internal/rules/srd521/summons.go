@@ -65,8 +65,20 @@ type Summon struct {
 	Type string `json:"creature_type,omitempty"`
 	// ChainForm records the special form authorized by a completed Pact cast.
 	ChainForm bool `json:"chain_form,omitempty"`
+	// WildCompanion marks a Druid's familiar, which disappears when the
+	// Druid completes a Long Rest.
+	WildCompanion bool `json:"wild_companion,omitempty"`
+	// Investment is the Speed Investment of the Chain Master gave the
+	// familiar, "fly" or "swim"; empty for a familiar it did not infuse.
+	Investment string `json:"investment,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
+	// A steed keeps the cast's slot level, the caster's spell attack bonus and
+	// save DC, and whether its Bonus Action is spent until a Long Rest.
+	Slot        int  `json:"slot,omitempty"`
+	AttackBonus int  `json:"attack_bonus,omitempty"`
+	SaveDC      int  `json:"save_dc,omitempty"`
+	BonusSpent  bool `json:"bonus_spent,omitempty"`
 }
 
 // DecodeSummon strictly reads a stored summon. Missing is none.
@@ -86,16 +98,23 @@ func DecodeSummon(raw []byte) (*Summon, error) {
 // Validate requires the profile, an Animate Dead creature or a Find Familiar
 // familiar with its current pinned revision, a caster and a cast.
 func (s Summon) Validate() error {
-	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || (s.Command != "" && s.Command != SummonCommandAttack && s.Command != SummonCommandDodge) {
+	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || !s.commandAllowed() || (s.Investment != "" && (s.Source != FindFamiliarSpell || !slices.Contains(investmentMovements, s.Investment))) {
+		return fmt.Errorf("unsupported summon")
+	}
+	if s.Source != FindSteedSpell && (s.Slot != 0 || s.AttackBonus != 0 || s.SaveDC != 0 || s.BonusSpent) {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
+	case FindSteedSpell:
+		if s.ControlledUntil != 0 || s.Command != "" || s.Dismissed || s.ChainForm || s.SaveDC < 1 {
+			return fmt.Errorf("unsupported summon")
+		}
 	case AnimateDeadSpell:
-		if s.Type != "" || s.Dismissed || s.ChainForm {
+		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
 	case FindFamiliarSpell:
-		if s.ControlledUntil != 0 || s.Command != "" || (s.Type != "" && !slices.Contains(familiarTypes, s.Type)) {
+		if s.ControlledUntil != 0 || (s.Type != "" && !slices.Contains(familiarTypes, s.Type)) || (s.WildCompanion && (s.Type != "fey" || s.ChainForm)) {
 			return fmt.Errorf("unsupported summon")
 		}
 	default:
@@ -107,17 +126,41 @@ func (s Summon) Validate() error {
 	return nil
 }
 
+// commandAllowed reports a command this creature can follow. An Animate Dead
+// creature attacks or dodges; a familiar follows none unless Investment of the
+// Chain Master infused it.
+func (s Summon) commandAllowed() bool {
+	switch s.Command {
+	case "":
+		return true
+	case SummonCommandDodge:
+		return s.Source == AnimateDeadSpell
+	case SummonCommandAttack:
+		return s.Source == AnimateDeadSpell || s.Investment != ""
+	case SummonCommandAttackNecrotic, SummonCommandAttackRadiant:
+		return s.Investment != ""
+	}
+	return false
+}
+
 // Record is the summon's validated stat block at its pinned revision.
 func (s Summon) Record() (Monster, error) {
+	if s.Source == FindSteedSpell {
+		return steedRecord(s)
+	}
 	if s.Source == FindFamiliarSpell {
 		c, err := SmallCreature(s.Kind)
-		if err != nil || (s.ChainForm && (s.Kind != VenomousSnakeForm || s.Type != "")) || (!s.ChainForm && !IsFamiliarForm(s.Kind)) {
+		if err != nil || (s.ChainForm && (!chainForm(s.Kind) || s.Type != "")) || (!s.ChainForm && !IsFamiliarForm(s.Kind)) {
 			return Monster{}, fmt.Errorf("unsupported summon")
 		}
 		if c.Version != s.Version {
 			return Monster{}, fmt.Errorf("unsupported summon revision")
 		}
-		return c.Record, nil
+		m := c.Record
+		if s.Investment != "" {
+			m.Speeds = investedSpeeds(m.Speeds, s.Investment)
+		}
+		return m, nil
 	}
 	var m Monster
 	var version string
@@ -142,17 +185,27 @@ func (s Summon) Record() (Monster, error) {
 // Controls reports that caster controls the creature at campaign second now.
 // A dismissed familiar is in its pocket dimension and is not controlled.
 func (s Summon) Controls(caster string, now int) bool {
-	if s.Source == FindFamiliarSpell {
+	switch s.Source {
+	case FindFamiliarSpell:
 		return s.CasterID == caster && !s.Dismissed
+	case FindSteedSpell:
+		return s.CasterID == caster
 	}
 	return s.CasterID == caster && now < s.ControlledUntil
 }
 
 // ResolveSummonAttack makes the creature's melee attack at a target within 5
-// feet: the Skeleton's Shortsword or the Zombie's Slam.
+// feet: the Skeleton's Shortsword, the Zombie's Slam or, when Investment of
+// the Chain Master infused it, a familiar's commanded attack.
 func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	if s.Source == FindFamiliarSpell {
-		return nil, fmt.Errorf("a familiar can't attack")
+		if s.Investment == "" {
+			return nil, fmt.Errorf("a familiar can't attack")
+		}
+		return resolveFamiliarAttack(s, armorClass, target, dice)
+	}
+	if s.Source == FindSteedSpell {
+		return resolveSteedSlam(s, armorClass, target, dice)
 	}
 	switch s.Kind {
 	case SummonSkeleton:

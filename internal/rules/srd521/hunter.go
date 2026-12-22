@@ -211,6 +211,15 @@ const (
 	SuperiorHuntersPreySource  = subclassCatalogue + "feature/ranger/hunter/superior-hunters-prey"
 )
 
+// SplitSuperiorPrey takes the chosen second creature of Superior Hunter's Prey
+// off a spell or Unarmed Strike entry, where it is the last part.
+func SplitSuperiorPrey(entry string) (base, prey string) {
+	if i := strings.LastIndex(entry, "+superior-"); i >= 0 && i+len("+superior-") < len(entry) && !strings.Contains(entry[i+1:], "+") {
+		return entry[:i], entry[i+len("+superior-"):]
+	}
+	return entry, ""
+}
+
 // SuperiorPrey is the second creature and the one damage die it took.
 type SuperiorPrey struct {
 	TargetID string       `json:"target_id"`

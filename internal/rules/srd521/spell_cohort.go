@@ -101,7 +101,8 @@ func cohortClassOf(b *Build) (cohortClass, bool) {
 		return cohortClass{}, false
 	}
 	c := cohortClasses[b.Class]
-	return c, b.Casting.SpellCohort.Profile == c.profile
+	profile := b.Casting.SpellCohort.Profile
+	return c, profile == c.profile || isRangerCaster(b) && profile == RangerCastProfile
 }
 
 // CohortClass is the class of a projected cohort sheet ("cleric" or "ranger"), or
@@ -173,6 +174,7 @@ var cohortSpells = []CohortSpell{
 	{ID: AuraOfLifeSpell, Label: "Aura of Life", Level: 4, Casting: CastingAction, Concentration: 600, RangeFeet: AuraOfLifeRadiusFeet},
 	{ID: DeathWardSpell, Label: "Death Ward", Level: 4, Casting: CastingAction, RangeFeet: 5, Somatic: true},
 	{ID: MassCureWoundsSpell, Label: "Mass Cure Wounds", Level: 5, Casting: CastingAction, RangeFeet: 60, Somatic: true, MaxTargets: 6},
+	{ID: ShieldOfFaithSpell, Label: "Shield of Faith", Level: 1, Casting: CastingBonusAction, Concentration: 600, RangeFeet: 60, Somatic: true, MaterialText: "a prayer scroll"},
 	{ID: DivineSmiteSpell, Label: "Divine Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
 	{ID: DivineFavorSpell, Label: "Divine Favor", Level: 1, Casting: CastingBonusAction, RangeFeet: 0, Somatic: true},
 	{ID: SearingSmiteSpell, Label: "Searing Smite", Level: 1, Casting: CastingBonusAction, RangeFeet: 0},
@@ -191,7 +193,7 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, findSteedSpells, guardianSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.
@@ -253,6 +255,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, SpellChoice{CohortEnd, "Dismiss your Warding Bond (no action)", true})
 	case AnimateDeadSpell:
 		out = append(out, SpellChoice{ID: CohortReassert, Label: "Reassert control over creatures you animated with this spell"})
+	case FindSteedSpell:
+		out = append(out, SteedChoices()...)
 	case FindFamiliarSpell:
 		out = append(out, FamiliarChoices()...)
 		out = append(out, SpellChoice{CohortFamiliarSenses, "See and hear through your familiar (Bonus Action; no cost)", true},
@@ -292,7 +296,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell
+	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -353,7 +357,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 		_, valid := LegendLoreChoice(choice)
 		return spell, choice, valid
 	}
-	if ChainCast(choice) {
+	if ChainCast(choice) || WildCompanionCast(choice) {
 		if id != FindFamiliarSpell {
 			return spell, choice, false
 		}
@@ -373,7 +377,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -407,6 +411,9 @@ type SpellCohortFixture struct {
 	FavoredEnemySpent int    `json:"favored_enemy_spent,omitempty"`
 	// Alarms are the caster's live Alarm wards.
 	Alarms []AlarmWard `json:"alarms,omitempty"`
+	// PreparedRest is the campaign second of the completed Long Rest after
+	// which a class feature Ranger last replaced a spell (ranger_casting.go).
+	PreparedRest *int `json:"prepared_rest,omitempty"`
 	// Flame is the flame the caster's Produce Flame holds.
 	Flame *FlameEffect `json:"flame,omitempty"`
 	// Daylight is the caster's latest Daylight.
@@ -482,7 +489,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return sheet.Spellcasting != nil
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-") || strings.HasPrefix(sheet.Scope, "ranger-")
 	}
 	return CohortClass(sheet) != ""
 }
@@ -951,7 +958,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if HasMetamagic(picks, "quickened-spell") {
 		spell.Casting = CastingBonusAction
 	}
-	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CohortCastingLevel(sheet, spell), spell, choice, slot) != "" {
+	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("spell is not entitled or needs a choice")
 	}
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
@@ -1051,7 +1058,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
-	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
+	case dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		// CohortAccessReason fixed the level and checked the free use.
 	default:
 		if slot < spell.Level || slot > 9 || CastSlotsLeft(sheet, slot) < 1 {
@@ -1080,8 +1087,14 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case dragon.Free:
 		b.Features.DragonCompanionSpent = 1
 		r.SlotLevel = spell.Level
+	case FaithfulSteedChoice(choice):
+		b.Features.FaithfulSteedSpent = 1
+		r.SlotLevel = spell.Level
 	case choice == CohortSignature:
 		*signatureSpent(b.Features, slices.Index(b.Features.Spellbook.Signature, spell.ID)) = 1
+		r.SlotLevel = slot
+	case choice == CohortPaladinSmite:
+		b.Features.PaladinSmiteSpent = 1
 		r.SlotLevel = slot
 	case choice == CohortFavoredEnemy:
 		f.FavoredEnemySpent++
@@ -1101,7 +1114,10 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		r.SlotLevel = slot
 	case ChainCast(choice):
 		r.SlotLevel = spell.Level
-	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
+	case WildCompanionShapeCast(choice):
+		b.Features.WildShapeSpent++
+		r.SlotLevel = spell.Level
+	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1170,6 +1186,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	switch {
 	case dragon.Free:
 		cost += "; Dragon Companion at level 5, no spell slot, once per Long Rest"
+	case FaithfulSteedChoice(choice):
+		cost += "; Faithful Steed at level 2, no spell slot, until a Long Rest"
+		r.SourceIDs = append(r.SourceIDs, faithfulSteedSource)
 	case choice == CohortMastery:
 		cost += fmt.Sprintf("; Spell Mastery at level %d, no spell slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, spellMasterySource)
@@ -1197,7 +1216,14 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case ChainCast(choice):
 		cost += "; Pact of the Chain, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, PactOfTheChainSource)
-	case MyriadFormsCast(b, CohortCastingLevel(sheet, spell), spell, choice):
+	case WildCompanionCast(choice):
+		if WildCompanionShapeCast(choice) {
+			cost += "; Wild Companion, one Wild Shape use, no spell slot or Material component"
+		} else {
+			cost += fmt.Sprintf("; Wild Companion, level %d spell slot, no Material component", r.SlotLevel)
+		}
+		r.SourceIDs = append(r.SourceIDs, WildCompanionSource)
+	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		cost += "; Master of Myriad Forms, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, MyriadFormsSource)
 	case choice == CohortDistantRealms:
@@ -1227,6 +1253,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortFavoredEnemy:
 		cost += fmt.Sprintf("; Favored Enemy at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, favoredEnemySource)
+	case choice == CohortPaladinSmite:
+		cost += fmt.Sprintf("; Paladin's Smite at level %d, no spell slot, until a Long Rest", r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, paladinsSmiteSource)
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)

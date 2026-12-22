@@ -48,6 +48,11 @@ func resolveSlipperyIce(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *c
 	if e.BaneOn(a.ID) != "" || e.ArmorPenalty(a.ID) != 0 {
 		return slipperyIceReceipt{}, fmt.Errorf("Unsupported live modifier on the slippery ice save.")
 	}
+	// Smite of Protection's Half Cover adds to this Dexterity save too.
+	if save, ok := sheet.Saves["dexterity"]; ok {
+		save.Value += srd521.CoverSaveBonus("dexterity", e.CoverOf(a.ID, "none"))
+		sheet.Saves["dexterity"] = save
+	}
 	conditions := a.SaveConditions()
 	advantage := e.Hasted(a.ID) || a.Dodging && !a.IsIncapacitated() && !a.Effects().SpeedZero && e.BaseSpeed() > 0
 	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "dexterity", Conditions: &conditions, Bless: bless, Advantage: advantage}, srd521.Difficulty{Value: 10, PlayerKnown: true, OutcomeKnown: true}, dice)

@@ -30,6 +30,9 @@ const (
 	// TurnEffectShield is Shield on the caster: +5 Armor Class until the start
 	// of its next turn. It takes no Concentration.
 	TurnEffectShield = "shield"
+	// TurnEffectSmiteProtection is the Oath of Devotion's Smite of
+	// Protection on the player: Half Cover until the start of its next turn.
+	TurnEffectSmiteProtection = "smite-of-protection"
 	// TurnEffectBestowCurse is Bestow Curse on a creature that failed its
 	// Wisdom save: Choice is the curse (an ability, "attack", "dodge" or
 	// "necrotic"). The Dodge curse saves at the start of each of its turns
@@ -122,6 +125,37 @@ func (e *Encounter) ArmorBonus(id uuid.UUID) int {
 // AddShield records Shield on the player, lasting until the start of its next
 // turn: the first turn of its that begins after now.
 func (e *Encounter) AddShield(player uuid.UUID, cast string) {
+	e.untilNextTurn(player, TurnEffect{ID: cast, Kind: TurnEffectShield, Spell: srd521.ShieldSpell, CasterID: player, TargetID: player})
+}
+
+// AddSmiteProtection records Smite of Protection on the player, lasting until
+// the start of its next turn.
+func (e *Encounter) AddSmiteProtection(player uuid.UUID, cast string) {
+	e.untilNextTurn(player, TurnEffect{ID: cast, Kind: TurnEffectSmiteProtection, Spell: srd521.DivineSmiteSpell, CasterID: player, TargetID: player})
+}
+
+// CoverOf is the creature's cover: the declared cover, or Half Cover from
+// Nature's Sanctuary or a live Smite of Protection when that is better. Cover never adds up, and the
+// aura gives none while its Paladin is Incapacitated.
+func (e *Encounter) CoverOf(id uuid.UUID, declared string) string {
+	if (declared != "none" && declared != "") || e == nil {
+		return declared
+	}
+	if e.InSanctuary(id) {
+		return "half"
+	}
+	if e.turnEffectOn(id, TurnEffectSmiteProtection) == nil {
+		return declared
+	}
+	if i := slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.ID == id }); i >= 0 && e.Actors[i].IsIncapacitated() {
+		return declared
+	}
+	return "half"
+}
+
+// untilNextTurn adds a self effect that ends when the player's next turn
+// begins.
+func (e *Encounter) untilNextTurn(player uuid.UUID, effect TurnEffect) {
 	round, turn := e.Round, 0
 	for i, a := range e.Actors {
 		if a.ID == player {
@@ -131,7 +165,7 @@ func (e *Encounter) AddShield(player uuid.UUID, cast string) {
 	if turn <= e.Turn {
 		round++
 	}
-	e.AddSelfSpell(TurnEffect{ID: cast, Kind: TurnEffectShield, Spell: srd521.ShieldSpell, CasterID: player, TargetID: player}, 0)
+	e.AddSelfSpell(effect, 0)
 	last := &e.TurnEffects[len(e.TurnEffects)-1]
 	last.EndsRound, last.EndsTurn = round, turn
 }

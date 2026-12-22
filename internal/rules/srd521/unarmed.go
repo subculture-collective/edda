@@ -74,6 +74,9 @@ type UnarmedChoice struct {
 	Follow  int
 	// Grab is Punch and Grab.
 	Grab bool
+	// SuperiorPrey is the ID of the creature Superior Hunter's Prey's extra
+	// damage goes to, on a Ranger's damaging strike.
+	SuperiorPrey string
 }
 
 // Ability is the ability the strike uses.
@@ -88,6 +91,7 @@ func (c UnarmedChoice) Ability() string {
 // "+bonus" and "+brutal-<effect>", each at most once and in that order. A
 // Reckless Attack uses Strength, and only an attack roll is a Brutal Strike.
 func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
+	entry, prey := SplitSuperiorPrey(entry)
 	parts := strings.Split(entry, "+")
 	c := UnarmedChoice{Base: parts[0]}
 	var damage bool
@@ -143,6 +147,10 @@ func ParseUnarmedEntry(entry string) (UnarmedChoice, bool) {
 	if c.Grab && (c.Option != UnarmedDamage || c.Bonus || c.Flurry || c.Stun || c.Palm || c.Brutal != "") || c.Reckless && c.Dexterity || c.Brutal != "" && (c.Option != UnarmedDamage || c.Dexterity) || (c.Flurry || c.Stun || c.Palm) && (c.Option != UnarmedDamage || c.Reckless) {
 		return UnarmedChoice{}, false
 	}
+	if prey != "" && c.Option != UnarmedDamage {
+		return UnarmedChoice{}, false
+	}
+	c.SuperiorPrey = prey
 	return c, true
 }
 

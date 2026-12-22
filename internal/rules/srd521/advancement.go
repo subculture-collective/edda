@@ -84,7 +84,7 @@ var (
 
 // classHitDice gives each advancing class's Hit Die and fixed Hit Points
 // (SRD 5.2.1 pp. 28–74).
-var classHitDice = map[string][2]int{"wizard": {6, 4}, "sorcerer": {6, 4}, "barbarian": {12, 7}, "fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}, "warlock": {8, 5}, "rogue": {8, 5}}
+var classHitDice = map[string][2]int{"wizard": {6, 4}, "sorcerer": {6, 4}, "barbarian": {12, 7}, "fighter": {10, 6}, "bard": {8, 5}, "cleric": {8, 5}, "druid": {8, 5}, "monk": {8, 5}, "paladin": {10, 6}, "warlock": {8, 5}, "rogue": {8, 5}, "ranger": {10, 6}}
 
 // AdvancementHitDie is the Hit Die a feature fixture class advances with.
 func AdvancementHitDie(class string) int { return classHitDice[class][0] }
@@ -128,7 +128,7 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 	fixture := (b.Class == "monk" && b.Monk != nil && b.Features == nil) || (b.Class != "monk" && b.Features != nil && b.Monk == nil)
 	if ok && fixture && IsClassFeatureFixture(sheet) && sheet.Scope == fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix) && level >= 1 && level < 20 {
 		t := LevelTransition{b.Class, featureClassLabels[b.Class], level, hd[0], hd[1], []string{prefix + "character/level-advancement", prefix + b.Class + "/core-traits"}, false, false, false, 0}
-		if isBardCaster(b) || isSorcererCaster(b) || isClericCaster(b) || isWarlockCaster(b) || b.Class == "wizard" && isArcaneCaster(b) {
+		if isBardCaster(b) || isSorcererCaster(b) || isClericCaster(b) || isWarlockCaster(b) || isDruidCaster(b) || isRangerCaster(b) || b.Class == "wizard" && isArcaneCaster(b) {
 			if b.casterStep == nil || b.casterStep.from != level || b.casterStep.after.Class != b.Class {
 				return LevelTransition{}, false
 			}
@@ -136,7 +136,7 @@ func SupportedTransition(b *Build, sheet *CharacterSheet, level int) (LevelTrans
 			t.sources = append(t.sources, b.casterStep.sources...)
 			return t, true
 		}
-		if b.Class == "sorcerer" || b.Class == "wizard" {
+		if b.Class == "sorcerer" || b.Class == "wizard" || b.Class == "ranger" {
 			return LevelTransition{}, false
 		}
 		if b.Class == "fighter" && b.Features.FighterChoices != nil {
@@ -210,6 +210,10 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		*b = *b.casterStep.after
 	}
 	classChoices := t.ClassEntrySummary(b)
+	if (t.Class == "druid" || t.Class == "ranger") && !t.Entry && !t.Raise && b.casterStep != nil {
+		classChoices = b.CasterSummary()
+		*b = *b.casterStep.after
+	}
 	var fighterChoices string
 	if t.Class == "fighter" && t.Entry {
 		fighterChoices = t.FighterSummary(b)

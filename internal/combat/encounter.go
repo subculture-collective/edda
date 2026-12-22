@@ -62,9 +62,14 @@ const (
 	EncounterPresence = "combat-intimidating-presence"
 	// EncounterLandsAid is the Circle of the Land Druid's Land's Aid, a Magic
 	// action.
-	EncounterLandsAid     = "combat-lands-aid"
-	EncounterPresenceFree = "presence-free"
-	EncounterNimbusFree   = "holy-nimbus-free"
+	EncounterLandsAid = "combat-lands-aid"
+	// EncounterSanctuary raises the Circle of the Land Druid's Nature's
+	// Sanctuary (a Magic action); EncounterSanctuaryMove moves it (a Bonus
+	// Action).
+	EncounterSanctuary     = "combat-natures-sanctuary"
+	EncounterSanctuaryMove = "combat-move-natures-sanctuary"
+	EncounterPresenceFree  = "presence-free"
+	EncounterNimbusFree    = "holy-nimbus-free"
 	// EncounterSacredFree is what imbuing a weapon with Sacred Weapon spends: no
 	// action of its own, because it is part of taking the Attack action. It is
 	// never an intent's kind.
@@ -126,6 +131,9 @@ const (
 	// EncounterCommandUndead commands the player's Animate Dead creatures, a
 	// Bonus Action (allies.go).
 	EncounterCommandUndead = "combat-command-undead"
+	// EncounterCommandFamiliar commands the invested familiar of Investment
+	// of the Chain Master to attack, a Bonus Action.
+	EncounterCommandFamiliar = "combat-command-familiar"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -469,6 +477,8 @@ type Encounter struct {
 	Merged uuid.UUID `json:"merged,omitzero"`
 	// Overgrown names who stands in plants Plant Growth thickened.
 	Overgrown []uuid.UUID `json:"overgrown,omitempty"`
+	// Sanctuary is the Druid's live Nature's Sanctuary, or nil.
+	Sanctuary *Sanctuary `json:"natures_sanctuary,omitempty"`
 	// Tangled names who else stands in plants that are Difficult Terrain.
 	Tangled []uuid.UUID `json:"tangled,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
@@ -709,7 +719,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind, EncounterChannelDivinity, EncounterLandsAid:
+	case srd521.TirelessKind, EncounterChannelDivinity, EncounterLandsAid, EncounterSanctuary:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err
@@ -750,7 +760,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

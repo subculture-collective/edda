@@ -47,7 +47,8 @@ func TestIntegrationFlyingFallFromProne(t *testing.T) {
 			drop.ActorID = e.mira
 			before, calls := campaignSnapshot(t, e.campaign), e.dice.calls
 			p := e.prepare(drop)
-			if warned := strings.Contains(strings.Join(p.Options, " "), "30-foot fall"); !p.Available || warned != (tc.name == "falls") || campaignSnapshot(t, e.campaign) != before {
+			options := strings.Join(p.Options, " ")
+			if warned, unknown := strings.Contains(options, "30-foot fall"), strings.Contains(options, srd521.UnknownFlightReason); !p.Available || warned != (tc.name == "falls") || unknown != (tc.name == "unknown height") || campaignSnapshot(t, e.campaign) != before {
 				t.Fatalf("preview %+v", p)
 			}
 			req := e.request(drop)
@@ -67,6 +68,9 @@ func TestIntegrationFlyingFallFromProne(t *testing.T) {
 			}
 			if fell := strings.Contains(result.Narrative, "you fall 30 feet"); fell != (tc.want == "30") {
 				t.Fatalf("notice: %s", result.Narrative)
+			}
+			if unknown := strings.Contains(result.Narrative, srd521.UnknownFlightReason); unknown != (tc.name == "unknown height") {
+				t.Fatalf("unknown height: %s", result.Narrative)
 			}
 			// A later action starts no second fall.
 			id := e.scalar(`SELECT COALESCE(stats#>>'{srd521_fall,id}','') FROM player_characters WHERE id=$1`, e.mira)
@@ -89,6 +93,45 @@ func TestIntegrationFlyingFallFromIncapacitated(t *testing.T) {
 	result, _ := e.endWith(15, 4, 3, 4)
 	if got := e.flightState(); got != "30" || !strings.Contains(result.Narrative, "stay aloft with Incapacitated") {
 		t.Fatalf("state %q: %s", got, result.Narrative)
+	}
+}
+
+// #2062: a Grappled or Restrained instance in the encounter makes the Fly Speed
+// 0, whatever the Speed is, so the action that commits it starts one fall.
+func TestIntegrationFlyingFallFromSpeedZero(t *testing.T) {
+	for _, tc := range []struct {
+		name, flight, want string
+		instance           srd521.ConditionInstance
+	}{
+		{"Grappled", flying30, "30", srd521.ConditionInstance{Condition: srd521.ConditionGrappled, Hand: srd521.GrappleHandMain, ReachFeet: 5, EscapeDC: 30}},
+		{"Grappled hovering", `{"height_feet":30,"landing":"solid","fly_speed":60,"hover":true}`, "flying", srd521.ConditionInstance{Condition: srd521.ConditionGrappled, Hand: srd521.GrappleHandMain, ReachFeet: 5, EscapeDC: 30}},
+		{"Restrained", flying30, "30", srd521.ConditionInstance{Condition: srd521.ConditionRestrained}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newCircleEnv(t, "Flying "+tc.name)
+			foe := e.startRoster("Wight", srd521.FoeWight, 82, 5)
+			e.fly(tc.flight)
+			tc.instance.ID, tc.instance.Source = "hold", conditionTestSource
+			if tc.instance.Condition == srd521.ConditionGrappled {
+				tc.instance.Creator = foe.String()
+			}
+			e.mutateEncounter(func(enc *combat.Encounter) {
+				for i := range enc.Actors {
+					if enc.Actors[i].Player {
+						enc.Actors[i].Speed = 40 // a +10 bonus changes nothing
+						enc.Actors[i].Instances = append(enc.Actors[i].Instances, tc.instance)
+					}
+				}
+				enc.ResetBudget()
+			})
+			result := e.confirmTwice(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterDodge}))
+			if got := e.flightState(); got != tc.want || strings.Contains(result.Narrative, "a Fly Speed of 0: you fall 30 feet") != (tc.want == "30") {
+				t.Fatalf("state %q: %s", got, result.Narrative)
+			}
+			if !e.mira2().Has(tc.instance.Condition) {
+				t.Fatal("the fall ended the condition")
+			}
+		})
 	}
 }
 

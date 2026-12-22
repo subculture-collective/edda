@@ -279,9 +279,14 @@ func projectDruidCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: source, Choices: choices, ChoiceRequired: spell.ChoiceRequired()})
 	}
+	if hasWildCompanion(b, level) && b.Features != nil {
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, wildCompanionSpell(b, level))
+	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureDruidSpellcasting {
 			c.Label, c.Playable = "Spellcasting (Wisdom; the entitled cohort spells are playable)", true
+		} else if c.ID == FeatureWildCompanion {
+			c.Playable = true
 		}
 	}
 	sheet.Concentration = b.Casting.Concentration

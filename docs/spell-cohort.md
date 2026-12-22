@@ -13,8 +13,8 @@ Shocking Grasp, Sleep, Sleet Storm, Stinking Cloud and Web. It is a
 test fixture: it grants no production class, level or spell eligibility.
 The class feature Sorcerer, Wizard and [Paladin](paladin-features.md#spellcasting-855)
 cast cohort spells through the same path with their own entitlement and slots;
-the Paladin also casts Divine Smite and Divine Favor, which no other class can
-prepare. The class feature [Cleric](cleric-features.md#spellcasting-556-503) casts with Wisdom from the printed Cleric list and its Life Domain spells. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
+the Paladin also casts Divine Smite, Divine Favor and Shield of Faith, which no
+other class can prepare. The class feature [Cleric](cleric-features.md#spellcasting-556-503) casts with Wisdom from the printed Cleric list and its Life Domain spells. The class feature [Druid](druid-features.md#spellcasting-637) casts with Wisdom from
 the printed Druid list and its Circle of the Land spells. The class feature [Bard](bard-features.md#spellcasting-502-503) casts with Charisma from the printed Bard list, with Magical Secrets and Magical Discoveries spells. The class feature [Warlock](warlock-features.md#pact-magic) casts with Charisma
 from its Pact Magic slots. A feat selection fixture with the Magic Initiate cast entitlement casts its chosen spells with each selection's ability, with a free cast of the level 1 spell once per Long Rest ([Magic Initiate casting](feat-selection.md#magic-initiate-casting-386)). An
 entitled test Ranger casts the [Ranger spells](#ranger-spells) below and any cohort
@@ -245,7 +245,7 @@ origin; it adds to Dexterity saves only.
 | Fog Cloud | Concentration up to 1 hour. In an encounter it is a zone whose Heavily Obscured area the [sight rule](#obscured-areas-and-sight) reads. It deals nothing and is no Difficult Terrain. `fog-cloud:disperse` ends it only for a `srd521_strong_wind` ruling that names this cast, and spends no action. |
 | Sleep | Encounter only. The chosen creatures save (Wisdom); one that doesn't sleep or is immune to Exhaustion succeeds without rolling. A failure is Incapacitated until the end of its next turn, then it saves again; a second failure makes it Unconscious (and Prone) for the duration. Damage ends it on that creature, as does `sleep:shake` within 5 feet. Only Sleep's own condition instances end. |
 | Stinking Cloud | Concentration up to 1 minute; a Heavily Obscured 20-foot-radius Sphere, no damage and no Difficult Terrain. A creature ruled inside that starts its turn there makes a Constitution save or has a Poisoned instance from the spell until the end of that turn, and can't take an action or a Bonus Action. It may still move and take a Reaction. A success leaves no condition. `stinking-cloud:disperse` works as Fog Cloud's. |
-| Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. When the encounter ends, no web's Restrained condition is handed back to the character. **Not modelled:** webs burning away in fire. |
+| Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. When the encounter ends, no web's Restrained condition is handed back to the character. Fire in one 5-foot Cube of the webs is a ruling on the caster the model can't write (`srd521_web_fire`: `profile` `web-fire-v1`, `location_id`, `cast_id`, `cube_id`, `creatures`). The Cube burns for 1 round: a creature ruled in it takes 2d4 Fire damage once, as it starts its turn, and then the Cube burns away. The creatures ruled in it are out of the webs and no longer Restrained by them; the rest of the Web stays. No spell or attack sets webs alight by itself. |
 | Hold Person | Encounter only. Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. A creature ruled `humanoid: false` is offered the same way; the cast spends the slot, rolls nothing and reads as a successful save, so the receipt never says why. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level, but the two-actor encounter holds one creature. |
 | Ray of Sickness | A ranged spell attack within 60 feet: 2d8 Poison damage, 1d8 more for each slot level above 1. On a hit the target also has a Poisoned instance from the spell until the end of the caster's next turn (in an encounter). A miss does neither, and no saving throw is made. A creature immune to Poisoned takes the damage and no condition. |
 | Freedom of Movement | No Concentration; 1 hour. Willing creatures the caster touches (the caster and its owner's other characters, one more for each slot level above 4) get `srd521_freedom_of_movement` in their stats. While it is live: Difficult Terrain doesn't slow the creature in an encounter; a spell or other magical effect (a condition instance whose source is a spell) can neither give it Paralyzed or Restrained, and Ray of Frost's slow doesn't reduce its Speed; and in an encounter the Escape action's `free-movement` choice spends 5 feet of movement, with no check and no action, to leave a nonmagical Grappled or Restrained instance. A web is magical, so it is escaped by check alone. A Grappled creature's Speed is 0, so the 5 feet come from the Speed that leaving gives back, and only before the turn's other movement. The Swim Speed isn't modelled: Edda has no water movement. |
@@ -494,11 +494,12 @@ together. A separation that no damage follows is read live, as before.
 ## Paladin tracker spells (later items)
 
 Part of the Paladin tracker (#2156). Source: SRD 5.2.1 PDF, adapted. Beacon of
-Hope is a Cleric spell, so the Cleric fixture casts it. The Oath of Devotion's
-always-prepared grant is not given.
+Hope is a Cleric spell, so the Cleric fixture casts it, and a Devotion Paladin
+always has it [prepared](paladin-features.md#oath-of-devotion-spells-877).
 
 | Spell | Resolves as |
 |---|---|
+| Shield of Faith (#877) | Bonus Action, V S M (a prayer scroll), level 1, Concentration up to 10 minutes. +2 Armor Class on the Paladin only; the printed spell may also name another creature. |
 | Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
 | Geas (#945) | 1 minute, Verbal, level 5, no Concentration, outside encounters only. The GM's `srd521_geas_ruling` (`geas-v1`) names the creature (`target_id`), the `command` (one line, up to 200 characters) and whether it `understands` and whether the command is `suicidal`; without a full ruling the spell is unavailable, so neither a language nor an intent is guessed. The creature must be seen within 60 feet and have a ruled Wisdom save. One that can't understand succeeds, a suicidal command ends the spell, and a stat block that can't be Charmed takes no Geas, all without dice. A failed save saves `srd521_geas` on the creature: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, no end with level 9. While it holds, the creature joins an encounter Charmed by the caster, so it does not attack them, and a second Geas is not offered. Greater Restoration (`charmed`) ends it by touch between encounters, and Remove Curse ends it at any time. **Damage (#946):** Edda never decides whether a creature obeys. The GM [declares](gm-rulings.md#an-act-against-a-geas) one act that was directly counter to the command, and the caster resolves it with `geas:disobeyed`, which costs no action or slot: 5d10 Psychic damage, at most once each campaign day (midnight to midnight). The act counts only while the Geas lasts and, in an encounter, while the creature still has its Charmed condition. **Not played:** Wish, and a Geas on a character. |
 | Remove Curse (#937, #938) | Magic action, V S, level 3, touch. It ends every [curse](curses.md) on one creature: all of those recorded on one of the owner's characters, or a creature's Geas, Hexes and, in an encounter, Bestow Curses. Ending a Hex or a Bestow Curse ends the Concentration that held it. A character is offered only when it is cursed. Every creature the caster can touch is offered, so the list never says which one is cursed, and touching one that isn't spends the slot. A cursed magic item that one of the characters is attuned to is offered too: the item keeps its curse, and only its owner's Attunement ends. |
@@ -901,6 +902,35 @@ proficiency are `spell_coverage4.go` and `confirmCoverage4`, tested by `TestInte
 
 Tests: `spell_coverage7_test.go` and `sorcerer_spells_wave3_integration_test.go` (PostgreSQL: inert
 preview, rollback, race, replay).
+
+## Find Steed
+
+`find-steed` summons the caster's steed; its choices, the steed's Bonus Action
+and Faithful Steed are in [summoned creatures](summons.md#find-steed-918-921-and-faithful-steed-869).
+A prepared Paladin casts it; the terminal uses `/spell find-steed:celestial slot=2`.
+
+## Guardian of Faith (#950, #951)
+
+`guardian-of-faith` is a level 4 Cleric spell: an action, Verbal only, 30 feet,
+8 hours, no Concentration. The guardian is not a creature, so it has no Hit
+Points, Armor Class or attacks and nothing can harm it. It is saved on the
+caster with the damage it has dealt; casting it again replaces it.
+
+The GM's ruling, in the caster's stats, says where it goes and who is near it:
+`srd521_guardian_scene` is
+`{"profile":"guardian-scene-v1","location_id":...,"space":{"distance_feet":N,"line_of_sight":true,"unoccupied":true},"within_10_feet_ids":[...]}`.
+
+In an encounter at its location, an enemy that comes within 10 feet for the
+first time on a turn, or starts its turn there, makes a Dexterity save: 20
+Radiant damage, or 10 on a success, and only once a turn. Allies and you are
+never struck. It vanishes once the damage dealt reaches 60; the last strike is
+not reduced to fit. An enemy already beside it when it appears, or when the
+encounter starts, has not moved there, but it saves when it starts its turn,
+including the encounter's first turn. An enemy whose Dexterity save the GM has
+not ruled is noted and not struck. Outside an encounter it strikes nothing.
+
+An [Oath of Devotion](paladin-features.md#oath-of-devotion-spells-877) Paladin has
+it always prepared from level 13, with its own save DC.
 
 ## Clients and tests
 

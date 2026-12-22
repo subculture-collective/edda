@@ -55,6 +55,20 @@ func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *
 
 // npcAttacks is npcStrike, held to one attack when one is set.
 func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
+	return npcSequence(ctx, tx, campaignID, encounter, attacker, facts, target, one, npcAlly{}, dice)
+}
+
+// npcAlly is how a sequence treats a hit on the player's invested familiar.
+// offer lets it wait for the player's Reaction; from and waiting resume at the
+// hit that waited, halved when resist is set.
+type npcAlly struct {
+	offer   bool
+	from    int
+	waiting *srd521.AttackReceipt
+	resist  bool
+}
+
+func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, ally npcAlly, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	targetFacts := encounter.AllyFacts(target)
 	if targetFacts == nil {
@@ -91,81 +105,27 @@ func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 	if (one || encounter.Slowed(attacker)) && len(attacks) > 1 {
 		attacks = attacks[:1]
 	}
-	for _, id := range attacks {
+	for i := ally.from; i < len(attacks); i++ {
+		id := attacks[i]
 		a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
 		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" {
 			break
 		}
-		conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, true, nil)
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker)}
-		incoming.Advantage = append(incoming.Advantage, encounter.AdvantageAgainst(target, attacker).Labels...)
-		mock := encounter.TakeMock(attacker)
-		if mock != "" {
-			incoming.Disadvantage = append(incoming.Disadvantage, mock)
-		}
-		encounter.SpendAdvantageAgainst(target, attacker)
-		if encounter.Haunted(attacker) {
-			incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
-		}
-		if label := encounter.AllyDodge(target, attacker); label != "" {
-			incoming.Disadvantage = append(incoming.Disadvantage, label)
-		}
-		strength := facts.Summon == nil
-		switch {
-		case facts.Bandit != nil:
-			strength = srd521.BanditStrengthAttack(*facts.Bandit)
-		case facts.Beast != nil:
-			strength = srd521.BeastStrengthAttack(*facts.Beast, id)
-		case facts.Foe != nil:
-			strength = srd521.FoeStrengthAttack(*facts.Foe, id)
-		}
-		if facts.Beast != nil && facts.Beast.PackTactics() && encounter.IsFoe(attacker) && encounter.PackAllyOf(attacker, target) {
-			incoming.Advantage = append(incoming.Advantage, combat.PackTacticsReason)
-		}
-		foeRollEffects(encounter, attacker, strength, &incoming)
-		if encounter.SunlightSensitive(attacker) {
-			incoming.Disadvantage = append(incoming.Disadvantage, srd521.SunlightSensitivityDisadvantage)
-		}
 		var attack *srd521.AttackReceipt
-		switch {
-		case facts.Horse != nil:
-			m, recordErr := facts.Horse.Record()
-			if recordErr != nil {
-				return nil, ErrActionRefresh
+		if i == ally.from && ally.waiting != nil {
+			attack = ally.waiting
+		} else {
+			var err error
+			if attack, err = rollNPCAttack(encounter, attacker, target, facts, id, ac, dice); err != nil {
+				return nil, err
 			}
-			attack, err = srd521.ResolveFormAttack(srd521.FormProfile{Form: srd521.RidingHorseForm, Version: facts.Horse.Form.Revision, ActionID: m.Actions[0].ID}, ac, incoming, dice)
-		case facts.Bandit != nil:
-			if facts.Bandit.ActionID == "light-crossbow" {
-				incoming.Disadvantage = append(incoming.Disadvantage, "ranged attack within 5 feet of a foe")
+			if ally.offer && wardOffered(encounter, targetFacts.Summon, attack) {
+				encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker, SpaceRevision: encounter.Space.Revision, FamiliarWard: &combat.FamiliarWardTrigger{Attack: attack, Index: i, Ally: target}}
+				return receipts, nil
 			}
-			attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
-		case facts.Summon != nil:
-			attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
-		case facts.Foe != nil:
-			attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
-		case facts.Beast != nil:
-			attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
-		default:
-			attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, incoming, dice)
 		}
-		if err != nil {
-			return nil, err
-		}
-		// Its attack roll ends the attacker's Invisibility.
-		encounter.RevealFoe(attacker)
-		if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
-			return nil, err
-		}
-		attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
-		if mock != "" {
-			attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
-		}
-		attack.TargetID, attack.Target = target.String(), t.Name
-		if attack.Condition == "prone-applied" {
-			t.Prone = true
+		if ally.resist && i == ally.from {
+			wardResistance(targetFacts.Summon, attack)
 		}
 		if attack.Outcome != "miss" {
 			var hp int
@@ -193,8 +153,12 @@ func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 					if hp <= 0 {
 						break
 					}
+					amount := part.Damage
+					if targetFacts.Summon != nil && targetFacts.Summon.Familiar() {
+						amount = srd521.SummonDamage(*targetFacts.Summon, part.DamageType, amount)
+					}
 					var more int
-					if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+					if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: amount}, encounter); err != nil {
 						return nil, err
 					}
 					attack.Damage += more
@@ -215,6 +179,134 @@ func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		receipts = append(receipts, attack)
 	}
 	return receipts, nil
+}
+
+// rollNPCAttack rolls one attack of a creature's action against another
+// creature, spending whatever the roll uses up. ac is the target's Armor
+// Class.
+func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, dice srd521.Dice) (*srd521.AttackReceipt, error) {
+	t := encounterActor(encounter, target)
+	a := encounterActor(encounter, attacker)
+	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, true, nil)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker)}
+	incoming.Advantage = append(incoming.Advantage, encounter.AdvantageAgainst(target, attacker).Labels...)
+	mock := encounter.TakeMock(attacker)
+	if mock != "" {
+		incoming.Disadvantage = append(incoming.Disadvantage, mock)
+	}
+	encounter.SpendAdvantageAgainst(target, attacker)
+	if encounter.Haunted(attacker) {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
+	}
+	if label := encounter.AllyDodge(target, attacker); label != "" {
+		incoming.Disadvantage = append(incoming.Disadvantage, label)
+	}
+	strength := facts.Summon == nil
+	switch {
+	case facts.Bandit != nil:
+		strength = srd521.BanditStrengthAttack(*facts.Bandit)
+	case facts.Beast != nil:
+		strength = srd521.BeastStrengthAttack(*facts.Beast, id)
+	case facts.Foe != nil:
+		strength = srd521.FoeStrengthAttack(*facts.Foe, id)
+	}
+	if facts.Beast != nil && facts.Beast.PackTactics() && encounter.IsFoe(attacker) && encounter.PackAllyOf(attacker, target) {
+		incoming.Advantage = append(incoming.Advantage, combat.PackTacticsReason)
+	}
+	foeRollEffects(encounter, attacker, strength, &incoming)
+	if encounter.SunlightSensitive(attacker) {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.SunlightSensitivityDisadvantage)
+	}
+	var attack *srd521.AttackReceipt
+	switch {
+	case facts.Horse != nil:
+		m, recordErr := facts.Horse.Record()
+		if recordErr != nil {
+			return nil, ErrActionRefresh
+		}
+		attack, err = srd521.ResolveFormAttack(srd521.FormProfile{Form: srd521.RidingHorseForm, Version: facts.Horse.Form.Revision, ActionID: m.Actions[0].ID}, ac, incoming, dice)
+	case facts.Bandit != nil:
+		if facts.Bandit.ActionID == "light-crossbow" {
+			incoming.Disadvantage = append(incoming.Disadvantage, "ranged attack within 5 feet of a foe")
+		}
+		attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
+	case facts.Summon != nil:
+		attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
+	case facts.Foe != nil:
+		attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
+	case facts.Beast != nil:
+		attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
+	default:
+		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, incoming, dice)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Its attack roll ends the attacker's Invisibility.
+	encounter.RevealFoe(attacker)
+	if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
+		return nil, err
+	}
+	attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
+	if mock != "" {
+		attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
+	}
+	attack.TargetID, attack.Target = target.String(), t.Name
+	if attack.Condition == "prone-applied" {
+		t.Prone = true
+	}
+	return attack, nil
+}
+
+// wardOffered reports a hit on the player's invested familiar that the
+// player's Reaction can give Resistance against.
+func wardOffered(encounter *combat.Encounter, s *srd521.Summon, attack *srd521.AttackReceipt) bool {
+	if s == nil || !s.Familiar() || s.Investment == "" || attack.Outcome == "miss" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Space == nil {
+		return false
+	}
+	if !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
+		return a.Player && a.ID.String() == s.CasterID && a.HP > 0 && !a.IsIncapacitated()
+	}) {
+		return false
+	}
+	// Resistance has nothing to halve when the stat block already resists or
+	// ignores every part.
+	for _, part := range append([]srd521.DamagePart{{Type: attack.DamageType, Amount: attack.Damage}}, extraParts(attack)...) {
+		if part.Amount > 0 && srd521.SummonDamage(*s, part.Type, 100) == 100 {
+			return true
+		}
+	}
+	return false
+}
+
+// wardResistance halves each part of the hit the familiar's stat block does
+// not already resist or ignore: Resistance doesn't stack.
+func wardResistance(s *srd521.Summon, attack *srd521.AttackReceipt) {
+	if s == nil {
+		return
+	}
+	halve := func(kind string, amount int) int {
+		if srd521.SummonDamage(*s, kind, 100) == 100 {
+			return amount / 2
+		}
+		return amount
+	}
+	attack.Damage = halve(attack.DamageType, attack.Damage)
+	for i := range attack.FoeExtra {
+		attack.FoeExtra[i].Damage = halve(attack.FoeExtra[i].DamageType, attack.FoeExtra[i].Damage)
+	}
+	attack.Defense = "Resistance from Investment of the Chain Master: halved"
+}
+
+// resumeFoeOnAlly settles the hit that waited on the familiar and goes on with
+// the rest of the foe's action against it.
+func resumeFoeOnAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, ward *combat.FamiliarWardTrigger, resist bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
+	foe := encounter.Active()
+	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
+	return npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ward.Ally, false, npcAlly{offer: true, from: ward.Index, waiting: ward.Attack, resist: resist}, dice)
 }
 
 // settleNPCMixedHit applies the typed parts of one roster hit to a non-summoned
@@ -276,7 +368,7 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	ally := encounter.Active()
 	receipts := []*srd521.AttackReceipt{}
 	note := ""
-	switch foe := encounter.EngagedFoe(ally.ID); {
+	switch foe := steedQuarry(encounter, ally, encounter.EngagedFoe(ally.ID)); {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
 	case encounter.WakeByAlly(ally.ID):
@@ -287,8 +379,9 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		if err != nil {
 			return nil, "", err
 		}
-	case ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Command != srd521.SummonCommandAttack:
-		// An Animate Dead creature with no command, or told to, dodges.
+	case ally.Foe != nil && ally.Foe.Summon != nil && !ally.IsSteed() && !ally.Foe.Summon.Attacks():
+		// An Animate Dead creature with no command, or told to, dodges, as
+		// does a familiar with none.
 		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {
 			return nil, "", ErrActionRefresh
 		}
@@ -302,6 +395,11 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		if receipts, err = npcStrike(ctx, tx, campaignID, encounter, ally.ID, *ally.Foe, foe.ID, dice); err != nil {
 			return nil, "", err
 		}
+	}
+	// A familiar's command is one Attack action; an Animate Dead creature
+	// keeps its command until the task is done.
+	if ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar() && ally.Foe.Summon.Command != "" {
+		encounter.Command([]uuid.UUID{ally.ID}, "")
 	}
 	return receipts, note, emanation.endTurn(ctx, encounter)
 }
@@ -322,7 +420,7 @@ func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		return nil, false, err
 	}
 	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
-	receipts, err := npcStrike(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, dice)
+	receipts, err := npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, false, npcAlly{offer: true}, dice)
 	return receipts, true, err
 }
 

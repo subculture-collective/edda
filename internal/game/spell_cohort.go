@@ -477,6 +477,13 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
 	}
+	// The steed's Bonus Action is its own: you only choose it on your turn.
+	if s.Cohort.Choice == srd521.CohortSteedBonus {
+		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+			return errors.New("command refused: you direct your steed on your turn, while you are not Incapacitated")
+		}
+		return nil
+	}
 	if s.Cohort.Spell.ID == srd521.WardingBondSpell && s.Cohort.Choice == srd521.CohortEnd {
 		if encounter.Active().ID != actor || !encounter.Active().Player {
 			return errors.New("Wait for the active actor's turn.")
@@ -528,7 +535,8 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
-	case intent.SlotLevel > 0:
+	// Paladin's Smite spends no slot, so it leaves the turn's one slotted spell.
+	case intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite:
 		return encounter.SpendSpell(actor, bonus)
 	case bonus:
 		return encounter.Spend(actor, srd521.ConsumableUse)
@@ -1064,12 +1072,12 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSteedSpell, srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
 	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
-	srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
+	srd521.ShieldOfFaithSpell, srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
@@ -1214,8 +1222,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		if srd521.IsCircleSpell(plan.Spell.ID) {
 			return circleExcluded(plan, encounter, pc, t, other)
 		}
-		if srd521.ConjuredChoice(plan.Choice) {
-			return false // prepareConjured read them from the encounter.
+		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell {
+			return false // These targets are spaces, or were read from the encounter.
 		}
 		switch plan.Spell.ID {
 		case srd521.MeldStoneSpell:
@@ -1272,7 +1280,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
 			return t.ID != pc.ID
-		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
+		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -1335,6 +1343,7 @@ var cohortRules = map[string]string{
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
+	srd521.ShieldOfFaithSpell:             "On yourself: Bonus Action, +2 Armor Class, Concentration up to 10 minutes. A higher slot adds nothing.",
 	srd521.DivineFavorSpell:               "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
 	srd521.SacredFlameSpell:               "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:             "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Fixture restriction: your own characters only.",
@@ -1354,6 +1363,8 @@ var cohortRules = map[string]string{
 	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Fixture restriction: yourself and your own characters.",
 	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets require adjudication.",
+	srd521.GuardianOfFaithSpell:           "A Large spectral guardian, shaped to suit your deity, takes an unoccupied space within 30 feet that the GM has ruled, for 8 hours. It can't be harmed. An enemy that comes within 10 feet of it for the first time on a turn, or starts its turn there, makes a Dexterity save: 20 Radiant damage, or 10 on a success. It vanishes once it has dealt 60 damage.",
+	srd521.FindSteedSpell:                 "A Large Otherworldly Steed (Celestial, Fey or Fiend) appears in an unoccupied space within 30 feet that the GM has ruled. It fights as your ally, takes its turn right after yours and can be ridden. It has AC 10 + the slot level and 5 + 10 per slot level Hit Points, flies from a level 4 slot, and heals with you when a level 1+ spell heals you within 5 feet of it. Casting again replaces it.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only. When the GM declares that it acted directly against the command, it takes 5d10 Psychic damage, at most once each day.",
@@ -1513,11 +1524,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if err == nil {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
 	}
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice) {
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
-			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, intent.SlotLevel)
+			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
 		}
 		return result, nil
 	}
@@ -1990,7 +2001,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			break
 		}
 		plan.Targets, blocked, err = dispelBreakTargets(ctx, database, campaign, append([]CohortTarget{self}, found...))
-	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.ShieldOfFaithSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
 		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
@@ -2075,6 +2086,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.FindFamiliarSpell:
 		blocked, err = prepareFamiliar(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.GuardianOfFaithSpell:
+		blocked = prepareGuardian(pc, plan)
+	case spell.ID == srd521.FindSteedSpell:
+		blocked, err = prepareSteed(ctx, database, campaign, pc, plan, lock)
 	case spell.ID == srd521.GreaterRestoration:
 		var found []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
@@ -2509,6 +2524,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (your undead)"
 		case "familiar":
 			label += " (your familiar)"
+		case "steed":
+			label += " (your steed)"
 		case "space":
 			label += fmt.Sprintf(" (within %d feet)", t.Distance)
 		case "object":
@@ -2696,6 +2713,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
 	}
 	rules := cohortRules[spell.ID]
+	if srd521.WildCompanionCast(choice) {
+		rules = "Wild Companion: a Magic action with no Material component. The familiar is Fey, takes the chosen Challenge Rating 0 Beast form, acts on its own turn, can't attack, and disappears when you complete a Long Rest."
+	}
 	if srd521.ChainCast(choice) {
 		rules = strings.Replace(rules, "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes", "Pact of the Chain takes a Magic action without a spell slot and consumes", 1)
 	}
@@ -2961,16 +2981,21 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
 		}
-	case srd521.MyriadFormsCast(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice):
+	case srd521.MyriadFormsCast(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.MyriadFormsSource)
 		preview.Options = append(preview.Options, "Master of Myriad Forms: the selected Alter Self form uses its usual components and Magic action, no spell slot.")
+	case srd521.FaithfulSteedChoice(choice):
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourceFaithfulSteed, Amount: 1})
+		preview.Options = append(preview.Options, "Faithful Steed: cast at level 2 without a spell slot, once per Long Rest.")
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
-	case !srd521.ChainCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && !srd521.WildCompanionShapeCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
+	case choice == srd521.CohortPaladinSmite:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.ResourcePaladinsSmite, Amount: 1})
 	case choice == srd521.CohortFavoredEnemy:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureFavoredEnemy, Amount: 1})
 		preview.Options = append(preview.Options, "Favored Enemy: Hunter's Mark at level 1 with no spell slot, for one hour; it is never cast at a higher level.")
@@ -2982,9 +3007,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case choice == srd521.CohortArcanum:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("mystic-arcanum-%d", spell.Level), Amount: 1})
 	case choice == srd521.CohortShadows || choice == srd521.CohortVigor || choice == srd521.CohortOneShadows:
+	case srd521.WildCompanionShapeCast(choice):
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureWildShape, Amount: 1})
 	case srd521.ChainCast(choice):
 		preview.SourceIDs = append(preview.SourceIDs, srd521.PactOfTheChainSource)
-		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. The Venomous Snake is the only supported special form; attack exchanges are unavailable.")
+		preview.Options = append(preview.Options, "Pact of the Chain: Magic action, no spell slot; consumes burning incense worth 10+ GP. The supported special forms are the Venomous Snake and the Sphinx of Wonder; giving up one of your attacks for the familiar's is unavailable. With Investment of the Chain Master the casting chooses a Fly or Swim Speed, and you command its attack with a Bonus Action.")
 	case choice == srd521.CohortDistantRealms:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DistantRealmsSource)
 		preview.Options = append(preview.Options, "Visions of Distant Realms: cast Arcane Eye with its usual components and Magic action, no spell slot.")
@@ -3023,7 +3050,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	// Preparation, a Ritual from the spellbook and the free castings.
-	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CohortCastingLevel(sheet, spell), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
+	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
 	switch spell.ID {
@@ -3034,6 +3061,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RestorationDustID, Amount: 1})
 	case srd521.LegendLoreSpell, srd521.DivinationSpell, srd521.FindFamiliarSpell:
+		if srd521.WildCompanionCast(choice) {
+			preview.SourceIDs = append(preview.SourceIDs, srd521.WildCompanionSource)
+			break
+		}
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.IncenseID, Amount: 1})
 	case srd521.TeleportCircleSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.TeleportCircleInk, Amount: 1})

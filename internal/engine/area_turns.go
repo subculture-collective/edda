@@ -94,6 +94,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	// Plant magic is saved on the caster, and who stands in the plants is the
 	// ruling's to say.
 	encounter.Overgrown, encounter.Tangled = game.ReadPlantState(caster.Stats, caster.Location, now).Occupants()
+	syncSanctuary(encounter, caster)
 	// A caster merged with stone can't be found by the creatures outside it.
 	encounter.Merged = uuid.Nil
 	if srd521.DecodeMelded(caster.Stats, now) != nil {
@@ -173,9 +174,12 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	for _, z := range encounter.ExpireGround() {
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends: its time has run out.", groundLabel(z)))
 	}
-	for _, g := range encounter.Ground {
+	r.syncGuardian(encounter, caster, now)
+	for _, g := range slices.Clone(encounter.Ground) {
 		members := []uuid.UUID{}
-		if ruling, ok := ruleFor(caster, g.Spell, g.Slot); ok {
+		if g.Spell == srd521.GuardianOfFaithSpell {
+			members = guardianMembers(encounter, caster)
+		} else if ruling, ok := ruleFor(caster, g.Spell, g.Slot); ok {
 			members = ruledMembers(encounter, ruling)
 		}
 		var entered []uuid.UUID
@@ -208,6 +212,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if ruling, ok := ruleFor(caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 		members = ruledMembers(encounter, ruling)
 	}
+	members = r.outsideBurned(encounter, caster, concentration.ID, members)
 	if encounter.Zone == nil {
 		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
 		if ruling, ok := ruleFor(caster, concentration.Spell, fixture.Area.SlotLevel); ok {
@@ -217,6 +222,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			zone.DC = dc
 		}
 		encounter.Zone = zone
+		zone.Members = r.outsideBurned(encounter, caster, concentration.ID, zone.Members)
 		return r.deafen(ctx, encounter, nil)
 	}
 	var entered, left []uuid.UUID
@@ -356,6 +362,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		return nil
 	}
 	zone.Saved[id.String()] = key
+	if zone.Spell == srd521.GuardianOfFaithSpell {
+		return r.guardianStrike(ctx, encounter, caster, zone, id, trigger)
+	}
 	dc, err := caster.saveDC()
 	if err != nil {
 		return err
@@ -726,6 +735,19 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			return err
 		}
 	}
+	if err := r.webFireTurn(ctx, encounter, creature); err != nil || !activeEncounter(encounter) {
+		return err
+	}
+	return r.zoneTurnStart(ctx, encounter)
+}
+
+// zoneTurnStart makes the active creature save against each zone it starts its
+// turn in. An encounter's first turn reaches it from the initiative roll.
+func (r *emanationRun) zoneTurnStart(ctx context.Context, encounter *combat.Encounter) error {
+	if !activeEncounter(encounter) || encounter.AlertSwap {
+		return nil
+	}
+	creature := encounter.Active().ID
 	for _, z := range encounter.Zones() {
 		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnStart) || !slices.Contains(z.Members, creature) {
 			continue

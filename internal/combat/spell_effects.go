@@ -40,6 +40,34 @@ type SpellZone struct {
 	Spared []uuid.UUID `json:"spared,omitempty"`
 	// PackMoved is the turn of the spectral pack's last move.
 	PackMoved string `json:"pack_moved,omitempty"`
+	// Fires are the 5-foot Cubes of a Web that fire has reached.
+	Fires []WebFire `json:"fires,omitempty"`
+}
+
+// WebFire is one burning 5-foot Cube of webs. It burns away at the start of
+// the turn that comes 1 round after the fire reached it.
+type WebFire struct {
+	CubeID    string `json:"cube_id"`
+	EndsRound int    `json:"ends_round"`
+	EndsTurn  int    `json:"ends_turn"`
+	// Hurt lists the creatures that already started a turn in the fire.
+	Hurt   []uuid.UUID `json:"hurt,omitempty"`
+	Burned bool        `json:"burned,omitempty"`
+}
+
+// Fire is the zone's record of a ruled Cube, or nil.
+func (z *SpellZone) Fire(cube string) *WebFire {
+	for i := range z.Fires {
+		if z.Fires[i].CubeID == cube {
+			return &z.Fires[i]
+		}
+	}
+	return nil
+}
+
+// BurnsOut reports that the Cube's round has passed by the given turn.
+func (f *WebFire) BurnsOut(round, turn int) bool {
+	return round > f.EndsRound || (round == f.EndsRound && turn >= f.EndsTurn)
 }
 
 // TurnKey names the current turn, for once-per-turn records.

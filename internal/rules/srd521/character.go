@@ -156,6 +156,10 @@ type CharacterSheet struct {
 	SorcererLevelChoices []CasterLevelChoice `json:"sorcerer_level_choices,omitempty"`
 	BardLevelChoices     []CasterLevelChoice `json:"bard_level_choices,omitempty"`
 	WarlockLevelChoices  []CasterLevelChoice `json:"warlock_level_choices,omitempty"`
+	DruidLevelChoices    []CasterLevelChoice `json:"druid_level_choices,omitempty"`
+	RangerLevelChoices   []CasterLevelChoice `json:"ranger_level_choices,omitzero"`
+	// RangerSwap is the prepared spell replacement a Long Rest has opened.
+	RangerSwap *CasterLevelChoice `json:"ranger_swap,omitempty"`
 	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
 	FighterMasteryOptions []string      `json:"fighter_mastery_options,omitempty"`
 	Progression           Progression   `json:"progression"`
@@ -164,6 +168,9 @@ type CharacterSheet struct {
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.
 	CreationChoices []CreationChoice `json:"creation_choices,omitempty"`
+	// PaladinReplacement is open after a Long Rest the Paladin has not yet
+	// used to replace a prepared spell.
+	PaladinReplacement *PaladinReplacement `json:"paladin_replacement,omitempty"`
 	// FeatGrants are the feat selection fixture's grants and saved feats.
 	FeatGrants []FeatGrantStatus `json:"feat_grants,omitempty"`
 

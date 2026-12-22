@@ -581,11 +581,14 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
 		try("invocation/"+FeaturePactOfTheChain, "Eldritch Invocation: Pact of the Chain")
-		for _, id := range []string{FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors} {
+		for _, id := range []string{FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
 		try("invocation/"+FeatureLessons+":"+FeatAlert, "Eldritch Invocation: Lessons of the First Ones (Alert)")
 		try("invocation/"+FeatureLessons+":"+FeatSavageAttacker, "Eldritch Invocation: Lessons of the First Ones (Savage Attacker)")
+		if skilledLessonOpen(b, level) {
+			out = append(out, CreationChoice{ChooseWarlock, "invocation/" + skilledLesson, "Eldritch Invocation: Lessons of the First Ones (Skilled: add three skills or tools)", ""})
+		}
 		for _, damageType := range LifedrinkerTypes {
 			try("invocation/"+FeatureLifedrinker+":"+damageType, "Eldritch Invocation: Lifedrinker ("+damageLabel(damageType)+")")
 		}

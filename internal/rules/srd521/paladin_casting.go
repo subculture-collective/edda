@@ -30,7 +30,7 @@ func isPaladinCaster(b *Build) bool {
 // class feature ledger: a Sorcerer, Wizard, Paladin or Druid with the cast
 // entitlement, or a Warlock that spends Pact Magic slots.
 func isClassCaster(b *Build) bool {
-	return isArcaneCaster(b) || isPaladinCaster(b) || isDruidCaster(b) || isWarlockCaster(b) || isClericCaster(b) || isBardCaster(b)
+	return isArcaneCaster(b) || isPaladinCaster(b) || isDruidCaster(b) || isWarlockCaster(b) || isClericCaster(b) || isBardCaster(b) || isRangerCaster(b)
 }
 
 // PaladinPreparedCount is the Prepared Spells column of the Paladin table
@@ -59,14 +59,23 @@ func validatePaladinCasting(b *Build, level int) error {
 		return fmt.Errorf("invalid Paladin cast entitlement")
 	}
 	slots := RangerSlots(level)
+	always, counted := paladinAlwaysPrepared(b, level), 0
 	for i, id := range f.Spells {
 		_, cohort := CohortSpellByID(id)
 		listed, onList := PaladinListSpell(id)
-		if (!cohort && id != BlessSpell) || !onList || slices.Contains(f.Spells[:i], id) || slots[listed.Level-1] == 0 {
+		if slices.Contains(f.Spells[:i], id) {
 			return fmt.Errorf("invalid prepared Paladin spell %q", id)
 		}
+		// An always-prepared spell may also be recorded; it counts for nothing.
+		if slices.Contains(always, id) {
+			continue
+		}
+		if (!cohort && id != BlessSpell) || !onList || slots[listed.Level-1] == 0 {
+			return fmt.Errorf("invalid prepared Paladin spell %q", id)
+		}
+		counted++
 	}
-	if len(f.Spells) > PaladinPreparedCount(level) {
+	if counted > PaladinPreparedCount(level) {
 		return fmt.Errorf("too many prepared Paladin spells")
 	}
 	if c.Concentration != nil && !validCohortConcentration(c.Concentration) && !validPaladinBless(c.Concentration, level, f.Spells) {
@@ -85,7 +94,13 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	sheet.Spellcasting = &Spellcasting{Ability: "charisma", Modifier: sheet.Abilities["charisma"].Modifier, Spells: []Spell{}}
 	slots := RangerSlots(level)
-	for _, id := range b.Casting.SpellCohort.Spells {
+	ids := slices.Clone(b.Casting.SpellCohort.Spells)
+	for _, id := range paladinAlwaysPrepared(b, level) {
+		if _, cohort := CohortSpellByID(id); cohort && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	for _, id := range ids {
 		if id == BlessSpell {
 			prepared := blessSpell(b.Casting)
 			prepared.ID = PaladinBlessEntry
@@ -106,7 +121,7 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 				levels = append(levels, l)
 			}
 		}
-		if id == DispelMagicLow && level != 13 {
+		if id == DispelMagicLow && !paladinDispel(b, level) {
 			continue
 		}
 		components := verbalComponents(spell)
@@ -116,7 +131,11 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 		if spell.MaterialText != "" {
 			components = append(components, "material ("+spell.MaterialText+")")
 		}
-		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: spell.Choices(), ChoiceRequired: spell.ChoiceRequired()})
+		choices := spell.Choices()
+		if id == DivineSmiteSpell && level >= PaladinsSmiteLevel {
+			choices = append(slices.Clone(choices), SpellChoice{ID: CohortPaladinSmite, Label: fmt.Sprintf("Paladin's Smite: cast at level 1 without a slot (%d of 1 uses remain)", 1-b.Features.PaladinSmiteSpent)})
+		}
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired()})
 	}
 	// Blessed Warrior cantrips count as Paladin spells; they don't use the
 	// prepared spell count.
@@ -141,6 +160,7 @@ func projectPaladinCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 	}
 	sheet.Concentration = b.Casting.Concentration
+	projectPaladinPreparation(sheet, b, level)
 	return nil
 }
 

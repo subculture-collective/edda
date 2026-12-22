@@ -110,6 +110,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
+	// Superior Hunter's Prey can follow a spell that damages the marked
+	// creature; the cast itself resolves from the entry without it.
+	var spellPrey *spellPreyFollow
+	if request.Intent.Kind == srd521.SpellCast {
+		var chosen string
+		request.Intent.EntryID, chosen = srd521.SplitSuperiorPrey(request.Intent.EntryID)
+		preview.Intent.EntryID = request.Intent.EntryID
+		if spellPrey, err = beforeSpellPrey(ctx, tx, campaignID, pc, prepared, chosen); err != nil {
+			return nil, err
+		}
+	}
 	// Only prepared targets can cross the confirmation boundary. Every
 	// recipient is validated here, before any write.
 	isBless := request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == srd521.BlessSpell || request.Intent.EntryID == srd521.PaladinBlessEntry)
@@ -294,7 +305,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && request.Intent.Kind != combat.EncounterChampionCriticalMove {
 		encounter.ClearChampionCriticalMove(request.ActionID)
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		bonusBefore := encounter.Budget.BonusAction
 		if request.Intent.Kind == srd521.SpellCast {
@@ -405,6 +416,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// So does every legal ally of the group, after the foes, and every
 		// creature the player summoned and controls.
 		allies := 0
+		var steeds []combat.EncounterActor
 		for _, t := range prepared.Allies {
 			if t.Summon == nil && (target.Group == "" || t.Group != target.Group) {
 				continue
@@ -414,6 +426,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 			ally.Actor.Ally = true
+			// A steed shares your Initiative instead of rolling its own.
+			if t.Summon != nil && t.Summon.Steed() {
+				steeds = append(steeds, steedActor(ally))
+				continue
+			}
 			foes, allies = append(foes, ally), allies+1
 		}
 		// The encounter takes ownership of the conditions saved outside it (for
@@ -443,8 +460,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, target); err != nil {
 			return nil, err
 		}
+		for _, steed := range steeds {
+			encounter.JoinAlly(steed)
+		}
 		if prepared.Dragon != nil {
-			encounter.JoinDragon(*prepared.Dragon)
+			encounter.JoinAlly(*prepared.Dragon)
 		}
 		if err := materializePrismaticIndigo(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
@@ -837,6 +857,28 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			what = "takes the Dodge action on each of its turns"
 		}
 		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done it %s.", strings.Join(names, ", "), what)
+	} else if request.Intent.Kind == combat.EncounterCommandFamiliar {
+		// The Bonus Action was spent above.
+		familiar := game.InvestedFamiliar(encounter, pc.ID)
+		if familiar == nil {
+			return nil, ErrActionRefresh
+		}
+		attack, err := srd521.FamiliarAttack(*familiar.Foe.Summon, request.Intent.EntryID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		encounter.Command([]uuid.UUID{familiar.ID}, request.Intent.EntryID)
+		tool, label = "srd_encounter", "Familiar command"
+		narrative = fmt.Sprintf("With a Bonus Action you command %s to take the Attack action: on its next turn it makes one %s attack (%s damage).", familiar.Name, attack.Name, attack.DamageType)
+	} else if request.Intent.Kind == combat.EncounterFamiliarWard {
+		if encounter == nil || encounter.SpendFamiliarWard() != nil {
+			return nil, ErrActionRefresh
+		}
+		pendingHit := encounter.Reaction.Pending.FamiliarWard
+		resume = &npcResume{ward: pendingHit, resist: true}
+		encounter.Reaction.Pending = nil
+		tool, label = "srd_encounter", "Investment of the Chain Master"
+		narrative = "Investment of the Chain Master: your familiar has Resistance to the damage of that hit. One reaction spent."
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
@@ -872,6 +914,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = aid, "srd_encounter", "Land's Aid", narration
+	} else if request.Intent.Kind == combat.EncounterSanctuary || request.Intent.Kind == combat.EncounterSanctuaryMove {
+		cube, narration, err := resolveSanctuary(ctx, tx, campaignID, pc, sheet, prepared, encounter, request)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = cube, "srd_encounter", "Nature's Sanctuary", narration
 	} else if request.Intent.Kind == combat.EncounterPresence {
 		presence, narration, err := resolveIntimidatingPresence(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
 		if err != nil {
@@ -1365,6 +1413,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			encounter.Reaction.Pending = nil
 			label = "Decline Improve Fate"
 			narrative = "Improve Fate declined. Its use is kept; the waiting hit goes on."
+		} else if encounter.FamiliarWardPending() {
+			resume = &npcResume{ward: encounter.Reaction.Pending.FamiliarWard}
+			encounter.Reaction.Pending = nil
+			narrative = "Resistance for your familiar declined. No reaction spent; the waiting hit resolves."
 		} else if encounter.DamagedPending() {
 			resume = &npcResume{index: encounter.Reaction.Pending.Damaged.Index}
 			encounter.Reaction.Pending = nil
@@ -1529,7 +1581,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
+		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "" || advancement.Class == "druid" && advancement.ClassChoices != "") {
 			b := &envelope.Build
 			f := b.Features
 			// Merge only the changed choices. Keep the existing concentration,
@@ -1557,6 +1609,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
 					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
 				}
+			case "druid":
+				changes = map[string]any{"subclass": f.Subclass, "druid_cantrip_replaced_at": f.DruidCantripReplacedAt}
+				if f.ElementalFury != "" {
+					changes["elemental_fury"] = f.ElementalFury
+				}
+				if len(f.KnownForms) > 0 {
+					changes["known_forms"] = f.KnownForms
+				}
 			case "bard":
 				patch["expertise"] = b.Expertise
 				changes = map[string]any{
@@ -1576,6 +1636,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
 				jsonb_set(stats,'{srd521,features}',(stats#>'{srd521,features}')||$1::jsonb),
 				'{srd521,casting,spell_cohort,spells}',$2::jsonb) WHERE id=$3 AND campaign_id=$4`, features, spells, pc.ID, campaignID); err != nil {
+				return nil, err
+			}
+		}
+		if advancement.Class == "ranger" && advancement.Entered == "" && advancement.Raised == "" && advancement.ClassChoices != "" {
+			if err := saveRangerAdvancement(ctx, tx, campaignID, pc.ID, &envelope.Build, patch); err != nil {
 				return nil, err
 			}
 		}
@@ -1870,8 +1935,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
+			if err := restSteedBonus(ctx, tx, campaignID, pc.ID); err != nil {
+				return nil, err
+			}
+		}
 		// A completed Long Rest ends every pool of Temporary Hit Points.
 		if effect.TempHPRemoved, err = clearTempHPOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
+			return nil, err
+		}
+		if err := endWildCompanionOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
@@ -2223,7 +2296,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			pack = cast != ""
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Burst: prepared.Burst != nil, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
 			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
 				return prepared.SceneWeather.CheckMode()
 			}
@@ -2233,6 +2306,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		check := resolution.PlayerReceipt()
+		if check.Burst > 0 {
+			if err := spendBurst(ctx, tx, campaignID, prepared.Burst); err != nil {
+				return nil, err
+			}
+		}
 		receipt = check
 		heroicCheck = &check
 		glibnessCheck = &check
@@ -2242,6 +2320,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		for _, source := range check.AdvantageFrom {
 			narrative += fmt.Sprintf(" Advantage from %s.", source)
+		}
+		if check.Burst > 0 {
+			narrative += fmt.Sprintf(" Burst of Ingenuity added %d.", check.Burst)
 		}
 		if check.Bless != nil {
 			narrative += fmt.Sprintf(" Bless added %d (1d4).", check.Bless.Die)
@@ -2280,6 +2361,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	payload := map[string]any{"receipt": receipt}
+	if spellPrey != nil {
+		note, used, err := spellPrey.follow(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		narrative += note
+		if used != nil {
+			payload["superior_hunters_prey"] = used
+		}
+	}
 	if superior != nil {
 		payload["superior_inspiration"] = superior
 	}
@@ -2289,7 +2380,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell || request.Intent.Kind == combat.EncounterFamiliarWard {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -2308,10 +2399,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
-		// Stench sees whoever actually begins the first turn, before an
-		// automatic NPC action and after an optional Alert initiative swap.
+		// Stench and standing areas see whoever actually begins the first turn,
+		// before an automatic NPC action and after an optional Alert initiative
+		// swap.
 		if request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap {
 			if err := emanation.ghastStenchTurnStart(ctx, encounter); err != nil {
+				return nil, err
+			}
+			if err := emanation.zoneTurnStart(ctx, encounter); err != nil {
 				return nil, err
 			}
 		}
@@ -2579,6 +2674,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.FatePending() {
 			a := encounter.Reaction.Pending.Fate.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Improve Fate or decline it; no damage has been applied and nothing is spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+		} else if encounter.FamiliarWardPending() {
+			a := encounter.Reaction.Pending.FamiliarWard.Attack
+			narrative += fmt.Sprintf(" %s: %s on %s (d20 %d + %d = %d), %d %s damage is waiting. Give your familiar Resistance or decline; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Target, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.CuttingWordsPending() {
 			a := encounter.Reaction.Pending.CuttingWords.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)

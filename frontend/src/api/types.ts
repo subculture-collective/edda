@@ -56,6 +56,7 @@ export interface BlessRoll { cast_id: string; die: number }
 export interface CheckReceipt {
   bless?: BlessRoll;
   guidance?: BlessRoll;
+  burst_of_ingenuity?: number;
   rules_version: string;
   kind: 'ability-check' | 'saving-throw';
   ability: string;
@@ -255,6 +256,7 @@ export interface CharacterSheetProjection {
   starting_scores?: string;
   origin_results?: string[];
   creation_choices?: { kind: string; entry_id: string; label: string }[];
+  paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
   // The feat selection fixture's grants: the saved feat or why none is open.
   feat_grants?: FeatGrantStatus[];
   spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; mastery?: string[]; source_ids: string[] };
@@ -313,6 +315,10 @@ export interface CharacterSheetProjection {
   wizard_level_choices?: CasterLevelChoice[];
   // Exact, server-offered choices for the isolated casting Warlock's next level.
   warlock_level_choices?: CasterLevelChoice[];
+  druid_level_choices?: CasterLevelChoice[];
+  // Exact, server-offered choices for the isolated casting Ranger's next level.
+  ranger_level_choices?: CasterLevelChoice[];
+  ranger_swap?: CasterLevelChoice;
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
   progression: { current_xp: number; level_xp: number; next_level_xp: number; source_id: string };
@@ -1045,8 +1051,9 @@ export interface Encounter {
  /** Alert's Initiative Swap waits between rolling Initiative and the first turn. */
  alert_swap?: boolean;
  // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words,
- // or with shield an NPC hit waiting for Shield, or with improve_fate an NPC hit waiting for Boon of Fate's Improve Fate, or with damaged an NPC hit already taken that Hellish Rebuke or Retaliation can answer.
- reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; hunters_defense?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; shield?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; improve_fate?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; foe_spell?: { spell: string } } };
+ // or with shield an NPC hit waiting for Shield, or with improve_fate an NPC hit waiting for Boon of Fate's Improve Fate, or with damaged an NPC hit already taken that Hellish Rebuke or Retaliation can answer,
+ // or with familiar_ward a hit on the player's familiar waiting for Investment of the Chain Master's Resistance.
+ reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; hunters_defense?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; shield?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; improve_fate?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; foe_spell?: { spell: string }; familiar_ward?: { index: number; ally_id: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string; target: string } } } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };
  id: string;

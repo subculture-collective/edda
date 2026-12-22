@@ -382,8 +382,8 @@ var (
 // MulticlassPreparation returns how many spells a class prepares and the
 // highest spell level it may prepare, each from its own single-class table at
 // its own class level, never from the combined slots (PDF p. 25). Edda has the
-// Prepared Spells column of the Bard, Sorcerer, Ranger, Paladin, Wizard and Cleric
-// only.
+// Prepared Spells column of the Bard, Sorcerer, Ranger, Paladin, Wizard, Cleric
+// and Druid only.
 func MulticlassPreparation(class string, level int) (count, highest int, err error) {
 	c, err := multiclassRules()
 	if err != nil {
@@ -406,6 +406,8 @@ func MulticlassPreparation(class string, level int) (count, highest int, err err
 		count = WizardPreparedCount(level)
 	case "cleric":
 		count = ClericPreparedCount(level)
+	case "druid":
+		count = DruidPreparedCount(level)
 	default:
 		return 0, 0, fmt.Errorf("the %s Prepared Spells column is unsupported", class)
 	}
@@ -680,12 +682,13 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-bard-" + id, "Bard entry spell: " + spell.Label, prefix + "spells/" + id, false})
 			}
 		}
-		if entry := b.Multiclass.Enter; l.Class == "ranger" && entry.Class == "ranger" && validRangerEntry(entry) {
+		if l.Class == "ranger" {
 			uses := FavoredEnemyUses(l.Level)
 			sheet.Resources = append(sheet.Resources, Resource{FeatureFavoredEnemy, "Favored Enemy: Hunter's Mark without a slot", uses, uses, favoredEnemySource})
-			sheet.Capabilities = append(sheet.Capabilities,
-				Capability{FeatureFavoredEnemy, "Favored Enemy (Hunter's Mark is always prepared)", favoredEnemySource, false},
-				Capability{FeatureWeaponMastery, "Ranger Weapon Mastery (" + strings.Join(entry.Masteries, ", ") + ")", RangerMasterySource, false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFavoredEnemy, "Favored Enemy (Hunter's Mark is always prepared)", favoredEnemySource, false})
+		}
+		if entry := b.Multiclass.Enter; l.Class == "ranger" && entry.Class == "ranger" && validRangerEntry(entry) {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Ranger Weapon Mastery (" + strings.Join(entry.Masteries, ", ") + ")", RangerMasterySource, false})
 			for _, id := range entry.RangerSpells {
 				spell, _ := RangerListSpell(id)
 				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-ranger-" + id, "Ranger entry spell: " + spell.Name, prefix + "spells/" + id, false})
@@ -710,6 +713,9 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 			} else {
 				sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, label, FighterMasterySource, false})
 			}
+		}
+		if l.Class == "druid" && WildShapeUses(l.Level) > 0 {
+			sheet.Resources = append(sheet.Resources, Resource{FeatureWildShape, "Wild Shape", WildShapeUses(l.Level), WildShapeUses(l.Level), wildShapeSource})
 		}
 		if l.Class == "barbarian" {
 			uses := rageByLevel[l.Level].uses
@@ -862,6 +868,9 @@ func multiclassTransition(b *Build, sheet *CharacterSheet, level int) (LevelTran
 		if b.Multiclass.Enter.WizardSubclass == Evoker && classLevel >= subclassLevel {
 			sources = append(sources, subclassCatalogue+"subclass/wizard/"+Evoker+"/identity", subclassCatalogue+"feature/wizard/"+Evoker+"/evocation-savant", EvokerPotentAttackSource)
 		}
+	}
+	if class == "druid" && raising {
+		sources = append(sources, druidRowSources(classLevel)...)
 	}
 	return LevelTransition{class, multiclassLabel(class), level, c.die, c.fixed, sources, false, !raising, raising, classLevel}, nil
 }

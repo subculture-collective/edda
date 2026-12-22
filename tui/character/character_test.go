@@ -174,6 +174,15 @@ func TestViewShowsSpellcastingEffects(t *testing.T) {
 		"No concentration effect active.", "No Light active.")
 }
 
+func TestViewShowsThePaladinSpellReplacement(t *testing.T) {
+	sheet := &srd521.CharacterSheet{PaladinReplacement: &srd521.PaladinReplacement{
+		From: []srd521.SpellChoice{{ID: "heroism"}, {ID: "bless"}},
+		To:   []srd521.SpellChoice{{ID: "command"}},
+	}}
+	assertShows(t, screen(&game.CharacterRecord{RulesVersion: "srd-5.2.1", Sheet: sheet}),
+		"Replace one prepared spell (/choose swap-paladin-spell/OLD/NEW)", "OLD: heroism, bless", "NEW: command")
+}
+
 // As on the web, what is wrong with a saved build is shown, and a failure
 // inside the server is not.
 func TestViewSaysWhenTheRulesSheetIsUnavailable(t *testing.T) {
