@@ -591,6 +591,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, "Colossus Slayer: once per turn, a hit on a creature that is missing Hit Points deals an extra 1d8 damage of the weapon's type, doubled on a Critical Hit.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")
 	}
+	if options.SuperiorPrey != "" {
+		preview.Options = append(preview.Options, fmt.Sprintf("Superior Hunter's Prey: once per turn, when this attack damages the creature your Hunter's Mark is on, the chosen different creature within 30 feet of it takes %s Force damage. No attack roll and no extra cost.", map[int]string{6: "1d6", 10: "1d10"}[srd521.HuntersMarkDieOf(sheet)]))
+		preview.SourceIDs = append(preview.SourceIDs, srd521.SuperiorHuntersPreySource)
+	}
 	if options.Horde != "" {
 		preview.Options = append(preview.Options, "Horde Breaker: once on each of your turns, this attack is followed by another with the same weapon against the chosen different creature within 5 feet of the first target and within the weapon's range, one you have not attacked this turn. It costs no extra action and needs no hit.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")

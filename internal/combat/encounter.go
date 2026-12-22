@@ -377,6 +377,9 @@ type TurnBudget struct {
 	// ColossusSlayerUsed says the Hunter's Colossus Slayer dealt damage this
 	// turn, whoever's turn it is.
 	ColossusSlayerUsed bool `json:"colossus_slayer_used,omitempty"`
+	// SuperiorPreyUsed says Superior Hunter's Prey dealt damage this turn,
+	// whoever's turn it is.
+	SuperiorPreyUsed bool `json:"superior_prey_used,omitempty"`
 	// HordeBreakerUsed says the Hunter made Horde Breaker's second attack on
 	// this turn of its own, and Attacked lists the creatures it attacked this
 	// turn (Horde Breaker needs one it has not).

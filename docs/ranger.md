@@ -113,7 +113,24 @@ Fighter, Wizard or other subclass is refused. The sheet then lists Hunter's Lore
 and Hunter's Prey at 3, Defensive Tactics at 7, Superior Hunter's Prey at 11 and
 Superior Hunter's Defense at 15. Hunter's Prey, Hunter's Lore, Precise Hunter
 and Foe Slayer are played (#989, #996, #999, #1006 to #1008); the Defensive
-Tactics options and Superior Hunter's Defense are played below.
+Tactics options and both Superior features are played below.
+
+## Superior Hunter's Prey (#1011)
+
+A Hunter of Ranger level 11 or more may name a second creature on a weapon
+attack (`<item>+superior-<creature>`). When the attack damages the creature its
+own Hunter's Mark is on, the second creature takes one more Hunter's Mark die
+(a d10 with Foe Slayer) as Force damage, with no attack roll or action. It
+happens once on each of the Ranger's turns; a miss keeps the use.
+
+The second creature must be a different living foe the Ranger can see, ruled
+within 30 feet of the marked one: the creature's `within_30_feet` list in its
+declared space, or `within_5_feet`. Nothing is inferred from each creature's
+distance to the Ranger. If it is not met, the attack resolves and the result
+says why the second creature was unharmed.
+
+The web action preview offers the choice while a living foe is marked. The TUI
+has no weapon attack command. Unarmed Strikes and spell damage do not trigger it.
 
 ## Defensive Tactics (#1009, #1010)
 
@@ -236,8 +253,8 @@ Exhaustion reduction is not played.
 ## Not played
 
 Weapon Mastery, the ability
-score increases, Tireless's Exhaustion reduction, the Epic Boon, the Defensive
-Tactics swap on a rest and Superior Hunter's Prey are not played.
+score increases, Tireless's Exhaustion reduction, the Epic Boon and the Defensive
+Tactics swap on a rest are not played.
 
 ## Verification
 
@@ -255,6 +272,9 @@ Tactics swap on a rest and Superior Hunter's Prey are not played.
 - `internal/handlers/ranger_hunter_features_integration_test.go` (PostgreSQL):
   every item above through the confirmation handler, with replay, rollback and a
   two-confirmation race.
+- `internal/rules/srd521/superior_prey_test.go` and
+  `internal/handlers/superior_prey_1011_integration_test.go` (PostgreSQL):
+  Superior Hunter's Prey and its refusals.
 
 ## Source
 

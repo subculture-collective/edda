@@ -991,6 +991,23 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable("The Cleave target must be another foe within your reach.")
 			}
 		}
+		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && active && slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
+				return encounter.Living(a.ID) && srd521.SuperiorHuntersPreyReason(sheet, a.ID.String(), result.Clock, encounter.Budget.SuperiorPreyUsed) == ""
+			}) {
+				p.PreyTargets = preyTargets(encounter)
+			}
+			if options.SuperiorPrey != "" {
+				switch {
+				case !active || !encounter.Multi():
+					return unavailable("Superior Hunter's Prey needs an encounter with a second foe.")
+				case encounter.Budget.SuperiorPreyUsed:
+					return unavailable("Superior Hunter's Prey was already used this turn.")
+				case !slices.ContainsFunc(p.PreyTargets, func(t ActionTarget) bool { return t.ID.String() == options.SuperiorPrey }):
+					return unavailable("Superior Hunter's Prey needs your live Hunter's Mark and a different creature you can see.")
+				}
+			}
+		}
 		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Horde != "" {
 			second, err := uuid.Parse(options.Horde)
 			switch {

@@ -48,6 +48,8 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "This weapon has no mastery property of yours to decline."
 	case o.Cleave != "" && (mastery != srd521.MasteryCleave || o.NoMastery):
 		return "Cleave needs a weapon with the Cleave property that you chose for Weapon Mastery."
+	case o.SuperiorPrey != "" && !srd521.HasHunterFeature(sheet, srd521.FeatureSuperiorHuntersPrey):
+		return "Superior Hunter's Prey needs a level 11 Hunter."
 	case o.Horde != "" && srd521.HordeBreakerReason(sheet, true, false, false) != "":
 		return srd521.HordeBreakerReason(sheet, true, false, false)
 	case o.Horde != "" && (o.Throw || w.Has("loading") || o.Light || o.Nick || o.Cleave != ""):
@@ -138,4 +140,17 @@ func WeaponSpace(space combat.Space, w srd521.Weapon, foeThreatens bool) (srd521
 		return r, fmt.Errorf("%s", r.Reason)
 	}
 	return r, nil
+}
+
+// preyTargets lists the living foes the Hunter can see, for Superior Hunter's
+// Prey. Whether one is within 30 feet of the marked creature is ruled at
+// confirmation, so the list says nothing about their places.
+func preyTargets(encounter *combat.Encounter) []ActionTarget {
+	targets := []ActionTarget{}
+	for _, a := range encounter.Actors {
+		if encounter.Living(a.ID) && encounter.PlayerSees(a.ID) {
+			targets = append(targets, ActionTarget{ID: a.ID, Label: a.Name})
+		}
+	}
+	return targets
 }

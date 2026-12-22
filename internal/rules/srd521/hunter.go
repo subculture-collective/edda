@@ -90,6 +90,9 @@ func projectCohortHunter(sheet *CharacterSheet, class string, level int, f *Spel
 	if err := validateDefensiveTactics(class, level, f.Subclass, f.DefensiveTactics); err != nil {
 		return err
 	}
+	if f.Subclass == Hunter && level >= SuperiorHuntersPreyLevel {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureSuperiorHuntersPrey, "Superior Hunter’s Prey", SuperiorHuntersPreySource, true})
+	}
 	if level >= PreciseHunterLevel {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeaturePreciseHunter, preciseHunterLabel, preciseHunterSource, false})
 	}
@@ -121,10 +124,10 @@ func hasFeatureRow(sheet *CharacterSheet, id string) bool {
 }
 
 // HasHunterFeature reports that the isolated Ranger fixture has one of these
-// features: Precise Hunter, Foe Slayer, Hunter's Lore, Colossus Slayer or Horde
-// Breaker.
+// features: Precise Hunter, Foe Slayer, Hunter's Lore, Colossus Slayer, Horde
+// Breaker or Superior Hunter's Prey.
 func HasHunterFeature(sheet *CharacterSheet, id string) bool {
-	return slices.Contains([]string{FeaturePreciseHunter, FeatureForeSlayer, FeatureHuntersLore, FeatureColossusSlayer, FeatureHordeBreaker}, id) && hasFeatureRow(sheet, id)
+	return slices.Contains([]string{FeaturePreciseHunter, FeatureForeSlayer, FeatureHuntersLore, FeatureColossusSlayer, FeatureHordeBreaker, FeatureSuperiorHuntersPrey}, id) && hasFeatureRow(sheet, id)
 }
 
 // PreciseHunterApplies reports Advantage from Precise Hunter on an attack roll
@@ -194,6 +197,38 @@ func HordeBreakerReason(sheet *CharacterSheet, ownTurn, usedThisTurn, attackedSe
 		return "Horde Breaker was already used this turn."
 	case attackedSecond:
 		return "You already attacked that creature this turn."
+	}
+	return ""
+}
+
+// Superior Hunter's Prey (SRD 5.2.1 PDF p. 61; adapted, see Attribution): from
+// Ranger level 11, once per turn when the Hunter deals damage to the creature
+// its own Hunter's Mark is on, it can deal the spell's extra damage to a
+// different creature it can see within 30 feet of the first.
+const (
+	FeatureSuperiorHuntersPrey = "superior-hunters-prey"
+	SuperiorHuntersPreyLevel   = 11
+	SuperiorHuntersPreySource  = subclassCatalogue + "feature/ranger/hunter/superior-hunters-prey"
+)
+
+// SuperiorPrey is the second creature and the one damage die it took.
+type SuperiorPrey struct {
+	TargetID string       `json:"target_id"`
+	Target   string       `json:"target"`
+	Damage   *ExtraDamage `json:"damage"`
+}
+
+// SuperiorHuntersPreyReason names why the feature can't act for the Hunter's
+// Mark on target at second now, or "".
+func SuperiorHuntersPreyReason(sheet *CharacterSheet, target string, now int, used bool) string {
+	switch {
+	case !hasFeatureRow(sheet, FeatureSuperiorHuntersPrey):
+		return "Superior Hunter's Prey needs a level 11 Hunter."
+	case used:
+		return "Superior Hunter's Prey was already used this turn."
+	}
+	if rider, ok := MarkRiderOn(sheet.Concentration, target, now); !ok || rider.Label != "Hunter's Mark" {
+		return "Superior Hunter's Prey needs damage to the creature your Hunter's Mark is on."
 	}
 	return ""
 }

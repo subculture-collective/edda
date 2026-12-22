@@ -865,6 +865,8 @@ export interface ActionPreview {
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string; prayer_hit_dice?: number }[];
   // Set when a cast takes several of the offered targets.
   max_targets?: number;
+  // Creatures a Hunter's Superior Hunter's Prey may also harm on this attack.
+  prey_targets?: { id: string; label: string }[];
   options: string[];
   costs: { resource_id: string; amount: number }[];
   cost_status: 'requires-adjudication' | 'fixture-only' | 'encounter' | 'coins' | 'none';

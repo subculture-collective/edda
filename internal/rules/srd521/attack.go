@@ -65,6 +65,8 @@ type AttackReceipt struct {
 	// HordeBreaker is the Hunter's second attack with the same weapon against a
 	// different creature near the first (horde_breaker.go in the engine).
 	HordeBreaker *AttackReceipt `json:"horde_breaker,omitempty"`
+	// SuperiorPrey is Superior Hunter's Prey's extra damage to a second creature.
+	SuperiorPrey *SuperiorPrey `json:"superior_hunters_prey,omitempty"`
 	// Lifedrinker is the extra 1d6 a Warlock's pact weapon hit dealt, and
 	// LifedrinkerHealed the Hit Points a Hit Die it spent restored.
 	Lifedrinker *ExtraDamage `json:"lifedrinker,omitempty"`
