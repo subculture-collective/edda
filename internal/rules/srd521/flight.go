@@ -10,6 +10,9 @@ import "fmt"
 // source writes it yet.
 const FlightKey = "srd521_flight"
 
+// UnknownFlightReason tells the player why a grounded flight starts no fall.
+const UnknownFlightReason = "No fall starts because the height or the landing is unknown. Ask the GM to rule it."
+
 // Flight is where a flying creature is: its height over what it would land on,
 // its Fly Speed before any change, and whether it can hover.
 type Flight struct {

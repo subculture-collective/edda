@@ -12,20 +12,26 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// flyingFall is the fall a flying character starts.
+// flyingFall is the fall a flying character starts. Unavailable says why a
+// grounded character starts none.
 type flyingFall struct {
-	HeightFeet int      `json:"height_feet"`
-	Cause      string   `json:"cause"`
-	SourceIDs  []string `json:"source_ids"`
+	HeightFeet  int      `json:"height_feet,omitempty"`
+	Cause       string   `json:"cause"`
+	Unavailable string   `json:"unavailable,omitempty"`
+	SourceIDs   []string `json:"source_ids"`
 }
 
 func (f flyingFall) note() string {
+	if f.Unavailable != "" {
+		return fmt.Sprintf(" You can't stay aloft with %s. %s", f.Cause, f.Unavailable)
+	}
 	return fmt.Sprintf(" You can't stay aloft with %s: you fall %d feet. Resolve the fall to roll its damage.", f.Cause, f.HeightFeet)
 }
 
 // startFlyingFall declares one #147 fall in the caller's transaction when the
 // flying character can no longer stay aloft, and ends the flight, so a second
-// trigger finds nothing to start. It decides only that a fall starts: the
+// trigger finds nothing to start. A flight without a ruled height and landing
+// starts none and keeps flying. It decides only that a fall starts: the
 // declared fall owns the damage and the landing. encounter, when its player
 // actor still holds the conditions, is the one in the caller's hands.
 func startFlyingFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter) (*flyingFall, error) {
@@ -34,7 +40,7 @@ func startFlyingFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 		return nil, err
 	}
 	flight, err := game.ReadFlight(ctx, tx, campaignID, actorID, stats)
-	if err != nil || flight == nil || !flight.Known() {
+	if err != nil || flight == nil {
 		return nil, err
 	}
 	var actor combat.EncounterActor
@@ -53,6 +59,9 @@ func startFlyingFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	cause := flight.Grounds(actor.Conditions, combat.FlySpeed(actor, flight.FlySpeed))
 	if cause == "" {
 		return nil, nil
+	}
+	if !flight.Known() {
+		return &flyingFall{Cause: cause, Unavailable: srd521.UnknownFlightReason, SourceIDs: []string{game.FlyingSource}}, nil
 	}
 	aloft, prevented := false, false
 	encoded, err := json.Marshal(game.DeclaredFall{ID: "fall-" + uuid.NewString(), HeightFeet: flight.HeightFeet, Landing: flight.Landing, Flying: &aloft, OntoCreature: &aloft, FallPrevention: &prevented})

@@ -1738,8 +1738,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if err != nil {
 				return unavailable(err.Error())
 			}
-			if flight != nil && !flight.Hover && flight.Known() {
-				p.Options = append(p.Options, fmt.Sprintf("You are flying and can't hover: dropping Prone starts a %d-foot fall.", *flight.HeightFeet))
+			if flight != nil && !flight.Hover {
+				fall := "You are flying and can't hover. " + srd521.UnknownFlightReason
+				if flight.Known() {
+					fall = fmt.Sprintf("You are flying and can't hover: dropping Prone starts a %d-foot fall.", *flight.HeightFeet)
+				}
+				p.Options = append(p.Options, fall)
 				p.SourceIDs = append(p.SourceIDs, FlyingSource)
 			}
 		}

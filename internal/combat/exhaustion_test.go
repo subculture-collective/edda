@@ -49,3 +49,24 @@ func TestExhaustionSpeedCompositions(t *testing.T) {
 		t.Fatalf("after the grapple: %d", e.Budget.Movement)
 	}
 }
+
+// #2064: a Climb Speed equal to Speed takes the same reduction, so at level 2 a
+// Climb Speed of 30 covers 20 feet of wall. Without one the same 20 feet of
+// movement covers 10.
+func TestExhaustionReducesClimbSpeed(t *testing.T) {
+	for climbs, want := range map[bool]int{true: 20, false: 10} {
+		e, p, _ := meleeEncounter(t, 30)
+		player(e).Exhaustion = 2
+		e.ResetBudget()
+		climbed := 0
+		for ; climbed < 60; climbed += 5 {
+			e.SetRuledMovement(climbs)
+			if err := e.Spend(p, EncounterMove); err != nil {
+				break
+			}
+		}
+		if climbed != want {
+			t.Errorf("Climb Speed %t climbed %d feet, want %d", climbs, climbed, want)
+		}
+	}
+}
