@@ -387,7 +387,7 @@ On a failed save the target disappears through the Lower Planes. It takes 8d10
 Psychic damage, through its own Resistances and Immunities, unless it is a
 Fiend; a Fiend takes none but is still transported. It has the Incapacitated
 condition until the end of the Warlock's next turn and is away until then: no
-weapon attack or Unarmed Strike can target it, and its turn passes. At the end
+weapon attack, Unarmed Strike or spell can target it, and its turn passes. At the end
 of the Warlock's next turn the condition ends and it returns to the space it
 left. A creature immune to Incapacitated is still away until then. On a
 success nothing happens. The attack receipt records the save, the restoring
@@ -466,9 +466,7 @@ Rituals are the saved `pact-of-the-tome:` entry.
 - Magic Initiate from Lessons of the First Ones.
 - Hurl Through Hell outside an encounter, and the return to the nearest
   unoccupied space: an encounter declares only each creature's distance from
-  the Warlock, so no one can occupy the space the target left. A later spell
-  aimed at an away creature isn't refused by the away check, only weapon
-  attacks and Unarmed Strikes are.
+  the Warlock, so no one can occupy the space the target left.
 - Investment of the Chain Master (#1546, #1548, #1549, #1550): it needs Pact of
   the Chain, which isn't played, and a familiar never attacks or forces a save.
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.

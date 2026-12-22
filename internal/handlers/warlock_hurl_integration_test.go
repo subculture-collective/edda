@@ -158,6 +158,16 @@ func TestIntegrationHurlThroughHellOnASpellAttack(t *testing.T) {
 	if hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target); hp != 87 || f.ledger().HurlSpent != 1 || f.hurled().HurledBy != f.actor {
 		t.Fatalf("hp %d, %+v, %+v", hp, f.ledger(), f.hurled())
 	}
+	// A spell on the Warlock's next turn can't be aimed at the away creature;
+	// once it has returned, one can.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil)
+	if p := f.cast("chill-touch", 0); p.Available || len(p.Targets) != 0 || !strings.Contains(p.Reason, "Lower Planes") {
+		t.Fatalf("away target: %+v", p)
+	}
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 3)
+	if p := f.cast("chill-touch", 0); !p.Available || len(p.Targets) != 1 {
+		t.Fatalf("returned target: %+v", p)
+	}
 }
 
 // #1501: an Unarmed Strike's damage roll can hurl too; a Grapple cannot.

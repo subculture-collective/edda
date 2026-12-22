@@ -101,6 +101,23 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	return encounter, nil
 }
 
+const awayReason = "This creature is away in the Lower Planes until the end of the Warlock's next turn."
+
+// awayGate takes the creatures Hurl Through Hell sent away out of a spell's
+// targets, and holds a spell left with no one to aim at.
+func awayGate(encounter *combat.Encounter, result *StoredAction) string {
+	if encounter == nil || encounter.Status != "active" || result.Cohort == nil {
+		return ""
+	}
+	before := len(result.Cohort.Targets)
+	result.Cohort.Targets = slices.DeleteFunc(result.Cohort.Targets, func(t CohortTarget) bool { return encounter.Away(t.ID) })
+	result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool { return encounter.Away(t.ID) })
+	if before > 0 && len(result.Cohort.Targets) == 0 {
+		return awayReason
+	}
+	return ""
+}
+
 // PrepareStoredAction adds a durable encounter fingerprint and enforces turn
 // ownership on the same path used by confirmation. Preparation never rolls.
 // The actor's conditions gate every kind here, so web, TUI and confirmation
@@ -167,6 +184,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if held, err = meldGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
 			return nil, err
 		}
+	}
+	if held == "" {
+		held = awayGate(encounter, result)
 	}
 	if held == "" {
 		if held, err = wildShapeGate(ctx, database, campaign.ID, pc, intent); err != nil {
@@ -949,7 +969,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				// Hurl Through Hell sent it through the Lower Planes.
 				if spatialErr == nil && active && encounter.Away(target.ID) {
-					spatialErr = fmt.Errorf("This creature is away in the Lower Planes until the end of the Warlock's next turn.")
+					spatialErr = fmt.Errorf("%s", awayReason)
 				}
 				// Declared light (#145) must also let the actor see the target.
 				// Legacy facts without light keep the line-of-sight ruling.
