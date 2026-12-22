@@ -925,10 +925,12 @@ first time on a turn, or starts its turn there, makes a Dexterity save: 20
 Radiant damage, or 10 on a success, and only once a turn. Allies and you are
 never struck. It vanishes once the damage dealt reaches 60; the last strike is
 not reduced to fit. An enemy already beside it when it appears, or when the
-encounter starts, has not moved there. An enemy whose Dexterity save the GM has
+encounter starts, has not moved there, but it saves when it starts its turn,
+including the encounter's first turn. An enemy whose Dexterity save the GM has
 not ruled is noted and not struck. Outside an encounter it strikes nothing.
 
-The Oath of Devotion's always-prepared copy (Paladin level 13) is not admitted.
+An [Oath of Devotion](paladin-features.md#oath-of-devotion-spells-877) Paladin has
+it always prepared from level 13, with its own save DC.
 
 ## Clients and tests
 

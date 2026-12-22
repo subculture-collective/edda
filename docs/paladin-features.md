@@ -72,10 +72,9 @@ the Verbal component. A slot can still be spent on it.
 | 13 | Freedom of Movement, Guardian of Faith |
 | 17 | Commune, Flame Strike |
 
-They use Charisma and don't count against the prepared spells. Guardian of Faith
-is named here and becomes castable once the [spell cohort](spell-cohort.md)
-holds it. Shield of Faith is cast on the Paladin only: a Bonus Action, +2 Armor
-Class for up to 10 minutes of Concentration.
+They use Charisma and don't count against the prepared spells. Shield of Faith is
+cast on the Paladin only: a Bonus Action, +2 Armor Class for up to 10 minutes of
+Concentration.
 
 ## Faithful Steed (#869)
 

@@ -318,3 +318,42 @@ func TestIntegrationFindSteedSlam(t *testing.T) {
 		t.Fatalf("Wolf has %d Hit Points: %s", got, result.Narrative)
 	}
 }
+
+// Fey Step takes the rider along (#921), and the rider stays mounted.
+func TestIntegrationFindSteedFeyStepCarriesItsRider(t *testing.T) {
+	f := newSteedPaladin(t)
+	f.wolfFoe()
+	f.exec(`UPDATE player_characters SET stats=stats||'{"srd521_size":"medium"}' WHERE id=$1`, f.actor)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	f.steedScene(steedSpace(5, true))
+	f.steedCast(f.castSteed("fey", 2))
+	id := f.steedID()
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterMount, EntryID: "ride"}), uuid.Nil))
+	f.steedScene(map[string]any{"step": map[string]any{"distance_feet": 60, "caster_feet": 60, "unoccupied": true}})
+	got := f.steedCast(f.previewIntent(steedBonusIntent()))
+	e := f.encounter()
+	space := e.SpaceOf(id)
+	if !strings.Contains(got.Results[0].Outcome, "teleports 60 feet to an unoccupied space, carrying you") || !e.RidingHorse(f.actor) || space == nil || space.DistanceFeet == nil || *space.DistanceFeet != 0 {
+		t.Fatalf("fey step: %+v mount %+v space %+v", got.Results, e.Mount, space)
+	}
+}
+
+// Another caster's steed is not yours (#918, #869): you can't direct it, and
+// your own cast leaves it alone. The spell on the class list alone casts
+// nothing.
+func TestIntegrationFindSteedIsBoundToItsCaster(t *testing.T) {
+	unentitled := newResourceTable(t, "paladin", 5, 16)
+	unentitled.steedScene(steedSpace(5, true))
+	unentitled.refused(familiarIntent(srd521.FindSteedSpell+":fey", 2), "")
+
+	f := newSteedPaladin(t)
+	f.steedScene(steedSpace(5, true))
+	f.steedCast(f.castSteed("celestial", 2))
+	foreign, other := f.steedID(), uuid.New()
+	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.SummonKey+`,caster_id}',to_jsonb($2::text)) WHERE id=$1`, foreign, other.String())
+	f.refused(steedBonusIntent(), "no steed")
+	f.steedCast(f.castSteed(srd521.CohortSteedNew+"fiend", 2))
+	if f.steeds() != 2 || f.number(`SELECT alive::int FROM npcs WHERE id=$1`, foreign) != 1 || f.summonOf(foreign).CasterID != other.String() || f.number(`SELECT count(*) FROM npcs WHERE campaign_id=$1 AND properties->'`+srd521.SummonKey+`'->>'caster_id'=$2`, f.campaign, f.actor.String()) != 1 {
+		t.Fatalf("foreign steed: %d %+v", f.steeds(), f.summonOf(foreign))
+	}
+}

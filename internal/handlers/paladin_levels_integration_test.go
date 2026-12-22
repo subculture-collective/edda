@@ -180,7 +180,7 @@ func TestIntegrationDevotionSpellsAreCastWithoutPreparation(t *testing.T) {
 		listed[s.ID] = s.Prepared && s.Playable
 	}
 	for _, id := range srd521.DevotionSpells(17) {
-		if _, cohort := srd521.CohortSpellByID(id); cohort && !listed[id] {
+		if !listed[id] {
 			t.Errorf("%s is not castable: %v", id, listed)
 		}
 	}

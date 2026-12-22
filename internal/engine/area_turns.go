@@ -732,6 +732,16 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			return err
 		}
 	}
+	return r.zoneTurnStart(ctx, encounter)
+}
+
+// zoneTurnStart makes the active creature save against each zone it starts its
+// turn in. An encounter's first turn reaches it from the initiative roll.
+func (r *emanationRun) zoneTurnStart(ctx context.Context, encounter *combat.Encounter) error {
+	if !activeEncounter(encounter) || encounter.AlertSwap {
+		return nil
+	}
+	creature := encounter.Active().ID
 	for _, z := range encounter.Zones() {
 		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnStart) || !slices.Contains(z.Members, creature) {
 			continue

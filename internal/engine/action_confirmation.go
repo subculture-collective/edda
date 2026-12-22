@@ -2322,10 +2322,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.syncAreas(ctx, encounter); err != nil {
 			return nil, err
 		}
-		// Stench sees whoever actually begins the first turn, before an
-		// automatic NPC action and after an optional Alert initiative swap.
+		// Stench and standing areas see whoever actually begins the first turn,
+		// before an automatic NPC action and after an optional Alert initiative
+		// swap.
 		if request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap {
 			if err := emanation.ghastStenchTurnStart(ctx, encounter); err != nil {
+				return nil, err
+			}
+			if err := emanation.zoneTurnStart(ctx, encounter); err != nil {
 				return nil, err
 			}
 		}

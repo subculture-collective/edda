@@ -120,3 +120,34 @@ func TestIntegrationGuardianOfFaithExpires(t *testing.T) {
 		t.Fatalf("expired guardian struck: %+v", f.encounter().Ground)
 	}
 }
+
+// An Oath of Devotion Paladin has Guardian of Faith from level 13 (#877), with
+// its Charisma save DC of 16. A foe that wins Initiative beside the guardian
+// starts its turn there, so it saves before it acts (#951).
+func TestIntegrationDevotionGuardianStrikesOnTheOpeningTurn(t *testing.T) {
+	table := func(level int) *featureTable {
+		f := newResourceTable(t, "paladin", level, 16)
+		f.spend(map[string]any{"subclass": srd521.OathOfDevotion})
+		f.entitlePaladinCasting()
+		f.wolfFoe()
+		f.spellRuled(f.target)
+		f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+		f.guardianScene(10, true)
+		return f
+	}
+	table(12).refused(familiarIntent(srd521.GuardianOfFaithSpell, 3), "not available")
+	for face, want := range map[int]int{14: 80, 15: 90} { // Dexterity +1 against DC 16.
+		f := table(13)
+		f.roll(f.request(f.cast(srd521.GuardianOfFaithSpell, 4), f.actor))
+		f.guardianScene(10, true, f.target)
+		hp := f.hp()
+		// Initiative 1 against 18, the Wolf's save, then its bite misses on a 1.
+		started := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), f.target), 1, 18, face, 1)
+		if got := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target); got != want || f.hp() != hp {
+			t.Fatalf("save %d: Wolf %d, want %d; Paladin %d: %s", face, got, want, f.hp(), started.Narrative)
+		}
+		if dealt, _ := f.guardianDealt(); dealt != 100-want {
+			t.Fatalf("save %d: dealt %d", face, dealt)
+		}
+	}
+}

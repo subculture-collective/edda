@@ -46,7 +46,7 @@ func TestDevotionSpellsAreAlwaysPreparedByLevel(t *testing.T) {
 			if level < PaladinOathLevel {
 				break
 			}
-			if _, cohort := CohortSpellByID(id); cohort && spellNamed(sheet, id) == nil {
+			if spellNamed(sheet, id) == nil {
 				t.Errorf("level %d: %s is missing", level, id)
 			}
 		}

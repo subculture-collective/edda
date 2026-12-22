@@ -39,8 +39,7 @@ const (
 	faithfulSteedSource = prefix + "paladin/faithful-steed"
 )
 
-// devotionSpells are the Oath of Devotion Spells table (PDF p. 56). Guardian of
-// Faith is named here and becomes castable once the spell cohort holds it.
+// devotionSpells are the Oath of Devotion Spells table (PDF p. 56).
 var devotionSpells = []struct {
 	level  int
 	spells []string
@@ -48,7 +47,7 @@ var devotionSpells = []struct {
 	{3, []string{ProtectionFromEvilAndGoodSpell, ShieldOfFaithSpell}},
 	{5, []string{AidSpell, ZoneOfTruthSpell}},
 	{9, []string{BeaconOfHopeSpell, DispelMagicLow}},
-	{13, []string{FreedomOfMovementSpell, "guardian-of-faith"}},
+	{13, []string{FreedomOfMovementSpell, GuardianOfFaithSpell}},
 	{17, []string{CommuneSpell, FlameStrikeSpell}},
 }
 
