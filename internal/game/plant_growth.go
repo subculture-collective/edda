@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
@@ -21,6 +22,10 @@ type PlantArea struct {
 	ID        uuid.UUID   `json:"id"`
 	Name      string      `json:"name"`
 	Occupants []uuid.UUID `json:"occupants"`
+	// Difficult says the plants here are Difficult Terrain on their own, and
+	// InEmanation that they are within 30 feet of the caster.
+	Difficult   bool `json:"difficult,omitempty"`
+	InEmanation bool `json:"in_emanation,omitempty"`
 }
 
 // PlantCrop is one food plant within half a mile and its normal harvest.
@@ -74,27 +79,77 @@ func ReadPlantRuling(stats []byte, location *uuid.UUID) PlantRuling {
 	return PlantRuling{Areas: r.Areas, Crops: r.Crops}
 }
 
-// Overgrown is who stands in an overgrown area of the caster's scene.
-func Overgrown(stats []byte, location *uuid.UUID) []uuid.UUID {
+// PlantState is the caster's ruled plants with what its magic has done to them.
+type PlantState struct {
+	Ruling PlantRuling
+	Speech *srd521.PlantSpeech
+	casts  []srd521.Overgrowth
+	at     string
+}
+
+// ReadPlantState reads the plants of the caster's scene at now.
+func ReadPlantState(stats []byte, location *uuid.UUID, now int) PlantState {
 	var stored struct {
-		Casts []srd521.Overgrowth `json:"srd521_overgrowth"`
+		Casts  []srd521.Overgrowth `json:"srd521_overgrowth"`
+		Speech *srd521.PlantSpeech `json:"srd521_plant_speech"`
 	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil {
-		return nil
+		return PlantState{}
 	}
-	var out []uuid.UUID
-	for _, area := range ReadPlantRuling(stats, location).Areas {
-		grown := slices.ContainsFunc(stored.Casts, func(c srd521.Overgrowth) bool {
-			return c.LocationID == location.String() && slices.Contains(c.Areas, area.ID.String())
-		})
-		if !grown {
-			continue
-		}
-		for _, id := range area.Occupants {
-			if !slices.Contains(out, id) {
-				out = append(out, id)
-			}
+	state := PlantState{Ruling: ReadPlantRuling(stats, location), casts: stored.Casts, at: location.String()}
+	if s := stored.Speech; s != nil && s.LocationID == state.at && s.StartedAt <= now && s.ExpiresAt > now {
+		state.Speech = s
+	}
+	return state
+}
+
+// Overgrown reports an area Plant Growth thickened and nothing has parted.
+func (p PlantState) Overgrown(area PlantArea) bool {
+	return !p.parted(area) && slices.ContainsFunc(p.casts, func(c srd521.Overgrowth) bool {
+		return c.LocationID == p.at && slices.Contains(c.Areas, area.ID.String())
+	})
+}
+
+// Difficult reports an area of plants that is Difficult Terrain now.
+func (p PlantState) Difficult(area PlantArea) bool {
+	return !p.parted(area) && (area.Difficult || p.Speech != nil && slices.Contains(p.Speech.Tangled, area.ID.String()))
+}
+
+func (p PlantState) parted(area PlantArea) bool {
+	return p.Speech != nil && slices.Contains(p.Speech.Parted, area.ID.String())
+}
+
+// Occupants is who stands in overgrown plants and who in other plant Difficult
+// Terrain.
+func (p PlantState) Occupants() (overgrown, difficult []uuid.UUID) {
+	for _, area := range p.Ruling.Areas {
+		switch {
+		case p.Overgrown(area):
+			overgrown = append(overgrown, area.Occupants...)
+		case p.Difficult(area):
+			difficult = append(difficult, area.Occupants...)
 		}
 	}
-	return out
+	return overgrown, difficult
+}
+
+// preparePlantTerrain offers the ruled plant areas within the Emanation that a
+// live Speak with Plants can change.
+func preparePlantTerrain(pc domain.PlayerCharacter, plan *CohortPlan, now int) string {
+	state := ReadPlantState(pc.Stats, pc.CurrentLocationID, now)
+	if state.Speech == nil {
+		return "No plants are listening: cast Speak with Plants first."
+	}
+	plan.Speech = state.Speech
+	for _, area := range state.Ruling.Areas {
+		difficult := state.Overgrown(area) || state.Difficult(area)
+		if area.InEmanation && difficult == (plan.Choice == srd521.PlantsPart) {
+			plan.Targets = append(plan.Targets, CohortTarget{ID: area.ID, Kind: "plant-area", Name: area.Name})
+		}
+	}
+	plan.MaxTargets = len(plan.Targets)
+	if len(plan.Targets) == 0 {
+		return "No ruled plants within 30 feet can change that way."
+	}
+	return ""
 }

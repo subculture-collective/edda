@@ -23,7 +23,31 @@ const (
 	// enriched crops in its own stats.
 	OvergrowthKey = "srd521_overgrowth"
 	EnrichedKey   = "srd521_enriched_crops"
+
+	// Speak with Plants' two changes to plant terrain while it is active:
+	// plant Difficult Terrain becomes ordinary, or ordinary terrain with
+	// plants becomes Difficult.
+	PlantsPart   = "part-plants"
+	PlantsTangle = "tangle-plants"
+	// PlantSpeechSeconds is Speak with Plants' 10 minutes, and PlantSpeechKey
+	// holds the live casting and its terrain changes in the caster's stats.
+	PlantSpeechSeconds = 600
+	PlantSpeechKey     = "srd521_plant_speech"
 )
+
+// PlantTerrainChoice reports a change of terrain by a live Speak with Plants.
+func PlantTerrainChoice(choice string) bool { return choice == PlantsPart || choice == PlantsTangle }
+
+// PlantSpeech is one live Speak with Plants: the ruled areas it has parted and
+// tangled. Its changes end with it.
+type PlantSpeech struct {
+	CastID     string   `json:"cast_id"`
+	LocationID string   `json:"location_id"`
+	StartedAt  int      `json:"started_at"`
+	ExpiresAt  int      `json:"expires_at"`
+	Parted     []string `json:"parted"`
+	Tangled    []string `json:"tangled"`
+}
 
 // Overgrowth is one cast's overgrown areas at one location. The areas of the
 // ruling it leaves out were excluded by the caster.

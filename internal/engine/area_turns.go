@@ -91,9 +91,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err != nil {
 		return err
 	}
-	// Plant Growth's overgrowth is saved on the caster, and who stands in it is
-	// the ruling's to say.
-	encounter.Overgrown = game.Overgrown(caster.Stats, caster.Location)
+	// Plant magic is saved on the caster, and who stands in the plants is the
+	// ruling's to say.
+	encounter.Overgrown, encounter.Tangled = game.ReadPlantState(caster.Stats, caster.Location, now).Occupants()
 	// A caster merged with stone can't be found by the creatures outside it.
 	encounter.Merged = uuid.Nil
 	if srd521.DecodeMelded(caster.Stats, now) != nil {

@@ -467,6 +467,8 @@ type Encounter struct {
 	Merged uuid.UUID `json:"merged,omitzero"`
 	// Overgrown names who stands in plants Plant Growth thickened.
 	Overgrown []uuid.UUID `json:"overgrown,omitempty"`
+	// Tangled names who else stands in plants that are Difficult Terrain.
+	Tangled []uuid.UUID `json:"tangled,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
 	Foe      *srd521.FoeStatBlock `json:"foe,omitempty"`
 	Reaction *ReactionState       `json:"reaction,omitempty"`

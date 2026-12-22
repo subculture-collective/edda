@@ -94,6 +94,11 @@ var sculptMaterials = []string{"dirt", "sand", "fire", "smoke", "mist", "water"}
 func wave2Choices(id string) []SpellChoice {
 	var out []SpellChoice
 	switch id {
+	case SpeakWithPlantsSpell:
+		return []SpellChoice{
+			{ID: PlantsPart, Label: "Ask plants to part: their Difficult Terrain becomes ordinary", Slotless: true},
+			{ID: PlantsTangle, Label: "Ask plants to tangle: ordinary ground they cover becomes Difficult Terrain", Slotless: true},
+		}
 	case AnimalMessengerSpell:
 		return []SpellChoice{{ID: MessengerJourney, Label: "Settle the messengers whose journeys have ended", Slotless: true}}
 	case MeldStoneSpell:

@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,5 +142,57 @@ func TestIntegrationPlantGrowthEnrichment(t *testing.T) {
 	startWaveEncounter(t, e, false)
 	if p := e.prepare(e.spell(entry, 3)); p.Available {
 		t.Fatalf("in a fight: %+v", p)
+	}
+}
+
+// #1082: while Speak with Plants lasts, plant Difficult Terrain can be made
+// ordinary and ordinary ground with plants Difficult; it all returns after.
+func TestIntegrationSpeakWithPlantsTerrain(t *testing.T) {
+	const spell = srd521.SpeakWithPlantsSpell
+	part, tangle := spell+":"+srd521.PlantsPart, spell+":"+srd521.PlantsTangle
+	e := newRangerEnv(t, "Speak with Plants terrain", spell)
+	e.unavailable(part, 0, "cast Speak with Plants first")
+	rival := startWaveEncounter(t, e, false)
+	briars, lawn, far := uuid.New(), uuid.New(), uuid.New()
+	e.plants(0, []any{
+		map[string]any{"id": briars, "name": "Briars", "occupants": []any{e.mira}, "difficult": true, "in_emanation": true},
+		map[string]any{"id": lawn, "name": "Lawn", "occupants": []any{rival}, "in_emanation": true},
+		map[string]any{"id": far, "name": "Far hedge", "occupants": []any{}, "difficult": true},
+	}, []any{})
+	step := func() int {
+		e.prepare(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterMove})
+		enc := e.encounter()
+		return enc.MoveCost()
+	}
+	e.cast(spell, 3, e.mira)
+	if got := step(); got != 10 {
+		t.Fatalf("briars before: %d", got)
+	}
+	p := e.prepare(e.spell(part, 0))
+	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != briars || len(p.Costs) != 0 {
+		t.Fatalf("part: %+v", p)
+	}
+	req := e.request(e.spell(part, 0), briars)
+	first := e.confirm(req)
+	if !sameTurnResult(first, e.confirm(req)) || step() != 5 {
+		t.Fatalf("parted: %d", step())
+	}
+	p = e.prepare(e.spell(tangle, 0))
+	if !p.Available || len(p.Targets) != 2 {
+		t.Fatalf("tangle: %+v", p)
+	}
+	e.cast(tangle, 0, lawn)
+	if enc := e.encounter(); len(enc.Tangled) != 1 || enc.Tangled[0] != rival || !enc.Difficult(rival) {
+		t.Fatalf("tangled: %v", enc.Tangled)
+	}
+	// Ten minutes later the ground is as it was.
+	now := e.scalar(`SELECT stats#>>'{srd521_plant_speech,expires_at}' FROM player_characters WHERE id=$1`, e.mira)
+	expires, err := strconv.Atoi(now)
+	e.must(err)
+	e.setClock(expires)
+	e.unavailable(part, 0, "cast Speak with Plants first")
+	e.endTurnWith(3)
+	if enc := e.encounter(); len(enc.Tangled) != 1 || enc.Tangled[0] != e.mira || step() != 10 {
+		t.Fatalf("after: %v %d", enc.Tangled, step())
 	}
 }

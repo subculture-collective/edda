@@ -414,7 +414,7 @@ func (e *Encounter) Difficult(id uuid.UUID) bool {
 	if a := e.actor(id); a != nil && a.FreeMovement {
 		return false
 	}
-	return e.IceDifficult(id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id))
+	return e.IceDifficult(id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id)) || slices.Contains(e.Tangled, id)
 }
 
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has

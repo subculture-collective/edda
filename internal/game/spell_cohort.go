@@ -208,6 +208,8 @@ type CohortPlan struct {
 	Found   *srd521.NatureFind
 	// PlantEvents are what Speak with Plants hears.
 	PlantEvents []srd521.PlantEvent
+	// Speech is the live Speak with Plants a terrain change belongs to.
+	Speech *srd521.PlantSpeech
 	// Messenger is Animal Messenger's errand or ended journeys.
 	Messenger *MessengerPlan
 	// Stone is the ruled stone of Meld into Stone.
@@ -492,6 +494,13 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if srd521.DominateOrder(s.Cohort.Choice) {
 		if encounter.Active().ID != actor || !encounter.Active().Player || encounter.Active().IsIncapacitated() {
 			return errors.New("command refused: you give commands on your turn, while you are not Incapacitated")
+		}
+		return nil
+	}
+	// Asking plants to part or tangle costs nothing, on the caster's turn.
+	if srd521.PlantTerrainChoice(s.Cohort.Choice) {
+		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+			return errors.New("command refused: you speak to plants on your turn, while you are not Incapacitated")
 		}
 		return nil
 	}
@@ -1055,7 +1064,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1211,6 +1220,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		switch plan.Spell.ID {
 		case srd521.MeldStoneSpell:
 			return t.ID != pc.ID
+		case srd521.SpeakWithPlantsSpell:
+			return t.Kind != "plant-area" && t.ID != pc.ID
 		case srd521.PlantGrowthSpell:
 			return false // Ruled plant areas, not creatures.
 		case srd521.DetectThoughtsSpell:
@@ -1681,6 +1692,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
+	case srd521.PlantTerrainChoice(choice):
+		blocked = preparePlantTerrain(pc, plan, now)
 	case spell.ID == srd521.AnimalMessengerSpell:
 		blocked, err = prepareMessenger(ctx, database, campaign, pc, plan, self, now, lock)
 	case spell.ID == srd521.MeldStoneSpell:
@@ -2544,7 +2557,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.WardingBondSpell {
 		worn = []bool{blocked == ""}
 	}
-	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, plan.Stone, plan.Messenger, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
+	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, plan.Stone, plan.Messenger, plan.Speech, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
 	}

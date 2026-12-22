@@ -59,6 +59,15 @@ func confirmWave2(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	case srd521.PlantGrowthSpell:
 		return confirmPlantGrowth(ctx, tx, campaignID, pc, plan, targets, request, r)
 	case srd521.SpeakWithPlantsSpell:
+		if srd521.PlantTerrainChoice(plan.Choice) {
+			return confirmPlantTerrain(ctx, tx, campaignID, pc, plan, targets, r)
+		}
+		if pc.CurrentLocationID != nil {
+			speech := srd521.PlantSpeech{CastID: request.ActionID.String(), LocationID: pc.CurrentLocationID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.PlantSpeechSeconds}
+			if err := savePlantSpeech(ctx, tx, campaignID, pc.ID, speech); err != nil {
+				return err
+			}
+		}
 		outcome := "the plants in a 30-foot Emanation around you can talk with you for 10 minutes; they follow simple commands and cannot move or uproot, and they tell nothing of the past day"
 		if len(plan.PlantEvents) > 0 {
 			outcome = "the plants in a 30-foot Emanation around you can talk with you for 10 minutes; they follow simple commands and cannot move or uproot. From the past day they tell:"
@@ -267,4 +276,36 @@ func confirmMessenger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: first.ID.String(), Target: first.Name, Outcome: outcome})
 	return nil
+}
+
+func savePlantSpeech(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, speech srd521.PlantSpeech) error {
+	encoded, err := json.Marshal(speech)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$1]::text[],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, srd521.PlantSpeechKey, string(encoded), actorID, campaignID)
+	return err
+}
+
+// confirmPlantTerrain parts or tangles the chosen plants for as long as the
+// live Speak with Plants lasts.
+func confirmPlantTerrain(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, r *srd521.CohortCastReceipt) error {
+	if plan.Speech == nil {
+		return ErrActionRefresh
+	}
+	speech := *plan.Speech
+	for _, t := range targets {
+		id := t.ID.String()
+		// The later request replaces the earlier one for the same plants.
+		speech.Parted = slices.DeleteFunc(slices.Clone(speech.Parted), func(v string) bool { return v == id })
+		speech.Tangled = slices.DeleteFunc(slices.Clone(speech.Tangled), func(v string) bool { return v == id })
+		outcome := "tangle into Difficult Terrain until the spell ends"
+		if plan.Choice == srd521.PlantsPart {
+			speech.Parted, outcome = append(speech.Parted, id), "part, and the ground is ordinary until the spell ends"
+		} else {
+			speech.Tangled = append(speech.Tangled, id)
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: id, Target: t.Name, Outcome: outcome})
+	}
+	return savePlantSpeech(ctx, tx, campaignID, pc.ID, speech)
 }
