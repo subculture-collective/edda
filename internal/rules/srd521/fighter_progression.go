@@ -200,6 +200,9 @@ func BindAdvancementChoice(b *Build, level int, entry string) (string, error) {
 	if isSorcererCaster(b) {
 		return parts[0], bindSorcererStep(b, level, parts[1:])
 	}
+	if isWarlockCaster(b) {
+		return parts[0], bindWarlockStep(b, level, parts[1:])
+	}
 	if isBardCaster(b) {
 		return parts[0], bindBardStep(b, level, parts[1:])
 	}

@@ -820,6 +820,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		if err := projectWarlockCasting(sheet, b, level); err != nil {
 			return nil, err
 		}
+		projectWarlockProgression(sheet, b, level, xp)
 	}
 	if b.Class == "warlock" {
 		sheet.CreationChoices = warlockOpenChoices(b, level)

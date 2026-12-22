@@ -1527,7 +1527,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
+		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "") {
 			b := &envelope.Build
 			f := b.Features
 			// Merge only the changed choices. Keep the existing concentration,
@@ -1545,6 +1545,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					"metamagic": f.Metamagic, "elemental_affinity": f.ElementalAffinity,
 					"sorcerer_cantrip_replaced_at": f.SorcererCantripReplacedAt,
 					"sorcerer_spell_replaced_at":   f.SorcererSpellReplacedAt,
+				}
+			case "warlock":
+				// Empty values are written too: replacing Pact of the Blade
+				// or Gift of the Protectors clears its weapon or page.
+				changes = map[string]any{
+					"subclass": f.Subclass, "invocations": f.Invocations, "mystic_arcanum": f.MysticArcanum,
+					"pact_weapon": f.PactWeapon, "book_names": f.BookNames,
+					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
+					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
 				}
 			case "bard":
 				patch["expertise"] = b.Expertise
@@ -1615,6 +1624,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if advancement.SorcererChoices != "" {
 			narrative += " " + advancement.SorcererChoices
+		}
+		if advancement.WarlockChoices != "" {
+			narrative += " " + advancement.WarlockChoices
 		}
 		if advancement.BardChoices != "" {
 			narrative += " " + advancement.BardChoices

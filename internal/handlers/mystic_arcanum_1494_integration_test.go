@@ -30,7 +30,12 @@ func TestIntegrationMysticArcanum1494(t *testing.T) {
 			initial := f.request(f.previewIntent(warlockChoice("replace-arcanum/circle-of-death/true-seeing")), uuid.Nil)
 			f.roll(initial)
 			f.refused(warlockChoice("replace-arcanum/true-seeing/circle-of-death"), "already replaced")
-			advance := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed"}
+			// The level gain needs a complete level 16 row, and takes level 17's
+			// own prepared spell and Mystic Arcanum.
+			f.exec(`UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,
+ '{srd521,features}',(stats#>'{srd521,features}')||'{"subclass":"fiend-patron","invocations":["armor-of-shadows","eldritch-mind","devils-sight","misty-visions","mask-of-many-faces","pact-of-the-blade","thirsting-blade","witch-sight","eldritch-smite"]}'::jsonb),
+ '{srd521,casting,spell_cohort,spells}','["eldritch-blast","chill-touch","mage-hand","minor-illusion","bane","charm-person","comprehend-languages","detect-magic","expeditious-retreat","hellish-rebuke","hex","hideous-laughter","hold-person","mind-spike","mirror-image","misty-step","counterspell"]'::jsonb) WHERE id=$1`, f.actor)
+			advance := game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: "fixed+spell/dispel-magic+arcanum/power-word-kill"}
 			if f.previewIntent(advance).Available {
 				t.Fatal("advanced without earned XP")
 			}
@@ -41,6 +46,9 @@ func TestIntegrationMysticArcanum1494(t *testing.T) {
 			if rec := receiptAs[srd521.AdvancementReceipt](t, turn); rec.Class != "warlock" || rec.LevelAfter != 17 || f.savedBuild().Features.ArcanumReplacedAt != 16 {
 				t.Fatalf("own-level advancement %+v", rec)
 			}
+		}
+		if i == 3 {
+			continue // The level gain chose it.
 		}
 		entry := "arcanum/" + id
 		if !slices.ContainsFunc(f.sheet().CreationChoices, func(c srd521.CreationChoice) bool { return c.Kind == srd521.ChooseWarlock && c.EntryID == entry }) {
