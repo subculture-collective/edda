@@ -110,6 +110,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
 		return nil, ErrActionRefresh
 	}
+	// Superior Hunter's Prey can follow a spell that damages the marked
+	// creature; the cast itself resolves from the entry without it.
+	var spellPrey *spellPreyFollow
+	if request.Intent.Kind == srd521.SpellCast {
+		var chosen string
+		request.Intent.EntryID, chosen = srd521.SplitSuperiorPrey(request.Intent.EntryID)
+		preview.Intent.EntryID = request.Intent.EntryID
+		if spellPrey, err = beforeSpellPrey(ctx, tx, campaignID, pc, prepared, chosen); err != nil {
+			return nil, err
+		}
+	}
 	// Only prepared targets can cross the confirmation boundary. Every
 	// recipient is validated here, before any write.
 	isBless := request.Intent.Kind == srd521.SpellCast && (request.Intent.EntryID == srd521.BlessSpell || request.Intent.EntryID == srd521.PaladinBlessEntry)
@@ -1602,6 +1613,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		if advancement.Class == "ranger" && advancement.Entered == "" && advancement.Raised == "" && advancement.ClassChoices != "" {
+			if err := saveRangerAdvancement(ctx, tx, campaignID, pc.ID, &envelope.Build, patch); err != nil {
+				return nil, err
+			}
+		}
 		if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
 			choices, err := json.Marshal(f.FighterChoices)
 			if err != nil {
@@ -2311,6 +2327,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	payload := map[string]any{"receipt": receipt}
+	if spellPrey != nil {
+		note, used, err := spellPrey.follow(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		narrative += note
+		if used != nil {
+			payload["superior_hunters_prey"] = used
+		}
+	}
 	if superior != nil {
 		payload["superior_inspiration"] = superior
 	}

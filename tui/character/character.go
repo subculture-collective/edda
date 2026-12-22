@@ -288,6 +288,13 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("NEW: %s", ids(r.To))
 	}
 
+	if swap := sheet.RangerSwap; swap != nil {
+		lines = section(lines, swap.Label+" (after a Long Rest)")
+		add("/choose %s/OLD/NEW", swap.Verb)
+		add("OLD: %s", strings.Join(swap.Replace, ", "))
+		add("NEW: %s", strings.Join(swap.Options, ", "))
+	}
+
 	if saves := sheet.DeathSaves; saves != nil {
 		switch {
 		case saves.Dead:

@@ -101,7 +101,8 @@ func cohortClassOf(b *Build) (cohortClass, bool) {
 		return cohortClass{}, false
 	}
 	c := cohortClasses[b.Class]
-	return c, b.Casting.SpellCohort.Profile == c.profile
+	profile := b.Casting.SpellCohort.Profile
+	return c, profile == c.profile || isRangerCaster(b) && profile == RangerCastProfile
 }
 
 // CohortClass is the class of a projected cohort sheet ("cleric" or "ranger"), or
@@ -410,6 +411,9 @@ type SpellCohortFixture struct {
 	FavoredEnemySpent int    `json:"favored_enemy_spent,omitempty"`
 	// Alarms are the caster's live Alarm wards.
 	Alarms []AlarmWard `json:"alarms,omitempty"`
+	// PreparedRest is the campaign second of the completed Long Rest after
+	// which a class feature Ranger last replaced a spell (ranger_casting.go).
+	PreparedRest *int `json:"prepared_rest,omitempty"`
 	// Flame is the flame the caster's Produce Flame holds.
 	Flame *FlameEffect `json:"flame,omitempty"`
 	// Daylight is the caster's latest Daylight.
@@ -485,7 +489,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 		return sheet.Spellcasting != nil
 	}
 	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
-		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-")
+		return strings.HasPrefix(sheet.Scope, "sorcerer-") || strings.HasPrefix(sheet.Scope, "wizard-") || strings.HasPrefix(sheet.Scope, "paladin-") || strings.HasPrefix(sheet.Scope, "druid-") || strings.HasPrefix(sheet.Scope, "warlock-") || strings.HasPrefix(sheet.Scope, "cleric-") || strings.HasPrefix(sheet.Scope, "bard-") || strings.HasPrefix(sheet.Scope, "ranger-")
 	}
 	return CohortClass(sheet) != ""
 }

@@ -315,6 +315,9 @@ export interface CharacterSheetProjection {
   // Exact, server-offered choices for the isolated casting Warlock's next level.
   warlock_level_choices?: CasterLevelChoice[];
   druid_level_choices?: CasterLevelChoice[];
+  // Exact, server-offered choices for the isolated casting Ranger's next level.
+  ranger_level_choices?: CasterLevelChoice[];
+  ranger_swap?: CasterLevelChoice;
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
   progression: { current_xp: number; level_xp: number; next_level_xp: number; source_id: string };

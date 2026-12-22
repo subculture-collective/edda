@@ -320,6 +320,9 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 			changes = append(changes, ResourceChange{r.id, r.label, r.maximum - before, r.maximum - *r.spent})
 		}
 	}
+	if change := RecoverFavoredEnemy(b, level, event); change != nil {
+		changes = append(changes, *change)
+	}
 	// A Long Rest takes away every slot Flexible Casting created.
 	if event.Event == LongRestCompleted {
 		for i, n := range b.Features.CreatedSlots {
@@ -341,6 +344,9 @@ func ClassResourceSources(b *Build, level int, changes []ResourceChange) []strin
 			out = append(out, r.source)
 		}
 	}
+	if slices.ContainsFunc(changes, func(c ResourceChange) bool { return c.ID == FeatureFavoredEnemy }) {
+		out = append(out, favoredEnemySource)
+	}
 	return out
 }
 
@@ -356,5 +362,8 @@ func PreviewClassRecovery(b *Build, sheet *CharacterSheet, event string) []Resou
 	preview := *b
 	features := b.Features.clone()
 	preview.Features = &features
+	if isRangerCaster(b) {
+		preview.Casting = cloneWarlockBuild(b).Casting
+	}
 	return RecoverClassResources(&preview, sheet, &RechargeEvent{Event: event})
 }

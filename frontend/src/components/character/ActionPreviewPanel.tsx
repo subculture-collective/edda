@@ -105,7 +105,7 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
 };
 const selfRestorationChoices = ['charmed', 'frightened', 'poisoned'];
 // The one-time starting equipment and subclass choices a sheet still offers.
-const creationChoiceLabels: Record<string, string> = { 'choose-origin': 'Confirm origin choice', 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice', 'paladin-style-choice': 'Confirm Paladin Fighting Style', 'ranger-style-choice': 'Confirm Ranger Fighting Style', 'paladin-spell-choice': 'Confirm Paladin spells' };
+const creationChoiceLabels: Record<string, string> = { 'choose-origin': 'Confirm origin choice', 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice', 'paladin-style-choice': 'Confirm Paladin Fighting Style', 'ranger-style-choice': 'Confirm Ranger Fighting Style', 'paladin-spell-choice': 'Confirm Paladin spells', 'ranger-choice': 'Confirm Ranger choice' };
 // The Simple and Martial Melee weapons Pact of the Blade may conjure; the server validates the choice.
 const pactWeapons: [string, string][] = [['club', 'Club'], ['dagger', 'Dagger'], ['greatclub', 'Greatclub'], ['handaxe', 'Handaxe'], ['javelin', 'Javelin'], ['light-hammer', 'Light Hammer'], ['mace', 'Mace'], ['quarterstaff', 'Quarterstaff'], ['sickle', 'Sickle'], ['spear', 'Spear'], ['battleaxe', 'Battleaxe'], ['flail', 'Flail'], ['glaive', 'Glaive'], ['greataxe', 'Greataxe'], ['greatsword', 'Greatsword'], ['halberd', 'Halberd'], ['lance', 'Lance'], ['longsword', 'Longsword'], ['maul', 'Maul'], ['morningstar', 'Morningstar'], ['pike', 'Pike'], ['rapier', 'Rapier'], ['scimitar', 'Scimitar'], ['shortsword', 'Shortsword'], ['trident', 'Trident'], ['war-pick', 'War Pick'], ['warhammer', 'Warhammer']];
 const isCreationChoice = (kind: string) => Object.hasOwn(creationChoiceLabels, kind);
@@ -160,6 +160,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   // Memorize Spell: one prepared spell replaced by one other spell of the book as a Short Rest finishes.
   const [memorizeOld, setMemorizeOld] = useState('');
   const [memorizeNew, setMemorizeNew] = useState('');
+  // A Ranger's replacement spell; the action names the spell it replaces.
+  const [swapNew, setSwapNew] = useState('');
   // Fiendish Resilience: one damage type other than Force, chosen as a Short or Long Rest finishes.
   const [resilience, setResilience] = useState('');
   const [lesson, setLesson] = useState(skilledLesson);
@@ -188,7 +190,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     setChosenReaction(undefined);
     setCoinEntry(emptyCoinEntry());
     setHelpers([]);
-    setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMasteryDrop(''); setMasteryAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience('');
+    setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMasteryDrop(''); setMasteryAdd(''); setMemorizeOld(''); setMemorizeNew(''); setSwapNew(''); setResilience('');
     setCraftDay(null);
 
     try { sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
@@ -233,6 +235,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     : advancing?.label === 'Cleric' ? sheet.cleric_level_choices ?? []
     : advancing?.label === 'Warlock' ? sheet.warlock_level_choices ?? []
     : advancing?.label === 'Druid' ? sheet.druid_level_choices ?? []
+    : advancing?.label === 'Ranger' ? sheet.ranger_level_choices ?? []
     : advancing?.label === 'Bard' ? sheet.bard_level_choices ?? [] : [];
   const casterChoices = casterEntries(casterGroups, casterPicks);
   const choosingLesson = selection.startsWith('warlock-choice:invocation/') && isSkilledLesson(selection.slice('warlock-choice:invocation/'.length));
@@ -303,6 +306,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     // A Wizard may memorize one book spell in place of a prepared one as a Short Rest finishes; the server checks it.
     const memorized = sheet.spellbook && memorizeOld && memorizeNew;
     if (kind === 'rest-short' && (memorized || resilience)) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: withResilience(`${name ?? ''}${memorized ? `+memorize=${memorizeOld}>${memorizeNew}` : ''}`) });
+    if (kind === 'ranger-choice') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `${name}/${swapNew}` });
     // Light is a cantrip: its entry names a color and it spends no slot.
     if (value === 'spell-cast:light') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `light:${lightColor}` });
     // The decision names the saved casting attempt, so it never applies to a later one.
@@ -378,6 +382,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|hellish-rebuke:|hunters-defense$|shield:|counterspell:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setCasterPicks({}); setLesson(skilledLesson); setAdditional(''); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
         <option value="">Choose an action</option>
         {!!sheet.creation_choices?.length && <optgroup label={sheet.creation_choices.some(c => c.kind === 'rest-long') ? 'Feats and Human rest choices' : sheet.feat_grants ? 'Feats (each grant taken once)' : sheet.creation_choices[0].kind === 'warlock-choice' ? 'Warlock invocations and spells' : 'Creation choices (taken once)'}>{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
+        {sheet.ranger_swap && <optgroup label="Replace a prepared spell (after a Long Rest)">{sheet.ranger_swap.replace?.map(id => <option key={id} value={`ranger-choice:swap-spell/${id}`}>Replace {id.replaceAll('-', ' ')}</option>)}</optgroup>}
         {sheet.failed_save && <optgroup label={`Failed ${sheet.failed_save.ability} save (total ${sheet.failed_save.total} against DC ${sheet.failed_save.dc}): damage waits`}>{hasCapability('indomitable') && <option value="failed-save-choice:indomitable">Reroll it with Indomitable</option>}<option value="failed-save-choice:bardic-inspiration">Add my Bardic Inspiration die</option>{hasCapability('dark-ones-own-luck') && <option value="failed-save-choice:dark-ones-own-luck">Add 1d10 with Dark One’s Own Luck</option>}{(sheet.resources.find(r => r.id === 'improve-fate')?.current ?? 0) > 0 && <option value="failed-save-choice:boon-of-fate">Add 2d4 with Improve Fate</option>}<option value="failed-save-choice:accept">Accept the failure and take the damage</option></optgroup>}
         {!!sheet.temporary_hp_offer && <optgroup label="Temporary Hit Points (choose which pool to keep)"><option value="temp-hp-choice:keep">Keep my {sheet.temporary_hp ?? 0} Temporary Hit Points</option><option value="temp-hp-choice:replace">Take the {sheet.temporary_hp_offer} new Temporary Hit Points</option></optgroup>}
         {sheet.heroic_inspiration && <optgroup label="Heroic Inspiration (right after a roll)"><option value="heroic-inspiration:use">Reroll the d20 I just rolled (keep the new face)</option><option value="heroic-inspiration:decline">Keep the roll I just made</option></optgroup>}
@@ -445,6 +450,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     </label>
     {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && sheet.spellbook && <RestSpellFields spellbook={sheet.spellbook} prepared={restSpells ?? sheet.spellbook.prepared} drop={cantripDrop} add={cantripAdd} masteryDrop={masteryDrop} masteryAdd={masteryAdd} disabled={!!pending || preview.isPending} onMastery={(from, to) => changeCoinInput(() => { setMasteryDrop(from); setMasteryAdd(to); })} onPrepared={ids => changeCoinInput(() => setRestSpells(ids))} onDrop={id => changeCoinInput(() => { setCantripDrop(id); setCantripAdd(''); })} onAdd={id => changeCoinInput(() => setCantripAdd(id))} />}
     {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && druidRest && <DruidRestFields known={knownForms} circle={circleLand} drop={formDrop} add={formAdd} land={land} disabled={!!pending || preview.isPending} onForm={(from, to) => changeCoinInput(() => { setFormDrop(from); setFormAdd(to); })} onLand={value => changeCoinInput(() => setLand(value))} />}
+    {selectedKind === 'ranger-choice' && sheet.ranger_swap && <label className="block text-sm">New prepared spell<select value={swapNew} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setSwapNew(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Choose a spell</option>{sheet.ranger_swap.options.map(id => <option key={id} value={id}>{id.replaceAll('-', ' ')}</option>)}</select></label>}
     {selectedKind === 'rest-short' && sheet.spellbook && hasCapability('memorize-spell') && <MemorizeFields spellbook={sheet.spellbook} old={memorizeOld} replacement={memorizeNew} disabled={!!pending || preview.isPending} onOld={id => changeCoinInput(() => setMemorizeOld(id))} onNew={id => changeCoinInput(() => setMemorizeNew(id))} />}
     {(selectedKind === 'rest-short' || selectedKind === 'rest-long') && resilienceRest && <label className="block text-sm">Fiendish Resilience as this rest finishes (optional)<select value={resilience} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setResilience(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Keep my damage type</option>{resilienceTypes.map(type => <option key={type} value={type}>Resistance to {type}</option>)}</select></label>}
     {casterGroups.length > 0 && <CasterLevelChoices groups={casterGroups} picks={casterPicks} disabled={!!pending || preview.isPending}
@@ -502,7 +508,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {!!result.prey_targets?.length && <label className="block">Superior Hunter's Prey (optional)<select className="block min-h-11 w-full bg-midnight p-2" value={result.intent.entry_id?.match(/\+superior-([^+]+)/)?.[1] ?? ''} disabled={!!pending || preview.isPending || confirmation.isPending} onChange={event => {
           const entry_id = (result.intent.entry_id ?? '').replace(/\+superior-[^+]+/, '') + (event.target.value ? `+superior-${event.target.value}` : '');
           confirmation.reset(); setProvidedPreview(undefined);
-          preview.mutate(() => previewCharacterAction(campaignId, { actor_id: actorId, kind: 'martial-attack', entry_id }));
+          preview.mutate(() => previewCharacterAction(campaignId, { ...result.intent, actor_id: actorId, entry_id }));
         }}><option value="">No second creature</option>{result.prey_targets.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
         {!statesOwnCosts(result.intent.kind) && !isGuardians(result.intent) && !['fall-resolve', 'save-damage-resolve', 'death-save', 'ally-aid', 'door-open', 'travel-hour'].includes(result.intent.kind) && !isCounterspell(result.intent.kind) && !result.expected_revision.startsWith('stand-v1:') && <p>Known targets: {result.targets.length ? result.targets.map(target => target.label).join(', ') : 'No target selected. Scene targets require adjudication.'}</p>}
         {!statesOwnCosts(result.intent.kind) && <p>{result.costs.length ? result.costs.map(cost => `${cost.resource_id}: ${cost.amount}`).join(', ') : isLight(result.intent) || isCounterspell(result.intent.kind) || ['fall-resolve', 'save-damage-resolve', 'death-save', 'door-open', 'travel-hour'].includes(result.intent.kind) || result.expected_revision.startsWith('stand-v1:') ? 'No direct resource cost.' : 'No direct resource cost for this check.'} {result.cost_status === 'encounter' ? 'Remaining turn resources are enforced on confirmation.' : result.cost_status === 'fixture-only' ? 'Prepared fixture outside encounter turns.' : 'Action and time costs require adjudication.'}</p>}

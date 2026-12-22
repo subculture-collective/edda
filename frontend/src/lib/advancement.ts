@@ -1,7 +1,7 @@
 import type { CasterLevelChoice, CharacterSheetProjection } from '../api/types';
 
 // The Hit Die and fixed Hit Points each advancing class uses.
-const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5], sorcerer: [6, 4], wizard: [6, 4], paladin: [10, 6], warlock: [8, 5], rogue: [8, 5] };
+const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5], sorcerer: [6, 4], wizard: [6, 4], paladin: [10, 6], warlock: [8, 5], rogue: [8, 5], ranger: [10, 6] };
 
 const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
@@ -16,13 +16,15 @@ export const advancementDie = (klass: string) => hitDice[klass]?.[0] ?? 10;
  * that has earned the next level. The server still decides availability.
  */
 export function advancingFixture(sheet: CharacterSheetProjection) {
-  const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|sorcerer|wizard|warlock|rogue)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
+  const match = /^(fighter|barbarian|bard|cleric|druid|monk|paladin|sorcerer|wizard|warlock|rogue|ranger)-(\d+)-features-isolated-fixture$/.exec(sheet.scope);
   if (!match) return null;
   const level = Number(match[2]);
   const [die, fixed] = hitDice[match[1]];
   if (level >= 20 || sheet.progression.current_xp < sheet.progression.next_level_xp) return null;
   if (match[1] === 'sorcerer' && !sheet.sorcerer_level_choices?.length) return null;
   if (match[1] === 'wizard' && !sheet.wizard_level_choices?.length) return null;
+  // Empty at a level with nothing to choose; absent when the Ranger can't advance.
+  if (match[1] === 'ranger' && !sheet.ranger_level_choices) return null;
   return { label: capitalized(match[1]), level, die, fixed };
 }
 

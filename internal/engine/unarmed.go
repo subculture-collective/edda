@@ -142,6 +142,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				}
 			}
 			attack.TargetID, attack.Target = r.TargetID, r.Target
+			hpBefore := foe.HP
 			hp, taken, resisted, err := damageCreature(withCriticalHit(ctx, attack.Outcome == "critical-hit"), tx, campaignID, target.ID, srd521.DamagePart{Type: attack.DamageType, Amount: attack.Damage}, encounter)
 			if err != nil {
 				return nil, "", err
@@ -198,6 +199,13 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			text += srd521.ResistanceNote(attack.Resistance)
 			encounter.SetHP(target.ID, hp)
+			if choice.SuperiorPrey != "" && hp < hpBefore {
+				note, err := superiorHuntersPrey(ctx, tx, campaignID, sheet, encounter, target.ID, choice.SuperiorPrey, prepared.Clock, attack, dice)
+				if err != nil {
+					return nil, "", err
+				}
+				text += note
+			}
 			// A Paladin that casts may smite right after this hit (Divine Smite,
 			// Searing Smite): the window opens at the hit the server saw.
 			if own && srd521.SmiteHit(attack.Outcome) && srd521.HasFeature(sheet, srd521.FeaturePaladinSpellcasting) {

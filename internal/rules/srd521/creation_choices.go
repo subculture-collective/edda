@@ -39,7 +39,7 @@ const (
 // IsCreationChoice identifies the one-time creation choices and the feat
 // selection, which share their preview, confirmation and receipt.
 func IsCreationChoice(kind string) bool {
-	return kind == ChooseOrigin || kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer || kind == ChooseRangerDeft || kind == ChoosePaladinStyle || kind == ChoosePaladinSpells || kind == ChooseRangerStyle
+	return kind == ChooseOrigin || kind == ChooseStartingEquipment || kind == ChooseSubclass || kind == ChooseBlessedStrikes || kind == ChooseElementalFury || kind == SelectFeat || kind == ChooseWarlock || kind == ChooseCleric || kind == ChooseBard || kind == ChooseDruid || kind == ChooseSorcerer || kind == ChooseRangerDeft || kind == ChoosePaladinStyle || kind == ChoosePaladinSpells || kind == ChooseRangerStyle || kind == ChooseRanger
 }
 
 // powerChoice is the one option a class takes at level 7. Only the chosen
@@ -103,6 +103,7 @@ type CreationChoiceFixture struct {
 	WizardAdmission  *WizardAdmission  `json:"wizard_admission,omitempty"`
 	DruidAdmission   *DruidAdmission   `json:"druid_admission,omitempty"`
 	WarlockAdmission *WarlockAdmission `json:"warlock_admission,omitempty"`
+	RangerAdmission  *RangerAdmission  `json:"ranger_admission,omitempty"`
 	// Trusted fixture state only. Both package options checkpoint the same
 	// pre-existing facts. Neither equipment nor client input supplies grants.
 	PendingGrants    []CreationGrant `json:"pending_grants,omitempty"`
@@ -275,7 +276,7 @@ func (f *CreationChoiceFixture) validBarbarianAdmission(b *Build, level int) boo
 }
 
 func (f *CreationChoiceFixture) admissionOriginComplete(abilities map[string]int) bool {
-	if f == nil || (f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil) || f.Origin == nil {
+	if f == nil || (f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil && f.RangerAdmission == nil) || f.Origin == nil {
 		return false
 	}
 	if choices, err := f.Origin.options(); err != nil || len(choices) != 0 {
@@ -499,6 +500,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if f.WarlockAdmission != nil && !f.validWarlockAdmission(b, level) {
 		return nil, unsupported
 	}
+	if f.RangerAdmission != nil && !f.validRangerAdmission(b, level) {
+		return nil, unsupported
+	}
 	if (b.Class == "bard" && f.BardAdmission == nil) || (b.Class == "sorcerer" && f.Origin != nil && f.SorcererAdmission == nil) || (b.Class == "wizard" && f.Origin != nil && f.WizardAdmission == nil) {
 		if level == startingEquipmentLevel && kind == ChooseStartingEquipment {
 			return nil, unsupported
@@ -539,14 +543,14 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 	if err := shared.project(sheet, &projected, level, hp, maxHP, xp); err != nil {
 		return nil, err
 	}
-	if (f.BarbarianAdmission != nil || f.FighterAdmission != nil || f.BardAdmission != nil || f.SorcererAdmission != nil || f.WizardAdmission != nil || f.DruidAdmission != nil || f.WarlockAdmission != nil) && (xp != 0 || hp != sheet.MaxHP.Value) {
+	if (f.BarbarianAdmission != nil || f.FighterAdmission != nil || f.BardAdmission != nil || f.SorcererAdmission != nil || f.WizardAdmission != nil || f.DruidAdmission != nil || f.WarlockAdmission != nil || f.RangerAdmission != nil) && (xp != 0 || hp != sheet.MaxHP.Value) {
 		return nil, unsupported
 	}
 	// Armor Class is not derived: some of these classes replace the unarmored
 	// formula, and a starting package equips nothing.
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, creationChoiceScopeSuffix)
-	if f.Origin != nil && ((f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil) || !f.admissionOriginComplete(b.Abilities)) {
-		if level != 1 || (b.Class != "barbarian" && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
+	if f.Origin != nil && ((f.BarbarianAdmission == nil && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil && f.RangerAdmission == nil) || !f.admissionOriginComplete(b.Abilities)) {
+		if level != 1 || (b.Class != "barbarian" && f.FighterAdmission == nil && f.BardAdmission == nil && f.SorcererAdmission == nil && f.WizardAdmission == nil && f.DruidAdmission == nil && f.WarlockAdmission == nil && f.RangerAdmission == nil) || f.EquipmentPackage != "" || len(f.PendingGrants) != 0 || len(f.Grants) != 0 {
 			return nil, unsupported
 		}
 		if len(f.Origin.Adjustment) > 0 {
@@ -589,6 +593,9 @@ func projectCreationChoiceFixture(sheet *CharacterSheet, b *Build, level, hp, ma
 				if b.Class == "druid" && f.DruidAdmission != nil {
 					a := f.DruidAdmission
 					label += fmt.Sprintf(". Druid class skills: %s; Primal Order: %s; spells: %s", strings.Join(a.Origin.ClassSkills, ", "), a.Origin.Order, strings.Join(a.Spells, ", "))
+				}
+				if b.Class == "ranger" && f.RangerAdmission != nil {
+					label += ". " + RangerAdmissionSummary(f.RangerAdmission)
 				}
 				sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{kind, id, label, tool})
 			}
@@ -653,6 +660,8 @@ type CreationChoiceReceipt struct {
 	Paladin *PaladinSpellChoice `json:"paladin,omitempty"`
 	// Sorcerer is a Sorcerer choice's added and removed spells.
 	Sorcerer *SorcererChoice `json:"sorcerer,omitempty"`
+	// Ranger is a Ranger choice's added and removed spells.
+	Ranger *ClericChoice `json:"ranger,omitempty"`
 }
 
 // ResolveCreationChoice describes the choice an open sheet option confirms.

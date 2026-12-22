@@ -259,7 +259,7 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 		return initiateHolds(b, id)
 	}
 	if !isArcaneCaster(b) {
-		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (id == FindFamiliarSpell && hasWildCompanion(b, level)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && (slices.Contains(b.Features.BlessedCantrips, id) || slices.Contains(paladinAlwaysPrepared(b, level), id)))
+		return slices.Contains(b.Casting.SpellCohort.Spells, id) || (isDruidCaster(b) && slices.Contains(druidPreparedGrants(b, level), id)) || (id == FindFamiliarSpell && hasWildCompanion(b, level)) || (isClericCaster(b) && slices.Contains(clericAlwaysPrepared(b, level), id)) || (isBardCaster(b) && slices.Contains(bardAlwaysPrepared(b, level), id)) || (isPaladinCaster(b) && (slices.Contains(b.Features.BlessedCantrips, id) || slices.Contains(paladinAlwaysPrepared(b, level), id))) || (isRangerCaster(b) && id == HuntersMarkSpell)
 	}
 	// A Draconic Spells spell counts as a Sorcerer spell, listed or not.
 	if _, listed := classListSpell(b.Class, id); !listed && !slices.Contains(sorcererAlwaysPrepared(b, level), id) {

@@ -70,9 +70,11 @@ func FavoredEnemyUses(level int) int {
 	return 0
 }
 
-// RangerCohortLevel is the Ranger level of a spell cohort Ranger sheet, or 0.
+// RangerCohortLevel is the Ranger level of a sheet that casts as a Ranger
+// (the spell cohort Ranger or the class feature Ranger with the cast
+// entitlement), or 0.
 func RangerCohortLevel(sheet *CharacterSheet) int {
-	if CohortClass(sheet) != "ranger" {
+	if CohortClass(sheet) != "ranger" && (!IsClassFeatureFixture(sheet) || sheet.Spellcasting == nil) {
 		return 0
 	}
 	var level int

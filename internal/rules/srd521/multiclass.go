@@ -682,12 +682,13 @@ func projectMulticlassFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-bard-" + id, "Bard entry spell: " + spell.Label, prefix + "spells/" + id, false})
 			}
 		}
-		if entry := b.Multiclass.Enter; l.Class == "ranger" && entry.Class == "ranger" && validRangerEntry(entry) {
+		if l.Class == "ranger" {
 			uses := FavoredEnemyUses(l.Level)
 			sheet.Resources = append(sheet.Resources, Resource{FeatureFavoredEnemy, "Favored Enemy: Hunter's Mark without a slot", uses, uses, favoredEnemySource})
-			sheet.Capabilities = append(sheet.Capabilities,
-				Capability{FeatureFavoredEnemy, "Favored Enemy (Hunter's Mark is always prepared)", favoredEnemySource, false},
-				Capability{FeatureWeaponMastery, "Ranger Weapon Mastery (" + strings.Join(entry.Masteries, ", ") + ")", RangerMasterySource, false})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFavoredEnemy, "Favored Enemy (Hunter's Mark is always prepared)", favoredEnemySource, false})
+		}
+		if entry := b.Multiclass.Enter; l.Class == "ranger" && entry.Class == "ranger" && validRangerEntry(entry) {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Ranger Weapon Mastery (" + strings.Join(entry.Masteries, ", ") + ")", RangerMasterySource, false})
 			for _, id := range entry.RangerSpells {
 				spell, _ := RangerListSpell(id)
 				sheet.Capabilities = append(sheet.Capabilities, Capability{"prepared-spell-ranger-" + id, "Ranger entry spell: " + spell.Name, prefix + "spells/" + id, false})

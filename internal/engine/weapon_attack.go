@@ -411,7 +411,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// A Ranger that casts may cast Ensnaring Strike right after a weapon hit,
 	// melee or ranged, on its own turn.
-	if own && srd521.SmiteHit(attack.Outcome) && srd521.CohortClass(sheet) == "ranger" {
+	if own && srd521.SmiteHit(attack.Outcome) && srd521.RangerCohortLevel(sheet) > 0 {
 		encounter.OpenSmite(target.ID, strike)
 	}
 	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote

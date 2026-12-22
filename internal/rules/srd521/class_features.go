@@ -453,7 +453,7 @@ var capacityOnlyFeatures = map[string]bool{FeatureMetamagic: true, FeatureWildSh
 // advancesAsFeatureFixture reports a class whose feature fixture may carry one
 // saved advancement (advancement.go).
 func advancesAsFeatureFixture(class string) bool {
-	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue"
+	return class == "wizard" || class == "sorcerer" || class == "fighter" || class == "bard" || class == "cleric" || class == "druid" || class == "paladin" || class == "warlock" || class == "rogue" || class == "ranger"
 }
 
 // IsClassFeatureFixture reports a sheet projected from one of these fixtures.
@@ -836,6 +836,12 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 			return nil, err
 		}
 		projectBardProgression(sheet, b, level, xp)
+	}
+	if isRangerCaster(b) {
+		if err := projectRangerCasting(sheet, b, level); err != nil {
+			return nil, err
+		}
+		projectRangerProgression(sheet, b, level, xp)
 	}
 	if isWarlockCaster(b) {
 		if err := projectWarlockCasting(sheet, b, level); err != nil {

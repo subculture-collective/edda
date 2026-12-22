@@ -1022,20 +1022,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 		}
 		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack {
-			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && active && slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
-				return encounter.Living(a.ID) && srd521.SuperiorHuntersPreyReason(sheet, a.ID.String(), result.Clock, encounter.Budget.SuperiorPreyUsed) == ""
-			}) {
-				p.PreyTargets = preyTargets(encounter)
-			}
-			if options.SuperiorPrey != "" {
-				switch {
-				case !active || !encounter.Multi():
-					return unavailable("Superior Hunter's Prey needs an encounter with a second foe.")
-				case encounter.Budget.SuperiorPreyUsed:
-					return unavailable("Superior Hunter's Prey was already used this turn.")
-				case !slices.ContainsFunc(p.PreyTargets, func(t ActionTarget) bool { return t.ID.String() == options.SuperiorPrey }):
-					return unavailable("Superior Hunter's Prey needs your live Hunter's Mark and a different creature you can see.")
-				}
+			if _, reason := superiorPreyOffer(p, pc, encounter, result.Clock, options.SuperiorPrey); reason != "" {
+				return unavailable(reason)
 			}
 		}
 		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Horde != "" {
@@ -1425,6 +1413,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if !p.Available {
 			return result, nil
+		}
+		if choice, ok := srd521.ParseUnarmedEntry(intent.EntryID); ok && choice.Option == srd521.UnarmedDamage {
+			if _, reason := superiorPreyOffer(p, pc, encounter, result.Clock, choice.SuperiorPrey); reason != "" {
+				return unavailable(reason)
+			} else if choice.SuperiorPrey != "" {
+				p.SourceIDs = append(p.SourceIDs, srd521.SuperiorHuntersPreySource)
+			}
 		}
 	case combat.EncounterEscape:
 		if intent.EntryID != "" || intent.SlotLevel != 0 || (intent.Skill != "athletics" && intent.Skill != "acrobatics" && intent.Skill != srd521.FreeEscapeSkill) || (intent.Ability != "" && (intent.Ability != "strength" || intent.Skill != "acrobatics")) {

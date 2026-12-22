@@ -115,6 +115,25 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.CostStatus = "fixture-only"
 		return result, nil
 	}
+	if intent.Kind == srd521.ChooseRanger {
+		var envelope struct {
+			Build *srd521.Build `json:"srd521"`
+		}
+		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
+			return result, nil
+		}
+		receipt, _, err := srd521.ResolveRangerChoice(envelope.Build, sheet, intent.EntryID)
+		if err != nil {
+			p.Reason = err.Error()
+			return result, nil
+		}
+		result.CreationChoice = receipt
+		p.Available, p.Reason = true, ""
+		p.Options = []string{receipt.Reason}
+		p.SourceIDs = receipt.SourceIDs
+		p.CostStatus = "fixture-only"
+		return result, nil
+	}
 	if intent.Kind == srd521.ChooseCleric {
 		var envelope struct {
 			Build *srd521.Build `json:"srd521"`
@@ -242,7 +261,7 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 	if err != nil {
 		return result, nil
 	}
-	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter" || receipt.Class == "bard" || receipt.Class == "sorcerer" || receipt.Class == "wizard" || receipt.Class == "druid" || receipt.Class == "warlock") {
+	if intent.Kind == srd521.ChooseStartingEquipment && (receipt.Class == "barbarian" || receipt.Class == "fighter" || receipt.Class == "bard" || receipt.Class == "sorcerer" || receipt.Class == "wizard" || receipt.Class == "druid" || receipt.Class == "warlock" || receipt.Class == "ranger") {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
@@ -256,6 +275,10 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		if f := envelope.Build.CreationChoices; f != nil && f.FighterAdmission != nil {
 			receipt.Reason += " Confirm Fighter level 1 with a d10 Hit Die, " + f.FighterAdmission.Style + ", Second Wind and Weapon Mastery for " + strings.Join(f.FighterAdmission.Masteries, " and ") + "."
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/fighter/1")
+		}
+		if f := envelope.Build.CreationChoices; f != nil && f.RangerAdmission != nil {
+			receipt.Reason += " Confirm Ranger level 1 with a d10 Hit Die, Wisdom Spellcasting, Favored Enemy and Weapon Mastery. " + srd521.RangerAdmissionSummary(f.RangerAdmission) + "."
+			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/level/ranger/1")
 		}
 		if f := envelope.Build.CreationChoices; f != nil && f.BardAdmission != nil {
 			a := f.BardAdmission

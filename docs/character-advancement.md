@@ -605,6 +605,14 @@ first-level 10 HP is not applied on a later-class entry: the [multiclass
 entry](paladin-features.md#multiclass-entry-854) gives 6 or a d10 roll plus
 Constitution.
 
+## Ranger (#1015–#1034)
+
+The same transaction takes an isolated [casting Ranger](ranger.md#casting-ranger-984-990-998-1015-to-1034)
+up one level, at the next level's XP, with a d10 Hit Die (fixed 6). After
+Fighter levels the total character level sets XP and Proficiency Bonus: Fighter 4
+enters Ranger at 6,500 XP, and Fighter 4 / Ranger 1 reaches Ranger 2 at 14,000
+XP. Ranger 20 is reachable only as a single class.
+
 ## Rogue (#1098)
 
 The same `advance-level` transaction takes an isolated [Rogue](rogue.md) from
