@@ -97,6 +97,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Multi() && encounter.Active().HP <= 0 {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// A creature on another plane takes no part in the fight.
+	if encounter.Away(encounter.Active().ID) {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	// An Undead that failed Turn Undead's save tries to move as far from the
 	// Cleric as it can; the Incapacitated condition it also has leaves it no
 	// action, so its turn ends after the move.
@@ -142,6 +146,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// Opportunity Attack decision.
 		if encounter.Reaction.Pending != nil {
 			return receipts, effects, nil
+		}
+		// Compulsion moves the creature; the rest of its turn is its own.
+		if srd521.Compels(command) {
+			if err := emanation.compulsionRepeat(ctx, encounter); err != nil {
+				return nil, nil, err
+			}
+			done = false
 		}
 		if done || encounter.Status != "active" {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -523,7 +534,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			emanation.areaNotes = append(emanation.areaNotes, "The damage wakes you.")
 		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
-		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))); err != nil {
+		melee := meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))
+		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, melee); err != nil {
+			return nil, nil, err
+		}
+		if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, npc, player, attack, melee); err != nil {
 			return nil, nil, err
 		}
 		receipts = append(receipts, attack)
@@ -597,7 +612,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
 		}
-		narrative += attack.Fate.Note() + attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note()
+		narrative += attack.Fate.Note() + attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note() + holyAuraNote(attack)
 		if u := attack.UncannyDodge; u != nil {
 			narrative += fmt.Sprintf(" Uncanny Dodge halved %d to %d.", u.Before, u.After)
 		}
@@ -664,6 +679,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	if encounter.Haunted(npc.ID) {
 		target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
+	}
+	if encounter.Seared(npc.ID) {
+		target.Disadvantage = append(target.Disadvantage, srd521.HeatMetalDisadvantage)
 	}
 	// A Bestow Curse on the foe gives its attack rolls against the player,
 	// the caster, Disadvantage.
@@ -751,6 +769,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, wardSources...)
 		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
+		case srd521.ForesightDisadvantage, srd521.HolyAuraDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.WardSource(reason))
 		}
 	}
 	// Mirror Image's duplicates can take the hit instead of the player.
@@ -834,6 +854,9 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 		return nil, nil, err
 	}
 	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
+		return nil, nil, err
+	}
+	if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
 		return nil, nil, err
 	}
 	return attack, damage.Concentration, nil

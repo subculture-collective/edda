@@ -91,7 +91,7 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if saves.Dead && reduction.Amount < maxHP {
 		return nil, ErrLifeEffectActor
 	}
-	aid, err := srd521.DecodeAid(stats)
+	bonus, err := srd521.MaximumBonus(stats)
 	if err != nil {
 		return nil, err
 	}
@@ -107,10 +107,7 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if err != nil {
 		return nil, err
 	}
-	bonus, cast := 0, ""
-	if aid != nil {
-		bonus = aid.Bonus
-	}
+	cast := ""
 	if aura != nil {
 		cast = aura.CastID
 	}

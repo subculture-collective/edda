@@ -51,6 +51,11 @@ type Affliction struct {
 	Successes int    `json:"successes,omitempty"`
 	Failures  int    `json:"failures,omitempty"`
 	Petrified string `json:"petrified,omitempty"`
+	// Choice is the caster's choice, such as Contagion's ability.
+	Choice string `json:"choice,omitempty"`
+	// Exile marks an extraplanar creature under Banishment: it doesn't return
+	// when the spell lasts its whole span.
+	Exile bool `json:"exile,omitempty"`
 }
 
 // OfCast reports whether the record belongs to the cast. A spell with two
@@ -113,6 +118,9 @@ func (e *Encounter) EndAffliction(target uuid.UUID, castID string) *Affliction {
 		actor.Conditions, _ = actor.Without(func(c srd521.ConditionInstance) bool {
 			return (c.ID == a.InstanceID || (a.Petrified != "" && c.ID == a.Petrified)) && c.Source == a.Source
 		})
+		if actor.Banished == a.CastID {
+			actor.Banished = ""
+		}
 	}
 	return &a
 }
@@ -210,7 +218,8 @@ func (e *Encounter) EndConcentrationAfflictions(keep string) []Affliction {
 }
 
 // EndOnDamage ends, on a creature the caster's damage hurt, every spell that
-// damage ends, and returns them. Only the spell's own instance goes.
+// damage ends, and on its allies the spell that seeing it ends, and returns
+// them. Only the spell's own instance goes.
 func (e *Encounter) EndOnDamage(target uuid.UUID) []Affliction {
 	if e == nil || e.Status != "active" {
 		return nil
@@ -223,7 +232,7 @@ func (e *Encounter) EndOnDamage(target uuid.UUID) []Affliction {
 			}
 		}
 	}
-	return ended
+	return append(ended, e.witnessed(target)...)
 }
 
 // MarkDamageSave owes the repeated save of every spell that damage to target
@@ -263,8 +272,15 @@ func (e *Encounter) TakeOrder(id uuid.UUID) (string, uuid.UUID) {
 	for i := range e.Afflictions {
 		if a := &e.Afflictions[i]; a.TargetID == id && a.Order != "" {
 			order, target := a.Order, a.OrderTarget
-			// A Suggestion is followed on every turn while the spell lasts.
-			if srd521.Suggested(order) {
+			// A Suggestion, and Indifference, are followed on every turn while
+			// the spell lasts.
+			if srd521.Suggested(order) || order == srd521.CalmIndifferent {
+				return order, target
+			}
+			// Compulsion's direction is for one turn, and the creature is
+			// otherwise its own master.
+			if srd521.Compels(order) {
+				a.Order = ""
 				return order, target
 			}
 			a.Order, a.OrderTarget = OrderSelfDefense, uuid.Nil

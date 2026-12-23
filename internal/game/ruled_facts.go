@@ -184,7 +184,7 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 	}
 	var near []uuid.UUID
 	for _, a := range enc.Actors {
-		if space := enc.SpaceOf(a.ID); !a.Player && a.HP > 0 && (space == nil || space.DistanceFeet == nil || *space.DistanceFeet <= reach) {
+		if space := enc.SpaceOf(a.ID); !a.Player && a.HP > 0 && !enc.Away(a.ID) && (space == nil || space.DistanceFeet == nil || *space.DistanceFeet <= reach) {
 			near = append(near, a.ID)
 		}
 	}

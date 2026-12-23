@@ -69,8 +69,7 @@ func validateRangerCasting(b *Build, level int) error {
 	}
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	if f.Profile != RangerCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) ||
 		f.Subclass != "" || f.HuntersPrey != "" || f.DefensiveTactics != "" || (f.DruidicWarrior && level < 2) ||
 		len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) ||

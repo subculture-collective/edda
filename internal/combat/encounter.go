@@ -204,6 +204,9 @@ type EncounterActor struct {
 	// the caster's Concentration each time the encounter is read and never
 	// saved, so it ends with that Concentration.
 	SpellInvisible string `json:"-"`
+	// Wards are the live ward spells on the player or an ally, read again each
+	// time the encounter is read, like SpellInvisible.
+	Wards srd521.Wards `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
 	// FoeInvisibility is the Invisibility a roster foe cast on itself and
@@ -305,6 +308,9 @@ type EncounterActor struct {
 	// the Lower Planes (hurl.go). It is away until its Incapacitated
 	// instance ends at the end of that Warlock's next turn.
 	HurledBy uuid.UUID `json:"hurled_by,omitzero"`
+	// Banished is the Banishment cast that holds the actor in a demiplane
+	// (save_spells.go): it is away until that spell ends on it.
+	Banished string `json:"banished,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -1437,6 +1443,7 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 	if reason := e.dodgeDisadvantage(*player); reason != "" {
 		target.Disadvantage = append(target.Disadvantage, reason)
 	}
+	target.Disadvantage = append(target.Disadvantage, player.Wards.AttackDisadvantage()...)
 	if player.Reckless {
 		target.Advantage = append(target.Advantage, srd521.RecklessTarget)
 	}
@@ -1483,6 +1490,8 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 		facts.Advantage = append(facts.Advantage, srd521.GrapplerAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.GrapplerSource)
 	}
+	wards, sources := e.player().Wards.Advantage("")
+	facts.Advantage, facts.SourceIDs = append(facts.Advantage, wards...), append(facts.SourceIDs, sources...)
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StudiedSource)
@@ -1529,7 +1538,7 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 	if a.Devotion && !conditions.IsIncapacitated() {
 		conditions = srd521.SuppressCharmed(conditions)
 	}
-	return conditions
+	return a.Wards.Suppress(conditions)
 }
 
 // CanApproach shadows the promoted condition rule so that an actor under its
@@ -1642,7 +1651,7 @@ func (e *Encounter) Grapple(grappler uuid.UUID, instance srd521.ConditionInstanc
 
 // EndGrapples ends each grapple whose grappler is Incapacitated or defeated,
 // or whose target is beyond its reach, and returns the ended instances. A
-// grapple tied to a creature outside the encounter ends too.
+// grapple tied to a creature outside the encounter, or away from it, ends too.
 func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 	var ended []srd521.ConditionInstance
 	for i := range e.Actors {
@@ -1652,7 +1661,7 @@ func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 				space := e.spaceBetween(a.ID.String(), held.ID.String())
 				if a.ID.String() == id && a.ID != held.ID && space != nil && space.DistanceFeet != nil {
 					c := a.Conditions
-					if a.HP <= 0 && !a.Player {
+					if a.HP <= 0 && !a.Player || e.Away(a.ID) || e.Away(held.ID) {
 						c.Incapacitated = true
 					}
 					return c, *space.DistanceFeet, true

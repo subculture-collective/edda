@@ -79,6 +79,12 @@ func TestIntegrationPrismaticViolet(t *testing.T) {
 				if f.number(`SELECT count(*) FROM npcs WHERE id=$1 AND location_id=$2 AND alive AND hp=$3`, f.target, to, before-12) != 1 {
 					t.Fatal("transport failed")
 				}
+				// It was the only foe. The finished fight still reads, so the
+				// campaign goes on.
+				if enc := f.encounter(); enc.Status == "active" || len(enc.Actors) != 1 {
+					t.Fatalf("the fight goes on: %s %+v", enc.Status, enc.Actors)
+				}
+				f.previewIntent(game.ActionIntent{Kind: srd521.AbilityCheck, EntryID: "wisdom"})
 			} else if len(f.foe().Instances) != 1 || f.foe().Instances[0].ID != "other-blind" || len(f.encounter().Violet) != 0 {
 				t.Fatal("wrong blind removal")
 			}

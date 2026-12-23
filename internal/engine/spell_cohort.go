@@ -224,7 +224,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Choice == "" {
 				fixture.Flame = &srd521.FlameEffect{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.ProduceFlameSeconds}
 			}
-		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell, srd521.BeaconOfHopeSpell:
+		case srd521.MisleadSpell, srd521.EnhanceAbilitySpell, srd521.StoneskinSpell, srd521.ProtectionFromEnergySpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.SpiderClimbSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.AlterSelfSpell, srd521.BeaconOfHopeSpell, srd521.HolyAuraSpell:
 			for _, t := range targets {
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
@@ -351,6 +351,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case srd521.DominateOrder(plan.Choice):
 		if err := confirmDominateOrder(ctx, tx, campaignID, encounter, pc.ID, plan.Choice, targets, r, dice); err != nil {
+			return nil, err
+		}
+	case srd521.Compels(plan.Choice):
+		if !activeEncounter(encounter) || r.After == nil {
+			return nil, ErrActionRefresh
+		}
+		if err := confirmCompulsion(encounter, pc.ID, plan.Choice, r.After.ID, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
@@ -873,6 +880,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, maximum, nil); err != nil {
 			return nil, err
 		}
+	case srd521.IsWardSpell(spell.ID):
+		if err := confirmWard(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.BeaconOfHopeSpell:
 		for _, t := range targets {
 			result(t, "Advantage on Wisdom saving throws and Death Saving Throws, and maximum Hit Points from healing, while you concentrate (up to 1 minute)")
@@ -917,6 +928,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 			return nil
 		}); err != nil {
+			return nil, err
+		}
+	case srd521.IsRestorationSpell(spell.ID):
+		if err := confirmRestoration(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell:

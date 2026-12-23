@@ -136,10 +136,10 @@ func (e *Encounter) Foes() []EncounterActor {
 // encounter beyond the player and one foe.
 func (e *Encounter) Multi() bool { return len(e.Actors) > 2 }
 
-// Living reports a foe still in the fight.
+// Living reports a foe still in the fight and not away from it.
 func (e *Encounter) Living(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && !a.Player && !a.Ally && a.HP > 0
+	return a != nil && !a.Player && !a.Ally && a.HP > 0 && !e.Away(id)
 }
 
 // Standing reports a creature still in the fight: it has Hit Points and no
@@ -197,11 +197,14 @@ func (e *Encounter) Refocus() {
 	if e.standing(e.npc().ID) {
 		return
 	}
-	for _, a := range e.Actors {
-		if !a.Player && !a.Ally && a.Standing() {
-			_ = e.FocusOn(a.ID)
-			e.Target = a.ID
-			return
+	// A foe that is away becomes the focus only when no other is left.
+	for _, away := range []bool{false, true} {
+		for _, a := range e.Actors {
+			if !a.Player && !a.Ally && a.Standing() && e.Away(a.ID) == away {
+				_ = e.FocusOn(a.ID)
+				e.Target = a.ID
+				return
+			}
 		}
 	}
 }

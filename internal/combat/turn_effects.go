@@ -327,15 +327,19 @@ func (e *Encounter) Heroic(target uuid.UUID) bool {
 
 // conditionsOf is a creature's conditions as the rules read them in this
 // encounter: its own view (Aura of Courage, a spell's Invisible), Frightened
-// suppressed under Heroism, and Invisible under Shining Smite. No instance is
+// suppressed under Heroism, Charmed and Frightened under Calm Emotions, and
+// Invisible under Shining Smite. No instance is
 // deleted.
 func (e *Encounter) conditionsOf(a EncounterActor) srd521.Conditions {
 	c := a.effectiveConditions()
 	if e.VeilOf(a.ID) != nil {
 		c.Instances = append(slices.Clone(c.Instances), srd521.NaturesVeilInstance())
 	}
-	if e.Heroic(a.ID) {
+	if e.Heroic(a.ID) || e.Calmed(a.ID) {
 		c = srd521.SuppressFrightened(c)
+	}
+	if e.Calmed(a.ID) {
+		c = srd521.SuppressCharmed(c)
 	}
 	return e.shiningView(a.ID, c)
 }

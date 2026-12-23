@@ -185,6 +185,19 @@ func ProtectionFromPoisonResistance(castID string) ResistanceSource {
 	return ResistanceSource{ID: ProtectionFromPoisonSpell + "-" + castID, DamageType: "poison", Name: "Protection from Poison", Origin: "Protection from Poison", Ends: "after 1 hour"}
 }
 
+// StoredPoisonResistance is the Resistance of the Protection from Poison live
+// on a character at campaign second now, if there is one.
+func StoredPoisonResistance(stats []byte, recipient string, now int) ([]ResistanceSource, error) {
+	effects, err := DecodeRangerEffects(stats)
+	if err != nil {
+		return nil, err
+	}
+	if e, ok := governingRangerEffect(effects, ProtectionFromPoisonSpell, recipient, now); ok {
+		return []ResistanceSource{ProtectionFromPoisonResistance(e.CastID)}, nil
+	}
+	return nil, nil
+}
+
 // Raise Dead (SRD 5.2.1 PDF p. 157; adapted): a 1 hour cast, V S, M (a diamond
 // worth 500+ GP, consumed), touch. A creature dead no longer than 10 days
 // returns with 1 Hit Point if it was not Undead when it died, its spirit is

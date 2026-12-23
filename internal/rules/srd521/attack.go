@@ -171,6 +171,9 @@ type AttackReceipt struct {
 	// attacker for it.
 	MirrorImage *MirrorImageReceipt `json:"mirror_image,omitempty"`
 	FireShield  *FireShieldEruption `json:"fire_shield,omitempty"`
+	// HolyAura is the save the target's Holy Aura forced on the attacker for
+	// this hit.
+	HolyAura *FoeSaveRider `json:"holy_aura,omitempty"`
 }
 
 // IncomingAttack lists the durable target facts that change an attack against

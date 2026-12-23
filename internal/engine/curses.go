@@ -104,13 +104,9 @@ func ReduceAbilityScore(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if err != nil {
 		return nil, err
 	}
-	aid, err := srd521.DecodeAid(stats)
+	bonus, err := srd521.MaximumBonus(stats)
 	if err != nil {
 		return nil, err
-	}
-	bonus := 0
-	if aid != nil {
-		bonus = aid.Bonus
 	}
 	stored, err := srd521.DecodeAbilityReductions(stats)
 	if err != nil {

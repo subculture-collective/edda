@@ -26,7 +26,7 @@ func (e *Encounter) DepartPlane(id uuid.UUID) {
 	}
 	if e.FocusFoe().ID == id {
 		for _, a := range e.Actors {
-			if a.ID != id && e.Living(a.ID) {
+			if a.ID != id && !a.Player && !a.Ally && a.HP > 0 {
 				_ = e.Aim(a.ID)
 				break
 			}

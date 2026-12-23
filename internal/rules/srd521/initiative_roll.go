@@ -27,6 +27,10 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 	if HasRemarkableAthlete(sheet) {
 		advantage = append(advantage, RemarkableAthleteAdvantage)
 	}
+	if sheet != nil {
+		warded, _ := sheet.Wards.Advantage("")
+		advantage = append(advantage, warded...)
+	}
 	if conditions.Has(ConditionInvisible) {
 		advantage = append(advantage, InvisibleInitiative)
 	}
@@ -63,6 +67,9 @@ func RollInitiativeDie(advantage, disadvantage []string, lucky bool, dice Dice) 
 		}
 		if label == RemarkableAthleteAdvantage {
 			sources = append(sources, RemarkableAthleteSource)
+		}
+		if source := WardSource(label); source != "" {
+			sources = append(sources, source)
 		}
 	}
 	if len(disadvantage) > 0 {

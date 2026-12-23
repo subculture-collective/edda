@@ -23,10 +23,24 @@ func BeaconOfHopeCastID(ctx context.Context, database statedb.DBTX, campaign, ta
 	return effects[0].Concentration.ID, nil
 }
 
+func init() {
+	cohortEncounterSpells = append(cohortEncounterSpells, srd521.BeaconOfHopeSpell)
+}
+
 // prepareBeaconOfHope offers every creature within range: the caster, its
-// owner's characters that are not dead and the ruled creatures of the scene.
-// Any number of them may be chosen.
+// owner's characters that are not dead and the ruled creatures of the scene. In
+// a fight it offers the creatures on the caster's side of it. Any number of them
+// may be chosen.
 func prepareBeaconOfHope(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, self CohortTarget, rangeFeet int, lock bool) (string, error) {
+	encounter, err := activeEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return "", err
+	}
+	if encounter != nil {
+		plan.Targets = fightSide(encounter, self, rangeFeet)
+		plan.MaxTargets = max(2, len(plan.Targets))
+		return "", nil
+	}
 	needs := cohortNeeds{rangeFeet: rangeFeet}
 	characters, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
 	if err != nil {

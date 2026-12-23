@@ -193,7 +193,7 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, listSelfSpells, findSteedSpells, guardianSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.
@@ -225,6 +225,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	out = append(out, coverage5Choices(s.ID)...)
 	out = append(out, coverage7Choices(s.ID)...)
 	out = append(out, listChoices(s.ID)...)
+	out = append(out, saveChoices(s.ID)...)
 	out = append(out, warlockSpellChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell && s.ID != CommuneNatureSpell {
@@ -297,7 +298,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell || s.ID == SuggestionSpell || s.ID == MassSuggestionSpell
+	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell || s.ID == SuggestionSpell || s.ID == MassSuggestionSpell || saveChoiceRequired(s.ID)
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -378,7 +379,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -502,8 +503,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	class, ok := cohortClassOf(b)
 	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || (f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell))) || (f.Daylight != nil && (!f.Daylight.valid() || !slices.Contains(f.Spells, DaylightSpell))) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric or Ranger fixture of total level 1 to 20 only")
@@ -642,11 +642,11 @@ func validCohortConcentration(c *Concentration) bool {
 		return slices.Contains(ProtectionTypes, c.Choice) && len(c.RecipientIDs) == 1
 	case PassWithoutTrace:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
-	case BeaconOfHopeSpell:
+	case BeaconOfHopeSpell, HolyAuraSpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1
 	case MisleadSpell:
 		return c.Choice == "" && len(c.RecipientIDs) <= 1
-	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell:
+	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell, SpiderClimbSpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
 	case ProtectionFromEvilAndGoodSpell, ResilientSphereSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
@@ -1026,6 +1026,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if DominateOrder(choice) && (spell.ID != DominateBeastSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
+		if Compels(choice) && (spell.ID != CompulsionSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+			return nil, fmt.Errorf("a live %s is required", spell.Label)
+		}
 		if ConjuredChoice(choice) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
@@ -1086,6 +1089,10 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	long.Uninterrupted()
 	if timing.MagicActionTurns > 0 {
 		r.TimeAfter += timing.Seconds
+	}
+	// The guests eat for an hour before a Heroes' Feast does anything.
+	if spell.ID == HeroesFeastSpell {
+		r.TimeAfter += HeroesFeastMeal
 	}
 	spent := 0
 	switch {
@@ -1304,8 +1311,17 @@ type AidEffect struct {
 	Suppressed []AidEffect `json:"suppressed,omitempty"`
 }
 
-func (a AidEffect) valid() bool {
-	return a.CastID != "" && a.CasterID != "" && a.Bonus >= AidBonus(2) && a.Bonus <= AidBonus(9) && a.Bonus%5 == 0 && a.ExpiresAt > a.StartedAt && a.StartedAt >= 0
+// FeastKey holds a live Heroes' Feast in a character's stats, as an AidEffect
+// whose bonus is the feast's 2d10. The saved Hit Point maximum includes it, and
+// it adds to Aid's: they are different spells.
+const FeastKey = "srd521_feast"
+
+func (a AidEffect) valid(key string) bool {
+	bonus := a.Bonus >= AidBonus(2) && a.Bonus <= AidBonus(9) && a.Bonus%5 == 0
+	if key == FeastKey {
+		bonus = a.Bonus >= 2 && a.Bonus <= 20
+	}
+	return a.CastID != "" && a.CasterID != "" && bonus && a.ExpiresAt > a.StartedAt && a.StartedAt >= 0
 }
 
 // StackAid adds one Aid cast to a character's stored Aid through the shared
@@ -1314,12 +1330,21 @@ func (a AidEffect) valid() bool {
 // Hit Point maximum and current Hit Points. db.ExpireAid applies the same
 // choice when the applying Aid ends.
 func StackAid(stored *AidEffect, cast AidEffect, recipient string, now int) (AidEffect, int) {
+	return stackHPBonus(AidSpell, stored, cast, recipient, now)
+}
+
+// StackFeast is StackAid for Heroes' Feast.
+func StackFeast(stored *AidEffect, cast AidEffect, recipient string, now int) (AidEffect, int) {
+	return stackHPBonus(HeroesFeastSpell, stored, cast, recipient, now)
+}
+
+func stackHPBonus(spell string, stored *AidEffect, cast AidEffect, recipient string, now int) (AidEffect, int) {
 	var spans []EffectSpan
 	casts := map[string]AidEffect{}
 	add := func(a AidEffect) {
 		a.Suppressed = nil
 		casts[a.CastID] = a
-		spans = append(spans, EffectSpan{CastID: a.CastID, CasterID: a.CasterID, Spell: AidSpell, RecipientID: recipient, Potency: a.Bonus, StartedAt: a.StartedAt, ExpiresAt: a.ExpiresAt, Order: len(spans)})
+		spans = append(spans, EffectSpan{CastID: a.CastID, CasterID: a.CasterID, Spell: spell, RecipientID: recipient, Potency: a.Bonus, StartedAt: a.StartedAt, ExpiresAt: a.ExpiresAt, Order: len(spans)})
 	}
 	before := 0
 	if stored != nil {
@@ -1331,7 +1356,7 @@ func StackAid(stored *AidEffect, cast AidEffect, recipient string, now int) (Aid
 		before = stored.Bonus
 	}
 	add(cast)
-	governing, _ := GoverningSpan(spans, AidSpell, recipient, now)
+	governing, _ := GoverningSpan(spans, spell, recipient, now)
 	next := casts[governing.CastID]
 	for _, s := range spans {
 		if s.CastID != governing.CastID && s.Live(now) {
@@ -1343,15 +1368,55 @@ func StackAid(stored *AidEffect, cast AidEffect, recipient string, now int) (Aid
 
 // DecodeAid strictly reads a stored Aid; missing is none.
 func DecodeAid(stats []byte) (*AidEffect, error) {
-	var envelope map[string]json.RawMessage
-	if len(stats) == 0 || json.Unmarshal(stats, &envelope) != nil || len(envelope[AidKey]) == 0 {
-		return nil, nil
-	}
-	d := json.NewDecoder(bytes.NewReader(envelope[AidKey]))
-	d.DisallowUnknownFields()
-	var aid AidEffect
-	if d.Decode(&aid) != nil || !aid.valid() || slices.ContainsFunc(aid.Suppressed, func(s AidEffect) bool { return !s.valid() || s.Suppressed != nil }) {
+	aid, err := decodeHPBonus(stats, AidKey)
+	if err != nil {
 		return nil, fmt.Errorf("invalid saved Aid effect")
 	}
-	return &aid, nil
+	return aid, nil
+}
+
+// DecodeFeast strictly reads a stored Heroes' Feast; missing is none.
+func DecodeFeast(stats []byte) (*AidEffect, error) {
+	feast, err := decodeHPBonus(stats, FeastKey)
+	if err != nil {
+		return nil, fmt.Errorf("invalid saved Heroes' Feast effect")
+	}
+	return feast, nil
+}
+
+func decodeHPBonus(stats []byte, key string) (*AidEffect, error) {
+	var envelope map[string]json.RawMessage
+	if len(stats) == 0 || json.Unmarshal(stats, &envelope) != nil || len(envelope[key]) == 0 {
+		return nil, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(envelope[key]))
+	d.DisallowUnknownFields()
+	var effect AidEffect
+	if err := d.Decode(&effect); err != nil {
+		return nil, err
+	}
+	if !effect.valid(key) || slices.ContainsFunc(effect.Suppressed, func(s AidEffect) bool { return !s.valid(key) || s.Suppressed != nil }) {
+		return nil, fmt.Errorf("invalid saved Hit Point bonus")
+	}
+	return &effect, nil
+}
+
+// MaximumBonus is what the live spells add to a character's saved Hit Point
+// maximum: Aid's bonus and Heroes' Feast's.
+func MaximumBonus(stats []byte) (int, error) {
+	aid, err := DecodeAid(stats)
+	if err != nil {
+		return 0, err
+	}
+	feast, err := DecodeFeast(stats)
+	if err != nil {
+		return 0, err
+	}
+	bonus := 0
+	for _, e := range []*AidEffect{aid, feast} {
+		if e != nil {
+			bonus += e.Bonus
+		}
+	}
+	return bonus, nil
 }

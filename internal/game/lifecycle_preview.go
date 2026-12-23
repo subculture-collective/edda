@@ -132,8 +132,11 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		p.CostStatus = "fixture-only"
 		return r, nil
 	}
-	// Only explicitly qualified class-native concentration links can end here.
-	if srd521.IsClassFeatureFixture(sheet) && intent.Kind == srd521.EndConcentration && sheet.Concentration != nil && srd521.CanEndFeatureConcentration(sheet.Concentration.Spell) {
+	if (srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet)) && intent.Kind == srd521.EndConcentration {
+		if sheet.Concentration == nil {
+			p.Reason = "No concentration effect to end."
+			return r, nil
+		}
 		label := srd521.ConcentrationLabel(sheet.Concentration.Spell)
 		if sheet.Concentration.Spell == srd521.ClairvoyanceSpell {
 			label = "Clairvoyance"

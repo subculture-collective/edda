@@ -96,6 +96,15 @@ type LightEmitter struct {
 	DimFeet        int      `json:"dim_feet"`
 }
 
+// HasCasting reports a character with a casting record, where a live Light is
+// saved. Anyone else who read a Light scroll keeps it beside the build.
+func HasCasting(stats []byte) bool {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	return json.Unmarshal(stats, &envelope) == nil && envelope.Build.Casting != nil
+}
+
 func readLightEffect(stats []byte) *srd521.LightEffect {
 	var envelope struct {
 		Build  srd521.Build        `json:"srd521"`
@@ -230,8 +239,8 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return nil, err
 	}
 	p.ExpectedRevision = fmt.Sprintf("light-v1:%x", sha256.Sum256(encoded))
-	if encounter != nil && encounter.Status == "active" && intent.Kind != srd521.DismissLight {
-		p.Reason = "Light is supported outside encounters."
+	if encounter != nil && encounter.Status == "active" && isLightCover(intent.Kind) {
+		p.Reason = "Cover or uncover your Light outside encounters."
 		return result, nil
 	}
 	p.CostStatus = "fixture-only"
@@ -284,7 +293,7 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return result, nil
 	}
 	if !spell.ComponentsAvailable {
-		p.Reason = "Light requires its verbal component and a focus for its material component."
+		p.Reason = "Light requires its verbal component and its material component or a focus."
 		return result, nil
 	}
 	if len(result.LightObjects) == 0 {
@@ -292,12 +301,18 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return result, nil
 	}
 	p.Targets = lightTargets(result.LightObjects)
-	from := "Magic Initiate"
-	source := "srd-5.2.1:content/feats/magic-initiate"
-	if sheet.Spellcasting.Ability == "charisma" {
-		from, source = "Blessed Warrior", "srd-5.2.1:content/mechanic/paladin/fighting-style/blessed-warrior"
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
 	}
-	option := fmt.Sprintf("Light (%s cantrip); Magic action; verbal component and Holy Symbol focus; no slot. Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", from, color, srd521.LightDurationSeconds)
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	source := srd521.LightSource(&envelope.Build, srd521.CasterClassLevel(sheet))
+	from, material := srd521.LightFrom(source), "Holy Symbol focus"
+	if from == "class" {
+		material = "a firefly or phosphorescent moss, or a focus"
+	}
+	option := fmt.Sprintf("Light (%s cantrip); Magic action; verbal component and %s; no slot. Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", from, material, color, srd521.LightDurationSeconds)
 	if current != nil {
 		option += fmt.Sprintf(" Ends your current Light on %s.", currentItem)
 	}

@@ -395,6 +395,10 @@ func (r *emanationRun) finishWithdrawal(ctx context.Context, encounter *combat.E
 			return err
 		}
 	}
+	// Compulsion takes only the creature's movement: its turn goes on.
+	if flee && srd521.Compels(encounter.Budget.Commanded) {
+		return r.compulsionRepeat(ctx, encounter)
+	}
 	return r.endTurn(ctx, encounter)
 }
 

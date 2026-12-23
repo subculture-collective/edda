@@ -108,19 +108,8 @@ func insidePassWithoutTrace(ctx context.Context, database statedb.DBTX, campaign
 		return false, err
 	}
 	for _, e := range effects {
-		if e.CasterID == actor {
-			return true, nil
-		}
-		var ruling []byte
-		var at, casterAt *uuid.UUID
-		if err := database.QueryRow(ctx, `SELECT t.stats->'`+spellTargetKey+`',t.current_location_id,c.current_location_id FROM player_characters t JOIN player_characters c ON c.id=$3 AND c.campaign_id=t.campaign_id WHERE t.id=$2 AND t.campaign_id=$1`, campaign, actor, e.CasterID).Scan(&ruling, &at, &casterAt); err != nil {
-			return false, err
-		}
-		if at == nil || casterAt == nil || *at != *casterAt {
-			continue
-		}
-		if f, ok := parseSpellTarget(ruling, e.CasterID, at, false); ok && (cohortNeeds{rangeFeet: srd521.PassWithoutTraceRadiusFeet}).allows(f) {
-			return true, nil
+		if inside, err := insideEmanation(ctx, database, campaign, actor, e.CasterID, srd521.PassWithoutTraceRadiusFeet, nil); err != nil || inside {
+			return inside, err
 		}
 	}
 	return false, nil

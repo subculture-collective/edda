@@ -32,7 +32,7 @@ func init() {
 
 // prepareBuff offers a buff spell's targets: the caster, and the owner's other
 // living characters within touch. Mage Armor offers only those that wear no
-// armor, and Fly only willing ones.
+// armor, and Fly and Spider Climb only willing ones.
 func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, rangeFeet int, lock bool) (string, error) {
 	spell := plan.Spell
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
@@ -45,7 +45,7 @@ func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 		return "", nil
 	}
-	willing := spell.ID == srd521.FlySpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell && plan.Choice != srd521.ReduceChoice
+	willing := spell.ID == srd521.FlySpell || spell.ID == srd521.SpiderClimbSpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell && plan.Choice != srd521.ReduceChoice
 	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: willing, visible: spell.ID == srd521.EnlargeReduceSpell}, lock)
 	if err != nil {
 		return "", err
@@ -111,19 +111,26 @@ func SpellInvisibility(ctx context.Context, database statedb.DBTX, campaign, act
 }
 
 // MarkSpellInvisible sets each player actor's Invisible condition from a live
-// Invisibility spell. It is read again every time, never saved.
+// Invisibility spell, and the live ward spells of the player and its allies.
+// They are read again every time, never saved.
 func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) error {
 	if encounter == nil || encounter.Status != "active" {
 		return nil
 	}
+	var err error
 	now, ok := encounter.RollClock()
 	if !ok {
-		var err error
 		if now, err = ReadSpellClock(ctx, database, campaign); err != nil {
 			return err
 		}
 	}
 	for i, a := range encounter.Actors {
+		if !a.Player && !a.Ally {
+			continue
+		}
+		if encounter.Actors[i].Wards, err = ReadWards(ctx, database, campaign, a.ID, now, encounter); err != nil {
+			return err
+		}
 		if !a.Player {
 			continue
 		}
@@ -160,12 +167,23 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 		sheet.BeaconOfHope = true
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.BeaconOfHopeSpell, Label: srd521.BeaconOfHopeNote, SourceID: srd521.SourceID(srd521.BeaconOfHopeSpell)})
 	}
+	if err := ApplyWards(ctx, database, campaign, actor, now, sheet); err != nil {
+		return err
+	}
 	fly, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.FlySpell, now)
 	if err != nil {
 		return err
 	}
 	if len(fly) > 0 {
 		sheet.FlySpeed = srd521.FlySpeedFeet
+	}
+	climb, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.SpiderClimbSpell, now)
+	if err != nil {
+		return err
+	}
+	if len(climb) > 0 {
+		sheet.ClimbSpeed = max(sheet.ClimbSpeed, sheet.WalkingSpeed())
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.SpiderClimbSpell, Label: "Spider Climb: move on walls and ceilings with your hands free", SourceID: srd521.SourceID(srd521.SpiderClimbSpell)})
 	}
 	var stored []byte
 	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stored); err != nil && !errors.Is(err, pgx.ErrNoRows) {

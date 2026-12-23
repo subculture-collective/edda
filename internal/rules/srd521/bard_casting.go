@@ -251,8 +251,7 @@ func validateBardFields(b *Build, level int) error {
 func validateBardCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	if !isBardCaster(b) || f.Profile != BardCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid Bard cast entitlement")
 	}

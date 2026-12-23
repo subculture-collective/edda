@@ -448,11 +448,14 @@ func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil 
 
 // LeveledCastAttempt uses the prepared source, never the requested slot.
 // Legacy encounter spells all go through SpendSpell. Follow-ups reuse a cast.
-func (s *StoredAction) LeveledCastAttempt(kind string) bool {
-	if kind == srd521.SpellCast {
-		return s.Cohort == nil || (s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice))
+func (s *StoredAction) LeveledCastAttempt(intent ActionIntent) bool {
+	if intent.Kind == srd521.SpellCast {
+		if s.Cohort == nil {
+			return !IsLightIntent(intent)
+		}
+		return s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice)
 	}
-	if kind != srd521.ItemUse || s.Item == nil {
+	if intent.Kind != srd521.ItemUse || s.Item == nil {
 		return false
 	}
 	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID || (s.Item.Scroll != nil && s.Item.Scroll.Level > 0)
@@ -477,6 +480,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	if reason := encounter.RageCastReason(); reason != "" {
 		return errors.New(reason)
+	}
+	if IsLightIntent(intent) {
+		return encounter.Spend(actor, intent.Kind)
 	}
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")
@@ -1292,13 +1298,15 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell:
+		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell, srd521.MassHealSpell:
 			return t.ID != pc.ID
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
+		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.SpiderClimbSpell, srd521.EnlargeReduceSpell, srd521.MindBlankSpell:
 			return t.ID != pc.ID
+		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
+			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
@@ -1392,7 +1400,7 @@ var cohortRules = map[string]string{
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
 	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only. When the GM declares that it acted directly against the command, it takes 5d10 Psychic damage, at most once each day.",
 	srd521.DaylightSpell:                  "Sunlight fills a 60-foot-radius Sphere of Bright Light at a ruled point within 60 feet, with Dim Light 60 feet beyond, for 1 hour; or a 60-foot Emanation from a ruled object nobody wears or carries, which an opaque cover blocks. It dispels your Darkness of level 3 or lower that it overlaps.",
-	srd521.BeaconOfHopeSpell:              "Any number of creatures within 30 feet, Concentration up to 1 minute: each has Advantage on Wisdom saving throws and Death Saving Throws and regains the most Hit Points possible from any healing.",
+	srd521.BeaconOfHopeSpell:              "Any number of creatures within 30 feet, Concentration up to 1 minute: each has Advantage on Wisdom saving throws and Death Saving Throws and regains the most Hit Points possible from any healing. In an encounter you choose yourself and the allies on your side.",
 	srd521.CureWoundsSpell:                "A creature you touch regains 2d8 + Wisdom, plus 2d8 for each slot level above 1.",
 	srd521.RevivifySpell:                  "Touch a creature that died within the last minute: it revives with 1 Hit Point. Time under Gentle Repose does not count. Not a death of old age, and no missing body part is restored. A death with no recorded time and cause can't be targeted. Consumes a diamond worth 300+ GP.",
 	srd521.AuraOfLifeSpell:                "30-foot Emanation from you, concentration up to 10 minutes: you and allies in it have Resistance to Necrotic damage and their Hit Point maximums can't be reduced. An ally that starts its turn with 0 Hit Points in it regains 1. Edda’s limit: allies are your own characters.",
@@ -1730,6 +1738,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case srd521.IsRestorationSpell(spell.ID):
+		blocked, err = prepareRestoration(ctx, database, campaign, pc, plan, self, characters, rangeFeet, now, lock)
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
 	case srd521.PlantTerrainChoice(choice):
@@ -1740,6 +1750,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareMeld(ctx, database, campaign, pc, plan, self, now)
 	case srd521.DominateOrder(choice):
 		blocked, err = prepareDominateOrder(ctx, database, campaign, pc, plan, casting, now)
+	case srd521.Compels(choice):
+		blocked, err = prepareCompulsion(ctx, database, campaign, pc, plan, self, casting, now)
 	case srd521.ConjuredChoice(choice):
 		blocked, err = prepareConjured(ctx, database, campaign, pc, plan, self)
 	case spell.ID == srd521.ConjureAnimalsSpell:
@@ -1770,6 +1782,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareGeas(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.DaylightSpell:
 		blocked, err = prepareDaylight(ctx, database, campaign, pc, casting, plan, now, lock)
+	case srd521.IsWardSpell(spell.ID):
+		blocked, err = prepareWard(ctx, database, campaign, pc, plan, self, characters, rangeFeet, lock)
 	case spell.ID == srd521.BeaconOfHopeSpell:
 		blocked, err = prepareBeaconOfHope(ctx, database, campaign, pc, plan, self, rangeFeet, lock)
 	case spell.ID == srd521.AlterSelfSpell:
@@ -2577,7 +2591,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (nonmagical plant)"
 		}
 		label += t.Detail
-		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell) && t.Kind == "character" {
+		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell || srd521.IsRevivalSpell(spell.ID)) && t.Kind == "character" {
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
@@ -2968,7 +2982,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				preview.Options = []string{"Use your action to shake the selected creature awake. Eyebite continues on other targets."}
 			}
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove:
+		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove, srd521.CompelAway, srd521.CompelToward:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
@@ -3004,6 +3018,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
+	case spell.ID == srd521.HeroesFeastSpell:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 10 + srd521.HeroesFeastMeal/60}}
+		preview.Options = append(preview.Options, "Confirm ten uninterrupted minutes of casting and the hour the guests eat; casting ends current concentration.")
 	case spell.Casting == srd521.CastingTenMinutes:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 10}}
 		preview.Options = append(preview.Options, "Confirm ten uninterrupted minutes of casting, with every recipient staying in range; it ends current concentration.")
@@ -3092,7 +3109,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = reason
 	}
 	switch spell.ID {
-	case srd521.RevivifySpell, srd521.RaiseDeadSpell:
+	case srd521.RevivifySpell, srd521.RaiseDeadSpell, srd521.ResurrectionSpell, srd521.TrueResurrectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
 	case srd521.ProtectionFromEvilAndGoodSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HolyWaterID, Amount: 1})
@@ -3112,6 +3129,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "ink", Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
+	case srd521.HeroesFeastSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
 	}

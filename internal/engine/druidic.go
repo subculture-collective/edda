@@ -82,6 +82,13 @@ func druidicSnapshot(ctx context.Context, tx pgx.Tx, campaign, owner, actor uuid
 	if err != nil {
 		return pc, nil, DruidicPreview{}, ErrRulingNotFound
 	}
+	now, err := game.ReadSpellClock(ctx, tx, campaign)
+	if err != nil {
+		return pc, nil, DruidicPreview{}, err
+	}
+	if err := game.ApplyWards(ctx, tx, campaign, pc.ID, now, sheet); err != nil {
+		return pc, nil, DruidicPreview{}, err
+	}
 	var stats struct {
 		Build *srd521.Build `json:"srd521"`
 	}

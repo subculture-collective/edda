@@ -127,6 +127,9 @@ func (e *Engine) beastSpeechContext(ctx context.Context, tx pgx.Tx, campaign, ow
 		if s.sheet, err = srd521.Project(s.pc.Stats, s.pc.Level, s.pc.HP, s.pc.MaxHP, s.pc.Experience); err != nil {
 			return s, ErrActionRefresh
 		}
+		if err = game.ApplyWards(ctx, tx, campaign, s.pc.ID, s.now, s.sheet); err != nil {
+			return s, err
+		}
 	}
 	return s, nil
 }

@@ -160,10 +160,10 @@ continue to apply.
 
 ## Light on an eligible object (#264)
 
-The Acolyte Cleric's Magic Initiate cantrip Light is castable on one object the
-caster carries or one unattended object with a trusted touch ruling. It is the
-only catalogued spell made available here; every other source record, including
-the complete Light record, stays unavailable.
+Light is castable on one object the caster carries or one unattended object with
+a trusted touch ruling. A Bard, Cleric, Sorcerer or Wizard who chose it as a
+class cantrip can cast it, and so can a Magic Initiate and a Paladin with
+Blessed Warrior. `srd521.LightSource` names which of these grants it.
 
 - **Intent.** `spell-cast` with `entry_id: "light:<color>"`, no slot level and
   `target_id` set to one of the offered objects. Colors are `white`, `yellow`,
@@ -177,10 +177,11 @@ the complete Light record, stays unavailable.
   less. Objects carried by anyone else, unruled or remote unattended objects,
   Huge objects, stacks, consumables and quest items are not offered, and
   confirmation refuses them.
-- **Costs and components.** A Magic action and no slot. Verbal component; the
-  recorded Holy Symbol focus stands in for the firefly or moss. Casting is
-  supported outside encounters only. Dismissal remains a no-action option in
-  an encounter when the caster is not Incapacitated.
+- **Costs and components.** A Magic action and no slot. Verbal component; a
+  recorded focus stands in for the firefly or moss. In an encounter it is cast
+  on the caster's turn. Dismissal remains a no-action option in an encounter
+  when the caster is not Incapacitated. Covering and uncovering the object are
+  supported outside encounters only.
 - **State.** `stats.srd521.casting.light` holds the cast's action ID, item ID,
   color, `started_at`, `expires_at` (exactly 3600 campaign seconds later), the
   20-foot bright and 20-foot further dim radii and, while covered, `covered`.

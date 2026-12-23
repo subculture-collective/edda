@@ -164,15 +164,29 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "needs no saving throw: it is not Stunned, but its Speed is 0 until the start of your next turn"})
 			continue
 		}
-		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
-		if err != nil {
-			return err
-		}
 		outcome := saveWord(false, a.Ability)
 		if noSave {
 			outcome = "needs no saving throw"
 		}
-		if !applied.Applied {
+		harm := &hurt{}
+		if spell.ID == srd521.ContagionSpell {
+			var err error
+			if harm, err = contagionStrikes(ctx, tx, campaignID, t.ID, encounter, request, r, dice); err != nil {
+				return err
+			}
+			outcome += fmt.Sprintf(" and takes %d necrotic damage%s", harm.Taken, harm.Note)
+			if harm.Killed || !activeEncounter(encounter) {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": it falls"})
+				continue
+			}
+		}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+		if err != nil {
+			return err
+		}
+		// Banishment moves the creature even when it can't be Incapacitated.
+		banished := spell.ID == srd521.BanishmentSpell
+		if !applied.Applied && !banished {
 			outcome += ": it is immune to the " + instance.Condition + " condition"
 		} else {
 			ability := ""
@@ -187,7 +201,15 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if srd521.Suggested(plan.Choice) {
 				order = plan.Choice
 			}
-			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: order}, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
+			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: order}
+			if spell.ID == srd521.ContagionSpell {
+				record.Choice = plan.Choice
+			}
+			record.Exile = banished && srd521.Extraplanar(creatureKind(encounter, t))
+			encounter.StartAffliction(record, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
+			if banished {
+				encounter.Banish(t.ID, record.CastID)
+			}
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
@@ -280,6 +302,10 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{source}}
 	if a.Spell == srd521.FleshToStoneSpell {
 		return r.stoneRepeat(ctx, encounter, a, receipt, ok)
+	}
+	if a.Spell == srd521.ContagionSpell {
+		r.contagionRepeat(encounter, a, receipt, saver, ok)
+		return nil
 	}
 	if a.Spell == srd521.PrismaticSpraySpell {
 		receipt.Dice = save.Dice

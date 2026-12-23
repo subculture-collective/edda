@@ -63,6 +63,8 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.confusionTurn(ctx, encounter, t, at); err != nil {
 				return err
 			}
+		case combat.TurnEffectHeatMetal:
+			r.pickUp(encounter, t.TargetID)
 		case combat.TurnEffectBestowCurse:
 			if err := r.curseDodge(ctx, encounter, t); err != nil {
 				return err
@@ -144,6 +146,12 @@ func (r *emanationRun) dominateOrder(encounter *combat.Encounter) {
 		encounter.Budget.Commanded, said = srd521.CommandFlee, "goes away as you suggested"
 	case srd521.SuggestWait:
 		encounter.Budget.Commanded, said = srd521.ConfusionIdle, "stands down as you suggested"
+	case srd521.CompelToward:
+		encounter.Budget.Commanded, said = order, "is compelled toward you"
+	case srd521.CompelAway:
+		encounter.Budget.Commanded, said = order, "is compelled away from you"
+	case srd521.CalmIndifferent:
+		encounter.Budget.Commanded, said = srd521.ConfusionIdle, "is Indifferent and stands down"
 	case srd521.DominateAttack:
 		encounter.Budget.Commanded, encounter.Budget.CommandedAt = order, target
 		said = "attacks " + actorName(encounter, target) + " as you commanded"
@@ -173,7 +181,7 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		// and attack rolls against it have Disadvantage until its next turn.
 		npc.Dodging = true
 		return true, nil
-	case srd521.CommandFlee, srd521.FearCommand:
+	case srd521.CommandFlee, srd521.FearCommand, srd521.CompelAway:
 		// Fear's creature takes the Dash action first, unless there is nowhere
 		// to move.
 		if command == srd521.FearCommand && encounter.Space != nil {
@@ -193,7 +201,7 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 				return true, err
 			}
 		}
-	case srd521.CommandApproach, srd521.DominateApproach:
+	case srd521.CommandApproach, srd521.DominateApproach, srd521.CompelToward:
 		if encounter.Space == nil || encounter.Space.Validate() != nil {
 			return true, ErrActionRefresh
 		}
@@ -516,6 +524,10 @@ func ensnaredEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		if encounter.SunlightSensitive(foe.ID) {
 			saver.Save.Disadvantage = true
 			hexNote += " with Disadvantage from sunlight"
+		}
+		if encounter.Seared(foe.ID) {
+			saver.Save.Disadvantage = true
+			hexNote += " with Disadvantage from Heat Metal"
 		}
 		ok, err := saver.Save.Resolve(emanation.dice)
 		if err != nil {

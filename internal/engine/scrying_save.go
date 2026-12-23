@@ -26,7 +26,12 @@ func confirmScryingSave(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 	if err != nil {
 		return false, err
 	}
-	save, err := (srd521.AreaSave{DC: srd521.SpellSaveDC(sheet), Modifier: p.Subject.Defense.Wisdom + mod, Advantage: p.Subject.Defense.MagicResistance || beacon != ""}).Roll(dice)
+	wards, err := game.ReadWards(ctx, tx, campaign, p.Subject.ID, r.TimeBefore, nil)
+	if err != nil {
+		return false, err
+	}
+	warded, _ := wards.Advantage(srd521.SavingThrow)
+	save, err := (srd521.AreaSave{DC: srd521.SpellSaveDC(sheet), Modifier: p.Subject.Defense.Wisdom + mod, Advantage: p.Subject.Defense.MagicResistance || beacon != "" || len(warded) > 0}).Roll(dice)
 	if err != nil {
 		return false, err
 	}

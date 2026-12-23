@@ -2520,7 +2520,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	// A pending Cure Wounds spends time now but records its cast on resolution.
-	if encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && prepared.LeveledCastAttempt(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && prepared.LeveledCastAttempt(request.Intent) {
 		pendingCast := prepared.Counterspell != nil && request.TargetID == pc.ID && request.Intent.Kind == srd521.SpellCast
 		item, _ := receipt.(*srd521.ItemReceipt)
 		if !pendingCast && (prepared.Item == nil || prepared.Item.Scroll == nil || (item != nil && item.Scroll != nil && item.Scroll.Cast)) {

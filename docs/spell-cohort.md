@@ -512,7 +512,7 @@ always has it [prepared](paladin-features.md#oath-of-devotion-spells-877).
 | Spell | Resolves as |
 |---|---|
 | Shield of Faith (#877) | Bonus Action, V S M (a prayer scroll), level 1, Concentration up to 10 minutes. +2 Armor Class on the Paladin only; the printed spell may also name another creature. |
-| Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
+| Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures; in an encounter, the caster and the allies on its side. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
 | Geas (#945) | 1 minute, Verbal, level 5, no Concentration, outside encounters only. The GM's `srd521_geas_ruling` (`geas-v1`) names the creature (`target_id`), the `command` (one line, up to 200 characters) and whether it `understands` and whether the command is `suicidal`; without a full ruling the spell is unavailable, so neither a language nor an intent is guessed. The creature must be seen within 60 feet and have a ruled Wisdom save. One that can't understand succeeds, a suicidal command ends the spell, and a stat block that can't be Charmed takes no Geas, all without dice. A failed save saves `srd521_geas` on the creature: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, no end with level 9. While it holds, the creature joins an encounter Charmed by the caster, so it does not attack them, and a second Geas is not offered. Greater Restoration (`charmed`) ends it by touch between encounters, and Remove Curse ends it at any time. **Damage (#946):** Edda never decides whether a creature obeys. The GM [declares](gm-rulings.md#an-act-against-a-geas) one act that was directly counter to the command, and the caster resolves it with `geas:disobeyed`, which costs no action or slot: 5d10 Psychic damage, at most once each campaign day (midnight to midnight). The act counts only while the Geas lasts and, in an encounter, while the creature still has its Charmed condition. **Not played:** Wish, and a Geas on a character. |
 | Remove Curse (#937, #938) | Magic action, V S, level 3, touch. It ends every [curse](curses.md) on one creature: all of those recorded on one of the owner's characters, or a creature's Geas, Hexes and, in an encounter, Bestow Curses. Ending a Hex or a Bestow Curse ends the Concentration that held it. A character is offered only when it is cursed. Every creature the caster can touch is offered, so the list never says which one is cursed, and touching one that isn't spends the slot. A cursed magic item that one of the characters is attuned to is offered too: the item keeps its curse, and only its owner's Attunement ends. |
 | Daylight (#934) | Magic action, V S, level 3, 1 hour, no Concentration. The GM's `srd521_daylight_ruling` (`daylight-v1`) states the origin within 60 feet with a clear path, who is within 60 feet of it (`bright_ids`) and who is in the 60 feet beyond (`dim_ids`). With `object_id` the origin is a ruled object nobody wears or carries, and `covered` says whether something opaque blocks its light; the ruling is read each time, so covering it later puts the light out. In an encounter with a scene-light ruling the named creatures' spaces are raised to Bright or Dim Light, never lowered. The receipt calls it sunlight; no Edda rule reads sunlight yet. **Darkness:** `darkness_overlap` says whether the sunlight's area overlaps the caster's own Darkness. An overlapped Darkness made with a slot of level 3 or lower is dispelled, one cast into live sunlight ends at once, and a level 4 or higher slot's Darkness stays. Without that ruling either casting is unavailable. Edda tracks only the caster's latest Daylight and no other caster's Darkness. |
@@ -603,7 +603,7 @@ cast adapters.
 | Darkvision | One willing creature: Darkvision 150 feet for 8 hours, listed in the sheet's `senses`. It replaces a shorter range. |
 | Enhance Ability | Concentration up to 1 hour; `enhance-ability:<ability>` (not Constitution). Advantage on that ability's ability checks for each target (one more target per slot level above 2). Saves and attacks are unchanged. **Limit:** one ability applies to every target of a cast; the source lets each target have its own. |
 | Stoneskin | Concentration up to 1 hour, one willing creature, consumes diamond dust recorded at 100+ GP. Resistance to Bludgeoning, Piercing and Slashing, magical sources included, read live from the caster's concentration in the sheet and in the damage path. |
-| Goodberry | Ten separate `srd521_goodberry` items you carry, each lasting 24 hours uneaten from creation. Handing one over doesn't restart it. Eating one is not played (#1060). |
+| Goodberry | Ten separate `srd521_goodberry` items you carry, each lasting 24 hours uneaten from creation. Handing one over doesn't restart it. Eating one (#1060) is a Bonus Action that restores 1 Hit Point and a day's food. |
 | Find Traps | Learn that a trap is present and the general nature of its danger, never its place. Reads `srd521_trap` rulings (`trap-v1`: `actor_ids`, `location_id`, `distance_feet`, `line_of_sight`, `kind`, `danger`) within 120 feet in line of sight; a `natural` weakness is not a trap. A preview discloses nothing. |
 | Poison Spray | An attack cantrip like Fire Bolt: ranged spell attack within 30 feet, 1d12 Poison, more dice at total levels 5, 11 and 17. |
 | Entangle | Encounter only. A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web. A creature entering later is not restrained. |
@@ -631,11 +631,8 @@ cast adapters.
 | Shillelagh (#1079) | Druid cantrip (Druidic Warrior). A Bonus Action; Verbal, Somatic and mistletoe (a Druidic Focus replaces it); 1 minute, no concentration, no slot. Target: an equipped Club or Quarterstaff you hold. Saved as `srd521_shillelagh` on the weapon (`cast_id`, `caster_id`, `started_at`, `expires_at`). While it is live, the shared weapon attack rolls that weapon with your spellcasting ability in place of Strength, for the attack and the damage, when that modifier is higher; its damage die is a d8, a d10 from total level 5, a d12 from 11 and 2d6 from 17, in place of the weapon's own (a Critical Hit doubles it); and `+shillelagh-force` on the attack entry makes the damage Force instead of the weapon's type. Casting it again moves it to the new weapon; the 60 seconds end it; and a weapon dropped because you became Incapacitated loses it. **Limit:** the effect is lost only by those; putting the weapon away outside that path is not tracked. |
 | Hunter's Mark, move | `hunters-mark:move`: a Bonus Action, no slot and no components. Available only when the marked creature is at 0 Hit Points and the mark is live; the same reason is given for any other case. It marks one visible creature within 90 feet and keeps the cast, its duration and the concentration. |
 
-Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Plant Growth, Meld into Stone,
-Starry Wisp, Commune with Nature and Goodberry eating. They need movement, a map,
-free text, a turn-by-turn effect or a new item action. Gust of Wind (#1061) needs three things Edda
-lacks: a movement cost for closing on the caster, a Bonus Action that turns the Line, and a ruled
-fact for protected flames.
+Not yet resolved: Gust of Wind (#1061). It needs three things Edda lacks: a movement cost for
+closing on the caster, a Bonus Action that turns the Line, and a ruled fact for protected flames.
 
 New trusted facts: `srd521_trap` (above), an optional `beast` and
 `strength_save_modifier` in `srd521_spell_defense`, `grounded` in the Wind Wall ruling, and the
@@ -985,6 +982,88 @@ Two answers of the owner are new, both on the caster:
 - The sight and cover that the walls block. The owner rules both for each creature.
 
 Tests: `list_spells_test.go` and `list_spells_integration_test.go`.
+
+## Mass Heal, Regenerate and the Resurrections
+
+- **Mass Heal** shares 700 Hit Points in the order the creatures are chosen:
+  each regains what it's missing until the pool is spent. Whoever regains any
+  also loses Blinded, Deafened and Poisoned. In an encounter it reaches only
+  the caster.
+- **Regenerate** gives 4d8 + 15, then 1 Hit Point at the start of each of the
+  target's turns in a fight, or per 6 seconds of campaign time outside one
+  (`db.SettleRegeneration`), for an hour. Edda tracks no severed parts, and
+  Dispel Magic doesn't end it.
+- **Resurrection** and **True Resurrection** use Raise Dead's death record and
+  GM ruling, with limits of 100 and 200 years. Resurrection refuses a death a
+  year or more old, because the strain on the caster isn't played. True
+  Resurrection also takes an Undead or dust death and ends the curses on a
+  character. Both need a body to touch (a dead character or remains); remains
+  need a recorded maximum in their spell target ruling.
+
+## Foresight, Mind Blank, Heroes' Feast, Holy Aura and Spider Climb
+
+Wards that every class list printing them can cast (#2151, #2153, #2154; #2349
+F06 and F07). Source: SRD 5.2.1 PDF pp. 131, 138-140, 149 and 168, CC-BY-4.0;
+the restrictions are Edda adaptations. Code: `wards.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`; Spider Climb is
+a [buff spell](#buff-spells).
+
+| Spell | Resolves as |
+|---|---|
+| Foresight (9, Bard, Druid, Warlock, Wizard) | One minute of casting, 8 hours. Advantage on the target's D20 Tests, Disadvantage on attack rolls against it. Casting it again ends the earlier one. |
+| Mind Blank (8, Bard, Wizard) | 24 hours. Immunity to Psychic damage and to Charmed; a Charmed condition it already has acts again if the ward ends first. |
+| Heroes' Feast (6, Bard, Cleric, Druid) | Ten minutes of casting and an hour to eat, both spent on the campaign clock. Up to twelve guests get Resistance to Poison damage, Immunity to Frightened and Poisoned, and 2d10 more Hit Point maximum and Hit Points, rolled for each, for 24 hours. A second feast doesn't add to the first. It consumes a `gem-encrusted-bowl` recorded at 1,000 GP or more. |
+| Holy Aura (8, Cleric) | Concentration up to 1 minute. The chosen creatures have Advantage on saving throws, and attack rolls against them have Disadvantage, while they are within 30 feet of the caster. A Fiend or an Undead that hits one with a melee attack makes a Constitution save or is Blinded until the end of its next turn. It needs a `reliquary` recorded at 1,000 GP or more and keeps it. |
+| Spider Climb (2, Sorcerer, Warlock, Wizard) | Concentration up to 1 hour. A Climb Speed equal to the target's Speed; one more target for each slot level above 2. |
+
+The targets are the caster and the owner's other characters. In an encounter,
+Mind Blank and Spider Climb reach the caster only. Holy Aura and Beacon of Hope
+(#949) take the caster and the allies on its side who are in range and not
+behind Total Cover. Foresight and Heroes' Feast take too long to cast in one.
+
+Two parts are text that the narrator applies: Mind Blank's protection from
+magic that reads or finds its target, and walking on walls and ceilings under
+Spider Climb. Edda does not check that the feast's 10-foot space is free.
+
+Tests: `list_spells2_test.go` and `wards_integration_test.go`.
+
+## Banishment, Divine Word, Contagion, Compulsion, Heat Metal and Calm Emotions
+
+Six spells whose saving throw decides where a creature is or what it does
+(#2156; #2349 F07, F09 and F10). Source: SRD 5.2.1 PDF pp. 112, 114, 117, 119,
+125 and 139, CC-BY-4.0; the restrictions are Edda adaptations. All six are
+**encounter only** and take the creatures of the active encounter. Code:
+`save_spells.go` in `internal/rules/srd521`, `internal/combat`, `internal/game`
+and `internal/engine`.
+
+| Spell | Resolves as |
+|---|---|
+| Banishment (4, Cleric, Paladin, Sorcerer, Warlock, Wizard) | Concentration up to 1 minute, one more creature for each slot level above 4. A banished creature is Incapacitated, keeps its place in the turn order and can't be targeted or reached by an area. It comes back when the spell ends. An Aberration, a Celestial, an Elemental, a Fey or a Fiend that is away for the whole minute leaves the encounter for good. |
+| Divine Word (7, Cleric) | A Bonus Action, any number of creatures. A creature that fails suffers the row of the SRD's table for its current Hit Points. A Celestial, an Elemental, a Fey or a Fiend that fails also leaves the encounter. |
+| Contagion (5, Cleric, Druid) | The option is the ability whose saves have Disadvantage while the creature is Poisoned: `contagion:wisdom`. It saves again at the end of each of its turns until it has three successes or three failures. |
+| Compulsion (4, Bard) | Any number of creatures. `compulsion:compel-away` and `compulsion:compel-toward` are the Bonus Action that names the direction. Each Charmed creature moves that way on its next turn, saves again and takes the rest of its turn; it can't attack the caster. |
+| Heat Metal (2, Bard, Druid) | `heat-metal:heat-weapon` or `heat-metal:heat-armor`; `heat-metal:repeat` deals the damage again for a Bonus Action and no slot. A creature that takes the damage saves or drops the weapon. One that keeps the metal has Disadvantage on attack rolls and ability checks until the caster's next turn starts. |
+| Calm Emotions (2, Bard, Cleric) | A ruled area (`srd521_spell_areas`). A foe that fails is Indifferent and stands down until it takes damage or sees an ally take damage. The caster and the Humanoid allies in the area are Immune to Charmed and Frightened, and ones they have are suppressed. `calm-emotions:calm-ward` is the same cast around the caster, for its own side only, and needs no area. |
+
+A creature that leaves for its own plane is not defeated: it gives no
+Experience Points and drops nothing. Its record loses its location, and nothing
+tracks a return.
+
+**Not modelled.**
+
+- Contagion: the Constitution save that an effect must overcome to end the
+  Poisoned condition.
+- Compulsion: any direction other than toward or away from the caster.
+- Heat Metal: an object that isn't a metal weapon or armor in the creature's
+  stat block. A Shield, and a weapon with a wooden shaft or stock, are left
+  out. A creature picks a dropped weapon up again as its turn starts.
+- Calm Emotions: calming a creature that isn't in the encounter, and a chosen
+  effect for each creature. A foe always becomes Indifferent.
+- Banishment: a Sorcerer's Heightened, Extended and Twinned Spell. The preview
+  refuses them.
+
+Tests: `save_spells_test.go` in `internal/rules/srd521` and `internal/combat`,
+and `save_spells_integration_test.go`.
 
 ## Clients and tests
 

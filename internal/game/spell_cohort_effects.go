@@ -349,6 +349,11 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			preview.Options = append(preview.Options, srd521.BeaconOfHopeNote)
 		}
 	}
+	notes, casts, err := wardNotes(ctx, database, campaign, actor, now, preview.Intent)
+	if err != nil {
+		return err
+	}
+	seen, preview.Options = append(seen, casts...), append(preview.Options, notes...)
 	switch preview.Intent.Kind {
 	case srd521.SavingThrow, srd521.SaveDamageResolve, srd521.DeathSave, srd521.CounterspellReact, srd521.MartialAttack, combat.EncounterReact, combat.EncounterEndTurn:
 		bond, err := ReadWardingBond(ctx, database, campaign, actor, now)

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -81,6 +82,9 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		return nil, ErrActionRefresh
 	}
 	ac += combat.Space{Cover: encounter.CoverOf(target, "none")}.CoverBonus()
+	if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
+		return nil, err
+	}
 	attacks := []string{""}
 	if facts.Beast != nil {
 		_, actions, err := facts.Beast.Record()
@@ -175,6 +179,10 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
 				return nil, err
 			}
+			// These attacks are all melee: a roster foe's was chosen as one.
+			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, facts.Bandit == nil || meleeFoeAttack(facts.Bandit)); err != nil {
+				return nil, err
+			}
 		} else {
 			attack.Damage = 0
 		}
@@ -203,9 +211,14 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	if encounter.Haunted(attacker) {
 		incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
 	}
+	if encounter.Seared(attacker) {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.HeatMetalDisadvantage)
+	}
 	if label := encounter.AllyDodge(target, attacker); label != "" {
 		incoming.Disadvantage = append(incoming.Disadvantage, label)
 	}
+	warded := t.Wards.AttackDisadvantage()
+	incoming.Disadvantage = append(incoming.Disadvantage, warded...)
 	strength := facts.Summon == nil
 	switch {
 	case facts.Bandit != nil:
@@ -253,6 +266,9 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 		return nil, err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
+	for _, label := range warded {
+		attack.SourceIDs = append(attack.SourceIDs, srd521.WardSource(label))
+	}
 	if mock != "" {
 		attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
 	}

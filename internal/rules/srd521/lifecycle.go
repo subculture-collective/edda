@@ -104,14 +104,35 @@ func IsLifecycle(kind string) bool {
 	return kind == EndConcentration || kind == WaitMinute || kind == ShortRest || kind == LongRest
 }
 
-// CanEndFeatureConcentration lists the feature fixture spells with a
-// voluntary dismissal through the standard concentration action.
-func CanEndFeatureConcentration(spell string) bool {
-	switch spell {
-	case ScryingSpell, MisleadSpell, ClairvoyanceSpell, SummonDragonSpell, EyebiteSpell, FlamingSphereSpell, EnthrallSpell:
-		return true
+// endFeatureConcentration ends a created character's Concentration, which it
+// can do at any time without an action. The receipt shows the slots left at
+// the level the spell was cast with.
+func endFeatureConcentration(b *Build, sheet *CharacterSheet, entry string, now int) (*EffectReceipt, error) {
+	c := b.Casting.Concentration
+	if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
+		return nil, fmt.Errorf("no %s concentration to end", ConcentrationLabel(c.Spell))
 	}
-	return false
+	level := max(1, c.CastSlotLevel)
+	switch c.Spell {
+	case ScryingSpell, MisleadSpell, SummonDragonSpell, EyebiteSpell:
+		level = max(5, c.CastSlotLevel)
+	case ClairvoyanceSpell:
+		level = 3
+	case FlamingSphereSpell:
+		level = max(2, c.CastSlotLevel)
+	case EnthrallSpell:
+		level = PactSlotLevel(WarlockLevel(sheet))
+	}
+	left, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", level))
+	reason := ConcentrationLabel(c.Spell) + " concentration ended voluntarily; no action or slot cost."
+	if c.Spell == ClairvoyanceSpell {
+		reason = "Clairvoyance sensor concentration ended voluntarily; no action or slot cost."
+	}
+	b.Casting.Concentration = nil
+	if b.Casting.SpellCohort != nil {
+		b.Casting.SpellCohort.Locate = nil
+	}
+	return &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: EndConcentration, Before: c, TimeBefore: now, TimeAfter: now, SlotsBefore: left, SlotsAfter: left, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration", SourceID(c.Spell)}, Reason: reason}, nil
 }
 
 // Lifecycle mutates a detached build under the caller's transaction. Rest means
@@ -123,29 +144,8 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 	if kind == EndConcentration && entry == "" && (CanDismissMajorImage(b, sheet, now) || CanDismissSilentImage(b, sheet, now)) {
 		return DismissMajorImage(b, sheet, now), nil
 	}
-	if b != nil && b.Features != nil && b.Casting != nil && b.Casting.Concentration != nil && CanEndFeatureConcentration(b.Casting.Concentration.Spell) && kind == EndConcentration {
-		spell := b.Casting.Concentration.Spell
-		if sheet == nil || sheet.HP.Value <= 0 || now < 0 || entry != "" {
-			return nil, fmt.Errorf("no %s concentration to end", ConcentrationLabel(spell))
-		}
-		level := fmt.Sprint(max(5, b.Casting.Concentration.CastSlotLevel))
-		if spell == ClairvoyanceSpell {
-			level = "3"
-		}
-		if spell == FlamingSphereSpell {
-			level = fmt.Sprint(max(2, b.Casting.Concentration.CastSlotLevel))
-		}
-		if spell == EnthrallSpell {
-			level = fmt.Sprint(PactSlotLevel(WarlockLevel(sheet)))
-		}
-		left, _ := resourceUses(sheet, "spell-slot-"+level)
-		reason := ConcentrationLabel(spell) + " concentration ended voluntarily; no action or slot cost."
-		if spell == ClairvoyanceSpell {
-			reason = "Clairvoyance sensor concentration ended voluntarily; no action or slot cost."
-		}
-		r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: kind, Before: b.Casting.Concentration, TimeBefore: now, TimeAfter: now, SlotsBefore: left, SlotsAfter: left, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/concentration", SourceID(spell)}, Reason: reason}
-		b.Casting.Concentration = nil
-		return r, nil
+	if b != nil && (b.Features != nil || b.FeatSelection != nil) && b.Casting != nil && b.Casting.Concentration != nil && kind == EndConcentration {
+		return endFeatureConcentration(b, sheet, entry, now)
 	}
 	if b != nil && (b.Features != nil || b.Monk != nil || b.FeatSelection != nil) {
 		switch kind {
