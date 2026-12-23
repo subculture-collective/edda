@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetchVoid } from '../../api/client';
 import { buildCampaignPath } from '../../api/routes';
@@ -13,6 +13,7 @@ const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opac
 // names the questions and choices, and checks the answers against them.
 export function SceneFormControl({ campaignId, form, onSaved }: { readonly campaignId: string; readonly form: SceneForm; readonly onSaved?: () => void }) {
   const client = useQueryClient();
+  const blocks = useId();
   const [answers, setAnswers] = useState<Answers>(() => Object.fromEntries(form.fields.map(f => [f.id, f.value ?? []])));
   const [reviewing, setReviewing] = useState(false);
   const save = useMutation({
@@ -23,9 +24,10 @@ export function SceneFormControl({ campaignId, form, onSaved }: { readonly campa
     onSuccess: () => { onSaved?.(); },
     onSettled: () => { setReviewing(false); void client.invalidateQueries({ queryKey: ['campaign', campaignId] }); },
   });
-  // A question about creatures in the area lists only those chosen for it.
+  // A question about creatures in the area lists only those chosen for it, and
+  // one about a single creature is asked only when that creature is chosen.
   const fields = form.fields.map(f => f.within ? { ...f, options: f.options?.filter(o => answers[f.within ?? '']?.includes(o.id)) } : f)
-    .filter(f => !f.within || f.options?.length);
+    .filter(f => (!f.within || f.options?.length) && (!f.when || answers[f.when.field]?.includes(f.when.option)));
   const values = Object.fromEntries(fields.map(f => [f.id, (answers[f.id] ?? []).filter(v => v !== '' && (!f.options || f.options.some(o => o.id === v)))]));
   const set = (id: string, value: string[]) => { save.reset(); setAnswers(a => ({ ...a, [id]: value })); };
   const review = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); save.reset(); setReviewing(true); };
@@ -58,9 +60,10 @@ export function SceneFormControl({ campaignId, form, onSaved }: { readonly campa
         return <label key={f.id} className="block">{f.label}
           {f.kind === 'number'
             ? <input className={field} type="number" min={f.min ?? 0} max={f.max} step={1} required={!f.optional} value={value[0] ?? ''} onChange={e => set(f.id, [e.target.value])} />
-            : <input className={field} type="text" maxLength={f.max} required={!f.optional} value={value[0] ?? ''} onChange={e => set(f.id, [e.target.value])} />}
+            : <input className={field} type="text" maxLength={f.max} list={f.stat_block ? blocks : undefined} required={!f.optional} value={value[0] ?? ''} onChange={e => set(f.id, [e.target.value])} />}
         </label>;
       })}
+      {form.stat_blocks && <datalist id={blocks}>{form.stat_blocks.map(b => <option key={b} value={b} />)}</datalist>}
       <button type="submit" className={button}>Review answers</button>
     </form>}
   </div>;

@@ -107,7 +107,8 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	// An owner-ruled foe states its stat block only in the encounter.
+	// An owner-ruled foe states its stat block only in the encounter, and one
+	// outside a fight in the owner's ruling on who is here.
 	if foe == nil && encounter != nil {
 		if rf := encounter.RosterOf(creatureID); rf != nil {
 			m, err := rf.Record()
@@ -115,6 +116,11 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 				return nil, ErrActionRefresh
 			}
 			foe, block = rf, &m
+		}
+	}
+	if foe == nil && (encounter == nil || encounter.Status != "active") {
+		if foe, block, err = game.CompanyFoe(ctx, tx, campaignID, creatureID); err != nil {
+			return nil, err
 		}
 	}
 	var dragon *srd521.DraconicManifest

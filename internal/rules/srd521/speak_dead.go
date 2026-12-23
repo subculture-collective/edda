@@ -14,6 +14,7 @@ const SpeakDeadWindowsKey = "srd521_dead_windows"
 const SpeakDeadTargetKey = "srd521_dead_target"
 const SpeakDeadDismiss = "dead-dismiss"
 const SpeakDeadDuration = 600
+const SpeakDeadRangeFeet = 10
 const SpeakDeadRepeat = 10 * 86400
 
 type DeadQuestion struct {

@@ -506,7 +506,7 @@ func attachDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 		d, ok = nil, false
 	}
 	if len(raw) == 0 {
-		ruled, err := readRuledSpellFacts(ctx, database, campaignID)
+		ruled, err := readRuledSpellFacts(ctx, database, campaignID, uuid.Nil)
 		if err != nil {
 			return false, err
 		}
@@ -1337,7 +1337,7 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 	}
 	var ruled *ruledSpellFacts
 	if len(ruling) == 0 || len(defense) == 0 {
-		all, err := readRuledSpellFacts(ctx, database, campaignID)
+		all, err := readRuledSpellFacts(ctx, database, campaignID, caster)
 		if err != nil {
 			return nil, err
 		}

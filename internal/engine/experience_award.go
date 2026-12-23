@@ -6,14 +6,11 @@ import (
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-// experienceAwardedKey marks an NPC whose defeat already earned Experience
-// Points, so a creature that recovers and falls again earns nothing more.
-const experienceAwardedKey = "srd521_experience_awarded"
 
 const experienceSource = "srd-5.2.1:monsters/experience-points-by-challenge-rating"
 
@@ -37,7 +34,7 @@ func awardExperience(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	var counted []uuid.UUID
 	for _, foe := range foes {
 		var awarded bool
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(properties,'{}'::jsonb) ? '`+experienceAwardedKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, foe.ID, campaignID).Scan(&awarded); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(properties,'{}'::jsonb) ? '`+game.ExperienceAwardedKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, foe.ID, campaignID).Scan(&awarded); err != nil {
 			return nil, err
 		}
 		if !awarded {
@@ -64,7 +61,7 @@ func awardExperience(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		slog.WarnContext(ctx, "encounter XP not awarded", "campaign_id", campaignID, "character_id", actorID, "xp", earned, "error", err)
 		return nil, nil
 	}
-	if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+experienceAwardedKey+`}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=ANY($2) AND campaign_id=$3`, encounter.ID.String(), counted, campaignID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+game.ExperienceAwardedKey+`}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=ANY($2) AND campaign_id=$3`, encounter.ID.String(), counted, campaignID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET experience=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, award.After, actorID, campaignID); err != nil {

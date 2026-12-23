@@ -230,6 +230,11 @@ type Resurrection struct {
 	VitalParts    *bool  `json:"vital_parts_intact"`
 }
 
+// NewResurrection is a full ruling on one dead creature.
+func NewResurrection(undead, willing, whole bool) Resurrection {
+	return Resurrection{Profile: resurrectionProfile, UndeadAtDeath: &undead, SpiritWilling: &willing, VitalParts: &whole}
+}
+
 // Raisable reports whether the creature whose stats or properties these are can
 // be raised at campaign second now: its death is recorded (not old age), at most
 // 10 days of it count (Gentle Repose days do not), and a full ruling says it

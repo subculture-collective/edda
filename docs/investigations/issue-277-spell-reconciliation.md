@@ -32,13 +32,12 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 177 | 79 | 83 | 339 |
-| Mechanic keys | 471 | 281 | 368 | 1,120 |
+| Spell records | 186 | 70 | 83 | 339 |
+| Mechanic keys | 500 | 252 | 368 | 1,120 |
 
-Of the records that resolve, 253 go through the shared spell cohort
-(`CohortSpellByID`). Three more are marked as bounded fixtures and are partial:
-Bless (#352), Counterspell (#356) and Shield of Faith (the lifecycle
-fixture). Generic keys such as
+Of the records that resolve, 255 go through the shared spell cohort
+(`CohortSpellByID`). The other one, Bless, casts through its own code for each
+class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
 the records that need them resolve and others do not.
 
@@ -48,19 +47,19 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 311 tracker items own records: mostly the `Resolve <spell> …` items in
+- 288 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
-- 48 records, which no open item owned, are owned by ten
+- 55 records, which no open item owned, are owned by ten
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
 | --- | --- |
-| F01 | Turn-tracked conditions outside encounters: Blindness/Deafness, Charm Person, Charm Monster, Hold Person, Hold Monster, Power Word Stun, Sleep |
-| F02 | Riders and zone saves outside encounters: Chill Touch, Ray of Frost, Shocking Grasp, Ray of Sickness, Ice Storm, Stinking Cloud, Black Tentacles, Vitriolic Sphere |
-| F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Sleep, Ice Storm, Magic Missile |
-| F04 | Shield against an Opportunity Attack hit |
+| F01 | Turn-tracked conditions outside encounters: Blindness/Deafness, Charm Person, Charm Monster, Hold Person, Hold Monster, Power Word Stun, Sleep, Irresistible Dance |
+| F02 | Riders and zone saves outside encounters: Chill Touch, Ray of Frost, Shocking Grasp, Ray of Sickness, Ice Storm, Stinking Cloud, Black Tentacles, Vitriolic Sphere, Spike Growth, Sunburst, Web |
+| F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Sleep, Ice Storm, Magic Missile, Shield of Faith, Conjure Minor Elementals |
+| F04 | Shield against an Opportunity Attack hit, Counterspell against a foe's other spells |
 | F06 | Restoration and revival: Regenerate, Reincarnate, Resurrection, True Resurrection |
 | F07 | Wards and holy areas: Antilife Shell, Forbiddance, Hallow, Sanctuary |
 | F08 | Summons and forms: Conjure Celestial, Conjure Fey, Planar Ally, Giant Insect, Animal Shapes |

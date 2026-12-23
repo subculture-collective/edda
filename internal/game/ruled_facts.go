@@ -52,47 +52,62 @@ type ruledSpellFacts struct {
 	// profile the creature's target facts.
 	target, profile []byte
 	defense         SpellDefense
+	block           ruledFoe
 }
 
-// readRuledSpellFacts returns the facts of each living ruled foe in the
-// campaign's active encounter: distance, sight and cover from the encounter and
-// everything else from the pinned stat block. A ruling written on a creature
-// wins over these.
-func readRuledSpellFacts(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID) (map[uuid.UUID]ruledSpellFacts, error) {
+// readRuledSpellFacts returns the facts of each living creature the owner ruled
+// on. In an active encounter they are its ruled foes: distance, sight and cover
+// from the encounter and everything else from the pinned stat block. Outside one
+// they are the creatures in the company of caster, or of any character when
+// caster is uuid.Nil. A ruling written on a creature wins over these.
+func readRuledSpellFacts(ctx context.Context, database statedb.DBTX, campaignID, caster uuid.UUID) (map[uuid.UUID]ruledSpellFacts, error) {
 	enc, err := ReadEncounter(ctx, database, campaignID)
-	if err != nil || enc == nil || enc.Status != "active" {
+	if err != nil {
 		return nil, err
+	}
+	if enc == nil || enc.Status != "active" {
+		return companyFacts(ctx, database, campaignID, caster, enc)
 	}
 	player := slices.IndexFunc(enc.Actors, func(a combat.EncounterActor) bool { return a.Player })
 	if player < 0 {
 		return nil, nil
 	}
-	caster := enc.Actors[player].ID
-	rulings, err := readBanditAdmissions(ctx, database, campaignID, caster, false)
+	fighter := enc.Actors[player].ID
+	rulings, err := readBanditAdmissions(ctx, database, campaignID, fighter, false)
 	if err != nil {
 		return nil, err
 	}
 	out := map[uuid.UUID]ruledSpellFacts{}
 	for _, f := range joinedFoes(enc, rulings, "") {
-		yes, no, monster := true, false, f.block.monster
-		target, err := json.Marshal(spellTargetFacts{
-			Profile: spellTargetProfile, Actors: []uuid.UUID{caster}, Location: rulings[f.actor.ID].location,
-			Hidden: &no, Distance: f.space.DistanceFeet, Sight: f.space.LineOfSight, Cover: f.space.Cover, Willing: &no,
-			MaxHP: max(monster.HP.Average, f.actor.HP), DexSave: monster.Abilities["dex"].Save,
-		})
+		facts, err := statBlockFacts(fighter, rulings[f.actor.ID].location, f.space, false, f.actor.HP, f.block, f.facts)
 		if err != nil {
 			return nil, err
 		}
-		profile, err := encounterTargetProfile(f.facts, monster.Sizes)
-		if err != nil {
-			return nil, err
-		}
-		// No stat block says whether the creature sleeps.
-		defense := SpellDefense{Profile: defenseProfile, SleepUnstated: true, Sleeps: yes}
-		fillStatBlock(&defense, monster)
-		out[f.actor.ID] = ruledSpellFacts{target: target, profile: profile, defense: defense}
+		out[f.actor.ID] = facts
 	}
 	return out, nil
+}
+
+// statBlockFacts are the facts of a creature with a ruled stat block and hp Hit
+// Points in this space from caster.
+func statBlockFacts(caster, location uuid.UUID, space combat.Space, willing bool, hp int, block ruledFoe, facts combat.FoeFacts) (ruledSpellFacts, error) {
+	yes, no, monster := true, false, block.monster
+	target, err := json.Marshal(spellTargetFacts{
+		Profile: spellTargetProfile, Actors: []uuid.UUID{caster}, Location: location,
+		Hidden: &no, Distance: space.DistanceFeet, Sight: space.LineOfSight, Cover: space.Cover, Willing: &willing,
+		MaxHP: max(monster.HP.Average, hp), DexSave: monster.Abilities["dex"].Save,
+	})
+	if err != nil {
+		return ruledSpellFacts{}, err
+	}
+	profile, err := encounterTargetProfile(facts, monster.Sizes)
+	if err != nil {
+		return ruledSpellFacts{}, err
+	}
+	// No stat block says whether the creature sleeps.
+	defense := SpellDefense{Profile: defenseProfile, SleepUnstated: true, Sleeps: yes}
+	fillStatBlock(&defense, monster)
+	return ruledSpellFacts{target: target, profile: profile, defense: defense, block: block}, nil
 }
 
 // encounterTargetProfile writes the encounter's stat block facts about a
@@ -107,7 +122,7 @@ func encounterTargetProfile(facts combat.FoeFacts, sizes []string) ([]byte, erro
 		out["profile"], out["beast"] = facts.Beast.Profile(), facts.Beast
 	case facts.Foe != nil:
 		out["profile"], out["foe"] = srd521.FoeProfile, facts.Foe
-	default:
+	case len(sizes) != 1:
 		return nil, nil
 	}
 	if len(sizes) == 1 {
@@ -166,13 +181,16 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 	if json.Unmarshal(pc.Stats, &stored) == nil && stored.Areas[spell.ID].Location == *pc.CurrentLocationID && stored.Areas[spell.ID].Pose == "" {
 		return AreaRuling{}, none, nil
 	}
-	ruled, err := readRuledSpellFacts(ctx, database, campaignID)
-	if err != nil || len(ruled) == 0 {
-		return AreaRuling{}, none, err
-	}
 	enc, err := ReadEncounter(ctx, database, campaignID)
 	if err != nil {
 		return AreaRuling{}, "", err
+	}
+	if enc == nil || enc.Status != "active" {
+		return AreaRuling{}, none, nil
+	}
+	ruled, err := readRuledSpellFacts(ctx, database, campaignID, pc.ID)
+	if err != nil || len(ruled) == 0 {
+		return AreaRuling{}, none, err
 	}
 	if !slices.ContainsFunc(enc.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == pc.ID }) {
 		return AreaRuling{}, none, nil

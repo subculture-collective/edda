@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -48,13 +49,24 @@ func ValidBanditDisclosureName(name string) bool {
 	return letters
 }
 
+// ExperienceAwardedKey marks an NPC whose defeat already earned Experience
+// Points, so a creature that recovers and falls again earns nothing more.
+const ExperienceAwardedKey = "srd521_experience_awarded"
+
+// effectMarks are what spells and fights leave on a living creature. They say
+// what happened to it and not what it is, and a fight reads them from the
+// creature, so one that carries them can still be brought into a fight.
+var effectMarks = []string{"srd521_conditions", srd521.CursesKey, srd521.GeasKey, srd521.CharmAwareKey, srd521.HPMaxReductionsKey, srd521.ResistancesKey, srd521.RegenerateKey, srd521.KnockOutKey,
+	srd521.OilCoatingKey, srd521.HeartSightKey, srd521.ScareKey, BefuddlementKey, BurningKey, MagicAuraKey, ExperienceAwardedKey}
+
+// ordinaryBanditNPCData accepts a creature Edda keeps no facts of its own about.
 func ordinaryBanditNPCData(raw []byte) bool {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil || fields == nil {
 		return false
 	}
 	for k := range fields {
-		if strings.HasPrefix(strings.ToLower(k), "srd521_") {
+		if strings.HasPrefix(strings.ToLower(k), "srd521_") && !slices.Contains(effectMarks, k) {
 			return false
 		}
 	}

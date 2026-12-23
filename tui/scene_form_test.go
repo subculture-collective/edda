@@ -59,6 +59,7 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 			{ID: "anchor", Label: "What holds the webs", Kind: game.SceneOne, Options: []game.SceneOption{{ID: "walls", Label: "Two walls"}, {ID: "nothing", Label: "Nothing"}}},
 			{ID: "feet", Label: "Distance", Kind: game.SceneNumber, Max: 60, Optional: true},
 			{ID: "note", Label: "Note", Kind: game.SceneText, Max: 40, Optional: true},
+			{ID: "kind", Label: "What Bones is", Kind: game.SceneText, Max: 40, When: &game.SceneWhen{Field: "inside", Option: "bones"}},
 		},
 	}}
 	f.form.Actor, f.form.Location = f.actor, f.from
@@ -97,6 +98,7 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 	shows("1. Creatures in the area (any of): 1 Bones (20 feet from you), 2 Rattle. Now: Rattle.")
 	shows("2. Behind Half Cover (any of), among those chosen for 1: 1 Bones (20 feet from you), 2 Rattle.")
 	shows("4. Distance (0 to 60).")
+	shows("6. What Bones is (up to 40 characters), if you choose 1 for 1.")
 	if want := []game.SceneSubject{{Spell: "fly"}, {Spell: "web", SlotLevel: 2}}; !reflect.DeepEqual(f.asked, want) {
 		t.Fatalf("asked %+v", f.asked)
 	}
@@ -104,9 +106,10 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 	for bad, why := range map[string]string{
 		"/gm answer":              "Those answers don't fit",
 		"/gm answer 1=3; 3=1":     "Those answers don't fit",
-		"/gm answer 6=1":          "Those answers don't fit",
+		"/gm answer 7=1":          "Those answers don't fit",
+		"/gm answer 1=1; 3=1":     "What Bones is: write 1 to 40 characters on one line.",
 		"/gm answer 3=1; 3=2":     "Those answers don't fit",
-		"/gm answer 1=1":          "What holds the webs: choose one.",
+		"/gm answer 1=2":          "What holds the webs: choose one.",
 		"/gm answer 3=1; 4=61":    "Distance: give a whole number from 0 to 60.",
 		"/gm answer 3=1,2":        "What holds the webs: choose one.",
 		"/gm answer 3=1; 4=2; no": "Those answers don't fit",
@@ -115,9 +118,9 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 		shows(why)
 		u.send("/confirm-gm")
 	}
-	u.send("/gm answer 1=1; 2=1,2; 3=1; 5=Sticky; and old")
+	u.send("/gm answer 1=1; 2=1,2; 3=1; 5=Sticky; and old; 6=Skeleton")
 	shows("Creatures in the area: Bones")
-	shows("Note: Sticky; and old")
+	shows("Note: Sticky; and old What Bones is: Skeleton")
 	if len(f.saved) != 0 {
 		t.Fatalf("saved without confirmation: %+v", f.saved)
 	}
@@ -125,7 +128,7 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 	shows("GM ruling recorded.")
 	// Half Cover holds only for a creature that is inside.
 	want := game.SceneRulingRequest{SceneSubject: f.form.SceneSubject, Actor: f.actor, Location: f.from, Revision: "r1",
-		Values: game.SceneAnswers{"inside": {"bones"}, "half": {"bones"}, "anchor": {"walls"}, "feet": nil, "note": {"Sticky; and old"}}}
+		Values: game.SceneAnswers{"inside": {"bones"}, "half": {"bones"}, "anchor": {"walls"}, "feet": nil, "note": {"Sticky; and old"}, "kind": {"Skeleton"}}}
 	if len(f.saved) != 1 || !reflect.DeepEqual(f.saved[0], want) {
 		t.Fatalf("saved %+v", f.saved)
 	}
@@ -140,10 +143,13 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 	// What isn't answered keeps its present value, and a refusal says why.
 	f.fail = engine.RulingRefusal{Reason: "The scene changed. Refresh and rule again.", Conflict: true}
 	u.send("/gm scene web slot=2")
-	u.send("/gm answer 3=2")
+	u.send("/gm answer 3=2; 6=Skeleton")
 	u.send("/confirm-gm")
 	shows("Ruling refused, and nothing was recorded. The scene changed.")
 	if got := f.saved[1].Values["inside"]; !reflect.DeepEqual(got, []string{"rattle"}) {
 		t.Fatalf("kept %v", got)
+	}
+	if got := f.saved[1].Values["kind"]; got != nil {
+		t.Fatalf("answered a question that wasn't asked: %v", got)
 	}
 }

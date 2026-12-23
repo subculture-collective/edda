@@ -15,7 +15,7 @@ No model tool writes them.
 | `POST /campaigns/{id}/character/geas-violation` | `actor_id`, `cast_id`, `target_id` and `act` ([below](#an-act-against-a-geas)) | One pending act in `player_characters.stats.srd521_geas_violation` and a history entry. |
 | `PUT /campaigns/{id}/rulings/space` | `actor_id`, `location_id` and either `teleport` or `large_room` ([Goliath traits](species-traits-goliath.md#gm-rulings-on-space)) | `player_characters.stats.srd521_teleport` or `srd521_large_form_space`, and a history entry. |
 | `POST /campaigns/{id}/rulings/creature-between` | `actor_id`, `location_id`, `revision`, `creature_id` (null withdraws), `size` when the record allows two, and `foe_ids` | One ruling on [the creature between a Halfling and its foes](species-traits-halfling.md#a-creature-in-the-way) in `player_characters.stats.srd521_creature_between` and a history entry. |
-| `POST /campaigns/{id}/rulings/spell-scene` | `actor_id`, `location_id`, `spell`, `choice` and `slot_level` when the form has them, `revision`, and `values` ([below](#what-a-spell-asks-about-the-scene)) | The spell's scene facts on the caster, listed under [Trusted facts](spell-cohort.md#trusted-facts), and a history entry. |
+| `POST /campaigns/{id}/rulings/spell-scene` | `actor_id`, `location_id`, `spell`, `choice` and `slot_level` when the form has them, `revision`, and `values` ([below](#what-a-spell-asks-about-the-scene)) | The spell's scene facts on the caster, and on the creatures and characters the answers are about, listed under [Trusted facts](spell-cohort.md#trusted-facts), and a history entry. |
 
 ## What a spell asks about the scene
 
@@ -33,7 +33,9 @@ gets it.
 | `text` | One line of up to `max` characters |
 
 A field with `within` applies only to the creatures chosen for the field it
-names, such as cover inside an area. `value` is what holds now. `needed` is true
+names, such as cover inside an area. A field with `when` is asked only once its
+`option` is chosen in its `field`. A `text` field with `stat_block` takes a name
+from the form's `stat_blocks`. `value` is what holds now. `needed` is true
 while the spell can't be used without an answer.
 
 Send the answers in `values`, a list of strings for each field ID. The server
@@ -44,6 +46,10 @@ creatures 5 and 90 feet away can't stand in one 20-foot-radius Sphere.
 
 The forms cover:
 
+- who is with the caster outside a fight, for every spell that reaches someone
+  ([below](#who-is-with-you));
+- whose remains the caster can touch ([below](#the-dead));
+- what a corpse answers, for [Speak with Dead](#speak-with-dead);
 - area spells, from Burning Hands to Sunburst, and a Dragonborn's Breath
   Weapon: who is in the area, their cover, the objects in it, and what one
   spell needs besides, such as what holds a Web or who stands by the hot side
@@ -65,8 +71,9 @@ answers for Augury, Divination, Commune, Druidcraft, Mass Cure Wounds, Chain
 Lightning, Chromatic Orb, Create Food and Water, Geas, Find Familiar and Find
 Steed. The next one asks again.
 
-Some effects last while creatures come and go. `live_areas` in
-`GET /rulings/scene` lists a form for each of the caster's own: an area such as a
+Some answers and effects last while creatures come and go. `live_areas` in
+`GET /rulings/scene` lists who is with the caster, whose remains lie within
+reach, and a form for each of the caster's own effects: an area such as a
 Web, fire that reaches the webs, the light of Daylight, a Guardian of Faith, the
 stone that holds a caster, and a Nature's Sanctuary.
 
@@ -75,13 +82,49 @@ stone that holds a caster, and a Nature's Sanctuary.
   effects are under **GM rulings**.
 - **Terminal.** `/gm scene` asks what the last previewed spell needs.
   `/gm scene SPELL[:OPTION] [slot=LEVEL]` asks for one by name, as `/spell`
-  writes it, and `/gm` lists the lasting effects with their commands. Answer by
+  writes it, `/gm scene company` asks who is with the caster and
+  `/gm scene bodies` whose remains lie within reach, and `/gm` lists the lasting effects with their commands. Answer by
   number, such as `/gm answer 1=1,2; 2=15`, then `/confirm-gm`. `none` chooses
   nobody or leaves a question blank. A question you leave out keeps its present
   answer.
 
 Still without a form: the Beast that carries an Animal Messenger, and where
 Prismatic Spray's violet ray sends a creature.
+
+### Who is with you
+
+Outside a fight a spell reaches nobody but the caster until the owner says who
+is there. The form offers the owner's other living characters in the same place
+and the creatures the caster knows there, and asks:
+
+- which of them the caster sees with nothing in the way;
+- which are within 5 feet, and how far away the farthest of the others is. Edda
+  counts all the others as that far away;
+- which creatures are willing to have a spell cast on them. The owner's own
+  characters always are;
+- what each creature is: any of the 330 stat blocks in SRD 5.2.1, by name, such
+  as Commoner. Only the [Bandit](bandit-encounter.md), the
+  [Wolf and Brown Bear](beast-encounter.md) and the [roster foes](foe-roster.md)
+  can fight. The others give a creature its Armor Class, saving throws, size,
+  type, Resistances and Immunities for a spell to read.
+
+A creature with no recorded Hit Points gets its stat block's average. The answer
+holds until the caster leaves or a fight starts, so one answer serves many
+spells. A stat block that offers two sizes counts as Medium when Medium is one
+of them. What a stat block leaves to the GM isn't applied, such as the damage
+type a Half-Dragon resists.
+
+Naming a creature here changes nothing for a spell that works only in a fight,
+such as Charm Person.
+
+### The dead
+
+A spell on the dead needs remains within 5 feet. The form offers the owner's
+dead characters and the dead creatures the caster knows in the same place, with
+how long ago each died. It asks only what the spell reads: whether only bones
+are left, whether the spirit is free and willing to return, whether the body
+lacks a part it needs to live, and what the creature was. Edda refuses bodies
+that turned to dust and deaths it has no time for, whatever the answers say.
 
 ## Consulting a book
 
@@ -201,8 +244,10 @@ and the Web controls do not retry writes.
 A creature whose Hit Points are uninitialized gets the stat block's average
 when it joins. A creature with recorded Hit Points keeps them, and is offered
 only for a stat block whose average is at least that many. A creature is not
-eligible if its NPC data carries any `srd521_` property, which covers one that
-already awarded XP. A ruled foe uses its default behaviour, with no `tactic`,
+eligible if its NPC data carries a `srd521_` property that says what it is, such
+as a pinned stat block. What a spell or an earlier fight left on it doesn't
+matter: a creature under a Geas, one with a condition and one that already gave
+XP can all fight, and the last gives no XP again. A ruled foe uses its default behaviour, with no `tactic`,
 special form or declared pack ally.
 
 ### Spells and weapons against a ruled foe
@@ -730,7 +775,9 @@ The owner can specify an actor's private patron identity via `patron_id` in the 
 
 ## Speak with Dead
 
-`PUT /character/speak-with-dead` privately authorizes a known, recorded corpse for the eligible caster. Use a corpse ID and recorded death time, mouth and death creature type, languages known in life, and GM-authored intelligible questions. Lifetime knowledge permits brief, cryptic or repetitive responses (untruthful only when antagonistic/recognized as enemy); unknown post-death or future facts return no knowledge. A real cast spends a slot and targets known remains within 10 feet; ten days between targetings are enforced on the corpse across casters. Ask up to five questions in ten minutes via `/spell speak-with-dead:dead-ask-<uuid>`. The effect never revives or returns a soul. Dismiss with `/spell speak-with-dead:dead-dismiss`.
+Preview Speak with Dead to get its form, or use `/gm scene speak-with-dead` in the terminal. Choose the corpse, say whether it still has a mouth and which language it knew, and write up to five questions, each with a brief answer. A question with no answer is one the corpse can't answer. The player asks those questions one at a time once the spell is cast.
+
+`PUT /character/speak-with-dead` does the same without a form: it privately authorizes a known, recorded corpse for the eligible caster. Use a corpse ID and recorded death time, mouth and death creature type, languages known in life, and GM-authored intelligible questions. Lifetime knowledge permits brief, cryptic or repetitive responses (untruthful only when antagonistic/recognized as enemy); unknown post-death or future facts return no knowledge. A real cast spends a slot and targets known remains within 10 feet; ten days between targetings are enforced on the corpse across casters. Ask up to five questions in ten minutes via `/spell speak-with-dead:dead-ask-<uuid>`. The effect never revives or returns a soul. Dismiss with `/spell speak-with-dead:dead-dismiss`.
 
 A Warlock of own class level 7 or higher can explicitly choose **Whispers of the Grave**. Use `/spell speak-with-dead:whispers` (no slot parameter). It uses the same recorded corpse and lifetime question owner, including all components and the ten-day targeting rule; it does not prepare a Pact Magic spell or grant any undead control.
 

@@ -224,7 +224,7 @@ func confirmResurrection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		r.Results = append(r.Results, entry)
 	}
 	if t.Kind == "remains" {
-		if err := guarded(ctx, tx, `UPDATE npcs SET alive=true,hp=$3,properties=properties`+cleared+`-'srd521_remains',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, t.ID, campaignID, t.MaxHP); err != nil {
+		if err := guarded(ctx, tx, `UPDATE npcs SET alive=true,hp=$3,properties=properties`+cleared+game.ClearedRemains+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, t.ID, campaignID, t.MaxHP); err != nil {
 			return err
 		}
 		if _, err := endCreatureConditions(ctx, tx, campaignID, t.ID, poison); err != nil {
