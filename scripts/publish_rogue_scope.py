@@ -83,7 +83,7 @@ def main():
     for n,dep in relations:
         if dep not in idmap:idmap[dep]=call('GET',f'repos/subculture-collective/edda/issues/{dep}')['id']
         once(f'edge:{n}:{dep}',lambda n=n,dep=dep:call('POST',f'repos/subculture-collective/edda/issues/{n}/dependencies/blocked_by',dict(issue_id=idmap[dep])))
-    spec=importlib.util.spec_from_file_location('roadmap',Path('/home/onnwee/.codex/skills/manage-roadmaps-and-issues/scripts/roadmap.py'))
+    spec=importlib.util.spec_from_file_location('roadmap',Path.home() / '.codex/skills/manage-roadmaps-and-issues/scripts/roadmap.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     api=module.GitHub('subculture-collective/edda',runner=lambda args,**kw:subprocess.run(['rtk','proxy']+args,**kw))
     once('project-metadata',lambda:api.add_to_project({x['key']:x['issue'] for x in owned},{x['key']:'M' for x in owned},True,print))

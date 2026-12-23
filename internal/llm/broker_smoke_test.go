@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-//	Run with: BROKER_SMOKE=1 BROKER_ENDPOINT=http://10.0.0.50:11434 BROKER_APIKEY=... \
+//	Run with: BROKER_SMOKE=1 BROKER_ENDPOINT=http://192.0.2.50:11434 BROKER_APIKEY=... \
 //	  go test -tags=smoke -run TestBrokerSmoke ./internal/llm -v
 func TestBrokerSmoke(t *testing.T) {
 	if os.Getenv("BROKER_SMOKE") != "1" {

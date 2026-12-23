@@ -3,7 +3,7 @@
 ROOT accepted the POST-WARLOCK release after PR #2046 head
 `11f18dc15b1e214e6fe829a28177a32ebd0c39a1`, merged as
 `4b703526c2a0aa05d68dd4bfe721430dc686625e`. The original release path is
-`/home/onnwee/.local/state/edda-overnight-219965e8/caster-publication/accepted-post-warlock-parent-baselines.json`.
+`~/.local/state/edda-overnight-219965e8/caster-publication/accepted-post-warlock-parent-baselines.json`.
 The committed gzip copy decompresses to its exact raw SHA-256
 `2a14082c35d68c6859490194738c74a6b820f81737ff6b81cd2ddf57fbbc4524`.
 No main merge or source regeneration was needed for this sidecar policy.

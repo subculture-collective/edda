@@ -821,7 +821,7 @@ Create `docs/playtest/README.md` with:
 ## Before continuing a campaign
 
 1. Confirm local API health: `curl http://localhost:18080/api/healthz`.
-2. Confirm broker health: `curl http://10.0.0.50:11434/api/models`.
+2. Confirm broker health: `curl http://192.0.2.50:11434/api/models`.
 3. Use 900s client timeouts for blocking `/action` calls.
 4. Expect transient 502s from the model broker; retry once after health recovers.
 
@@ -962,7 +962,7 @@ git commit -m "test: cover mechanics state changes at API boundary"
 
 ```bash
 curl -fsS http://localhost:18080/api/healthz
-curl -fsS http://10.0.0.50:11434/api/models >/tmp/edda-models.json
+curl -fsS http://192.0.2.50:11434/api/models >/tmp/edda-models.json
 ```
 
 Expected: API returns `{"engine_ready":true,"status":"ok"}` and broker lists the Ollama models.

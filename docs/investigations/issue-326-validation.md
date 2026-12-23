@@ -1,6 +1,6 @@
 # Monk decision validation
 
-Base: `3edec0379e876d30aa611bffa50674f731f61786`; branch `feat/monk-playable-fixtures`; T3-prepared isolated checkout `/home/onnwee/Work/Worktrees/edda/t3-9ae69ec7-e56bdd23461f4071` (physical path under /home/shared). Common Git directory: /home/shared/Work/Subcult/Games/edda/.git. GitHub origin is subculture-collective/edda; Gitea push URL is DISABLED-github-is-the-source. Initial checkout was clean and HEAD matched fresh origin/main.
+Base: `3edec0379e876d30aa611bffa50674f731f61786`; branch `feat/monk-playable-fixtures`; T3-prepared isolated checkout `~/Work/Worktrees/edda/t3-9ae69ec7-e56bdd23461f4071`. Common Git directory: ~/Work/Subcult/Games/edda/.git. GitHub origin is subculture-collective/edda; Gitea push URL is DISABLED-github-is-the-source. Initial checkout was clean and HEAD matched fresh origin/main.
 
 The pinned PDF hash matches 8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87. Direct PDF49-52 audit and Monk/Open Hand/advancement/multiclass comparators pass:77+17 records,20 actual progression rows,449 Monk contrary controls,12 multiclass rows/180 cells. Source metadata, attribution and adaptation provenance remain unchanged. Source-derived numeric witnesses also check ten D12 Palm results, floor-half damage, setup/termination Focus separation, and optional Martial Arts die replacement with the ability modifier retained once; Spear normal/Versatile source is directly checked on PDF91.
 

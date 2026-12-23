@@ -32,7 +32,7 @@ services:
     restart: unless-stopped
     env_file: ${EDDA_ENV_FILE:-.env}
     ports:
-      - "${EDDA_BIND_ADDRESS:-10.0.0.56}:${GM_API_HOST_PORT:-3034}:8080"
+      - "${EDDA_BIND_ADDRESS:-127.0.0.1}:${GM_API_HOST_PORT:-3034}:8080"
     volumes:
       # ChatGPT sign-in credentials; the server rewrites them on each refresh.
       - chatgpt-auth:/app/chatgpt
@@ -53,7 +53,7 @@ services:
     container_name: ${EDDA_WEB_CONTAINER_NAME:-edda-web}
     restart: unless-stopped
     ports:
-      - "${EDDA_BIND_ADDRESS:-10.0.0.56}:${GM_WEB_HOST_PORT:-3035}:80"
+      - "${EDDA_BIND_ADDRESS:-127.0.0.1}:${GM_WEB_HOST_PORT:-3035}:80"
     depends_on:
       api:
         condition: service_healthy

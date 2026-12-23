@@ -3,7 +3,7 @@
 The native Gitea CI workflow retains the backend `task test` job, then builds
 and validates the frontend Docker image. Pull requests build without production
 credentials. Pushes to `main` and manual dispatches on `main` deploy the exact
-verified revision to Dozor's existing `edda-web` container, Compose service `web`.
+verified revision to the production server's existing `edda-web` container, Compose service `web`.
 Other branches do not activate production.
 
 The frontend uses an operator-reviewed service-only Compose baseline derived from

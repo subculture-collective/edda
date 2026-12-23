@@ -100,8 +100,16 @@ reject_localhost_defaults() {
   esac
 
   if [[ "${EDDA_LLM_PROVIDER:-}" == "ollama" ]]; then
-    [[ "$EDDA_LLM_OLLAMA_ENDPOINT" == "http://10.0.0.50:11434" ]] || die "EDDA_LLM_OLLAMA_ENDPOINT must be exactly 'http://10.0.0.50:11434' for production"
-    [[ "$EDDA_LLM_OLLAMA_EMBEDDINGENDPOINT" == "http://10.0.0.50:11434" ]] || die "EDDA_LLM_OLLAMA_EMBEDDINGENDPOINT must be exactly 'http://10.0.0.50:11434' for production"
+    require_var EDDA_LLM_OLLAMA_ENDPOINT
+    require_var EDDA_LLM_OLLAMA_EMBEDDINGENDPOINT
+    local name value
+    for name in EDDA_LLM_OLLAMA_ENDPOINT EDDA_LLM_OLLAMA_EMBEDDINGENDPOINT; do
+      value=${!name}
+      [[ "$value" =~ ^https?://[^/:@]+(:[0-9]+)?(/.*)?$ ]] || die "$name must be an http(s) URL for production"
+      case "$value" in
+        *://localhost*|*://127.*|*://\[::1\]*) die "$name must not point at localhost for container deployment" ;;
+      esac
+    done
   fi
 }
 

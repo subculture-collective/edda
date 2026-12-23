@@ -16,7 +16,7 @@ A single complete read under the coordinator lock saved all 1,888 graph rows and
 - Registry, journal, active halt, immutable IDS bytes, milestone sidecar and original 502 packet hashes were unchanged across reconciliation. No native mutations occurred.
 
 Evidence is retained only in the dedicated authority diagnostics directory:
-`/home/onnwee/.local/state/edda-overnight-219965e8/caster-publication/diagnostics/chunk-followup/`.
+`~/.local/state/edda-overnight-219965e8/caster-publication/diagnostics/chunk-followup/`.
 It contains `graph.json`, `metadata.json`, `snapshot.json`, `report.json`, `old-identity-report.json`, `validated-partial.json`, the diagnostic script and `hashes.json`.
 
 | Artifact | SHA-256 |

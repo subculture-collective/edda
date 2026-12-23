@@ -3,11 +3,11 @@
   "package_sha256": "a27066d3ea03181b3cdcff196b0a5c2c9ab6432db71f5230565d9fb0d93a82fe",
   "root_publication": {
     "issue-331-root-parent-publication-receipt.json": {
-      "source": "/home/onnwee/.local/state/edda-overnight-219965e8/caster-publication/root-warlock-parent-publication-receipt.json",
+      "source": "~/.local/state/edda-overnight-219965e8/caster-publication/root-warlock-parent-publication-receipt.json",
       "sha256": "53e8b461f52d2010ef488612886b80c9ee31347991a2a09ba7eae6af9498811e"
     },
     "issue-331-root-parent-publication-journal.json": {
-      "source": "/home/onnwee/.local/state/edda-overnight-219965e8/caster-publication/root-warlock-parent-publication.json",
+      "source": "~/.local/state/edda-overnight-219965e8/caster-publication/root-warlock-parent-publication.json",
       "sha256": "4b403e2bfaa0bfe2e222f21054401dbf6afb468990492ea4385702d996f0c9e1"
     }
   },
