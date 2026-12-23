@@ -24,7 +24,7 @@ import { HudPanel } from '../components/layout/HudPanel';
 import { TabBar } from '../components/layout/TabBar';
 import { LogPanel } from '../components/logs/LogPanel';
 import { ChoiceList } from '../components/narrative/ChoiceList';
-import { AskedCheckCard, StagedFightCard } from '../components/narrative/AskedCheckCard';
+import { AskedCheckCard, AskedPaymentCard, GoodsCard, StagedFightCard } from '../components/narrative/AskedCheckCard';
 import { NarrativePanel } from '../components/narrative/NarrativePanel';
 import type { NarrativeEntryItem } from '../components/narrative/NarrativeEntry';
 import { ReturnReminder } from '../components/narrative/ReturnReminder';
@@ -43,6 +43,8 @@ import { useCampaign } from '../hooks/useCampaign';
 import { useDiscoveryBadge } from '../hooks/useDiscoveryBadge';
 import { useNarrative, type UseNarrativeResult } from '../hooks/useNarrative';
 import { useRefreshAfterTurn } from '../hooks/useRefreshAfterTurn';
+import { tradeAction } from '../lib/coins';
+import { preparedActionProblem } from '../lib/preparedAction';
 import type { StartupPlaySeed } from '../lib/startupWorkflow';
 
 const playTabs = [
@@ -435,13 +437,9 @@ function NarrativeTab({
   // A prepared action opens in Character, where the player confirms it.
   const prepare = async (request: (actorId: string) => Promise<ActionPreview>): Promise<boolean> => {
     if (!campaignId || !character.data) return false;
-    try {
-      if (sessionStorage.getItem(`edda:prepared-action:${campaignId}:${character.data.id}`)) {
-        setTextError('Resolve the previous prepared action in Character before preparing another.');
-        return false;
-      }
-    } catch {
-      setTextError('This browser cannot retain a prepared action. Use Character to continue.');
+    const problem = preparedActionProblem(campaignId, character.data.id);
+    if (problem) {
+      setTextError(problem);
       return false;
     }
     const sequence = ++textRequest.current;
@@ -471,6 +469,10 @@ function NarrativeTab({
   };
   const askedCheck = isSRD ? character.data?.asked_check : undefined;
   const stagedFight = isSRD && !askedCheck ? character.data?.staged_fight : undefined;
+  // One card at a time: what the story waits for comes before a shop that stays.
+  const economy = isSRD && !askedCheck && !stagedFight ? character.data?.sheet?.economy : undefined;
+  const askedPayment = economy?.charge?.story ? economy.charge : undefined;
+  const goods = askedPayment ? [] : economy?.offers?.filter(offer => offer.story) ?? [];
 
   // Issue #410: Only show combat UI in light/crunch rules modes.
   const rulesMode = campaign?.rules_mode ?? 'narrative';
@@ -555,13 +557,27 @@ function NarrativeTab({
           }}
         />
       ) : null}
+      {askedPayment && campaignId ? (
+        <AskedPaymentCard
+          charge={askedPayment}
+          disabled={isLoading || isPreparing || character.isFetching}
+          onPay={() => { void prepare(actorId => previewCharacterAction(campaignId, { actor_id: actorId, kind: 'coin-payment', entry_id: askedPayment.id })); }}
+        />
+      ) : null}
+      {goods.length > 0 && campaignId ? (
+        <GoodsCard
+          offers={goods}
+          disabled={isLoading || isPreparing || character.isFetching}
+          onTrade={offer => { void prepare(actorId => previewCharacterAction(campaignId, { actor_id: actorId, ...tradeAction(offer) })); }}
+        />
+      ) : null}
 
       <div className="game-composer-feedback" aria-live="polite">
         <ThinkingIndicator status={currentStatus} />
         {error ? <ErrorPanel message={error} /> : null}
         {canRetry ? <button type="button" className="hud-btn hud-btn-secondary mt-3" onClick={retryAction} disabled={isLoading || connectionStatus !== 'open'}>Retry previous action</button> : null}
         {textError ? <ErrorPanel message={textError} /> : null}
-        {isSRD && !askedCheck && !stagedFight ? <p className="text-sm text-pewter">Write what your character does. Fights, spells, items and rests are on the character sheet.</p> : null}
+        {isSRD && !askedCheck && !stagedFight && !askedPayment && goods.length === 0 ? <p className="text-sm text-pewter">Write what your character does. Fights, spells, items and rests are on the character sheet.</p> : null}
       </div>
 
       <PlayerInput suggestions={assistance.isError ? [] : assistance.data?.candidates} className="game-action-form" onSendAction={sendText} disabled={connectionStatus === 'connecting'} isLoading={isLoading || isPreparing} autoFocus />

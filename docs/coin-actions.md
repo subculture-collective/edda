@@ -43,11 +43,32 @@ the same three parts as `paid=2pp`, `change=5gp` and `received=7gp,5sp`, plus
 Coins handed over minus change must equal the price, and the holding must
 contain every coin handed over. No denomination is exchanged.
 
+A preview may leave `intent.coins` out. The server then picks coins from the
+holding and returns them in the preview's intent: the exact price when the coins
+can make it, and otherwise the least change (`Coins.SuggestPayment`). For a sale
+it picks the fewest Gold, Silver and Copper Pieces. A confirmation always names
+its coins, so send the previewed intent back.
+
 Preview writes nothing and reads only the actor's own holding. Web and TUI use
 `game.PrepareStoredAction` and `engine.ConfirmAction`. One transaction writes
 the counts, uses the GM records, records a lifestyle choice or moves an item,
 saves the private operands in `srd521_coin_receipts`, and appends the public
 history. The same action ID and request returns the saved result.
+
+## Prices and shops in the story
+
+The [storyteller](srd-5.2.1-story-turns.md#prices-shops-and-items) opens charges
+and offers of its own, marked `story` in their facts and on the character sheet.
+They work as the owner's do, with these differences:
+
+- The next story turn withdraws an unpaid charge from the story, unless the
+  storyteller asks again. The owner's own charge stays, and the storyteller can't
+  ask for a payment while one is open.
+- An offer from the story isn't used up by a trade. It stays at its location
+  until the storyteller changes what is on offer there.
+- The history entry of a paid price names the amount and what it was for, because
+  the story has already told both.
+- The storyteller can't offer magic items.
 
 ## GM rulings
 
@@ -73,7 +94,7 @@ player action or a withdrawal names. Deleting a lifestyle period closes it and
 its unused marks. Deleting a valuable also withdraws its offers. A recorded
 lifestyle choice cannot be deleted.
 
-Public history never carries a holding, tendered coins, a charge's price or
+Public history never carries a holding, tendered coins, an owner's charge's price or
 label, a valuable or its value, or a character's chosen lifestyle.
 
 ## Magic items
@@ -113,11 +134,13 @@ without the amount.
 ## Player controls
 
 - **Web.** The Character tab shows the holding, charge, offers and lifestyle
-  period. The action menu lists each action. Type the coins, preview, then
-  confirm; empty boxes preview the price.
+  period. **Pay**, **Buy** and **Sell** there prepare the action with coins that
+  fit, and you confirm it in the action menu. The menu also lists each action.
+  Leave its coin boxes empty, or type the coins you want to use, and preview again.
 - **TUI.** `/coins` lists the holding and what can be done. Then `/pay`,
   `/lifestyle`, `/provision`, `/buy` or `/sell`, followed by `/confirm-coins`
-  or `/cancel-coins`. Write coins as `2pp 5gp change 1sp`.
+  or `/cancel-coins`. The preview picks coins that fit. To choose them yourself,
+  write them after the command as `2pp 5gp change 1sp`.
 
 A mundane ammunition offer buys one source-listed bundle. The preview and
 receipt show its piece count, and its inventory stack holds that many usable
@@ -179,8 +202,9 @@ rarity values (pp. 205–206).
 
 ## Edda adaptations
 
-- An offer and a charge each cover one deal; the confirmed action uses it up.
-  There is no stock, haggling or standing shop.
+- An owner's offer and a charge each cover one deal; the confirmed action uses it
+  up. There is no stock or haggling, and the only standing shops are the
+  storyteller's.
 - A bought item is one unit of the listed row, including a row sold as a
   bundle. It is stored with `srd521_item` and an acquisition record naming the
   purchase. No resolver reads that identity, so it enables no property,

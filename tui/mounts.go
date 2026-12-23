@@ -47,7 +47,7 @@ type loadConfirmedMsg struct {
 
 const namedBackpackUsage = "Use /as ACTOR-UUID /backpack BAG-ID [ITEM-ID ...] with exact UUIDs."
 
-const mountUsage = "Mounts: /mounts · /backpack BAG-ID [ITEM-ID...] · /load ANIMAL [GEAR...] · /hitch VEHICLE [team ANIMAL... [cargo GEAR...]] · /repair VESSEL HITPOINTS COINS [change COINS]; name each by its /mounts number. A load or hitch with nothing named empties it; confirm with /confirm-load or /cancel-load, and a repair with /confirm-coins."
+const mountUsage = "Mounts: /mounts · /backpack BAG-ID [ITEM-ID...] · /load ANIMAL [GEAR...] · /hitch VEHICLE [team ANIMAL... [cargo GEAR...]] · /repair VESSEL HITPOINTS [COINS [change COINS]]; name each by its /mounts number. A load or hitch with nothing named empties it; confirm with /confirm-load or /cancel-load, and a repair with /confirm-coins."
 
 var mountCommands = []string{"/mounts", "/backpack", "/load", "/hitch", "/repair", "/confirm-load", "/cancel-load"}
 

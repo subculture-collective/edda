@@ -346,6 +346,8 @@ action checks reach and state when the player tries to open it.
 
 [Coin actions](coin-actions.md#gm-rulings) add owner-only routes under
 `/campaigns/{id}/economy/`. Their history entries name the kind of ruling only.
+The storyteller also [names prices and opens shops](srd-5.2.1-story-turns.md#prices-shops-and-items).
+A price it asks for never replaces a charge of yours.
 
 ## Transport rulings
 

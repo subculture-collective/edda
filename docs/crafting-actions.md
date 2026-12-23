@@ -254,7 +254,7 @@ apart, in `srd521_coin_receipts`.
   project, or a crafting tool or tool proficiency. The action menu starts a
   project and records a workday.
 - **TUI.** `/craft` lists products, helpers and open projects by number. Then
-  `/make N COINS [with H …]` or `/workday P [DAY]` (the current day if left
+  `/make N [COINS] [with H …]` or `/workday P [DAY]` (the current day if left
   out), followed by `/confirm-craft` or `/cancel-craft`. `/as` works with all
   three.
 

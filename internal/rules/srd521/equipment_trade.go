@@ -147,4 +147,7 @@ type SheetOffer struct {
 	PriceCP   int64  `json:"price_cp,omitempty"`
 	// Unavailable says why the offer cannot be traded now.
 	Unavailable string `json:"unavailable,omitempty"`
+	// Story is set when the storyteller made the offer. A trade doesn't use it
+	// up.
+	Story bool `json:"story,omitempty"`
 }

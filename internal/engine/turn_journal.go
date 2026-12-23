@@ -278,6 +278,9 @@ func (e *Engine) finalizeAttempt(ctx context.Context, tc *TurnContext, id uuid.U
 		if met, err = settleStagedFight(ctx, tx, tc, met); err != nil {
 			return err
 		}
+		if err := settleAskedPayment(ctx, tx, tc); err != nil {
+			return err
+		}
 	}
 	data, err := marshalAppliedToolCalls(tc.Applied)
 	if err != nil {

@@ -69,7 +69,7 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		}
 	}
 	if plan.Choice != nil {
-		record, err := insertEconomyRecord(ctx, tx, campaignID, &actorID, game.RecordLifestyleChoice, plan.Choice.PeriodID.String(), plan.Choice)
+		record, err := game.OpenEconomyRecord(ctx, tx, campaignID, &actorID, game.RecordLifestyleChoice, plan.Choice.PeriodID.String(), plan.Choice)
 		if err != nil {
 			return nil, err
 		}

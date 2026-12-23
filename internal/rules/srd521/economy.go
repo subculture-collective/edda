@@ -69,6 +69,8 @@ type PendingCharge struct {
 	ID      string `json:"id"`
 	Label   string `json:"label"`
 	PriceCP int64  `json:"price_cp"`
+	// Story is set when the storyteller named the price in the story.
+	Story bool `json:"story,omitempty"`
 }
 
 // SheetEconomy is the owner-only coin state on the character sheet.

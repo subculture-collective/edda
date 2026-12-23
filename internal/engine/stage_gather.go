@@ -111,5 +111,11 @@ func (e *Engine) gatherSRDStory(ctx context.Context, tc *TurnContext, state *gam
 	if state.StagedFight, err = game.ReadStagedFight(ctx, e.baseDB, tc.CampaignID, state.Player.ID); err != nil {
 		return err
 	}
+	if state.AskedPayment, err = game.ReadAskedPayment(ctx, e.baseDB, tc.CampaignID, state.Player.ID); err != nil {
+		return err
+	}
+	if state.GoodsOnOffer, err = game.ReadGoodsOnOffer(ctx, e.baseDB, tc.CampaignID, state.Player); err != nil {
+		return err
+	}
 	return nil
 }

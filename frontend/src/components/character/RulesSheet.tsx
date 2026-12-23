@@ -1,7 +1,11 @@
+import { useEffect, useRef, useState } from 'react';
+import { previewCharacterAction } from '../../api/characters';
 import type { ActionPreview, CharacterSheetProjection, CheckReceipt as Receipt, DerivedValue } from '../../api/types';
 import { advancingFixture } from '../../lib/advancement';
 import { formatCampaignSeconds } from '../../lib/campaignTime';
+import { tradeAction } from '../../lib/coins';
 import { concentrationName } from '../../lib/concentrationName';
+import { preparedActionProblem } from '../../lib/preparedAction';
 import { ActionPreviewPanel } from './ActionPreviewPanel';
 import { CheckReceipt } from './CheckReceipt';
 import { CoinSection } from './CoinSection';
@@ -26,6 +30,25 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
   const level = Number(sheetLevel(sheet.scope));
   const levelWaiting = hasClassFeatures && level < 20 && sheet.progression.current_xp >= sheet.progression.next_level_xp && !advancingFixture(sheet);
   const equipmentChoice = sheet.creation_choices?.some(choice => choice.kind === 'starting-equipment');
+  // A trade or payment chosen in the Coins section, prepared in the action menu.
+  const actions = useRef<HTMLDivElement>(null);
+  const [trade, setTrade] = useState<{ preview?: ActionPreview; error?: string; busy: boolean; sequence: number }>({ busy: false, sequence: 0 });
+  useEffect(() => {
+    if (trade.sequence === 0) return;
+    actions.current?.scrollIntoView({ block: 'start' });
+    // The preview's confirm button counts most when the panel is taller than the view.
+    actions.current?.querySelector('[role="status"]')?.scrollIntoView({ block: 'nearest' });
+    actions.current?.focus({ preventScroll: true });
+  }, [trade.sequence]);
+  const prepareTrade = campaignId && actorId ? (action: { kind: string; entry_id: string }) => {
+    const problem = preparedActionProblem(campaignId, actorId);
+    setTrade(current => ({ ...current, busy: !problem, error: problem ?? undefined }));
+    if (problem) return;
+    previewCharacterAction(campaignId, { actor_id: actorId, ...action }).then(
+      preview => setTrade(current => ({ preview, busy: false, sequence: current.sequence + 1 })),
+      (error: unknown) => setTrade(current => ({ ...current, busy: false, error: error instanceof Error ? error.message : 'Could not prepare this trade.' })),
+    );
+  } : undefined;
   return <section aria-label="SRD character sheet" className="space-y-5 text-champagne">
     <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheetLevel(sheet.scope)} {capitalized(className)} · Sheet values and previews</p>
     <section aria-label="Rules coverage" className="border border-gold/40 bg-ink/40 p-3 text-sm">
@@ -99,7 +122,10 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <p>A known route with declared facts leads from here.</p>
       <p className="text-sm text-pewter">Choose a pace in the action menu, then a destination from the preview. Each preview covers at most one hour.</p>
     </section>}
-    {sheet.economy && <CoinSection economy={sheet.economy} />}
+    {sheet.economy && <CoinSection economy={sheet.economy} disabled={trade.busy}
+      onPay={prepareTrade && (() => prepareTrade({ kind: 'coin-payment', entry_id: sheet.economy?.charge?.id ?? '' }))}
+      onTrade={prepareTrade && (offer => prepareTrade(tradeAction(offer)))} />}
+    {trade.error && <p role="alert" className="text-ruby">{trade.error}</p>}
     {sheet.transports && <TransportSection transports={sheet.transports} />}
     {sheet.crafting && <CraftSection crafting={sheet.crafting} />}
     {sheet.spellcasting && <section aria-label="Spellcasting" className="space-y-2">
@@ -123,7 +149,9 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     </section>}
     <h3 className="font-heading text-gold">Skills</h3>
     <dl className="grid gap-3 sm:grid-cols-2">{Object.entries(sheet.skills).map(([name,value]) => <RuleValue key={name} label={name} value={value} />)}</dl>
-    {campaignId && actorId && <ActionPreviewPanel key={`${campaignId}:${actorId}`} campaignId={campaignId} actorId={actorId} sheet={sheet} initialPreview={initialPreview} />}
+    {campaignId && actorId && <div ref={actions} tabIndex={-1}>
+      <ActionPreviewPanel key={`${campaignId}:${actorId}:${trade.sequence}`} campaignId={campaignId} actorId={actorId} sheet={sheet} initialPreview={trade.preview ?? initialPreview} />
+    </div>}
     <h3 className="font-heading text-gold">Resources</h3>
     {sheet.resources.map(resource => <p key={resource.id}>{resource.label}: {resource.current} / {resource.maximum}<small className="block break-all text-pewter">{resource.source_id}</small></p>)}
     {sheet.focus_save_dc && <dl><RuleValue label="Focus save DC" value={sheet.focus_save_dc} score /></dl>}

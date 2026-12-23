@@ -420,7 +420,10 @@ func TestIntegrationCoinHoldingAndChargePayment(t *testing.T) {
 		t.Fatalf("sheet coin state: %+v", sheet.Economy)
 	}
 
-	f.unavailable(pay(first), "Name the exact coins")
+	// Naming no coins gets the coins that pay it with the least change.
+	if p := f.ready(pay(first)); *p.Intent.Coins != (srd521.CoinTender{Paid: srd521.Coins{PP: 1, GP: 5}}) {
+		t.Fatalf("suggested payment: %+v", p.Intent.Coins)
+	}
 	f.unavailable(pay(first, "paid", "14gp"), "must equal the price")
 	f.unavailable(pay(first, "paid", "2pp"), "must equal the price")
 	f.unavailable(pay(first, "paid", "3pp", "change", "15gp"), "the holding has 2 PP")
@@ -837,7 +840,9 @@ func TestIntegrationEquipmentPurchaseAndSale(t *testing.T) {
 	buying := offer("buys", longsword)
 	f.unavailable(sell(buying, "received", "15gp"), "worth exactly 7 GP, 5 SP")
 	f.unavailable(sell(buying, "paid", "1gp", "received", "7gp,5sp"), "only the coins you receive")
-	f.unavailable(sell(buying), "Name the exact coins you receive")
+	if p := f.ready(sell(buying)); *p.Intent.Coins != (srd521.CoinTender{Received: srd521.Coins{GP: 7, SP: 5}}) {
+		t.Fatalf("suggested sale price: %+v", p.Intent.Coins)
+	}
 	sale := f.ready(sell(buying, "received", "7gp,5sp"))
 	if len(sale.Targets) != 2 {
 		t.Fatalf("sale targets: %+v", sale.Targets)

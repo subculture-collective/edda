@@ -35,6 +35,10 @@ type GameState struct {
 	AskedCheck *AskedCheck
 	// StagedFight is the fight the storyteller staged and nobody has started.
 	StagedFight *StagedFight
+	// AskedPayment is the price the storyteller named and nobody has paid.
+	AskedPayment *AskedPayment
+	// GoodsOnOffer is what the storyteller put on offer at this location.
+	GoodsOnOffer *GoodsOnOffer
 }
 
 // CreateCampaignParams holds parameters for creating a new campaign.

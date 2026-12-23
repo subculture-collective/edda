@@ -168,8 +168,8 @@ func (s *StoryService) creatureXP(ctx context.Context, campaign, actor uuid.UUID
 	return xp, nil
 }
 
-// storyCoinCaps is the most one gift of coins can be worth, in Gold Pieces, by
-// character level.
+// storyCoinCaps is the most one gift of coins or items can be worth, in Gold
+// Pieces, by character level.
 var storyCoinCaps = []struct{ level, gp int }{{17, 50_000}, {11, 10_000}, {5, 1_000}, {1, 100}}
 
 // GiveCoins adds coins the character found or was paid to its purse.
@@ -185,13 +185,8 @@ func (s *StoryService) GiveCoins(ctx context.Context, campaign, actor uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	for _, limit := range storyCoinCaps {
-		if pc.Level >= limit.level {
-			if worth > int64(limit.gp)*100 {
-				return nil, fmt.Errorf("that is more than the %d GP a level %d character can be given at once", limit.gp, pc.Level)
-			}
-			break
-		}
+	if limit := storyLimit(pc.Level); worth > limit {
+		return nil, fmt.Errorf("that is more than the %s a level %d character can be given at once", srd521.FormatCoinValue(limit), pc.Level)
 	}
 	holding, unavailable, err := ReadCoinHolding(ctx, s.db, campaign, actor, true)
 	if err != nil {

@@ -22,9 +22,18 @@ export function coinParameter(coins: Coins): string {
   return coinDenominations.filter(name => coins[name]).map(name => `${coins[name]}${name}`).join(',');
 }
 
+/** What the player does with an offer, such as "Buy Torch". */
+export function tradeName(offer: SheetOffer): string {
+  return `${offer.direction === 'sells' ? 'Buy' : 'Sell'} ${offer.name || 'a recorded object'}`;
+}
+
+/** The action that an offer prepares. */
+export function tradeAction(offer: SheetOffer): { kind: string; entry_id: string } {
+  return { kind: offer.direction === 'sells' ? 'trade-buy' : 'trade-sell', entry_id: offer.id };
+}
+
 export function offerLabel(offer: SheetOffer): string {
-  const verb = offer.direction === 'sells' ? 'Buy' : 'Sell';
-  return `${verb} ${offer.name || 'a recorded object'}${offer.unavailable ? ' (unavailable)' : ` · ${formatCoinValue(offer.price_cp ?? 0)}`}`;
+  return `${tradeName(offer)}${offer.unavailable ? ' (unavailable)' : ` · ${formatCoinValue(offer.price_cp ?? 0)}`}`;
 }
 
 /** What the player typed in each coin box. */

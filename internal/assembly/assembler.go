@@ -163,7 +163,7 @@ func buildSystemContent(state *game.GameState) string {
 		// The rules engine owns an SRD 5.2.1 character, so the campaign's
 		// rules mode has nothing to say to the storyteller.
 		sb.WriteString(prompt.GameMasterSRD)
-		for _, section := range []string{askedCheckSection(state.AskedCheck), stagedFightSection(state.StagedFight)} {
+		for _, section := range []string{askedCheckSection(state.AskedCheck), stagedFightSection(state.StagedFight), askedPaymentSection(state.AskedPayment), goodsSection(state.GoodsOnOffer)} {
 			if section != "" {
 				sb.WriteString("\n\n")
 				sb.WriteString(section)
@@ -214,6 +214,35 @@ func stagedFightSection(fight *game.StagedFight) string {
 	}
 	sb.WriteString("Follow what the player writes now. If the creatures still mean harm and can reach the character at the end of your reply, call stage_fight again with these npc_ids and the distance that is left. Otherwise this fight is gone after your reply.")
 	return sb.String()
+}
+
+// askedPaymentSection tells the storyteller which price the player has left
+// unpaid.
+func askedPaymentSection(asked *game.AskedPayment) string {
+	if asked == nil {
+		return ""
+	}
+	return fmt.Sprintf("## Asked Payment\nYou asked the player to pay %s: %s. They have not paid it. Follow what they write now, and do not treat it as paid. If the price still stands at the end of your reply, call ask_payment again. Otherwise it is gone after your reply.", srd521.FormatCoinValue(asked.PriceCP), asked.Label)
+}
+
+// goodsSection lists what the storyteller put on offer where the character is.
+func goodsSection(goods *game.GoodsOnOffer) string {
+	if goods == nil {
+		return ""
+	}
+	list := func(heading string, goods []game.PricedGoods) string {
+		if len(goods) == 0 {
+			return heading + ": nothing\n"
+		}
+		priced := make([]string, len(goods))
+		for i, g := range goods {
+			priced[i] = fmt.Sprintf("%s (%s)", g.Name, srd521.FormatCoinValue(g.PriceCP))
+		}
+		return heading + ": " + strings.Join(priced, ", ") + "\n"
+	}
+	return "## Goods On Offer Here\nThe player can trade these on their character sheet, at these prices.\n" +
+		list("Sold here", goods.Sells) + list("Bought here from the character", goods.Buys) +
+		"To change the lists, call offer_goods with everything that is on offer now."
 }
 
 // rulesModeSectionFor returns the rules-mode guidance block for the system prompt.

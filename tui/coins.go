@@ -45,7 +45,7 @@ type coinConfirmedMsg struct {
 	err    error
 }
 
-const coinUsage = "Coins: /coins · /pay COINS [change COINS] · /lifestyle NAME [COINS] · /provision ROW QUANTITY [COINS] · /buy OFFER COINS · /sell OFFER COINS [item N]; write coins as 2pp 5gp; then /confirm-coins or /cancel-coins."
+const coinUsage = "Coins: /coins · /pay · /lifestyle NAME · /provision ROW QUANTITY · /buy OFFER · /sell OFFER [item N]; the preview picks coins that fit, or name them after the command as 2pp 5gp [change 5gp]; then /confirm-coins or /cancel-coins."
 
 var coinCommands = []string{"/coins", "/pay", "/lifestyle", "/provision", "/buy", "/sell", "/confirm-coins", "/cancel-coins"}
 
@@ -305,7 +305,11 @@ func describeCoins(state *srd521.SheetEconomy) string {
 		lines = append(lines, state.PurseUnavailable)
 	}
 	if c := state.Charge; c != nil {
-		lines = append(lines, fmt.Sprintf("GM charge %q: %s. /pay COINS", c.Label, srd521.FormatCoinValue(c.PriceCP)))
+		if c.Story {
+			lines = append(lines, fmt.Sprintf("Asked for %s: %s. /pay", c.Label, srd521.FormatCoinValue(c.PriceCP)))
+		} else {
+			lines = append(lines, fmt.Sprintf("GM charge %q: %s. /pay", c.Label, srd521.FormatCoinValue(c.PriceCP)))
+		}
 	}
 	for i, o := range state.Offers {
 		verb, command := "For sale", "/buy"
@@ -316,7 +320,7 @@ func describeCoins(state *srd521.SheetEconomy) string {
 		if o.Unavailable != "" {
 			detail = o.Unavailable
 		}
-		lines = append(lines, fmt.Sprintf("Offer %d. %s %s: %s. %s %d COINS", i+1, verb, o.Name, detail, command, i+1))
+		lines = append(lines, fmt.Sprintf("Offer %d. %s %s: %s. %s %d", i+1, verb, o.Name, detail, command, i+1))
 	}
 	if l := state.Lifestyle; l != nil {
 		if l.Choice != "" {
@@ -331,7 +335,7 @@ func describeCoins(state *srd521.SheetEconomy) string {
 				}
 				prices = append(prices, option.ID+" "+price)
 			}
-			lines = append(lines, fmt.Sprintf("Choose a lifestyle for this %s of %d days: %s. /lifestyle NAME COINS", l.Unit, l.Days, strings.Join(prices, "; ")))
+			lines = append(lines, fmt.Sprintf("Choose a lifestyle for this %s of %d days: %s. /lifestyle NAME", l.Unit, l.Days, strings.Join(prices, "; ")))
 		}
 		for _, row := range l.IncludedRows {
 			lines = append(lines, "Included by the GM, one purchase: "+row+". /provision "+row+" 1")
@@ -341,6 +345,6 @@ func describeCoins(state *srd521.SheetEconomy) string {
 	for _, row := range srd521.Provisions() {
 		rows = append(rows, row.ID+" "+srd521.FormatCoinValue(row.PriceCP))
 	}
-	lines = append(lines, "Food, Drink, and Lodging: "+strings.Join(rows, "; ")+". /provision ROW QUANTITY COINS")
+	lines = append(lines, "Food, Drink, and Lodging: "+strings.Join(rows, "; ")+". /provision ROW QUANTITY")
 	return strings.Join(lines, "\n")
 }

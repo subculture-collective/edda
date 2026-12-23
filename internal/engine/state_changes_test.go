@@ -173,12 +173,16 @@ func TestStateChangesFromAppliedToolCalls_UnknownOrMalformedSkipped(t *testing.T
 }
 
 func TestStateChangesOfTheStorySheetTools(t *testing.T) {
-	wolf, purse := uuid.New(), uuid.New()
+	wolf, purse, letter := uuid.New(), uuid.New(), uuid.New()
 	changes := StateChangesFromAppliedToolCalls([]AppliedToolCall{
 		applied(domain.StageFightTool, `{"foes":[{"npc_id":"`+wolf.String()+`","name":"Reed Wolf","stat_block":"wolf","xp":50}]}`),
 		applied(domain.GiveCoinsTool, `{"item_id":"`+purse.String()+`","coins":"5 GP"}`),
+		applied(domain.AskPaymentTool, `{"payment_id":"`+uuid.NewString()+`","price":"5 SP"}`),
+		applied(domain.OfferGoodsTool, `{"sells":[{"name":"Torch","price":"1 CP"}],"buys":[]}`),
+		applied(domain.GiveItemTool, `{"item_id":"`+letter.String()+`","name":"Letter","quantity":1}`),
+		applied(domain.TakeItemTool, `{"item_id":"`+letter.String()+`","name":"Letter","quantity":1}`),
 	})
-	if len(changes) != 2 || changes[0].Entity != "npc" || changes[0].EntityID != wolf || changes[1].Entity != "inventory_item" || changes[1].EntityID != purse {
+	if len(changes) != 4 || changes[2].EntityID != letter || changes[2].Field != "created" || changes[3].EntityID != letter || changes[3].Field != "removed" || changes[0].Entity != "npc" || changes[0].EntityID != wolf || changes[1].Entity != "inventory_item" || changes[1].EntityID != purse {
 		t.Fatalf("changes: %+v", changes)
 	}
 	if strings.Contains(string(changes[0].NewValue), "stat_block") || strings.Contains(string(changes[0].NewValue), "xp") {

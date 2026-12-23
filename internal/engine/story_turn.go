@@ -27,19 +27,33 @@ func hasApplied(applied []AppliedToolCall, tool string) bool {
 	return slices.ContainsFunc(applied, func(call AppliedToolCall) bool { return call.Tool == tool })
 }
 
-// awaitsPlayer reports whether the turn left the player a check to roll or a
-// fight to start on the sheet.
+// awaitsPlayer reports whether the turn left the player a check to roll, a
+// fight to start or a price to pay on the sheet.
 func awaitsPlayer(applied []AppliedToolCall) bool {
-	return hasApplied(applied, domain.RequestCheckTool) || hasApplied(applied, domain.StageFightTool)
+	return hasApplied(applied, domain.RequestCheckTool) || hasApplied(applied, domain.StageFightTool) || hasApplied(applied, domain.AskPaymentTool)
 }
+
+// maxItemCalls is how often one turn may give items, and how often it may take
+// them.
+const maxItemCalls = 5
 
 // storyToolRefusal refuses a story tool that the turn has no room for after
 // calls.
 func storyToolRefusal(name string, args map[string]any, calls []AppliedToolCall) error {
 	switch name {
-	case domain.RequestCheckTool, domain.StageFightTool:
+	case domain.RequestCheckTool, domain.StageFightTool, domain.AskPaymentTool:
 		if awaitsPlayer(calls) {
-			return errors.New("the player already has a check to roll or a fight to start this turn; end your reply there")
+			return errors.New("the player already has a check to roll, a fight to start or a price to pay this turn; end your reply there")
+		}
+	case domain.GiveItemTool, domain.TakeItemTool:
+		made := 0
+		for _, call := range calls {
+			if call.Tool == name {
+				made++
+			}
+		}
+		if made >= maxItemCalls {
+			return fmt.Errorf("%s was already called %d times this turn", name, made)
 		}
 	case domain.AwardExperienceTool, domain.GiveCoinsTool:
 		if hasApplied(calls, name) {
@@ -68,6 +82,15 @@ func settleStagedFight(ctx context.Context, tx pgx.Tx, tc *TurnContext, met []uu
 		}
 	}
 	return met, nil
+}
+
+// settleAskedPayment withdraws the price that an earlier turn named, unless
+// this one named it again.
+func settleAskedPayment(ctx context.Context, tx pgx.Tx, tc *TurnContext) error {
+	if hasApplied(tc.Applied, domain.AskPaymentTool) {
+		return nil
+	}
+	return game.ClearAskedPayment(ctx, tx, tc.CampaignID)
 }
 
 // settleStoryTool finishes what one story tool did in the tool's own

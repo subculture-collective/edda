@@ -153,8 +153,48 @@ func (c Coins) String() string {
 
 // FormatCoinValue writes an amount in Copper Pieces in Gold, Silver and Copper,
 // for example "7 GP, 5 SP". It describes a price; it exchanges no coins.
-func FormatCoinValue(cp int64) string {
-	return Coins{GP: cp / GoldValueCP, SP: cp % GoldValueCP / SilverValueCP, CP: cp % SilverValueCP}.String()
+func FormatCoinValue(cp int64) string { return CoinsWorth(cp).String() }
+
+// CoinsWorth is an amount in the fewest Gold, Silver and Copper Pieces, the
+// coins people usually trade in.
+func CoinsWorth(cp int64) Coins {
+	return Coins{GP: cp / GoldValueCP, SP: cp % GoldValueCP / SilverValueCP, CP: cp % SilverValueCP}
+}
+
+// SuggestPayment picks coins of the holding for a price: the exact amount when
+// the holding can make it, and otherwise a little more with change. It reports
+// false when the holding is worth less than the price.
+func (c Coins) SuggestPayment(priceCP int64) (paid, change Coins, ok bool) {
+	if worth, err := c.ValueCP(); err != nil || priceCP <= 0 || worth < priceCP {
+		return Coins{}, Coins{}, false
+	}
+	// Every denomination is worth a whole number of the next one down, so taking
+	// the largest first finds the exact amount whenever there is one.
+	owed := priceCP
+	for _, d := range coinDenominations {
+		n := min(*d.count(&c), owed/d.value)
+		*d.count(&paid) = n
+		owed -= n * d.value
+	}
+	if owed == 0 {
+		return paid, Coins{}, true
+	}
+	// Any coin still in the holding covers the rest. The smallest one leaves the
+	// least change, and a coin the change would give back stays in the holding.
+	var over int64
+	for _, d := range slices.Backward(coinDenominations) {
+		if *d.count(&c) > *d.count(&paid) {
+			*d.count(&paid)++
+			over = d.value - owed
+			break
+		}
+	}
+	for _, d := range slices.Backward(coinDenominations) {
+		n := min(*d.count(&paid), over/d.value)
+		*d.count(&paid) -= n
+		over -= n * d.value
+	}
+	return paid, CoinsWorth(over), true
 }
 
 // UnmarshalJSON accepts only the five denomination members, each a whole,

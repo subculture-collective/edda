@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -15,18 +14,6 @@ import (
 // The GM rulings behind coin actions. Each opens one record; the player's
 // confirmed action uses it up, or the GM withdraws it. The public history names
 // only that a ruling of that kind was made, never its price, value or payer.
-
-func insertEconomyRecord(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, characterID *uuid.UUID, kind, subject string, facts any) (*game.EconomyRecord, error) {
-	encoded, err := json.Marshal(facts)
-	if err != nil {
-		return nil, err
-	}
-	record := &game.EconomyRecord{Kind: kind, CharacterID: characterID, Subject: subject, Status: "open", Facts: encoded}
-	if err := tx.QueryRow(ctx, `INSERT INTO srd521_economy_records(campaign_id,character_id,kind,subject,facts) VALUES($1,$2,$3,$4,$5) RETURNING id`, campaignID, characterID, kind, subject, encoded).Scan(&record.ID); err != nil {
-		return nil, err
-	}
-	return record, nil
-}
 
 var economyRulingText = map[string]string{
 	game.RecordCharge:          "a coin charge",
@@ -58,7 +45,7 @@ func (e *Engine) openEconomyRecord(ctx context.Context, campaignID, ownerID uuid
 	if open {
 		return nil, conflict("That record is already open; withdraw it first.")
 	}
-	record, err := insertEconomyRecord(ctx, tx, campaignID, characterID, kind, subject, facts)
+	record, err := game.OpenEconomyRecord(ctx, tx, campaignID, characterID, kind, subject, facts)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +70,7 @@ func rulingCharacter(ctx context.Context, tx pgx.Tx, campaignID, ownerID, actorI
 
 // OpenCharge records one exact price the character is asked to pay.
 func (e *Engine) OpenCharge(ctx context.Context, campaignID, ownerID, actorID uuid.UUID, facts game.ChargeFacts) (*game.EconomyRecord, error) {
+	facts.Story = false // Only the storyteller's tools make a story record.
 	return e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordCharge, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
 		if facts.Deckhand != nil {
 			return nil, "", nil, RulingRefusal{Reason: "use the named work agreement control"}
@@ -127,6 +115,7 @@ func (e *Engine) OpenMagicPolicy(ctx context.Context, campaignID, ownerID uuid.U
 // identity. A magic item needs the GM's policy and the GM's own price, and the
 // returned record carries the rarity guide for the GM.
 func (e *Engine) OpenOffer(ctx context.Context, campaignID, ownerID uuid.UUID, facts game.OfferFacts) (*game.EconomyRecord, error) {
+	facts.Story = false
 	var guide *srd521.MagicValueGuide
 	record, err := e.openEconomyRecord(ctx, campaignID, ownerID, game.RecordOffer, func(tx pgx.Tx) (*uuid.UUID, string, any, error) {
 		if facts.Direction != srd521.OfferSells && facts.Direction != srd521.OfferBuys {

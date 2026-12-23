@@ -16,6 +16,19 @@ const (
 
 	// GiveCoinsTool adds found or paid coins to the character's purse.
 	GiveCoinsTool = "give_coins"
+
+	// AskPaymentTool asks the player to pay an exact price on the sheet.
+	AskPaymentTool = "ask_payment"
+
+	// OfferGoodsTool sets what the people at the character's location sell and
+	// buy. The player trades on the sheet.
+	OfferGoodsTool = "offer_goods"
+
+	// GiveItemTool puts an item in the character's inventory.
+	GiveItemTool = "give_item"
+
+	// TakeItemTool removes an item the character gave away, used up or dropped.
+	TakeItemTool = "take_item"
 )
 
 // AskedCheckTool is the history record a story turn leaves when it takes up a

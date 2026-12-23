@@ -55,9 +55,9 @@ func AuditDurableClaims(narrative string, applied []AppliedToolCall, advertised 
 			sawQuestTool = true
 		case "establish_fact", "revise_fact":
 			sawFactTool = true
-		case "add_item", "create_item", domain.GiveCoinsTool:
+		case "add_item", "create_item", domain.GiveCoinsTool, domain.GiveItemTool:
 			sawInventoryCreateTool = true
-		case "remove_item":
+		case "remove_item", domain.TakeItemTool:
 			sawInventoryRemoveTool = true
 		case "modify_item", "update_item":
 			sawInventoryUpdateTool = true

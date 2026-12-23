@@ -309,6 +309,23 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 			return fmt.Sprintf("You receive %s.", coins)
 		}
 		return "You receive coins."
+	case domain.AskPaymentTool:
+		if price := stringFieldFromJSON(last.Result, "price"); price != "" {
+			return fmt.Sprintf("The price is %s.", price)
+		}
+		return "A price is named."
+	case domain.OfferGoodsTool:
+		return "There are goods to trade here."
+	case domain.GiveItemTool:
+		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
+			return fmt.Sprintf("You receive: %s.", name)
+		}
+		return "You receive something."
+	case domain.TakeItemTool:
+		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
+			return fmt.Sprintf("You part with: %s.", name)
+		}
+		return "You part with something."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)
@@ -653,8 +670,10 @@ func durableRepairTools(availableTools []llm.Tool, issues []DurableClaimIssue) [
 			wanted["add_item"] = struct{}{}
 			wanted["create_item"] = struct{}{}
 			wanted[domain.GiveCoinsTool] = struct{}{}
+			wanted[domain.GiveItemTool] = struct{}{}
 		case DurableClaimInventoryRemoved:
 			wanted["remove_item"] = struct{}{}
+			wanted[domain.TakeItemTool] = struct{}{}
 		case DurableClaimInventoryUpdated:
 			wanted["modify_item"] = struct{}{}
 			wanted["update_item"] = struct{}{}

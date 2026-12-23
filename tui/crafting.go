@@ -44,7 +44,7 @@ type craftConfirmedMsg struct {
 }
 
 const (
-	craftUsage     = "Crafting: /craft · /make N COINS [with H …] · /workday P [DAY]; N, H and P are the numbers /craft lists; write coins as 2pp 5gp; then /confirm-craft or /cancel-craft."
+	craftUsage     = "Crafting: /craft · /make N [COINS] [with H …] · /workday P [DAY]; N, H and P are the numbers /craft lists; the preview picks coins that fit, or write them as 2pp 5gp; then /confirm-craft or /cancel-craft."
 	noCraftingText = "Nothing about crafting applies to this character: it has no project and no crafting tool or tool proficiency."
 )
 
@@ -309,10 +309,10 @@ func describeCrafting(state *srd521.SheetCrafting) string {
 			}
 			detail = srd521.FormatCoinValue(o.CostCP) + ", " + days
 		}
-		lines = append(lines, fmt.Sprintf("Product %d. %s: %s. /make %d COINS", i+1, o.Name, detail, i+1))
+		lines = append(lines, fmt.Sprintf("Product %d. %s: %s. /make %d", i+1, o.Name, detail, i+1))
 	}
 	for i, h := range state.Assistants {
-		lines = append(lines, fmt.Sprintf("Helper %d. %s. /make N COINS with %d", i+1, h.Name, i+1))
+		lines = append(lines, fmt.Sprintf("Helper %d. %s. /make N with %d", i+1, h.Name, i+1))
 	}
 	for i, p := range openProjects(state) {
 		progress := fmt.Sprintf("%d recorded of %d", len(p.Workdays), p.RequiredDays)

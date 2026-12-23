@@ -74,6 +74,53 @@ func stagedFightNotice(applied []engine.AppliedToolCall) string {
 		strings.Join(names, ", "), staged.DistanceFeet, staged.Light, staged.Foes[0].ID)
 }
 
+// askedPaymentNotice tells the player about the price a story turn named. It
+// returns "" when the turn named none.
+func askedPaymentNotice(applied []engine.AppliedToolCall) string {
+	var asked struct {
+		Price string `json:"price"`
+		Label string `json:"label"`
+	}
+	if !storyResult(applied, domain.AskPaymentTool, &asked) || asked.Price == "" {
+		return ""
+	}
+	return fmt.Sprintf("A price to pay: %s for %s. Type /pay to prepare it, or write something else and keep your coins.", asked.Price, strings.TrimRight(asked.Label, "."))
+}
+
+// goodsNotice tells the player what a story turn put on offer. It returns ""
+// when the turn changed nothing on offer or closed the shop.
+func goodsNotice(applied []engine.AppliedToolCall) string {
+	type goods []struct {
+		Name  string `json:"name"`
+		Price string `json:"price"`
+	}
+	var offered struct {
+		Sells goods `json:"sells"`
+		Buys  goods `json:"buys"`
+	}
+	if !storyResult(applied, domain.OfferGoodsTool, &offered) {
+		return ""
+	}
+	var parts []string
+	for _, list := range []struct {
+		label string
+		goods goods
+	}{{"For sale", offered.Sells}, {"They buy", offered.Buys}} {
+		if len(list.goods) == 0 {
+			continue
+		}
+		names := make([]string, len(list.goods))
+		for i, g := range list.goods {
+			names[i] = fmt.Sprintf("%s (%s)", g.Name, g.Price)
+		}
+		parts = append(parts, list.label+": "+strings.Join(names, ", ")+".")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "You can trade here. " + strings.Join(parts, " ") + " Type /coins to number the offers, then /buy N or /sell N."
+}
+
 // rewardNotices tells the player what a story turn added to the sheet.
 func rewardNotices(applied []engine.AppliedToolCall) []string {
 	var notices []string
@@ -99,19 +146,40 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 	if storyResult(applied, domain.GiveCoinsTool, &given) && given.Coins != "" {
 		notices = append(notices, fmt.Sprintf("You receive %s: %s.", given.Coins, strings.TrimRight(given.Reason, ".")))
 	}
+	for _, call := range applied {
+		verb := map[string]string{domain.GiveItemTool: "You receive", domain.TakeItemTool: "You give up"}[call.Tool]
+		var item struct {
+			Name     string `json:"name"`
+			Quantity int    `json:"quantity"`
+			Reason   string `json:"reason"`
+		}
+		if verb == "" || json.Unmarshal(call.Result, &item) != nil || item.Name == "" {
+			continue
+		}
+		name := item.Name
+		if item.Quantity > 1 {
+			name = fmt.Sprintf("%s × %d", name, item.Quantity)
+		}
+		notices = append(notices, fmt.Sprintf("%s %s: %s.", verb, name, strings.TrimRight(item.Reason, ".")))
+	}
 	return notices
 }
 
-// storyResult reads the result of the first call of one story tool.
+// storyResult reads the result of the last call of one story tool. A later call
+// replaces what an earlier one left waiting.
 func storyResult(applied []engine.AppliedToolCall, tool string, result any) bool {
-	at := slices.IndexFunc(applied, func(call engine.AppliedToolCall) bool { return call.Tool == tool })
-	return at >= 0 && json.Unmarshal(applied[at].Result, result) == nil
+	for _, call := range slices.Backward(applied) {
+		if call.Tool == tool {
+			return json.Unmarshal(call.Result, result) == nil
+		}
+	}
+	return false
 }
 
 // storyNotices lists what a story turn did on the sheet and what it waits for.
 func storyNotices(applied []engine.AppliedToolCall) []string {
 	notices := rewardNotices(applied)
-	for _, waiting := range []string{askedCheckNotice(applied), stagedFightNotice(applied)} {
+	for _, waiting := range []string{askedCheckNotice(applied), stagedFightNotice(applied), askedPaymentNotice(applied), goodsNotice(applied)} {
 		if waiting != "" {
 			notices = append(notices, waiting)
 		}

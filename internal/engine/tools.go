@@ -37,6 +37,10 @@ var toolMetas = []tools.ToolMeta{
 	{Name: domain.StageFightTool, Category: tools.CategoryBase},
 	{Name: domain.AwardExperienceTool, Category: tools.CategoryBase},
 	{Name: domain.GiveCoinsTool, Category: tools.CategoryBase},
+	{Name: domain.AskPaymentTool, Category: tools.CategoryBase},
+	{Name: domain.OfferGoodsTool, Category: tools.CategoryBase},
+	{Name: domain.GiveItemTool, Category: tools.CategoryBase},
+	{Name: domain.TakeItemTool, Category: tools.CategoryBase},
 
 	// ── Combat ──────────────────────────────────────────────────────
 	// initiate_combat is CategoryExploration because it is available
@@ -175,6 +179,7 @@ func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedde
 		errs = appendErr(errs, tools.RegisterStageFight(registry, story, blocks, game.MaxAdmittedFoes))
 		errs = appendErr(errs, tools.RegisterAwardExperience(registry, story))
 		errs = appendErr(errs, tools.RegisterGiveCoins(registry, story))
+		errs = appendErr(errs, tools.RegisterStoryGoods(registry, story))
 	}
 
 	// Attach category metadata to every registered tool.

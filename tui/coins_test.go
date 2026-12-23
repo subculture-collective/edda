@@ -67,7 +67,7 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 	}
 	send("/confirm-coins")
 	send("/coins")
-	for _, want := range []string{"20 GP · worth 20 GP · 20 coins, 2/5 lb.", `GM charge "Ferry": 15 GP`, "Offer 2. Buyer for Longsword: 7 GP, 5 SP. /sell 2 COINS", "wretched free; modest 7 GP", "meal-modest"} {
+	for _, want := range []string{"20 GP · worth 20 GP · 20 coins, 2/5 lb.", `GM charge "Ferry": 15 GP`, "Offer 2. Buyer for Longsword: 7 GP, 5 SP. /sell 2", "wretched free; modest 7 GP", "meal-modest"} {
 		shows(want)
 	}
 	for _, bad := range []string{"/pay 15", "/pay -1gp", "/pay 1.5gp", "/pay change 1gp", "/pay 1gp change", "/coins now", "/lifestyle", "/provision ale", "/provision ale 0", "/provision ale -1", "/buy", "/buy x 15gp", "/sell", "/sell 2 7gp item 0", "/sell 2 item 1 7gp", "/sell 2 7gp change 1gp"} {
@@ -80,15 +80,18 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 	shows("No such offer here")
 
 	// An unavailable preview shows the server's reason and holds no request.
-	m.refusal = "Name the exact coins."
+	m.refusal = "Your coins are worth less than the price of 15 GP."
 	send("/pay")
-	shows("Unavailable: Name the exact coins.")
+	shows("Unavailable: Your coins are worth less than the price of 15 GP.")
 	if a.coinRequest != nil {
 		t.Fatal("unavailable preview kept a request")
 	}
 	m.refusal = ""
 
-	m.state.Charge.Label = "skilled · 3 days at 500 CP each"
+	m.state.Charge.Story = true
+	send("/coins")
+	shows("Asked for Ferry: 15 GP. /pay")
+	m.state.Charge.Story, m.state.Charge.Label = false, "skilled · 3 days at 500 CP each"
 	send("/coins")
 	shows("skilled · 3 days at 500 CP each")
 	send("/pay 15gp")
@@ -124,6 +127,12 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 		"/provision wine-fine 2 20gp": func(i game.ActionIntent) bool { return i.Quantity == 2 && i.Coins.Paid == (srd521.Coins{GP: 20}) },
 		"/buy 1 15gp": func(i game.ActionIntent) bool {
 			return i.Kind == srd521.TradeBuy && i.EntryID == "offer-1" && i.Coins.Paid == (srd521.Coins{GP: 15})
+		},
+		"/buy 1": func(i game.ActionIntent) bool {
+			return i.Kind == srd521.TradeBuy && i.EntryID == "offer-1" && i.Coins == nil
+		},
+		"/sell 2": func(i game.ActionIntent) bool {
+			return i.Kind == srd521.TradeSell && i.EntryID == "offer-2" && i.Coins == nil
 		},
 		"/sell 2 7gp 5sp": func(i game.ActionIntent) bool {
 			return i.Kind == srd521.TradeSell && i.EntryID == "offer-2" && i.Coins.Received == (srd521.Coins{GP: 7, SP: 5})

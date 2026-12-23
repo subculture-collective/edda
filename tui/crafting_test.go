@@ -63,7 +63,7 @@ func TestTUICraftingPreviewConfirmRetryAndCancel(t *testing.T) {
 	}
 	send("/confirm-craft")
 	send("/craft")
-	for _, want := range []string{"campaign day 7", "Product 1. Longbow: 25 GP, 5 workdays. /make 1 COINS", "unavailable alone: Unavailable: the crafter does not carry Herbalism Kit.", "Helper 1. Bren", "Project 1. Plate Armor by Mira, started day 3: workdays 2 recorded, day count not disclosed. /workday 1 DAY", "GM ruling for Longbow: appropriate raw materials are available."} {
+	for _, want := range []string{"campaign day 7", "Product 1. Longbow: 25 GP, 5 workdays. /make 1", "unavailable alone: Unavailable: the crafter does not carry Herbalism Kit.", "Helper 1. Bren", "Project 1. Plate Armor by Mira, started day 3: workdays 2 recorded, day count not disclosed. /workday 1 DAY", "GM ruling for Longbow: appropriate raw materials are available."} {
 		shows(want)
 	}
 	for _, bad := range []string{"/craft now", "/make", "/make 0 25gp", "/make longbow 25gp", "/make 1 25", "/make 1 25gp with", "/make 1 25gp with 0", "/workday", "/workday 0", "/workday 1 0", "/workday 1 7 8"} {

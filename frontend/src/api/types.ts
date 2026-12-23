@@ -921,8 +921,9 @@ export type CoinDenomination = 'pp' | 'gp' | 'ep' | 'sp' | 'cp';
 export type Coins = Record<CoinDenomination, number>;
 export interface CoinTender { paid: Coins; change: Coins; received: Coins }
 export interface CoinPurse { coins: Coins; value_cp: number; count: number; weight_pounds_numerator: number; weight_pounds_denominator: number }
-export interface PendingCharge { id: string; label: string; price_cp: number }
-export interface SheetOffer { id: string; direction: 'sells' | 'buys'; name: string; price_cp?: number; unavailable?: string }
+// story marks what the storyteller asked for or put on offer, not the owner.
+export interface PendingCharge { id: string; label: string; price_cp: number; story?: boolean }
+export interface SheetOffer { id: string; direction: 'sells' | 'buys'; name: string; price_cp?: number; unavailable?: string; story?: boolean }
 export interface Provision { id: string; name: string; price_cp: number; inclusion?: boolean }
 export interface SheetLifestyle {
   period_id: string; unit: 'week' | 'month'; days: number; choice?: string;
