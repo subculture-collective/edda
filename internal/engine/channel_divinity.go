@@ -34,7 +34,7 @@ func channelSaver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		if actor := encounterActor(encounter, id); actor != nil {
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
 		}
-		return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
+		return s, wardSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}
 	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, id, ability, "none", dc, encounter)
 	if err != nil || saver.Defense == nil {

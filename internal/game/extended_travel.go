@@ -70,6 +70,9 @@ func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain
 			if err != nil {
 				return nil, nil, "An enrolled traveller has no supported Constitution save.", nil
 			}
+			if err := ApplyWards(ctx, db, campaign.ID, p.ID, boundary.At, sheet); err != nil {
+				return nil, nil, "", err
+			}
 			conditions, err := srd521.DecodeConditions(p.Stats)
 			if err != nil {
 				return nil, nil, "An enrolled traveller has unreadable conditions.", nil
@@ -84,7 +87,7 @@ func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain
 				return nil, nil, "An enrolled traveller has no supported Constitution save.", nil
 			}
 			advance.Saves = append(advance.Saves, PreparedTravelSave{Boundary: boundary, Check: check, Sheet: sheet, Modifier: modifier})
-			fingerprints = append(fingerprints, []any{p.ID, boundary, check.Bless, modifier})
+			fingerprints = append(fingerprints, []any{p.ID, boundary, check.Bless, modifier, sheet.Wards})
 		}
 		advances = append(advances, advance)
 		if plan.AltitudeFeet != nil {

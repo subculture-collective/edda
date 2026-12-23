@@ -203,6 +203,10 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		for _, t := range targets {
 			result(t, "has a Fly Speed of 60 feet and can hover for up to 10 minutes while you concentrate")
 		}
+	case srd521.SpiderClimbSpell:
+		for _, t := range targets {
+			result(t, "climbs walls and ceilings with its hands free and has a Climb Speed equal to its Speed for up to 1 hour while you concentrate")
+		}
 	case srd521.EnlargeReduceSpell:
 		for _, t := range targets {
 			grown, ok := srd521.ResizedCreature(srd521.CharacterSize(t.Raw), plan.Choice)

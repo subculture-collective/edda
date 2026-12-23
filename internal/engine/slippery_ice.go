@@ -39,6 +39,9 @@ func resolveSlipperyIce(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *c
 	if err := game.ApplyWardingBond(ctx, tx, campaign, a.ID, now, sheet); err != nil {
 		return slipperyIceReceipt{}, err
 	}
+	if sheet.Wards, err = game.ReadWards(ctx, tx, campaign, a.ID, now, e); err != nil {
+		return slipperyIceReceipt{}, err
+	}
 	bless, err := rollBlessCast(ctx, tx, campaign, a.ID, e)
 	if err != nil {
 		return slipperyIceReceipt{}, err

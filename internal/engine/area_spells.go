@@ -121,7 +121,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Advantage = true
 			s.Notes = append(s.Notes, srd521.MagicResistanceAdvantage)
 		}
-		return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
+		return s, wardSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}
 	var level, hp, maxHP, xp int
 	var stats []byte
@@ -202,7 +202,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Notes = append(s.Notes, srd521.HolyWardAdvantage)
 		}
 	}
-	return s, beaconSave(ctx, tx, campaignID, id, ability, encounter, s)
+	return s, wardSave(ctx, tx, campaignID, id, ability, encounter, s)
 }
 
 // hurt is what damage did to one creature.
@@ -561,6 +561,12 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 			return facts, nil, ErrActionRefresh
 		}
 		facts.Advantage, facts.Disadvantage, sources = attack.Advantage, attack.Disadvantage, attack.SourceIDs
+		wards, err := game.StoredWards(ctx, tx, campaignID, pc.ID, now)
+		if err != nil {
+			return facts, nil, err
+		}
+		labels, from := wards.Advantage("")
+		facts.Advantage, sources = append(facts.Advantage, labels...), append(sources, from...)
 	}
 	bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, now)
 	facts.AttackerBless = bless

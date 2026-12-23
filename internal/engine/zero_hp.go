@@ -180,25 +180,39 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if err != nil {
 		return nil, err
 	}
-	var silenced *srd521.ResistanceReceipt
-	// A Warding Bond's shared damage is the same damage again, not new Thunder.
-	if !shared && (part.Type == "thunder" || slices.ContainsFunc(extra, func(p srd521.DamagePart) bool { return p.Type == "thunder" })) {
+	wards, err := game.StoredWards(ctx, tx, campaignID, actorID, now)
+	if err != nil {
+		return nil, err
+	}
+	// Immunity to Thunder in a Silence, and Mind Blank's to Psychic. A Warding
+	// Bond's shared damage is the same damage again, not new damage of a type.
+	var immune []*srd521.ResistanceReceipt
+	dropType := func(kind string) int {
+		removed := 0
+		if part.Type == kind {
+			removed, part.Amount = part.Amount, 0
+		}
+		extra = slices.Clone(extra)
+		for i := range extra {
+			if extra[i].Type == kind {
+				removed, extra[i].Amount = removed+extra[i].Amount, 0
+			}
+		}
+		return removed
+	}
+	hasType := func(kind string) bool {
+		return !shared && (part.Type == kind || slices.ContainsFunc(extra, func(p srd521.DamagePart) bool { return p.Type == kind }))
+	}
+	if wards.MindBlank != "" && hasType("psychic") {
+		immune = append(immune, srd521.PsychicImmunity(dropType("psychic")))
+	}
+	if hasType("thunder") {
 		silent, err := game.InSilence(ctx, tx, campaignID, actorID)
 		if err != nil {
 			return nil, err
 		}
 		if silent {
-			removed := 0
-			if part.Type == "thunder" {
-				removed, part.Amount = part.Amount, 0
-			}
-			extra = slices.Clone(extra)
-			for i := range extra {
-				if extra[i].Type == "thunder" {
-					removed, extra[i].Amount = removed+extra[i].Amount, 0
-				}
-			}
-			silenced = srd521.SilenceImmunity(removed)
+			immune = append(immune, srd521.SilenceImmunity(dropType("thunder")))
 		}
 	}
 	if !shared {
@@ -278,6 +292,12 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			return nil, err
 		}
 		resistances = append(resistances, protection...)
+		resistances = append(resistances, wards.Resistances()...)
+		poison, err := srd521.StoredPoisonResistance(stats, actorID.String(), now)
+		if err != nil {
+			return nil, err
+		}
+		resistances = append(resistances, poison...)
 		dragon, err := game.DraconicCasterResistance(ctx, tx, campaignID, actorID, now)
 		if err != nil {
 			return nil, err
@@ -316,11 +336,11 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		return nil, err
 	}
 	resisted = srd521.WithReduction(resisted, reduction, damage)
-	if silenced != nil {
+	for _, i := range immune {
 		if resisted == nil {
-			resisted = silenced
+			resisted = i
 		} else {
-			resisted.Reason = silenced.Reason + " " + resisted.Reason
+			resisted.Reason = i.Reason + " " + resisted.Reason
 		}
 	}
 	// Temporary Hit Points take the damage first; only the rest reaches HP.
@@ -569,11 +589,15 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		if err != nil {
 			return nil, err
 		}
-		if beacon != "" {
-			if sheet == nil {
-				sheet = &srd521.CharacterSheet{}
-			}
-			sheet.BeaconOfHope = true
+		wards, err := game.ReadWards(ctx, tx, campaignID, actorID, now, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if sheet == nil && (beacon != "" || wards != (srd521.Wards{})) {
+			sheet = &srd521.CharacterSheet{}
+		}
+		if sheet != nil {
+			sheet.BeaconOfHope, sheet.Wards = beacon != "", wards
 		}
 		r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...)
 	}

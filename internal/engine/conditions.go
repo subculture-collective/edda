@@ -242,6 +242,20 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if instance.Condition == srd521.ConditionFrightened && actor != nil && encounter.Heroic(creatureID) {
 		immunities = append(immunities, srd521.ConditionFrightened)
 	}
+	// Mind Blank: immune to Charmed; Heroes' Feast: to Frightened and Poisoned.
+	if player && (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened || instance.Condition == srd521.ConditionPoisoned) {
+		now, err := damageClock(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return nil, err
+		}
+		wards, err := game.StoredWards(ctx, tx, campaignID, creatureID, now)
+		if err != nil {
+			return nil, err
+		}
+		if wards.Immune(instance.Condition) != "" {
+			immunities = append(immunities, instance.Condition)
+		}
+	}
 	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
 	if err != nil || !receipt.Applied {
 		return receipt, err

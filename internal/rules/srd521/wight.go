@@ -72,15 +72,15 @@ func (p FoeStatBlock) ActionSequence(id string, drain bool) []string {
 }
 
 // LifeDrainFits reports that Life Drain can be played. A maximum of 0 kills,
-// but one that only a live Aid would hold above 0 is not supported, so while
+// but one that only a live Aid or Heroes' Feast would hold above 0 is not supported, so while
 // Life Drain's largest result, 10, could reach that the Wight attacks with its
 // Sword instead.
 func LifeDrainFits(stats []byte, maxHP int) (bool, error) {
-	aid, err := DecodeAid(stats)
+	bonus, err := MaximumBonus(stats)
 	if err != nil {
 		return false, err
 	}
-	return aid == nil || maxHP-aid.Bonus > 10, nil
+	return bonus == 0 || maxHP-bonus > 10, nil
 }
 
 // LifeDrainReceipt is the public account of one Life Drain. Damage and

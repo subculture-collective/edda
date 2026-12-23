@@ -204,6 +204,9 @@ type EncounterActor struct {
 	// the caster's Concentration each time the encounter is read and never
 	// saved, so it ends with that Concentration.
 	SpellInvisible string `json:"-"`
+	// Wards are the live ward spells on the player or an ally, read again each
+	// time the encounter is read, like SpellInvisible.
+	Wards srd521.Wards `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
 	// FoeInvisibility is the Invisibility a roster foe cast on itself and
@@ -1437,6 +1440,7 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 	if reason := e.dodgeDisadvantage(*player); reason != "" {
 		target.Disadvantage = append(target.Disadvantage, reason)
 	}
+	target.Disadvantage = append(target.Disadvantage, player.Wards.AttackDisadvantage()...)
 	if player.Reckless {
 		target.Advantage = append(target.Advantage, srd521.RecklessTarget)
 	}
@@ -1483,6 +1487,8 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 		facts.Advantage = append(facts.Advantage, srd521.GrapplerAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.GrapplerSource)
 	}
+	wards, sources := e.player().Wards.Advantage("")
+	facts.Advantage, facts.SourceIDs = append(facts.Advantage, wards...), append(facts.SourceIDs, sources...)
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StudiedSource)
@@ -1529,7 +1535,7 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 	if a.Devotion && !conditions.IsIncapacitated() {
 		conditions = srd521.SuppressCharmed(conditions)
 	}
-	return conditions
+	return a.Wards.Suppress(conditions)
 }
 
 // CanApproach shadows the promoted condition rule so that an actor under its

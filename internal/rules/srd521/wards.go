@@ -1,0 +1,197 @@
+package srd521
+
+import (
+	"fmt"
+	"slices"
+)
+
+// Wards: spells that protect a creature for as long as they last (SRD 5.2.1
+// PDF pp. 131, 138, 139-140, 149 and 168; adapted, see Attribution). Foresight
+// and Mind Blank are timed effects on their target, Heroes' Feast is a stored
+// Hit Point bonus like Aid's, and Holy Aura is the caster's Concentration with
+// an Emanation. Spider Climb is a buff spell (buff_state.go).
+const (
+	ForesightSpell   = "foresight"
+	ForesightSeconds = 8 * 3600
+	// ForesightAdvantage and ForesightDisadvantage label what the spell gives
+	// its target's D20 Tests and attack rolls against it.
+	ForesightAdvantage    = "Foresight"
+	ForesightDisadvantage = "Foresight: attack rolls against the target have Disadvantage"
+
+	MindBlankSpell   = "mind-blank"
+	MindBlankSeconds = 24 * 3600
+
+	HeroesFeastSpell = "heroes-feast"
+	// HeroesFeastMeal is how long the feast takes to eat, and HeroesFeastSeconds
+	// how long its benefits last after it.
+	HeroesFeastMeal    = 3600
+	HeroesFeastSeconds = 24 * 3600
+	HeroesFeastGuests  = 12
+	// HeroesFeastRange is how near the guests are: the feast appears on a
+	// surface in an unoccupied 10-foot Cube next to the caster.
+	HeroesFeastRange = 15
+	// HeroesFeastBowl is the material the spell consumes.
+	HeroesFeastBowl   = "gem-encrusted-bowl"
+	HeroesFeastBowlGP = 1000
+
+	HolyAuraSpell   = "holy-aura"
+	HolyAuraFeet    = 30
+	HolyAuraSeconds = 60
+	// HolyAuraReliquary is the material the spell needs and keeps.
+	HolyAuraReliquary   = "reliquary"
+	HolyAuraReliquaryGP = 1000
+	// HolyAuraAdvantage and HolyAuraDisadvantage label what the aura gives a
+	// chosen creature's saving throws and attack rolls against it.
+	HolyAuraAdvantage    = "Holy Aura"
+	HolyAuraDisadvantage = "Holy Aura: attack rolls against the target have Disadvantage"
+
+	SpiderClimbSpell   = "spider-climb"
+	SpiderClimbSeconds = 3600
+)
+
+func init() {
+	rangerEffectRules[ForesightSpell] = struct{ Potency, Seconds int }{1, ForesightSeconds}
+	rangerEffectRules[MindBlankSpell] = struct{ Potency, Seconds int }{1, MindBlankSeconds}
+}
+
+// IsWardSpell reports a spell of this file that wards its targets.
+func IsWardSpell(id string) bool {
+	return id == ForesightSpell || id == MindBlankSpell || id == HeroesFeastSpell || id == HolyAuraSpell
+}
+
+// Wards are the live ward spells on one creature, each by the ID of its cast.
+type Wards struct {
+	Foresight string
+	MindBlank string
+	Feast     string
+	HolyAura  string
+}
+
+// DeathSavingThrow is the Death Saving Throw as Wards.Advantage names it.
+const DeathSavingThrow = "death_save"
+
+// Advantage lists what gives the warded creature Advantage on a D20 Test of
+// kind (AbilityCheck, SavingThrow or DeathSavingThrow, or "" for any other),
+// with the rule of each.
+func (w Wards) Advantage(kind string) (labels, sources []string) {
+	if w.Foresight != "" {
+		labels, sources = append(labels, ForesightAdvantage), append(sources, SourceID(ForesightSpell))
+	}
+	if w.HolyAura != "" && (kind == SavingThrow || kind == DeathSavingThrow) {
+		labels, sources = append(labels, HolyAuraAdvantage), append(sources, SourceID(HolyAuraSpell))
+	}
+	return labels, sources
+}
+
+// AttackDisadvantage lists what gives attack rolls against the warded creature
+// Disadvantage.
+func (w Wards) AttackDisadvantage() []string {
+	var labels []string
+	if w.Foresight != "" {
+		labels = append(labels, ForesightDisadvantage)
+	}
+	if w.HolyAura != "" {
+		labels = append(labels, HolyAuraDisadvantage)
+	}
+	return labels
+}
+
+// WardSource is the rule a ward's label comes from, or "".
+func WardSource(label string) string {
+	switch label {
+	case ForesightAdvantage, ForesightDisadvantage:
+		return SourceID(ForesightSpell)
+	case HolyAuraAdvantage, HolyAuraDisadvantage:
+		return SourceID(HolyAuraSpell)
+	}
+	return ""
+}
+
+// Immune names the ward that gives immunity to a condition, or "": Mind Blank
+// to Charmed, Heroes' Feast to Frightened and Poisoned.
+func (w Wards) Immune(condition string) string {
+	switch condition {
+	case ConditionCharmed:
+		if w.MindBlank != "" {
+			return MindBlankSpell
+		}
+	case ConditionFrightened, ConditionPoisoned:
+		if w.Feast != "" {
+			return HeroesFeastSpell
+		}
+	}
+	return ""
+}
+
+// Suppress returns c without the conditions a ward gives immunity to. The
+// instances stay on the creature and act again when the ward ends first.
+func (w Wards) Suppress(c Conditions) Conditions {
+	out, _ := c.Without(func(i ConditionInstance) bool { return w.Immune(i.Condition) != "" })
+	return out
+}
+
+// PsychicImmunity records the Psychic damage Mind Blank keeps off its target.
+func PsychicImmunity(amount int) *ResistanceReceipt {
+	return &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: amount, Applied: []ResistedDamage{}, Reason: fmt.Sprintf("Immunity to Psychic damage (Mind Blank): %d becomes 0.", amount), SourceIDs: []string{SourceID(MindBlankSpell)}}
+}
+
+// Resistances are the damage Resistances the wards give: Heroes' Feast's to
+// Poison.
+func (w Wards) Resistances() []ResistanceSource {
+	if w.Feast == "" {
+		return nil
+	}
+	return []ResistanceSource{{ID: "heroes-feast:" + w.Feast, DamageType: "poison", Name: "Heroes' Feast", Origin: SourceID(HeroesFeastSpell), Ends: "when the feast's 24 hours end"}}
+}
+
+// StoredWards reads the ward spells saved on a character that are live at
+// campaign second now. Holy Aura is not one: it is the caster's Concentration.
+func StoredWards(stats []byte, recipient string, now int) (Wards, error) {
+	effects, err := DecodeRangerEffects(stats)
+	if err != nil {
+		return Wards{}, err
+	}
+	var w Wards
+	if e, ok := governingRangerEffect(effects, ForesightSpell, recipient, now); ok {
+		w.Foresight = e.CastID
+	}
+	if e, ok := governingRangerEffect(effects, MindBlankSpell, recipient, now); ok {
+		w.MindBlank = e.CastID
+	}
+	feast, err := DecodeFeast(stats)
+	if err != nil {
+		return Wards{}, err
+	}
+	if feast != nil && feast.StartedAt <= now && now < feast.ExpiresAt {
+		w.Feast = feast.CastID
+	}
+	return w, nil
+}
+
+// EndForesight drops one caster's Foresight from a character's effects: the
+// spell ends early when that caster casts it again.
+func EndForesight(effects []RangerEffect, caster string) ([]RangerEffect, bool) {
+	kept := slices.DeleteFunc(slices.Clone(effects), func(e RangerEffect) bool { return e.Spell == ForesightSpell && e.CasterID == caster })
+	return kept, len(kept) != len(effects)
+}
+
+// HolyAuraRebukes reports a creature type the aura Blinds when it hits a
+// warded creature with a melee attack roll.
+func HolyAuraRebukes(creatureType string) bool {
+	return creatureType == "fiend" || creatureType == "undead"
+}
+
+// Capabilities say on the sheet what each live ward does.
+func (w Wards) Capabilities() []Capability {
+	var out []Capability
+	add := func(live, spell, label string) {
+		if live != "" {
+			out = append(out, Capability{ID: spell, Label: label, SourceID: SourceID(spell)})
+		}
+	}
+	add(w.Foresight, ForesightSpell, "Foresight: Advantage on D20 Tests, and other creatures have Disadvantage on attack rolls against you.")
+	add(w.MindBlank, MindBlankSpell, "Mind Blank: Immunity to Psychic damage and the Charmed condition. Nothing senses your emotions or alignment, reads your thoughts or finds you by magic; the narrator applies that part.")
+	add(w.Feast, HeroesFeastSpell, "Heroes' Feast: Resistance to Poison damage and Immunity to the Frightened and Poisoned conditions.")
+	add(w.HolyAura, HolyAuraSpell, "Holy Aura: Advantage on all saving throws, and other creatures have Disadvantage on attack rolls against you.")
+	return out
+}

@@ -523,7 +523,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			emanation.areaNotes = append(emanation.areaNotes, "The damage wakes you.")
 		}
 		// A Fire Shield erupts against a creature that hit its wearer in melee.
-		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))); err != nil {
+		melee := meleeFoeAttack(bandit) && (encounter.Foe == nil || combat.IsMeleeAttack(encounter.Foe, id))
+		if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, npc, player, attack, melee); err != nil {
+			return nil, nil, err
+		}
+		if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, npc, player, attack, melee); err != nil {
 			return nil, nil, err
 		}
 		receipts = append(receipts, attack)
@@ -597,7 +601,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)
 		}
-		narrative += attack.Fate.Note() + attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note()
+		narrative += attack.Fate.Note() + attack.Shield.Note() + attack.MirrorImage.Note() + attack.FireShield.Note() + holyAuraNote(attack)
 		if u := attack.UncannyDodge; u != nil {
 			narrative += fmt.Sprintf(" Uncanny Dodge halved %d to %d.", u.Before, u.After)
 		}
@@ -751,6 +755,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, wardSources...)
 		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
+		case srd521.ForesightDisadvantage, srd521.HolyAuraDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.WardSource(reason))
 		}
 	}
 	// Mirror Image's duplicates can take the hit instead of the player.
@@ -834,6 +840,9 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 		return nil, nil, err
 	}
 	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
+		return nil, nil, err
+	}
+	if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
 		return nil, nil, err
 	}
 	return attack, damage.Concentration, nil

@@ -1303,8 +1303,10 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.EnlargeReduceSpell:
+		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.SpiderClimbSpell, srd521.EnlargeReduceSpell, srd521.MindBlankSpell:
 			return t.ID != pc.ID
+		case srd521.HolyAuraSpell:
+			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
@@ -1778,6 +1780,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareGeas(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.DaylightSpell:
 		blocked, err = prepareDaylight(ctx, database, campaign, pc, casting, plan, now, lock)
+	case srd521.IsWardSpell(spell.ID):
+		blocked, err = prepareWard(ctx, database, campaign, pc, plan, self, characters, rangeFeet, lock)
 	case spell.ID == srd521.BeaconOfHopeSpell:
 		blocked, err = prepareBeaconOfHope(ctx, database, campaign, pc, plan, self, rangeFeet, lock)
 	case spell.ID == srd521.AlterSelfSpell:
@@ -3012,6 +3016,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
+	case spell.ID == srd521.HeroesFeastSpell:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 10 + srd521.HeroesFeastMeal/60}}
+		preview.Options = append(preview.Options, "Confirm ten uninterrupted minutes of casting and the hour the guests eat; casting ends current concentration.")
 	case spell.Casting == srd521.CastingTenMinutes:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 10}}
 		preview.Options = append(preview.Options, "Confirm ten uninterrupted minutes of casting, with every recipient staying in range; it ends current concentration.")
@@ -3120,6 +3127,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "ink", Amount: 1})
 	case srd521.ContinualFlameSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RubyDustID, Amount: 1})
+	case srd521.HeroesFeastSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
 	}

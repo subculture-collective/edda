@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -63,7 +64,7 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 // are dropped.
 const expireAidSQL = `
 WITH now AS (
-  SELECT (t.day-1)*86400 + t.hour*3600 + t.minute*60 + t.second AS s
+  SELECT (t.day-1)::bigint*86400 + t.hour*3600 + t.minute*60 + t.second AS s
   FROM campaign_time t WHERE t.campaign_id = $1
 ), waiting AS (
   SELECT p.id, w.e, w.n
@@ -92,10 +93,17 @@ FROM resumed r
 WHERE p.id = r.id AND p.campaign_id = $1
 `
 
-// ExpireAid ends the Aid effects the saved campaign clock has passed. Every
-// writer of that clock calls it in the same transaction.
+// expireFeastSQL is the same for Heroes' Feast, whose Hit Point bonus has the
+// same shape under its own key (srd521.FeastKey).
+var expireFeastSQL = strings.ReplaceAll(expireAidSQL, "srd521_aid", "srd521_feast")
+
+// ExpireAid ends the Aid and Heroes' Feast effects the saved campaign clock has
+// passed. Every writer of that clock calls it in the same transaction.
 func ExpireAid(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
-	_, err := database.Exec(ctx, expireAidSQL, ToPgUUID(campaignID))
+	if _, err := database.Exec(ctx, expireAidSQL, ToPgUUID(campaignID)); err != nil {
+		return err
+	}
+	_, err := database.Exec(ctx, expireFeastSQL, ToPgUUID(campaignID))
 	return err
 }
 

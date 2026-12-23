@@ -136,6 +136,9 @@ type CharacterSheet struct {
 	// BeaconOfHope marks a live Beacon of Hope: Advantage on Wisdom and Death
 	// Saving Throws, and maximum healing.
 	BeaconOfHope bool `json:"beacon_of_hope,omitempty"`
+	// Wards are the live Foresight, Mind Blank, Heroes' Feast and Holy Aura on
+	// the character. Capabilities says what they do.
+	Wards Wards `json:"-"`
 	// RaiseDeadPenalty is the penalty a revived character takes on every D20
 	// Test until its Long Rests remove it.
 	RaiseDeadPenalty int `json:"raise_dead_penalty,omitempty"`
@@ -329,6 +332,10 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	feast, err := DecodeFeast(stats)
+	if err != nil {
+		return nil, err
+	}
 	reductions, err := DecodeHPMaxReductions(stats)
 	if err != nil {
 		return nil, err
@@ -337,8 +344,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The saved Hit Point maximum includes a live Aid and every reduction, so
-	// the build is checked without them and their source terms are added back.
+	// The saved Hit Point maximum includes a live Aid, a live Heroes' Feast and
+	// every reduction, so the build is checked without them and their source
+	// terms are added back.
 	bonus, lowered := 0, totalReduction(reductions)
 	for _, r := range weakened {
 		lowered += r.HPMaximum
@@ -346,7 +354,10 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if aid != nil {
 		bonus = aid.Bonus
 	}
-	adjusted := aid != nil || lowered > 0
+	if feast != nil {
+		bonus += feast.Bonus
+	}
+	adjusted := bonus > 0 || lowered > 0
 	buildHP, buildMax := hp, maxHP
 	if adjusted && hp <= maxHP {
 		buildMax = maxHP - bonus + lowered
@@ -374,6 +385,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		terms := sheet.MaxHP.Derivation
 		if aid != nil {
 			terms = append(terms, term("Aid", aid.Bonus, "spells/aid"))
+		}
+		if feast != nil {
+			terms = append(terms, term("Heroes' Feast", feast.Bonus, "spells/heroes-feast"))
 		}
 		for _, r := range reductions {
 			terms = append(terms, Term{Label: "Hit Point maximum reduction", Value: -r.Amount, SourceID: r.Source})

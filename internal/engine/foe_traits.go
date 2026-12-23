@@ -198,8 +198,15 @@ func statBlockSaver(ctx context.Context, tx pgx.Tx, campaignID, source uuid.UUID
 
 // riderNote words the rider for the turn's narrative.
 func riderNote(attack *srd521.AttackReceipt, target string) string {
-	r := attack.SaveRider
-	if r == nil || attack.Outcome == "miss" {
+	if attack.Outcome == "miss" {
+		return ""
+	}
+	return saveRiderNote(attack.SaveRider, target)
+}
+
+// saveRiderNote words one rider on target.
+func saveRiderNote(r *srd521.FoeSaveRider, target string) string {
+	if r == nil {
 		return ""
 	}
 	switch {

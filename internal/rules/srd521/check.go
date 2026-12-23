@@ -236,6 +236,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, BeaconOfHopeAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(BeaconOfHopeSpell))
 	}
+	if labels, wardSources := sheet.Wards.Advantage(check.Kind); len(labels) > 0 {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, labels...)
+		receipt.SourceIDs = append(receipt.SourceIDs, wardSources...)
+	}
 	if EldritchMindApplies(sheet, check) {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)
@@ -293,6 +298,7 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			// Paladin is in its own aura; it is not deleted.
 			held = SuppressFrightened(held)
 		}
+		held = sheet.Wards.Suppress(held)
 		autoFail, disadvantage, sources, err := ConditionCheck(Combatant{ID: check.Roller, Conditions: held}, check.Senses, check.Sees)
 		if err != nil {
 			return nil, err

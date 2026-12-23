@@ -28,8 +28,11 @@ var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 func (e *circleEnv) promoteTo(level int) {
 	e.t.Helper()
 	hp, xp, slots := 94, 120000, "[4,3,3,3,2,1,1,0,0]"
-	if level == 15 {
+	switch level {
+	case 15:
 		hp, xp, slots = 108, 165000, "[4,3,3,3,2,1,1,1,0]"
+	case 17:
+		hp, xp, slots = 122, 225000, "[4,3,3,3,2,1,1,1,1]"
 	}
 	e.slots = slots
 	e.exec(`UPDATE player_characters SET level=$2,hp=$3,max_hp=$3,experience=$4,stats=jsonb_set(stats,'{srd521,casting,spell_cohort,slots}',$5::jsonb) WHERE id=$1`, e.mira, level, hp, xp, slots)

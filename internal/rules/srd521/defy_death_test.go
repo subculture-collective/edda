@@ -21,7 +21,7 @@ func TestDefyDeathKeptNaturalFaceAndCancellation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &attackDice{values: tc.faces}
-			r, err := resolveDeathSave(DeathSaves{}, 148, "", d, true, false, false, tc.disadvantage, Term{Value: tc.bonus, SourceID: "test"})
+			r, err := resolveDeathSave(DeathSaves{}, 148, "", d, true, false, false, Wards{}, tc.disadvantage, Term{Value: tc.bonus, SourceID: "test"})
 			if err != nil || d.calls != len(tc.faces) || r.Die != tc.face || r.HPAfter != tc.hp || r.DeathSaveMode != tc.mode || r.Outcome != tc.outcome {
 				t.Fatalf("roll: %+v %v", r, err)
 			}
