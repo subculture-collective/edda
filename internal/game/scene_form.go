@@ -46,8 +46,13 @@ type SceneForm struct {
 	// the owner answered before no longer holds.
 	Needed bool         `json:"needed"`
 	Fields []SceneField `json:"fields"`
+	// StatBlocks names what a field with StatBlock takes.
+	StatBlocks []string `json:"stat_blocks,omitempty"`
 
-	answer func(SceneAnswers) (*SceneRuling, error)
+	// company marks the form that asks who is here, whatever spell it is for, and
+	// party one that offers the owner's other characters.
+	company, party bool
+	answer         func(SceneAnswers) (*SceneRuling, error)
 }
 
 // Kinds of scene field.
@@ -65,13 +70,24 @@ type SceneField struct {
 	Kind  string `json:"kind"`
 	// Within names the field whose chosen options are the only ones this field
 	// is about.
-	Within   string        `json:"within,omitempty"`
+	Within string `json:"within,omitempty"`
+	// When is the choice this question depends on. Without that choice it isn't
+	// asked, and an answer isn't read.
+	When     *SceneWhen    `json:"when,omitempty"`
 	Options  []SceneOption `json:"options,omitempty"`
 	Min      int           `json:"min,omitempty"`
 	Max      int           `json:"max,omitempty"`
 	Optional bool          `json:"optional,omitempty"`
+	// StatBlock marks a text that names one of the form's StatBlocks.
+	StatBlock bool `json:"stat_block,omitempty"`
 	// Value is what holds now, for the owner to change.
 	Value []string `json:"value,omitempty"`
+}
+
+// SceneWhen names an option of another field of the form.
+type SceneWhen struct {
+	Field  string `json:"field"`
+	Option string `json:"option"`
 }
 
 // SceneOption is one choice of a scene field.
@@ -108,11 +124,22 @@ func (a SceneAnswers) ids(field string) []uuid.UUID {
 	return out
 }
 
-// SceneRuling is an answered form: the facts to store on the caster and the
-// sentence the history keeps.
+// SceneRuling is an answered form: the facts to store on the caster and on
+// creatures of the scene, and the sentence the history keeps.
 type SceneRuling struct {
+	Facts     map[string]any
+	Creatures []SceneCreatureFacts
+	Text      string
+}
+
+// SceneCreatureFacts are facts to store on one creature, or with Party on another
+// of the owner's characters. A nil fact removes what was there. HP is what a
+// creature with no recorded Hit Points has.
+type SceneCreatureFacts struct {
+	ID    uuid.UUID
+	Party bool
 	Facts map[string]any
-	Text  string
+	HP    int
 }
 
 // SceneRulingRequest is the owner's answer to one form.
@@ -129,6 +156,10 @@ type SceneRulingRequest struct {
 func (f *SceneForm) Answer(values SceneAnswers) (*SceneRuling, error) {
 	clean := SceneAnswers{}
 	for _, field := range f.Fields {
+		if w := field.When; w != nil && !slices.Contains(values[w.Field], w.Option) {
+			clean[field.ID] = []string{}
+			continue
+		}
 		given, err := field.check(values[field.ID])
 		if err != nil {
 			return nil, err
@@ -221,17 +252,31 @@ func SceneFormFor(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // PreviewStoredAction previews an action and says what the campaign owner can
 // answer about the scene for it.
 func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
-	prepared, err := PrepareStoredAction(ctx, database, campaign, pc, intent, false)
+	looked := companyLook{}
+	prepared, err := PrepareStoredAction(context.WithValue(ctx, companyLookKey{}, &looked), database, campaign, pc, intent, false)
 	if err != nil {
 		return nil, err
 	}
 	if subject := SceneFormSubject(prepared.Preview.Intent); subject.Spell != "" {
-		if prepared.Preview.SceneForm, err = SceneFormFor(ctx, database, campaign, pc, subject, false); err != nil {
+		form, err := SceneFormFor(ctx, database, campaign, pc, subject, false)
+		if err != nil {
 			return nil, err
+		}
+		// Who is here matters only to a spell that looks for someone.
+		if form != nil && (!form.company || looked.creatures || looked.party && form.party) {
+			form.Needed = form.Needed && (!form.company || !prepared.Preview.Available)
+			prepared.Preview.SceneForm = form
 		}
 	}
 	return prepared, nil
 }
+
+// companyLook records whom a spell looked for besides the caster: creatures of the
+// scene, and the owner's other characters.
+type companyLook struct{ creatures, party bool }
+
+// companyLookKey is the context key of a *companyLook.
+type companyLookKey struct{}
 
 // LiveSceneForms are the forms of the caster's own lasting effects, around which
 // creatures come and go after the cast.
@@ -303,11 +348,24 @@ func (b *sceneBuilder) form(s SceneSubject) (*SceneForm, error) {
 		return b.teleport(), nil
 	case SceneSanctuary:
 		return b.sanctuary(s.Choice), nil
+	case SceneCompany, SceneBodies:
+		form, err := b.company()
+		if s.Spell == SceneBodies {
+			form, err = b.bodies(bodyQuestionsFor(""))
+		}
+		if form != nil {
+			// No spell waits for it.
+			form.Needed = false
+		}
+		return form, err
 	}
 	if shape, ok := strings.CutPrefix(s.Spell, srd521.TraitDragonbornBreath+"-"); ok {
 		spell, _, known := srd521.BreathArea(shape)
 		if !known || s.SlotLevel != 0 {
 			return nil, nil
+		}
+		if form, err := b.companyFirst(); form != nil || err != nil {
+			return form, err
 		}
 		return b.area(spell, 0)
 	}
@@ -318,18 +376,37 @@ func (b *sceneBuilder) form(s SceneSubject) (*SceneForm, error) {
 	if spell.ID == srd521.MistyStepSpell {
 		return b.teleport(), nil
 	}
+	area, isArea := srd521.AreaSpellByID(spell.ID)
+	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation"
+	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) {
+		if form, err := b.companyFirst(); form != nil || err != nil {
+			return form, err
+		}
+	}
 	if form, err := b.spellForm(s, spell); form != nil || err != nil {
 		return form, err
 	}
-	if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Shape != "creature" && area.Shape != "emanation" {
+	if isArea {
 		slot := s.SlotLevel
 		if live, ok := b.liveAreas()[spell.ID]; ok && slot == 0 {
 			slot = live
 		}
 		return b.area(spell, slot)
 	}
-	return nil, nil
+	if srd521.DeadFollowUp(s.Choice) {
+		return nil, nil
+	}
+	if spell.ID == srd521.SpeakDeadSpell {
+		return b.deadAnswers()
+	}
+	if ask := bodyQuestionsFor(spell.ID); ask.asked && s.Choice != srd521.CohortReassert {
+		return b.bodies(ask)
+	}
+	return b.company()
 }
+
+// companySpells ask a question of their own about the creatures here.
+var companySpells = []string{srd521.MassCureWoundsSpell, srd521.ChainLightningSpell, srd521.ChromaticOrbSpell, srd521.GeasSpell}
 
 // SceneFormSubject is the subject whose form an action's preview shows. Its
 // spell is "" for an action that reads no scene ruling.

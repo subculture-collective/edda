@@ -175,6 +175,11 @@ func checkSpellReconciliation(repo fs.FS, m spellReconciliation, data map[string
 				if _, ok := CohortSpellByID(strings.TrimPrefix(r.ID, prefix+"spells/")); !ok {
 					return fmt.Errorf("%s: the spell cohort no longer casts it", r.ID)
 				}
+			case "class-casting":
+				// Bless casts through its own code for each class that lists it.
+				if r.ID != "srd-5.2.1:content/spells/"+BlessSpell {
+					return fmt.Errorf("%s: only Bless has a casting of its own", r.ID)
+				}
 			case "bounded-fixture":
 				if r.Status != "partial" {
 					return fmt.Errorf("%s: a bounded fixture is only partial", r.ID)

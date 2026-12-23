@@ -946,7 +946,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			cleared += `-'` + srd521.ResurrectionKey + `'`
 		}
 		if first.Kind == "remains" {
-			if err := exec(`UPDATE npcs SET alive=true,hp=1,properties=properties`+cleared+`-'srd521_remains',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, first.ID, campaignID); err != nil {
+			if err := exec(`UPDATE npcs SET alive=true,hp=1,properties=properties`+cleared+game.ClearedRemains+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, first.ID, campaignID); err != nil {
 				return nil, err
 			}
 			result(first, consumed)

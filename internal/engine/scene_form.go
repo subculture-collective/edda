@@ -65,5 +65,36 @@ func (e *Engine) DeclareScene(ctx context.Context, campaign, owner uuid.UUID, r 
 			return ErrRulingNotFound
 		}
 	}
+	for _, c := range ruling.Creatures {
+		if err := saveSceneCreature(ctx, tx, campaign, c); err != nil {
+			return err
+		}
+	}
 	return recordRuling(ctx, tx, campaign, game.SceneRulingTool, r.SceneSubject, ruling.Text)
+}
+
+// saveSceneCreature stores what a ruling says about one creature or character on
+// that creature. Recorded Hit Points stay as they are.
+func saveSceneCreature(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c game.SceneCreatureFacts) error {
+	table, column := "npcs", "properties"
+	if c.Party {
+		table, column = "player_characters", "stats"
+	}
+	for key, value := range c.Facts {
+		query, args := `UPDATE `+table+` SET `+column+`=`+column+`-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, []any{c.ID, campaign, key}
+		if value != nil {
+			raw, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			query, args = `UPDATE `+table+` SET `+column+`=jsonb_set(COALESCE(`+column+`,'{}'::jsonb),ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, append(args, raw)
+		}
+		if err := guarded(ctx, tx, query, args...); err != nil {
+			return err
+		}
+	}
+	if c.HP > 0 {
+		return guarded(ctx, tx, `UPDATE npcs SET hp=$3,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive AND hp IS NULL`, c.ID, campaign, c.HP)
+	}
+	return nil
 }

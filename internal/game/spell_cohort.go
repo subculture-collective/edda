@@ -674,6 +674,9 @@ func (n cohortNeeds) allows(f spellTargetFacts) bool {
 // readCohortCharacters offers the campaign owner's other active characters in
 // the caster's scene whose ruling names this caster.
 func readCohortCharacters(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, needs cohortNeeds, lock bool) ([]CohortTarget, error) {
+	if look, ok := ctx.Value(companyLookKey{}).(*companyLook); ok {
+		look.party = true
+	}
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -713,6 +716,9 @@ func readCohortCharacters(ctx context.Context, database statedb.DBTX, campaign d
 // readCohortCreatures offers living, already encountered creatures in the
 // caster's scene whose ruling names this caster.
 func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, needs cohortNeeds, lock bool) ([]CohortTarget, error) {
+	if look, ok := ctx.Value(companyLookKey{}).(*companyLook); ok {
+		look.creatures = true
+	}
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -720,7 +726,7 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	ruled, err := readRuledSpellFacts(ctx, database, campaign.ID)
+	ruled, err := readRuledSpellFacts(ctx, database, campaign.ID, pc.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -728,8 +734,8 @@ func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign do
 	for id := range ruled {
 		joined = append(joined, id)
 	}
-	// A creature the owner ruled into the active encounter needs no ruling of
-	// its own: the encounter states one.
+	// A creature the owner ruled into the active encounter, or into the caster's
+	// company, needs no ruling of its own.
 	rows, err := database.Query(ctx, `SELECT n.id,n.name,COALESCE(n.hp,0),n.updated_at,n.properties->'`+spellTargetKey+`',n.properties->'`+srd521.HPMaxReductionsKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND n.hp>0 AND (n.id=ANY($3) OR n.properties ? '`+spellTargetKey+`' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved))) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID, joined)
 	if err != nil {
 		return nil, err
@@ -773,7 +779,7 @@ func readCohortRemains(ctx context.Context, database statedb.DBTX, campaign doma
 	if lock {
 		locking = " FOR UPDATE OF n"
 	}
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND NOT n.alive AND n.properties ? 'srd521_remains' AND EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved)) ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID)
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.updated_at,n.properties FROM npcs n WHERE n.campaign_id=$1 AND n.location_id=$2 AND NOT n.alive AND n.properties ? '`+remainsKey+`' AND `+knownCreature+` ORDER BY n.id`+locking, campaign.ID, *pc.CurrentLocationID, pc.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -1361,7 +1367,7 @@ var cohortRules = map[string]string{
 	srd521.ShiningSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
 	srd521.HeroismSpell:                   "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Edda’s limit: yourself, in an encounter.",
 	srd521.ShieldSpell:                    "A Reaction when an attack roll hits you: until the start of your next turn you have +5 Armor Class, including against the triggering attack. Encounter only, from the reaction window a foe's hit opens before any damage; Edda plays no Magic Missile against you.",
-	srd521.CounterspellSpell:              "A Reaction when you see a creature within 60 feet casting a spell with Verbal, Somatic or Material components: it makes a Constitution saving throw against your spell save DC, and on a failure the spell dissipates with no effect and the action used to cast it is wasted (a spell slot it used is not spent). Encounter only, from the reaction window a roster foe's spell opens; the only foe spell Edda plays is a Priest Acolyte's Healing Word.",
+	srd521.CounterspellSpell:              "A Reaction when you see a creature within 60 feet casting a spell with Verbal, Somatic or Material components: it makes a Constitution saving throw against your spell save DC, and on a failure the spell dissipates with no effect and the action used to cast it is wasted (a spell slot it used is not spent). Encounter only, from the reaction window a roster foe's spell opens; the foe spells it can meet are a Priest Acolyte's Healing Word and a Cultist Fanatic's Hold Person.",
 	srd521.HellishRebukeSpell:             "A Reaction when a creature you can see within 60 feet damages you: it makes a Dexterity saving throw, taking 2d10 Fire damage on a failure or half on a success, 1d10 more for each slot level above 1. Encounter only, from the reaction window after the damaging hit.",
 	srd521.BaneSpell:                      "Up to three creatures you can see within 30 feet, one more for each slot level above 1, make a Charisma saving throw, Concentration up to 1 minute. A creature that fails subtracts 1d4 from each attack roll and saving throw it makes until the spell ends; ability checks are not affected. Encounter only: the creature's rolls are made there. A creature needs its ruled Charisma save.",
 	srd521.RayOfEnfeeblementSpell:         "A creature you can see within 60 feet makes a Constitution saving throw, Concentration up to 1 minute. Failure: Disadvantage on Strength-based D20 Tests and 1d8 subtracted from all its damage rolls; at the end of each of its turns it saves again, a success ending the spell. Success: its next attack roll before the start of your next turn has Disadvantage. Encounter only.",

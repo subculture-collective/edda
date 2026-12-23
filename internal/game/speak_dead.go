@@ -11,9 +11,12 @@ import (
 	"slices"
 )
 
+// deadRulingLimit is how many corpse rulings one character keeps.
+const deadRulingLimit = 50
+
 func ReadDeadRulings(stats []byte) []srd521.DeadRuling {
 	var rs []srd521.DeadRuling
-	if !readContact(stats, srd521.SpeakDeadRulingsKey, &rs) || len(rs) > 50 {
+	if !readContact(stats, srd521.SpeakDeadRulingsKey, &rs) || len(rs) > deadRulingLimit {
 		return nil
 	}
 	seen := map[uuid.UUID]bool{}
@@ -131,7 +134,7 @@ func prepareSpeakDead(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		}
 		return "", nil
 	}
-	rangeFeet := 10
+	rangeFeet := srd521.SpeakDeadRangeFeet
 	if srd521.DeadFollowUp(plan.Choice) {
 		rangeFeet = 2147483647
 	}

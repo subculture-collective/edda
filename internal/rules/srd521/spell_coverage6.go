@@ -27,9 +27,9 @@ const (
 	// any attack the caster makes deals an extra 2d8 damage (1d8 more for each
 	// slot level above 4) when it hits a creature in the Emanation. The damage
 	// is Acid, Cold, Fire or Lightning, the caster's choice when it makes the
-	// attack (#1853). Edda plays it on weapon attacks; the difficult terrain
-	// and the summoned spirits are separate items (#1854, #1855), and neither
-	// spell attack rolls nor Unarmed Strikes add the damage yet.
+	// attack (#1853). Edda plays it on weapon attacks and on the difficult
+	// terrain (#1854). Neither spell attack rolls nor Unarmed Strikes add the
+	// damage yet.
 	ConjureMinorElementalsSpell  = "conjure-minor-elementals"
 	MinorElementalsSource        = prefix + "spells/conjure-minor-elementals"
 	MinorElementalsSeconds       = 600

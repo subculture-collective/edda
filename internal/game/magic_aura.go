@@ -99,7 +99,7 @@ func ReadMagicAuraTarget(ctx context.Context, db statedb.DBTX, campaign domain.C
 			if err := db.QueryRow(ctx, "SELECT properties->'srd521_target' FROM npcs WHERE campaign_id=$1 AND id=$2", campaign.ID, t.ID).Scan(&target); err != nil {
 				return nil, nil, err
 			}
-			if block, e := RosterBlock(target); e == nil && block != nil {
+			if block, e := creatureBlock(ctx, db, campaign.ID, t.ID, target); e == nil && block != nil {
 				p.ActualType = srd521.CreatureTypeOf(block.Type)
 			}
 		}

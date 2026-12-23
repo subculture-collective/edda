@@ -66,7 +66,7 @@ func geasFacts(ctx context.Context, database statedb.DBTX, campaignID, id uuid.U
 		return false, false, err
 	}
 	_, held = srd521.LiveGeas(properties, now)
-	block, err := RosterBlock(target)
+	block, err := creatureBlock(ctx, database, campaignID, id, target)
 	if err != nil {
 		return false, false, err
 	}

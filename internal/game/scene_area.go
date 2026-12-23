@@ -304,11 +304,12 @@ func (b *sceneBuilder) liveAreas() map[string]int {
 	return out
 }
 
-// liveSubjects are the caster's lasting effects the owner can describe after the
-// cast: areas, sunlight, a guardian, a stone and a sanctuary.
+// liveSubjects are what the owner can describe at any time: who is here, whose
+// remains lie here, and the caster's lasting effects after the cast, which are
+// areas, sunlight, a guardian, a stone and a sanctuary.
 func (b *sceneBuilder) liveSubjects() []SceneSubject {
 	live := b.liveAreas()
-	out := []SceneSubject{}
+	out := []SceneSubject{{Spell: SceneCompany}, {Spell: SceneBodies}}
 	for _, spell := range slices.Sorted(maps.Keys(live)) {
 		out = append(out, SceneSubject{Spell: spell, SlotLevel: live[spell]})
 		if spell == srd521.WebSpell && b.fighting() {

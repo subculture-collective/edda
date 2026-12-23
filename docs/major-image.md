@@ -32,7 +32,7 @@ Trusted TUI: /gm major-image JSON, then /confirm-gm; /spell major-image
 slot=3 1. Use /observe-major-image UUID for the selected observer's
 private current sensory read.
 
-Level 4+ nonconcentration persistent cast and dispel ownership are separate #1371 and explicitly unavailable here.
+A cast with a level 4 or higher slot lasts until dispelled, without Concentration (#1371).
 No Full Rules promotion or general production admission.
 
 ## Movement and discerning interaction (#1370)

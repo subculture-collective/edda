@@ -41,7 +41,7 @@ func (e *Engine) SetSpeakDeadRuling(ctx context.Context, campaignID, owner, acto
 	if err != nil {
 		return err
 	}
-	ts, err := game.SpeakDeadTargets(ctx, tx, campaign, pc, now, 10, true)
+	ts, err := game.SpeakDeadTargets(ctx, tx, campaign, pc, now, srd521.SpeakDeadRangeFeet, true)
 	if err != nil {
 		return err
 	}

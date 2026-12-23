@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 177,
+   "supported": 186,
    "unavailable": 83,
-   "partial": 79
+   "partial": 70
   },
   "mechanic_keys": {
    "unavailable": 368,
-   "supported": 471,
-   "partial": 281
+   "supported": 500,
+   "partial": 252
   }
  },
  "deduplication": {
@@ -575,7 +575,8 @@
     "srd-5.2.1:content/spells/hold-person",
     "srd-5.2.1:content/spells/hold-monster",
     "srd-5.2.1:content/spells/power-word-stun",
-    "srd-5.2.1:content/spells/sleep"
+    "srd-5.2.1:content/spells/sleep",
+    "srd-5.2.1:content/spells/irresistible-dance"
    ],
    "pages": [
     113,
@@ -583,6 +584,7 @@
     115,
     140,
     141,
+    143,
     154,
     163
    ]
@@ -599,7 +601,10 @@
     "srd-5.2.1:content/spells/stinking-cloud",
     "srd-5.2.1:content/spells/black-tentacles",
     "srd-5.2.1:content/spells/vitriolic-sphere",
-    "srd-5.2.1:content/spells/chill-touch"
+    "srd-5.2.1:content/spells/chill-touch",
+    "srd-5.2.1:content/spells/spike-growth",
+    "srd-5.2.1:content/spells/sunburst",
+    "srd-5.2.1:content/spells/web"
    ],
    "pages": [
     113,
@@ -608,8 +613,11 @@
     157,
     158,
     162,
+    164,
     165,
-    172
+    167,
+    172,
+    174
    ]
   },
   {
@@ -622,14 +630,18 @@
     "srd-5.2.1:content/spells/blight",
     "srd-5.2.1:content/spells/sleep",
     "srd-5.2.1:content/spells/ice-storm",
-    "srd-5.2.1:content/spells/magic-missile"
+    "srd-5.2.1:content/spells/magic-missile",
+    "srd-5.2.1:content/spells/conjure-minor-elementals",
+    "srd-5.2.1:content/spells/shield-of-faith"
    ],
    "pages": [
     113,
     114,
     115,
+    118,
     141,
     146,
+    162,
     163
    ]
   },
@@ -638,9 +650,11 @@
    "title": "Resolve the Shield window for an Opportunity Attack",
    "scope": "Shield against an Opportunity Attack hit.",
    "records": [
-    "srd-5.2.1:content/spells/shield"
+    "srd-5.2.1:content/spells/shield",
+    "srd-5.2.1:content/spells/counterspell"
    ],
    "pages": [
+    120,
     161
    ]
   },
@@ -1748,29 +1762,24 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "class-casting",
    "evidence": {
     "code": [
      "internal/rules/srd521/bless.go:CastBless",
+     "internal/rules/srd521/bless.go:ClassBlessFor",
      "internal/game/bless.go:ReadBlessEffect"
     ],
     "tests": [
-     "internal/rules/srd521/bless_test.go:TestCastBless"
+     "internal/rules/srd521/bless_test.go:TestCastBless",
+     "internal/rules/srd521/bless_test.go:TestBlessChangesOnlyAttacksAndSaves"
     ],
     "integration": [
+     "internal/handlers/bless_integration_test.go:TestIntegrationPaladinBlessOwnSlotAndFourRecipients",
+     "internal/handlers/bless_integration_test.go:TestIntegrationClassClericBlessAndShieldOfFaith",
      "internal/handlers/bless_integration_test.go:TestIntegrationBlessRecipients"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Bounded Bless fixture (#352): a level-one cast on up to three explicit recipients; higher-slot extra recipients and other casters are not resolved."
-   ],
-   "owners": [
-    {
-     "issue": 905,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 113
   },
   {
@@ -2710,25 +2719,23 @@
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage6_test.go:TestConjureMinorElementalsContract",
-     "internal/rules/srd521/spell_coverage6_test.go:TestApplyMinorElementals"
+     "internal/rules/srd521/spell_coverage6_test.go:TestApplyMinorElementals",
+     "internal/combat/minor_elementals_ground_test.go:TestMinorElementalsGroundSegment"
     ],
     "integration": [
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsAddsChosenDamage",
-     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsEmanationAndConcentration"
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsUpcast",
+     "internal/handlers/minor_elementals_ground_integration_test.go:TestIntegrationConjureMinorElementalsGroundMovement"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not played: spell attack rolls and Unarmed Strikes add no extra damage (only a weapon attack names the type), the Emanation's difficult terrain (#1854) and the elemental spirits (#1855)."
+    "A spell attack roll or an Unarmed Strike adds no extra damage; only a weapon attack that names a type does."
    ],
    "owners": [
     {
-     "issue": 1854,
-     "tracker": 2153
-    },
-    {
-     "issue": 1855,
-     "tracker": 2153
+     "item": "F03",
+     "tracker": 2349
     }
    ],
    "source_page": 118
@@ -2979,31 +2986,29 @@
     "save.constitution",
     "cost.wasted-on-failed-save"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "spell-cohort",
    "evidence": {
     "code": [
      "internal/rules/srd521/counterspell.go:ResolvePendingCast",
-     "internal/game/counterspell.go:PendingCastReason"
+     "internal/game/foe_roster.go:CounterspellSlot"
     ],
     "tests": [
      "internal/rules/srd521/counterspell_test.go:TestResolvePendingCast"
     ],
     "integration": [
+     "internal/handlers/foe_roster_integration_test.go:TestIntegrationCounterspellAgainstAFoe",
+     "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationCounterspellAgainstFoeHoldPerson",
      "internal/handlers/counterspell_integration_test.go:TestIntegrationCounterspellWindow"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Bounded reaction window around a Cure Wounds cast (#356); the player casting Counterspell against a general cast is not resolved."
+    "Only a roster foe's Healing Word and Hold Person open a Reaction window; no other casting can be countered."
    ],
    "owners": [
     {
-     "issue": 1277,
-     "tracker": 2151
-    },
-    {
-     "issue": 1278,
-     "tracker": 2151
+     "item": "F04",
+     "tracker": 2349
     }
    ],
    "source_page": 120
@@ -3451,27 +3456,16 @@
      "internal/rules/srd521/spell_coverage5.go:DetectThoughtsSpell"
     ],
     "tests": [
-     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsBarriers",
-     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsAreSensedOnlyOfCreaturesWithThoughtsToSense"
+     "internal/rules/srd521/spell_coverage5_test.go:TestDetectThoughtsOffersSenseAndSurfaceThoughts",
+     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsBarriers"
     ],
     "integration": [
-     "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationDetectThoughtsSensesPresenceOnly"
+     "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationDetectThoughtsSensesPresenceOnly",
+     "internal/handlers/surface_thoughts_integration_test.go:TestIntegrationDetectSurfaceThoughts",
+     "internal/handlers/thought_probe_integration_test.go:TestIntegrationDetectThoughtsProbe"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: Read Thoughts and probing a mind need free text (#1289, #1290)."
-   ],
-   "owners": [
-    {
-     "issue": 1289,
-     "tracker": 2151
-    },
-    {
-     "issue": 1290,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 123
   },
   {
@@ -3964,26 +3958,19 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/spell_coverage7.go:DragonsBreathSpell",
-     "internal/rules/srd521/spell_coverage7.go:DragonsBreathLive"
+     "internal/rules/srd521/spell_coverage7.go:DragonsBreathLive",
+     "internal/rules/srd521/spell_coverage7.go:DragonsBreathDiceFor"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage7_test.go:TestDragonsBreathContract",
      "internal/rules/srd521/spell_coverage7_test.go:TestDragonsBreathLive"
     ],
     "integration": [
-     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDragonsBreathGrantsABreath"
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDragonsBreathGrantsABreath",
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDragonsBreathRecipientExhales"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: a recipient other than the caster; the breath is exhaled by the caster alone (#1303 keeps the other recipients)."
-   ],
-   "owners": [
-    {
-     "issue": 1303,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 126
   },
   {
@@ -4169,25 +4156,26 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage5.go:EnlargeReduceSpell"
+     "internal/rules/srd521/spell_coverage5.go:EnlargedSize",
+     "internal/rules/srd521/spell_coverage5.go:ApplyEnlargeDamage",
+     "internal/rules/srd521/spell_coverage5.go:ApplyReduceDamage"
     ],
     "tests": [
-     "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeGivesStrengthChecksAndSavesAdvantageOnly",
+     "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeGrowsOneSizeCategory",
      "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeAddsOneD4OnlyToAHit"
     ],
     "integration": [
-     "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationEnlargeAdvantageAndDamage"
+     "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationEnlargeAdvantageAndDamage",
+     "internal/handlers/reduce_creature_integration_test.go:TestIntegrationReduceWillingCreature",
+     "internal/handlers/reduce_unwilling_integration_test.go:TestIntegrationReduceUnwillingCharacter"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not played: the Reduce option (#1308, #1309) and an unwilling creature's Constitution save; only a willing character is enlarged."
+    "A creature that is not one of the owner's characters, and an object, cannot be the target.",
+    "Gear the target wears or carries does not change size with it."
    ],
    "owners": [
-    {
-     "issue": 1308,
-     "tracker": 2151
-    },
     {
      "issue": 1309,
      "tracker": 2151
@@ -4984,27 +4972,20 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/buff_state.go:FlySpell"
+     "internal/rules/srd521/buff_state.go:FlySpell",
+     "internal/rules/srd521/spell_coverage5.go:ResolveFlyEnd"
     ],
     "tests": [
-     "internal/rules/srd521/buff_state_test.go:TestBuffSpellsAreCohortSpellsOnTheirLists",
-     "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormStatistics"
+     "internal/rules/srd521/spell_coverage5_test.go:TestFlyEndingFall",
+     "internal/rules/srd521/buff_state_test.go:TestBuffSpellsAreCohortSpellsOnTheirLists"
     ],
     "integration": [
-     "internal/handlers/buff_state_integration_test.go:TestIntegrationFlySpeed",
-     "internal/handlers/arcane_fixtures_integration_test.go:TestIntegrationDragonWingsManifestDismissAndRestore"
+     "internal/handlers/fly_landing_integration_test.go:TestIntegrationFlyLanding",
+     "internal/handlers/fly_landing_integration_test.go:TestIntegrationFlyOverlappingSources",
+     "internal/handlers/buff_state_integration_test.go:TestIntegrationFlySpeed"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Fly's fall when it ends (#1336): Edda has no altitude."
-   ],
-   "owners": [
-    {
-     "issue": 1336,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 133
   },
   {
@@ -5456,26 +5437,21 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/ranger_spells.go:GoodberrySpell"
+     "internal/rules/srd521/ranger_spells.go:GoodberrySpell",
+     "internal/rules/srd521/ranger_spells.go:GoodberryLive",
+     "internal/game/goodberry.go:GoodberryDayCoverage"
     ],
     "tests": [
-     "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount",
-     "internal/rules/srd521/druid_casting_test.go:TestDruidicFocusSubstitutesOnlyForUnpricedMaterials"
+     "internal/rules/srd521/goodberry_test.go:TestGoodberryDayCoverage",
+     "internal/rules/srd521/ranger_spells_test.go:TestGoodberryLive"
     ],
     "integration": [
-     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerGoodberry"
+     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerGoodberry",
+     "internal/handlers/goodberry_eat_integration_test.go:TestIntegrationGoodberryEatTransferNutrition",
+     "internal/handlers/goodberry_eat_integration_test.go:TestIntegrationGoodberryEncounterBonus"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Jump, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure Woodland Beings, Dominate Beast, Starry Wisp, Commune with Nature, Goodberry eating and Spike Growth damage."
-   ],
-   "owners": [
-    {
-     "issue": 1060,
-     "tracker": 2155
-    }
-   ],
+   "status": "supported",
    "source_page": 137
   },
   {
@@ -6583,23 +6559,23 @@
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage6_test.go:TestIrresistibleDanceContract",
+     "internal/combat/irresistible_dance_test.go:TestIrresistibleDanceFailureExpiresOnlyItsOwnCharm",
      "internal/combat/spell_buffs_test.go:TestIrresistibleDanceHoldsOneTurn"
     ],
     "integration": [
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceSuccess",
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceFailureRepeat",
-     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceCharmImmune",
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceConcentrationReplacement"
     ]
    },
    "status": "partial",
    "gaps": [
-    "The failed-save and repeat-action path (#1897) is limited to the encounter foe. The isolated Wizard fixture supports concentration replacement and expiry but lacks a voluntary end control."
+    "Only a foe in an encounter can be the target; a character or a creature outside an encounter cannot."
    ],
    "owners": [
     {
-     "issue": 1897,
-     "tracker": 2153
+     "item": "F01",
+     "tracker": 2349
     }
    ],
    "source_page": 143
@@ -6620,24 +6596,16 @@
      "internal/rules/srd521/spell_coverage.go:JumpSpell"
     ],
     "tests": [
-     "internal/rules/srd521/thief_items_test.go:TestRingOfJumping",
-     "internal/rules/srd521/spell_coverage2_test.go:TestSightSpellsGiveSheetSenses"
+     "internal/rules/srd521/thief_items_test.go:TestSpellJumpSpendsTenFeetOncePerTurn",
+     "internal/combat/rogue_test.go:TestJumpMovementAndSteadyAim"
     ],
     "integration": [
-     "internal/handlers/spell_coverage_integration_test.go:TestIntegrationCapabilitySpells",
-     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
+     "internal/handlers/jump_integration_test.go:TestIntegrationRangerJump",
+     "internal/handlers/jump_integration_test.go:TestIntegrationJumpDismissal",
+     "internal/handlers/jump_integration_test.go:TestIntegrationJumpPrivateWillingness"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Jump, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure Woodland Beings, Dominate Beast, Starry Wisp, Commune with Nature, Goodberry eating and Spike Growth damage."
-   ],
-   "owners": [
-    {
-     "issue": 1064,
-     "tracker": 2155
-    }
-   ],
+   "status": "supported",
    "source_page": 143
   },
   {
@@ -6843,16 +6811,7 @@
      "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationLocateCreature"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: where a creature is, whether it moves, a lead in the path and another form come only from the GM's ruling on the creature (`srd521_locate_creature`); Edda records neither the caster's familiarity nor its sightings, so both are rulings too."
-   ],
-   "owners": [
-    {
-     "issue": 941,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 145
   },
   {
@@ -8189,23 +8148,15 @@
      "internal/rules/srd521/prayer_rest.go:ApplyPrayerRestBenefit"
     ],
     "tests": [
-     "internal/rules/srd521/prayer_rest_test.go:TestPrayerRestBenefitRecoversOneChannelUse"
+     "internal/rules/srd521/prayer_rest_test.go:TestPrayerRestBenefitRecoversOneChannelUse",
+     "internal/rules/srd521/paladin_spells_wave3_test.go:TestPrayerOfHealingRoll"
     ],
     "integration": [
      "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationPrayerOfHealing",
      "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationPrayerOfHealingShortRestBenefit"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: the Hit Dice a Short Rest may spend; the spell gives the resource recoveries only."
-   ],
-   "owners": [
-    {
-     "issue": 926,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 154
   },
   {
@@ -8261,27 +8212,12 @@
      "internal/rules/srd521/spell_coverage7_test.go:TestRollPrismaticRay"
     ],
     "integration": [
-     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationPrismaticSprayRollsEachCreaturesRay"
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationPrismaticSprayRollsEachCreaturesRay",
+     "internal/handlers/prismatic_indigo_integration_test.go:TestIntegrationPrismaticIndigoTracksEachRayAndBystander",
+     "internal/handlers/prismatic_violet_integration_test.go:TestIntegrationPrismaticViolet"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: rays 6 (Indigo, #1388), 7 (Violet, #1389) and 8 (roll twice, #1390); a creature that rolls one is unaffected."
-   ],
-   "owners": [
-    {
-     "issue": 1388,
-     "tracker": 2151
-    },
-    {
-     "issue": 1389,
-     "tracker": 2151
-    },
-    {
-     "issue": 1390,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 154
   },
   {
@@ -9395,7 +9331,7 @@
     "concentration.source-duration",
     "defense.shield-of-faith-creature"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "spell-cohort",
    "evidence": {
     "code": [
      "internal/rules/srd521/lifecycle.go:Lifecycle",
@@ -9406,17 +9342,18 @@
     ],
     "integration": [
      "internal/handlers/lifecycle_integration_test.go:TestIntegrationCasterLifecycle",
-     "internal/handlers/faith_integration_test.go:TestIntegrationFaithRecipients"
+     "internal/handlers/faith_integration_test.go:TestIntegrationFaithRecipients",
+     "internal/handlers/bless_integration_test.go:TestIntegrationClassClericBlessAndShieldOfFaith"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Bounded lifecycle fixture: self and explicit recipients; production recipient discovery is open (#382)."
+    "A Cleric or Paladin class record casts it on itself only; another creature can be the target only for the isolated level 1 Cleric, through a GM recipient ruling."
    ],
    "owners": [
     {
-     "issue": 382,
-     "tracker": 2159
+     "item": "F03",
+     "tracker": 2349
     }
    ],
    "source_page": 162
@@ -9900,21 +9837,23 @@
      "internal/rules/srd521/ranger_spells.go:SpikeGrowthSpell"
     ],
     "tests": [
+     "internal/combat/travel_test.go:TestTravelRecordsOnlyGroundMovement",
      "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount"
     ],
     "integration": [
-     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerSpikeGrowth",
-     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerEntangle"
+     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerSpikeGrowth"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Jump, Silence, Plant Growth, Meld into Stone, Conjure Animals, Conjure Woodland Beings, Dominate Beast, Starry Wisp, Commune with Nature, Goodberry eating and Spike Growth damage."
+    "Damage to a creature that is jumped, pushed or carried through the area is not played.",
+    "Outside an encounter no movement is tracked, so no damage is dealt.",
+    "The Search action and Wisdom check to recognize the camouflaged ground are not played."
    ],
    "owners": [
     {
-     "issue": 1084,
-     "tracker": 2155
+     "item": "F02",
+     "tracker": 2349
     }
    ],
    "source_page": 164
@@ -10273,21 +10212,21 @@
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestArcaneWaveTwoAreaSpells",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells"
+     "internal/rules/srd521/sunburst_darkness_test.go:TestSunburstDarknessRelation"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationSunburst"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationSunburst",
+     "internal/handlers/sunburst_darkness_integration_test.go:TestIntegrationSunburstEndsOnlyContainedActualDarkness"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Hold Monster, Power Word Stun, Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns.",
-    "Sunburst ending magical Darkness and Magic Missile's Shield immunity have no model."
+    "Outside an encounter no turn order exists, so the Constitution save at the end of each turn that ends Blinded is not played."
    ],
    "owners": [
     {
-     "issue": 1413,
-     "tracker": 2151
+     "item": "F02",
+     "tracker": 2349
     }
    ],
    "source_page": 167
@@ -11177,25 +11116,22 @@
     ],
     "tests": [
      "internal/game/area_spells_test.go:TestWebRulingStatesItsAnchor",
-     "internal/rules/srd521/area_spells_wave2_test.go:TestWaveTwoSpellContracts"
+     "internal/combat/spell_zones_test.go:TestUnanchoredWebCollapsesAtTheStartOfTheCastersNextTurn"
     ],
     "integration": [
      "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWeb",
-     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWebEscapeAndCollapse"
+     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWebEscapeAndCollapse",
+     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWebFire"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
+    "Outside an encounter no turn order exists, so the Dexterity save for entering or starting a turn in the webs, and the escape, are not played."
    ],
    "owners": [
     {
-     "issue": 696,
-     "tracker": 2157
-    },
-    {
-     "issue": 726,
-     "tracker": 2157
+     "item": "F02",
+     "tracker": 2349
     }
    ],
    "source_page": 174
@@ -11600,15 +11536,13 @@
    ]
   },
   "area.cone-15": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "burning-hands",
     "color-spray",
     "dragons-breath"
    ],
-   "owners": [
-    1303
-   ]
+   "owners": []
   },
   "area.cone-30": {
    "status": "supported",
@@ -11708,8 +11642,7 @@
     "conjure-minor-elementals"
    ],
    "owners": [
-    1854,
-    1855
+    "F03"
    ]
   },
   "area.emanation-30": {
@@ -12166,26 +12099,21 @@
    ]
   },
   "blocker.detection-barriers": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "detect-evil-and-good",
     "detect-magic",
     "detect-poison-and-disease",
     "detect-thoughts"
    ],
-   "owners": [
-    1289,
-    1290
-   ]
+   "owners": []
   },
   "blocker.locate-creature-form-or-lead": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "locate-creature"
    ],
-   "owners": [
-    941
-   ]
+   "owners": []
   },
   "blocker.locate-object-lead": {
    "status": "supported",
@@ -12382,8 +12310,7 @@
     "feather-fall"
    ],
    "owners": [
-    1277,
-    1278
+    "F04"
    ]
   },
   "cast.ritual": {
@@ -12472,7 +12399,6 @@
     1917,
     1918,
     "F08",
-    926,
     1944
    ]
   },
@@ -12515,14 +12441,11 @@
    ]
   },
   "check.arcana-ends-probe": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "detect-thoughts"
    ],
-   "owners": [
-    1289,
-    1290
-   ]
+   "owners": []
   },
   "check.disguise-self-investigation": {
    "status": "partial",
@@ -12657,7 +12580,7 @@
     "spike-growth"
    ],
    "owners": [
-    1084
+    "F02"
    ]
   },
   "check.strength-athletics-escape": {
@@ -12715,8 +12638,7 @@
     "web"
    ],
    "owners": [
-    696,
-    726
+    "F02"
    ]
   },
   "choice.antipathy-or-sympathy": {
@@ -12774,13 +12696,11 @@
    "owners": []
   },
   "choice.dragons-breath-damage-type": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dragons-breath"
    ],
-   "owners": [
-    1303
-   ]
+   "owners": []
   },
   "choice.element-damage-type": {
    "status": "unavailable",
@@ -13256,7 +13176,6 @@
     "F11",
     1583,
     "F02",
-    905,
     "F03",
     1848,
     1849,
@@ -13280,18 +13199,14 @@
     1283,
     1284,
     1285,
-    1289,
-    1290,
     1295,
     944,
-    1303,
     1590,
     1591,
     1592,
     1304,
     1305,
     1306,
-    1308,
     1309,
     1873,
     1874,
@@ -13301,7 +13216,6 @@
     1595,
     1596,
     1597,
-    1336,
     "F07",
     1598,
     1599,
@@ -13319,7 +13233,6 @@
     1879,
     1880,
     1881,
-    1060,
     1882,
     1883,
     1884,
@@ -13345,9 +13258,7 @@
     1622,
     1623,
     1894,
-    1064,
     1364,
-    941,
     935,
     936,
     1898,
@@ -13405,13 +13316,11 @@
     1969,
     1970,
     1971,
-    382,
     1400,
     1972,
     1973,
     1974,
     1975,
-    1084,
     1976,
     1407,
     1408,
@@ -13422,7 +13331,6 @@
     1441,
     1442,
     1443,
-    1413,
     1977,
     1978,
     1979,
@@ -13454,9 +13362,7 @@
     1997,
     1998,
     722,
-    723,
-    696,
-    726
+    723
    ]
   },
   "components.priced-consumed-material": {
@@ -13489,13 +13395,11 @@
    "owners": []
   },
   "components.priced-holy-symbol": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "bless"
    ],
-   "owners": [
-    905
-   ]
+   "owners": []
   },
   "components.priced-material": {
    "status": "partial",
@@ -13705,14 +13609,11 @@
     949,
     "F02",
     "F09",
-    905,
     "F10",
     "F08",
     1850,
     1851,
     1852,
-    1854,
-    1855,
     1860,
     1861,
     1862,
@@ -13724,8 +13625,6 @@
     1283,
     1284,
     1285,
-    1289,
-    1290,
     944,
     1047,
     1048,
@@ -13733,16 +13632,13 @@
     1298,
     1300,
     1301,
-    1303,
     1304,
     1305,
     1306,
-    1308,
     1309,
     1594,
     "F11",
     1330,
-    1336,
     1598,
     1599,
     1600,
@@ -13757,9 +13653,7 @@
     1346,
     1061,
     "F01",
-    1897,
     1364,
-    941,
     1369,
     1370,
     1371,
@@ -13790,11 +13684,9 @@
     1969,
     1970,
     1971,
-    382,
     1080,
     1400,
     "F03",
-    1084,
     1407,
     1408,
     1437,
@@ -13822,9 +13714,7 @@
     1997,
     1998,
     722,
-    723,
-    696,
-    726
+    723
    ]
   },
   "condition.antipathy-frightened-flee": {
@@ -14170,7 +14060,7 @@
     "irresistible-dance"
    ],
    "owners": [
-    1897
+    "F01"
    ]
   },
   "condition.mass-suggestion-charmed": {
@@ -14214,26 +14104,18 @@
    ]
   },
   "condition.prismatic-spray-indigo": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "condition.prismatic-spray-violet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "condition.prismatic-wall-blinded": {
    "status": "unavailable",
@@ -14415,7 +14297,7 @@
     "sunburst"
    ],
    "owners": [
-    1413
+    "F02"
    ]
   },
   "condition.symbol-frightened": {
@@ -14522,8 +14404,7 @@
     "web"
    ],
    "owners": [
-    696,
-    726
+    "F02"
    ]
   },
   "condition.weird-frightened": {
@@ -14780,8 +14661,7 @@
     "counterspell"
    ],
    "owners": [
-    1277,
-    1278
+    "F04"
    ]
   },
   "counter.counterspell-interrupt": {
@@ -14790,8 +14670,7 @@
     "counterspell"
    ],
    "owners": [
-    1277,
-    1278
+    "F04"
    ]
   },
   "cover.arcane-hand-interposing": {
@@ -14865,13 +14744,11 @@
    "owners": []
   },
   "create.goodberry-berries": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "goodberry"
    ],
-   "owners": [
-    1060
-   ]
+   "owners": []
   },
   "create.heroes-feast": {
    "status": "supported",
@@ -15137,9 +15014,7 @@
     "conjure-minor-elementals"
    ],
    "owners": [
-    "F03",
-    1854,
-    1855
+    "F03"
    ]
   },
   "damage.chromatic-orb": {
@@ -15225,8 +15100,7 @@
     "conjure-minor-elementals"
    ],
    "owners": [
-    1854,
-    1855
+    "F03"
    ]
   },
   "damage.conjure-woodland-beings": {
@@ -15341,13 +15215,11 @@
    "owners": []
   },
   "damage.dragons-breath": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dragons-breath"
    ],
-   "owners": [
-    1303
-   ]
+   "owners": []
   },
   "damage.earthquake-collapse": {
    "status": "unavailable",
@@ -15772,59 +15644,39 @@
    "owners": []
   },
   "damage.prismatic-spray-blue": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "damage.prismatic-spray-green": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "damage.prismatic-spray-orange": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "damage.prismatic-spray-red": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "damage.prismatic-spray-yellow": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "damage.prismatic-wall-blue": {
    "status": "unavailable",
@@ -16017,7 +15869,7 @@
     "spike-growth"
    ],
    "owners": [
-    1084
+    "F02"
    ]
   },
   "damage.spirit-guardians-necrotic": {
@@ -16106,7 +15958,7 @@
     "sunburst"
    ],
    "owners": [
-    1413
+    "F02"
    ]
   },
   "damage.symbol-death": {
@@ -16271,8 +16123,7 @@
     "web"
    ],
    "owners": [
-    696,
-    726
+    "F02"
    ]
   },
   "damage.weird": {
@@ -16459,7 +16310,7 @@
     "shield-of-faith"
    ],
    "owners": [
-    382
+    "F03"
    ]
   },
   "defense.silence-thunder-immunity": {
@@ -16550,13 +16401,11 @@
    "owners": []
   },
   "detect.locate-creature": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "locate-creature"
    ],
-   "owners": [
-    941
-   ]
+   "owners": []
   },
   "detect.locate-object": {
    "status": "supported",
@@ -17372,7 +17221,7 @@
     "sunburst"
    ],
    "owners": [
-    1413
+    "F02"
    ]
   },
   "ending.time-stop-affects-others-or-leaves-area": {
@@ -17610,13 +17459,11 @@
    "owners": []
   },
   "healing.goodberry-eat": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "goodberry"
    ],
-   "owners": [
-    1060
-   ]
+   "owners": []
   },
   "healing.heal": {
    "status": "supported",
@@ -17672,13 +17519,11 @@
    "owners": []
   },
   "healing.prayer-of-healing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prayer-of-healing"
    ],
-   "owners": [
-    926
-   ]
+   "owners": []
   },
   "healing.regenerate-initial": {
    "status": "partial",
@@ -18299,13 +18144,11 @@
    "owners": []
   },
   "limit.prayer-of-healing-per-long-rest": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prayer-of-healing"
    ],
-   "owners": [
-    926
-   ]
+   "owners": []
   },
   "limit.prestidigitation-active-effects": {
    "status": "supported",
@@ -18578,17 +18421,15 @@
     "irresistible-dance"
    ],
    "owners": [
-    1897
+    "F01"
    ]
   },
   "movement.jump": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "jump"
    ],
-   "owners": [
-    1064
-   ]
+   "owners": []
   },
   "movement.levitate-gentle-descent": {
    "status": "unavailable",
@@ -19030,14 +18871,11 @@
    ]
   },
   "probe.thoughts-wisdom-save": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "detect-thoughts"
    ],
-   "owners": [
-    1289,
-    1290
-   ]
+   "owners": []
   },
   "protection.death-ward-drop-to-1": {
    "status": "supported",
@@ -19199,14 +19037,11 @@
    "owners": []
   },
   "read.thoughts": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "detect-thoughts"
    ],
-   "owners": [
-    1289,
-    1290
-   ]
+   "owners": []
   },
   "reduction.harm-hit-point-maximum": {
    "status": "supported",
@@ -19319,13 +19154,11 @@
    "owners": []
   },
   "rest.prayer-of-healing-short-rest": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prayer-of-healing"
    ],
-   "owners": [
-    926
-   ]
+   "owners": []
   },
   "restoration.greater-restoration-heal-wish": {
    "status": "partial",
@@ -19564,13 +19397,11 @@
    "owners": []
   },
   "roll.attack-and-save-d4": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "bless"
    ],
-   "owners": [
-    905
-   ]
+   "owners": []
   },
   "roll.attack-and-save-subtract-d4": {
    "status": "supported",
@@ -19587,13 +19418,11 @@
    "owners": []
   },
   "roll.bless": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "bless"
    ],
-   "owners": [
-    905
-   ]
+   "owners": []
   },
   "roll.end-turn-d6": {
    "status": "unavailable",
@@ -19615,15 +19444,11 @@
    ]
   },
   "roll.prismatic-spray-two-rays": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "ruling.wish-gm": {
    "status": "unavailable",
@@ -19728,8 +19553,7 @@
    ],
    "owners": [
     "F10",
-    1277,
-    1278
+    "F04"
    ]
   },
   "save.constitution-end-on-success": {
@@ -19763,12 +19587,12 @@
    "owners": [
     "F03",
     1323,
-    1413,
     1994,
     1995,
     1996,
     1997,
-    1998
+    1998,
+    "F02"
    ]
   },
   "save.constitution-half-once-per-turn": {
@@ -19919,7 +19743,6 @@
     1283,
     1284,
     1285,
-    1303,
     1330,
     "F02",
     1994,
@@ -19953,8 +19776,7 @@
     1954,
     1955,
     1956,
-    696,
-    726
+    "F02"
    ]
   },
   "save.dexterity-no-damage": {
@@ -19965,15 +19787,11 @@
    "owners": []
   },
   "save.dexterity-prismatic-spray": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "prismatic-spray"
    ],
-   "owners": [
-    1388,
-    1389,
-    1390
-   ]
+   "owners": []
   },
   "save.dexterity-prismatic-wall-layers": {
    "status": "unavailable",
@@ -20059,7 +19877,6 @@
     "enlarge-reduce"
    ],
    "owners": [
-    1308,
     1309
    ]
   },
@@ -20184,7 +20001,7 @@
     "irresistible-dance"
    ],
    "owners": [
-    1897
+    "F01"
    ]
   },
   "save.magic-circle-charisma-travel": {
@@ -20362,7 +20179,7 @@
     "sunburst"
    ],
    "owners": [
-    1413
+    "F02"
    ]
   },
   "save.wall-of-stone-escape": {
@@ -20790,22 +20607,18 @@
     1850,
     1851,
     1852,
-    1854,
-    1855,
     1283,
     1284,
     1285,
     1295,
     "F10",
-    1303,
     1330,
     1877,
     1878,
     1879,
     1880,
     1881,
-    "F02",
-    926
+    "F02"
    ]
   },
   "scaling.per-slot-bolt": {
@@ -20936,16 +20749,13 @@
     "spider-climb"
    ],
    "owners": [
-    905,
     "F01",
     1310,
     1311,
     1312,
-    1336,
     1340,
     1341,
-    1342,
-    1064
+    1342
    ]
   },
   "scaling.until-dispelled-by-slot": {
@@ -21066,14 +20876,11 @@
    ]
   },
   "sense.thoughts": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "detect-thoughts"
    ],
-   "owners": [
-    1289,
-    1290
-   ]
+   "owners": []
   },
   "sense.true-seeing-truesight": {
    "status": "supported",
@@ -21144,7 +20951,6 @@
     "enlarge-reduce"
    ],
    "owners": [
-    1308,
     1309
    ]
   },
@@ -21154,7 +20960,6 @@
     "enlarge-reduce"
    ],
    "owners": [
-    1308,
     1309
    ]
   },
@@ -21164,8 +20969,7 @@
     "counterspell"
    ],
    "owners": [
-    1277,
-    1278
+    "F04"
    ]
   },
   "social.zone-of-truth-no-deliberate-lies": {
@@ -21258,13 +21062,11 @@
    "owners": []
   },
   "speed.fly-60-hover": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "fly"
    ],
-   "owners": [
-    1336
-   ]
+   "owners": []
   },
   "speed.haste-doubled": {
    "status": "supported",
@@ -21427,8 +21229,7 @@
     "conjure-minor-elementals"
    ],
    "owners": [
-    1854,
-    1855
+    "F03"
    ]
   },
   "summon.faithful-hound": {
@@ -22000,8 +21801,7 @@
     "conjure-minor-elementals"
    ],
    "owners": [
-    1854,
-    1855
+    "F03"
    ]
   },
   "terrain.difficult": {
@@ -22103,7 +21903,7 @@
     "spike-growth"
    ],
    "owners": [
-    1084
+    "F02"
    ]
   },
   "terrain.stinking-cloud": {
@@ -22130,8 +21930,7 @@
     "web"
    ],
    "owners": [
-    696,
-    726
+    "F02"
    ]
   },
   "time.control-weather-delay": {

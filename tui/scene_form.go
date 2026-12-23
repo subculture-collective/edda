@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary] [slot=LEVEL] (what a spell asks about the scene, such as who stands in its area; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER"
+const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary|company|bodies] [slot=LEVEL] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER"
 
 const sceneAnswerHelp = "Answer with /gm answer NUMBER=ANSWER; NUMBER=ANSWER, such as /gm answer 1=1,2; 2=15. Several choices take commas, and none chooses nobody or leaves a question blank. A question you leave out keeps its present answer."
 
@@ -119,6 +119,11 @@ func sceneQuestion(form *game.SceneForm, f game.SceneField) string {
 		i := slices.IndexFunc(form.Fields, func(o game.SceneField) bool { return o.ID == f.Within })
 		text += fmt.Sprintf(", among those chosen for %d", i+1)
 	}
+	if w := f.When; w != nil {
+		i := slices.IndexFunc(form.Fields, func(o game.SceneField) bool { return o.ID == w.Field })
+		j := slices.IndexFunc(form.Fields[max(i, 0)].Options, func(o game.SceneOption) bool { return o.ID == w.Option })
+		text += fmt.Sprintf(", if you choose %d for %d", j+1, i+1)
+	}
 	if f.Kind == game.SceneMany || f.Kind == game.SceneOne {
 		text += ":"
 		for i, o := range f.Options {
@@ -199,6 +204,9 @@ func sceneAnswers(form *game.SceneForm, text string) (game.SceneAnswers, bool) {
 		if f.Within != "" {
 			values[f.ID] = slices.DeleteFunc(values[f.ID], func(v string) bool { return !slices.Contains(values[f.Within], v) })
 		}
+		if f.When != nil && !slices.Contains(values[f.When.Field], f.When.Option) {
+			values[f.ID] = nil
+		}
 	}
 	return values, true
 }
@@ -223,7 +231,9 @@ func (a *App) answerSceneForm(ctx context.Context, campaign, owner uuid.UUID, in
 	}
 	said := []string{}
 	for _, f := range form.Fields {
-		said = append(said, f.Label+": "+sceneSaid(f, values[f.ID]))
+		if f.When == nil || slices.Contains(values[f.When.Field], f.When.Option) {
+			said = append(said, f.Label+": "+sceneSaid(f, values[f.ID]))
+		}
 	}
 	request := game.SceneRulingRequest{SceneSubject: form.SceneSubject, Actor: form.Actor, Location: form.Location, Revision: form.Revision, Values: values}
 	g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareScene(ctx, campaign, owner, request)} }

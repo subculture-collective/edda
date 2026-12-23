@@ -82,3 +82,26 @@ it("lists the caster's own lasting effects and answers with their choice", async
   await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
   await vi.waitFor(() => expect(sent).toEqual([{ actor_id: 'a', location_id: 'hall', spell: 'guardian-of-faith', choice: 'live', revision: 'r2', values: { near: ['bones', 'rattle'], note: [] } }]));
 });
+
+it('asks what a creature is only once it is chosen, and suggests the stat blocks', async () => {
+  const sent = server();
+  const block = (id: string, label: string) => ({ id: `block:${id}`, label: `What ${label} is`, kind: 'text' as const, max: 60, stat_block: true, when: { field: 'here', option: id } });
+  show(<SceneFormControl campaignId="c" form={{
+    actor_id: 'a', location_id: 'hall', spell: 'company', revision: 'r3', needed: true, title: 'Who is with you', help: 'Say who is here.',
+    fields: [{ id: 'here', label: 'Creatures you can see', kind: 'many', options: here }, block('bones', 'Bones'), block('rattle', 'Rattle')],
+    stat_blocks: ['Commoner', 'Skeleton'],
+  }} />);
+  expect(screen.queryByLabelText(/^What/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText('Rattle'));
+  await userEvent.type(screen.getByLabelText('What Rattle is'), 'Skeleton');
+  await userEvent.click(screen.getByLabelText('Rattle'));
+  await userEvent.click(screen.getByLabelText(/^Bones/));
+  const asked = screen.getByLabelText('What Bones is');
+  expect(asked).toBeRequired();
+  expect([...document.getElementById(asked.getAttribute('list') ?? '')?.querySelectorAll('option') ?? []].map(o => o.value)).toEqual(['Commoner', 'Skeleton']);
+  await userEvent.type(asked, 'Commoner');
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  expect(within(screen.getByRole('list', { name: 'Your answers' })).getAllByRole('listitem')).toHaveLength(2);
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  await vi.waitFor(() => expect(sent).toMatchObject([{ values: { here: ['bones'], 'block:bones': ['Commoner'] } }]));
+});

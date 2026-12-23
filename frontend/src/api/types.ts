@@ -941,9 +941,14 @@ export interface SceneForm {
     id: string; label: string; kind: 'many' | 'one' | 'number' | 'text';
     // Only options also chosen for this field apply.
     within?: string;
+    // Asked only while this option of that field is chosen.
+    when?: { field: string; option: string };
     options?: { id: string; label: string; detail?: string }[];
     min?: number; max?: number; optional?: boolean; value?: string[];
+    // The text names one of stat_blocks.
+    stat_block?: boolean;
   }[];
+  stat_blocks?: string[];
 }
 
 export interface ActionPreview {
