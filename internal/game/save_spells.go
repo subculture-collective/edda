@@ -145,14 +145,9 @@ func prepareHeatMetal(ctx context.Context, database statedb.DBTX, campaign domai
 // radius of it.
 func calmSide(encounter *combat.Encounter, self CohortTarget) []CohortTarget {
 	area, _ := srd521.AreaSpellByID(srd521.CalmEmotionsSpell)
-	side := []CohortTarget{self}
-	for _, ally := range encounter.Allies() {
-		space := encounter.SpaceOf(ally.ID)
-		if encounter.Living(ally.ID) && space != nil && space.Validate() == nil && space.Cover != "total" && *space.DistanceFeet <= area.SizeFeet && ChannelCreatureType(encounter, ally.ID) == "humanoid" {
-			side = append(side, CohortTarget{ID: ally.ID, Kind: "creature", Name: ally.Name, Distance: *space.DistanceFeet})
-		}
-	}
-	return side
+	return slices.DeleteFunc(fightSide(encounter, self, area.SizeFeet), func(t CohortTarget) bool {
+		return t.Kind != "self" && ChannelCreatureType(encounter, t.ID) != "humanoid"
+	})
 }
 
 // calmUnstated reports a creature of the area whose saving throw or type isn't

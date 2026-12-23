@@ -97,6 +97,19 @@ func ApplyWards(ctx context.Context, database statedb.DBTX, campaign, actor uuid
 	return nil
 }
 
+// fightSide is the caster and each ally of the fight within feet of it that
+// Total Cover doesn't shield.
+func fightSide(encounter *combat.Encounter, self CohortTarget, feet int) []CohortTarget {
+	side := []CohortTarget{self}
+	for _, ally := range encounter.Allies() {
+		space := encounter.SpaceOf(ally.ID)
+		if encounter.Living(ally.ID) && space != nil && space.Validate() == nil && space.Cover != "total" && *space.DistanceFeet <= feet {
+			side = append(side, CohortTarget{ID: ally.ID, Kind: "creature", Name: ally.Name, Distance: *space.DistanceFeet})
+		}
+	}
+	return side
+}
+
 // prepareWard offers a ward spell's targets.
 func prepareWard(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, self CohortTarget, characters func(cohortNeeds) ([]CohortTarget, error), rangeFeet int, lock bool) (string, error) {
 	needs := cohortNeeds{rangeFeet: rangeFeet, willing: true}
@@ -125,13 +138,7 @@ func prepareWard(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 			return "", err
 		}
 		if encounter != nil && encounter.Status == "active" {
-			plan.Targets = []CohortTarget{self}
-			for _, ally := range encounter.Allies() {
-				space := encounter.SpaceOf(ally.ID)
-				if ally.HP > 0 && space != nil && space.Validate() == nil && space.Cover != "total" && *space.DistanceFeet <= srd521.HolyAuraFeet {
-					plan.Targets = append(plan.Targets, CohortTarget{ID: ally.ID, Kind: "creature", Name: ally.Name, Distance: *space.DistanceFeet})
-				}
-			}
+			plan.Targets = fightSide(encounter, self, srd521.HolyAuraFeet)
 		}
 		// MaxTargets above one selects a list, even when only one is offered.
 		plan.MaxTargets = max(2, len(plan.Targets))

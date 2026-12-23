@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -124,5 +125,32 @@ func TestIntegrationBeaconOfHope(t *testing.T) {
 	e.confirm(e.request(drink, e.bram))
 	if got := bramHP(); got != "9" {
 		t.Fatalf("potion after the minute: hp %s", got)
+	}
+}
+
+// Cast in a fight it takes the caster's side: a Wisdom save has Advantage, and
+// healing dice show their largest face.
+func TestIntegrationBeaconOfHopeInAFight(t *testing.T) {
+	e := newCircleEnv(t, "Beacon in a fight")
+	e.entitle(srd521.BeaconOfHopeSpell, srd521.CureWoundsSpell)
+	fanatic := e.startRoster("Fanatic", srd521.FoeCultistFanatic, 100, 30)
+	if ids := e.offered(srd521.BeaconOfHopeSpell, 3); !slices.Equal(ids, []uuid.UUID{e.mira}) {
+		t.Fatalf("offered %v, not the Fanatic %s", ids, fanatic)
+	}
+	e.cast(srd521.BeaconOfHopeSpell, 3, e.mira)
+	if e.concentrating() != srd521.BeaconOfHopeSpell || e.encounter().Budget.Action {
+		t.Fatalf("cast: %+v", e.encounter().Budget)
+	}
+	// It answers with Hold Person: 1 and 20.
+	turn := e.endTurnDice(1, 20)
+	if !strings.Contains(turn.Narrative, "Hold Person") || e.mira2().Has(srd521.ConditionParalyzed) {
+		t.Fatalf("Hold Person: %s", turn.Narrative)
+	}
+	e.exec(`UPDATE player_characters SET hp=10 WHERE id=$1`, e.mira)
+	e.mutateEncounter(func(enc *combat.Encounter) { enc.SetHP(e.mira, 10) })
+	// 2d8 + 3 is 19.
+	e.cast(srd521.CureWoundsSpell, 1, e.mira)
+	if hp := e.casterHP(); hp != "29" {
+		t.Fatalf("healed to %s", hp)
 	}
 }
