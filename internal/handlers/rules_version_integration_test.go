@@ -86,7 +86,6 @@ func TestIntegrationRulesVersionCompatibility(t *testing.T) {
 	request("GET", "/"+c.ID, "", http.StatusOK)
 	request("GET", "", "", http.StatusOK)
 	for _, mutation := range []struct{ method, path, body string }{
-		{"POST", "/action", `{"input":"level up"}`},
 		{"PUT", "", `{"name":"Changed","rules_version":"legacy"}`},
 		{"POST", "/start-over", ""},
 		{"POST", "/saves", `{"name":"old client save"}`},
@@ -95,8 +94,8 @@ func TestIntegrationRulesVersionCompatibility(t *testing.T) {
 	} {
 		request(mutation.method, "/"+c.ID+mutation.path, mutation.body, http.StatusConflict)
 	}
-	// SRD sockets now admit typed confirmations (#64); malformed handshakes
-	// reach WebSocket validation. Free-form engine turns below remain blocked.
+	// Story turns and typed confirmations are admitted; malformed handshakes
+	// reach WebSocket validation.
 	wsRequest := httptest.NewRequest("GET", "/api/v1/campaigns/"+c.ID+"/ws", nil)
 	wsRequest.Header.Set("Authorization", "Bearer "+token)
 	wsRequest.Header.Set("Upgrade", "websocket")
@@ -111,12 +110,13 @@ func TestIntegrationRulesVersionCompatibility(t *testing.T) {
 	if err != nil || state.Campaign.RulesVersion != domain.RulesVersionSRD521 {
 		t.Fatalf("domain metadata = %+v, %v", state, err)
 	}
-	// The same engine entry points used by the local TUI also refuse writes.
+	// Without a character the story can't continue, by either entry point.
 	realEngine, err := engine.New(testPool, nil, config.LLMConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := realEngine.ProcessTurn(ctx, id, "level up"); !errors.Is(err, domain.ErrLegacyRulesMutation) {
+	var refused engine.PlayerCannotActError
+	if _, err := realEngine.ProcessTurn(ctx, id, "level up"); !errors.As(err, &refused) || !strings.Contains(refused.Reason, "Create your character") {
 		t.Fatalf("TUI turn = %v", err)
 	}
 	stream, err := realEngine.ProcessTurnStream(ctx, id, "level up")
@@ -129,12 +129,12 @@ func TestIntegrationRulesVersionCompatibility(t *testing.T) {
 			streamErr = ev.Err
 		}
 	}
-	if !errors.Is(streamErr, domain.ErrLegacyRulesMutation) {
+	if refused = (engine.PlayerCannotActError{}); !errors.As(streamErr, &refused) || !strings.Contains(refused.Reason, "Create your character") {
 		t.Fatalf("stream turn = %v", streamErr)
 	}
 	// Tool execution checks persisted metadata even without the engine pipeline.
 	registry := tools.NewRegistry()
-	registry.RequireLegacyCampaign(q)
+	registry.GuardCampaignRules(q)
 	called := false
 	if err := registry.Register(llm.Tool{Name: "legacy_mutation"}, func(context.Context, map[string]any) (*tools.ToolResult, error) {
 		called = true

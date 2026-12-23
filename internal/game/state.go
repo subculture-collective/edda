@@ -31,6 +31,8 @@ type GameState struct {
 	RulesMode                  string
 	CombatActive               bool
 	ActiveCombatState          json.RawMessage
+	// AskedCheck is the check an SRD 5.2.1 storyteller asked for last turn.
+	AskedCheck *AskedCheck
 }
 
 // CreateCampaignParams holds parameters for creating a new campaign.

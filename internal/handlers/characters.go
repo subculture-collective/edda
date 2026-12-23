@@ -56,6 +56,14 @@ func (h *CharacterHandlers) GetCharacter(w http.ResponseWriter, r *http.Request)
 			// What is wrong with the saved build. It holds no internal detail.
 			response.SheetUnavailable = err.Error()
 		}
+		if h.Pool != nil {
+			// The character stays readable without it, as without a sheet.
+			asked, err := game.ReadAskedCheck(r.Context(), h.Pool, campaignID)
+			if err != nil {
+				h.Logger.Error("read the asked check", "campaign_id", campaignID, "error", logging.Redact(err.Error()))
+			}
+			response.AskedCheck = askedCheckToAPI(asked)
+		}
 	}
 	pc := pcs[len(pcs)-1]
 	var results []string

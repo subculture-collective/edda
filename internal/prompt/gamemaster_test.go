@@ -169,3 +169,17 @@ func TestGameMasterPromptPacingPillars(t *testing.T) {
 		}
 	}
 }
+
+// The SRD storyteller must not be told to use a tool it is never offered.
+func TestSRDGameMasterPromptNamesOnlyStoryTools(t *testing.T) {
+	for _, phrase := range []string{"request_check", "at most one check", "on your character sheet", "Confirm", "move_player"} {
+		if !strings.Contains(GameMasterSRD, phrase) {
+			t.Errorf("the SRD prompt must mention %q", phrase)
+		}
+	}
+	for _, tool := range []string{"skill_check", "roll_dice", "update_player_hp", "add_item", "initiate_combat", "add_experience", "npc_dialogue"} {
+		if strings.Contains(GameMasterSRD, tool) {
+			t.Errorf("the SRD prompt mentions %s, which an SRD campaign refuses", tool)
+		}
+	}
+}

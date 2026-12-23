@@ -64,7 +64,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if err != nil {
 		return nil, err
 	}
-	input := "Prepared action: " + string(identity)
+	input := game.PreparedInputPrefix + string(identity)
 	var savedCampaign uuid.UUID
 	var savedInput, status string
 	var data []byte
@@ -2499,7 +2499,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt = check
 		heroicCheck = &check
 		glibnessCheck = &check
+		asked, err := game.ReadAskedCheck(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome needs a GM ruling; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
+		if asked.AnsweredBy(pc.ID, check.Kind, check.Ability, check.Skill) {
+			narrative = fmt.Sprintf("%s %s recorded: total %d. This is the roll the story asked for. Continue the story to find out what happens.", label, preview.Intent.Kind, check.Total)
+		}
 		if check.AutomaticFailure != "" {
 			narrative = fmt.Sprintf("%s %s recorded with no roll: %s. No scene effect or time cost has been applied.", label, preview.Intent.Kind, check.AutomaticFailure)
 		}

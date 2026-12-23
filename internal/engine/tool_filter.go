@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/tools"
@@ -96,6 +99,9 @@ func (f *PhaseToolFilter) Filter(state *game.GameState, allTools []llm.Tool) []l
 	if state == nil {
 		return allTools
 	}
+	if state.Campaign.RulesVersion == domain.RulesVersionSRD521 {
+		return slices.DeleteFunc(slices.Clone(allTools), func(tool llm.Tool) bool { return !tools.SRDStoryTool(tool.Name) })
+	}
 
 	phase := DetectPhase(state)
 	allowed := make(map[string]struct{}, 30)
@@ -161,6 +167,8 @@ func (f *PhaseToolFilter) Filter(state *game.GameState, allTools []llm.Tool) []l
 		}
 	}
 	// "light" mode keeps the default phase-based behavior.
+
+	delete(allowed, tools.RequestCheckToolName)
 
 	filtered := make([]llm.Tool, 0, len(allowed))
 	for _, tool := range allTools {

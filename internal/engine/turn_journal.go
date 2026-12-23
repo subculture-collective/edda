@@ -115,6 +115,9 @@ func (e *Engine) journalTool(ctx context.Context, name string, args map[string]a
 	if j == nil || name == "search_memory" {
 		return handler(ctx, args)
 	}
+	if name == tools.RequestCheckToolName && hasApplied(j.calls, name) {
+		return nil, errors.New("the player already has a check to roll this turn; end your reply there")
+	}
 	tx, err := e.turnDB.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("%w: begin: %v", ErrTurnPersistence, err)
@@ -128,6 +131,11 @@ func (e *Engine) journalTool(ctx context.Context, name string, args map[string]a
 	call, err := buildAppliedToolCall(llm.ToolCall{Name: name, Arguments: args}, result)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrTurnPersistence, err)
+	}
+	if srdStoryTurn(j.tc) {
+		if err := e.settleStoryTool(workCtx, tx, j, call); err != nil {
+			return nil, err
+		}
 	}
 	calls := append(append([]AppliedToolCall(nil), j.calls...), call)
 	data, err := marshalAppliedToolCalls(calls)
@@ -259,12 +267,21 @@ func (e *Engine) finalizeAttempt(ctx context.Context, tc *TurnContext, id uuid.U
 		return err
 	}
 	defer rollbackTurnTx(tx)
+	var met []uuid.UUID
+	if srdStoryTurn(tc) {
+		if tc.Applied, err = closeAskedCheck(tc); err != nil {
+			return err
+		}
+		if met, err = peopleInNarrative(ctx, tx, tc, narrative); err != nil {
+			return err
+		}
+	}
 	data, err := marshalAppliedToolCalls(tc.Applied)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls,location_id)
- VALUES($1,$2,$3,$4,$5,$6,$7)`, db.ToPgUUID(tc.CampaignID), tc.TurnNumber, tc.PlayerInput, string(domain.Classify(tc.PlayerInput)), narrative, data, optionalJournalLocation(tc))
+	_, err = tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls,location_id,npcs_involved)
+ VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8,ARRAY[]::uuid[]))`, db.ToPgUUID(tc.CampaignID), tc.TurnNumber, tc.PlayerInput, string(domain.Classify(tc.PlayerInput)), narrative, data, optionalJournalLocation(tc), met)
 	if err != nil {
 		return err
 	}

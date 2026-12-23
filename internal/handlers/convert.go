@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -353,6 +354,56 @@ func engineStateChangesToAPI(changes []engine.StateChange) []api.StateChange {
 	return out
 }
 
+// askedCheckToAPI leaves out the DC: the player learns only the outcome.
+func askedCheckToAPI(asked *game.AskedCheck) *api.AskedCheck {
+	if asked == nil {
+		return nil
+	}
+	out := &api.AskedCheck{Kind: asked.Kind, Ability: asked.Ability, Skill: asked.Skill, Label: asked.Label(), Reason: asked.Reason, Status: api.AskedCheckWaiting}
+	if asked.Rolled {
+		out.Status = api.AskedCheckFailure
+		if asked.Success {
+			out.Status = api.AskedCheckSuccess
+		}
+		if asked.Note == "" {
+			out.Total = &asked.Total
+		}
+	}
+	return out
+}
+
+// askedCheckEvent shows a check the storyteller asked for, or the outcome the
+// story took up. It never carries the DC.
+func askedCheckEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
+	var check struct {
+		Kind    string `json:"kind"`
+		Ability string `json:"ability"`
+		Skill   string `json:"skill"`
+		Reason  string `json:"reason"`
+		Rolled  bool   `json:"rolled"`
+		Success bool   `json:"success"`
+		Total   *int   `json:"total"`
+	}
+	if json.Unmarshal(call.Result, &check) != nil || check.Kind == "" {
+		return api.ResolutionEvent{}, false
+	}
+	event := api.ResolutionEvent{Type: call.Tool, Label: srd521.CheckLabel(check.Kind, check.Ability, check.Skill), Details: map[string]any{}}
+	switch {
+	case call.Tool == domain.RequestCheckTool:
+		event.Outcome, event.Details["reason"] = api.AskedCheckWaiting, check.Reason
+	case !check.Rolled:
+		event.Outcome = "not rolled"
+	case check.Success:
+		event.Outcome = api.AskedCheckSuccess
+	default:
+		event.Outcome = api.AskedCheckFailure
+	}
+	if check.Total != nil {
+		event.Details["total"] = *check.Total
+	}
+	return event, true
+}
+
 func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.ResolutionEvent {
 	out := make([]api.ResolutionEvent, 0)
 	for _, call := range applied {
@@ -363,6 +414,10 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 		switch call.Tool {
 		case "skill_check":
 			if event, ok := skillCheckResolutionEvent(call); ok {
+				out = append(out, event)
+			}
+		case domain.RequestCheckTool, domain.AskedCheckTool:
+			if event, ok := askedCheckEvent(call); ok {
 				out = append(out, event)
 			}
 		case "srd_action_surge":

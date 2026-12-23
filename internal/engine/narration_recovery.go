@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -44,6 +45,9 @@ func (e *Engine) recoverNarration(ctx context.Context, tc *TurnContext, a stored
 	}
 	if !a.narrationReady {
 		if err := e.claimNarrationAttempt(ctx, a.id); err != nil {
+			if errors.Is(err, ErrNarrationAttemptsExhausted) && srdStoryTurn(tc) {
+				return e.finishWithoutNarration(ctx, tc, a.id)
+			}
 			return &recoveryError{id: a.id, cause: err}
 		}
 		messages := e.assemblerFor(ctx).AssembleContext(tc.State, tc.RecentLogs, tc.PlayerInput)
@@ -72,8 +76,11 @@ func (e *Engine) recoverNarration(ctx context.Context, tc *TurnContext, a stored
 	if err != nil {
 		return &recoveryError{id: a.id, cause: err}
 	}
-	if len(choices) == 0 && e.choiceProvider != nil {
+	if len(choices) == 0 && e.choiceProvider != nil && !hasApplied(tc.Applied, domain.RequestCheckTool) {
 		if err := e.claimNarrationAttempt(ctx, a.id); err != nil {
+			if errors.Is(err, ErrNarrationAttemptsExhausted) && srdStoryTurn(tc) {
+				return e.completeRecovered(ctx, tc, a.id)
+			}
 			return &recoveryError{id: a.id, cause: err}
 		}
 		choices, err = NewTurnCompleter(e, e.choiceProvider).generateChoices(ctx, tc.Narrative)
@@ -87,10 +94,25 @@ func (e *Engine) recoverNarration(ctx context.Context, tc *TurnContext, a stored
 			return &recoveryError{id: a.id, cause: err}
 		}
 	}
+	return e.completeRecovered(ctx, tc, a.id)
+}
+
+func (e *Engine) completeRecovered(ctx context.Context, tc *TurnContext, id uuid.UUID) error {
 	if err := NewTurnCompleter(e, nil).CompleteAndPersist(ctx, tc); err != nil {
-		return &recoveryError{id: a.id, cause: err}
+		return &recoveryError{id: id, cause: err}
 	}
 	return errRecoveredTurn
+}
+
+// finishWithoutNarration ends an SRD 5.2.1 story turn whose narration failed
+// too often, with a plain line for what its tools did. An unfinished turn
+// holds every action on the character sheet, so it can't be left waiting.
+func (e *Engine) finishWithoutNarration(ctx context.Context, tc *TurnContext, id uuid.UUID) error {
+	tc.Narrative = fallbackNarrativeForAppliedTools(tc.Applied)
+	if err := e.recordCandidate(ctx, tc); err != nil {
+		return &recoveryError{id: id, cause: err}
+	}
+	return e.completeRecovered(ctx, tc, id)
 }
 
 // claimNarrationAttempt charges before inference; a crash cannot reset its budget.
@@ -173,9 +195,9 @@ func (e *Engine) GetActionReceipt(ctx context.Context, campaignID, actionID uuid
 	r := &ActionReceipt{ActionID: a.id, PlayerInput: a.input, Status: a.status, TurnNumber: a.turn, NarrationAttempts: a.narrationAttempts}
 	// Keep the raw prepared input for internal same-ID confirmation matching,
 	// but the public/recovery projection does not expose an actor's hearing token.
-	if a.status == "completed" && strings.HasPrefix(a.input, "Prepared action: ") {
+	if a.status == "completed" && strings.HasPrefix(a.input, game.PreparedInputPrefix) {
 		var prepared PreparedAction
-		if json.Unmarshal([]byte(strings.TrimPrefix(a.input, "Prepared action: ")), &prepared) == nil {
+		if json.Unmarshal([]byte(strings.TrimPrefix(a.input, game.PreparedInputPrefix)), &prepared) == nil {
 			if strings.HasSuffix(prepared.Intent.EntryID, game.InstantSummonsCrushSuffix) && prepared.Intent.Kind == srd521.ItemUse {
 				if actor, named := ActorFromContext(ctx); named && actor != prepared.Intent.ActorID {
 					return nil, nil

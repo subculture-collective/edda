@@ -17,7 +17,6 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
-	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/handlers"
@@ -379,10 +378,12 @@ func TestIntegrationCounterspellWindow(t *testing.T) {
 		t.Fatalf("declined: %+v hp=%d slots=%d", declined, hp, slots)
 	}
 
-	// With the attempt resolved, an SRD campaign's free-text turn gets the
-	// refusal it always has.
-	if _, err := newEngine().ProcessTurn(ctx, campaign, "I open the door."); !errors.Is(err, domain.ErrLegacyRulesMutation) || errors.Is(err, engine.ErrPlayerCannotAct) {
-		t.Fatalf("free-text turn after the decision: %v", err)
+	// With the attempt resolved, a free-text turn reaches the storyteller.
+	storyteller := &qualificationProvider{}
+	storyEngine, err := engine.New(testPool, storyteller, config.LLMConfig{})
+	must(err)
+	if _, err := storyEngine.ProcessTurn(ctx, campaign, "I open the door."); err == nil || errors.Is(err, engine.ErrPlayerCannotAct) || storyteller.calls.Load() != 1 {
+		t.Fatalf("free-text turn after the decision: %v model=%d", err, storyteller.calls.Load())
 	}
 
 	// A caster at 0 HP holds nothing, and closing the attempt spends nothing.

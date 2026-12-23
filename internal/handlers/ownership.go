@@ -38,9 +38,9 @@ func (h *CampaignHandlers) requireOwnership(routes *CampaignRoutes) func(http.Ha
 				return
 			}
 			// Every GET passes, including the WebSocket upgrade: the socket permits
-			// typed confirmations, and free-form turns still enforce the legacy rule
-			// guard inside the shared engine gather stage. HEAD passes unless it asks
-			// to upgrade. Everything else needs its route's rule.
+			// typed confirmations and story turns, and the shared engine checks the
+			// campaign's rules for both. HEAD passes unless it asks to upgrade.
+			// Everything else needs its route's rule.
 			read := r.Method == http.MethodGet ||
 				(r.Method == http.MethodHead && !strings.EqualFold(r.Header.Get("Upgrade"), "websocket"))
 			if !read && routes.requestRule(r) != AnyRulesWrite {

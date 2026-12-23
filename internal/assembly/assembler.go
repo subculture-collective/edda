@@ -14,6 +14,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/prompt"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
 // maxRecentTurns is the fixed sliding-window size for turn history included in
@@ -158,12 +159,44 @@ func (a *ContextAssembler) Tools() []llm.Tool {
 // current game state.
 func buildSystemContent(state *game.GameState) string {
 	var sb strings.Builder
-	sb.WriteString(prompt.GameMaster)
-	sb.WriteString("\n\n")
-	sb.WriteString(rulesModeSectionFor(state))
+	if srdState(state) {
+		// The rules engine owns an SRD 5.2.1 character, so the campaign's
+		// rules mode has nothing to say to the storyteller.
+		sb.WriteString(prompt.GameMasterSRD)
+		if asked := askedCheckSection(state.AskedCheck); asked != "" {
+			sb.WriteString("\n\n")
+			sb.WriteString(asked)
+		}
+	} else {
+		sb.WriteString(prompt.GameMaster)
+		sb.WriteString("\n\n")
+		sb.WriteString(rulesModeSectionFor(state))
+	}
 	sb.WriteString("\n\n## Current Game State\n\n")
 	sb.WriteString(serializeState(state))
 	return sb.String()
+}
+
+func srdState(state *game.GameState) bool {
+	return state != nil && state.Campaign.RulesVersion == domain.RulesVersionSRD521
+}
+
+// askedCheckSection tells the storyteller what became of the check it asked
+// for, or returns "" when it is waiting for none.
+func askedCheckSection(asked *game.AskedCheck) string {
+	if asked == nil {
+		return ""
+	}
+	head := fmt.Sprintf("## Asked Check\nYou asked for a %s, DC %d: %s\n", asked.Label(), asked.DC, asked.Reason)
+	switch {
+	case !asked.Rolled:
+		return head + "The player has not rolled it. Follow what they write now, and give no result of that attempt."
+	case asked.Success:
+		return head + fmt.Sprintf("The player rolled %d: success. Begin with it.", asked.Total)
+	case asked.Note != "":
+		return head + fmt.Sprintf("It failed without a roll (%s). Begin with it.", asked.Note)
+	}
+	return head + fmt.Sprintf("The player rolled %d: failure. Begin with it.", asked.Total)
 }
 
 // rulesModeSectionFor returns the rules-mode guidance block for the system prompt.
@@ -363,6 +396,11 @@ func serializeState(state *game.GameState) string {
 	}
 	if state.Player.Status != "" {
 		fmt.Fprintf(&sb, "- Status: %s\n", state.Player.Status)
+	}
+	if srdState(state) {
+		for _, line := range srd521.StoryLines(state.Player.Stats, state.Player.Level, state.Player.HP, state.Player.MaxHP, state.Player.Experience) {
+			fmt.Fprintf(&sb, "- %s\n", line)
+		}
 	}
 	sb.WriteString("\n")
 

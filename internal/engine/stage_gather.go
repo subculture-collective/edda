@@ -2,7 +2,9 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,32 +28,17 @@ func (e *Engine) gatherStage() Stage {
 			)
 			return fmt.Errorf("gather state: %w", err)
 		}
-		// A pending casting attempt holds free-text turns as it holds every
-		// other action. It is checked first: while it waits, the death save a
-		// character at 0 HP would be told to make is held too.
-		if state.Campaign.RulesVersion == domain.RulesVersionSRD521 && e.baseDB != nil {
-			held, err := game.PendingCastReason(ctx, e.baseDB, tc.CampaignID)
-			if err != nil {
-				return fmt.Errorf("read pending cast: %w", err)
+		switch {
+		case state.Campaign.RulesVersion != domain.RulesVersionSRD521:
+			if err := domain.RequireLegacyRules(state.Campaign.RulesVersion); err != nil {
+				return err
 			}
-			if held != "" {
-				return PlayerCannotActError{Reason: held}
+		case e.baseDB == nil:
+			return errors.New("an SRD 5.2.1 story turn needs the campaign database")
+		default:
+			if err := e.gatherSRDStory(ctx, tc, state); err != nil {
+				return err
 			}
-		}
-		// An SRD 5.2.1 character that is dead, at 0 HP or Unconscious cannot
-		// act, so no free-text turn reaches the model. The reason replaces the
-		// generic guard below, which refuses SRD campaigns' free-text turns.
-		if state.Campaign.RulesVersion == domain.RulesVersionSRD521 && state.Player.ID != (uuid.UUID{}) && e.baseDB != nil {
-			encounter, err := game.ReadEncounter(ctx, e.baseDB, tc.CampaignID)
-			if err != nil {
-				return fmt.Errorf("read encounter: %w", err)
-			}
-			if reason := game.ZeroHPTurnReason(state.Player.Stats, state.Player.HP, encounter); reason != "" {
-				return PlayerCannotActError{Reason: reason}
-			}
-		}
-		if err := domain.RequireLegacyRules(state.Campaign.RulesVersion); err != nil {
-			return err
 		}
 		tc.State = state
 		tc.Logger.Debug("state gathered",
@@ -83,4 +70,43 @@ func (e *Engine) gatherStage() Stage {
 
 		return e.startJournal(enriched, tc)
 	}
+}
+
+// gatherSRDStory refuses a free-text turn while an SRD 5.2.1 character can't
+// take one, and reads the check the storyteller is waiting for.
+func (e *Engine) gatherSRDStory(ctx context.Context, tc *TurnContext, state *game.GameState) error {
+	// Receipts of confirmed actions are found by this prefix.
+	if strings.HasPrefix(strings.TrimSpace(tc.PlayerInput), game.PreparedInputPrefix) {
+		return PlayerCannotActError{Reason: "Say what your character does in your own words."}
+	}
+	if state.Player.ID == uuid.Nil {
+		return PlayerCannotActError{Reason: "Create your character before the story continues."}
+	}
+	// A pending casting attempt holds free-text turns as it holds every other
+	// action. It is checked first: while it waits, the death save a character
+	// at 0 HP would be told to make is held too.
+	held, err := game.PendingCastReason(ctx, e.baseDB, tc.CampaignID)
+	if err != nil {
+		return fmt.Errorf("read pending cast: %w", err)
+	}
+	if held != "" {
+		return PlayerCannotActError{Reason: held}
+	}
+	// A character that is dead, at 0 HP or Unconscious cannot act, so no
+	// free-text turn reaches the model.
+	encounter, err := game.ReadEncounter(ctx, e.baseDB, tc.CampaignID)
+	if err != nil {
+		return fmt.Errorf("read encounter: %w", err)
+	}
+	if reason := game.ZeroHPTurnReason(state.Player.Stats, state.Player.HP, encounter); reason != "" {
+		return PlayerCannotActError{Reason: reason}
+	}
+	// The rules engine runs a fight turn by turn.
+	if encounter != nil && encounter.Status == "active" {
+		return PlayerCannotActError{Reason: "Finish the fight on the character sheet before the story continues."}
+	}
+	if state.AskedCheck, err = game.ReadAskedCheck(ctx, e.baseDB, tc.CampaignID); err != nil {
+		return err
+	}
+	return nil
 }

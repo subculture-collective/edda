@@ -297,6 +297,8 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 	}
 	last := applied[len(applied)-1]
 	switch last.Tool {
+	case tools.RequestCheckToolName:
+		return "The outcome is uncertain. Roll for it."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)
