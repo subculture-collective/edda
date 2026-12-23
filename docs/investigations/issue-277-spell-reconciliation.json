@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 151,
-   "unavailable": 135,
-   "partial": 53
+   "supported": 177,
+   "unavailable": 83,
+   "partial": 79
   },
   "mechanic_keys": {
-   "unavailable": 545,
-   "supported": 372,
-   "partial": 203
+   "unavailable": 368,
+   "supported": 471,
+   "partial": 281
   }
  },
  "deduplication": {
@@ -884,21 +884,23 @@
     "action.magic-replace-option",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1240,
-     "tracker": 2151
-    },
-    {
-     "issue": 1241,
-     "tracker": 2151
-    },
-    {
-     "issue": 1242,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/alter_self.go:AlterSelfSpell",
+     "internal/rules/srd521/alter_self.go:ResolveAlterSelfUnarmed",
+     "internal/game/alter_self.go:prepareAlterSelf"
+    ],
+    "tests": [
+     "internal/rules/srd521/alter_self_test.go:TestAlterSelfChoicesAndFormChanges",
+     "internal/rules/srd521/alter_self_test.go:TestResolveAlterSelfUnarmedUsesOnlyAttackAndD6"
+    ],
+    "integration": [
+     "internal/handlers/alter_self_integration_test.go:TestIntegrationAlterSelfCastAndChangeForm",
+     "internal/handlers/alter_self_combat_integration_test.go:TestIntegrationAlterSelfEncounter"
+    ]
+   },
+   "status": "supported",
    "source_page": 107
   },
   {
@@ -942,7 +944,26 @@
     "components.material",
     "scaling.duration-per-slot"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/animal_messenger.go:AnimalMessengerSpell",
+     "internal/rules/srd521/animal_messenger.go:MessengerSeconds",
+     "internal/game/animal_messenger.go:prepareMessenger"
+    ],
+    "tests": [
+     "internal/rules/srd521/animal_messenger_test.go:TestAnimalMessengerJourney"
+    ],
+    "integration": [
+     "internal/handlers/animal_messenger_integration_test.go:TestIntegrationAnimalMessengerJourney",
+     "internal/handlers/animal_messenger_integration_test.go:TestIntegrationAnimalMessengerAdmission"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Animal Messenger cannot be cast in an encounter.",
+    "The recipient acting on the message is not played."
+   ],
    "owners": [
     {
      "issue": 1037,
@@ -1159,17 +1180,22 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1247,
-     "tracker": 2151
-    },
-    {
-     "issue": 1248,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/arcane_eye.go:ArcaneEyeSpell",
+     "internal/rules/srd521/arcane_eye.go:ArcaneEyeSees",
+     "internal/game/arcane_eye.go:prepareArcaneEye"
+    ],
+    "tests": [
+     "internal/rules/srd521/arcane_eye_test.go:TestArcaneEyeRulingBounds"
+    ],
+    "integration": [
+     "internal/handlers/arcane_eye_integration_test.go:TestIntegrationArcaneEye",
+     "internal/handlers/arcane_eye_integration_test.go:TestIntegrationArcaneEyeEncounter"
+    ]
+   },
+   "status": "supported",
    "source_page": 110
   },
   {
@@ -1263,17 +1289,21 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1833,
-     "tracker": 2153
-    },
-    {
-     "issue": 1834,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/arcane_sword.go:ArcaneSwordSpell",
+     "internal/game/arcane_sword.go:prepareArcaneSword"
+    ],
+    "tests": [
+     "internal/rules/srd521/knock_out_test.go:TestKnockOutOnSpellEntries"
+    ],
+    "integration": [
+     "internal/handlers/arcane_sword_integration_test.go:TestIntegrationArcaneSwordCreatedAttack",
+     "internal/handlers/arcane_sword_integration_test.go:TestIntegrationArcaneSword34RepeatedMove"
+    ]
+   },
+   "status": "supported",
    "source_page": 110
   },
   {
@@ -1290,21 +1320,24 @@
     "duration.until-dispelled-after-30-daily-casts",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1835,
-     "tracker": 2153
-    },
-    {
-     "issue": 1836,
-     "tracker": 2153
-    },
-    {
-     "issue": 1837,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_aura.go:MagicAuraSpell",
+     "internal/rules/srd521/magic_aura.go:RenewMagicAura",
+     "internal/rules/srd521/magic_aura.go:ApplyFalseAura"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_aura_test.go:TestMagicAuraCadence",
+     "internal/rules/srd521/magic_aura_test.go:TestFalseAuraChangesOnlyApparentFacts",
+     "internal/rules/srd521/magic_aura_mask_test.go:TestMagicAuraMaskTypeLifetime"
+    ],
+    "integration": [
+     "internal/handlers/magic_aura_integration_test.go:TestIntegrationMagicAuraAdmissionAndPermanence",
+     "internal/handlers/magic_aura_mask_integration_test.go:TestIntegrationMagicAuraCreatureMask"
+    ]
+   },
+   "status": "supported",
    "source_page": 110
   },
   {
@@ -1528,7 +1561,28 @@
     "target.any-number-in-range",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/beacon_of_hope.go:BeaconOfHopeSpell",
+     "internal/rules/srd521/beacon_of_hope.go:BeaconDice",
+     "internal/rules/srd521/beacon_of_hope.go:BeaconOfHopeAppliesTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHope",
+     "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHopeSecondWindAndDeathSaves",
+     "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHopeConcentration"
+    ],
+    "integration": [
+     "internal/handlers/beacon_of_hope_integration_test.go:TestIntegrationBeaconOfHope",
+     "internal/handlers/beacon_of_hope_integration_test.go:TestIntegrationBeaconOfHopeInAFight"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The older isolated Spirit Guardians saving throw takes no Advantage from Beacon of Hope.",
+    "Healing worked out from damage dealt, such as Vampiric Touch, is not a roll and is not maximised."
+   ],
    "owners": [
     {
      "issue": 949,
@@ -1551,12 +1605,26 @@
     "restoration.greater-restoration-heal-wish",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/warlock_spells.go:BefuddlementSpell",
+     "internal/game/befuddlement.go:BefuddlementRoster",
+     "internal/game/befuddlement.go:SyncBefuddlement"
+    ],
+    "tests": [
+     "internal/rules/srd521/befuddlement_test.go:TestBefuddlementExactSpellContract",
+     "internal/game/befuddlement_test.go:TestBefuddlementSourceExactFields"
+    ],
+    "integration": [
+     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementMagicBlock"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The repeated saving throw every 30 days and the restoration of the creature are not played."
+   ],
    "owners": [
-    {
-     "issue": 1582,
-     "tracker": 2154
-    },
     {
      "issue": 1583,
      "tracker": 2154
@@ -2189,17 +2257,23 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1268,
-     "tracker": 2151
-    },
-    {
-     "issue": 1269,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/clairvoyance.go:ClairvoyanceSpell",
+     "internal/game/clairvoyance.go:prepareClairvoyance",
+     "internal/game/clairvoyance.go:prepareClairvoyancePerception"
+    ],
+    "tests": [
+     "internal/rules/srd521/clairvoyance_test.go:TestClairvoyanceExactSensorSource",
+     "internal/rules/srd521/clairvoyance_test.go:TestClairvoyancePerceptionSourceModes"
+    ],
+    "integration": [
+     "internal/handlers/clairvoyance_integration_test.go:TestIntegrationClairvoyanceFixedSensor",
+     "internal/handlers/clairvoyance_perception_integration_test.go:TestIntegrationClairvoyanceSenseAndOrb"
+    ]
+   },
+   "status": "supported",
    "source_page": 115
   },
   {
@@ -2361,13 +2435,21 @@
     "cast.one-minute",
     "cast.ritual"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1040,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/commune_nature.go:CommuneNatureSpell",
+     "internal/rules/srd521/commune_nature.go:NatureChoice",
+     "internal/game/commune_nature.go:readNatureAnswers"
+    ],
+    "tests": [
+     "internal/rules/srd521/commune_nature_test.go:TestCommuneNatureBoundaries"
+    ],
+    "integration": [
+     "internal/handlers/commune_nature_integration_test.go:TestIntegrationCommuneNature"
+    ]
+   },
+   "status": "supported",
    "source_page": 116
   },
   {
@@ -2507,21 +2589,22 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1041,
-     "tracker": 2155
-    },
-    {
-     "issue": 1042,
-     "tracker": 2155
-    },
-    {
-     "issue": 1043,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/conjure_animals.go:ConjureAnimalsSpell",
+     "internal/game/conjure_animals.go:prepareConjureAnimals",
+     "internal/game/conjured.go:prepareConjured"
+    ],
+    "tests": [
+     "internal/game/conjured_test.go:TestPackMoveRuling"
+    ],
+    "integration": [
+     "internal/handlers/conjure_animals_integration_test.go:TestIntegrationConjureAnimalsVerifiedStationaryPack",
+     "internal/handlers/conjured_areas_integration_test.go:TestIntegrationConjureAnimalsPackDamageAndMovement"
+    ]
+   },
+   "status": "supported",
    "source_page": 117
   },
   {
@@ -2663,17 +2746,19 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1044,
-     "tracker": 2155
-    },
-    {
-     "issue": 1045,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/conjured.go:ConjureWoodlandBeingsSpell",
+     "internal/rules/srd521/conjured.go:ConjuredSpell",
+     "internal/game/conjured.go:prepareConjured"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/conjured_areas_integration_test.go:TestIntegrationConjureWoodlandBeingsAura"
+    ]
+   },
+   "status": "supported",
    "source_page": 118
   },
   {
@@ -2689,17 +2774,21 @@
     "response.gm-one-word",
     "cast.one-minute"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1584,
-     "tracker": 2154
-    },
-    {
-     "issue": 1585,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/contact_other_plane.go:ContactOtherPlaneSpell",
+     "internal/game/contact_other_plane.go:prepareContact"
+    ],
+    "tests": [
+     "internal/rules/srd521/contact_other_plane_test.go:TestContactOtherPlaneExactState"
+    ],
+    "integration": [
+     "internal/handlers/contact_other_plane_integration_test.go:TestIntegrationContactOtherPlane",
+     "internal/handlers/contact_other_plane_integration_test.go:TestIntegrationContactOtherPlaneOrdinaryWarlock"
+    ]
+   },
+   "status": "supported",
    "source_page": 119
   },
   {
@@ -3065,13 +3154,25 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1281,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/arcane_spells_wave3.go:DancingLightsSpell",
+     "internal/game/dancing_lights.go:prepareDancingLights",
+     "internal/game/dancing_lights.go:ApplyDancingLightsOffset"
+    ],
+    "tests": [
+     "internal/rules/srd521/dancing_lights_test.go:TestDancingLightsAndMageHandCasting",
+     "internal/game/dancing_lights_test.go:TestDancingLightsRulingBounds",
+     "internal/game/dancing_lights_test.go:TestApplyDancingLightsOffsetAndDimLight"
+    ],
+    "integration": [
+     "internal/handlers/wizard_cantrips_integration_test.go:TestIntegrationDancingLights",
+     "internal/handlers/wizard_cantrips_integration_test.go:TestIntegrationDancingLightsForm",
+     "internal/handlers/wizard_cantrips_integration_test.go:TestIntegrationDancingLightsSight"
+    ]
+   },
+   "status": "supported",
    "source_page": 121
   },
   {
@@ -3135,7 +3236,25 @@
     "area.sunlight-emanation-60",
     "dispel.overlapping-darkness-spell-level-3-or-lower"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/daylight.go:DaylightSpell",
+     "internal/game/daylight.go:prepareDaylight",
+     "internal/game/daylight.go:ReadDaylightRuling"
+    ],
+    "tests": [
+     "internal/game/daylight_test.go:TestDaylightRulingAndLight"
+    ],
+    "integration": [
+     "internal/handlers/daylight_integration_test.go:TestIntegrationDaylight"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "No Edda rule reads sunlight yet; the receipt only calls the light sunlight.",
+    "Only the caster's latest Daylight is tracked, and no other caster's Darkness."
+   ],
    "owners": [
     {
      "issue": 934,
@@ -3365,17 +3484,22 @@
     "teleport.dimension-door-companion",
     "damage.dimension-door-collision"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1291,
-     "tracker": 2151
-    },
-    {
-     "issue": 1292,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/dimension_door.go:DimensionDoorSpell",
+     "internal/game/dimension_door.go:prepareDimensionDoor",
+     "internal/rules/srd521/dimension_door.go:RollDoorCollision"
+    ],
+    "tests": [
+     "internal/rules/srd521/dimension_door_test.go:TestDimensionDoorExactSurvey"
+    ],
+    "integration": [
+     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoorMappedCompanion",
+     "internal/handlers/dimension_door_collision_integration_test.go:TestIntegrationDimensionDoorCollisionProof"
+    ]
+   },
+   "status": "supported",
    "source_page": 123
   },
   {
@@ -3387,7 +3511,24 @@
     "illusion.disguise-self",
     "check.disguise-self-investigation"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/disguise_self.go:DisguiseSelfSpell",
+     "internal/game/disguise_self.go:prepareDisguiseSelf",
+     "internal/game/disguise_self.go:ValidateDisguiseRuling"
+    ],
+    "tests": [
+     "internal/rules/srd521/disguise_self_test.go:TestDisguiseSelfSource"
+    ],
+    "integration": [
+     "internal/handlers/disguise_self_integration_test.go:TestIntegrationDisguiseSelfBodyAndInspection"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Disguise Self cannot be cast during an encounter yet."
+   ],
    "owners": [
     {
      "issue": 1293,
@@ -3489,7 +3630,26 @@
     "check.dispel-ongoing-spell-level-4-or-higher",
     "scaling.auto-end-by-slot-level"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_cohort.go:DispelMagicLow",
+     "internal/game/dispel_low.go:prepareDispelLow",
+     "internal/game/dispel_low.go:DispelLinksSupported"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/dispel_low_integration_test.go:TestIntegrationDispelLowEndsOnlyKnownRecipientLinks",
+     "internal/handlers/dispel_depiction_integration_test.go:TestIntegrationDispelKnownMajorImageOnly",
+     "internal/handlers/dispel_higher_integration_test.go:TestIntegrationPaladinDispelRollsSeparatelyAndUpcasts"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Dispel Magic cannot end every spell on a target yet: only spells with a known, observed caster link are offered.",
+    "Dispel Magic does not reach a Bestow Curse cast with a level 5 or higher slot.",
+    "Outside encounters it can end only a known creature's spells, a currently authorized Illusory Script object or a known Major Image effect; other object and area targets need a GM ruling."
+   ],
    "owners": [
     {
      "issue": 965,
@@ -3665,7 +3825,26 @@
     "scaling.duration-by-slot-table",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage7.go:DominateBeastSpell",
+     "internal/rules/srd521/spell_coverage7.go:DominateOrder",
+     "internal/rules/srd521/spell_coverage7.go:DominateSeconds"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage7_test.go:TestDominateBeast"
+    ],
+    "integration": [
+     "internal/handlers/dominate_beast_integration_test.go:TestIntegrationDominateBeastCharm",
+     "internal/handlers/dominate_beast_integration_test.go:TestIntegrationDominateBeastControl"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Dominate Beast can be cast in an encounter only.",
+    "The only commands are approach, move away, halt, attack and a Reaction attack; other orders are not inferred."
+   ],
    "owners": [
     {
      "issue": 1047,
@@ -4082,7 +4261,22 @@
     "save.enthrall-wisdom-perception-penalty",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/warlock_spells.go:EnthrallSpell",
+     "internal/rules/srd521/enthrall.go:ApplyEnthrall",
+     "internal/game/enthrall.go:prepareEnthrall"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/enthrall_integration_test.go:TestIntegrationEnthrallPerception"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Only known owned characters and actual encounter foes can be chosen; the Perception of unknown noncombat creatures is not played."
+   ],
    "owners": [
     {
      "issue": 1594,
@@ -4157,25 +4351,25 @@
     "target.eyebite-magic-action-retarget",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1314,
-     "tracker": 2151
-    },
-    {
-     "issue": 1315,
-     "tracker": 2151
-    },
-    {
-     "issue": 1316,
-     "tracker": 2151
-    },
-    {
-     "issue": 1317,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_coverage7.go:EyebiteSpell",
+     "internal/rules/srd521/spell_coverage7.go:EyebiteChoice",
+     "internal/rules/srd521/spell_coverage7.go:EyebiteRetargetChoice"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_coverage7_test.go:TestEyebiteContract",
+     "internal/rules/srd521/spell_coverage7_test.go:TestEyebiteLedgerAndConditionsAreCastScoped",
+     "internal/combat/eyebite_flight_test.go:TestEyebiteFlight"
+    ],
+    "integration": [
+     "internal/handlers/eyebite_retarget_integration_test.go:TestIntegrationEyebiteRetargetsOnlyFailedTargets",
+     "internal/handlers/eyebite_flight_integration_test.go:TestIntegrationEyebiteFlight",
+     "internal/handlers/eyebite_sleep_integration_test.go:TestIntegrationEyebiteAwakening"
+    ]
+   },
+   "status": "supported",
    "source_page": 129
   },
   {
@@ -4401,25 +4595,24 @@
     "stat-block.otherworldly-steed",
     "stat-block.slot-level-as-spell-level"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 918,
-     "tracker": 2156
-    },
-    {
-     "issue": 919,
-     "tracker": 2156
-    },
-    {
-     "issue": 920,
-     "tracker": 2156
-    },
-    {
-     "issue": 921,
-     "tracker": 2156
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/find_steed.go:FindSteedSpell",
+     "internal/rules/srd521/find_steed.go:ParseSteedCast",
+     "internal/game/find_steed.go:prepareSteed"
+    ],
+    "tests": [
+     "internal/rules/srd521/find_steed_test.go:TestSteedBySlot",
+     "internal/rules/srd521/find_steed_test.go:TestSteedSlam"
+    ],
+    "integration": [
+     "internal/handlers/find_steed_integration_test.go:TestIntegrationFindSteedCast",
+     "internal/handlers/find_steed_integration_test.go:TestIntegrationFindSteedInEncounter",
+     "internal/handlers/find_steed_integration_test.go:TestIntegrationFindSteedLifeBondAndDeath"
+    ]
+   },
+   "status": "supported",
    "source_page": 130
   },
   {
@@ -4690,18 +4883,28 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/flaming_sphere.go:FlamingSphereSpell",
+     "internal/rules/srd521/flaming_sphere.go:FlamingSphereContract",
+     "internal/game/flaming_sphere.go:prepareFlamingSphere"
+    ],
+    "tests": [
+     "internal/game/flaming_sphere_test.go:TestFlamingSpherePointLight"
+    ],
+    "integration": [
+     "internal/handlers/flaming_sphere_integration_test.go:TestIntegrationFlamingSpherePlacement"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The sphere stays where it was placed: moving it and its combat damage are not played.",
+    "A Flaming Sphere cast before a fight cannot be played in it; its Concentration must end before the encounter starts."
+   ],
    "owners": [
     {
-     "issue": 1329,
-     "tracker": 2151
-    },
-    {
      "issue": 1330,
-     "tracker": 2151
-    },
-    {
-     "issue": 1331,
      "tracker": 2151
     }
    ],
@@ -5051,7 +5254,29 @@
     "cast.one-minute",
     "scaling.geas-slot-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/geas.go:GeasSpell",
+     "internal/rules/srd521/geas.go:GeasDuration",
+     "internal/rules/srd521/geas.go:RollGeasDamage"
+    ],
+    "tests": [
+     "internal/rules/srd521/geas_test.go:TestGeasDurationAndLife",
+     "internal/rules/srd521/geas_test.go:TestGeasViolationDamage"
+    ],
+    "integration": [
+     "internal/handlers/geas_integration_test.go:TestIntegrationGeas",
+     "internal/handlers/geas_integration_test.go:TestIntegrationGeasDamage",
+     "internal/handlers/geas_integration_test.go:TestIntegrationGeasEndingsAndEncounter"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Geas can be cast outside encounters only.",
+    "Wish ending a Geas is not played.",
+    "A Geas on a player character is not played."
+   ],
    "owners": [
     {
      "issue": 945,
@@ -5131,12 +5356,26 @@
     "check.glibness-charisma-15",
     "truth.glibness-magic-indicates-truthful"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/glibness.go:GlibnessSpell",
+     "internal/rules/srd521/glibness.go:ResolveGlibness",
+     "internal/game/glibness.go:prepareGlibness"
+    ],
+    "tests": [
+     "internal/rules/srd521/glibness_test.go:TestGlibnessReplacementKeptNumber"
+    ],
+    "integration": [
+     "internal/handlers/glibness_integration_test.go:TestIntegrationGlibness",
+     "internal/handlers/glibness_integration_test.go:TestIntegrationGlibnessWarlockArcanum"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Edda plays no magic that detects lies, so the part of Glibness that makes such magic read the caster as truthful has no effect."
+   ],
    "owners": [
-    {
-     "issue": 1603,
-     "tracker": 2154
-    },
     {
      "issue": 1604,
      "tracker": 2154
@@ -5327,17 +5566,21 @@
     "save.dexterity-half",
     "ending.guardian-total-damage"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 950,
-     "tracker": 2156
-    },
-    {
-     "issue": 951,
-     "tracker": 2156
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/guardian_of_faith.go:GuardianOfFaithSpell",
+     "internal/rules/srd521/guardian_of_faith.go:GuardianStrike",
+     "internal/game/guardian_of_faith.go:prepareGuardian"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/guardian_of_faith_integration_test.go:TestIntegrationGuardianOfFaith",
+     "internal/handlers/guardian_of_faith_integration_test.go:TestIntegrationGuardianOfFaithExpires",
+     "internal/handlers/guardian_of_faith_integration_test.go:TestIntegrationDevotionGuardianStrikesOnTheOpeningTurn"
+    ]
+   },
+   "status": "supported",
    "source_page": 137
   },
   {
@@ -5506,7 +5749,23 @@
     "cast.ten-minutes",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/hallucinatory_terrain.go:HallucinatoryTerrainSpell",
+     "internal/game/hallucinatory_terrain.go:prepareHallucinatoryTerrain",
+     "internal/game/terrain_discovery.go:prepareTerrainDiscovery"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/hallucinatory_terrain_integration_test.go:TestIntegrationHallucinatoryTerrainNaturalWitness",
+     "internal/handlers/terrain_discovery_integration_test.go:TestIntegrationTerrainDiscoveryIndependentStudy"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Examining the terrain to see through the illusion works only outside encounters."
+   ],
    "owners": [
     {
      "issue": 1605,
@@ -6046,12 +6305,25 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/identify_object.go:IdentifySpell",
+     "internal/rules/srd521/identify_object.go:IdentifyPinnedItem",
+     "internal/game/identify_object.go:prepareIdentify"
+    ],
+    "tests": [
+     "internal/rules/srd521/identify_object_test.go:TestIdentifySourceObject"
+    ],
+    "integration": [
+     "internal/handlers/identify_object_integration_test.go:TestIntegrationIdentifyObject"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Touching a creature to learn which ongoing spells affect it is not played."
+   ],
    "owners": [
-    {
-     "issue": 1613,
-     "tracker": 2154
-    },
     {
      "issue": 1614,
      "tracker": 2154
@@ -6071,17 +6343,24 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1615,
-     "tracker": 2154
-    },
-    {
-     "issue": 1616,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/illusory_script.go:IllusoryScriptSpell",
+     "internal/rules/srd521/illusory_script.go:ScriptLanguageKnown",
+     "internal/game/illusory_script.go:prepareScript"
+    ],
+    "tests": [
+     "internal/rules/srd521/illusory_script_test.go:TestIllusoryScriptActualLanguageAndReadModes",
+     "internal/game/script_encounter_dismiss_test.go:TestScriptDismissTakesNoEncounterAction"
+    ],
+    "integration": [
+     "internal/handlers/illusory_script_integration_test.go:TestIntegrationIllusoryScriptWriteAndRead",
+     "internal/handlers/illusory_script_encounter_dismiss_integration_test.go:TestIntegrationNativeIllusoryScriptDismissDuringEncounter",
+     "internal/handlers/script_dispel_truesight_integration_test.go:TestIntegrationScriptTruesightAndDirectDispel"
+    ]
+   },
+   "status": "supported",
    "source_page": 142
   },
   {
@@ -6227,18 +6506,29 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/instant_summons.go:InstantSummonsSpell",
+     "internal/game/instant_summons.go:prepareInstantSummons",
+     "internal/game/instant_summons_held.go:prepareHeldSummons"
+    ],
+    "tests": [
+     "internal/rules/srd521/instant_summons_test.go:TestInstantSummonsMarkExactBoundaries"
+    ],
+    "integration": [
+     "internal/handlers/instant_summons_integration_test.go:TestIntegrationInstantSummonsMark",
+     "internal/handlers/instant_summons_held_integration_test.go:TestIntegrationInstantSummonsHeldCarrierPrivateAndAtomic"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Recalling the marked object to the caster's hand is not played: the sapphire only reports who carries it and where.",
+    "The carried-object sapphire action works only outside encounters."
+   ],
    "owners": [
     {
-     "issue": 1893,
-     "tracker": 2153
-    },
-    {
      "issue": 1894,
-     "tracker": 2153
-    },
-    {
-     "issue": 1895,
      "tracker": 2153
     }
    ],
@@ -6360,13 +6650,20 @@
     "sound.knock",
     "suppression.knock-arcane-lock"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1362,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/arcane_spells_wave3.go:KnockSpell",
+     "internal/game/knock.go:ApplyKnock"
+    ],
+    "tests": [
+     "internal/game/knock_test.go:TestApplyKnock"
+    ],
+    "integration": [
+     "internal/handlers/knock_integration_test.go:TestIntegrationKnock"
+    ]
+   },
+   "status": "supported",
    "source_page": 143
   },
   {
@@ -6380,13 +6677,21 @@
     "cast.ten-minutes",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1363,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/legend_lore.go:LegendLoreSpell",
+     "internal/rules/srd521/legend_lore.go:LegendLoreChoice",
+     "internal/game/legend_lore.go:readLoreRuling"
+    ],
+    "tests": [
+     "internal/rules/srd521/legend_lore_test.go:TestLegendLoreSource"
+    ],
+    "integration": [
+     "internal/handlers/legend_lore_integration_test.go:TestIntegrationLegendLore"
+    ]
+   },
+   "status": "supported",
    "source_page": 144
   },
   {
@@ -6642,17 +6947,24 @@
     "control.mage-hand-magic-action",
     "ending.mage-hand-distance-or-recast"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1366,
-     "tracker": 2151
-    },
-    {
-     "issue": 1367,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/arcane_spells_wave3.go:MageHandSpell",
+     "internal/game/mage_hand.go:prepareMageHand"
+    ],
+    "tests": [
+     "internal/rules/srd521/mage_hand_test.go:TestMageHandMarkLivesAtSignedDistance",
+     "internal/game/mage_hand_test.go:TestMageHandRulingRequiresExactPointAndOperation",
+     "internal/game/mage_hand_test.go:TestMageHandContainerNeedsKnownState"
+    ],
+    "integration": [
+     "internal/handlers/wizard_cantrips_integration_test.go:TestIntegrationMageHand",
+     "internal/handlers/wizard_cantrips_integration_test.go:TestIntegrationMageHandRange",
+     "internal/handlers/wizard_cantrips_integration_test.go:TestIntegrationMageHandObjects"
+    ]
+   },
+   "status": "supported",
    "source_page": 145
   },
   {
@@ -6770,21 +7082,21 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1903,
-     "tracker": 2153
-    },
-    {
-     "issue": 1904,
-     "tracker": 2153
-    },
-    {
-     "issue": 1905,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_mouth.go:MagicMouthSpell",
+     "internal/game/magic_mouth.go:prepareMagicMouth"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_mouth_test.go:TestMagicMouthDeclarationBoundaries"
+    ],
+    "integration": [
+     "internal/handlers/magic_mouth_integration_test.go:TestIntegrationMagicMouthImplant",
+     "internal/handlers/magic_mouth_trigger_integration_test.go:TestIntegrationMagicMouthObservedTrigger"
+    ]
+   },
+   "status": "supported",
    "source_page": 146
   },
   {
@@ -6863,7 +7175,27 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/major_image.go:MajorImageSpell",
+     "internal/game/major_image.go:prepareMajorImage",
+     "internal/game/major_image.go:ReadLiveMajorImage"
+    ],
+    "tests": [
+     "internal/rules/srd521/major_image_test.go:TestMajorImageInitialExactSource",
+     "internal/rules/srd521/major_image_test.go:TestMajorImageMoveRangeAndSource"
+    ],
+    "integration": [
+     "internal/handlers/major_image_integration_test.go:TestIntegrationMajorImageInitialSensorySource",
+     "internal/handlers/major_image_integration_test.go:TestIntegrationMajorImageMovementAndDiscernment",
+     "internal/handlers/major_image_permanent_integration_test.go:TestIntegrationMajorImagePermanentSlotFour"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Major Image cannot be cast, moved, studied or touched during an encounter yet."
+   ],
    "owners": [
     {
      "issue": 1369,
@@ -7035,21 +7367,24 @@
     "expulsion.meld-into-stone-prone",
     "cast.ritual"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1067,
-     "tracker": 2155
-    },
-    {
-     "issue": 1068,
-     "tracker": 2155
-    },
-    {
-     "issue": 1069,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/meld_stone.go:MeldStoneSpell",
+     "internal/rules/srd521/meld_stone.go:StoneExpulsion",
+     "internal/game/meld_stone.go:prepareMeld"
+    ],
+    "tests": [
+     "internal/rules/srd521/meld_stone_test.go:TestMeldStoneExpulsion",
+     "internal/rules/srd521/meld_stone_test.go:TestMeldStoneSpellModes"
+    ],
+    "integration": [
+     "internal/handlers/meld_stone_integration_test.go:TestIntegrationMeldIntoStoneEntry",
+     "internal/handlers/meld_stone_integration_test.go:TestIntegrationMeldIntoStoneInside",
+     "internal/handlers/meld_stone_integration_test.go:TestIntegrationMeldIntoStoneExpulsion"
+    ]
+   },
+   "status": "supported",
    "source_page": 148
   },
   {
@@ -7089,13 +7424,20 @@
     "blocker.message-barriers",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1070,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ranger_spells.go:MessageSpell",
+     "internal/game/spell_message.go:ReadMessageState"
+    ],
+    "tests": [
+     "internal/game/spell_message_test.go:TestMessagePathRequiresExactKnownBarrierFacts"
+    ],
+    "integration": [
+     "internal/handlers/spell_message_integration_test.go:TestIntegrationRangerMessage"
+    ]
+   },
+   "status": "supported",
    "source_page": 148
   },
   {
@@ -7189,7 +7531,26 @@
     "ending.minor-illusion-recast",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/minor_illusion.go:MinorIllusionSpell",
+     "internal/game/minor_illusion.go:prepareMinorIllusion",
+     "internal/game/minor_illusion.go:prepareIllusionStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/minor_illusion_test.go:TestMinorIllusionExactSoundSchedule",
+     "internal/rules/srd521/minor_illusion_test.go:TestMinorIllusionImageScope"
+    ],
+    "integration": [
+     "internal/handlers/minor_illusion_integration_test.go:TestIntegrationMinorIllusionSoundStudy",
+     "internal/handlers/minor_illusion_integration_test.go:TestIntegrationMinorIllusionImageContactAndStudy"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Minor Illusion cannot be cast during an encounter yet, and its sound cannot be studied during one."
+   ],
    "owners": [
     {
      "issue": 1375,
@@ -7269,17 +7630,21 @@
     "ending.mislead-invisibility",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1626,
-     "tracker": 2154
-    },
-    {
-     "issue": 1627,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/mislead.go:MisleadSpell",
+     "internal/game/mislead.go:prepareMislead",
+     "internal/game/mislead.go:prepareMisleadOperation"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/mislead_integration_test.go:TestIntegrationMisleadDoubleSurvivesSpell",
+     "internal/handlers/mislead_integration_test.go:TestIntegrationMisleadNonDamagingAttackReveals",
+     "internal/handlers/mislead_integration_test.go:TestIntegrationMislead67ControlAndSense"
+    ]
+   },
+   "status": "supported",
    "source_page": 150
   },
   {
@@ -7629,7 +7994,27 @@
     "growth.plant-growth-enrichment",
     "cast.plant-growth-casting-time-choice"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/plant_growth.go:PlantGrowthSpell",
+     "internal/rules/srd521/plant_growth.go:PlantTerrainChoice",
+     "internal/game/plant_growth.go:preparePlantTerrain"
+    ],
+    "tests": [
+     "internal/rules/srd521/plant_growth_test.go:TestPlantGrowthEnrich",
+     "internal/rules/srd521/plant_growth_test.go:TestPlantGrowthCastingTimes"
+    ],
+    "integration": [
+     "internal/handlers/plant_growth_integration_test.go:TestIntegrationPlantGrowthOvergrowth",
+     "internal/handlers/plant_growth_integration_test.go:TestIntegrationPlantGrowthEnrichment"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Harvesting the enriched crop is not played.",
+    "Overgrowth does not end when the plants are cut or burned; the GM's ruling removes them."
+   ],
    "owners": [
     {
      "issue": 1073,
@@ -7980,18 +8365,28 @@
     "cast.ten-minutes",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/private_sanctum.go:PrivateSanctumSpell",
+     "internal/rules/srd521/private_sanctum.go:SanctumCubeForSlot",
+     "internal/rules/srd521/private_sanctum.go:RenewSanctumWard"
+    ],
+    "tests": [
+     "internal/rules/srd521/private_sanctum_test.go:TestPrivateSanctumDimensionsAndLegacyDay"
+    ],
+    "integration": [
+     "internal/handlers/private_sanctum_integration_test.go:TestIntegrationPrivateSanctumBoundedCube",
+     "internal/handlers/private_sanctum_integration_test.go:TestIntegrationPrivateSanctumPermanenceAndExpansion"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Edda records the ward but does not apply what it blocks."
+   ],
    "owners": [
     {
-     "issue": 1943,
-     "tracker": 2153
-    },
-    {
      "issue": 1944,
-     "tracker": 2153
-    },
-    {
-     "issue": 1945,
      "tracker": 2153
     }
    ],
@@ -8035,7 +8430,24 @@
     "check.programmed-illusion-investigation",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/programmed_illusion.go:ProgrammedIllusionSpell",
+     "internal/game/programmed_illusion.go:prepareProgrammedIllusion",
+     "internal/game/programmed_discovery.go:prepareProgrammedDiscovery"
+    ],
+    "tests": [
+     "internal/rules/srd521/programmed_discovery_test.go:TestProgrammedDiscoverySource"
+    ],
+    "integration": [
+     "internal/handlers/programmed_illusion_integration_test.go:TestIntegrationProgrammedIllusionAuthorizedPerformance"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Inspecting a Programmed Illusion to see through it works only outside encounters."
+   ],
    "owners": [
     {
      "issue": 1946,
@@ -8375,17 +8787,21 @@
    "required_mechanics": [
     "ending.remove-curse"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 937,
-     "tracker": 2156
-    },
-    {
-     "issue": 938,
-     "tracker": 2156
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/curses.go:RemoveCurseSpell",
+     "internal/game/curses.go:prepareRemoveCurse",
+     "internal/rules/srd521/curses.go:AddCurse"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/curses_integration_test.go:TestIntegrationRemoveCurse",
+     "internal/handlers/curses_integration_test.go:TestIntegrationRemoveCurseEndsBestowCurse",
+     "internal/handlers/curses_integration_test.go:TestIntegrationRemoveCurseCursedItem"
+    ]
+   },
+   "status": "supported",
    "source_page": 158
   },
   {
@@ -8400,12 +8816,24 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_cohort.go:ResilientSphereSpell",
+     "internal/game/resilient_sphere.go:KnownSphereObject",
+     "internal/game/resilient_sphere.go:sphereFits"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/resilient_sphere_integration_test.go:TestIntegrationResilientSphereAdmission"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The sphere's barrier is not played.",
+    "Moving the sphere is not played."
+   ],
    "owners": [
-    {
-     "issue": 1953,
-     "tracker": 2153
-    },
     {
      "issue": 1954,
      "tracker": 2153
@@ -8648,21 +9076,25 @@
     "sensor.invisible-intangible-moving-or-stationary",
     "cast.long-600-seconds"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1633,
-     "tracker": 2154
-    },
-    {
-     "issue": 1634,
-     "tracker": 2154
-    },
-    {
-     "issue": 1635,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/scrying_save.go:ScryingSpell",
+     "internal/rules/srd521/scrying_save.go:ScryingBlocked",
+     "internal/game/scrying_save.go:prepareScrying"
+    ],
+    "tests": [
+     "internal/rules/srd521/scrying_save_test.go:TestScryingSourceModifiers",
+     "internal/rules/srd521/scrying_save_test.go:TestScryingSensorFailedSaveBinding",
+     "internal/rules/srd521/scrying_save_test.go:TestScryingFixedLocationSource"
+    ],
+    "integration": [
+     "internal/handlers/scrying_save_integration_test.go:TestIntegrationScryingCreatureSave",
+     "internal/handlers/scrying_sensor_integration_test.go:TestIntegrationScryingMobileSensor",
+     "internal/handlers/scrying_location_integration_test.go:TestIntegrationScryingPreviouslySeenFixedLocation"
+    ]
+   },
+   "status": "supported",
    "source_page": 160
   },
   {
@@ -8759,7 +9191,25 @@
     "check.study-investigation-spell-dc",
     "illusion.physical-inspection"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/seeming.go:SeemingSpell",
+     "internal/game/seeming.go:prepareSeeming",
+     "internal/game/seeming.go:VerifiedSeeming"
+    ],
+    "tests": [
+     "internal/rules/srd521/seeming_test.go:TestSeemingSource"
+    ],
+    "integration": [
+     "internal/handlers/seeming_integration_test.go:TestIntegrationSeemingAppearanceIndependentSavesAndInspection"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Seeming cannot be cast during an encounter yet.",
+    "A Seeming disguise cannot be studied or inspected during an encounter yet."
+   ],
    "owners": [
     {
      "issue": 1396,
@@ -8784,21 +9234,22 @@
     "communication.cross-plane-5-percent-failure",
     "communication.recipient-8h-block"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1962,
-     "tracker": 2153
-    },
-    {
-     "issue": 1963,
-     "tracker": 2153
-    },
-    {
-     "issue": 1964,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/sending.go:SendingSpell",
+     "internal/rules/srd521/sending.go:SendingArrival",
+     "internal/game/sending.go:ReadSending"
+    ],
+    "tests": [
+     "internal/game/sending_test.go:TestSendingChoiceAndContact",
+     "internal/game/sending_test.go:TestSendingBlockExactDuration"
+    ],
+    "integration": [
+     "internal/handlers/spell_sending_integration_test.go:TestIntegrationWizardSending"
+    ]
+   },
+   "status": "supported",
    "source_page": 161
   },
   {
@@ -9078,7 +9529,22 @@
     "cast.ritual",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ranger_spells.go:SilenceSpell",
+     "internal/game/silence.go:silenceGate",
+     "internal/game/silence.go:InSilence"
+    ],
+    "tests": [],
+    "integration": [
+     "internal/handlers/silence_integration_test.go:TestIntegrationSilence"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Sound that only passes through the Sphere is not played."
+   ],
    "owners": [
     {
      "issue": 1080,
@@ -9099,7 +9565,24 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/major_image.go:SilentImageSpell",
+     "internal/game/major_image.go:prepareMajorImage",
+     "internal/game/major_image.go:ReadLiveDepiction"
+    ],
+    "tests": [
+     "internal/rules/srd521/major_image_test.go:TestSilentImageExactSource"
+    ],
+    "integration": [
+     "internal/handlers/silent_image_integration_test.go:TestIntegrationSilentImageVisualMovementAndObserver"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Silent Image cannot be cast, moved, studied or touched during an encounter yet."
+   ],
    "owners": [
     {
      "issue": 1400,
@@ -9330,17 +9813,22 @@
     "utility.speak-with-dead",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1636,
-     "tracker": 2154
-    },
-    {
-     "issue": 1637,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/speak_dead.go:SpeakDeadSpell",
+     "internal/game/speak_dead.go:prepareSpeakDead",
+     "internal/rules/srd521/speak_dead.go:SpeakDeadDeath"
+    ],
+    "tests": [
+     "internal/rules/srd521/speak_dead_test.go:TestSpeakDeadLifetimeBoundary"
+    ],
+    "integration": [
+     "internal/handlers/speak_dead_integration_test.go:TestIntegrationSpeakDead",
+     "internal/handlers/speak_dead_integration_test.go:TestIntegrationSpeakDeadInvalidCorpseAndDeadCharacter"
+    ]
+   },
+   "status": "supported",
    "source_page": 164
   },
   {
@@ -9684,7 +10172,25 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/summon_dragon.go:SummonDragonSpell",
+     "internal/rules/srd521/summon_dragon.go:SummonDragonChoice",
+     "internal/game/summon_dragon.go:prepareSummonDragon"
+    ],
+    "tests": [
+     "internal/rules/srd521/summon_dragon_defense_test.go:TestSummonDragonChoiceBindsTwoIndependentTypes",
+     "internal/rules/srd521/summon_dragon_defense_test.go:TestDraconicManifestHasItsStatBlockDefenses"
+    ],
+    "integration": [
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationSummonDragonManifestation"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Summon Dragon cannot be cast during an encounter yet."
+   ],
    "owners": [
     {
      "issue": 1437,
@@ -9940,18 +10446,28 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/teleportation_circle.go:TeleportCircleSpell",
+     "internal/game/teleportation_circle.go:prepareCircleTeleport",
+     "internal/game/teleportation_circle.go:ReadCircleState"
+    ],
+    "tests": [
+     "internal/rules/srd521/teleportation_circle_test.go:TestTeleportCircleSource"
+    ],
+    "integration": [
+     "internal/handlers/teleportation_circle_integration_test.go:TestIntegrationTeleportCircleSigils",
+     "internal/handlers/circle_permanence_integration_test.go:TestIntegrationTeleportCirclePermanence1423"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Edda cannot move anyone through the circle yet."
+   ],
    "owners": [
     {
-     "issue": 1421,
-     "tracker": 2151
-    },
-    {
      "issue": 1422,
-     "tracker": 2151
-    },
-    {
-     "issue": 1423,
      "tracker": 2151
     }
    ],
@@ -10236,7 +10752,26 @@
     "scaling.cantrip-upgrade",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_cohort.go:TrueStrikeSpell",
+     "internal/rules/srd521/true_strike.go:TrueStrikeModifier",
+     "internal/rules/srd521/true_strike.go:TrueStrikeRadiant"
+    ],
+    "tests": [
+     "internal/rules/srd521/true_strike_test.go:TestTrueStrikeSharedWeaponChoice",
+     "internal/rules/srd521/true_strike_test.go:TestTrueStrikeRadiantTotalLevel"
+    ],
+    "integration": [
+     "internal/handlers/true_strike_integration_test.go:TestIntegrationTrueStrikeWeapon",
+     "internal/handlers/true_strike_integration_test.go:TestIntegrationTrueStrikeTotalLevelAndTypedDamage"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "A weapon known only through Pact of the Blade is not accepted."
+   ],
    "owners": [
     {
      "issue": 1429,
@@ -10850,7 +11385,7 @@
    ]
   },
   "ability.true-strike-spellcasting": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "true-strike"
    ],
@@ -10878,24 +11413,18 @@
    ]
   },
   "action.bonus-switch-sense": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "action.conjure-woodland-beings-bonus-disengage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-woodland-beings"
    ],
-   "owners": [
-    1044,
-    1045
-   ]
+   "owners": []
   },
   "action.dash-as-bonus-action": {
    "status": "supported",
@@ -10948,15 +11477,11 @@
    ]
   },
   "action.magic-replace-option": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alter-self"
    ],
-   "owners": [
-    1240,
-    1241,
-    1242
-   ]
+   "owners": []
   },
   "action.magic-retransform": {
    "status": "unavailable",
@@ -11022,15 +11547,11 @@
    ]
   },
   "appearance.change": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alter-self"
    ],
-   "owners": [
-    1240,
-    1241,
-    1242
-   ]
+   "owners": []
   },
   "area.antilife-barrier": {
    "status": "unavailable",
@@ -11167,7 +11688,7 @@
    ]
   },
   "area.emanation-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "antilife-shell",
     "antimagic-field",
@@ -11178,9 +11699,7 @@
     1824,
     1825,
     1826,
-    1827,
-    1044,
-    1045
+    1827
    ]
   },
   "area.emanation-15": {
@@ -11289,13 +11808,11 @@
    "owners": []
   },
   "area.outdoor-3-miles-underground-300-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "commune-with-nature"
    ],
-   "owners": [
-    1040
-   ]
+   "owners": []
   },
   "area.radius-5-miles": {
    "status": "unavailable",
@@ -11362,7 +11879,7 @@
    ]
   },
   "area.sunlight-emanation-60": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "daylight"
    ],
@@ -11371,7 +11888,7 @@
    ]
   },
   "area.sunlight-sphere-60": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "daylight"
    ],
@@ -11401,14 +11918,11 @@
    ]
   },
   "attack.arcane-sword": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-sword"
    ],
-   "owners": [
-    1833,
-    1834
-   ]
+   "owners": []
   },
   "attack.disadvantage": {
    "status": "supported",
@@ -11450,8 +11964,6 @@
     1252,
     1253,
     1254,
-    1833,
-    1834,
     "F02",
     "F08"
    ]
@@ -11483,7 +11995,7 @@
    "owners": []
   },
   "attack.true-strike": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "true-strike"
    ],
@@ -11568,12 +12080,11 @@
    ]
   },
   "barrier.resilient-sphere": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "resilient-sphere"
    ],
    "owners": [
-    1953,
     1954,
     1955,
     1956
@@ -11684,13 +12195,11 @@
    "owners": []
   },
   "blocker.message-barriers": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "message"
    ],
-   "owners": [
-    1070
-   ]
+   "owners": []
   },
   "bonus.guidance-ability-check": {
    "status": "supported",
@@ -11739,15 +12248,11 @@
    ]
   },
   "cast.long-600-seconds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scrying"
    ],
-   "owners": [
-    1633,
-    1634,
-    1635
-   ]
+   "owners": []
   },
   "cast.one-hour": {
    "status": "partial",
@@ -11810,9 +12315,6 @@
     "wind-walk"
    ],
    "owners": [
-    1040,
-    1584,
-    1585,
     1586,
     1587,
     1588,
@@ -11822,10 +12324,7 @@
     "F11",
     945,
     946,
-    1613,
     1614,
-    1615,
-    1616,
     1617,
     1618,
     1619,
@@ -11833,9 +12332,7 @@
     1621,
     1622,
     1623,
-    1893,
     1894,
-    1895,
     935,
     936,
     1898,
@@ -11843,9 +12340,6 @@
     1900,
     1901,
     1902,
-    1903,
-    1904,
-    1905,
     1906,
     1907,
     1908,
@@ -11863,9 +12357,7 @@
     1983,
     1984,
     1985,
-    1421,
     1422,
-    1423,
     1988,
     1989,
     1990,
@@ -11874,7 +12366,7 @@
    ]
   },
   "cast.plant-growth-casting-time-choice": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "plant-growth"
    ],
@@ -11929,24 +12421,12 @@
    "owners": [
     1037,
     1038,
-    1040,
     1595,
     1596,
     1597,
     "F07",
-    1613,
     1614,
-    1615,
-    1616,
-    1893,
     1894,
-    1895,
-    1903,
-    1904,
-    1905,
-    1067,
-    1068,
-    1069,
     1930,
     1931,
     1080,
@@ -11975,8 +12455,6 @@
     "private-sanctum"
    ],
    "owners": [
-    1268,
-    1269,
     1856,
     1857,
     1858,
@@ -11989,16 +12467,13 @@
     "F07",
     1605,
     1606,
-    1363,
     1915,
     1916,
     1917,
     1918,
     "F08",
     926,
-    1943,
-    1944,
-    1945
+    1944
    ]
   },
   "cast.twelve-hours": {
@@ -12021,7 +12496,7 @@
    "owners": []
   },
   "charm.geas-command": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "geas"
    ],
@@ -12050,7 +12525,7 @@
    ]
   },
   "check.disguise-self-investigation": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "disguise-self"
    ],
@@ -12060,7 +12535,7 @@
    ]
   },
   "check.dispel-ongoing-spell-level-4-or-higher": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dispel-magic"
    ],
@@ -12085,17 +12560,16 @@
    "owners": []
   },
   "check.glibness-charisma-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glibness"
    ],
    "owners": [
-    1603,
     1604
    ]
   },
   "check.hallucinatory-terrain-investigation": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "hallucinatory-terrain"
    ],
@@ -12105,7 +12579,7 @@
    ]
   },
   "check.major-image-investigation": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "major-image"
    ],
@@ -12127,7 +12601,7 @@
    ]
   },
   "check.minor-illusion-investigation": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "minor-illusion"
    ],
@@ -12146,7 +12620,7 @@
    ]
   },
   "check.programmed-illusion-investigation": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "programmed-illusion"
    ],
@@ -12169,7 +12643,7 @@
    ]
   },
   "check.silent-image-investigation": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silent-image"
    ],
@@ -12200,7 +12674,7 @@
    ]
   },
   "check.study-investigation-spell-dc": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "seeming"
    ],
@@ -12293,15 +12767,11 @@
    ]
   },
   "choice.creature-type": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcanists-magic-aura"
    ],
-   "owners": [
-    1835,
-    1836,
-    1837
-   ]
+   "owners": []
   },
   "choice.dragons-breath-damage-type": {
    "status": "partial",
@@ -12324,15 +12794,11 @@
    ]
   },
   "choice.false-aura-appearance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcanists-magic-aura"
    ],
-   "owners": [
-    1835,
-    1836,
-    1837
-   ]
+   "owners": []
   },
   "choice.four-hand-effects": {
    "status": "unavailable",
@@ -12373,18 +12839,14 @@
    ]
   },
   "choice.magic-mouth-trigger-and-repeat": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-mouth"
    ],
-   "owners": [
-    1903,
-    1904,
-    1905
-   ]
+   "owners": []
   },
   "choice.minor-illusion-sound-or-image": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "minor-illusion"
    ],
@@ -12410,13 +12872,11 @@
    "owners": []
   },
   "choice.three-area-facts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "commune-with-nature"
    ],
-   "owners": [
-    1040
-   ]
+   "owners": []
   },
   "clone.grow-inert-duplicate": {
    "status": "unavailable",
@@ -12446,16 +12906,11 @@
    "owners": []
   },
   "combat.steed-ally-shared-initiative-controlled-mount": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-steed"
    ],
-   "owners": [
-    918,
-    919,
-    920,
-    921
-   ]
+   "owners": []
   },
   "command.create-undead-mental-bonus-action": {
    "status": "unavailable",
@@ -12503,15 +12958,11 @@
    ]
   },
   "communication.cross-plane-5-percent-failure": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending"
    ],
-   "owners": [
-    1962,
-    1963,
-    1964
-   ]
+   "owners": []
   },
   "communication.dream-converse": {
    "status": "unavailable",
@@ -12532,46 +12983,32 @@
    "owners": []
   },
   "communication.message-whisper": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "message"
    ],
-   "owners": [
-    1070
-   ]
+   "owners": []
   },
   "communication.recipient-8h-block": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending"
    ],
-   "owners": [
-    1962,
-    1963,
-    1964
-   ]
+   "owners": []
   },
   "communication.sending": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending"
    ],
-   "owners": [
-    1962,
-    1963,
-    1964
-   ]
+   "owners": []
   },
   "communication.sending-reply": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending"
    ],
-   "owners": [
-    1962,
-    1963,
-    1964
-   ]
+   "owners": []
   },
   "components.consumed-priced-diamond": {
    "status": "unavailable",
@@ -12806,8 +13243,6 @@
     1829,
     1830,
     1831,
-    1247,
-    1248,
     1249,
     1250,
     1251,
@@ -12815,22 +13250,14 @@
     1253,
     1254,
     1832,
-    1833,
-    1834,
-    1835,
-    1836,
-    1837,
     1578,
     1579,
     1580,
     "F11",
-    1582,
     1583,
     "F02",
     905,
     "F03",
-    1268,
-    1269,
     1848,
     1849,
     1856,
@@ -12850,7 +13277,6 @@
     1589,
     1279,
     1280,
-    1281,
     1283,
     1284,
     1285,
@@ -12871,9 +13297,7 @@
     1874,
     1875,
     1876,
-    1329,
     1330,
-    1331,
     1595,
     1596,
     1597,
@@ -12912,10 +13336,7 @@
     "F09",
     "F06",
     "F01",
-    1613,
     1614,
-    1615,
-    1616,
     1617,
     1618,
     1619,
@@ -12923,11 +13344,8 @@
     1621,
     1622,
     1623,
-    1893,
     1894,
-    1895,
     1064,
-    1363,
     1364,
     941,
     935,
@@ -12937,9 +13355,6 @@
     1900,
     1901,
     1902,
-    1903,
-    1904,
-    1905,
     1906,
     1907,
     1908,
@@ -12950,7 +13365,6 @@
     1371,
     1372,
     1373,
-    1070,
     1375,
     1376,
     1379,
@@ -12965,9 +13379,7 @@
     698,
     725,
     724,
-    1943,
     1944,
-    1945,
     1946,
     1947,
     1948,
@@ -12975,7 +13387,6 @@
     1950,
     1951,
     1952,
-    1953,
     1954,
     1955,
     1956,
@@ -12984,15 +13395,9 @@
     1393,
     1957,
     1958,
-    1633,
-    1634,
-    1635,
     1959,
     1960,
     1961,
-    1962,
-    1963,
-    1964,
     1965,
     1966,
     1967,
@@ -13006,8 +13411,6 @@
     1973,
     1974,
     1975,
-    1636,
-    1637,
     1084,
     1976,
     1407,
@@ -13029,9 +13432,7 @@
     1983,
     1984,
     1985,
-    1421,
     1422,
-    1423,
     1988,
     1989,
     1990,
@@ -13081,14 +13482,11 @@
    ]
   },
   "components.priced-focus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "components.priced-holy-symbol": {
    "status": "partial",
@@ -13113,8 +13511,6 @@
     "gate"
    ],
    "owners": [
-    1833,
-    1834,
     "F03",
     1856,
     1857,
@@ -13291,9 +13687,6 @@
     "wind-wall"
    ],
    "owners": [
-    1240,
-    1241,
-    1242,
     1243,
     1244,
     1245,
@@ -13303,34 +13696,23 @@
     1825,
     1826,
     1827,
-    1247,
-    1248,
     1249,
     1250,
     1251,
     1252,
     1253,
     1254,
-    1833,
-    1834,
     949,
     "F02",
     "F09",
     905,
     "F10",
-    1268,
-    1269,
-    1041,
-    1042,
-    1043,
     "F08",
     1850,
     1851,
     1852,
     1854,
     1855,
-    1044,
-    1045,
     1860,
     1861,
     1862,
@@ -13339,7 +13721,6 @@
     1865,
     1866,
     1867,
-    1281,
     1283,
     1284,
     1285,
@@ -13359,14 +13740,8 @@
     1308,
     1309,
     1594,
-    1314,
-    1315,
-    1316,
-    1317,
     "F11",
-    1329,
     1330,
-    1331,
     1336,
     1598,
     1599,
@@ -13391,8 +13766,6 @@
     1911,
     1912,
     1913,
-    1626,
-    1627,
     1919,
     1920,
     1921,
@@ -13407,16 +13780,12 @@
     1950,
     1951,
     1952,
-    1953,
     1954,
     1955,
     1956,
     1391,
     1392,
     1393,
-    1633,
-    1634,
-    1635,
     1968,
     1969,
     1970,
@@ -13606,14 +13975,11 @@
    ]
   },
   "condition.contact-other-plane-incapacitated": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contact-other-plane"
    ],
-   "owners": [
-    1584,
-    1585
-   ]
+   "owners": []
   },
   "condition.contagion-poisoned": {
    "status": "partial",
@@ -13652,40 +14018,25 @@
    "owners": []
   },
   "condition.eyebite-frightened-dash-away": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyebite"
    ],
-   "owners": [
-    1314,
-    1315,
-    1316,
-    1317
-   ]
+   "owners": []
   },
   "condition.eyebite-poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyebite"
    ],
-   "owners": [
-    1314,
-    1315,
-    1316,
-    1317
-   ]
+   "owners": []
   },
   "condition.eyebite-unconscious": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyebite"
    ],
-   "owners": [
-    1314,
-    1315,
-    1316,
-    1317
-   ]
+   "owners": []
   },
   "condition.faerie-fire-blocks-invisible": {
    "status": "supported",
@@ -13807,14 +14158,11 @@
    "owners": []
   },
   "condition.invisible": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-eye"
    ],
-   "owners": [
-    1247,
-    1248
-   ]
+   "owners": []
   },
   "condition.irresistible-dance-charmed": {
    "status": "partial",
@@ -13836,14 +14184,11 @@
    ]
   },
   "condition.mislead-invisible": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mislead"
    ],
-   "owners": [
-    1626,
-    1627
-   ]
+   "owners": []
   },
   "condition.modify-memory-charmed": {
    "status": "unavailable",
@@ -13994,7 +14339,7 @@
    "owners": []
   },
   "condition.silence-deafened": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silence"
    ],
@@ -14351,17 +14696,14 @@
    ]
   },
   "control.mage-hand-magic-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mage-hand"
    ],
-   "owners": [
-    1366,
-    1367
-   ]
+   "owners": []
   },
   "control.major-image-magic-action": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "major-image"
    ],
@@ -14372,14 +14714,11 @@
    ]
   },
   "control.mislead-double-magic-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mislead"
    ],
-   "owners": [
-    1626,
-    1627
-   ]
+   "owners": []
   },
   "control.project-image-magic-action": {
    "status": "unavailable",
@@ -14393,7 +14732,7 @@
    ]
   },
   "control.silent-image-magic-action": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silent-image"
    ],
@@ -14691,25 +15030,18 @@
    "owners": []
   },
   "damage.add-spellcasting-modifier": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-sword"
    ],
-   "owners": [
-    1833,
-    1834
-   ]
+   "owners": []
   },
   "damage.alter-self-natural-weapon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alter-self"
    ],
-   "owners": [
-    1240,
-    1241,
-    1242
-   ]
+   "owners": []
   },
   "damage.animated-object-slam": {
    "status": "unavailable",
@@ -14738,12 +15070,11 @@
    ]
   },
   "damage.befuddlement": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "befuddlement"
    ],
    "owners": [
-    1582,
     1583
    ]
   },
@@ -14842,15 +15173,11 @@
    "owners": []
   },
   "damage.conjure-animals-pack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-animals"
    ],
-   "owners": [
-    1041,
-    1042,
-    1043
-   ]
+   "owners": []
   },
   "damage.conjure-celestial-searing-light": {
    "status": "unavailable",
@@ -14903,24 +15230,18 @@
    ]
   },
   "damage.conjure-woodland-beings": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-woodland-beings"
    ],
-   "owners": [
-    1044,
-    1045
-   ]
+   "owners": []
   },
   "damage.contact-other-plane-backlash": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contact-other-plane"
    ],
-   "owners": [
-    1584,
-    1585
-   ]
+   "owners": []
   },
   "damage.contagion": {
    "status": "partial",
@@ -14974,14 +15295,11 @@
    ]
   },
   "damage.dimension-door-collision": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dimension-door"
    ],
-   "owners": [
-    1291,
-    1292
-   ]
+   "owners": []
   },
   "damage.disintegrate": {
    "status": "partial",
@@ -15106,9 +15424,7 @@
     "scorching-ray"
    ],
    "owners": [
-    1329,
-    1330,
-    1331
+    1330
    ]
   },
   "damage.fire-bolt": {
@@ -15168,14 +15484,12 @@
    "owners": []
   },
   "damage.flaming-sphere": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flaming-sphere"
    ],
    "owners": [
-    1329,
-    1330,
-    1331
+    1330
    ]
   },
   "damage.forbiddance-5d10": {
@@ -15195,7 +15509,7 @@
    "owners": []
   },
   "damage.geas-psychic": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "geas"
    ],
@@ -15248,14 +15562,11 @@
    ]
   },
   "damage.guardian-of-faith-ward": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guardian-of-faith"
    ],
-   "owners": [
-    950,
-    951
-   ]
+   "owners": []
   },
   "damage.guiding-bolt": {
    "status": "supported",
@@ -15373,26 +15684,18 @@
    ]
   },
   "damage.meld-into-stone-destroyed-expulsion": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meld-into-stone"
    ],
-   "owners": [
-    1067,
-    1068,
-    1069
-   ]
+   "owners": []
   },
   "damage.meld-into-stone-partial-expulsion": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meld-into-stone"
    ],
-   "owners": [
-    1067,
-    1068,
-    1069
-   ]
+   "owners": []
   },
   "damage.meteor-swarm-bludgeoning": {
    "status": "supported",
@@ -15842,7 +16145,7 @@
    "owners": []
   },
   "damage.true-strike-upgrade": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "true-strike"
    ],
@@ -16064,15 +16367,11 @@
    "owners": []
   },
   "defense.conjure-animals-strength-advantage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-animals"
    ],
-   "owners": [
-    1041,
-    1042,
-    1043
-   ]
+   "owners": []
   },
   "defense.gaseous-form-resistances-and-advantage": {
    "status": "unavailable",
@@ -16164,7 +16463,7 @@
    ]
   },
   "defense.silence-thunder-immunity": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silence"
    ],
@@ -16201,7 +16500,7 @@
    "owners": []
   },
   "delivery.animal-messenger": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animal-messenger"
    ],
@@ -16381,7 +16680,7 @@
    ]
   },
   "dispel.ongoing-spell-level-3-or-lower": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dispel-magic"
    ],
@@ -16392,7 +16691,7 @@
    ]
   },
   "dispel.overlapping-darkness-spell-level-3-or-lower": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "daylight"
    ],
@@ -16443,14 +16742,11 @@
    "owners": []
   },
   "divination.contact-other-plane-questions": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contact-other-plane"
    ],
-   "owners": [
-    1584,
-    1585
-   ]
+   "owners": []
   },
   "divination.cumulative-no-answer-chance": {
    "status": "supported",
@@ -16467,37 +16763,25 @@
    "owners": []
   },
   "divination.scrying-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scrying"
    ],
-   "owners": [
-    1633,
-    1634,
-    1635
-   ]
+   "owners": []
   },
   "divination.scrying-location": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scrying"
    ],
-   "owners": [
-    1633,
-    1634,
-    1635
-   ]
+   "owners": []
   },
   "divination.scrying-success-24h-lockout": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scrying"
    ],
-   "owners": [
-    1633,
-    1634,
-    1635
-   ]
+   "owners": []
   },
   "drop.fear-held-items": {
    "status": "supported",
@@ -16527,14 +16811,12 @@
    ]
   },
   "duration.private-sanctum-permanent-after-daily-casting": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "private-sanctum"
    ],
    "owners": [
-    1943,
-    1944,
-    1945
+    1944
    ]
   },
   "duration.secret-chest-cumulative-decay": {
@@ -16608,15 +16890,11 @@
    ]
   },
   "duration.until-dispelled-after-30-daily-casts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcanists-magic-aura"
    ],
-   "owners": [
-    1835,
-    1836,
-    1837
-   ]
+   "owners": []
   },
   "duration.wall-of-stone-becomes-permanent": {
    "status": "unavailable",
@@ -16837,7 +17115,7 @@
    ]
   },
   "ending.geas-listed-spells": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "geas"
    ],
@@ -16847,7 +17125,7 @@
    ]
   },
   "ending.geas-suicidal-command": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "geas"
    ],
@@ -16857,14 +17135,11 @@
    ]
   },
   "ending.guardian-total-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guardian-of-faith"
    ],
-   "owners": [
-    950,
-    951
-   ]
+   "owners": []
   },
   "ending.hypnotic-pattern-damage-or-shake": {
    "status": "supported",
@@ -16928,14 +17203,11 @@
    "owners": []
   },
   "ending.mage-hand-distance-or-recast": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mage-hand"
    ],
-   "owners": [
-    1366,
-    1367
-   ]
+   "owners": []
   },
   "ending.magic-jar-soul-return-or-death": {
    "status": "unavailable",
@@ -16968,7 +17240,7 @@
    ]
   },
   "ending.minor-illusion-recast": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "minor-illusion"
    ],
@@ -16978,14 +17250,11 @@
    ]
   },
   "ending.mislead-invisibility": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mislead"
    ],
-   "owners": [
-    1626,
-    1627
-   ]
+   "owners": []
   },
   "ending.modify-memory-damage-or-spell": {
    "status": "unavailable",
@@ -17048,14 +17317,11 @@
    "owners": []
   },
   "ending.remove-curse": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "remove-curse"
    ],
-   "owners": [
-    937,
-    938
-   ]
+   "owners": []
   },
   "ending.sanctuary-hostile-act": {
    "status": "unavailable",
@@ -17139,15 +17405,11 @@
    "owners": []
   },
   "environment.breathe-underwater": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alter-self"
    ],
-   "owners": [
-    1240,
-    1241,
-    1242
-   ]
+   "owners": []
   },
   "environment.gust-of-wind-gas-and-flames": {
    "status": "unavailable",
@@ -17159,13 +17421,11 @@
    ]
   },
   "environment.nature-not-replaced-by-construction": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "commune-with-nature"
    ],
-   "owners": [
-    1040
-   ]
+   "owners": []
   },
   "environment.outdoor-storm-control": {
    "status": "partial",
@@ -17251,15 +17511,11 @@
    ]
   },
   "expulsion.meld-into-stone-prone": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meld-into-stone"
    ],
-   "owners": [
-    1067,
-    1068,
-    1069
-   ]
+   "owners": []
   },
   "extension.guards-and-wards-365-days": {
    "status": "unavailable",
@@ -17287,15 +17543,11 @@
    "owners": []
   },
   "form.alter-self-option": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alter-self"
    ],
-   "owners": [
-    1240,
-    1241,
-    1242
-   ]
+   "owners": []
   },
   "form.animal-shapes": {
    "status": "unavailable",
@@ -17316,7 +17568,7 @@
    ]
   },
   "growth.plant-growth-enrichment": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "plant-growth"
    ],
@@ -17333,7 +17585,7 @@
    "owners": []
   },
   "healing.beacon-maximum-and-save-advantage": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "beacon-of-hope"
    ],
@@ -17509,13 +17761,11 @@
     1283,
     1284,
     1285,
-    1329,
-    1330,
-    1331
+    1330
    ]
   },
   "illusion.disguise-self": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "disguise-self"
    ],
@@ -17525,7 +17775,7 @@
    ]
   },
   "illusion.hallucinatory-terrain": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "hallucinatory-terrain"
    ],
@@ -17535,39 +17785,28 @@
    ]
   },
   "illusion.illusory-script": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "illusory-script"
    ],
-   "owners": [
-    1615,
-    1616
-   ]
+   "owners": []
   },
   "illusion.magic-aura-false-aura": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcanists-magic-aura"
    ],
-   "owners": [
-    1835,
-    1836,
-    1837
-   ]
+   "owners": []
   },
   "illusion.magic-aura-mask": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcanists-magic-aura"
    ],
-   "owners": [
-    1835,
-    1836,
-    1837
-   ]
+   "owners": []
   },
   "illusion.major-image": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "major-image"
    ],
@@ -17578,7 +17817,7 @@
    ]
   },
   "illusion.minor-illusion-image": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "minor-illusion"
    ],
@@ -17588,7 +17827,7 @@
    ]
   },
   "illusion.minor-illusion-sound": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "minor-illusion"
    ],
@@ -17617,14 +17856,11 @@
    "owners": []
   },
   "illusion.mislead-double": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mislead"
    ],
-   "owners": [
-    1626,
-    1627
-   ]
+   "owners": []
   },
   "illusion.phantasmal-force": {
    "status": "unavailable",
@@ -17636,7 +17872,7 @@
    ]
   },
   "illusion.physical-inspection": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "seeming"
    ],
@@ -17646,7 +17882,7 @@
    ]
   },
   "illusion.programmed-illusion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "programmed-illusion"
    ],
@@ -17669,7 +17905,7 @@
    ]
   },
   "illusion.seeming-appearance": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "seeming"
    ],
@@ -17679,7 +17915,7 @@
    ]
   },
   "illusion.silent-image": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silent-image"
    ],
@@ -17806,32 +18042,27 @@
    ]
   },
   "knowledge.identify": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "identify"
    ],
    "owners": [
-    1613,
     1614
    ]
   },
   "knowledge.legend-lore": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "legend-lore"
    ],
-   "owners": [
-    1363
-   ]
+   "owners": []
   },
   "knowledge.nature-area-facts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "commune-with-nature"
    ],
-   "owners": [
-    1040
-   ]
+   "owners": []
   },
   "knowledge.target-knows-charmed-after": {
    "status": "partial",
@@ -17844,14 +18075,12 @@
    ]
   },
   "knowledge.teleportation-circle-sigils": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "teleportation-circle"
    ],
    "owners": [
-    1421,
-    1422,
-    1423
+    1422
    ]
   },
   "knowledge.word-of-recall-sanctuary": {
@@ -17910,23 +18139,19 @@
    "owners": []
   },
   "light.dancing-lights": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dancing-lights"
    ],
-   "owners": [
-    1281
-   ]
+   "owners": []
   },
   "light.dim-10-foot-radius": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dancing-lights",
     "faerie-fire"
    ],
-   "owners": [
-    1281
-   ]
+   "owners": []
   },
   "light.fire-shield": {
    "status": "supported",
@@ -17943,14 +18168,12 @@
    "owners": []
   },
   "light.flaming-sphere": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flaming-sphere"
    ],
    "owners": [
-    1329,
-    1330,
-    1331
+    1330
    ]
   },
   "light.light-cantrip": {
@@ -18069,16 +18292,11 @@
    "owners": []
   },
   "limit.one-steed-replaced-by-new-one": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-steed"
    ],
-   "owners": [
-    918,
-    919,
-    920,
-    921
-   ]
+   "owners": []
   },
   "limit.prayer-of-healing-per-long-rest": {
    "status": "partial",
@@ -18195,14 +18413,12 @@
    ]
   },
   "mark.instant-summons": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "instant-summons"
    ],
    "owners": [
-    1893,
-    1894,
-    1895
+    1894
    ]
   },
   "memory.modify-memory": {
@@ -18220,15 +18436,11 @@
    ]
   },
   "message.magic-mouth": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-mouth"
    ],
-   "owners": [
-    1903,
-    1904,
-    1905
-   ]
+   "owners": []
   },
   "movement.arcane-hand-push": {
    "status": "unavailable",
@@ -18245,17 +18457,12 @@
    ]
   },
   "movement.bonus-action-30-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-eye",
     "arcane-sword"
    ],
-   "owners": [
-    1247,
-    1248,
-    1833,
-    1834
-   ]
+   "owners": []
   },
   "movement.bonus-action-60-feet": {
    "status": "unavailable",
@@ -18272,15 +18479,11 @@
    ]
   },
   "movement.conjure-animals-pack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-animals"
    ],
-   "owners": [
-    1041,
-    1042,
-    1043
-   ]
+   "owners": []
   },
   "movement.conjure-fey-teleport": {
    "status": "unavailable",
@@ -18292,13 +18495,11 @@
    ]
   },
   "movement.dancing-lights-bonus-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dancing-lights"
    ],
-   "owners": [
-    1281
-   ]
+   "owners": []
   },
   "movement.dissonant-whispers-reaction-flee": {
    "status": "partial",
@@ -18322,14 +18523,12 @@
    ]
   },
   "movement.flaming-sphere-bonus-action": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flaming-sphere"
    ],
    "owners": [
-    1329,
-    1330,
-    1331
+    1330
    ]
   },
   "movement.floating-disk-follow": {
@@ -18417,14 +18616,11 @@
    "owners": []
   },
   "movement.one-inch-opening": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-eye"
    ],
-   "owners": [
-    1247,
-    1248
-   ]
+   "owners": []
   },
   "movement.power-word-stun-speed-zero": {
    "status": "partial",
@@ -18454,12 +18650,11 @@
    ]
   },
   "movement.resilient-sphere-roll": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "resilient-sphere"
    ],
    "owners": [
-    1953,
     1954,
     1955,
     1956
@@ -18487,15 +18682,11 @@
    "owners": []
   },
   "movement.swim-speed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alter-self"
    ],
-   "owners": [
-    1240,
-    1241,
-    1242
-   ]
+   "owners": []
   },
   "movement.thunderwave-push": {
    "status": "supported",
@@ -18587,14 +18778,12 @@
    ]
   },
   "object.flaming-sphere": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flaming-sphere"
    ],
    "owners": [
-    1329,
-    1330,
-    1331
+    1330
    ]
   },
   "object.floating-disk": {
@@ -18726,14 +18915,11 @@
    ]
   },
   "perception.illusory-script-truesight": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "illusory-script"
    ],
-   "owners": [
-    1615,
-    1616
-   ]
+   "owners": []
   },
   "perception.mirage-arcane-truesight": {
    "status": "unavailable",
@@ -18960,14 +19146,11 @@
    ]
   },
   "range.one-mile": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "range.sight": {
    "status": "unavailable",
@@ -19122,23 +19305,18 @@
    "owners": []
   },
   "response.gm-described-lore": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "legend-lore"
    ],
-   "owners": [
-    1363
-   ]
+   "owners": []
   },
   "response.gm-one-word": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contact-other-plane"
    ],
-   "owners": [
-    1584,
-    1585
-   ]
+   "owners": []
   },
   "rest.prayer-of-healing-short-rest": {
    "status": "partial",
@@ -19150,12 +19328,11 @@
    ]
   },
   "restoration.greater-restoration-heal-wish": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "befuddlement"
    ],
    "owners": [
-    1582,
     1583
    ]
   },
@@ -19184,12 +19361,11 @@
    ]
   },
   "restriction.befuddlement-magic": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "befuddlement"
    ],
    "owners": [
-    1582,
     1583
    ]
   },
@@ -19273,7 +19449,7 @@
    ]
   },
   "restriction.silence-verbal-spells": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silence"
    ],
@@ -19282,12 +19458,11 @@
    ]
   },
   "restriction.spells-and-magic-action": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "befuddlement"
    ],
    "owners": [
-    1582,
     1583
    ]
   },
@@ -19490,7 +19665,7 @@
    ]
   },
   "save.automatic-success-nonzero-challenge-rating": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animal-messenger"
    ],
@@ -19514,7 +19689,7 @@
    ]
   },
   "save.charisma-negates": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animal-messenger",
     "planar-binding"
@@ -19528,7 +19703,7 @@
    ]
   },
   "save.charisma-unwilling": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "seeming"
    ],
@@ -19745,11 +19920,7 @@
     1284,
     1285,
     1303,
-    1329,
     1330,
-    1331,
-    950,
-    951,
     "F02",
     1994,
     1995,
@@ -19779,7 +19950,6 @@
     1850,
     1851,
     1852,
-    1953,
     1954,
     1955,
     1956,
@@ -19788,15 +19958,11 @@
    ]
   },
   "save.dexterity-no-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-animals"
    ],
-   "owners": [
-    1041,
-    1042,
-    1043
-   ]
+   "owners": []
   },
   "save.dexterity-prismatic-spray": {
    "status": "partial",
@@ -19905,7 +20071,7 @@
    "owners": []
   },
   "save.enthrall-wisdom-perception-penalty": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "enthrall"
    ],
@@ -19914,16 +20080,11 @@
    ]
   },
   "save.eyebite-wisdom": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyebite"
    ],
-   "owners": [
-    1314,
-    1315,
-    1316,
-    1317
-   ]
+   "owners": []
   },
   "save.fear-end-turn-without-line-of-sight": {
    "status": "supported",
@@ -19993,22 +20154,18 @@
    ]
   },
   "save.intelligence-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contact-other-plane"
    ],
-   "owners": [
-    1584,
-    1585
-   ]
+   "owners": []
   },
   "save.intelligence-half-only": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "befuddlement"
    ],
    "owners": [
-    1582,
     1583
    ]
   },
@@ -20054,15 +20211,11 @@
    ]
   },
   "save.once-per-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-animals"
    ],
-   "owners": [
-    1041,
-    1042,
-    1043
-   ]
+   "owners": []
   },
   "save.phantasmal-killer-repeat": {
    "status": "supported",
@@ -20088,12 +20241,11 @@
    "owners": []
   },
   "save.repeat-30-days": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "befuddlement"
    ],
    "owners": [
-    1582,
     1583
    ]
   },
@@ -20290,25 +20442,18 @@
    ]
   },
   "save.wisdom-half-once-per-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-woodland-beings"
    ],
-   "owners": [
-    1044,
-    1045
-   ]
+   "owners": []
   },
   "save.wisdom-knowledge-connection-modifiers": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scrying"
    ],
-   "owners": [
-    1633,
-    1634,
-    1635
-   ]
+   "owners": []
   },
   "save.wisdom-negates": {
    "status": "partial",
@@ -20389,7 +20534,7 @@
    ]
   },
   "scaling.auto-end-by-slot-level": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dispel-magic"
    ],
@@ -20488,14 +20633,12 @@
    "owners": []
   },
   "scaling.cube-size-per-slot": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "private-sanctum"
    ],
    "owners": [
-    1943,
-    1944,
-    1945
+    1944
    ]
   },
   "scaling.curse-slot-duration-concentration": {
@@ -20538,7 +20681,7 @@
    ]
   },
   "scaling.duration-per-slot": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animal-messenger",
     "magic-circle"
@@ -20551,7 +20694,7 @@
    ]
   },
   "scaling.geas-slot-duration": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "geas"
    ],
@@ -20643,26 +20786,19 @@
    "owners": [
     "F03",
     "F09",
-    1041,
-    1042,
-    1043,
     "F08",
     1850,
     1851,
     1852,
     1854,
     1855,
-    1044,
-    1045,
     1283,
     1284,
     1285,
     1295,
     "F10",
     1303,
-    1329,
     1330,
-    1331,
     1877,
     1878,
     1879,
@@ -20750,7 +20886,7 @@
    "owners": []
   },
   "scaling.stat-block-by-slot": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "summon-dragon"
    ],
@@ -20813,7 +20949,7 @@
    ]
   },
   "scaling.until-dispelled-by-slot": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "major-image"
    ],
@@ -20824,14 +20960,11 @@
    ]
   },
   "sense.chosen-seeing-or-hearing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "sense.darkvision-150": {
    "status": "supported",
@@ -20915,14 +21048,11 @@
    "owners": []
   },
   "sense.mislead-through-double": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mislead"
    ],
-   "owners": [
-    1626,
-    1627
-   ]
+   "owners": []
   },
   "sense.project-image-through-illusion": {
    "status": "unavailable",
@@ -20960,14 +21090,11 @@
    "owners": []
   },
   "senses.every-direction-and-darkvision-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-eye"
    ],
-   "owners": [
-    1247,
-    1248
-   ]
+   "owners": []
   },
   "senses.invisible-and-ethereal": {
    "status": "supported",
@@ -20977,55 +21104,39 @@
    "owners": []
   },
   "sensor.arcane-eye": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-eye"
    ],
-   "owners": [
-    1247,
-    1248
-   ]
+   "owners": []
   },
   "sensor.clairvoyance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "sensor.invisible-intangible-invulnerable": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "sensor.invisible-intangible-moving-or-stationary": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scrying"
    ],
-   "owners": [
-    1633,
-    1634,
-    1635
-   ]
+   "owners": []
   },
   "sensor.visible-to-see-invisibility-truesight": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clairvoyance"
    ],
-   "owners": [
-    1268,
-    1269
-   ]
+   "owners": []
   },
   "size.enlarge": {
    "status": "partial",
@@ -21088,13 +21199,11 @@
    ]
   },
   "sound.knock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "knock"
    ],
-   "owners": [
-    1362
-   ]
+   "owners": []
   },
   "sound.thunderwave-boom": {
    "status": "supported",
@@ -21190,7 +21299,7 @@
    ]
   },
   "stat-block.draconic-spirit": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "summon-dragon"
    ],
@@ -21205,28 +21314,18 @@
    ]
   },
   "stat-block.otherworldly-steed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-steed"
    ],
-   "owners": [
-    918,
-    919,
-    920,
-    921
-   ]
+   "owners": []
   },
   "stat-block.slot-level-as-spell-level": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-steed"
    ],
-   "owners": [
-    918,
-    919,
-    920,
-    921
-   ]
+   "owners": []
   },
   "state.dream-messenger-trance": {
    "status": "unavailable",
@@ -21264,16 +21363,11 @@
    ]
   },
   "state.steed-disappears-at-zero-hit-points-or-caster-death": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-steed"
    ],
-   "owners": [
-    918,
-    919,
-    920,
-    921
-   ]
+   "owners": []
   },
   "statistics.gm-chosen": {
    "status": "unavailable",
@@ -21366,16 +21460,11 @@
    "owners": []
   },
   "summon.find-steed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-steed"
    ],
-   "owners": [
-    918,
-    919,
-    920,
-    921
-   ]
+   "owners": []
   },
   "summon.finger-of-death-zombie": {
    "status": "partial",
@@ -21407,35 +21496,27 @@
    ]
   },
   "summon.guardian-of-faith-guardian": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guardian-of-faith"
    ],
-   "owners": [
-    950,
-    951
-   ]
+   "owners": []
   },
   "summon.instant-summons-object": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "instant-summons"
    ],
    "owners": [
-    1893,
-    1894,
-    1895
+    1894
    ]
   },
   "summon.mage-hand": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mage-hand"
    ],
-   "owners": [
-    1366,
-    1367
-   ]
+   "owners": []
   },
   "summon.magnificent-mansion-servants": {
    "status": "unavailable",
@@ -21479,18 +21560,14 @@
    ]
   },
   "summon.spectral-pack-large": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-animals"
    ],
-   "owners": [
-    1041,
-    1042,
-    1043
-   ]
+   "owners": []
   },
   "summon.summon-dragon": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "summon-dragon"
    ],
@@ -21515,13 +21592,11 @@
    ]
   },
   "suppression.knock-arcane-lock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "knock"
    ],
-   "owners": [
-    1362
-   ]
+   "owners": []
   },
   "table.confusion-behavior": {
    "status": "supported",
@@ -21594,7 +21669,7 @@
    ]
   },
   "target.any-number-in-range": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "beacon-of-hope"
    ],
@@ -21684,16 +21759,11 @@
    "owners": []
   },
   "target.eyebite-magic-action-retarget": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyebite"
    ],
-   "owners": [
-    1314,
-    1315,
-    1316,
-    1317
-   ]
+   "owners": []
   },
   "target.humanoid-only": {
    "status": "partial",
@@ -21787,7 +21857,7 @@
    ]
   },
   "target.visible-tiny-beast": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animal-messenger"
    ],
@@ -21806,15 +21876,11 @@
    ]
   },
   "target.willing-creature-or-unattended-object": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcanists-magic-aura"
    ],
-   "owners": [
-    1835,
-    1836,
-    1837
-   ]
+   "owners": []
   },
   "target.willing-touch": {
    "status": "supported",
@@ -21835,24 +21901,18 @@
    ]
   },
   "teleport.dimension-door": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dimension-door"
    ],
-   "owners": [
-    1291,
-    1292
-   ]
+   "owners": []
   },
   "teleport.dimension-door-companion": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dimension-door"
    ],
-   "owners": [
-    1291,
-    1292
-   ]
+   "owners": []
   },
   "teleport.misty-step": {
    "status": "supported",
@@ -21882,14 +21942,12 @@
    ]
   },
   "teleport.teleportation-circle": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "teleportation-circle"
    ],
    "owners": [
-    1421,
-    1422,
-    1423
+    1422
    ]
   },
   "teleport.transport-via-plants": {
@@ -22005,7 +22063,7 @@
    ]
   },
   "terrain.plant-growth-overgrowth": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "plant-growth"
    ],
@@ -22180,15 +22238,11 @@
    ]
   },
   "transformation.meld-into-stone": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "meld-into-stone"
    ],
-   "owners": [
-    1067,
-    1068,
-    1069
-   ]
+   "owners": []
   },
   "transformation.moonbeam-revert-shape-shift": {
    "status": "supported",
@@ -22370,7 +22424,7 @@
    ]
   },
   "travel.overland-rate": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animal-messenger"
    ],
@@ -22387,7 +22441,7 @@
    "owners": []
   },
   "trigger.programmed-illusion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "programmed-illusion"
    ],
@@ -22416,12 +22470,11 @@
    ]
   },
   "truth.glibness-magic-indicates-truthful": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glibness"
    ],
    "owners": [
-    1603,
     1604
    ]
   },
@@ -22438,13 +22491,11 @@
    ]
   },
   "unlock.knock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "knock"
    ],
-   "owners": [
-    1362
-   ]
+   "owners": []
   },
   "utility.prestidigitation": {
    "status": "supported",
@@ -22468,14 +22519,11 @@
    "owners": []
   },
   "utility.speak-with-dead": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "speak-with-dead"
    ],
-   "owners": [
-    1636,
-    1637
-   ]
+   "owners": []
   },
   "utility.speak-with-plants": {
    "status": "supported",
@@ -22612,14 +22660,12 @@
    ]
   },
   "ward.private-sanctum": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "private-sanctum"
    ],
    "owners": [
-    1943,
-    1944,
-    1945
+    1944
    ]
   },
   "water.control-water-flood": {
@@ -22750,7 +22796,7 @@
    ]
   },
   "zone.silence-no-sound": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "silence"
    ],

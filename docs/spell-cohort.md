@@ -603,7 +603,7 @@ cast adapters.
 | Darkvision | One willing creature: Darkvision 150 feet for 8 hours, listed in the sheet's `senses`. It replaces a shorter range. |
 | Enhance Ability | Concentration up to 1 hour; `enhance-ability:<ability>` (not Constitution). Advantage on that ability's ability checks for each target (one more target per slot level above 2). Saves and attacks are unchanged. **Limit:** one ability applies to every target of a cast; the source lets each target have its own. |
 | Stoneskin | Concentration up to 1 hour, one willing creature, consumes diamond dust recorded at 100+ GP. Resistance to Bludgeoning, Piercing and Slashing, magical sources included, read live from the caster's concentration in the sheet and in the damage path. |
-| Goodberry | Ten separate `srd521_goodberry` items you carry, each lasting 24 hours uneaten from creation. Handing one over doesn't restart it. Eating one is not played (#1060). |
+| Goodberry | Ten separate `srd521_goodberry` items you carry, each lasting 24 hours uneaten from creation. Handing one over doesn't restart it. Eating one (#1060) is a Bonus Action that restores 1 Hit Point and a day's food. |
 | Find Traps | Learn that a trap is present and the general nature of its danger, never its place. Reads `srd521_trap` rulings (`trap-v1`: `actor_ids`, `location_id`, `distance_feet`, `line_of_sight`, `kind`, `danger`) within 120 feet in line of sight; a `natural` weakness is not a trap. A preview discloses nothing. |
 | Poison Spray | An attack cantrip like Fire Bolt: ranged spell attack within 30 feet, 1d12 Poison, more dice at total levels 5, 11 and 17. |
 | Entangle | Encounter only. A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web. A creature entering later is not restrained. |
@@ -631,11 +631,8 @@ cast adapters.
 | Shillelagh (#1079) | Druid cantrip (Druidic Warrior). A Bonus Action; Verbal, Somatic and mistletoe (a Druidic Focus replaces it); 1 minute, no concentration, no slot. Target: an equipped Club or Quarterstaff you hold. Saved as `srd521_shillelagh` on the weapon (`cast_id`, `caster_id`, `started_at`, `expires_at`). While it is live, the shared weapon attack rolls that weapon with your spellcasting ability in place of Strength, for the attack and the damage, when that modifier is higher; its damage die is a d8, a d10 from total level 5, a d12 from 11 and 2d6 from 17, in place of the weapon's own (a Critical Hit doubles it); and `+shillelagh-force` on the attack entry makes the damage Force instead of the weapon's type. Casting it again moves it to the new weapon; the 60 seconds end it; and a weapon dropped because you became Incapacitated loses it. **Limit:** the effect is lost only by those; putting the weapon away outside that path is not tracked. |
 | Hunter's Mark, move | `hunters-mark:move`: a Bonus Action, no slot and no components. Available only when the marked creature is at 0 Hit Points and the mark is live; the same reason is given for any other case. It marks one visible creature within 90 feet and keeps the cast, its duration and the concentration. |
 
-Not yet resolved: Animal Messenger and Message (free text), Gust of Wind, Plant Growth, Meld into Stone,
-Starry Wisp, Commune with Nature and Goodberry eating. They need movement, a map,
-free text, a turn-by-turn effect or a new item action. Gust of Wind (#1061) needs three things Edda
-lacks: a movement cost for closing on the caster, a Bonus Action that turns the Line, and a ruled
-fact for protected flames.
+Not yet resolved: Gust of Wind (#1061). It needs three things Edda lacks: a movement cost for
+closing on the caster, a Bonus Action that turns the Line, and a ruled fact for protected flames.
 
 New trusted facts: `srd521_trap` (above), an optional `beast` and
 `strength_save_modifier` in `srd521_spell_defense`, `grounded` in the Wind Wall ruling, and the
