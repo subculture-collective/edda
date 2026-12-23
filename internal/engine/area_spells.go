@@ -881,6 +881,9 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 			}
 		}
 	}
+	if attack.Outcome != "miss" && h.Taken > 0 && spared == nil {
+		outcome += offerGiantHit(encounter, pc.Stats, sheet, request.ActionID, t.ID, nil, attack.Outcome == "critical-hit", now)
+	}
 	push, err := repellingBlast(ctx, tx, campaignID, sheet, spell, t.ID, attack.Outcome, encounter)
 	if err != nil {
 		return nil, err

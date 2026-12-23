@@ -18,21 +18,6 @@ const (
 	OrcSource = speciesSource + "orc"
 )
 
-// SpeciesTraitReason names why a character can't use a limited species trait at
-// campaign second now, or "". A Wild Shape form's statistics replace the
-// Druid's: it keeps class features and feats, not species traits.
-func SpeciesTraitReason(b *Build, sheet *CharacterSheet, id, name, needs string, now int) string {
-	switch {
-	case b == nil || !HasSpeciesTrait(sheet, id):
-		return name + " needs " + needs + "."
-	case ActiveWildShape(b, now) != nil:
-		return "In a Wild Shape form you don't have your species' traits, so you can't use " + name + "."
-	case SpeciesUsesLeft(sheet, id) < 1:
-		return "You have no use of " + name + " left until you finish a rest that restores it."
-	}
-	return ""
-}
-
 // AdrenalineRushReason names why an Orc can't use Adrenaline Rush now, or "".
 // The caller checks the turn and the Bonus Action.
 func AdrenalineRushReason(b *Build, sheet *CharacterSheet, now int) string {

@@ -38,8 +38,9 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if walk == 0 {
 				walk = 30
 			}
-			encounter.SetActiveSpeed(max(walk, srd521.DragonWingsFlySpeed))
-			if walk < srd521.DragonWingsFlySpeed {
+			fly := srd521.DragonWingsFlySpeed + largeFormFeet(pc.Stats, now)
+			encounter.SetActiveSpeed(max(walk, fly))
+			if walk < fly {
 				encounter.Active().WalkBeforeFlight = walk
 			}
 		}
@@ -84,6 +85,9 @@ func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, no
 	}
 	if fly {
 		flight = max(flight, srd521.FlySpeedFeet)
+	}
+	if flight > 0 {
+		flight += largeFormFeet(pc.Stats, now)
 	}
 	if flight <= walk {
 		return walk, 0

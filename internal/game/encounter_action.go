@@ -260,7 +260,7 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if result.Preview.Available && encounter.IceTracked() {
 		switch intent.Kind {
-		case combat.EncounterBlinkSteps, combat.EncounterMount, combat.EncounterDragonWings, combat.EncounterDraconicFlight:
+		case combat.EncounterBlinkSteps, combat.EncounterMount, combat.EncounterDragonWings, combat.EncounterDraconicFlight, combat.EncounterCloudsJaunt:
 			result.Preview.Available = false
 			result.Preview.Reason = "A separate ice occupancy ruling is required for teleportation, mounts or flight."
 		case srd521.SpellCast:
@@ -538,6 +538,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.TirelessKind {
 		return prepareTireless(ctx, database, campaign, pc, intent)
 	}
+	if intent.Kind == combat.EncounterLargeForm {
+		return prepareLargeForm(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.FailedSaveChoice {
 		return prepareFailedSave(ctx, database, campaign, pc, intent)
 	}
@@ -563,7 +566,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
-	case combat.EncounterChampionCriticalMove, srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterPresence, combat.EncounterLandsAid, combat.EncounterSanctuary, combat.EncounterSanctuaryMove, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterNaturesVeil, combat.EncounterDragonWings, combat.EncounterDraconicFlight, combat.EncounterBreathWeapon, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandDragon, combat.EncounterCommandUndead, combat.EncounterCommandFamiliar, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterJump, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterMount, combat.EncounterDropProne, combat.EncounterExtinguish, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterHuntersDefense, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterFamiliarWard, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterRollChoice, combat.EncounterAlertSwap:
+	case combat.EncounterGiantBoon, combat.EncounterCloudsJaunt, combat.EncounterStonesEndurance, combat.EncounterStormsThunder, combat.EncounterChampionCriticalMove, srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterPresence, combat.EncounterLandsAid, combat.EncounterSanctuary, combat.EncounterSanctuaryMove, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterNaturesVeil, combat.EncounterDragonWings, combat.EncounterDraconicFlight, combat.EncounterBreathWeapon, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandDragon, combat.EncounterCommandUndead, combat.EncounterCommandFamiliar, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterJump, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterMount, combat.EncounterDropProne, combat.EncounterExtinguish, combat.EncounterStand, combat.EncounterDecline, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterHuntersDefense, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterFamiliarWard, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterRollChoice, combat.EncounterAlertSwap:
 		base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 	case combat.EncounterHide:
 		// The preview shows the Dexterity (Stealth) modifier.
@@ -599,7 +602,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	detonate := intent.Kind == combat.EncounterEndPalm && (intent.EntryID == srd521.PalmDetonateEntry || intent.EntryID == srd521.PalmDetonateAttackEntry)
-	if (intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || detonate || isWildShapeAttack(intent)) && result.Preview.Available {
+	if (intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterGiantBoon || detonate || isWildShapeAttack(intent)) && result.Preview.Available {
 		if result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}
@@ -636,7 +639,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterBlinkSteps || intent.Kind == combat.EncounterNightSpirit || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || intent.Kind == combat.EncounterLayOnHands || intent.Kind == combat.EncounterChannelDivinity || intent.Kind == combat.EncounterHolyNimbus || intent.Kind == combat.EncounterPresence || intent.Kind == combat.EncounterLandsAid || intent.Kind == combat.EncounterSanctuary || intent.Kind == combat.EncounterSanctuaryMove || intent.Kind == combat.EncounterSuperior || intent.Kind == combat.EncounterEndPalm || intent.Kind == combat.EncounterInnateSorcery || intent.Kind == combat.EncounterNaturesVeil || intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterDraconicFlight || intent.Kind == combat.EncounterBreathWeapon || intent.Kind == combat.EncounterWildShape || intent.Kind == combat.EncounterSteadyAim || intent.Kind == combat.EncounterCommandDragon || intent.Kind == combat.EncounterCommandUndead || intent.Kind == combat.EncounterCommandFamiliar || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterJump || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterUncannyDodge || intent.Kind == combat.EncounterHellishRebuke || intent.Kind == combat.EncounterHuntersDefense || intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterFate || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterExtinguish || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy || intent.Kind == combat.EncounterAlertSwap {
+	if intent.Kind == combat.EncounterGiantBoon || intent.Kind == combat.EncounterCloudsJaunt || intent.Kind == combat.EncounterStonesEndurance || intent.Kind == combat.EncounterStormsThunder || intent.Kind == srd521.ActionSurge || intent.Kind == combat.EncounterBlinkSteps || intent.Kind == combat.EncounterNightSpirit || intent.Kind == combat.EncounterRage || intent.Kind == combat.EncounterSecondWind || intent.Kind == combat.EncounterWholeness || intent.Kind == combat.EncounterLayOnHands || intent.Kind == combat.EncounterChannelDivinity || intent.Kind == combat.EncounterHolyNimbus || intent.Kind == combat.EncounterPresence || intent.Kind == combat.EncounterLandsAid || intent.Kind == combat.EncounterSanctuary || intent.Kind == combat.EncounterSanctuaryMove || intent.Kind == combat.EncounterSuperior || intent.Kind == combat.EncounterEndPalm || intent.Kind == combat.EncounterInnateSorcery || intent.Kind == combat.EncounterNaturesVeil || intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterDraconicFlight || intent.Kind == combat.EncounterBreathWeapon || intent.Kind == combat.EncounterWildShape || intent.Kind == combat.EncounterSteadyAim || intent.Kind == combat.EncounterCommandDragon || intent.Kind == combat.EncounterCommandUndead || intent.Kind == combat.EncounterCommandFamiliar || srd521.IsLifecycle(intent.Kind) || intent.Kind == srd521.SpellCast || intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterStart || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterJump || intent.Kind == combat.EncounterDash || intent.Kind == combat.EncounterDodge || intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide || intent.Kind == combat.EncounterEscape || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterUncannyDodge || intent.Kind == combat.EncounterHellishRebuke || intent.Kind == combat.EncounterHuntersDefense || intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterFate || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat || intent.Kind == combat.EncounterMount || intent.Kind == combat.EncounterDropProne || intent.Kind == combat.EncounterExtinguish || intent.Kind == combat.EncounterStand || intent.Kind == srd521.DetectMagicStudy || intent.Kind == combat.EncounterAlertSwap {
 		p.ExpectedRevision = fmt.Sprintf("clock-v1:%x", sha256.Sum256(encodedClock))
 	}
 	if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
@@ -1203,7 +1206,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if !active {
 		switch intent.Kind {
-		case combat.EncounterChampionCriticalMove, srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterPresence, combat.EncounterLandsAid, combat.EncounterSanctuary, combat.EncounterSanctuaryMove, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterNaturesVeil, combat.EncounterDragonWings, combat.EncounterDraconicFlight, combat.EncounterBreathWeapon, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandDragon, combat.EncounterCommandUndead, combat.EncounterCommandFamiliar, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterJump, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterHide, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterMount, combat.EncounterDropProne, combat.EncounterExtinguish, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterHuntersDefense, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterFamiliarWard, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterRollChoice, combat.EncounterAlertSwap:
+		case combat.EncounterGiantBoon, combat.EncounterCloudsJaunt, combat.EncounterStonesEndurance, combat.EncounterStormsThunder, combat.EncounterChampionCriticalMove, srd521.ActionSurge, combat.EncounterBlinkSteps, combat.EncounterNightSpirit, combat.EncounterRage, combat.EncounterSecondWind, combat.EncounterWholeness, combat.EncounterLayOnHands, combat.EncounterChannelDivinity, combat.EncounterHolyNimbus, combat.EncounterPresence, combat.EncounterLandsAid, combat.EncounterSanctuary, combat.EncounterSanctuaryMove, combat.EncounterSuperior, combat.EncounterEndPalm, combat.EncounterInnateSorcery, combat.EncounterNaturesVeil, combat.EncounterDragonWings, combat.EncounterDraconicFlight, combat.EncounterBreathWeapon, combat.EncounterWildShape, combat.EncounterSteadyAim, combat.EncounterCommandDragon, combat.EncounterCommandUndead, combat.EncounterCommandFamiliar, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterJump, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage, combat.EncounterHide, combat.EncounterEscape, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterMount, combat.EncounterDropProne, combat.EncounterExtinguish, combat.EncounterStand, combat.EncounterDecline, combat.EncounterReact, combat.EncounterDeflect, combat.EncounterUncannyDodge, combat.EncounterHellishRebuke, combat.EncounterHuntersDefense, combat.EncounterShield, combat.EncounterCounterspell, combat.EncounterCuttingWords, combat.EncounterFate, combat.EncounterFamiliarWard, combat.EncounterUnarmed, combat.EncounterDamageChoice, combat.EncounterRollChoice, combat.EncounterAlertSwap:
 			return unavailable("No supported encounter is active.")
 		}
 		return result, nil
@@ -1216,6 +1219,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		return result, nil
 	}
+	if encounter.GiantPaused() {
+		preparePausedGiantHit(pc, intent, result, encounter)
+		return result, nil
+	}
 	if encounter.CriticalMove != nil && encounter.CriticalMove.Withdrawal {
 		if intent.Kind != combat.EncounterChampionCriticalMove {
 			return unavailable("Choose or decline Champion critical movement before continuing.")
@@ -1225,6 +1232,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if encounter.FatePending() {
 		applyFate(pc, result, encounter, intent)
+		return result, nil
+	}
+	if intent.Kind == combat.EncounterStonesEndurance || encounter.StonesEndurancePending() {
+		applyStonesEndurance(pc, result, encounter, intent)
 		return result, nil
 	}
 	if encounter.DamagedPending() {
@@ -1289,7 +1300,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		return result, forecastEmanation(ctx, database, result, encounter, intent)
 	}
-	if intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterUncannyDodge || intent.Kind == combat.EncounterHellishRebuke || intent.Kind == combat.EncounterHuntersDefense || intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterFate || intent.Kind == combat.EncounterFamiliarWard {
+	if intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterDeflect || intent.Kind == combat.EncounterUncannyDodge || intent.Kind == combat.EncounterHellishRebuke || intent.Kind == combat.EncounterHuntersDefense || intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell || intent.Kind == combat.EncounterCuttingWords || intent.Kind == combat.EncounterFate || intent.Kind == combat.EncounterFamiliarWard || intent.Kind == combat.EncounterStormsThunder {
 		return unavailable("No eligible reaction is pending.")
 	}
 	if encounter.Active().ID != pc.ID {
@@ -1400,6 +1411,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	case combat.EncounterBlinkSteps:
 		if prepareBlinkSteps(pc, intent, encounter, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterCloudsJaunt:
+		if prepareCloudsJaunt(pc, intent, encounter, result.Clock, p); !p.Available {
+			return result, nil
+		}
+	case combat.EncounterGiantBoon:
+		if prepareGiantBoon(pc, intent, result, encounter); !p.Available {
 			return result, nil
 		}
 	case combat.EncounterNightSpirit:
@@ -1532,7 +1551,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if choice == "" {
 			return unavailable("Choose a supported mounted action.")
 		}
-		size := srd521.CharacterSize(pc.Stats)
+		size := srd521.CurrentSize(pc.Stats, result.Clock)
 		if size == "" || encounter.Active().Size != "" && encounter.Active().Size != size {
 			return unavailable("A current rider size is required.")
 		}
@@ -1946,7 +1965,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := result.SpendCast(&copy, pc.ID, intent); err != nil {
 			return unavailable(err.Error())
 		}
-	} else if intent.Kind != srd521.EndConcentration && intent.Kind != combat.EncounterChampionCriticalMove {
+	} else if intent.Kind != srd521.EndConcentration && intent.Kind != combat.EncounterChampionCriticalMove && intent.Kind != combat.EncounterGiantBoon {
 		kind := result.SpendKind(intent)
 		haste := kind == combat.EncounterUtilize && encounter.Budget.HasteAction
 		if err := copy.Spend(pc.ID, kind); err != nil {

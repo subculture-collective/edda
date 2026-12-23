@@ -253,6 +253,11 @@ type EncounterActor struct {
 	// MasterySlowedBy is the player whose Slow mastery hit takes
 	// srd521.SlowFeet of the actor's Speed until the start of its next turn.
 	MasterySlowedBy uuid.UUID `json:"mastery_slowed_by,omitempty"`
+	// ChilledBy is the Goliath whose Frost's Chill takes 10 feet of the actor's
+	// Speed until the start of its next turn. LargeForm marks a player in Large
+	// Form (goliath.go).
+	ChilledBy uuid.UUID `json:"chilled_by,omitzero"`
+	LargeForm bool      `json:"large_form,omitempty"`
 	// Hidden is the player's Hide state: the DC to find it (hide.go).
 	Hidden *HideState `json:"hidden,omitempty"`
 	// Studied is the Fighter's open Studied Attacks window (studied_attacks.go).
@@ -309,9 +314,9 @@ func (e *Encounter) Public() *Encounter {
 	copy := *e
 	copy.NPCTactic = ""
 	copy.Space = publicSpace(e.Space)
-	if e.CriticalMove != nil && e.CriticalMove.Withdrawal && e.Reaction != nil {
+	if e.HitPaused() && e.Reaction != nil {
 		// The Reaction is spent. Its trigger only survives to resume the
-		// foe's withdrawal once the Champion has moved or declined.
+		// foe's turn once the player has chosen what follows its hit.
 		reaction := *e.Reaction
 		reaction.Pending = nil
 		copy.Reaction = &reaction
@@ -569,6 +574,8 @@ type Encounter struct {
 	// CriticalMove is the immediate no-action window a Champion receives after
 	// scoring a Critical Hit with Remarkable Athlete.
 	CriticalMove *ChampionCriticalMoveWindow `json:"champion_critical_move,omitempty"`
+	// GiantHits are the hits a Goliath's benefit can still follow (goliath.go).
+	GiantHits *GiantHitWindow `json:"giant_hits,omitempty"`
 	// Focus is the foe whose facts are Space, Bandit, Beast, Foe and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).
@@ -807,7 +814,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -971,7 +978,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree, EncounterPresenceFree:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterLargeFormFree, EncounterNimbusFree, EncounterPresenceFree:
 	case EncounterSacredFree:
 		// Part of taking the Attack action: it needs that action still to be taken
 		// or under way, and takes nothing of its own.
@@ -996,14 +1003,14 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if swap && e.Active().Player {
 		e.Budget.WeaponSwap = true
 	}
-	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
+	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterLargeFormFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterLargeFormFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == EncounterBreathWeapon || kind == srd521.SpellCast)
 	}
@@ -1885,6 +1892,9 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	if actor.MasterySlowedBy != uuid.Nil {
 		speed -= srd521.SlowFeet
+	}
+	if actor.ChilledBy != uuid.Nil {
+		speed -= srd521.ChillSpeedFeet
 	}
 	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
 	speed = max(0, speed-actor.SlowedFeet)

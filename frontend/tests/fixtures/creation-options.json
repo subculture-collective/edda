@@ -222,32 +222,32 @@
       {
        "id": "cloud",
        "name": "Cloud Giant",
-       "summary": "Cloud's Jaunt."
+       "summary": "Cloud's Jaunt (as a Bonus Action, teleport up to 30 feet to a free space you can see)."
       },
       {
        "id": "fire",
        "name": "Fire Giant",
-       "summary": "Fire's Burn."
+       "summary": "Fire's Burn (when you hit a creature and deal damage, deal 1d10 Fire damage more)."
       },
       {
        "id": "frost",
        "name": "Frost Giant",
-       "summary": "Frost's Chill."
+       "summary": "Frost's Chill (when you hit a creature and deal damage, deal 1d6 Cold damage more and slow it by 10 feet until your next turn)."
       },
       {
        "id": "hill",
        "name": "Hill Giant",
-       "summary": "Hill's Tumble."
+       "summary": "Hill's Tumble (when you hit a Large or smaller creature and deal damage, knock it Prone)."
       },
       {
        "id": "stone",
        "name": "Stone Giant",
-       "summary": "Stone's Endurance."
+       "summary": "Stone's Endurance (as a Reaction to damage, take 1d12 plus your Constitution modifier less)."
       },
       {
        "id": "storm",
        "name": "Storm Giant",
-       "summary": "Storm's Thunder."
+       "summary": "Storm's Thunder (as a Reaction to damage from a creature within 60 feet, deal it 1d8 Thunder damage)."
       }
      ]
     }

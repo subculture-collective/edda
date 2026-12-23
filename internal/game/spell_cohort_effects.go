@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // CohortEffect is one live Guidance or Resistance on a character.
@@ -307,6 +309,16 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 	// An enlarged creature has Advantage on Strength checks and saving throws.
 	strengthTest := (preview.Intent.Kind == srd521.AbilityCheck || preview.Intent.Kind == srd521.SavingThrow) &&
 		(preview.Intent.Ability == "strength" || preview.Intent.EntryID == EasyAthleticsEntry)
+	if strengthTest && preview.Intent.Kind == srd521.AbilityCheck {
+		var stats []byte
+		if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if large, end := srd521.LargeFormChecks(stats, now); large {
+			seen = append(seen, fmt.Sprintf("large-form:%d", end))
+			preview.Options = append(preview.Options, "Large Form: Advantage on this Strength check.")
+		}
+	}
 	physical := preview.Intent.Kind == srd521.MartialAttack || preview.Intent.Kind == combat.EncounterUnarmed ||
 		preview.Intent.Kind == combat.EncounterBonusUnarmed || preview.Intent.Kind == combat.EncounterReact
 	if strengthTest || physical {

@@ -54,3 +54,5 @@ damages them. The terminal app has no command for that Reaction yet.
 
 - [Dragonborn and Orc](species-traits-dragonborn-orc.md): Breath Weapon,
   Draconic Flight, Adrenaline Rush and Relentless Endurance.
+- [Goliath](species-traits-goliath.md): the six Giant Ancestry benefits and Large
+  Form.

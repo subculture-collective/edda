@@ -140,6 +140,9 @@ func PrepareTravelMountPlan(ctx context.Context, db statedb.DBTX, c domain.Campa
 	if err != nil {
 		return nil, err
 	}
+	if srd521.CurrentSize(pc.Stats, now) != size {
+		return nil, nil
+	}
 	party, err := ReadTravelParty(ctx, db, c.ID, lock)
 	if err != nil {
 		return nil, err

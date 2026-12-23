@@ -239,6 +239,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 					b.FollowFeet = choice.Follow
 				}
 			}
+			if attack.Outcome != "miss" && attack.KnockOut == nil && (attack.Damage > 0 || hp < hpBefore) {
+				text += offerGiantHit(encounter, pc.Stats, sheet, request.ActionID, target.ID, target, attack.Outcome == "critical-hit", prepared.Clock)
+			}
 			return attack, text, nil
 		}
 		focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
@@ -402,6 +405,7 @@ func applyGrapple(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if player.Size, foe.Size, err = target.Sizes(); err != nil {
 		return ErrActionRefresh
 	}
+	player.Size = game.GrapplerSize(encounter, pc.ID, player.Size)
 	if err := encounter.Grapple(pc.ID, srd521.ConditionInstance{ID: "unarmed-" + request.ActionID.String(), Condition: srd521.ConditionGrappled, Source: srd521.UnarmedSource, Creator: pc.ID.String(), Hand: r.Hand, ReachFeet: 5, EscapeDC: r.DC}); err != nil {
 		return ErrActionRefresh
 	}
