@@ -128,6 +128,8 @@ type areaOptions struct {
 	clear                              bool
 	// anchor is a Web's ruled anchoring; no other spell states it.
 	anchor string
+	// near lists who stands by a Wall of Fire's hot side.
+	near []uuid.UUID
 }
 
 // area rules the caster's area for spell.
@@ -142,6 +144,9 @@ func (e *circleEnv) area(spell string, o areaOptions) {
 	ruling := map[string]any{"profile": "spell-area-v1", "location_id": e.location, "hidden": false, "distance_feet": o.distance, "clear_path": !o.clear, "size_feet": o.size, "creature_ids": list(o.creatures), "half_cover_ids": list(o.half), "three_quarters_cover_ids": list(o.quarters), "object_ids": list(o.objects)}
 	if o.anchor != "" {
 		ruling["anchor"] = o.anchor
+	}
+	if o.near != nil {
+		ruling["near_ids"] = o.near
 	}
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas}',COALESCE(stats->'srd521_spell_areas','{}'::jsonb)||jsonb_build_object($2::text,$3::jsonb)) WHERE id=$1`, e.mira, spell, e.encode(ruling))
 }

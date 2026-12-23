@@ -18,6 +18,9 @@ type SpellZone struct {
 	CasterID uuid.UUID   `json:"caster_id"`
 	Slot     int         `json:"slot"`
 	Members  []uuid.UUID `json:"members"`
+	// Near lists the creatures within 10 feet of a Wall of Fire's hot side,
+	// which it burns at the end of their turns.
+	Near []uuid.UUID `json:"near,omitempty"`
 	// Saved maps a creature to the turn of its last save, so a zone forces
 	// one save per creature per turn.
 	Saved map[string]string `json:"saved,omitempty"`
@@ -36,7 +39,8 @@ type SpellZone struct {
 	EndsTurn  int `json:"ends_turn,omitempty"`
 	// Bound lists the creatures that failed a Zone of Truth save.
 	Bound []uuid.UUID `json:"bound,omitempty"`
-	// Spared lists the creatures a conjured area's caster forces no save from.
+	// Spared lists the creatures the caster of a conjured area or of Spirit
+	// Guardians leaves unaffected.
 	Spared []uuid.UUID `json:"spared,omitempty"`
 	// PackMoved is the turn of the spectral pack's last move.
 	PackMoved string `json:"pack_moved,omitempty"`
@@ -446,6 +450,12 @@ func (e *Encounter) Difficult(id uuid.UUID) bool {
 		return false
 	}
 	return e.IceDifficult(id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id)) || slices.Contains(e.Tangled, id)
+}
+
+// Thickets reports ground where each foot costs the actor 4 feet: plants that
+// Plant Growth thickened, or a Wall of Thorns.
+func (e *Encounter) Thickets(id uuid.UUID) bool {
+	return slices.Contains(e.Overgrown, id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Thick && slices.Contains(z.Members, id) })
 }
 
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has

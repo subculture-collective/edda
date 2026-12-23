@@ -209,17 +209,23 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return nil
 	}
 	members := []uuid.UUID{}
+	var near []uuid.UUID
 	if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
-		members = ruledMembers(encounter, ruling)
+		members, near = ruledMembers(encounter, ruling), ruledNear(encounter, ruling)
 	}
 	members = r.outsideBurned(encounter, caster, concentration.ID, members)
 	if encounter.Zone == nil {
-		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
+		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Near: near, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
 		if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 			zone.Anchor = ruling.Anchor
 		}
 		if dc, err := caster.saveDC(); err == nil {
 			zone.DC = dc
+		}
+		for _, raw := range fixture.Area.Spared {
+			if id, err := uuid.Parse(raw); err == nil {
+				zone.Spared = append(zone.Spared, id)
+			}
 		}
 		encounter.Zone = zone
 		zone.Members = r.outsideBurned(encounter, caster, concentration.ID, zone.Members)
@@ -237,6 +243,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		}
 	}
 	encounter.Zone.Members = members
+	encounter.Zone.Near = near
 	// A creature that is no longer in the webs is no longer Restrained by them.
 	if encounter.Zone.Spell == srd521.WebSpell {
 		for _, id := range left {
@@ -351,11 +358,13 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == "web:"+zone.CastID }) {
 		return nil
 	}
-	// A conjured area forces nothing on its caster, on a creature the caster
-	// spares, or while the caster can't see.
+	if slices.Contains(zone.Spared, id) {
+		return nil
+	}
+	// A conjured area forces nothing on its caster, or while the caster can't see.
 	if srd521.ConjuredSpell(zone.Spell) {
 		c := encounterActor(encounter, zone.CasterID)
-		if id == zone.CasterID || slices.Contains(zone.Spared, id) || c == nil || c.Has(srd521.ConditionBlinded) {
+		if id == zone.CasterID || c == nil || c.Has(srd521.ConditionBlinded) {
 			return nil
 		}
 	}
@@ -363,12 +372,21 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	if zone.Saved == nil {
 		zone.Saved = map[string]string{}
 	}
-	if zone.Saved[id.String()] == key {
+	rule := zone.Rule()
+	mark := id.String()
+	if rule.Sure {
+		// Wall of Fire burns once for entering and once more at the turn's end.
+		mark += ":" + trigger
+	}
+	if zone.Saved[mark] == key {
 		return nil
 	}
-	zone.Saved[id.String()] = key
+	zone.Saved[mark] = key
 	if zone.Spell == srd521.GuardianOfFaithSpell {
 		return r.guardianStrike(ctx, encounter, caster, zone, id, trigger)
+	}
+	if rule.Sure {
+		return r.zoneBurn(ctx, encounter, zone, actor, trigger)
 	}
 	dc, err := caster.saveDC()
 	if err != nil {
@@ -389,8 +407,8 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	}
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: zone.CastID, Spell: zone.Spell, CreatureID: id.String(), Creature: actor.Name, Trigger: trigger, Success: ok, SourceIDs: []string{srd521.SourceID(zone.Spell)}}
 	receipt.Reason = fmt.Sprintf("%s %s the %s save against %s (%s)%s.", actor.Name, map[bool]string{true: "succeeds on", false: "fails"}[ok], abilityLabel(area.Ability), spell.Label, trigger, saver.from())
-	switch zone.Spell {
-	case srd521.SleetStormSpell:
+	switch {
+	case zone.Spell == srd521.SleetStormSpell:
 		if !ok {
 			actor.Prone = true
 			receipt.Reason += " It has the Prone condition."
@@ -405,7 +423,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				}
 			}
 		}
-	case srd521.GreaseSpell:
+	case zone.Spell == srd521.GreaseSpell:
 		switch {
 		case ok:
 		case actor.IsProne():
@@ -414,7 +432,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 			actor.Prone = true
 			receipt.Reason += " It falls Prone."
 		}
-	case srd521.ZoneOfTruthSpell:
+	case zone.Spell == srd521.ZoneOfTruthSpell:
 		zone.Bound = slices.DeleteFunc(zone.Bound, func(b uuid.UUID) bool { return b == id })
 		if ok {
 			receipt.Reason += " It is unaffected, and you know it."
@@ -422,7 +440,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 			zone.Bound = append(zone.Bound, id)
 			receipt.Reason += " It can't speak a deliberate lie while in the Sphere, and you know it."
 		}
-	case srd521.StinkingCloudSpell:
+	case zone.Spell == srd521.StinkingCloudSpell:
 		if !ok {
 			instance := srd521.ConditionInstance{ID: "stinking-cloud:" + zone.CastID, Condition: srd521.ConditionPoisoned, Source: srd521.StinkingCloudSource}
 			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
@@ -439,7 +457,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				receipt.Reason += " It is immune to the Poisoned condition."
 			}
 		}
-	case srd521.WebSpell:
+	case zone.Spell == srd521.WebSpell:
 		if !ok {
 			instance := srd521.ConditionInstance{ID: "web:" + zone.CastID, Condition: srd521.ConditionRestrained, Source: srd521.WebSource}
 			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
@@ -455,7 +473,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				receipt.Reason += " It is not Restrained: spells and other magical effects can't restrain it, or it is immune."
 			}
 		}
-	case srd521.BlackTentaclesSpell:
+	case zone.Spell == srd521.BlackTentaclesSpell:
 		if !ok {
 			rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
 			if err != nil {
@@ -484,10 +502,16 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				}
 			}
 		}
-	case srd521.InsectPlagueSpell, srd521.MoonbeamSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell:
+	case rule.Damage:
 		rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
 		if err != nil {
 			return err
+		}
+		switch {
+		case rule.LaterType != "":
+			rolls[0].Type = rule.LaterType
+		case zone.Spell == srd521.SpiritGuardiansSpell:
+			rolls[0].Type = srd521.SpiritGuardianDamage(caster.Stats)
 		}
 		amount := area.SaveDamage(rolls[0].Total, ok)
 		receipt.Dice = rolls[0].Dice
@@ -503,6 +527,33 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		}
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// zoneBurn deals a zone's later damage where it allows no saving throw: a Wall
+// of Fire burns whoever enters it, or ends its turn in it or by its hot side.
+func (r *emanationRun) zoneBurn(ctx context.Context, encounter *combat.Encounter, zone *combat.SpellZone, actor *combat.EncounterActor, trigger string) error {
+	spell, _ := srd521.CohortSpellByID(zone.Spell)
+	rolls, err := srd521.RollAreaDamage(spell, 0, zone.Slot, r.dice)
+	if err != nil {
+		return err
+	}
+	where := "enters"
+	switch {
+	case trigger == srd521.ZoneEnters:
+	case slices.Contains(zone.Members, actor.ID):
+		where = "ends its turn in"
+	default:
+		where = "ends its turn by the hot side of"
+	}
+	name := actor.Name
+	h, err := damageAreaTarget(ctx, r.tx, r.campaignID, actor.ID, actor.Player, []srd521.DamagePart{{Type: rolls[0].Type, Amount: rolls[0].Total}}, fmt.Sprintf("zone-%s-%s-%s", zone.CastID, turnKey(encounter), trigger), encounter, r.dice)
+	if err != nil {
+		return err
+	}
+	r.areaSaves = append(r.areaSaves, &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: zone.CastID, Spell: zone.Spell, CreatureID: actor.ID.String(), Creature: name, Trigger: trigger, Dice: rolls[0].Dice, Damage: h.Taken,
+		Reason:    fmt.Sprintf("%s %s %s and takes %d %s damage; it makes no saving throw.", name, where, spell.Label, h.Taken, rolls[0].Type) + h.Note,
+		SourceIDs: []string{srd521.SourceID(zone.Spell)}})
 	return nil
 }
 
@@ -527,7 +578,7 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 	}
 	creature := encounter.Active().ID
 	for _, z := range encounter.Zones() {
-		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnEnd) || !slices.Contains(z.Members, creature) {
+		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnEnd) || !slices.Contains(z.Members, creature) && !slices.Contains(z.Near, creature) {
 			continue
 		}
 		caster, err := r.readAreaCaster(ctx, encounter)
@@ -690,6 +741,12 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	creature := encounter.Active().ID
+	for _, z := range encounter.Zones() {
+		if z.Rule().Drifts && z.CasterID == creature {
+			spell, _ := srd521.CohortSpellByID(z.Spell)
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s rolls %d feet away from you. The GM says who stands in it now.", spell.Label, srd521.DriftFeet))
+		}
+	}
 	expired := encounter.ExpireAfflictions()
 	if err := recordCharmEnded(ctx, r.tx, r.campaignID, expired); err != nil {
 		return err

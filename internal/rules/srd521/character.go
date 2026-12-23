@@ -682,11 +682,14 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 // validConcentration accepts the supported saved effects with their exact
 // durations and recipient shapes.
 func validConcentration(c *Concentration, casting *CastingBuild) bool {
-	if c.ID == "" || c.StartedAt < 0 || (c.SpiritGuardians != nil) != (c.Spell == SpiritGuardians) {
+	if c.ID == "" || c.StartedAt < 0 {
 		return false
 	}
 	if casting.SpellCohort != nil {
-		return validCohortConcentration(c)
+		return c.SpiritGuardians == nil && validCohortConcentration(c)
+	}
+	if (c.SpiritGuardians != nil) != (c.Spell == SpiritGuardians) {
+		return false
 	}
 	duration := c.ExpiresAt - c.StartedAt
 	switch c.Spell {

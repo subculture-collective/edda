@@ -132,10 +132,18 @@ func (e *Encounter) TurnIdentity() srd521.TurnIdentity {
 	return srd521.TurnIdentity{EncounterID: e.ID.String(), Round: e.Round, OwnerID: e.Active().ID.String(), Sequence: (e.Round-1)*len(e.Actors) + e.Turn + 1}
 }
 
-// Halved reports whether Spirit Guardians halves the creature's Speed where it
-// is now. It is derived on every read and never saved, so it cannot apply
-// twice or outlast the effect, and base Speed never changes.
-func (e *Encounter) Halved(actor uuid.UUID) (bool, error) { return e.InsideEmanation(actor) }
+// Halved reports whether Spirit Guardians, an isolated Cleric's or a class
+// caster's zone, halves the creature's Speed where it is now. It is derived on
+// every read and never saved, so it cannot apply twice or outlast the effect,
+// and base Speed never changes.
+func (e *Encounter) Halved(actor uuid.UUID) (bool, error) {
+	if a := e.actor(actor); a != nil && !a.Ally && slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool {
+		return z.Rule().Halves && actor != z.CasterID && slices.Contains(z.Members, actor) && !slices.Contains(z.Spared, actor)
+	}) {
+		return true, nil
+	}
+	return e.InsideEmanation(actor)
+}
 
 // BaseSpeed is the active actor's unprojected Speed.
 func (e *Encounter) BaseSpeed() int { return actorSpeed(*e.Active()) }

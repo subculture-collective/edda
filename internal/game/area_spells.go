@@ -157,6 +157,10 @@ type AreaRuling struct {
 	// Sleepless names the creatures of a Sleep's area that never sleep. Only an
 	// owner's scene ruling states it; nil leaves the question open.
 	Sleepless []uuid.UUID `json:"sleepless_ids,omitzero"`
+	// Near names the creatures within 10 feet of a Wall of Fire's hot side but
+	// not in the wall. Only an owner's scene ruling states it; nil leaves the
+	// question open.
+	Near []uuid.UUID `json:"near_ids,omitzero"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -191,7 +195,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.WindWallSpell {
 		keys = append(keys, "grounded")
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -200,6 +204,10 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	}
 	// The spectral pack moves; the casting range doesn't hold it.
 	if spell.ID == srd521.ConjureAnimalsSpell {
+		reach = packMeasureFeet
+	}
+	// Neither does it hold a cloud that has rolled away.
+	if rule, _ := srd521.ZoneRuleFor(spell.ID); rule.Drifts {
 		reach = packMeasureFeet
 	}
 	if r.Profile != areaProfile || r.Location != *location || r.Hidden == nil || *r.Hidden || r.ClearPath == nil || !*r.ClearPath || r.Distance == nil || *r.Distance < 0 || *r.Distance > reach || r.Size == nil || !area.AllowsSize(*r.Size, spell.Level, slot) {
@@ -595,6 +603,8 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 		return nil, "", err
 	}
 	ruling, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot)
+	// A cloud starts within range, however far it has rolled since.
+	ok = ok && (area.FromCaster || *ruling.Distance <= spell.RangeFeet)
 	if !ok || !ruling.Stands(pc.CurrentLocationID, enc) {
 		derived, reason, err := ruledFightArea(ctx, database, campaign.ID, pc, spell, slot)
 		if err != nil || reason != "" {
@@ -604,6 +614,9 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	if area.FromCaster && slices.Contains(ruling.Creatures, pc.ID) {
 		return nil, unresolvedArea, nil
+	}
+	if spell.ID == srd521.WallOfFireSpell && ruling.Near == nil {
+		return nil, "The GM has to say who stands within 10 feet of the wall's hot side.", nil
 	}
 	known, err := areaCreatures(ctx, database, campaign, pc, lock)
 	if err != nil {
@@ -736,6 +749,12 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	area, hasArea := srd521.AreaSpellByID(spell.ID)
 	ranged := cohortNeeds{rangeFeet: rangeFeet, visible: true}
+	if spell.ID == srd521.SpiritualWeaponSpell {
+		// The range is the weapon's: it attacks a creature beside it, and once it
+		// floats it has no range from its caster.
+		ranged.rangeFeet += weaponAttackFeet
+		ranged.anywhere = choice == srd521.CohortRepeat
+	}
 	// Using a live Vampiric Touch or Sunbeam again needs the concentration.
 	if choice == srd521.CohortRepeat {
 		c := casting.Concentration
@@ -976,6 +995,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		if srd521.CreatureSave(spell.ID) && !sees {
 			plan.Targets = nil
+		}
+		if spell.ID == srd521.SpiritualWeaponSpell {
+			if reason, err := prepareSpiritualWeapon(ctx, database, campaign, pc, plan, casting); reason != "" || err != nil {
+				return reason, err
+			}
 		}
 		if spell.ID == srd521.ViciousMockerySpell {
 			contacts, err := privateMockeryTargets(ctx, database, campaign, pc, rangeFeet, lock)
@@ -1238,6 +1262,9 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		s := encounter.SpaceOf(t.ID)
 		if !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) {
 			return true
+		}
+		if spell.ID == srd521.SpiritualWeaponSpell {
+			return plan.Choice != srd521.CohortRepeat && *s.DistanceFeet > srd521.CohortRange(spell, 0)+weaponAttackFeet
 		}
 		return *s.DistanceFeet > srd521.CohortRange(spell, 0)
 	case spell.ID == srd521.SleepSpell || spell.ID == srd521.SlowSpell:

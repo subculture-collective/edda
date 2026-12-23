@@ -28,8 +28,10 @@ func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return confirmRays(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	}
 	if plan.Spell.ID != srd521.ChromaticOrbSpell {
-		_, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice)
-		return err
+		if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice); err != nil || plan.Spell.ID != srd521.SpiritualWeaponSpell {
+			return err
+		}
+		return placeSpiritualWeapon(ctx, tx, campaignID, pc, targets[0], encounter, r)
 	}
 	for i, t := range targets {
 		rolled, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, dice)
@@ -137,7 +139,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
-			saver.Save.Advantage = saver.Save.Advantage || a.DamageEnds || a.FightAdvantage
+			saver.Save.Advantage = saver.Save.Advantage || (a.DamageEnds && !a.PlainSave) || a.FightAdvantage
 			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct
 			if saved, err = saver.Save.Resolve(dice); err != nil {
 				return err
@@ -181,7 +183,11 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if a.DamageSave {
 				damageSave = a.Ability
 			}
-			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration}, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
+			order := ""
+			if srd521.Suggested(plan.Choice) {
+				order = plan.Choice
+			}
+			encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: order}, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})

@@ -55,7 +55,7 @@ Poison and Disease, Locate Object), `end` (Warding Bond), a skill (Guidance), a
 damage type except Force and Psychic (Resistance), `specific` or
 `nearest-<kind>` (Locate Object), `charmed` or `hit-point-maximum` (Greater
 Restoration), `blinded`, `deafened`, `paralyzed` or `poisoned` (Lesser
-Restoration, required), `plant` (Blight), `disperse` (Fog Cloud, Stinking Cloud) and `shake`
+Restoration, required), `plant` (Blight), `disperse` (Fog Cloud, Stinking Cloud, Cloudkill, Incendiary Cloud) and `shake`
 (Sleep). `sense`, `end` and `disperse` spend nothing; `shake` spends an
 action and no slot.
 
@@ -118,13 +118,13 @@ The campaign owner writes the caster's own records by answering
 | Dead creature | `srd521_remains` | `profile` (`remains-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover` |
 | NPC row | `srd521_sense` | `profile` (`sense-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `direction`, `barrier`, `sense` (`creature-type`, `hallow`, `poison`, `poisonous-creature`, `magical-contagion`), `kind` |
 | NPC row for an object | `srd521_locate` | `profile` (`locate-object-v1`), `actor_ids`, `location_id` (the caster's), `kind`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path` |
-| The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`), and optionally `sleepless_ids` (creatures that never sleep, for Sleep) and `pose`, a fingerprint of everyone's place that ends the ruling when someone moves |
+| The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`), and optionally `sleepless_ids` (creatures that never sleep, for Sleep), `near_ids` (creatures by a Wall of Fire's hot side) and `pose`, a fingerprint of everyone's place that ends the ruling when someone moves |
 | Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers a creature that states it, `true` or `false`; one that doesn't state it is not offered) and `construct` (Shatter and Flesh to Stone read it the same way) |
 | NPC row for an object | `srd521_object` | `profile` (`object-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `armor_class`, `flammable`, `attended` (worn or carried), and optionally `magical` (Shatter damages an object only when it states `false`; a Shatter area that names an object without it is not offered) |
 | NPC row for a plant | `srd521_plant` | `profile` (`plant-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `magical` |
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
 | The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's focused foe, or `null`) and, with more than one creature in the encounter, `from_feet` (its distance from each, by ID). An answer given in an encounter also has `pose`, which ends it when a creature moves |
-| The caster | `srd521_strong_wind` | `profile` (`strong-wind-v1`), `location_id`, `cast_id` (the Fog Cloud it reaches) |
+| The caster | `srd521_strong_wind` | `profile` (`strong-wind-v1`), `location_id`, `cast_id` (the fog or cloud it reaches) |
 | The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Chain Lightning's links and first target may name objects (`srd521_object` NPC rows) as well. Without it neither can name a second creature |
 | Item | `srd521_id: black-pearl-powder`, `value_gp` | At least 500, carried by the caster; Circle of Death needs one and keeps it |
 | Item | `srd521_magical: false` | Required for Magic Weapon; an unstated weapon is not offered |
@@ -947,6 +947,44 @@ not ruled is noted and not struck. Outside an encounter it strikes nothing.
 
 An [Oath of Devotion](paladin-features.md#oath-of-devotion-spells-877) Paladin has
 it always prepared from level 13, with its own save DC.
+
+## Clouds, walls, lightning, suggestions and a floating weapon
+
+Eleven spells that the class lists print and no earlier wave built (#2349 F05 and parts of F08 to
+F10; #2151). Source: SRD 5.2.1 PDF pp. 113-114, 116, 124, 142, 148, 164-166 and 172-173, CC-BY-4.0;
+the facts and restrictions are Edda adaptations (see [conformance](srd-5.2.1-conformance.md)). Any
+caster whose list prints one casts it, in or out of an encounter unless the table says otherwise.
+Code: `list_spells.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`.
+
+| Spell | Resolves as |
+|---|---|
+| Spirit Guardians (3, Cleric) | Concentration up to 10 minutes. The zone follows the caster and reads each foe's distance in the encounter, so it needs no area ruling. Its damage is Radiant, or Necrotic when the character's saved alignment is evil. Allies are always spared. `spirit-guardians:spare-foes` is the same cast with the foes you designate as unaffected. The older [isolated fixture](spirit-guardians.md) keeps its own path. |
+| Call Lightning (3, Druid) | Concentration up to 10 minutes. Each bolt has a ruled area of its own. `call-lightning:repeat` calls another with a Magic action and no slot. |
+| Cloudkill (5, Sorcerer, Wizard), Incendiary Cloud (8, Druid, Sorcerer, Wizard) | A Heavily Obscured 20-foot-radius Sphere. It rolls 10 feet away at the start of each of the caster's turns: the game says so and asks the owner who stands in it now, and a creature it rolls onto saves then. `cloudkill:disperse` and `incendiary-cloud:disperse` end the spell once the owner rules that a strong wind reaches it. |
+| Wall of Fire (4, Druid, Sorcerer, Wizard) | Creatures in it save as it appears. Later damage allows no save: when a creature enters the wall, and when it ends its turn in the wall or within 10 feet of the hot side. Both can happen on one turn. The owner names the creatures by the hot side (`near_ids`). |
+| Blade Barrier (6, Cleric) | Difficult Terrain. A creature saves as it appears, when it enters and when it ends its turn there, once per turn. A higher slot adds nothing. |
+| Wall of Thorns (6, Druid) | As Blade Barrier, but each foot through it costs 4 feet of movement, the first damage is Piercing and later damage is Slashing. |
+| Dissonant Whispers (1, Bard) | On a failed save the creature also spends its Reaction to move away from the caster, up to its Speed. |
+| Suggestion (2, Bard, Sorcerer, Warlock, Wizard), Mass Suggestion (6, Bard, Sorcerer, Wizard) | **Encounter only.** The cast requires `:suggest-leave` (the creature goes away on each of its turns) or `:suggest-wait` (it stays put and does nothing). Damage from the caster ends it on that creature, with no new save. A fight gives no Advantage on the save. |
+| Spiritual Weapon (2, Cleric) | A Bonus Action. The weapon attacks a creature up to 65 feet from the caster, and cover from the caster doesn't count. `spiritual-weapon:repeat` moves it and attacks again with a Bonus Action and no slot. While nobody has moved it can attack the same creature. After that the owner says whom it can reach. |
+
+Two answers of the owner are new, both on the caster:
+
+- `near_ids` in a Wall of Fire's `srd521_spell_areas` ruling: the creatures within 10 feet of the hot
+  side and not in the wall. A Wall of Fire without it isn't cast.
+- `srd521_spiritual_weapon_reach`: `profile` (`srd521-spiritual-weapon-reach-v1`), `location_id`,
+  `cast_id`, `pose` and `creature_ids`. Edda itself writes `srd521_spiritual_weapon`, the creature the
+  weapon last attacked.
+
+**Not modelled.**
+
+- Call Lightning's extra 1d10 under a storm that is already in the sky.
+- Any other suggestion, one that is completed before the spell ends, and whether the creature hears
+  and understands the caster.
+- The caster's Opportunity Attack as a creature flees Dissonant Whispers.
+- The sight and cover that the walls block. The owner rules both for each creature.
+
+Tests: `list_spells_test.go` and `list_spells_integration_test.go`.
 
 ## Clients and tests
 

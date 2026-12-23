@@ -1,6 +1,6 @@
 # Spell mechanic reconciliation (#277)
 
-Observed 2026-12-02 against main `8d0fdfd1` (after #2347); the counts below include the fourth spell-coverage wave (Starry Wisp, Ice Knife, Flame Blade, Meteor Swarm, Fire Storm, Weird, Grease, Zone of Truth and Feather Fall). This spike, part of
+Observed 2026-12-02 against main `8d0fdfd1` (after #2347); the counts below include the fourth spell-coverage wave (Starry Wisp, Ice Knife, Flame Blade, Meteor Swarm, Fire Storm, Weird, Grease, Zone of Truth and Feather Fall) and, since 2026-12-22, the eleven spells of [clouds, walls, lightning, suggestions and a floating weapon](../spell-cohort.md#clouds-walls-lightning-suggestions-and-a-floating-weapon). About 50 spells that other pull requests built after 2026-12-02 are still marked unavailable here. This spike, part of
 tracker #2163, reconciles every SRD 5.2.1 spell record and every required
 mechanic key against the resolvers that run today. It adds no playable support,
 and closing it qualifies nothing: gate #279 still decides qualification.
@@ -32,13 +32,13 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 135 | 44 | 160 | 339 |
-| Mechanic keys | 324 | 173 | 623 | 1,120 |
+| Spell records | 142 | 47 | 150 | 339 |
+| Mechanic keys | 348 | 182 | 590 | 1,120 |
 
-Of the records that resolve, 174 go through the shared spell cohort
-(`CohortSpellByID`). Five more run only in bounded fixtures and are partial:
-Bless (#352), Counterspell (#356), Light (#264), Shield of Faith (the lifecycle
-fixture) and Spirit Guardians (#2058, #2059). Generic keys such as
+Of the records that resolve, 185 go through the shared spell cohort
+(`CohortSpellByID`). Four more are marked as bounded fixtures and are partial:
+Bless (#352), Counterspell (#356), Light (#264) and Shield of Faith (the
+lifecycle fixture). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
 the records that need them resolve and others do not.
 
@@ -48,11 +48,11 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 400 open tracker items own records: mostly the `Resolve <spell> …` items in
+- 387 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
-- 56 records, which no open item owned, are owned by eleven new
+- 52 records, which no open item owned, are owned by ten
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
@@ -61,11 +61,10 @@ tracker items come first; their numbers are in the JSON.
 | F02 | Riders and zone saves outside encounters: Chill Touch, Ray of Frost, Shocking Grasp, Ray of Sickness, Ice Storm, Stinking Cloud, Black Tentacles, Vitriolic Sphere |
 | F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Sleep, Ice Storm, Magic Missile |
 | F04 | Shield against an Opportunity Attack hit |
-| F05 | Spirit Guardians through the shared cohort |
 | F06 | Restoration and revival: Mass Heal, Regenerate, Reincarnate, Resurrection, True Resurrection, Heroes’ Feast |
 | F07 | Wards and holy areas: Antilife Shell, Forbiddance, Hallow, Holy Aura, Sanctuary, Divine Word |
-| F08 | Summons and forms: Conjure Celestial, Conjure Fey, Planar Ally, Spiritual Weapon, Giant Insect, Animal Shapes |
-| F09 | Storms and hazards: Blade Barrier, Call Lightning, Storm of Vengeance, Tsunami, Wall of Thorns, Heat Metal |
+| F08 | Summons and forms: Conjure Celestial, Conjure Fey, Planar Ally, Giant Insect, Animal Shapes |
+| F09 | Storms and hazards: Call Lightning, Storm of Vengeance, Tsunami, Heat Metal |
 | F10 | Mind-affecting: Calm Emotions, Compulsion, Dissonant Whispers, Phantasmal Force, Contagion |
 | F11 | Travel and utility: Awaken, Find the Path, Transport via Plants, Wind Walk, Word of Recall, Create or Destroy Water |
 
@@ -81,7 +80,7 @@ tracker items come first; their numbers are in the JSON.
 ## Qualification gate
 
 `qualification_gate` in the JSON lists every owner as a blocker of #279: 414
-tracker items, follow-up items F01–F11 and tracker #2349. Read back on
+tracker items, follow-up items F01–F04 and F06–F11, and tracker #2349. Read back on
 2026-12-02, #279 already has 100 native blocked-by relations, which is GitHub's
 limit, so no new native edge could be added. The JSON keeps the 100 native
 relations as read and is the mapping of record. Unknown: whether the class
