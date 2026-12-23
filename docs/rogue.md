@@ -135,9 +135,7 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
 - Stroke of Luck applies only to the declared saving throw, not to ability
   checks or attack rolls.
 - The Thief is in [Thief](thief.md). Ability Score Improvement (#1110) and the
-  level 19 Epic Boon (#1124) wait on the feat effects (#390, #395–#401). The
-  Rogue level rows (#1149–#1168) wait for this work to be ticked, and the Light
-  scroll (#1134) waits for the Light spell.
+  level 19 Epic Boon (#1124) wait on the feat effects (#390, #395–#401).
 - A dazed Bandit out of reach moves rather than shoots (see [turn
   effects](turn-effects.md#cunning-strike-on-an-npc-turn)).
 

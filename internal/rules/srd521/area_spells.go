@@ -573,7 +573,7 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 		return nil, fmt.Errorf("unsupported spell attack")
 	}
 	facts = withInnateAdvantage(sheet, facts)
-	modifier := derived(term(strings.ToUpper(sheet.Spellcasting.Ability[:1])+sheet.Spellcasting.Ability[1:], sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
+	modifier := SpellAttackModifier(sheet)
 	facts.lucky = HasLuck(sheet)
 	attack, err := resolveAttackRoll(sheet.RulesVersion, spell.Label, withExhaustion(sheet, modifier), 0, 0, cantrip.Type, armorClass, facts, dice)
 	if err != nil {

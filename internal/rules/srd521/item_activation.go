@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -199,11 +200,16 @@ func SpellOnClassList(class, spell string) bool {
 }
 
 // NormalCastMax is the highest spell level the sheet can normally cast: the
-// highest slot level of its playable spells, or 0.
+// highest slot it has, spent or not, or of its playable spells, or 0.
 func NormalCastMax(sheet *CharacterSheet) int {
 	highest := 0
 	if sheet == nil || sheet.Spellcasting == nil {
 		return 0
+	}
+	for _, r := range sheet.Resources {
+		if level, err := strconv.Atoi(strings.TrimPrefix(r.ID, "spell-slot-")); err == nil && r.Maximum > 0 {
+			highest = max(highest, level)
+		}
 	}
 	for _, s := range sheet.Spellcasting.Spells {
 		if s.Playable {

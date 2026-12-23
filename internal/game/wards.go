@@ -127,7 +127,7 @@ func prepareWard(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	switch plan.Spell.ID {
 	case srd521.HeroesFeastSpell:
 		plan.MaxTargets = srd521.HeroesFeastGuests
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.HeroesFeastBowl, srd521.HeroesFeastBowlGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.HeroesFeastBowl, srd521.HeroesFeastBowlGP, lock); err == nil && plan.Material == nil {
 			return "Heroes' Feast consumes a gem-encrusted bowl you own, recorded at 1,000 GP or more.", nil
 		}
 		return "", err
@@ -142,7 +142,7 @@ func prepareWard(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 		// MaxTargets above one selects a list, even when only one is offered.
 		plan.MaxTargets = max(2, len(plan.Targets))
-		material, err := readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.HolyAuraReliquary, srd521.HolyAuraReliquaryGP, lock)
+		material, err := plan.costly(ctx, database, campaign.ID, pc.ID, srd521.HolyAuraReliquary, srd521.HolyAuraReliquaryGP, lock)
 		if err == nil && material == nil {
 			return "Holy Aura needs a reliquary you own, recorded at 1,000 GP or more. The spell doesn't consume it.", nil
 		}

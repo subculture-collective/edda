@@ -46,7 +46,7 @@ var actorCommands = map[string]bool{
 	"/pact-blade": false,
 	"/backpack":   false,
 	"/utilize":    false,
-	"/coins":      false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false,
+	"/coins":      false, "/pay": false, "/lifestyle": false, "/provision": false, "/buy": false, "/sell": false, "/copy-spell": false,
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/craft": false, "/make": false, "/workday": false,
 	"/choices": true, "/choose": false,

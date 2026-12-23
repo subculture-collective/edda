@@ -49,7 +49,7 @@ func prepareCoverageEffect(ctx context.Context, database statedb.DBTX, campaign 
 		}
 	}
 	if spell.ID == srd521.TrueSeeingSpell {
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.MushroomPowderID, srd521.MushroomPowderMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.MushroomPowderID, srd521.MushroomPowderMinGP, lock); err == nil && plan.Material == nil {
 			return "True Seeing consumes mushroom powder you own recorded at 25 GP or more.", nil
 		}
 	}

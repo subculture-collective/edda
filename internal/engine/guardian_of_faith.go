@@ -16,12 +16,12 @@ import (
 
 // confirmGuardian places the caster's guardian in the ruled space
 // (docs/spell-cohort.md). An earlier one is replaced.
-func confirmGuardian(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, request PreparedAction, r *srd521.CohortCastReceipt) error {
+func confirmGuardian(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, request PreparedAction, item *srd521.ItemCasting, r *srd521.CohortCastReceipt) error {
 	scene, _ := game.ReadGuardianScene(pc.Stats, pc.CurrentLocationID)
 	if scene.Space == nil || !scene.Space.CanAppear(srd521.GuardianRangeFeet) {
 		return ErrActionRefresh
 	}
-	g := srd521.Guardian{Profile: srd521.GuardianProfile, CastID: request.ActionID.String(), LocationID: pc.CurrentLocationID.String(), Slot: r.SlotLevel, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.GuardianSeconds}
+	g := srd521.Guardian{Profile: srd521.GuardianProfile, CastID: request.ActionID.String(), LocationID: pc.CurrentLocationID.String(), Slot: r.SlotLevel, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.GuardianSeconds, ItemDC: item.LaterDC()}
 	if err := saveGuardian(ctx, tx, campaignID, pc.ID, &g); err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func (r *emanationRun) syncGuardian(encounter *combat.Encounter, caster *areaCas
 	if !live || held {
 		return
 	}
-	encounter.AddGround(&combat.SpellZone{CastID: g.CastID, Spell: srd521.GuardianOfFaithSpell, CasterID: caster.ID, Slot: g.Slot, Members: guardianMembers(encounter, caster), Saved: map[string]string{},
+	encounter.AddGround(&combat.SpellZone{CastID: g.CastID, Spell: srd521.GuardianOfFaithSpell, CasterID: caster.ID, Slot: g.Slot, ItemDC: g.ItemDC, Members: guardianMembers(encounter, caster), Saved: map[string]string{},
 		Round: encounter.Round, Turn: encounter.Turn, EndsRound: encounter.Round + srd521.GuardianSeconds/6, EndsTurn: encounter.Turn})
 }
 
@@ -91,7 +91,7 @@ func (r *emanationRun) guardianStrike(ctx context.Context, encounter *combat.Enc
 	if g == nil || g.CastID != zone.CastID || g.Dealt >= srd521.GuardianLimit || actor == nil || actor.HP <= 0 {
 		return nil
 	}
-	dc, err := caster.saveDC()
+	dc, err := caster.zoneDC(zone)
 	if err != nil {
 		return err
 	}

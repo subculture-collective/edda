@@ -33,6 +33,10 @@ type Concentration struct {
 	// Extended marks a spell Extended Spell lengthened: Advantage on the saves
 	// that keep its concentration.
 	Extended bool `json:"extended,omitempty"`
+	// ItemDC and ItemAttack are the save DC and attack bonus of the item the
+	// spell was cast from, which its later saves and attacks keep.
+	ItemDC     int `json:"item_dc,omitempty"`
+	ItemAttack int `json:"item_attack,omitempty"`
 }
 
 // EffectReceipt is a public, saved account of timing, costs and required checks.

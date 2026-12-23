@@ -13,9 +13,9 @@
  },
  "counts": {
   "records": {
-   "unavailable": 374,
+   "unavailable": 366,
    "supported": 104,
-   "partial": 35
+   "partial": 43
   },
   "mechanic_keys": {
    "unavailable": 1016,
@@ -31,7 +31,6 @@
   "tracker": 2163,
   "blocked_by_issues": [
    984,
-   1134,
    1719,
    1722,
    1723,
@@ -1132,7 +1131,7 @@
   {
    "item": "I49",
    "title": "Read Spell Scrolls of other spells",
-   "scope": "Cast any spell the cohort resolves from a scroll of its level with the printed save DC and attack bonus, and copy a scroll's spell into a spellbook. Today only Detect Magic and Aid scrolls play.",
+   "scope": "Cast from a scroll the spells Edda resolves but still refuses there: those in a Reaction window, those with a GM ruling, and those that act later without Concentration. Casting every other resolved spell and copying a scroll's spell into a spellbook play.",
    "records": [
     "srd-5.2.1:content/items/spell-scroll/variant/cantrip",
     "srd-5.2.1:content/items/spell-scroll/variant/level-1",
@@ -7487,12 +7486,27 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
-    {
-     "issue": 1134,
-     "tracker": 2158
-    },
     {
      "item": "I49",
      "tracker": 2357
@@ -7518,20 +7532,24 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/use_magic_device.go:UseScroll",
-     "internal/rules/srd521/use_magic_device.go:ScrollDetectMagic",
-     "internal/rules/srd521/use_magic_device.go:ScrollAid"
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
     ],
     "tests": [
      "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
-     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll"
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/item_activation_integration_test.go:TestIntegrationSpellScrolls"
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "A level 1 scroll casts only Detect Magic; other level 1 spells and copying into a spellbook are not played."
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7560,20 +7578,24 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/use_magic_device.go:UseScroll",
-     "internal/rules/srd521/use_magic_device.go:ScrollDetectMagic",
-     "internal/rules/srd521/use_magic_device.go:ScrollAid"
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
     ],
     "tests": [
      "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
-     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll"
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/item_activation_integration_test.go:TestIntegrationSpellScrolls"
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "A level 2 scroll casts only Aid; other level 2 spells and copying into a spellbook are not played."
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7599,7 +7621,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -7623,7 +7667,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -7647,7 +7713,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -7671,7 +7759,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -7695,7 +7805,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -7719,7 +7851,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -7743,7 +7897,29 @@
     "table.spell-level-rarity-save-dc-attack-bonus",
     "spell.copy-into-spellbook"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/item_casting.go:BindItemCasting",
+     "internal/rules/srd521/item_casting.go:ItemCastGap",
+     "internal/rules/srd521/spellbook_copy.go:PlanScrollCopy"
+    ],
+    "tests": [
+     "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption",
+     "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll",
+     "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues",
+     "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
+    ],
+    "integration": [
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
+    ]
+   },
+   "gaps": [
+    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I49",
@@ -17433,7 +17609,6 @@
     "spell-scroll/variant/level-9"
    ],
    "owners": [
-    1134,
     "I49"
    ]
   },
@@ -22081,7 +22256,6 @@
     "I31",
     "I33",
     "I32",
-    1134,
     "I49"
    ]
   },
@@ -26422,7 +26596,6 @@
     "spell-scroll/variant/level-9"
    ],
    "owners": [
-    1134,
     "I49"
    ]
   },
@@ -26787,7 +26960,6 @@
     "spell-scroll/variant/level-9"
    ],
    "owners": [
-    1134,
     "I49"
    ]
   },
@@ -27005,7 +27177,6 @@
     "spell-scroll/variant/level-9"
    ],
    "owners": [
-    1134,
     "I49"
    ]
   },
@@ -27059,7 +27230,6 @@
     "spell-scroll/variant/level-9"
    ],
    "owners": [
-    1134,
     "I49"
    ]
   },
@@ -27571,7 +27741,6 @@
     "spell-scroll/variant/level-9"
    ],
    "owners": [
-    1134,
     "I49"
    ]
   },

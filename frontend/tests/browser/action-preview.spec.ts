@@ -182,7 +182,7 @@ for (const width of [1440,390]) {
   await page.getByLabel('Character action').selectOption('consumable-use:potion');
   await page.getByRole('button',{name:'Preview action',exact:true}).click();
   await expect(page.getByRole('button',{name:'Confirm action',exact:true})).toBeDisabled();
-  await expect(page.getByText('item:potion: 1, bonus-action: 1', {exact:false})).toBeVisible();
+  await expect(page.getByText('Potion of Healing: 1, bonus-action: 1', {exact:false})).toBeVisible();
   await page.getByLabel('Potion target').selectOption('ally');expect(confirmations).toBe(0);expect(game.actions).toEqual([]);
   await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   if(recovery!=='confirm') {

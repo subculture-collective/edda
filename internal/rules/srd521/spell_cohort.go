@@ -908,6 +908,9 @@ type CohortCastReceipt struct {
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
 	// Power is what the Evoker's features or Elemental Affinity changed.
 	Power *PowerReceipt `json:"power,omitempty"`
+	// Scroll is the reading of the Spell Scroll the spell was cast from. A
+	// failed reading casts nothing.
+	Scroll *ScrollReceipt `json:"scroll,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
@@ -965,7 +968,14 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if (choice == "" && spell.ChoiceRequired()) || CohortAccessReasonAt(b, CasterClassLevel(sheet), spell, choice, slot) != "" {
 		return nil, fmt.Errorf("this character can’t cast that spell, or it needs a choice")
 	}
-	arcanumCast := ArcanumCast(b, spell, choice)
+	item := itemCastingOf(b, spell.ID)
+	if item != nil && !item.Later {
+		if len(picks) > 0 {
+			return nil, fmt.Errorf("Metamagic can’t change a spell cast from an item")
+		}
+		spell.MaterialText, spell.Costly = "", false
+	}
+	arcanumCast := item == nil && ArcanumCast(b, spell, choice)
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
 	var dragon DragonCast
 	if spell.ID == SummonDragonSpell && HasDragonCompanion(b, SorcererLevel(sheet)) {
@@ -1069,6 +1079,8 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("a cantrip spends no slot")
 		}
+	case item != nil:
+		// CohortAccessReason fixed the item's level; the item pays for it.
 	case arcanumCast || dragon.Free || FreeCast(choice) || MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice):
 		// CohortAccessReason fixed the level and checked the free use.
 	default:
@@ -1099,6 +1111,8 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	spent := 0
 	switch {
 	case IsRitualChoice(choice) || spell.Level == 0:
+	case item != nil:
+		r.SlotLevel = slot
 	case dragon.Free:
 		b.Features.DragonCompanionSpent = 1
 		r.SlotLevel = spell.Level
@@ -1176,6 +1190,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell {
 			c.Concentration.Choice = choice
 		}
+		if item != nil {
+			c.Concentration.ItemDC, c.Concentration.ItemAttack = item.SaveDC, item.Attack
+		}
 		if _, area := AreaSpellByID(spell.ID); (area || IsRepeatSpell(spell.ID)) && spell.Concentrates(slot) {
 			f.Area = &AreaCast{CastID: actionID, SlotLevel: r.SlotLevel}
 		}
@@ -1201,6 +1218,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}
 	switch {
+	case item != nil:
+		cost += item.costLine()
+		r.SourceIDs = append(r.SourceIDs, item.Source)
 	case dragon.Free:
 		cost += "; Dragon Companion at level 5, no spell slot, once per Long Rest"
 	case choice == CohortSpecies:

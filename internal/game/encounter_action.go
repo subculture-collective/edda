@@ -410,6 +410,11 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 }
 
 func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	if intent.ItemID != uuid.Nil {
+		if reason := itemCastRoute(intent, pc.Stats); reason != "" {
+			return refusedItemCast(ctx, campaign, pc, intent, reason)
+		}
+	}
 	if intent.Kind == srd521.SeemingDismiss {
 		return prepareSeemingDismiss(ctx, database, campaign, pc, intent, lock)
 	}

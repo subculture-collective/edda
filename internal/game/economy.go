@@ -47,6 +47,8 @@ type EconomyPlan struct {
 	Sales []EconomySale
 	// Repair is the vessel a paid repair restores.
 	Repair *RepairPlan
+	// Copy is the scroll whose spell a Wizard copies.
+	Copy *SpellbookCopyPlan
 	// Craft is the project a paid start opens.
 	Craft *CraftStartPlan
 	// Receipt and Narrative are the public history.
@@ -264,6 +266,8 @@ func prepareEconomy(ctx context.Context, database statedb.DBTX, campaign domain.
 		err = e.repair(ctx)
 	case srd521.CraftStart:
 		err = e.craftStart(ctx)
+	case srd521.SpellbookCopy:
+		err = e.copySpell(ctx)
 	default:
 		return result, e.refuse("Choose a supported coin action.")
 	}

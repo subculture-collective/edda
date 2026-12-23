@@ -741,7 +741,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	// A priced Material component the cast needs and doesn't use up must be
 	// among the caster's recorded items.
 	if need, ok := srd521.OwnedComponentOf(spell.ID); ok {
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, need.ItemID, need.MinGP, lock); err != nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, need.ItemID, need.MinGP, lock); err != nil {
 			return "", err
 		}
 		if plan.Material == nil {
@@ -1143,7 +1143,7 @@ func readDragonBreathGrant(ctx context.Context, database statedb.DBTX, campaign,
 		if err != nil || a == nil || a.CastID != c.ID || a.SlotLevel < 2 || srd521.SpellSaveDC(sheet) < 1 {
 			continue
 		}
-		candidate := &dragonBreathGrant{caster: caster, slot: a.SlotLevel, started: c.StartedAt, breath: srd521.DragonsBreathLive(c, recipient.String(), now), dc: srd521.SpellSaveDC(sheet), castID: c.ID}
+		candidate := &dragonBreathGrant{caster: caster, slot: a.SlotLevel, started: c.StartedAt, breath: srd521.DragonsBreathLive(c, recipient.String(), now), dc: c.SaveDCFor(srd521.DragonsBreathSpell, srd521.SpellSaveDC(sheet)), castID: c.ID}
 		// Two casters can grant the same recipient a breath. The stronger cast
 		// wins, then the most recent cast, then its stable UUID; this is both
 		// deterministic for projection and rechecked under confirmation lock.

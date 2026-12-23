@@ -20,14 +20,15 @@ var economyLabels = map[string]string{
 	srd521.ProvisionBuy:    "Food, Drink, and Lodging",
 	srd521.ShipRepair:      "Ship repair",
 	srd521.CraftStart:      "Crafting project",
+	srd521.SpellbookCopy:   "Copy a spell",
 }
 
 // confirmEconomy commits one prepared coin action in the confirmation
 // transaction: the coin counts, the used GM records, any lifestyle choice, item
-// transfer, ship repair or crafting project, and the private operands. The caller then writes the
+// transfer, ship repair, crafting project or copied scroll, and the private operands. The caller then writes the
 // public history. Each write checks that the row is still as it was prepared,
 // so any failure rolls the whole action back.
-func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, request PreparedAction) (*srd521.EconomyReceipt, error) {
+func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, request PreparedAction, dice srd521.Dice) (*srd521.EconomyReceipt, error) {
 	actorID, plan := pc.ID, prepared.Economy
 	if plan == nil {
 		return nil, ErrActionRefresh
@@ -130,6 +131,12 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			operands["incorporated_plate_id"] = plan.Craft.IncorporatedPlate
 		}
 	}
+	if plan.Copy != nil {
+		if err := commitSpellbookCopy(ctx, tx, campaignID, pc, plan, dice); err != nil {
+			return nil, err
+		}
+		operands["scroll_item_id"], operands["scroll_properties"] = plan.Copy.Item.ID, json.RawMessage(plan.Copy.Item.Properties)
+	}
 	encoded, err := json.Marshal(operands)
 	if err != nil {
 		return nil, err
@@ -164,11 +171,17 @@ func commitRepair(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return "", err
 	}
-	casting := envelope.Build.Casting
+	return expireConcentration(ctx, tx, campaignID, pc, &envelope.Build, after)
+}
+
+// expireConcentration ends the payer's Concentration when its spell ran out
+// before the clock reached after, and returns the spell's name.
+func expireConcentration(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, after int) (string, error) {
+	casting := build.Casting
 	if casting == nil || casting.Concentration == nil || casting.Concentration.ExpiresAt > after {
 		return "", nil
 	}
 	expired := srd521.ConcentrationLabel(casting.Concentration.Spell)
 	casting.Concentration = nil
-	return expired, saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP)
+	return expired, saveCaster(ctx, tx, campaignID, pc.ID, build, pc.HP)
 }

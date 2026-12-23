@@ -25,6 +25,8 @@ type CastingBuild struct {
 	Slots           int                     `json:"slots"`
 	Verbal          bool                    `json:"verbal"`
 	Somatic         bool                    `json:"somatic"`
+	// Item is the item this one casting comes from (item_casting.go).
+	Item *ItemCasting `json:"-"`
 }
 
 // Spell is a player-visible supported spell and its casting requirements.
@@ -51,6 +53,8 @@ type Spellcasting struct {
 	Ability  string         `json:"ability"`
 	Modifier Value          `json:"modifier"`
 	Spells   []Spell        `json:"spells"`
+	// Item is the item this one casting comes from (item_casting.go).
+	Item *ItemCasting `json:"-"`
 }
 
 // SpellReceipt records the healing roll and exact slot cost for durable replay.

@@ -22,6 +22,8 @@ type ActionIntent struct {
 	Skill     string    `json:"skill,omitempty"`
 	EntryID   string    `json:"entry_id,omitempty"`
 	SlotLevel int       `json:"slot_level,omitempty"`
+	// ItemID is the owned item a spell is cast from, such as a Spell Scroll.
+	ItemID uuid.UUID `json:"item_id,omitzero"`
 	// Quantity counts a food, drink or lodging purchase.
 	Quantity int `json:"quantity,omitempty"`
 	// Coins names the exact coins of a coin action. It states no price: the

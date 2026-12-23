@@ -140,12 +140,29 @@ func itemLines(item domain.Item) []string {
 	if isMagic && magic.Family == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
-	if fields["srd521_id"] == srd521.SpellScrollID && item.ID != uuid.Nil {
+	for _, cast := range item.Casts {
+		address := "  /spell scroll:" + item.ID.String()
+		if cast.Required {
+			address += ":<option>"
+		}
+		line := address + " casts " + cast.Label + " with no spell slot."
+		if cast.Level > 0 {
+			line = fmt.Sprintf("%s casts %s at level %d with no spell slot.", address, cast.Label, cast.Level)
+		}
+		if len(cast.Options) > 0 {
+			line += " Options: " + strings.Join(cast.Options, ", ") + "."
+		}
+		lines = append(lines, styles.Body.Render(line))
+	}
+	if fields["srd521_id"] == srd521.SpellScrollID && item.ID != uuid.Nil && len(item.Casts) == 0 {
 		if scroll, _ := fields[srd521.ItemScrollKey].(map[string]any); scroll["spell"] == srd521.SacredFlameSpell {
 			lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" lists creatures you can read it at."))
 		} else if scroll["spell"] == srd521.SanctuarySpell || scroll["spell"] == srd521.RevivifySpell {
 			lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" shows its save DC and attack bonus."))
 		}
+	}
+	if item.SpellbookCopy != "" {
+		lines = append(lines, styles.Body.Render("  /copy-spell "+item.ID.String()+" "+item.SpellbookCopy+"."))
 	}
 	// These rows already come from the current actor's private inventory.
 	owned := item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil

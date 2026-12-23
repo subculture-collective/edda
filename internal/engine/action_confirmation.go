@@ -1901,7 +1901,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		// An answer about one casting is spent with it.
-		if key := game.SpentScene(prepared.Cohort.Spell.ID, prepared.Cohort.Choice); key != "" {
+		if key := game.SpentScene(prepared.Cohort.Spell.ID, prepared.Cohort.Choice); key != "" && !failedScroll(cast) {
 			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-$3::text WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, key); err != nil {
 				return nil, err
 			}
@@ -1937,7 +1937,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += fmt.Sprintf(" Magic Initiate uses %d to %d; slots unchanged at %d.", effect.FeatUsesBefore, effect.FeatUsesAfter, effect.SlotsAfter)
 		}
 	} else if srd521.IsEconomy(request.Intent.Kind) {
-		coins, err := confirmEconomy(ctx, tx, campaignID, pc, prepared, request)
+		coins, err := confirmEconomy(ctx, tx, campaignID, pc, prepared, request, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -2197,9 +2197,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
 		}
-		for _, c := range effect.ItemRecharges {
-			narrative += fmt.Sprintf(" Dawn: the wand regains %d charges (%d to %d).", c.After-c.Before, c.Before, c.After)
-		}
+		narrative += dawnText(effect.ItemRecharges)
 	} else if srd521.IsCounterspell(request.Intent.Kind) {
 		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
 		if err != nil {
@@ -2268,10 +2266,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label = item, "srd_item", item.Item
-		narrative = item.Reason
-		for _, c := range item.Recharges {
-			narrative += fmt.Sprintf(" Dawn: the wand regains %d charges (%d to %d).", c.After-c.Before, c.Before, c.After)
-		}
+		narrative = item.Reason + dawnText(item.Recharges)
 	} else if request.Intent.Kind == srd521.ConsumableUse {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name
@@ -2541,14 +2536,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && prepared.LeveledCastAttempt(request.Intent) {
 		pendingCast := prepared.Counterspell != nil && request.TargetID == pc.ID && request.Intent.Kind == srd521.SpellCast
 		item, _ := receipt.(*srd521.ItemReceipt)
-		if !pendingCast && (prepared.Item == nil || prepared.Item.Scroll == nil || (item != nil && item.Scroll != nil && item.Scroll.Cast)) {
+		if !pendingCast && !failedScroll(receipt) && (prepared.Item == nil || prepared.Item.Scroll == nil || (item != nil && item.Scroll != nil && item.Scroll.Cast)) {
 			encounter.Budget.LeveledCast = true
 		}
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
 	castFromItem := prepared.Item != nil && prepared.IsCohortCast()
-	ordinaryReveal := castFromItem || endsInvisibility(request.Intent) || dealtDamageWithoutRoll(receipt)
+	ordinaryReveal := castFromItem || endsInvisibility(request.Intent) && !failedScroll(receipt) || dealtDamageWithoutRoll(receipt)
 	var revealSpells []string
 	if ordinaryReveal {
 		revealSpells = append(revealSpells, srd521.InvisibilitySpell)

@@ -73,55 +73,103 @@ that is taken off, sold or lost stops working at once, whatever removed it.
   spell's 1-minute effect on the wearer. During that minute, you can jump
   up to 30 feet once per turn for 10 feet of movement. Removing the ring
   prevents another cast and leaves the current effect in place.
-- **Spell Scroll**: plays Detect Magic (level 1) and Aid (level 2, the reader
-  only). A Thief reads with Intelligence: level 1 always succeeds, and higher
-  levels need an Intelligence (Arcana) check against 10 + the level. Anyone else
-  needs the spell on their class's printed list, and a check with their
-  spellcasting ability for a scroll above their highest slot level. The scroll is
-  used up whether the reading succeeds or fails. Other spells are refused before
-  any roll. Not during an encounter.
-- **Sacred Flame scroll**: any reader with Sacred Flame on its class list, or a
-  Thief with Use Magic Device, reads it at one creature it can see within 60
-  feet. In an encounter it spends the action and the target is a foe. Outside
-  one, a GM ruling must place the creature. The target makes the ordinary Sacred
-  Flame save. A Cleric reader's Potent Spellcasting applies; the Improved Blessed
-  Strikes Temporary Hit Points are not offered.
-- **Light scroll**. A Thief with Use Magic Device can read a level 0 Light
-  scroll with Intelligence. The item entry is `<id>:light-<color>`. In the web action menu, choose **Read Spell Scroll
-  (Light)** with an explicit color, preview it, choose one offered object, then
-  confirm or cancel. It casts Light for one hour with no slot or components and
-  consumes the scroll. Reload safely restores the receipt. The source does not
-  grant learned spells, prepared spells or Spellcasting. Cover and dismiss the
-  resulting Light through the existing active-Light controls.
+- **Spell Scroll**: a character who casts spells casts the scroll's spell as the
+  [next section](#casting-from-a-spell-scroll) says. A Thief with Use Magic
+  Device who casts no spells of their own reads four of them by using the item:
+  - Detect Magic (level 1) and Aid (level 2, the reader only), outside
+    encounters. Detect Magic always succeeds; Aid needs an Intelligence (Arcana)
+    check, DC 12, and the scroll disintegrates if it fails.
+  - Sacred Flame, at one creature within 60 feet that the Thief can see. In an
+    encounter it spends the action and the target is a foe.
+  - Light, on one offered object, for one hour. The item entry is
+    `<id>:light-<color>`. The active-Light controls cover and dismiss it.
 - **Fast Hands** (`:fast-hands`): a Thief uses the whistle or the wand with the
   Bonus Action instead.
 
 In an encounter, `item-use` spends from the turn budget. The whistle spends the
 action, and Fast Hands or the ring spends the Bonus Action.
 
+### Casting from a Spell Scroll
+
+A spellcaster casts most of the spells Edda plays from a scroll, in or out of an
+encounter. The spell must be on the character's class list; it doesn't have to
+be prepared or known. A Thief with Use Magic Device who casts through a feat or a
+species reads any scroll, with Intelligence.
+
+- **Cost.** The spell's own casting time, and the scroll. It spends no spell slot
+  and needs no Material component, not even a costly one. Verbal and Somatic
+  components still apply, and so do Silence and armor without training.
+- **Values.** The spell is cast at the scroll's level with the scroll's save DC
+  and attack bonus. Healing and damage still add the reader's own modifier. A
+  spell that lasts keeps the scroll's save DC and attack bonus for its later saves
+  and attacks.
+- **Reading check.** A spell above the levels the reader can normally cast needs a
+  check with their spellcasting ability, DC 10 + the spell's level. If it fails,
+  the action is spent and the spell vanishes from the scroll. A Thief's check is
+  Intelligence (Arcana), for every scroll above level 1, and a failure
+  disintegrates the scroll.
+- **Encounters.** A scroll spends no slot, so it doesn't count toward the one
+  spell slot a turn allows.
+- **Later uses.** A caster who doesn't have the spell still gets its later uses on
+  the sheet while it lasts, such as another Vampiric Touch attack.
+
+**Not played from a scroll:** Metamagic; Rituals; the Reaction spells Counterspell,
+Feather Fall, Hellish Rebuke and Shield; Bless, Light and True Strike; and spells
+that wait for a GM ruling or act later without Concentration, such as Detect
+Thoughts, Find Familiar, Major Image and Scrying. The preview gives the reason
+before anything is rolled or spent.
+
+An `action-preview` request names the spell in `entry_id` and the scroll in
+`item_id`. The inventory response lists each scroll's spell under `spells`, with
+its options and level.
+
+A Cleric reader's Potent Spellcasting applies to a Sacred Flame scroll. The
+Improved Blessed Strikes Temporary Hit Points aren't offered.
+
 ### Scribed Spell Scrolls
 
 A found scroll uses the printed save DC and attack bonus for its spell level, and
-its cantrip works at the reader's level. A scroll that [a Cleric
-scribed](crafting-actions.md#scribe-a-cleric-scroll) (#2118) uses the values
+its cantrip works at the reader's level. A scroll that a character
+[scribed](crafting-actions.md#scribe-a-cleric-scroll) (#2118) uses the values
 saved on it instead: the scribe's save DC, attack bonus and, for a cantrip, level.
 For example, Sacred Flame scribed at level 5 with DC 14 deals 2d8 for a level 1
 reader.
 
-The saved values change nothing else: who can read the scroll, the check for a
-spell above the reader's highest slot level (DC 10 + the level), the casting time
-and the scroll being used up stay the same. Values come only from the item row.
-If they don't fit the scroll, it can't be read, and Edda doesn't fall back to the
-printed table.
+The saved values change nothing else: who can read the scroll, the reading check,
+the casting time and the scroll being used up stay the same. Values come only from
+the item row. If they don't fit the scroll, it can't be read, and Edda doesn't fall
+back to the printed table.
 
-Sanctuary and Revivify scrolls show their values and are refused before any cost,
-because Edda has no scroll effect for them yet. An Eldritch Blast scroll can't be
-read either.
+A Sanctuary scroll shows its values and is refused before any cost, because Edda
+doesn't play Sanctuary yet.
+
+### Copying a scroll into a spellbook
+
+A Wizard copies the spell on a Spell Scroll into their own spellbook (SRD 5.2.1
+pp. 77, 244). It costs coins, so it is one of the
+[coin actions](coin-actions.md#intents): `spellbook-copy`, with the scroll's ID in
+`entry_id`.
+
+- **Which scrolls.** A Wizard spell of level 1 or higher that the book doesn't
+  hold yet, of a level the Wizard has spell slots for. A spell that Edda doesn't
+  play can be copied too.
+- **Cost.** 2 hours and 50 GP per spell level. The spell's own level counts, even
+  for a scroll that casts it at a higher one.
+- **Check.** Intelligence (Arcana), DC 10 + the spell's level. On a success the
+  spell is in the book, and the Wizard can prepare it after the next Long Rest.
+- **Failure.** The scroll is destroyed either way. The source doesn't say what
+  happens to the time and the coins on a failure, so Edda spends them too. The
+  preview says so before anything is rolled.
+- **Time.** The hours pass on the campaign clock. A Concentration spell that runs
+  out meanwhile ends, and a dawn recharges wands.
+
+It is refused in an encounter and while the Wizard is Blinded. The inventory
+response lists what a copy takes under `spellbook_copy`.
 
 ## Dawn
 
-Dawn is 06:00 campaign time. When a rest or an attunement hour passes a dawn,
-each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
+Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
+passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
 event. The receipt lists the recharges (`item_recharges` or `recharges`).
 
 ## Limits
@@ -132,8 +180,11 @@ event. The receipt lists the recharges (`item_recharges` or `recharges`).
 - A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
   [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.
-- Spell Scrolls cast only Detect Magic, Aid, Sacred Flame and the bounded Thief
-  Light fixture. Other spells need the spell cohort to accept a scroll caster.
+- A Thief who casts no spells of their own reads only the four scrolls listed
+  under [Actions](#actions).
+- A failed reading takes no campaign time outside an encounter.
+- A scroll bought through the GM's magic item trade names no spell, so it can't be
+  read.
 
 ## Controls
 
@@ -148,12 +199,19 @@ In the terminal, the inventory lists the command for each item: `/don ITEM-ID`,
 `/confirm-attune` or `/cancel-attune`.
 
 To use an item, open **Magic items** in the web action menu. In the terminal, use
-`/item <id>` for the ring, then `/confirm-item` or `/cancel-item`. For a
-Light scroll, use `/scroll-light <id> <color>` to list eligible objects, then
-append the object number. Use `/confirm-light` or `/cancel-light`.
-For a Sacred Flame scroll, use `/spell scroll:<item UUID>` and the target, then
-`/confirm-spell` or `/cancel-spell`; the inventory lists the command.
+`/item <id>` for the ring, then `/confirm-item` or `/cancel-item`.
+
+A caster's scroll is under **Spells from items** in the web action menu. In the
+terminal, the inventory lists its command: `/spell scroll:<item UUID>` lists the
+targets, and `:<option>` after the UUID names one of the spell's options. Then use
+`/confirm-spell` or `/cancel-spell`. For a Thief who casts no spells, **Magic
+items** offers **Read …**, and `/scroll-light <id> <color>` lists the objects for
+Light; append the object number, then use `/confirm-light` or `/cancel-light`.
 See [Light](spell-actions.md) for the active effect controls.
+
+To copy a scroll, choose it under **Copy into your spellbook** in the web action
+menu. In the terminal, use `/copy-spell <item UUID>`, then `/confirm-coins` or
+`/cancel-coins`.
 
 ### Wand of Magic Missiles (#2069, #2070)
 

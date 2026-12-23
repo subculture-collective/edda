@@ -111,8 +111,9 @@ export interface Spellcasting {
  ability: string;
  modifier: DerivedValue;
  choices?: { divine_order: string; cantrips: string[]; prepared_spells: string[]; magic_initiate_cantrips: string[]; magic_initiate_spell: string; magic_initiate_ability: string; magic_initiate_uses: number };
- spells: { granted_action?: boolean; playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string; choices?: { id: string; label: string; slotless?: boolean }[]; choice_required?: boolean }[];
+ spells: ListedSpell[];
 }
+export interface ListedSpell { granted_action?: boolean; playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string; choices?: { id: string; label: string; slotless?: boolean }[]; choice_required?: boolean }
 // One saved spell cohort cast. The server words every outcome.
 export interface CohortCastReceipt {
   rules_version: string; kind: string; spell: string; label: string; choice?: string; slot_level: number;
@@ -143,9 +144,12 @@ export interface VesselRepair {
   row: string; repaired: number; hit_points_before: number; hit_points_after: number; hit_points_maximum: number;
   abundant: boolean; price_cp: number; seconds: number; time_before: number; time_after: number; expired?: string;
 }
+/** What copying a scroll's spell into the owner's spellbook takes. */
+export interface ScrollCopy { spell: string; name: string; level: number; dc: number; hours: number; price_cp: number }
+export interface SpellbookCopyReceipt extends ScrollCopy { check: CheckReceipt; copied: boolean; time_before: number; time_after: number; expired?: string }
 export interface CoinReceipt {
   rules_version: string; kind: string; reason: string; item?: string; quantity?: number;
-  included?: boolean; period_id?: string; mark_id?: string; repair?: VesselRepair; source_ids: string[];
+  included?: boolean; period_id?: string; mark_id?: string; repair?: VesselRepair; copy?: SpellbookCopyReceipt; source_ids: string[];
 }
 export interface CraftReceipt {
   rules_version: string; kind: string; reason: string; item: string; day: number; hours: number;
@@ -463,6 +467,10 @@ export interface ItemResponse {
   properties: Record<string, unknown>;
   equipped: boolean;
   quantity: number;
+  /** The spells its owner can cast from it; slot_levels holds the level it casts at. */
+  spells?: ListedSpell[];
+  /** Set on a scroll its owner, a Wizard, can copy into a spellbook. */
+  spellbook_copy?: ScrollCopy;
   /** Set for a magic item Edda plays. */
   magic_item?: {
     id: string;
@@ -950,6 +958,8 @@ export interface ActionIntent {
   ability?: string;
   skill?: string;
   entry_id?: string;
+  /** The owned item a spell is cast from. */
+  item_id?: string;
   slot_level?: number;
   quantity?: number;
   coins?: CoinTender;

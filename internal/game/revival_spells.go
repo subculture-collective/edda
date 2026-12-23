@@ -81,7 +81,7 @@ func prepareRestoration(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.Spell.ID == srd521.TrueResurrectionSpell {
 		gp = srd521.TrueResurrectionDiamondMinGP
 	}
-	if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, gp, lock); err != nil {
+	if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, gp, lock); err != nil {
 		return "", err
 	}
 	switch {

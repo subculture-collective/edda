@@ -73,3 +73,105 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`casts the spell a scroll holds from the list of spells at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const requests: Record<string, unknown>[] = [];
+    const fireball = { playable: true, id: 'fireball', label: 'Fireball', known: false, prepared: false, components: [], components_available: true, slot_levels: [3], source_id: 'srd-5.2.1:content/spells/fireball' };
+    await page.route(path + '/character/inventory', route => route.fulfill({ json: [{ ...scroll('fire', 'Fireball', 'fireball', 3, requests.length ? 0 : 1), name: 'Spell Scroll of Fireball', spells: [fireball] }] }));
+    await page.route(path + '/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, resources: [], capabilities: [] } } }));
+    await page.route(path + '/character/action-preview?*', route => {
+      const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+      expect(query).toEqual({ actor_id: 'hero', kind: 'spell-cast', entry_id: 'fireball', item_id: 'fire' });
+      return route.fulfill({ json: {
+        intent: { ...query, slot_level: 3 }, rules_version: 'srd-5.2.1', available: true, expected_revision: 'space-v1:x', targets: [{ id: 'ghoul', label: 'Ghoul' }],
+        options: ['Read the Spell Scroll of Fireball (level 3): no slot or Material component; save DC 15, attack bonus +7.'],
+        costs: [{ resource_id: 'magic-action', amount: 1 }, { resource_id: 'item:fire', amount: 1 }], cost_status: 'fixture-only', source_ids: ['srd-5.2.1:content/items/spell-scroll'],
+      } });
+    });
+    await page.route(path + '/action?*', route => route.fulfill({ json: null }));
+    await page.route(path + '/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      requests.push(request);
+      return route.fulfill({ json: { action_id: request.action_id, turn_number: 2, narrative: 'Fireball: 28 fire damage; cast from a Spell Scroll, no spell slot or Material component.', combat_active: false, state_changes: [], resolution_events: [] } });
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const action = page.getByLabel('Character action');
+    await expect(action.locator('option', { hasText: 'Use Spell Scroll' })).toHaveCount(0);
+    await action.selectOption({ label: 'Fireball from Spell Scroll of Fireball (level 3, no spell slot)' });
+    await expect(page.getByLabel('Spell slot level')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByText('save DC 15, attack bonus +7')).toBeVisible();
+    await expect(page.getByText('Spell Scroll of Fireball: 1')).toBeVisible();
+    await page.getByLabel('Spell target').selectOption('ghoul');
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(action.locator('option', { hasText: 'Fireball' })).toHaveCount(0);
+    expect(requests).toEqual([{ action_id: expect.stringMatching(/^[0-9a-f-]{36}$/), expected_revision: 'space-v1:x', intent: { actor_id: 'hero', kind: 'spell-cast', entry_id: 'fireball', item_id: 'fire', slot_level: 3 }, target_id: 'ghoul' }]);
+    expect(game.actions).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`copies a scroll's spell into the spellbook at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const requests: Record<string, unknown>[] = [];
+    const previews: Record<string, string>[] = [];
+    const coins = (counts: object) => ({ pp: 0, gp: 0, ep: 0, sp: 0, cp: 0, ...counts });
+    const copy = { spell: 'fireball', name: 'Fireball', level: 3, dc: 13, hours: 6, price_cp: 15000 };
+    const narrative = 'Mira copied Fireball into a spellbook.';
+    let saved: unknown = null;
+    await page.route(path + '/character/inventory', route => route.fulfill({ json: [
+      { ...scroll('fire', 'Fireball', 'fireball', 3, saved ? 0 : 1), name: 'Spell Scroll of Fireball', spellbook_copy: copy },
+      { ...scroll('ward', 'Sanctuary', 'sanctuary', 1, 1), name: 'Spell Scroll of Sanctuary' },
+    ] }));
+    await page.route(path + '/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, resources: [], capabilities: [], economy: {
+      purse: { coins: coins({ gp: saved ? 50 : 200 }), value_cp: saved ? 5000 : 20000, count: saved ? 50 : 200, weight_pounds_numerator: saved ? 1 : 4, weight_pounds_denominator: 1 },
+    } } } }));
+    await page.route(path + '/character/action-preview?*', route => {
+      const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+      previews.push(query);
+      return route.fulfill({ json: {
+        intent: { ...query, coins: { paid: coins({ gp: 150 }), change: coins({}), received: coins({}) } }, rules_version: 'srd-5.2.1', available: true, expected_revision: 'economy-v1:x', targets: [], costs: [], cost_status: 'coins',
+        options: ['Copy Fireball (level 3) from the scroll into your spellbook: 6 hours and 150 GP.', 'Intelligence (Arcana) check +8 against DC 13.', 'Hand over 150 GP; change returned: no coins. You will then hold 50 GP.'],
+        source_ids: ['srd-5.2.1:content/items/spell-scroll'],
+      } });
+    });
+    await page.route(path + '/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route(path + '/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      requests.push(request);
+      saved = { action_id: request.action_id, turn_number: 2, narrative, combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_coins', label: 'Coins', outcome: 'A spell was copied.', details: { receipt: {
+        rules_version: 'srd-5.2.1', kind: 'spellbook-copy', reason: 'Fireball is in the spellbook; the scroll is used up.', source_ids: ['srd-5.2.1:content/items/spell-scroll'],
+        copy: { ...copy, copied: true, time_before: 0, time_after: 21600, expired: 'Detect Magic', check: { rules_version: 'srd-5.2.1', kind: 'ability-check', ability: 'intelligence', skill: 'arcana', mode: 'ordinary', dice: [{ sides: 20, value: 12, kept: true }], modifier: { value: 8, derivation: [] }, total: 20, dc: 13, outcome: 'success', source_ids: [] } },
+      } } }] };
+      return route.fulfill({ json: saved });
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const action = page.getByLabel('Character action');
+    const copies = action.locator('optgroup[label="Copy into your spellbook"] option');
+    await expect(copies).toHaveText(['Fireball from Spell Scroll of Fireball · 6 hours, 150 GP']);
+    await action.selectOption('spellbook-copy:fire');
+    await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+    await expect(page.getByText('6 hours and 150 GP.')).toBeVisible();
+    await expect(page.getByText('You will then hold 50 GP.', { exact: false })).toBeVisible();
+    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'spellbook-copy', entry_id: 'fire' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(copies).toHaveCount(0);
+    expect(requests).toEqual([{ action_id: expect.stringMatching(/^[0-9a-f-]{36}$/), expected_revision: 'economy-v1:x', intent: { actor_id: 'hero', kind: 'spellbook-copy', entry_id: 'fire', coins: { paid: coins({ gp: 150 }), change: coins({}), received: coins({}) } } }]);
+
+    // The receipt shows the check and what ran out meanwhile.
+    const receipt = page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved coin receipt');
+    await expect(receipt).toContainText('Fireball is in the spellbook; the scroll is used up.');
+    await expect(receipt).toContainText('Detect Magic expired.');
+    await expect(receipt).toContainText('arcana check: 20 · success');
+    expect(game.actions).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

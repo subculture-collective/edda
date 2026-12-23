@@ -42,7 +42,7 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. A scroll is /spell scroll:<item ID>[:<option>], with no slot. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -379,6 +379,9 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 	limit := max(1, preview.MaxTargets)
 	if len(msg.picks) == 0 {
 		lines := []string{fmt.Sprintf("Known targets (choose up to %d):", limit)}
+		if preview.Intent.ItemID != uuid.Nil && len(preview.Options) > 0 {
+			lines = append([]string{preview.Options[0]}, lines...)
+		}
 		if preview.Intent.EntryID == srd521.PrayerOfHealingSpell {
 			lines = append(lines, "Optionally use target:dice to spend that many of the target's Hit Dice, for example 2:1.")
 		}

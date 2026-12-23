@@ -33,6 +33,9 @@ type SpellZone struct {
 	// DC is the caster's spell save DC, which a creature restrained by the
 	// zone's webs must beat to break free. It is never shown.
 	DC int `json:"dc,omitempty"`
+	// ItemDC is the save DC of the item the zone was cast from, which its later
+	// saves keep; without one they use the caster's.
+	ItemDC int `json:"item_dc,omitempty"`
 	// EndsRound and EndsTurn name the turn at whose start a Ground zone has run
 	// out.
 	EndsRound int `json:"ends_round,omitempty"`

@@ -45,9 +45,9 @@ type coinConfirmedMsg struct {
 	err    error
 }
 
-const coinUsage = "Coins: /coins · /pay · /lifestyle NAME · /provision ROW QUANTITY · /buy OFFER · /sell OFFER [item N]; the preview picks coins that fit, or name them after the command as 2pp 5gp [change 5gp]; then /confirm-coins or /cancel-coins."
+const coinUsage = "Coins: /coins · /pay · /lifestyle NAME · /provision ROW QUANTITY · /buy OFFER · /sell OFFER [item N] · /copy-spell SCROLL-ID; the preview picks coins that fit, or name them after the command as 2pp 5gp [change 5gp]; then /confirm-coins or /cancel-coins."
 
-var coinCommands = []string{"/coins", "/pay", "/lifestyle", "/provision", "/buy", "/sell", "/confirm-coins", "/cancel-coins"}
+var coinCommands = []string{"/coins", "/pay", "/lifestyle", "/provision", "/buy", "/sell", "/copy-spell", "/confirm-coins", "/cancel-coins"}
 
 // updateCoins handles the coin commands and their results. It reports whether
 // the message belonged to them.
@@ -149,13 +149,15 @@ func parseCoinCommand(fields []string) (coinCommand, error) {
 	switch command {
 	case "/pay":
 		c.intent.Kind = srd521.CoinPayment
-	case "/lifestyle", "/provision", "/buy", "/sell":
+	case "/lifestyle", "/provision", "/buy", "/sell", "/copy-spell":
 		if len(args) == 0 {
 			return c, errors.New("missing argument")
 		}
 		switch command {
 		case "/lifestyle":
 			c.intent.Kind, c.intent.EntryID, args = srd521.LifestyleChoose, args[0], args[1:]
+		case "/copy-spell":
+			c.intent.Kind, c.intent.EntryID, args = srd521.SpellbookCopy, args[0], args[1:]
 		case "/provision":
 			if len(args) < 2 {
 				return c, errors.New("name the row and quantity")
