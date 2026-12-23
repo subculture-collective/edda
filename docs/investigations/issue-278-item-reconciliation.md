@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 118 | 35 | 360 | 513 |
-| Mechanic keys | 150 | 183 | 1,002 | 1,335 |
+| Variants | 131 | 37 | 345 | 513 |
+| Mechanic keys | 168 | 200 | 967 | 1,335 |
 
 What runs today:
 
@@ -75,13 +75,17 @@ What runs today:
   - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
     Protection, Ring of Jumping, Headband of Intellect, Gauntlets of Ogre Power,
     the Belts of Giant Strength, Bracers of Defense, the Wands of Magic Missiles,
-    Fireballs, Lightning Bolts, Paralysis and Web, and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
+    Binding, Fear, Fireballs, Lightning Bolts, Paralysis and Web, the Rod of
+    Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
+    Crystal Ball, Eyes of Charming, Hat of Disguise, Helm of Comprehending
+    Languages, Medallion of Thoughts, Rings of Animal Influence and Water Walking,
+    and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
     can copy it into a spellbook. A spell Edda doesn't play yet stays with that
     spell's own item;
   - partial, because the damage type must be recorded on the item: Ring of
     Resistance and Armor of Resistance;
-  - partial because a character who casts no spells of their own can't cast from
-    them yet: Wand of Binding and Wand of Fear;
+  - partial because they cast their spells and lack something else: the Crystal
+    Balls of Mind Reading, Telepathy and True Seeing, and the Helm of Telepathy;
   - partial for other gaps: Wand of Magic Detection.
 
 - **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).
@@ -97,10 +101,9 @@ tracker items come first:
 - the Warlock shared gear items #1719–#1731 (Dagger, Orb focus,
   Book, Scholar's Pack, Backpack, writing supplies, Lamp and Oil, Tinderbox,
   Glass Bottle), all under gate #1747;
-- Hat of Disguise #2051 (tracker #2168);
 - the Druidic Focus item #984 and #2121 for every tool's Craft entries.
 
-36 unsupported records have an existing owner. The Backpack, Lamp, Oil and
+35 unsupported records have an existing owner. The Backpack, Lamp, Oil and
 Tinderbox records are still marked unavailable although
 [item-activation.md](../item-activation.md) describes what plays today; refresh
 them with the next change to that gear. The rest, and the gaps the

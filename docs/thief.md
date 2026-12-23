@@ -103,18 +103,12 @@ becomes 4d6). It needs a hidden Rogue to mean anything:
   spell on their class list and, above the level they can normally cast, a check
   with their spellcasting ability, whose failure removes the spell. A spell whose
   effect Edda does not play (`EffectQualified` false) is refused before any roll.
-  The item action saves the spell effect and consumes the scroll together.
-- **Aid scroll** (`ScrollAid`): DC 12, up to three creatures within 30 feet, +5 to
-  Hit Point maximum and current Hit Points for 8 hours through the Aid spell's
-  own stacking. Four targets or 31 feet are refused before any roll.
-- **Detect Magic scroll** (`ScrollDetectMagic`, `StudyScrollDetectMagic`):
-  Intelligence, a concentration of up to 10 minutes, no slot, no Ritual; the study
-  discloses only visible sensed subjects.
-- **Light scroll (#1134)**. A level 13 or higher Thief chooses a color and
-  touches one eligible object. The scroll supplies the cantrip. The Thief
-  spends no slot, gains no Spellcasting feature and makes no Arcana check.
-  Casting again replaces the previous Light. Incapacitation blocks voluntary
-  dismissal and leaves the light shining until it expires or is covered.
+  The cast saves the spell's effect and consumes the scroll together.
+- **What a scroll casts.** The Thief casts the scroll's spell the way any
+  [scroll is cast](item-activation.md#casting-from-a-spell-scroll), with
+  Intelligence and without needing a spell of their own. A spell that lasts saves
+  its cast entitlement on the character; the sheet shows spellcasting only while
+  the spell is live.
 
 ## Items worn while attuned (#1144–#1147)
 
@@ -151,5 +145,5 @@ confirming. The other features are read only on the sheet.
 Tests: `thief_test.go`, `thief_items_test.go`, `use_magic_device_test.go`,
 `rogue_progression_test.go`, `combat/hide_test.go`, `frontend/tests/ActionPreview.test.tsx`;
 PostgreSQL `TestIntegrationSubclassChoice` (Thief), the class and multiclass
-advancement tables (Rogue), `TestIntegrationThiefScrollLight`,
+advancement tables (Rogue), `TestIntegrationSpellScrollsForAThief`, `TestIntegrationLastingScrollsForAThief`,
 `TestIntegrationRingJumpMovement` and `TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn`.

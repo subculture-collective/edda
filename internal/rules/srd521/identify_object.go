@@ -132,7 +132,7 @@ func IdentifyMagicItem(properties []byte) (IdentifiedObject, bool) {
 	}
 	gives, attunement := item.Gives(), item.NeedsAttunement()
 	var charges *int
-	if IsChargedItem(item.Family) {
+	if IsSpellItem(item.Family) {
 		record, ok := DecodeItemRecord("", properties, true, false)
 		if !ok {
 			return IdentifiedObject{}, false

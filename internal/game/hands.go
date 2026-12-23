@@ -287,14 +287,14 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 	}
 	somatic, material := false, false
 	switch {
-	case itemCasts(intent, result):
+	case intent.Kind == srd521.ItemUse:
 		return "", nil
 	case result.IsCohortCast():
 		c := result.Cohort
 		if !c.Spell.NeedsComponents(c.Choice) || c.Metamagic.Has("subtle-spell") {
 			return "", nil
 		}
-		somatic, material = c.Spell.Somatic, c.Spell.MaterialText != "" && intent.Kind != srd521.ItemUse
+		somatic, material = c.Spell.Somatic, c.Spell.MaterialText != ""
 		if c.Item != nil {
 			printed, _ := srd521.CohortSpellByID(c.Spell.ID)
 			material = printed.MaterialText != ""

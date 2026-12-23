@@ -71,6 +71,8 @@ type ItemFacts struct {
 	Charges *int
 	// Recharged lists the authoritative recharge events already applied.
 	Recharged []string
+	// Spent are the spells the item can't cast again until the next dawn.
+	Spent []string
 }
 
 // ---- Signal Whistle (Utilize; PDF p. 99) ----
@@ -236,8 +238,10 @@ var attunableItems = sync.OnceValue(func() map[string]bool {
 			families[family] = true
 		}
 	}
-	for family := range chargedItems {
-		families[family] = true
+	for family, item := range spellItems {
+		if !item.open {
+			families[family] = true
+		}
 	}
 	return families
 })
@@ -256,6 +260,8 @@ func AttuneReason(sheet *CharacterSheet, current []Attunement, req AttuneRequest
 	switch {
 	case !req.Owned || req.Instance == "":
 		return "You can attune only to an item you own."
+	case spellItems[req.ID].open:
+		return "The " + itemLabel(req.ID) + " needs no attunement."
 	case !Attunable(req.ID):
 		return "Edda does not attune to that item."
 	case CanAttuneTo(sheet, req.ID) != "":

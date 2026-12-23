@@ -69,7 +69,10 @@ func prepareDisguiseSelf(ctx context.Context, db statedb.DBTX, campaign domain.C
 func VerifiedDisguise(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, m srd521.DisguiseMark) bool {
 	var input string
 	var raw []byte
-	if db.QueryRow(ctx, `SELECT player_input,final_result#>'{AppliedToolCalls,0,Result,receipt,disguise_self}' FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, m.Cast).Scan(&input, &raw) != nil {
+	// A disguise cast from a Hat of Disguise ends when the hat comes off.
+	var worn bool
+	if db.QueryRow(ctx, `SELECT player_input,receipt->'disguise_self',receipt->'charges' IS NULL OR EXISTS(SELECT 1 FROM items i WHERE i.id::text=receipt#>>'{charges,item_id}' AND i.player_character_id=$3 AND i.equipped AND i.quantity>0)
+		FROM (SELECT player_input,final_result#>'{AppliedToolCalls,0,Result,receipt}' AS receipt FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed') a`, campaign, m.Cast, m.Caster).Scan(&input, &raw, &worn) != nil || !worn {
 		return false
 	}
 	var req struct {

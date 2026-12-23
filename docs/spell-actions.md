@@ -231,10 +231,7 @@ the object.
   pixels against API doubles, including a lost cast response.
 - **TUI.** `/light` shows the active Light and its expiry. `/light <color>`
   lists the eligible objects and `/light <color> <number>` previews the cast.
-  A Thief with Use Magic Device can use `/scroll-light <item-id> <color>`
-  to list targets and add the object number to preview reading the scroll.
-  The scroll saves its effect in `stats.srd521_scroll_light` so the Rogue
-  needs no spellcasting record.
+  A scroll of Light is cast with `/spell scroll:<item-id>:<color>`.
   `/cover-light`, `/uncover-light` and `/dismiss-light` preview those changes.
   `/confirm-light` commits and retries with the same action ID;
   `/cancel-light` drops the preview. The commands act for the campaign owner's

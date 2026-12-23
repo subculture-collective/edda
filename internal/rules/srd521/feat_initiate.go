@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -130,6 +131,61 @@ func isInitiateCaster(b *Build) bool {
 // Spellcasting, with the component access every other new caster has.
 func initiateCasting() *CastingBuild {
 	return &CastingBuild{Verbal: true, Somatic: true, Focus: true, SpellCohort: &SpellCohortFixture{Profile: InitiateCastProfile, Entitled: true, Spells: []string{}}}
+}
+
+// CastsFromItems reports a class record that can cast a spell an item holds:
+// any with a cast entitlement, or one of a class without Spellcasting, which
+// gets its entitlement with the first cast (BindItemCaster).
+func CastsFromItems(b *Build) bool {
+	return b != nil && (b.Casting != nil && b.Casting.SpellCohort != nil || castsNothing(b))
+}
+
+// castsNothing reports a class record with no way to cast a spell of its own.
+func castsNothing(b *Build) bool {
+	return classFeats(b) != nil && b.Casting == nil && !slices.Contains(spellcastingClasses, b.Class) && b.Class != "warlock"
+}
+
+// itemSpellcasting is the spellcasting of a character who has none and casts
+// from an item: the source gives it a modifier of +0 and its own Proficiency
+// Bonus (SRD 5.2.1 pp. 205-206).
+func itemSpellcasting() *Spellcasting { return &Spellcasting{Spells: []Spell{}} }
+
+// WithItemCaster returns the stats with the cast entitlement casting from an item
+// needs, for a character with no spells of its own, and unchanged for anyone else.
+func WithItemCaster(stats []byte) []byte {
+	var envelope map[string]json.RawMessage
+	var build map[string]json.RawMessage
+	if b := readBuild(stats); b == nil || !castsNothing(b) || json.Unmarshal(stats, &envelope) != nil || json.Unmarshal(envelope["srd521"], &build) != nil {
+		return stats
+	}
+	casting, err := json.Marshal(initiateCasting())
+	if err != nil {
+		return stats
+	}
+	build["casting"] = casting
+	if envelope["srd521"], err = json.Marshal(build); err != nil {
+		return stats
+	}
+	with, err := json.Marshal(envelope)
+	if err != nil {
+		return stats
+	}
+	return with
+}
+
+// BindItemCaster gives a character with no spells of its own what casting from an
+// item needs: a cast entitlement, which the cast saves, and spellcasting for
+// this one sheet.
+func BindItemCaster(b *Build, sheet *CharacterSheet) {
+	if b == nil || sheet == nil {
+		return
+	}
+	if castsNothing(b) {
+		b.Casting = initiateCasting()
+	}
+	if sheet.Spellcasting == nil && isInitiateCaster(b) {
+		sheet.Spellcasting = itemSpellcasting()
+	}
 }
 
 // initiateSlotTable is the spell slot table of the fixture's class: the full
@@ -398,6 +454,11 @@ func projectInitiateCasting(sheet *CharacterSheet, b *Build, level int) error {
 	}
 	grants := spellGrants(b, level)
 	if len(grants) == 0 {
+		// Without a spell of its own, a character has one only while a spell an
+		// item cast is live.
+		if b.Casting.Concentration != nil || len(f.ItemEffects) > 0 {
+			sheet.Spellcasting, sheet.Concentration = itemSpellcasting(), b.Casting.Concentration
+		}
 		return nil
 	}
 	sheet.Spellcasting = &Spellcasting{Ability: grants[0].ability, Modifier: sheet.Abilities[grants[0].ability].Modifier, Spells: []Spell{}}

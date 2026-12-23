@@ -226,7 +226,7 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return result, nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || sheet.Spellcasting == nil {
+	if err != nil || sheet.Spellcasting == nil && !fromItem {
 		return result, nil
 	}
 	var envelope struct {

@@ -71,17 +71,12 @@ func WithSilence(ctx context.Context, database statedb.DBTX, campaignID, id uuid
 	return r.After, nil
 }
 
-// itemCasts reports a spell cast from a magic item, which needs none of its
-// components (SRD 5.2.1 p. 206). A Spell Scroll waives only the Material ones.
-func itemCasts(intent ActionIntent, result *StoredAction) bool {
-	return intent.Kind == srd521.ItemUse && (result.Item == nil || result.Item.Scroll == nil)
-}
-
 // silenceGate refuses a casting with a Verbal component from inside a Silence.
 func silenceGate(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) (string, error) {
 	verbal := false
 	switch {
-	case itemCasts(intent, result):
+	case intent.Kind == srd521.ItemUse:
+		// An item's own use needs none of its spell's components (SRD 5.2.1 p. 206).
 		return "", nil
 	case result.IsCohortCast():
 		c := result.Cohort
@@ -91,9 +86,6 @@ func silenceGate(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 		verbal = err != nil || srd521.SpellNeedsVerbal(sheet, intent.EntryID)
 	case intent.Kind == combat.EncounterShield, intent.Kind == combat.EncounterHellishRebuke:
 		verbal = true
-	case intent.Kind == srd521.ItemUse:
-		// Every Spell Scroll spell Edda reads has a Verbal component.
-		verbal = result.Item != nil && result.Item.Scroll != nil
 	}
 	if !verbal {
 		return "", nil

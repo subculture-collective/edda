@@ -23,7 +23,7 @@ type lightMock struct {
 func (m *lightMock) PreviewLight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.StoredAction, error) {
 	m.intents = append(m.intents, intent)
 	p := &game.ActionPreview{Available: true, ExpectedRevision: "light", Intent: intent, Options: []string{"Light ruling for " + intent.Kind + "."}}
-	if intent.Kind == srd521.SpellCast || intent.Kind == srd521.ItemUse {
+	if intent.Kind == srd521.SpellCast {
 		p.Targets = []game.ActionTarget{{ID: m.torch, Label: "Torch (carried; touch)"}, {ID: m.mace, Label: "Mace (carried; touch)"}, {ID: m.stone, Label: "Loose stone (unattended; touch)"}}
 	} else if m.light == nil {
 		p.Available, p.Reason = false, "No active Light to dismiss."
@@ -108,22 +108,5 @@ func TestTUILightPickConfirmRetryCoverAndDismiss(t *testing.T) {
 		if a.lightRequest != nil || len(m.requests) != 2 {
 			t.Fatal("cancel committed")
 		}
-	}
-	scroll := uuid.NewString()
-	command := "/scroll-light " + scroll + " red"
-	send(command)
-	shows("Type " + command + " <number>")
-	send(command + " 3")
-	if a.lightRequest == nil || a.lightRequest.TargetID != m.stone || a.lightRequest.Intent.Kind != srd521.ItemUse || a.lightRequest.Intent.EntryID != scroll+":light-red" {
-		t.Fatalf("Light scroll preview: %+v", a.lightRequest)
-	}
-	send("/cancel-light")
-	if a.lightRequest != nil || len(m.requests) != 2 {
-		t.Fatal("cancel spent a scroll")
-	}
-	send(command + " 1")
-	send("/confirm-light")
-	if len(m.requests) != 3 || m.requests[2].TargetID != m.torch || a.lightRequest != nil {
-		t.Fatal("scroll target lost")
 	}
 }

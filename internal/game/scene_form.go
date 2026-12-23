@@ -501,7 +501,7 @@ func (b *sceneBuilder) itemArea(s SceneSubject) (int, error) {
 	if err != nil || item == nil {
 		return 0, err
 	}
-	casting, _ := srd521.ChargedCasting(item.Record.ItemFacts, spell, s.SlotLevel)
+	casting, _ := srd521.SpellItemCasting(item.Record.ItemFacts, spell, s.SlotLevel)
 	if casting == nil {
 		return 0, nil
 	}

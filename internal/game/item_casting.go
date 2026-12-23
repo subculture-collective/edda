@@ -67,8 +67,9 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if c == nil {
 		return nil, "That is not one of your items.", nil
 	}
+	srd521.BindItemCaster(build, sheet)
 	if c.Record.ID != srd521.SpellScrollID {
-		casting, reason := srd521.ChargedCasting(c.Record.ItemFacts, spell, level)
+		casting, reason := srd521.SpellItemCasting(c.Record.ItemFacts, spell, level)
 		if reason == "" && c.Quantity != 1 {
 			reason = "Edda can't tell which " + casting.Label + " of the stack you hold."
 		}
@@ -78,7 +79,10 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		c.Casting = casting
 		return c, "", nil
 	}
-	if c.Record.Scroll == nil || c.Record.Scroll.Spell != spell.ID {
+	if c.Record.Scroll == nil {
+		return nil, "The scroll's spell and level are not known.", nil
+	}
+	if c.Record.Scroll.Spell != spell.ID {
 		return nil, "That scroll does not hold " + spell.Label + ".", nil
 	}
 	req := scrollRequest(c.Record, build, sheet, true)
@@ -147,13 +151,13 @@ func CanCast(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharact
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &envelope) != nil {
+	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil {
 		return false, nil
 	}
-	if srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell) || srd521.ItemCastLives(&envelope.Build, spell) {
+	if srd521.IsSpellCohortFixture(sheet) && (srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell) || srd521.ItemCastLives(&envelope.Build, spell)) {
 		return true, nil
 	}
-	return ownsItemSpell(ctx, database, pc, spell, append(srd521.ChargedItems(), srd521.SpellScrollID))
+	return ownsItemSpell(ctx, database, pc, spell, append(srd521.SpellItems(), srd521.SpellScrollID))
 }
 
 // HoldsScroll reports a character that owns a Spell Scroll of the spell and can
@@ -185,10 +189,10 @@ func ownsItemSpell(ctx context.Context, database statedb.DBTX, pc domain.PlayerC
 
 func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte, equipped bool) []srd521.Spell {
 	record, ok := srd521.DecodeItemRecord(itemID.String(), properties, true, equipped)
-	if ok && srd521.IsChargedItem(record.ID) && IsCohortBuild(pc.Stats) {
-		return srd521.ChargedSpells(record.ItemFacts)
+	if ok && srd521.IsSpellItem(record.ID) && castsFromItems(pc.Stats) {
+		return srd521.SpellItemSpells(record.ItemFacts)
 	}
-	if !ok || record.ID != srd521.SpellScrollID || record.Scroll == nil || !IsCohortBuild(pc.Stats) {
+	if !ok || record.ID != srd521.SpellScrollID || record.Scroll == nil || !castsFromItems(pc.Stats) {
 		return nil
 	}
 	spell, ok := srd521.ItemSpell(record.Scroll.Spell, record.Scroll.Level)
@@ -261,15 +265,18 @@ func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpe
 	if !c.Charged() {
 		return scrollNote(sheet, *c.Scroll)
 	}
-	return c.Casting.ChargeNote(c.Record.ItemFacts, spell)
+	return c.Casting.CastNote(c.Record.ItemFacts, spell)
 }
 
-// cost is what casting from the item takes: a scroll itself, or the charges.
-func (c *ItemCast) cost() ActionCost {
-	if c.Charged() {
-		return ActionCost{ResourceID: "item-charge:" + c.ID.String(), Amount: c.Casting.Charges}
+// cost is what casting from the item takes: a scroll itself, or its charges.
+func (c *ItemCast) cost() []ActionCost {
+	switch {
+	case !c.Charged():
+		return []ActionCost{{ResourceID: "item:" + c.ID.String(), Amount: 1}}
+	case c.Casting.Charges > 0:
+		return []ActionCost{{ResourceID: "item-charge:" + c.ID.String(), Amount: c.Casting.Charges}}
 	}
-	return ActionCost{ResourceID: "item:" + c.ID.String(), Amount: 1}
+	return nil
 }
 
 // scrollValues names a scroll's save DC and attack bonus.
@@ -365,7 +372,7 @@ func itemCastRoute(intent ActionIntent, stats []byte) string {
 		return "Only a spell is cast from an item."
 	case srd521.IsClassBlessEntry(intent.EntryID):
 		return "That casting spends your own spell slot. Choose the item's spell instead."
-	case !IsCohortBuild(stats):
+	case !castsFromItems(stats):
 		return "Edda does not cast a spell from an item for this character yet."
 	}
 	return ""

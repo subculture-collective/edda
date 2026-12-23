@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -26,12 +27,20 @@ type ItemCasting struct {
 	Level  int
 	SaveDC int
 	Attack int
-	// Charges is what the casting takes from a charged item, or 0 for a scroll.
+	// Scroll says it is a Spell Scroll's, which waives only Material components.
+	Scroll bool
+	// Charges is what the casting takes from the item's charges, and Daily says
+	// the item casts the spell once until the next dawn.
 	Charges int
+	Daily   bool
 	// AreaFeet is the size of the spell's area where the item changes it.
 	AreaFeet int
 	// Choices are the only options the item gives the spell, or empty for all.
 	Choices []string
+	// Self limits the spell to its user, and Beasts to Beasts.
+	Self, Beasts bool
+	// Note is what the item adds to the spell.
+	Note string
 	// Later marks a follow-up of a live spell the item already cast, which
 	// casts nothing again.
 	Later bool
@@ -40,14 +49,14 @@ type ItemCasting struct {
 // ScrollCasting is a Spell Scroll's casting: the printed table's values, or its
 // scribe's saved ones.
 func ScrollCasting(req ScrollRequest) *ItemCasting {
-	return &ItemCasting{Label: SpellScrollItem, Source: spellScrollSource, Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), Attack: req.AttackBonus()}
+	return &ItemCasting{Scroll: true, Label: SpellScrollItem, Source: spellScrollSource, Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), Attack: req.AttackBonus()}
 }
 
 // Supplied is the spell with only the components the item's casting still needs.
 // A scroll waives the Material ones; a spell from any other item needs none.
 func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 	spell.MaterialText, spell.Costly = "", false
-	if c.Charges > 0 {
+	if !c.Scroll {
 		spell.Somatic, spell.NoVerbal = false, true
 	}
 	if c.AreaFeet > 0 {
@@ -61,6 +70,9 @@ func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 // the entry is that spell's follow-up, so its later saves and attacks keep the
 // item's values. Call it after BindWizardCasting and before InitiateCastSheet.
 func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCasting) {
+	if item != nil {
+		BindItemCaster(b, sheet)
+	}
 	if b == nil || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil {
 		return
 	}
@@ -70,9 +82,21 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 			item = liveItemCasting(b, spell.ID)
 		}
 	}
+	if item != nil && !item.Scroll && !item.Later {
+		// Of several spellcasting abilities the user chooses one for the item: the
+		// one with the highest modifier.
+		for _, g := range spellGrants(b, CasterClassLevel(sheet)) {
+			if m := sheet.Abilities[g.ability].Modifier; m.Value > sheet.Spellcasting.Modifier.Value {
+				sheet.Spellcasting.Ability, sheet.Spellcasting.Modifier = g.ability, m
+			}
+		}
+		// An item that states no save DC or attack bonus uses the user's own.
+		own := sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+		item.SaveDC, item.Attack = cmp.Or(item.SaveDC, 8+own), cmp.Or(item.Attack, own)
+	}
 	b.Casting.Item, sheet.Spellcasting.Item = item, item
 	// Use Magic Device reads any scroll with Intelligence.
-	if item != nil && !item.Later && item.Charges == 0 && HasUseMagicDevice(sheet) {
+	if item != nil && item.Scroll && HasUseMagicDevice(sheet) {
 		sheet.Spellcasting.Ability, sheet.Spellcasting.Modifier = "intelligence", sheet.Abilities["intelligence"].Modifier
 	}
 }
@@ -355,7 +379,7 @@ func (c *ItemCasting) costLine() string {
 	switch {
 	case IsItemPower(c.Spell):
 		return "; a power of the " + c.Label
-	case c.Charges > 0:
+	case !c.Scroll && !c.Later:
 		return "; cast from the " + c.Label + ", no spell slot or component"
 	}
 	return "; cast from a " + c.Label + ", no spell slot or Material component"

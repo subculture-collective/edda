@@ -42,8 +42,8 @@ const (
 // is the character's own again.
 type wornEffect struct {
 	// slot is the place only one item can take: a character wears one pair of
-	// gloves, one pair of bracers, one item of headwear and one cloak. Rings
-	// and belts have no limit in the source.
+	// gloves, one pair of bracers, one item of headwear, one pair of lenses and
+	// one cloak. Rings and belts have no limit in the source.
 	slot   string
 	attune bool
 	// armorClass and saves are flat bonuses. unarmored says the Armor Class
@@ -62,6 +62,7 @@ const (
 	slotGloves   = "pair of gloves or gauntlets"
 	slotBracers  = "pair of bracers"
 	slotHeadwear = "item of headwear"
+	slotLenses   = "pair of lenses"
 )
 
 // wornEffects are the worn items Edda plays, by family or family/variant.
@@ -196,6 +197,9 @@ func (m MagicItem) worn() (wornEffect, bool) {
 	if e, ok := wornEffects[m.Family+"/"+m.Variant]; ok {
 		return e, true
 	}
+	if item, ok := spellItems[m.Family]; ok && item.place == placeWorn {
+		return wornEffect{slot: item.slot, attune: !item.open}, true
+	}
 	switch m.Family {
 	case magicArmorFamily, magicShieldFamily:
 		return wornEffect{armorClass: m.Bonus}, true
@@ -227,17 +231,18 @@ func (m MagicItem) Slot() string {
 // attuned to it.
 func (m MagicItem) NeedsAttunement() bool {
 	e, ok := m.worn()
-	return ok && e.attune || IsChargedItem(m.Family)
+	return ok && e.attune || IsSpellItem(m.Family) && !spellItems[m.Family].open
 }
 
-// handItem is what a magic item is in the hand: a +1, +2 or +3 weapon or a
-// wand Edda plays. A wand can also be an Arcane Focus.
+// handItem is what a magic item is in the hand: a +1, +2 or +3 weapon, or a
+// wand or rod Edda plays, which can also be an Arcane Focus.
 func (m MagicItem) handItem() (HandItem, bool) {
 	if m.Family == magicWeaponFamily {
 		weapon, ok := LookupWeapon(m.Base)
 		return HandItem{Slug: m.Base, Name: m.Name, Weapon: weapon.ID, SourceID: m.Listing.Identity}, ok
 	}
-	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID || IsChargedItem(m.Family) {
+	item, casts := spellItems[m.Family]
+	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID || casts && item.place == placeHeld {
 		return HandItem{Slug: m.Family, Name: m.Name, Focus: FocusArcane, SourceID: m.Listing.Identity}, true
 	}
 	return HandItem{}, false
@@ -247,7 +252,7 @@ func (m MagicItem) handItem() (HandItem, bool) {
 func (m MagicItem) Playable() bool {
 	_, worn := m.worn()
 	_, held := m.handItem()
-	return worn || held || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
+	return worn || held || IsSpellItem(m.Family) || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
 }
 
 // Usable reports an item with an action of its own: the Ring of Jumping's
@@ -268,6 +273,9 @@ func WeaponBonus(properties []byte) int {
 // Gives says what the item does, for a preview and for whoever gives it.
 func (m MagicItem) Gives() string {
 	text := ""
+	if item, ok := spellItems[m.Family]; ok {
+		return item.gives()
+	}
 	if e, ok := m.worn(); ok {
 		switch {
 		case m.Family == magicShieldFamily:
@@ -289,9 +297,6 @@ func (m MagicItem) Gives() string {
 			text += "; you must be attuned to it"
 		}
 		return text
-	}
-	if item, ok := chargedItems[m.Family]; ok {
-		return item.gives()
 	}
 	switch m.Family {
 	case SpellScrollID:

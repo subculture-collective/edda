@@ -344,13 +344,51 @@ func TestIntegrationWandsRegainChargesAtDawn(t *testing.T) {
 // #2357 I23: only a spellcaster attunes to four of the six wands.
 func TestIntegrationWandNeedsASpellcaster(t *testing.T) {
 	f := newResourceTable(t, "fighter", 5, 10)
-	for _, id := range srd521.ChargedItems() {
+	for _, id := range srd521.SpellItems() {
+		if !strings.HasPrefix(id, "wand-") {
+			continue
+		}
 		wand := f.item(srd521.ItemLabel(id), fmt.Sprintf(`{"srd521_id":%q}`, id), false)
 		p := f.previewIntent(game.ActionIntent{Kind: srd521.ItemAttune, EntryID: wand.String()})
 		if anyone := id == srd521.WandOfBindingID || id == srd521.WandOfFearID; p.Available != anyone || !anyone && !strings.Contains(p.Reason, "Only a spellcaster") {
 			t.Errorf("%s: %v %q", id, p.Available, p.Reason)
 		}
 	}
+}
+
+// #2357 I23: a Fighter with no spells casts from the wands anyone can attune to,
+// as the source says: with a spellcasting modifier of +0. Nothing is left of it
+// once the spell ends.
+func TestIntegrationWandsForAFighter(t *testing.T) {
+	f := newResourceTable(t, "fighter", 5, 10)
+	f.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, f.actor)
+	f.openFoe()
+	f.spellRuled(f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	wand := f.chargedWand(srd521.WandOfBindingID, 7)
+	records, err := game.LoadPlayerRecords(t.Context(), statedb.New(testPool), testPool, f.campaign)
+	f.must(err)
+	if n := slices.IndexFunc(records.Inventory, func(i domain.Item) bool { return i.ID == wand }); len(records.Inventory[n].Casts) != 2 {
+		t.Errorf("the inventory offers %+v", records.Inventory[n].Casts)
+	}
+	if f.sheet().Spellcasting != nil {
+		t.Fatal("the Fighter has spells of its own")
+	}
+	request := f.request(f.previewIntent(chargeIntent("hold-monster", wand, 0)), f.target)
+	f.rollsBack(request, []int{15}, append(slices.Clone(itemStages), [2]string{"player_characters", "UPDATE"})...)
+	request, result := f.races(request, 15)
+	f.replays(request, result)
+	s := f.sheet()
+	if held := f.concentrationOf(); held == nil || held.ItemDC != 17 || !f.foe().Has(srd521.ConditionParalyzed) || f.charges(wand) != 2 || s.Spellcasting == nil || s.Spellcasting.Ability != "" || slices.ContainsFunc(s.Resources, func(r srd521.Resource) bool { return strings.HasPrefix(r.ID, "spell-slot") }) {
+		t.Fatalf("held %+v, %d charges, spellcasting %+v", held, f.charges(wand), s.Spellcasting)
+	}
+	f.act(srd521.EndConcentration, "", uuid.Nil)
+	if f.foe().Has(srd521.ConditionParalyzed) || f.sheet().Spellcasting != nil {
+		t.Fatalf("after it ends: foe %+v, spellcasting %+v", f.foe(), f.sheet().Spellcasting)
+	}
+	// Attunement by a spellcaster still needs a spell of its own.
+	web := f.item("Wand of Web", `{"srd521_id":"wand-of-web"}`, false)
+	f.refused(game.ActionIntent{Kind: srd521.ItemAttune, EntryID: web.String()}, "Only a spellcaster")
 }
 
 // The storyteller gives a wand by its name and hears who can't use it.

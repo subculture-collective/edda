@@ -46,17 +46,27 @@ func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	return scroll, nil
 }
 
-// spendItemCharges takes a casting's charges from its item, which its last
-// charge can destroy.
-func spendItemCharges(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, item *game.ItemCast, dice srd521.Dice) (*srd521.ChargeUse, error) {
-	use, err := srd521.SpendItemCharges(sheet, item.Record.ItemFacts, item.Casting, dice)
+// useSpellItem takes what a casting costs from its item, which its last charge
+// can destroy.
+func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, item *game.ItemCast, dice srd521.Dice) (*srd521.SpellItemUse, error) {
+	use, err := srd521.UseSpellItem(sheet, item.Record.ItemFacts, item.Casting, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
 	if use.Destroyed() {
 		return use, destroyItem(ctx, tx, campaign, pc.ID, item.ID)
 	}
-	return use, setItemProperties(ctx, tx, campaign, pc.ID, item.ID, map[string]any{srd521.ItemChargesKey: use.After})
+	keys := map[string]any{}
+	if item.Casting.Charges > 0 {
+		keys[srd521.ItemChargesKey] = use.After
+	}
+	if item.Casting.Daily {
+		keys[srd521.ItemSpentKey] = use.Spent
+	}
+	if len(keys) == 0 {
+		return use, nil
+	}
+	return use, setItemProperties(ctx, tx, campaign, pc.ID, item.ID, keys)
 }
 
 // castReaction casts a Reaction spell in its window: with the spell slot the
@@ -125,6 +135,9 @@ func noteItemCast(plan *game.CohortPlan, r *srd521.CohortCastReceipt) {
 	r.Reason += scrollChecked(r.Scroll)
 	if r.Charges != nil {
 		r.Reason += r.Charges.Line()
+	}
+	if note := plan.Item.Casting.Note; note != "" {
+		r.Reason += " " + note
 	}
 	for i := range r.Results {
 		r.Results[i].Outcome = componentConsumed.ReplaceAllString(r.Results[i].Outcome, "")

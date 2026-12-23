@@ -148,9 +148,6 @@ func revealsMislead(intent game.ActionIntent, receipt any, standard bool) bool {
 			return true
 		}
 	case *srd521.ItemReceipt:
-		if r.Scroll != nil {
-			return r.Scroll.Cast
-		}
 		if r.MagicSensed != nil {
 			return true
 		}

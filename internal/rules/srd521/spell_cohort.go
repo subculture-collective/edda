@@ -921,7 +921,7 @@ type CohortCastReceipt struct {
 	// failed reading casts nothing.
 	Scroll *ScrollReceipt `json:"scroll,omitempty"`
 	// Charges is what the cast took from the charged item it was cast from.
-	Charges *ChargeUse `json:"charges,omitempty"`
+	Charges *SpellItemUse `json:"charges,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`

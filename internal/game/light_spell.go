@@ -97,31 +97,14 @@ type LightEmitter struct {
 	DimFeet        int      `json:"dim_feet"`
 }
 
-// HasCasting reports a character with a casting record, where a live Light is
-// saved. Anyone else who read a Light scroll keeps it beside the build.
-func HasCasting(stats []byte) bool {
+func readLightEffect(stats []byte) *srd521.LightEffect {
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	return json.Unmarshal(stats, &envelope) == nil && envelope.Build.Casting != nil
-}
-
-func readLightEffect(stats []byte) *srd521.LightEffect {
-	var envelope struct {
-		Build  srd521.Build        `json:"srd521"`
-		Scroll *srd521.LightEffect `json:"srd521_scroll_light"`
-	}
-	if json.Unmarshal(stats, &envelope) != nil {
+	if json.Unmarshal(stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.Light.Validate() != nil {
 		return nil
 	}
-	if envelope.Build.Casting != nil {
-		if envelope.Build.Casting.Light.Validate() == nil {
-			return envelope.Build.Casting.Light
-		}
-	} else if envelope.Build.Class == "rogue" && envelope.Scroll.Validate() == nil {
-		return envelope.Scroll
-	}
-	return nil
+	return envelope.Build.Casting.Light
 }
 
 func lightItemName(ctx context.Context, database statedb.DBTX, campaign, actor, item uuid.UUID, lock bool) (string, bool, error) {

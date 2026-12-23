@@ -32,11 +32,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// A scroll is read first: a failed check uses it up and casts nothing. A
 	// charged item pays its charges.
 	var scroll *srd521.ScrollReceipt
-	var charges *srd521.ChargeUse
+	var charges *srd521.SpellItemUse
 	var item *srd521.ItemCasting
 	if plan.Item.Charged() {
 		var err error
-		if charges, err = spendItemCharges(ctx, tx, campaignID, pc, sheet, plan.Item, dice); err != nil {
+		if charges, err = useSpellItem(ctx, tx, campaignID, pc, sheet, plan.Item, dice); err != nil {
 			return nil, err
 		}
 		item = plan.Item.Casting
@@ -480,7 +480,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.KnockSpell:
-		if err := confirmKnock(ctx, tx, campaignID, first, r); err != nil {
+		if err := confirmKnock(ctx, tx, campaignID, plan.Item, first, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.AnimateDeadSpell:

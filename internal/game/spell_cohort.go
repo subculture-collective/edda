@@ -456,6 +456,15 @@ func IsCohortBuild(stats []byte) bool {
 	return json.Unmarshal(stats, &envelope) == nil && len(envelope.Build.Casting.Cohort) > 0 && string(envelope.Build.Casting.Cohort) != "null"
 }
 
+// castsFromItems reports a stored character that can cast a spell an item
+// holds, also one with no spells of its own.
+func castsFromItems(stats []byte) bool {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	return json.Unmarshal(stats, &envelope) == nil && srd521.CastsFromItems(&envelope.Build)
+}
+
 // IsCohortCast reports a spell cast the spell cohort path prepared.
 func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil }
 
@@ -476,7 +485,7 @@ func (s *StoredAction) LeveledCastAttempt(intent ActionIntent) bool {
 	if intent.Kind != srd521.ItemUse || s.Item == nil {
 		return false
 	}
-	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID || (s.Item.Scroll != nil && s.Item.Scroll.Level > 0)
+	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID
 }
 
 // SpendCast takes a cast's casting time, and its one spell slot of the turn,
@@ -2234,6 +2243,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			err = prepareRemoveCurse(ctx, database, campaign, pc, plan, append([]CohortTarget{self}, living(found)...), rangeFeet, now, lock)
 		}
 	case spell.ID == srd521.SacredFlameSpell:
+		conditions, conditionErr := casterConditions(ctx, database, campaign, pc)
+		if conditionErr != nil {
+			err = conditionErr
+			break
+		}
+		if conditions.Has(srd521.ConditionBlinded) {
+			blocked = "Sacred Flame needs a creature you can see, and you are Blinded."
+			break
+		}
 		plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
 		if err != nil || (choice != srd521.CohortPotentSelf && choice != srd521.CohortPotentAlly) {
 			break
@@ -2634,7 +2652,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if item != nil {
 		// A scroll is used up, so it can't be the object its own spell changes.
-		plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool { return t.ID == intent.ItemID })
+		plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
+			return t.ID == intent.ItemID || item.Casting.Self && t.Kind != "self"
+		})
+		if item.Casting.Self {
+			plan.MaxTargets = 1
+		}
 	}
 	for _, t := range plan.Targets {
 		label := t.Name
@@ -3130,9 +3153,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case item != nil:
 		// The item pays, with itself or its charges: no slot and no feature.
-		preview.Costs = append(preview.Costs, item.cost())
+		preview.Costs = append(preview.Costs, item.cost()...)
 		preview.Options = append([]string{item.itemNote(sheet, spell)}, preview.Options...)
 		preview.SourceIDs = append(preview.SourceIDs, item.Casting.Source)
+		if item.Scroll != nil && item.Scroll.Scribe != nil {
+			preview.SourceIDs = append(preview.SourceIDs, srd521.ScrollScribingSourceID)
+		}
 	case spell.Level == 0 || srd521.IsRitualChoice(choice) || choice == srd521.CohortRepeat:
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."

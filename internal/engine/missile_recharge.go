@@ -82,7 +82,11 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 			continue
 		}
 		receipts = append(receipts, regained...)
-		if err := setItemProperties(ctx, tx, campaign, w.Owner, w.ID, map[string]any{srd521.ItemChargesKey: *item.Charges, srd521.ItemRechargedKey: item.Recharged}); err != nil {
+		keys := map[string]any{srd521.ItemRechargedKey: item.Recharged, srd521.ItemSpentKey: item.Spent}
+		if item.Charges != nil {
+			keys[srd521.ItemChargesKey] = *item.Charges
+		}
+		if err := setItemProperties(ctx, tx, campaign, w.Owner, w.ID, keys); err != nil {
 			return nil, err
 		}
 	}

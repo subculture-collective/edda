@@ -147,10 +147,6 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.Jump = &jump
 		r.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
 		r.Reason = fmt.Sprintf("%s casts Jump from the Ring of Jumping: for 1 minute, once on each turn, a jump of up to 30 feet for 10 feet of movement.", pc.Name)
-	case item.ID == srd521.SpellScrollID && plan.Scroll != nil:
-		if err := readScroll(ctx, tx, campaignID, pc, sheet, prepared, request, now, r, dice); err != nil {
-			return nil, err
-		}
 	default:
 		return nil, ErrActionRefresh
 	}
@@ -166,94 +162,6 @@ func sensedText(sensed bool) string {
 		return "You sense magic within 30 feet."
 	}
 	return "You sense no magic within 30 feet."
-}
-
-// readScroll reads a Detect Magic or Aid scroll and consumes it when the
-// reading used it up.
-func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, now int, r *srd521.ItemReceipt, dice srd521.Dice) error {
-	plan := prepared.Item
-	req := *plan.Scroll
-	actionID := request.ActionID.String()
-	var scroll *srd521.ScrollReceipt
-	switch req.Spell {
-	case srd521.DetectMagicID:
-		out, err := srd521.ScrollDetectMagic(sheet, req, prepared.Magic, actionID, now, dice)
-		if err != nil {
-			return ErrActionRefresh
-		}
-		scroll = &out.Scroll
-		if out.Scroll.Cast {
-			r.MagicSensed = &out.Presence
-		}
-	case srd521.AidSpell:
-		out, err := srd521.ScrollAid(sheet, req, []srd521.AidTarget{{ID: pc.ID.String(), Stored: plan.Aid, HP: pc.HP, MaxHP: pc.MaxHP}}, actionID, pc.ID.String(), now, dice)
-		if err != nil {
-			return ErrActionRefresh
-		}
-		scroll = &out.Scroll
-		if len(out.Grants) == 1 {
-			grant := out.Grants[0]
-			effect, err := json.Marshal(grant.Effect)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,max_hp=$2,stats=jsonb_set(stats,'{`+srd521.AidKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, grant.HPAfter, grant.MaxAfter, effect, pc.ID, campaignID); err != nil {
-				return err
-			}
-			r.Aid = &grant
-		}
-	case srd521.LightSpell:
-		out, err := srd521.UseScroll(sheet, req, dice)
-		if err != nil {
-			return ErrActionRefresh
-		}
-		scroll = out
-		if out.Cast {
-			object := prepared.LightObject(request.TargetID)
-			if object == nil {
-				return ErrActionRefresh
-			}
-			light, err := srd521.CastScrollLight(prepared.Light, object.ID.String(), object.Name, plan.LightColor, actionID, now)
-			if err != nil {
-				return ErrActionRefresh
-			}
-			if err := saveLight(ctx, tx, campaignID, pc.ID, light.After, !game.HasCasting(pc.Stats)); err != nil {
-				return err
-			}
-			r.Light = light
-		}
-	default:
-		return ErrActionRefresh
-	}
-	r.Scroll, r.SourceIDs = scroll, scroll.SourceIDs
-	if scroll.Consumed {
-		if err := consumeScroll(ctx, tx, campaignID, pc.ID, plan); err != nil {
-			return err
-		}
-	}
-	switch scroll.Outcome {
-	case srd521.ScrollCast:
-		r.Reason = fmt.Sprintf("%s reads the Spell Scroll and casts %s; the scroll crumbles.", pc.Name, req.Spell)
-		if r.MagicSensed != nil {
-			r.Reason += " " + sensedText(*r.MagicSensed)
-		}
-		if r.Aid != nil {
-			r.Reason += fmt.Sprintf(" Hit Point maximum %d to %d, current %d to %d, for 8 hours.", pc.MaxHP, r.Aid.MaxAfter, r.Aid.HPBefore, r.Aid.HPAfter)
-		}
-		if r.Light != nil {
-			r.Reason += fmt.Sprintf(" Light shines from %s for one hour.", r.Light.Item)
-		}
-	case srd521.ScrollDisintegrate:
-		r.Reason = fmt.Sprintf("%s fails to read the Spell Scroll of %s; it disintegrates with no effect.", pc.Name, req.Spell)
-	case srd521.ScrollSpellGone:
-		r.Reason = fmt.Sprintf("%s fails to read the Spell Scroll of %s; the spell vanishes from it with no effect.", pc.Name, req.Spell)
-	}
-	return nil
-}
-
-// consumeScroll uses up one scroll of the prepared stack.
-func consumeScroll(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, plan *game.ItemPlan) error {
-	return consumeItem(ctx, tx, campaignID, actorID, plan.ItemID, plan.Quantity)
 }
 
 // consumeItem uses up one of an owned stack whose size the preparation read.

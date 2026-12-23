@@ -100,6 +100,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if err != nil {
 		return nil, err
 	}
+	if request.Intent.ItemID != uuid.Nil {
+		pc.Stats = srd521.WithItemCaster(pc.Stats)
+	}
 	prepared, err := game.PrepareStoredAction(ctx, tx, campaign, pc, request.Intent, true)
 	if err != nil {
 		return nil, err
@@ -174,10 +177,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	} else if request.Intent.Kind == game.DismissJump {
 		if len(prepared.JumpCasts[request.TargetID]) == 0 {
-			return nil, ErrActionRefresh
-		}
-	} else if prepared.Item != nil && prepared.Item.Scroll != nil && prepared.Item.Scroll.Spell == srd521.LightSpell {
-		if prepared.LightObject(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
 	} else if prepared.Item != nil && prepared.Item.Goodberry != nil && prepared.Item.Goodberry.Give {
@@ -1900,12 +1899,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = wand, "srd_missile_wand", "Wand of Magic Missiles", wand.Reason
-	} else if prepared.Item != nil && prepared.Item.Scroll != nil && prepared.IsCohortCast() {
-		item, err := confirmFlameScroll(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
-		if err != nil {
-			return nil, err
-		}
-		receipt, tool, label, narrative = item, "srd_item", item.Item, item.Reason
 	} else if prepared.IsCohortCast() {
 		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {
@@ -2564,8 +2557,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// A pending Cure Wounds spends time now but records its cast on resolution.
 	if encounter != nil && encounter.Status == "active" && encounter.Active().ID == pc.ID && prepared.LeveledCastAttempt(request.Intent) {
 		pendingCast := prepared.Counterspell != nil && request.TargetID == pc.ID && request.Intent.Kind == srd521.SpellCast
-		item, _ := receipt.(*srd521.ItemReceipt)
-		if !pendingCast && !failedScroll(receipt) && (prepared.Item == nil || prepared.Item.Scroll == nil || (item != nil && item.Scroll != nil && item.Scroll.Cast)) {
+		if !pendingCast && !failedScroll(receipt) {
 			encounter.Budget.LeveledCast = true
 		}
 	}

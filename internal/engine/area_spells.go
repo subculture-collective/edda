@@ -1178,7 +1178,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 	case srd521.EffectFear:
-		if err := applyFear(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
+		if err := applyFear(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, plan.Item != nil && plan.Item.Casting.Beasts, dice); err != nil {
 			return err
 		}
 	}

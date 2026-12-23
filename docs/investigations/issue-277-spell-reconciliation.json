@@ -843,7 +843,6 @@
      "internal/rules/srd521/spell_cohort.go:AidSpell"
     ],
     "tests": [
-     "internal/rules/srd521/use_magic_device_test.go:TestAidScroll",
      "internal/rules/srd521/spell_cohort_test.go:TestBeginCohortCastCostsAndRefusals"
     ],
     "integration": [
