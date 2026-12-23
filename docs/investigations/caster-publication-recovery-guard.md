@@ -6,7 +6,7 @@ Native publication remains HELD. This change permits no immediate native mutatio
 
 A complete GraphQL graph and complete metadata read finished at 2026-11-17T00:03:40.961124+00:00. It found 1731 issues: the original 1017 plus exactly 714 retained allocations (330:305, 331:281, 332:128). Every retained identity, title, exact allocation body, OPEN state, Task/M metadata, absent parent and empty prerequisite set matched. Every old body/title/identity/parent/edge and baseline Project contract matched; no unexpected drift or extra identity was found. The failed dancing-lights marker remained absent. Decisions 330/331/332 were OPEN after ROOT restored their states. A preceding complete capture saw the earlier CLOSED states; it is retained separately.
 
-Durable evidence directory: `/home/onnwee/.local/state/edda-overnight-219965e8/caster-publication/recovery-followup-readonly/`.
+Durable evidence directory: `~/.local/state/edda-overnight-219965e8/caster-publication/recovery-followup-readonly/`.
 
 - `post-reopen-graph.json`: SHA256 `11fd444d1a73b5bdab3c478142b7793b609757c9c22395036ec084837a37fee1`.
 - `post-reopen-metadata.json`: SHA256 `7dc4a06bfbad44b64f3b70b3619ca01ac373369abb714360933d1751ee36a666`.

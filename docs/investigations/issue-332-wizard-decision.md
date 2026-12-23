@@ -28,8 +28,8 @@ No broad source/PDF or runtime audit was repeated for the final seal.
 
 The prepared clean base was `e7cd1ba8318ba296edd4fc5b6b84715ca11016f2`, branch
 `feat/wizard-evoker-roadmap`, physical path
-`/home/shared/Work/Worktrees/edda/t3-18f52b24-e7041b6e3b02824b`, common Git directory
-`/home/shared/Work/Subcult/Games/edda/.git`. Origin is GitHub; Gitea push is disabled.
+`~/Work/Worktrees/edda/t3-18f52b24-e7041b6e3b02824b`, common Git directory
+`~/Work/Subcult/Games/edda/.git`. Origin is GitHub; Gitea push is disabled.
 
 The source is SRD 5.2.1, pinned SHA-256
 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`.

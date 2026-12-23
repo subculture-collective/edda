@@ -29,7 +29,7 @@ type ClaudeCodeClient struct {
 }
 
 // NewClaudeCodeClient returns a provider that calls the bridge at endpoint
-// (for example http://10.0.0.50:18095) with the bearer token.
+// (for example http://192.0.2.50:18095) with the bearer token.
 func NewClaudeCodeClient(endpoint, token string) *ClaudeCodeClient {
 	return &ClaudeCodeClient{
 		endpoint: strings.TrimRight(endpoint, "/"),

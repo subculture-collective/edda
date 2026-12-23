@@ -84,7 +84,7 @@ License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 No production mutation, deployment or paid inference was performed. Hosted CI
 and independent review belong to the parent; this is a draft PR.
 
-Local qualification on Kvant (2026-11-16 UTC): `go test -short -race ./...`
+Local qualification on the development host (2026-11-16 UTC): `go test -short -race ./...`
 passed 3,160 tests across 41 packages; `go vet ./...` passed;
 `go test -tags integration -race -run Integration -count=1 -timeout 10m ./...`
 passed 244 tests across 41 packages using disposable Testcontainers PostgreSQL.

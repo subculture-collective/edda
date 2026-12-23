@@ -88,19 +88,19 @@
   "native_mutations": 9,
   "mutation_records": {
     "journal.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/journal.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/journal.json",
       "sha256": "8f79bedf13cb4e3e4d7e25912063ae2af81135be279b14a73b8b3190f18c158b"
     },
     "preflight-graph.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/preflight-graph.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/preflight-graph.json",
       "sha256": "89b253d85ba87b0f553a5c5b52c9000384e728f468a4a583dce6ce68700d3180"
     },
     "final-graph.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/final-graph.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/final-graph.json",
       "sha256": "11fc02ea900214cd030e2a1fc8efa7b3ea32c09568b46406610c48fe78dbc9cb"
     },
     "result.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/result.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/273-publication/result.json",
       "sha256": "c4b11cb17d4d72dd7a93cbab1215707f38bc3570285361d77aec3ec249de62cb"
     }
   },

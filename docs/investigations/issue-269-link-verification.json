@@ -322,7 +322,7 @@
     }
   ],
   "full_native_receipt_archive": {
-    "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/269-fresh-native.json.gz",
+    "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/269-fresh-native.json.gz",
     "raw_gzip_sha256": "05132c9076c75565c2e77f0ef76e4767d4aae7e46b595261f63280bb5a9f90cb"
   },
   "tracker_writes": 0,

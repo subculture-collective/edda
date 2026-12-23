@@ -288,7 +288,7 @@ fallback provider for when the limits run out.
 
    ```bash
    CLAUDE_CODE_OAUTH_TOKEN="$(cat claude-oauth-token)" \
-     go run ./cmd/claude-bridge -listen 10.0.0.50:18095 -token-file bridge.token \
+     go run ./cmd/claude-bridge -listen 192.0.2.50:18095 -token-file bridge.token \
      -model claude-sonnet-5-5 -effort high
    ```
 
@@ -296,7 +296,7 @@ fallback provider for when the limits run out.
 
    ```bash
    EDDA_LLM_PROVIDER=claudecode
-   EDDA_LLM_CLAUDECODE_ENDPOINT=http://10.0.0.50:18095
+   EDDA_LLM_CLAUDECODE_ENDPOINT=http://192.0.2.50:18095
    EDDA_LLM_CLAUDECODE_TOKEN=<contents of bridge.token>
    EDDA_LLM_FALLBACKPROVIDER=chatgpt
    ```
@@ -338,8 +338,8 @@ PostgreSQL with pgvector.
 
 1. Copy `.env.production.example` to `.env.production` (mode `600`, ignored by
    Git) and fill it in. Set `EDDA_BIND_ADDRESS` to the address the containers should publish
-   on (for example `127.0.0.1`); the default in the Compose file is a private
-   LAN address. `GM_API_HOST_PORT` and `GM_WEB_HOST_PORT` choose the host ports.
+   on; the default in the Compose file is `127.0.0.1`. `GM_API_HOST_PORT` and
+   `GM_WEB_HOST_PORT` choose the host ports.
 2. The API and web services join an external Docker network named `projects`.
    Create it (`docker network create projects`) or edit the Compose file.
 3. Build, migrate and start:

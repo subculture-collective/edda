@@ -137,7 +137,7 @@
   ],
   "full_native_proof": "Accepted Paladin exact121contract validator PASS on fresh fullgraph/currentProjectmetadata, separateDAGs/allcaps/parentprefixes",
   "full_live_receipt_archive": {
-    "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/268-fresh-paladin-publication.json.gz",
+    "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/268-fresh-paladin-publication.json.gz",
     "raw_gzip_sha256": "cfdea236d117110563043a9a63f5f62852cf9f97ec8a1d68789c1bdf11e3d9fd"
   },
   "all_implementation_tasks_open": true,

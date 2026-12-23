@@ -15746,8 +15746,8 @@
   "foreign332_nodes": 285,
   "final_certificate": false,
   "input_sha256": {
-    "/home/shared/Work/Worktrees/edda/t3-1cd94a74-1dc9a0e2b4b7efd2/docs/investigations/issue-330-sorcerer-scope.json": "2a08a9290d5963b7093baab8de458841aa3f01860f00d22684c51053c52844fa",
-    "/home/shared/Work/Worktrees/edda/t3-18f52b24-e7041b6e3b02824b/docs/investigations/issue-332-wizard-scope.json": "ef1f0ea92dd01f8ced8195fb1ef61b082f7cad35a50a8d44bc05bb43fe4b4634"
+    "~/Work/Worktrees/edda/t3-1cd94a74-1dc9a0e2b4b7efd2/docs/investigations/issue-330-sorcerer-scope.json": "2a08a9290d5963b7093baab8de458841aa3f01860f00d22684c51053c52844fa",
+    "~/Work/Worktrees/edda/t3-18f52b24-e7041b6e3b02824b/docs/investigations/issue-332-wizard-scope.json": "ef1f0ea92dd01f8ced8195fb1ef61b082f7cad35a50a8d44bc05bb43fe4b4634"
   },
   "outgoing285": 82,
   "outgoing67": 100

@@ -281,23 +281,23 @@
   "missing_qualification_controls": "REJECTED for each removed337->newtaskedge",
   "mutation_records": {
     "plan.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/plan.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/plan.json",
       "sha256": "104926e64aabc57f5b3c0fb0798fcefee117588f7feb90c063adfcc40abe4008"
     },
     "journal.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/journal.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/journal.json",
       "sha256": "54bc53479c986abaa00d1bc60df03a1a13a9d6249e38db7773f94993002aaa4b"
     },
     "preflight-graph.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/preflight-graph.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/preflight-graph.json",
       "sha256": "29a08249f692b904aca18e3d4cb68fef510c9458a340e0e0796bb50a92e21ed8"
     },
     "final-graph.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/final-graph.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/final-graph.json",
       "sha256": "d0d7c8cb98b6fc4f4b2c784a74a17f93ea49f30e191cd06afe884d3f1a3b4396"
     },
     "result.json": {
-      "path": "/home/onnwee/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/result.json",
+      "path": "~/.local/state/edda-overnight-219965e8/split-only-wave/336-publication/result.json",
       "sha256": "5df36eaced5baa69bceb9476a74775ab746ab46f6dbc6c24738af9a430c5da1f"
     }
   },

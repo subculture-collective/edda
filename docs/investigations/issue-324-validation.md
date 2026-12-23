@@ -1,6 +1,6 @@
 # Druid decision validation receipt
 
-Base: `9dd5cac8b90eee89dfaa0b3555e8fc107c18601a`; branch `feat/druid-playable-fixtures`; isolated checkout `/home/onnwee/Work/Worktrees/edda/t3-2117a462-03eb67a7a2e9e93c`. No runtime files changed.
+Base: `9dd5cac8b90eee89dfaa0b3555e8fc107c18601a`; branch `feat/druid-playable-fixtures`; isolated checkout `~/Work/Worktrees/edda/t3-2117a462-03eb67a7a2e9e93c`. No runtime files changed.
 
 Native observation: 2026-11-16T16:17:41.874701+00:00; read-only full GraphQL receipt uses 12 calls. All 98 newly published issue/gate rows read back with exact body/title/parent/prerequisites and Project Task/Size. There are 95 implementation leaves plus 46 reused leaves, 141 total. Feature/shared gates have 64/77 blockers; top630 has six mandatory blockers and directly blocks337. Shared source-owner parents are191 and270. Existing qualification counts279/280/337 are80/75/52. The complete graph has627nodes and 3278 prerequisite edges; prerequisite and parent graphs are separately acyclic. No original native edge or parent was removed.
 

@@ -179,7 +179,7 @@ def main():
         if k in j:continue
         if dep not in idmap:idmap[dep]=call('GET',f'repos/subculture-collective/edda/issues/{dep}')['id']
         call('POST',f'repos/subculture-collective/edda/issues/{n}/dependencies/blocked_by',dict(issue_id=idmap[dep]));j[k]=True;save()
-    spec=importlib.util.spec_from_file_location('roadmap',Path('/home/onnwee/.codex/skills/manage-roadmaps-and-issues/scripts/roadmap.py'))
+    spec=importlib.util.spec_from_file_location('roadmap',Path.home() / '.codex/skills/manage-roadmaps-and-issues/scripts/roadmap.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     api=module.GitHub('subculture-collective/edda',runner=lambda args,**kw:subprocess.run(['rtk','proxy']+args,**kw))
     api.add_to_project({x['key']:x['issue'] for x in allrows},{x['key']:x['project_size'] for x in allrows},True,print)
