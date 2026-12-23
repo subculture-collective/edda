@@ -82,6 +82,7 @@ type ActionPreview struct {
 	PreyTargets          []ActionTarget     `json:"prey_targets,omitempty"`
 	CarefulRecipients    *CarefulRecipients `json:"careful_recipients,omitempty"`
 	HeightenedRecipients *CarefulRecipients `json:"heightened_recipients,omitempty"`
+	Evoker               *EvokerChoices     `json:"evoker,omitempty"`
 	Options              []string           `json:"options"`
 	Costs                []ActionCost       `json:"costs"`
 	CostStatus           string             `json:"cost_status"`

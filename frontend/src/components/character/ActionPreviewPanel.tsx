@@ -8,6 +8,7 @@ import { SkilledPicks } from './SkilledPicks';
 import { BlessRecipients } from './BlessRecipients';
 import { GuardianDesignation } from './GuardianDesignation';
 import { SceneFormControl } from './SceneFormControl';
+import { EvokerCast } from './EvokerCast';
 import { EncounterSummary } from '../combat/EncounterSummary';
 import { ResolutionEventBadge } from '../narrative/NarrativeEntry';
 import { concentrationName } from '../../lib/concentrationName';
@@ -265,6 +266,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [style, setStyle] = useState('keep');
   const [burst, setBurst] = useState(false);
   const [knockOut, setKnockOut] = useState(false);
+  // Evoker options ticked since the preview they belong to.
+  const [evokerDraft, setEvokerDraft] = useState<{ from: string; entry: string } | null>(null);
   const [additional, setAdditional] = useState('');
   // The first Fighter record has Defense without listing it as a feat.
   const hasStyle = (id: string) => sheet.capabilities.some(c => c.id === `feat-${id}`) || id === 'defense' && sheet.scope.endsWith('-defense-fixture');
@@ -392,6 +395,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const result = preview.data ?? (pending ? undefined : providedPreview);
   // A selection belongs to one preview revision; a changed preview starts empty.
   const [picked, setPicked] = useState<{ revision: string; ids: string[] }>({ revision: '', ids: [] });
+  const castEntry = result?.intent.entry_id ?? '';
+  const evokerEntry = result && evokerDraft?.from === result.expected_revision + castEntry ? evokerDraft.entry : castEntry;
   const recipients = result && picked.revision === result.expected_revision ? picked.ids : [];
   const economy = sheet.economy;
   const transports = sheet.transports;
@@ -603,7 +608,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
           setSelection(''); setProvidedPreview(undefined); preview.reset(); selectRef.current?.focus();
         }}>Cancel movement</button>
       )}
-      {result.available && !completed && <button type="button" disabled={confirmation.isPending || (needsOneTarget(result) && !isGuardians(result.intent) && !(choosesSeveral(result) ? recipients.length : target) && !pending)} className="min-h-11 border border-gold px-4 text-gold disabled:opacity-50" onClick={() => {
+      {result.evoker && !pending && !completed && <EvokerCast offer={result.evoker} entry={castEntry} draft={evokerEntry} disabled={preview.isPending} onDraft={entry => setEvokerDraft({ from: result.expected_revision + castEntry, entry })} onPreview={entry_id => { confirmation.reset(); setProvidedPreview(undefined); preview.mutate(() => previewCharacterAction(campaignId, { ...result.intent, actor_id: actorId, entry_id })); }} />}
+      {result.available && !completed && <button type="button" disabled={confirmation.isPending || (!pending && evokerEntry !== castEntry) || (needsOneTarget(result) && !isGuardians(result.intent) && !(choosesSeveral(result) ? recipients.length : target) && !pending)} className="min-h-11 border border-gold px-4 text-gold disabled:opacity-50" onClick={() => {
         const request = requestRef.current ?? { action_id: crypto.randomUUID(), expected_revision: result.expected_revision, intent: result.intent, ...(choosesSeveral(result) ? { target_ids: recipients } : result.intent.kind === 'saving-throw' ? { target_id: actorId } : result.intent.kind === 'combat-react' ? { target_id: trigger?.target_id } : needsOneTarget(result) ? { target_id: target } : {}) };
         requestRef.current = request; setPending(request);
         try { sessionStorage.setItem(storageKey, JSON.stringify(request)); } catch { /* In-memory retry still keeps the ID. */ }

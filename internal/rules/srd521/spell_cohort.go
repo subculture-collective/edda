@@ -906,6 +906,8 @@ type CohortCastReceipt struct {
 	// Metamagic is the Sorcerer's Metamagic on the cast and the points it
 	// spent.
 	Metamagic *MetamagicPlan `json:"metamagic,omitempty"`
+	// Power is what the Evoker's features or Elemental Affinity changed.
+	Power *PowerReceipt `json:"power,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -78,6 +79,13 @@ func resolveSeekingDecision(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	if request.Intent.EntryID == srd521.SeekingSecond {
 		index = 1
 	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err = json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, "", "", "", err
+	}
+	dice = srd521.PowerSpell(&envelope.Build, sheet, spell, m, false, dice)
 	attack, reroll, err := srd521.ResolveSeekingSpellAttackAt(sheet, spell, w.Seeking.Level, w.Seeking.Slot, ac, srd521.IncomingAttack{CriticalOnHit: w.CriticalOnHit}, w.Attack, m, index, dice)
 	if err != nil {
 		return fail()

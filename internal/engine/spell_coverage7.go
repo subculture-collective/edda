@@ -32,8 +32,8 @@ func confirmPrismaticSpray(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		heightened := plan.Metamagic.Names("heightened-spell", t.ID)
 		saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
-		careful := plan.Metamagic.Names("careful-spell", t.ID)
-		saver.Save.AutoSucceed = saver.Save.AutoSucceed || careful
+		protection := plan.Protection(t.ID)
+		saver.Save.AutoSucceed = saver.Save.AutoSucceed || protection != ""
 		save, err := saver.Save.Roll(dice)
 		if err != nil {
 			return err
@@ -41,8 +41,8 @@ func confirmPrismaticSpray(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		roll.SaveDice = save.Dice
 		outcome := saveWord(save.Success, "dexterity")
 		switch {
-		case careful:
-			outcome += " (Careful Spell)"
+		case protection != "":
+			outcome += " (" + protection + ")"
 		case heightened:
 			outcome += " (Heightened Spell, with Disadvantage)"
 		}
@@ -59,7 +59,7 @@ func confirmPrismaticSpray(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			case ray.DamageType != "":
 				amount := srd521.PrismaticRayDamage(ray.Total, save.Success)
 				effect = "no damage"
-				if !careful {
+				if protection == "" {
 					parts := []srd521.DamagePart{{Type: ray.DamageType, Amount: amount}}
 					h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, "area-"+rayID, encounter, dice)
 					if err != nil {

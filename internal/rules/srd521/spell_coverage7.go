@@ -272,7 +272,7 @@ func rollRayDamage(face int, dice Dice) (PrismaticRayRoll, error) {
 	}
 	r.DamageType = t
 	var err error
-	if r.Dice, r.Total, err = RollCohortDice(PrismaticRayDice, PrismaticRayDie, dice); err != nil {
+	if r.Dice, r.Total, _, err = RollSpellDamage(PrismaticRayDice, PrismaticRayDie, t, dice); err != nil {
 		return PrismaticRayRoll{}, err
 	}
 	return r, nil

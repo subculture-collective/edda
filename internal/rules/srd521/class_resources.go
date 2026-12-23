@@ -183,6 +183,11 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		}
 	case "wizard":
 		add(ResourceArcaneRecovery, "Arcane Recovery", arcaneRecoverySource, 1, &f.ArcaneRecoverySpent, recoversNothing, recoversAll)
+		// Overchannel can be used again without this use; it then harms its
+		// caster.
+		if f.Subclass == Evoker && level >= overchannelLevel {
+			add(FeatureOverchannel, "Overchannel without harm", evokerSource(FeatureOverchannel), 1, &f.OverchannelSpent, recoversNothing, recoversAll)
+		}
 		// Each Signature Spell has its own free cast; a Short or Long Rest
 		// restores it.
 		if book := f.Spellbook; book != nil && len(book.Signature) == 2 {
@@ -270,7 +275,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 	}
-	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.DragonCompanionSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.ArcaneRecoverySpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ContactPatronSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent, &spent.PaladinSmiteSpent, &spent.FaithfulSteedSpent}
+	counters := []*int{&spent.NaturesVeilSpent, &spent.SecondWindSpent, &spent.ActionSurgeSpent, &spent.IndomitableSpent, &spent.InspirationSpent, &spent.WildShapeSpent, &spent.SorceryPointsSpent, &spent.InnateSorcerySpent, &spent.RestorationSpent, &spent.DragonWingsSpent, &spent.DragonCompanionSpent, &spent.LayOnHandsSpent, &spent.ChannelDivinitySpent, &spent.HolyNimbusSpent, &spent.LuckSpent, &spent.SignatureFirstSpent, &spent.SignatureSecondSpent, &spent.TirelessSpent, &spent.WildResurgenceSpent, &spent.NatureMagicianSpent, &spent.NaturalRecoverySpent, &spent.NaturalRecoverySlotsSpent, &spent.ArcaneRecoverySpent, &spent.OverchannelSpent, &spent.DivineInterventionSpent, &spent.PactSlotsSpent, &spent.ContactPatronSpent, &spent.ArcanumSixSpent, &spent.ArcanumSevenSpent, &spent.ArcanumEightSpent, &spent.ArcanumNineSpent, &spent.OwnLuckSpent, &spent.MagicalCunningSpent, &spent.HurlSpent, &spent.DepthsSpent, &spent.ProtectorsSpent, &spent.IntimidatingPresenceSpent, &spent.PaladinSmiteSpent, &spent.FaithfulSteedSpent}
 	for i := range spent.SlotsSpent {
 		counters = append(counters, &spent.SlotsSpent[i])
 	}
@@ -282,7 +287,7 @@ func validateClassResources(class string, level, charisma, wisdom int, f *Featur
 	if len(f.SlotsSpent) > 9 {
 		return fmt.Errorf("the saved class resources don’t match the class level")
 	}
-	return nil
+	return f.validOverchannel()
 }
 
 // ResourceChange is one class resource's remaining uses or slots before and
@@ -331,6 +336,7 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 			}
 		}
 		b.Features.CreatedSlots = nil
+		b.Features.OverchannelRepeats = 0
 	}
 	normalizeSlotsSpent(b.Features)
 	return changes

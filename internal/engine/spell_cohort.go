@@ -317,6 +317,30 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 	}
+	// The Evoker's features and Elemental Affinity change what this cast rolls. A
+	// spell that failed used none of them.
+	backlash := 0
+	if spell.NeedsComponents(plan.Choice) && (slow == nil || !slow.Failed) {
+		if plan.Power != nil {
+			ids, names := plan.Power.IDs()
+			srd521.NoteSculpted(r, ids, names)
+			if fixture.Area != nil && fixture.Area.CastID == request.ActionID.String() {
+				fixture.Area.Sculpted = ids
+			}
+		}
+		overchannel := plan.Power != nil && plan.Power.Overchannel
+		if overchannel {
+			var err error
+			if backlash, err = srd521.SpendOverchannel(&envelope.Build, r); err != nil {
+				return nil, ErrActionRefresh
+			}
+		}
+		var metamagic *srd521.MetamagicPlan
+		if plan.Metamagic != nil {
+			metamagic = plan.Metamagic.Plan
+		}
+		dice = srd521.PowerSpell(&envelope.Build, sheet, spell, metamagic, overchannel, dice)
+	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 		return nil, err
 	}
@@ -1238,6 +1262,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	}
+	srd521.NotePower(r, dice)
+	if backlash > 0 {
+		if err := overchannelBacklash(ctx, tx, campaignID, pc, encounter, request, r, backlash, dice); err != nil {
+			return nil, err
+		}
+	}
 	if m := plan.Metamagic; m != nil {
 		if err := chargeSeeking(ctx, tx, campaignID, pc, m, r); err != nil {
 			return nil, err
@@ -1263,6 +1293,22 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	}
 	return r, nil
+}
+
+// overchannelBacklash deals an Evoker the Necrotic damage of using Overchannel
+// again before a Long Rest, once the spell has resolved.
+func overchannelBacklash(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, count int, dice srd521.Dice) error {
+	part, err := srd521.RollBacklash(count, r, dice)
+	if err != nil {
+		return err
+	}
+	h, err := damageAreaCharacter(ctx, tx, campaignID, pc.ID, []srd521.DamagePart{part}, srd521.OverchannelDamagePrefix+request.ActionID.String(), encounter, dice)
+	if err != nil {
+		return err
+	}
+	outcome := strings.TrimSpace(fmt.Sprintf("Overchannel deals you %d Necrotic damage (%dd12), past Resistance and Immunity.%s", h.Taken, count, h.Note))
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
+	return nil
 }
 
 func confirmDragonBreathRecipient(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, encounter *combat.Encounter, request PreparedAction, clock int, dice srd521.Dice) (*srd521.CohortCastReceipt, error) {

@@ -296,7 +296,7 @@ func ChainDamage(spell CohortSpell, slot int, dice Dice) (DamageRoll, error) {
 	if spell.ID != ChainLightningSpell || slot < spell.Level || slot > 9 {
 		return DamageRoll{}, fmt.Errorf("unsupported chain damage")
 	}
-	rolls, total, err := RollCohortDice(10, 8, dice)
+	rolls, total, _, err := RollSpellDamage(10, 8, "lightning", dice)
 	return DamageRoll{Type: "lightning", Dice: rolls, Total: total}, err
 }
 

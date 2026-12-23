@@ -26,5 +26,6 @@ func RollPhantasmal(slot int, dice Dice) ([]int, int, error) {
 	if slot < 4 || slot > 9 {
 		return nil, 0, fmt.Errorf("Phantasmal Killer takes a slot of level 4 to 9")
 	}
-	return RollCohortDice(PhantasmalDice(slot), PhantasmalSides, dice)
+	rolls, total, _, err := RollSpellDamage(PhantasmalDice(slot), PhantasmalSides, "psychic", dice)
+	return rolls, total, err
 }

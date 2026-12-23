@@ -62,8 +62,8 @@ func EmpoweredHitSpec(spell CohortSpell, level, slot int, attack *AttackReceipt)
 		}
 		sum += face
 	}
-	// The isolated Sorcerer source has no foreign damage bonuses.
-	if sum != attack.Damage || attack.PotentSpellcasting != 0 || attack.SpellModifier != 0 || attack.AgonizingBlast != 0 {
+	// Elemental Affinity is the only bonus the isolated Sorcerer adds.
+	if attack.SpellBonus < 0 || sum+attack.SpellBonus != attack.Damage || attack.PotentSpellcasting != 0 || attack.SpellModifier != 0 || attack.AgonizingBlast != 0 {
 		return 0, false
 	}
 	return d.Sides, true

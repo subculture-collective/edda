@@ -85,8 +85,10 @@ func confirmMissiles(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			piles = append(piles, p)
 		}
 		p.darts++
-		p.damage += srd521.MissileDamage(faces[i])
-		r.Total += srd521.MissileDamage(faces[i])
+		// Empowered Evocation or Elemental Affinity adds to one dart's roll.
+		damage := srd521.MissileDamage(faces[i]) + srd521.TakeDamageBonus(dice, "force")
+		p.damage += damage
+		r.Total += damage
 	}
 	r.Dice = faces
 	for _, p := range piles {

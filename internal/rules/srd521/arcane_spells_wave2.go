@@ -110,7 +110,7 @@ func RollMissiles(count int, dice Dice) ([]int, error) {
 	}
 	out := make([]int, 0, count)
 	for range count {
-		_, total, err := RollCohortDice(1, 4, dice)
+		_, total, err := RollCohortDice(1, 4, damageDice(dice))
 		if err != nil {
 			return nil, err
 		}

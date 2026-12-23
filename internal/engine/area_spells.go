@@ -712,6 +712,15 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	return finishResolvedSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, attack, cantrip, now, metamagicNote, dice)
 }
 
+// leapDice are the dice that decide Chromatic Orb's leap: the damage dice, or
+// the rolled d8s when Overchannel sets the damage.
+func leapDice(attack *srd521.AttackReceipt) []int {
+	if attack.LeapDice != nil {
+		return attack.LeapDice
+	}
+	return attack.DamageDice
+}
+
 func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, attack *srd521.AttackReceipt, cantrip srd521.AttackSpell, now int, metamagicNote string, dice srd521.Dice) ([]int, error) {
 	spell := plan.Spell
 	actor := encounterActor(encounter, t.ID)
@@ -727,7 +736,7 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		if cantrip.Fixed {
 			count = cantrip.Dice
 		}
-		rolled, total, err := srd521.RollCohortDice(count, cantrip.Sides, dice)
+		rolled, total, _, err := srd521.RollSpellDamage(count, cantrip.Sides, cantrip.Type, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -795,7 +804,7 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 			}
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
-		return attack.DamageDice, nil
+		return leapDice(attack), nil
 	}
 	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
 	// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
@@ -851,6 +860,9 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	}
 	if attack.AgonizingBlast != 0 {
 		outcome += fmt.Sprintf(" (Agonizing Blast adds your Charisma modifier, %+d, to the damage)", attack.AgonizingBlast)
+	}
+	if attack.SpellBonus != 0 {
+		outcome += fmt.Sprintf(" (%+d is added to this damage roll)", attack.SpellBonus)
 	}
 	switch spell.ID {
 	case srd521.RayOfFrostSpell:
@@ -940,7 +952,7 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		outcome = strings.TrimSuffix(outcome, ".") + ". " + strings.TrimSuffix(spared.Effect, ".")
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
-	return attack.DamageDice, nil
+	return leapDice(attack), nil
 }
 
 // ignite sets each flammable, unworn and uncarried object burning, once, and
@@ -1029,9 +1041,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			// Heightened Spell: the named creature saves with Disadvantage.
 			heightened := plan.Metamagic.Names("heightened-spell", t.ID)
 			saver.Save.Disadvantage = saver.Save.Disadvantage || construct || heightened
-			// Careful Spell: a protected creature succeeds without a roll and
-			// takes no damage on the success.
-			careful := plan.Metamagic.Names("careful-spell", t.ID)
+			// Careful Spell or Sculpt Spells: a protected creature succeeds
+			// without a roll and takes no damage on the success.
+			protection := plan.Protection(t.ID)
+			careful := protection != ""
 			ok := careful
 			if !careful {
 				if ok, err = saver.Save.Resolve(dice); err != nil {
@@ -1077,7 +1090,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			switch {
 			case careful:
-				outcome += " (Careful Spell)"
+				outcome += " (" + protection + ")"
 			case heightened:
 				outcome += " (Heightened Spell, with Disadvantage)"
 			}

@@ -63,9 +63,36 @@ repeat, an unproficient skill, Insight and level 1 are refused.
 
 **Evoker identity (#1790).** `subclass: "evoker"` needs Wizard level 3. It lists
 Evocation Savant and Potent Cantrip at 3, Sculpt Spells at 6, Empowered Evocation
-at 10 and Overchannel at 14. The features' effects are not played. The same
-choice is offered as a one-time `choose-subclass` action on the level 3
+at 10 and Overchannel at 14. The same choice is offered as a one-time
+`choose-subclass` action on the level 3
 [creation choice fixture](creation-choices.md).
+
+**Evoker casts (#1795 to #1798).** Three features change a cast. The preview's
+`evoker` field says what the Wizard may still add, and the entry names it:
+`fireball+sculpt-spells=<creature id>[,…]+overchannel`. `evoker_features.go` holds
+the rules.
+
+- **Sculpt Spells** protects up to 1 plus the spell's level (the slot's level when
+  upcast) of the other creatures the caster can see in the area of a Wizard
+  Evocation spell. They succeed on their saves without a roll and take no damage.
+  A Sunbeam spares the same creatures on its later beams. The roster is the one
+  Careful Spell uses.
+- **Empowered Evocation** adds the Intelligence modifier to the first damage roll
+  of a Wizard Evocation spell that hits or lands: one ray, one dart, or the first
+  damage type of an area. A Critical Hit doesn't double it.
+- **Overchannel** makes every damage die of a Wizard spell cast with a slot of
+  level 1 to 5 its highest face on the turn of the cast. The first use since a Long
+  Rest is free (`overchannel` on the resource list). Each later one deals the
+  Wizard 2d12 Necrotic damage for each slot level, plus 1d12 for each slot level
+  every further time, after the spell resolves and past Resistance and Immunity. A
+  Chromatic Orb still leaps on the dice it rolls. Free casts, level 6 and higher
+  slots and spells that deal no damage as they are cast are refused.
+
+The receipt's `power` records the protected creatures, the bonus, the use and the
+Necrotic dice. A spell that Slow makes fail uses none of the three. Damage on later
+turns (a Flaming Sphere, a Wall of Fire's burn) takes neither the bonus nor the
+maximum. In the web app the options appear under the preview; in the TUI add
+`sculpt=1,2` and `overchannel` to `/spell`.
 
 ## Sorcerer
 
@@ -153,8 +180,8 @@ none of these grants) are refused. It stores nothing.
   `ApplyElementalAffinity(damageType, rolls, index)` adds the Charisma modifier (at
   least 0) to the one damage roll of a spell that deals the chosen type, and to no
   other roll. A spell of another type, a weapon hit, an index outside the rolls and
-  a Sorcerer without the affinity are refused. It is a rule function that no cast
-  calls yet.
+  a Sorcerer without the affinity are refused. A cast adds it by itself to its first
+  damage roll of that type, after Transmuted Spell, as Empowered Evocation does.
 - **Dragon Wings (#1205, #1206).** One use, restored by a Long Rest or 3 Sorcery
   Points. The Character tab's action list and the encounter action
   `combat-dragon-wings` run it on the player's encounter turn:
@@ -531,8 +558,6 @@ tests pin those grants for the Sorcerer.
 ## Not covered
 
 - Casting a spell the cohort doesn't have and Arcane Recovery.
-  Elemental Affinity damage is still a rule function
-  with no caller on the cast path; Metamagic is played as listed above.
 - Casting from mixed spellcasting classes. The isolated Fighter/Wizard
   uses the Wizard as its sole spellcasting class.
 - Actions, receipts and saved history for copying a found spell, the lost book,
@@ -570,10 +595,18 @@ tests pin those grants for the Sorcerer.
   choice action (preview, rollback, race, replay, stale preview), Draconic Spells,
   Innate Sorcery's DC and Advantage in a real cast, the Metamagic protocol and the
   created-slot Long Rest negatives.
+- `internal/rules/srd521/evoker_features_test.go`,
+  `internal/handlers/evoker_features_integration_test.go` (PostgreSQL),
+  `frontend/tests/browser/evoker-options.spec.ts` and `tui/spell_test.go`: Sculpt
+  Spells, Empowered Evocation, Overchannel and Elemental Affinity on casts.
+- `internal/handlers/wizard_levels_integration_test.go` (PostgreSQL): a created
+  Wizard takes levels 6 to 20 with each row of the Wizard Features table, its
+  refusals, rollback, race and replay.
 - `tui/character/class_features_test.go` and
   `frontend/tests/{ActionPreview,RulesSheet}.test.tsx`.
 
-No browser or device journey was run for these items.
+Apart from the Evoker options, no browser journey was run for these items, and no
+device journey was run for any.
 
 ## Source
 
@@ -586,10 +619,10 @@ exclusions](srd-5.2.1-conformance.md).
 ### Evoker Potent Cantrip: missed attack
 
 On the isolated Evoker's qualified damaging cantrip attack, a miss against
-a creature deals half of the ordinary damage dice, rounded down. A miss
-does not become a hit: Ray of Frost does not slow the target, and no hit
-rider or object effect is applied. A hit still uses the ordinary damage and
-rider. The damage dice use the cantrip's total-level scaling and go through
+a creature deals half of the ordinary damage, rounded down; from level 10 that
+damage includes Empowered Evocation. A miss does not become a hit: Ray of Frost
+does not slow the target, and no hit rider or object effect is applied. A hit
+still uses the ordinary damage and rider. The damage dice use the cantrip's total-level scaling and go through
 the same typed damage owner and receipt. The separate successful-save
 clause is outside this implementation.
 

@@ -172,6 +172,11 @@ type FeatureFixture struct {
 	NaturalRecoverySlotsSpent int `json:"natural_recovery_slots_spent,omitempty"`
 	// ArcaneRecoverySpent records the Wizard's single use until Long Rest.
 	ArcaneRecoverySpent int `json:"arcane_recovery_spent,omitempty"`
+	// OverchannelSpent is 1 once the level 14 Evoker used Overchannel's free use
+	// since the last Long Rest, and OverchannelRepeats counts the uses after it
+	// (evoker_features.go).
+	OverchannelSpent   int `json:"overchannel_spent,omitempty"`
+	OverchannelRepeats int `json:"overchannel_repeats,omitempty"`
 	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
 	// Intervention since the last Long Rest (cleric_features.go).
 	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
@@ -737,9 +742,10 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentAttack, "Potent Cantrip (failed attack only)", EvokerPotentAttackSource, true})
 				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentSave, "Potent Cantrip (Acid Splash successful save)", EvokerPotentAttackSource, true})
 			}
-			// Dragon Wings has an encounter action, and Supreme Sneak a Cunning
-			// Strike option; the other subclass features have no activation.
-			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && feature.ID == FeatureDragonWings || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && (feature.ID == FeatureLandsAid || feature.ID == FeatureNaturesSanctuary)})
+			// Dragon Wings has an encounter action, Supreme Sneak is a Cunning
+			// Strike option, and Elemental Affinity and three Evoker features
+			// change a cast; the other subclass features have no activation.
+			sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), b.Class == "sorcerer" && (feature.ID == FeatureDragonWings || feature.ID == "elemental-affinity") || b.Class == "rogue" && feature.ID == FeatureSupremeSneak || b.Class == "druid" && (feature.ID == FeatureLandsAid || feature.ID == FeatureNaturesSanctuary) || b.Class == "wizard" && slices.Contains([]string{FeatureSculptSpells, FeatureEmpoweredEvocation, FeatureOverchannel}, feature.ID)})
 		}
 	}
 	projectHuntersPrey(sheet, b.Class, f.Subclass, f.HuntersPrey)
