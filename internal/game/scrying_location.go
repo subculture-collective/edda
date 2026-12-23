@@ -64,7 +64,7 @@ func prepareScryingLocation(ctx context.Context, db statedb.DBTX, campaign domai
 	if err != nil {
 		return "", err
 	}
-	material := scryingFocus(gear)
+	material := plan.scryingFocus(gear)
 	if material == nil {
 		return "Scrying needs an owned focus worth 1,000+ GP, retained.", nil
 	}

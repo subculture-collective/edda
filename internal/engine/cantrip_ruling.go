@@ -40,8 +40,8 @@ func (e *Engine) DeclareMageHand(ctx context.Context, campaign, owner uuid.UUID,
 	if c.Status != domain.CampaignStatusActive || pc.CurrentLocationID == nil || *pc.CurrentLocationID != r.Location || pc.HP <= 0 || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	if !canRuleCantrip(pc, srd521.MageHandSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.MageHandSpell); err != nil {
+		return err
 	}
 	raw, err := json.Marshal(r)
 	if err != nil {
@@ -51,18 +51,6 @@ func (e *Engine) DeclareMageHand(ctx context.Context, campaign, owner uuid.UUID,
 		return err
 	}
 	return recordRuling(ctx, tx, campaign, "gm_mage_hand", map[string]string{"receipt_id": r.Revision, "fingerprint": r.Fingerprint()}, "GM confirmed a Mage Hand point.")
-}
-
-func canRuleCantrip(pc domain.PlayerCharacter, spell string) bool {
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &envelope) != nil {
-		return false
-	}
-	srd521.BindWizardCasting(&envelope.Build, sheet)
-	return srd521.CohortEntitledAt(&envelope.Build, pc.Level, spell)
 }
 
 // A declared point uses the encounter axis. Approach reduces its signed

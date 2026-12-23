@@ -26,12 +26,11 @@ func (e *Engine) SetSummonDragonPlacement(ctx context.Context, campaign, owner, 
 	if err != nil {
 		return err
 	}
-	var saved struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &saved) != nil || !srd521.CohortEntitledAt(&saved.Build, srd521.CasterClassLevel(sheet), srd521.SummonDragonSpell) || pc.Status != "active" || pc.HP <= 0 || pc.CurrentLocationID == nil || p.Location != *pc.CurrentLocationID {
+	if pc.Status != "active" || pc.HP <= 0 || pc.CurrentLocationID == nil || p.Location != *pc.CurrentLocationID {
 		return ErrRulingNotFound
+	}
+	if err := mayRule(ctx, tx, pc, srd521.SummonDragonSpell); err != nil {
+		return err
 	}
 	if !p.Valid() {
 		return RulingRefusal{Reason: "Declare a current visible, clear, unoccupied Large footprint within 60 feet."}
@@ -78,7 +77,7 @@ func confirmSummonDragon(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc 
 		Cast: req.ActionID, Caster: pc.ID, Placement: d.Placement, Slot: r.SlotLevel,
 		StartedAt: r.TimeAfter, ExpiresAt: expires, NonConcentrating: dragon.Brief,
 		PB: sheet.Proficiency.Value, Resistance: dragon.Resistance, Breath: dragon.Breath,
-		AttackBonus: sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value, SaveDC: srd521.SpellSaveDC(sheet),
+		AttackBonus: srd521.SpellAttackModifier(sheet).Value, SaveDC: srd521.SpellSaveDC(sheet),
 	}
 	stat, err := m.Record()
 	if err != nil {

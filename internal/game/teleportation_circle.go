@@ -107,7 +107,7 @@ func prepareCircleTeleport(ctx context.Context, db statedb.DBTX, campaign domain
 				return unavailable, nil
 			}
 		}
-		plan.Material, err = readCostlyItem(ctx, db, campaign.ID, pc.ID, srd521.TeleportCircleInk, 50, lock)
+		plan.Material, err = plan.costly(ctx, db, campaign.ID, pc.ID, srd521.TeleportCircleInk, 50, lock)
 		if err != nil {
 			return "", err
 		}

@@ -115,6 +115,36 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("chooses a Bless scroll's creatures in one list", async ({ page, game }) => {
+  const requests: Record<string, unknown>[] = [];
+  const bless = { playable: true, id: 'bless', label: 'Bless', known: false, prepared: false, components: [], components_available: true, slot_levels: [1], source_id: 'srd-5.2.1:content/spells/bless' };
+  await page.route(path + '/character/inventory', route => route.fulfill({ json: [{ ...scroll('bless-scroll', 'Bless', 'bless', 1, 1), name: 'Spell Scroll of Bless', spells: [bless] }] }));
+  await page.route(path + '/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, resources: [], capabilities: [] } } }));
+  await page.route(path + '/character/action-preview?*', route => route.fulfill({ json: {
+    intent: { ...Object.fromEntries(new URL(route.request().url()).searchParams), slot_level: 1 }, rules_version: 'srd-5.2.1', available: true, expected_revision: 'bless-v1:x', max_targets: 3,
+    targets: [{ id: 'hero', label: 'Mira (self)' }, { id: 'bram', label: 'Bram (known creature)' }], options: ['Read the Spell Scroll of Bless (level 1).'],
+    costs: [{ resource_id: 'item:bless-scroll', amount: 1 }], cost_status: 'fixture-only', source_ids: ['srd-5.2.1:content/spells/bless'],
+  } }));
+  await page.route(path + '/action?*', route => route.fulfill({ json: null }));
+  await page.route(path + '/action/confirm', route => {
+    const request = route.request().postDataJSON();
+    requests.push(request);
+    return route.fulfill({ json: { action_id: request.action_id, turn_number: 2, narrative: 'Bless saved for two creatures.', combat_active: false, state_changes: [], resolution_events: [] } });
+  });
+  await signIn(page);
+  await page.goto('/play/alpha');
+  await page.getByRole('tab', { name: 'Character', exact: true }).click();
+  await page.getByLabel('Character action').selectOption({ label: 'Bless from Spell Scroll of Bless (level 1, no spell slot)' });
+  await page.getByRole('button', { name: 'Preview action', exact: true }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(2);
+  const recipients = page.getByRole('group', { name: 'Spell targets (one to 3)' });
+  await recipients.getByRole('checkbox', { name: 'Mira (self)' }).check();
+  await recipients.getByRole('checkbox', { name: /Bram/ }).check();
+  await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+  await expect.poll(() => requests).toEqual([{ action_id: expect.any(String), expected_revision: 'bless-v1:x', intent: { actor_id: 'hero', kind: 'spell-cast', entry_id: 'bless', item_id: 'bless-scroll', slot_level: 1 }, target_ids: ['hero', 'bram'] }]);
+  expect(game.actions).toEqual([]);
+});
+
 for (const width of [1440, 390]) {
   test(`copies a scroll's spell into the spellbook at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });

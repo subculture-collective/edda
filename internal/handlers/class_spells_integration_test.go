@@ -4,7 +4,6 @@ package handlers_test
 
 import (
 	"maps"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -207,41 +206,16 @@ func TestIntegrationBorrowedSpellsPreviewForTheirHolder(t *testing.T) {
 // Each spell once cast by a single class is confirmed here by another class
 // that has it.
 func TestIntegrationSpellsConfirmForNewlyAllowedClasses(t *testing.T) {
-	yes, no := true, false
-	feet := func(n int) *int { return &n }
+	yes := true
 	type table struct {
 		*featureTable
 		*testing.T
 	}
-	place := func(f table, name string) (id uuid.UUID) {
-		f.must(testPool.QueryRow(f.Context(), `INSERT INTO locations(campaign_id,name,location_type,player_known) VALUES($1,$2,'room',true) RETURNING id`, f.campaign, name).Scan(&id))
-		return id
-	}
-	item := func(f table, id string, worth int) {
-		f.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,$3::text,'misc','common',1,jsonb_build_object('srd521_id',$3::text,'value_gp',$4::int))`, f.campaign, f.actor, id, worth)
-	}
-	// Someone else in the room, who can watch an illusion or be charmed.
-	watcher := func(f table) (id uuid.UUID) {
-		raw, err := os.ReadFile("../rules/srd521/testdata/fighter1.json")
-		f.must(err)
-		f.must(testPool.QueryRow(f.Context(), `INSERT INTO player_characters(campaign_id,user_id,name,stats,hp,max_hp,level,status,abilities,current_location_id) VALUES($1,$2,'Watcher',$3,12,12,1,'active','[]',$4) RETURNING id`, f.campaign, testUserID, raw, f.location()).Scan(&id))
-		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, id, encodeJSON(f.T, map[string]any{"profile": "spell-target-v1", "actor_ids": []uuid.UUID{f.actor}, "location_id": f.location(), "hidden": false, "distance_feet": 10, "line_of_sight": true, "cover": "none", "willing": false}))
-		return id
-	}
-	scene := func(f table) *game.RulingScene {
-		s, err := f.featureEngine().RulingScene(f.Context(), f.campaign, testUserID, f.actor)
-		f.must(err)
-		return s
-	}
-	image := func(f table, spell string) srd521.MajorImageRuling {
-		r := srd521.MajorImageRuling{Spell: spell, Scene: f.location(), Point: "Doorway", Distance: feet(30), ClearPath: &yes, Visible: &yes, Kind: "object", Dimensions: []int{5, 5, 5}, Appearance: "A stone lion", Observers: []uuid.UUID{watcher(f)}}
-		if spell == "" {
-			r.Sound, r.Smell, r.Temperature = "A low growl", "Dust", "cool"
-		}
-		return r
-	}
-	body := func(height int) srd521.DisguiseBody {
-		return srd521.DisguiseBody{HeightInches: height, Arrangement: "two-arms-two-legs"}
+	// ruled is the spell's own GM ruling; costly adds the component it needs.
+	stages := stagedSpells()
+	ruled := func(spell string) func(table) { return func(f table) { stages[spell].rule(f.featureTable) } }
+	costly := func(spell, item string, worth int) func(table) {
+		return func(f table) { ruled(spell)(f); f.component(item, worth) }
 	}
 	for _, c := range []struct {
 		spell, class string
@@ -253,73 +227,31 @@ func TestIntegrationSpellsConfirmForNewlyAllowedClasses(t *testing.T) {
 		faces        []int
 		check        func(table, srd521.CohortCastReceipt) bool
 	}{
-		{srd521.DancingLightsSpell, "bard", 1, ":lights", 0, func(f table) {
-			f.must(f.featureEngine().DeclareDancingLights(f.Context(), f.campaign, testUserID, game.DancingLightsRuling{Actor: f.actor, Location: f.location(), Mode: "lights", ClearPath: &yes, Lights: []int{5, 15, 25, 45}}))
-		}, false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.DancingLights != nil && r.After != nil }},
-		{srd521.MageHandSpell, "warlock", 1, ":manifest", 0, func(f table) {
-			f.must(f.featureEngine().DeclareMageHand(f.Context(), f.campaign, testUserID, game.MageHandRuling{Actor: f.actor, Location: f.location(), PointDistance: 5, ClearPath: true}))
-		}, false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.MageHand != nil }},
-		{srd521.MinorIllusionSpell, "bard", 1, ":" + srd521.MinorIllusionSound, 0, func(f table) {
-			f.must(f.featureEngine().SetMinorIllusionRuling(f.Context(), f.campaign, testUserID, f.actor, srd521.MinorIllusionRuling{Scene: f.location(), Point: "Old archway", Sound: "A bell", Volume: "loud", Distance: feet(30), ClearPath: &yes, Pattern: "discrete", Offsets: []int{0, 30}, Observers: []uuid.UUID{watcher(f)}}))
-		}, false, nil, nil},
-		{srd521.MessageSpell, "druid", 1, "", 0, func(f table) {
-			f.spellRuled(f.target)
-			e := f.featureEngine()
-			f.must(e.SetMessagePath(f.Context(), f.campaign, testUserID, f.actor, game.MessagePathInput{Recipient: f.target, Distance: feet(5), Silence: &no, Barrier: "open", Inches: feet(0), Familiar: &no, KnownBeyond: &no}))
-			f.must(e.SetMessageDraft(f.Context(), f.campaign, testUserID, f.actor, "Watch the stair."))
-		}, true, nil, nil},
-		{srd521.DisguiseSelfSpell, "bard", 1, "", 1, func(f table) {
-			f.must(f.featureEngine().SetDisguiseSelfRuling(f.Context(), f.campaign, testUserID, f.actor, srd521.DisguiseRuling{Scene: f.location(), Actual: body(66), Apparent: body(70), Appearance: "A tall merchant", Build: "same"}))
-		}, false, nil, nil},
-		{srd521.SilentImageSpell, "wizard", 1, "", 1, func(f table) {
-			f.must(f.featureEngine().SetSilentImageRuling(f.Context(), f.campaign, testUserID, f.actor, image(f, srd521.SilentImageSpell)))
-		}, false, nil, func(f table, r srd521.CohortCastReceipt) bool {
+		{srd521.DancingLightsSpell, "bard", 1, ":lights", 0, ruled(srd521.DancingLightsSpell), false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.DancingLights != nil && r.After != nil }},
+		{srd521.MageHandSpell, "warlock", 1, ":manifest", 0, ruled(srd521.MageHandSpell), false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.MageHand != nil }},
+		{srd521.MinorIllusionSpell, "bard", 1, ":" + srd521.MinorIllusionSound, 0, ruled(srd521.MinorIllusionSpell), false, nil, nil},
+		{srd521.MessageSpell, "druid", 1, "", 0, ruled(srd521.MessageSpell), true, nil, nil},
+		{srd521.DisguiseSelfSpell, "bard", 1, "", 1, ruled(srd521.DisguiseSelfSpell), false, nil, nil},
+		{srd521.SilentImageSpell, "wizard", 1, "", 1, ruled(srd521.SilentImageSpell), false, nil, func(f table, r srd521.CohortCastReceipt) bool {
 			p := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})
 			return r.After != nil && p.Available
 		}},
-		{srd521.EnthrallSpell, "bard", 3, "", 2, func(f table) { watcher(f) }, false, []int{1}, func(_ table, r srd521.CohortCastReceipt) bool {
+		{srd521.EnthrallSpell, "bard", 3, "", 2, func(f table) { f.watcher() }, false, []int{1}, func(_ table, r srd521.CohortCastReceipt) bool {
 			return len(r.EnthrallSaves) == 1 && !r.EnthrallSaves[0].Success
 		}},
-		{srd521.FlamingSphereSpell, "druid", 5, "", 3, func(f table) {
-			f.must(f.featureEngine().DeclareFlamingSphere(f.Context(), f.campaign, testUserID, game.FlamingSphereRuling{Actor: f.actor, Location: f.location(), Revision: scene(f).FlamingSphereRevision, Distance: feet(30), Diameter: 5, Ground: &yes, Unoccupied: &yes, ClearPath: &yes, Contacts: []uuid.UUID{}, LightTargets: []game.SphereLightTarget{}}))
-		}, false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.FlamingSphere != nil }},
-		{srd521.ConjureAnimalsSpell, "druid", 5, "", 3, func(f table) {
-			f.must(f.featureEngine().DeclareSpectralPack(f.Context(), f.campaign, testUserID, game.PackRuling{Actor: f.actor, Scene: f.location(), Revision: scene(f).SpectralPackRevision, Distance: feet(5), Unoccupied: &yes, Visible: &yes, Clear: &yes, Form: "birds"}))
-		}, false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.ConjureAnimals != nil }},
-		{srd521.SendingSpell, "cleric", 5, "", 3, func(f table) {
-			f.spellRuled(f.target)
-			e := f.featureEngine()
-			f.must(e.SetSendingContact(f.Context(), f.campaign, testUserID, f.actor, game.SendingContact{Recipient: f.target, Met: &yes, SamePlane: &yes, Recognizes: &no}))
-			f.must(e.SetSendingDraft(f.Context(), f.campaign, testUserID, f.actor, "Meet us at dawn."))
-		}, true, nil, nil},
-		{srd521.MajorImageSpell, "warlock", 5, "", 3, func(f table) {
-			f.must(f.featureEngine().SetMajorImageRuling(f.Context(), f.campaign, testUserID, f.actor, image(f, "")))
-		}, false, nil, func(f table, r srd521.CohortCastReceipt) bool {
+		{srd521.FlamingSphereSpell, "druid", 5, "", 3, ruled(srd521.FlamingSphereSpell), false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.FlamingSphere != nil }},
+		{srd521.ConjureAnimalsSpell, "druid", 5, "", 3, ruled(srd521.ConjureAnimalsSpell), false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.ConjureAnimals != nil }},
+		{srd521.SendingSpell, "cleric", 5, "", 3, ruled(srd521.SendingSpell), true, nil, nil},
+		{srd521.MajorImageSpell, "warlock", 5, "", 3, ruled(srd521.MajorImageSpell), false, nil, func(f table, r srd521.CohortCastReceipt) bool {
 			p := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})
 			return r.After != nil && p.Available
 		}},
-		{srd521.DimensionDoorSpell, "warlock", 7, "", 4, func(f table) {
-			_, pc, err := game.ReadActionSnapshot(f.Context(), testPool, f.campaign, f.actor, testUserID, false)
-			f.must(err)
-			_, err = f.featureEngine().DeclareDimensionDoor(f.Context(), f.campaign, testUserID, srd521.DimensionDoorRuling{Actor: f.actor, Origin: f.location(), Arrival: place(f, "Mapped point"), Revision: game.DoorPose(pc), Mode: "mapped", Offset: &srd521.DoorVector{0, 0, -200}, Free: &yes})
-			f.must(err)
-		}, false, nil, func(f table, _ srd521.CohortCastReceipt) bool {
+		{srd521.DimensionDoorSpell, "warlock", 7, "", 4, ruled(srd521.DimensionDoorSpell), false, nil, func(f table, _ srd521.CohortCastReceipt) bool {
 			return f.number(`SELECT count(*) FROM player_characters p JOIN locations l ON l.id=p.current_location_id WHERE p.id=$1 AND l.name='Mapped point'`, f.actor) == 1
 		}},
-		{srd521.SeemingSpell, "bard", 9, "", 5, func(f table) {
-			f.must(f.featureEngine().SetSeemingRuling(f.Context(), f.campaign, testUserID, f.actor, srd521.SeemingRuling{Scene: f.location(), Recipients: []srd521.SeemingRecipient{{Recipient: f.actor, Disguise: srd521.DisguiseRuling{Scene: f.location(), Actual: body(66), Apparent: body(70), Appearance: "A tall merchant", Build: "same"}}}}))
-		}, false, nil, nil},
-		{srd521.TeleportCircleSpell, "warlock", 9, "", 5, func(f table) {
-			north, south := place(f, "North Circle"), place(f, "South Circle")
-			e := f.featureEngine()
-			f.must(e.SetCircleTeleport(f.Context(), f.campaign, testUserID, f.actor, srd521.CircleRuling{Initial: []srd521.CircleSigil{{Location: north, Sequence: "alpha", Permanent: true, Plane: "material"}, {Location: south, Sequence: "beta", Permanent: true, Plane: "material"}}}))
-			f.must(e.SetCircleTeleport(f.Context(), f.campaign, testUserID, f.actor, srd521.CircleRuling{Placement: &srd521.CirclePlacement{Scene: f.location(), Plane: "material", Distance: 10, Radius: 5, Ground: true, Destination: north}}))
-			item(f, "rare-inks", 50)
-		}, false, nil, nil},
-		{srd521.SummonDragonSpell, "wizard", 9, ":cold-fire", 5, func(f table) {
-			f.must(f.featureEngine().SetSummonDragonPlacement(f.Context(), f.campaign, testUserID, f.actor, srd521.DragonPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: feet(60), ClearPath: &yes, Visible: &yes, Unoccupied: &yes}))
-			item(f, "dragon-engraved-object", 500)
-		}, false, nil, nil},
+		{srd521.SeemingSpell, "bard", 9, "", 5, ruled(srd521.SeemingSpell), false, nil, nil},
+		{srd521.TeleportCircleSpell, "warlock", 9, "", 5, costly(srd521.TeleportCircleSpell, srd521.TeleportCircleInk, 50), false, nil, nil},
+		{srd521.SummonDragonSpell, "wizard", 9, ":cold-fire", 5, costly(srd521.SummonDragonSpell, srd521.SummonDragonComponentID, 500), false, nil, nil},
 		{srd521.ResilientSphereSpell, "bard", 10, "", 4, func(f table) {
 			f.spellRuled(f.target)
 			f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,size}','"large"') WHERE id=$1`, f.target)
@@ -376,10 +308,10 @@ func TestIntegrationSpellsConfirmForNewlyAllowedClasses(t *testing.T) {
 		f.hold("wizard", 7, dispel, major)
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,intelligence}','18') WHERE id=$1`, f.actor)
 		e := f.featureEngine()
-		f.must(e.SetMajorImageRuling(t.Context(), f.campaign, testUserID, f.actor, image(f, "")))
+		f.must(e.SetMajorImageRuling(t.Context(), f.campaign, testUserID, f.actor, f.stageImage("")))
 		cast := f.request(f.cast(srd521.MajorImageSpell, 4), f.actor)
 		f.roll(cast)
-		f.must(e.DeclareDispelDepiction(t.Context(), f.campaign, testUserID, game.DispelDepictionRuling{Actor: f.actor, Source: f.actor, Cast: cast.ActionID, Scene: f.location(), Feet: feet(30), Clear: &yes}))
+		f.must(e.DeclareDispelDepiction(t.Context(), f.campaign, testUserID, game.DispelDepictionRuling{Actor: f.actor, Source: f.actor, Cast: cast.ActionID, Scene: f.location(), Feet: stageFeet(30), Clear: &yes}))
 		p := f.cast(srd521.DispelMagicLow, 3)
 		r := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, cast.ActionID), 10))
 		if len(r.DispelChecks) != 1 || r.DispelChecks[0].Check.Ability != "intelligence" || r.DispelChecks[0].Check.Total != 14 || len(r.Dispelled) != 1 {

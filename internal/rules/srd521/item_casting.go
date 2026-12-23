@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Casting a spell from an item (SRD 5.2.1 PDF pp. 204-205 and 244; adapted, see
@@ -54,7 +55,7 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 	if item == nil {
 		spell, choice, ok := ParseCohortEntry(entry)
 		if ok && laterChoice(choice) {
-			item = b.Casting.Concentration.itemCasting(spell.ID)
+			item = liveItemCasting(b, spell.ID)
 		}
 	}
 	b.Casting.Item, sheet.Spellcasting.Item = item, item
@@ -65,14 +66,93 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 }
 
 // laterChoice reports a choice that continues a live spell and casts nothing.
-func laterChoice(choice string) bool { return FollowUp(choice) || choice == CohortRepeat }
+func laterChoice(choice string) bool {
+	return FollowUp(choice) || choice == CohortRepeat || choice == FlameAttack
+}
+
+// ItemEffect is a live spell an item cast that needs no concentration. Its
+// later uses keep the item's values, and stay open to a caster who doesn't have
+// the spell. A concentration spell keeps them on its Concentration.
+type ItemEffect struct {
+	Spell  string `json:"spell"`
+	Level  int    `json:"level"`
+	SaveDC int    `json:"save_dc"`
+	Attack int    `json:"attack"`
+	// ExpiresAt is the campaign second the later uses end, or 0 when only the
+	// spell itself tells.
+	ExpiresAt int `json:"expires_at,omitempty"`
+}
+
+// itemEffectSeconds is how long a spell with later uses and no concentration
+// lasts when its duration never changes.
+var itemEffectSeconds = map[string]int{
+	ProduceFlameSpell: 600, SpeakWithPlantsSpell: 600, SpeakDeadSpell: 600, WardingBondSpell: 3600, GlibnessSpell: 3600, MeldStoneSpell: 28800,
+	HallucinatoryTerrainSpell: 86400, IllusoryScriptSpell: 864000, MageHandSpell: 60, ContactOtherPlaneSpell: 60, MessageSpell: 60,
+}
+
+// keepItemEffect saves what the later uses of a spell cast now need: the item's
+// values, or nothing when the caster cast it themselves.
+func (f *SpellCohortFixture) keepItemEffect(spell CohortSpell, item *ItemCasting, now int) {
+	f.ItemEffects = slices.DeleteFunc(slices.Clone(f.ItemEffects), func(e ItemEffect) bool {
+		return e.Spell == spell.ID || e.ExpiresAt > 0 && e.ExpiresAt <= now
+	})
+	if item != nil && !spell.Concentrates(item.Level) && HasLaterUses(spell) {
+		e := ItemEffect{Spell: spell.ID, Level: item.Level, SaveDC: item.SaveDC, Attack: item.Attack}
+		if seconds := itemEffectSeconds[spell.ID]; seconds > 0 {
+			e.ExpiresAt = now + seconds
+		}
+		f.ItemEffects = append(f.ItemEffects, e)
+	}
+	if len(f.ItemEffects) == 0 {
+		f.ItemEffects = nil
+	}
+}
+
+// HasLaterUses reports a spell with a choice that continues it once it is live.
+func HasLaterUses(spell CohortSpell) bool {
+	switch spell.ID {
+	case ContactOtherPlaneSpell, SpeakDeadSpell, GlibnessSpell, FindFamiliarSpell:
+		// Their later choices are listed only while they last.
+		return true
+	case TeleportCircleSpell:
+		// Studying a circle's sigils is not a later use of a cast circle.
+		return false
+	}
+	return slices.ContainsFunc(spell.Choices(), func(c SpellChoice) bool { return laterChoice(c.ID) })
+}
+
+// liveItemCasting is the item a live spell was cast from, or nil.
+func liveItemCasting(b *Build, spell string) *ItemCasting {
+	if b == nil || b.Casting == nil {
+		return nil
+	}
+	if item := b.Casting.Concentration.itemCasting(spell); item != nil {
+		return item
+	}
+	if b.Casting.SpellCohort == nil {
+		return nil
+	}
+	for _, e := range b.Casting.SpellCohort.ItemEffects {
+		if e.Spell == spell {
+			return laterCasting(spell, e.Level, e.SaveDC, e.Attack)
+		}
+	}
+	return nil
+}
+
+func laterCasting(spell string, level, dc, attack int) *ItemCasting {
+	return &ItemCasting{Label: "item it was cast from", Source: prefix + "spells/" + spell, Spell: spell, Level: level, SaveDC: dc, Attack: attack, Later: true}
+}
+
+// ItemCastLives reports a live spell an item cast, whose later uses remain.
+func ItemCastLives(b *Build, spell string) bool { return liveItemCasting(b, spell) != nil }
 
 // itemCasting is the item the concentration's spell was cast from, or nil.
 func (c *Concentration) itemCasting(spell string) *ItemCasting {
 	if c == nil || c.ItemDC == 0 || c.Spell != spell {
 		return nil
 	}
-	return &ItemCasting{Label: "item it was cast from", Source: prefix + "spells/" + spell, Spell: spell, Level: c.CastSlotLevel, SaveDC: c.ItemDC, Attack: c.ItemAttack, Later: true}
+	return laterCasting(spell, c.CastSlotLevel, c.ItemDC, c.ItemAttack)
 }
 
 // LaterDC is the save DC an effect the item cast keeps for its later saves, or
@@ -117,55 +197,95 @@ func (c *ItemCasting) accessReason(spell CohortSpell, choice string, slot int) s
 		return "Using a live spell again spends no spell slot."
 	case c.Later:
 		return ""
-	case laterChoice(choice) || !slices.ContainsFunc(ItemCastChoices(spell.ID), func(o SpellChoice) bool { return o.ID == choice }) && choice != "":
+	case choice != "" && !itemCastChoice(spell.ID, choice):
 		return spell.Label + " can't be cast that way from an item."
 	case slot != c.Level:
 		return "The item casts " + spell.Label + " at its own level."
+	case choice == PrivateSanctumExpand && slot < 5:
+		return "Expanding Private Sanctum needs a level 5 or higher paid slot."
 	}
 	return ""
+}
+
+// itemCastChoice reports an option an item's casting of the spell offers.
+func itemCastChoice(id, choice string) bool {
+	if id == LegendLoreSpell {
+		_, ok := LegendLoreChoice(choice)
+		return ok
+	}
+	return slices.ContainsFunc(ItemCastChoices(id), func(o SpellChoice) bool { return o.ID == choice })
 }
 
 // ItemCastChoices are the options of a spell cast from an item: the printed
 // ones. A Ritual, a class feature's free casting and a live spell's follow-ups
 // belong to the caster's own casting.
 func ItemCastChoices(id string) []SpellChoice {
-	spell, ok := CohortSpellByID(id)
-	if !ok {
+	spell, ok := itemSpellRecord(id)
+	switch {
+	case !ok:
 		return nil
+	case id == LightSpell:
+		colors := make([]SpellChoice, len(LightColors))
+		for i, color := range LightColors {
+			colors[i] = SpellChoice{ID: color, Label: strings.ToUpper(color[:1]) + color[1:] + " light"}
+		}
+		return colors
 	}
 	return slices.DeleteFunc(slices.Clone(spell.Choices()), func(c SpellChoice) bool {
 		return laterChoice(c.ID) || IsRitualChoice(c.ID) || FreeCast(c.ID)
 	})
 }
 
+// itemSpellRecord is the record of a spell an item can cast: any the cohort
+// path plays, and Bless, which has a path of its own.
+func itemSpellRecord(id string) (CohortSpell, bool) {
+	if id == BlessSpell {
+		return CohortSpell{ID: BlessSpell, Label: "Bless", Level: 1, RangeFeet: BlessRangeFeet, Somatic: true, Concentration: BlessDurationSeconds}, true
+	}
+	return CohortSpellByID(id)
+}
+
 // ItemSpell is a spell an owned item casts, as a caster's sheet lists a spell
 // they have: its label, options and the level the item casts it at.
 func ItemSpell(id string, level int) (Spell, bool) {
-	spell, ok := CohortSpellByID(id)
+	spell, ok := itemSpellRecord(id)
 	if !ok || ItemCastGap(id) != "" {
 		return Spell{}, false
 	}
-	s := Spell{Playable: true, ID: id, Label: spell.Label, Components: []string{}, ComponentsAvailable: true, SlotLevels: []int{}, SourceID: SourceID(id), Choices: ItemCastChoices(id), ChoiceRequired: spell.ChoiceRequired()}
+	s := Spell{Playable: true, ID: id, Label: spell.Label, Components: []string{}, ComponentsAvailable: true, SlotLevels: []int{}, SourceID: SourceID(id), Choices: ItemCastChoices(id), ChoiceRequired: spell.ChoiceRequired() || id == LightSpell}
 	if level > 0 {
 		s.SlotLevels = []int{level}
 	}
 	return s, true
 }
 
-// AddItemFollowUps lists the later uses of the live spell an item cast, which a
-// caster who doesn't have the spell prepared could not choose otherwise.
-func AddItemFollowUps(sheet *CharacterSheet) {
-	c := sheet.Concentration
-	if c == nil || sheet.Spellcasting == nil || c.itemCasting(c.Spell) == nil {
+// AddItemFollowUps lists the later uses of the live spells items cast, which a
+// caster who doesn't have the spells prepared could not choose otherwise.
+func AddItemFollowUps(sheet *CharacterSheet, b *Build, now int) {
+	if sheet.Spellcasting == nil || b == nil || b.Casting == nil {
 		return
 	}
-	spell, _ := CohortSpellByID(c.Spell)
+	if c := b.Casting.Concentration; c != nil && c.itemCasting(c.Spell) != nil {
+		addFollowUps(sheet.Spellcasting, c.Spell)
+	}
+	if b.Casting.SpellCohort == nil {
+		return
+	}
+	for _, e := range b.Casting.SpellCohort.ItemEffects {
+		if e.ExpiresAt == 0 || now < e.ExpiresAt {
+			addFollowUps(sheet.Spellcasting, e.Spell)
+		}
+	}
+}
+
+func addFollowUps(casting *Spellcasting, id string) {
+	spell, ok := CohortSpellByID(id)
+	if !ok || !HasLaterUses(spell) {
+		return
+	}
 	later := slices.DeleteFunc(slices.Clone(spell.Choices()), func(o SpellChoice) bool { return !laterChoice(o.ID) })
-	if len(later) == 0 {
-		return
-	}
-	for i, listed := range sheet.Spellcasting.Spells {
-		if listed.ID != c.Spell {
+	for i, listed := range casting.Spells {
+		if listed.ID != id {
 			continue
 		}
 		choices := slices.Clone(listed.Choices)
@@ -174,35 +294,32 @@ func AddItemFollowUps(sheet *CharacterSheet) {
 				choices = append(choices, o)
 			}
 		}
-		sheet.Spellcasting.Spells[i].Choices = choices
+		casting.Spells[i].Choices = choices
 		return
 	}
-	sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{GrantedAction: true, Playable: true, ID: spell.ID, Label: spell.Label, Components: []string{}, ComponentsAvailable: true, SlotLevels: []int{}, SourceID: SourceID(spell.ID), Choices: later, ChoiceRequired: true})
+	casting.Spells = append(casting.Spells, Spell{GrantedAction: true, Playable: true, ID: spell.ID, Label: spell.Label, Components: []string{}, ComponentsAvailable: true, SlotLevels: []int{}, SourceID: SourceID(spell.ID), Choices: later, ChoiceRequired: true})
+}
+
+// DropEmptyFollowUps removes a spell the caster doesn't have once it has no
+// later use left to choose.
+func DropEmptyFollowUps(sheet *CharacterSheet) {
+	if sheet.Spellcasting != nil {
+		sheet.Spellcasting.Spells = slices.DeleteFunc(sheet.Spellcasting.Spells, func(s Spell) bool { return s.GrantedAction && len(s.Choices) == 0 })
+	}
 }
 
 // itemWindowSpells answer a hit, a fall or a spell in a window that offers
 // prepared spells only.
 var itemWindowSpells = []string{FeatherFallSpell, HellishRebukeSpell, ShieldSpell, CounterspellSpell}
 
-// itemRuledSpells have a GM ruling or a route of their own that reads the
-// caster's preparation, or later actions no concentration holds, which would
-// lose the item's values.
-var itemRuledSpells = []string{
-	TrueStrikeSpell, MagicAuraSpell, IllusoryScriptSpell, MagicMouthSpell, MajorImageSpell, MinorIllusionSpell, SilentImageSpell, MisleadSpell,
-	AlterSelfSpell, ArcaneEyeSpell, ArcaneSwordSpell, ProgrammedIllusionSpell, ScryingSpell, SeemingSpell, ClairvoyanceSpell, CommuneNatureSpell,
-	ContactOtherPlaneSpell, DetectThoughtsSpell, DisguiseSelfSpell, HallucinatoryTerrainSpell, IdentifySpell, InstantSummonsSpell, LegendLoreSpell,
-	TeleportCircleSpell, PrivateSanctumSpell, SpeakDeadSpell, SummonDragonSpell, DimensionDoorSpell, ConjureAnimalsSpell, ProduceFlameSpell,
-	FindSteedSpell, WardingBondSpell, SpeakWithPlantsSpell, MeldStoneSpell, AnimalMessengerSpell, GeasSpell, MessageSpell, SendingSpell,
-	MageHandSpell, FindFamiliarSpell, GlibnessSpell, LightSpell, BlessSpell,
-}
-
 // ItemCastGap says why Edda can't cast the spell from an item, or "".
 func ItemCastGap(id string) string {
-	_, played := CohortSpellByID(id)
+	_, played := itemSpellRecord(id)
 	switch {
 	case slices.Contains(itemWindowSpells, id):
 		return "Edda casts that spell in its reaction window, and only for a caster who has it prepared."
-	case slices.Contains(itemRuledSpells, id):
+	case id == TrueStrikeSpell:
+		// Its attack reads the caster's own preparation.
 		return "Edda does not cast that spell from an item yet; a caster who has it prepared can."
 	case !played:
 		return "Edda does not play that spell's effect yet."
@@ -213,7 +330,10 @@ func ItemCastGap(id string) string {
 // FailedScrollCast is the receipt of a reading whose check failed: the spell is
 // lost and nothing else changes.
 func FailedScrollCast(b *Build, sheet *CharacterSheet, entry string, scroll *ScrollReceipt, now int) *CohortCastReceipt {
-	spell, choice, _ := ParseCohortEntry(entry)
+	spell, choice, ok := ParseCohortEntry(entry)
+	if !ok {
+		spell, _ = itemSpellRecord(entry)
+	}
 	slots := totalCastSlots(sheet)
 	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: slots, SlotsAfter: slots, TimeBefore: now, TimeAfter: now, Scroll: scroll, Results: []CohortResult{}, SourceIDs: slices.Clone(scroll.SourceIDs)}
 	if b != nil && b.Casting != nil {

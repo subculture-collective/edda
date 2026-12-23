@@ -33,22 +33,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	var scroll *srd521.ScrollReceipt
 	var item *srd521.ItemCasting
 	if plan.Item != nil {
-		req := *plan.Item.Scroll
-		conditions, err := srd521.DecodeConditions(pc.Stats)
-		if a := encounterActor(encounter, pc.ID); activeEncounter(encounter) && a != nil {
-			conditions, err = a.Conditions, nil
-		}
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		req.Conditions = &conditions
-		if scroll, err = srd521.UseScroll(sheet, req, dice); err != nil {
-			return nil, ErrActionRefresh
-		}
-		if scroll.Consumed {
-			if err := consumeItem(ctx, tx, campaignID, pc.ID, plan.Item.ID, plan.Item.Quantity); err != nil {
-				return nil, err
-			}
+		var err error
+		if scroll, err = readCastScroll(ctx, tx, campaignID, pc, sheet, encounter, plan.Item, dice); err != nil {
+			return nil, err
 		}
 		if !scroll.Cast {
 			return srd521.FailedScrollCast(&envelope.Build, sheet, request.Intent.EntryID, scroll, prepared.Clock), nil

@@ -30,15 +30,8 @@ func (e *Engine) SetScriptRuling(ctx context.Context, campaign, owner, actor uui
 	if pc.Status != "active" || pc.CurrentLocationID == nil {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) {
-		return ErrRulingNotFound
-	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.IllusoryScriptSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.IllusoryScriptSpell); err != nil {
+		return err
 	}
 	if r.Validate(*pc.CurrentLocationID) != nil {
 		return RulingRefusal{Reason: "Invalid Illusory Script declaration."}

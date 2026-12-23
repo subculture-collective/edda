@@ -32,12 +32,14 @@ func (e *Engine) SetArcaneEyeRuling(ctx context.Context, campaign, owner, actor 
 	if pc.Status != "active" || pc.HP <= 0 || !r.Valid(r.Cast == uuid.Nil) {
 		return RulingRefusal{Reason: "Invalid Arcane Eye site, route, or visual observation."}
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build.Casting == nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.ArcaneEyeSpell) {
+	if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build.Casting == nil {
 		return ErrRulingNotFound
+	}
+	if err := mayRule(ctx, tx, pc, srd521.ArcaneEyeSpell); err != nil {
+		return err
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {

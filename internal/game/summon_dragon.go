@@ -103,7 +103,7 @@ func prepareSummonDragon(ctx context.Context, db statedb.DBTX, c domain.Campaign
 		return "That Large footprint is occupied.", nil
 	}
 	if p.Spell.Costly {
-		p.Material, err = readCostlyItem(ctx, db, c.ID, pc.ID, srd521.SummonDragonComponentID, 500, lock)
+		p.Material, err = p.costly(ctx, db, c.ID, pc.ID, srd521.SummonDragonComponentID, 500, lock)
 		if err != nil {
 			return "", err
 		}

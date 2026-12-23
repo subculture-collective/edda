@@ -69,10 +69,10 @@ func classBlessSpell(c *CastingBuild, entry string, slots [9]int) Spell {
 }
 
 // validClassBless reports a saved Concentration on Bless that a class record
-// with these slots and prepared spells can hold.
+// with these slots and prepared spells can hold, or one an item cast.
 func validClassBless(c *Concentration, slots [9]int, prepared []string) bool {
-	return c.Spell == BlessSpell && c.ID != "" && c.BlessSlot >= 1 && c.BlessSlot <= 9 && slots[c.BlessSlot-1] > 0 &&
-		slices.Contains(prepared, BlessSpell) && c.StartedAt >= 0 && c.ExpiresAt-c.StartedAt == BlessDurationSeconds &&
+	return c.Spell == BlessSpell && c.ID != "" && c.BlessSlot >= 1 && c.BlessSlot <= 9 &&
+		(c.ItemDC > 0 || slots[c.BlessSlot-1] > 0 && slices.Contains(prepared, BlessSpell)) && c.StartedAt >= 0 && c.ExpiresAt-c.StartedAt == BlessDurationSeconds &&
 		c.RecipientID == "" && c.Choice == "" && !c.Extended && validBlessCount(c.RecipientIDs, c.BlessSlot+2)
 }
 
@@ -148,6 +148,9 @@ type BlessCast struct {
 	Recipients   []string
 	HolySymbol   bool
 	Now          int
+	// Item is the item the spell is cast from, which spends no slot and needs
+	// no Holy Symbol.
+	Item *ItemCasting
 }
 
 // CastBless spends one spell slot and starts the 60-second Concentration that
@@ -157,13 +160,18 @@ type BlessCast struct {
 func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt, error) {
 	slot := max(1, cast.SlotLevel)
 	class, record := ClassBlessFor(b, sheet)
-	if (!BlessEligible(b) && !record) || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || cast.Now < 0 || cast.ActionID == "" {
+	if (!BlessEligible(b) && !record && cast.Item == nil) || sheet == nil || sheet.Spellcasting == nil || sheet.HP.Value <= 0 || cast.Now < 0 || cast.ActionID == "" {
 		return nil, fmt.Errorf("Bless is not available to this caster")
 	}
 	limit := BlessMaxRecipients
 	available := b.Casting.Slots
 	source := prefix + "cleric/spellcasting"
-	if record {
+	if cast.Item != nil {
+		if slot != cast.Item.Level {
+			return nil, fmt.Errorf("the item casts Bless at its own level")
+		}
+		limit, available, source = slot+2, totalCastSlots(sheet), cast.Item.Source
+	} else if record {
 		if slot > 9 || class.Slots[slot-1] == 0 {
 			return nil, fmt.Errorf("casting Bless needs a spell slot of your class")
 		}
@@ -175,16 +183,23 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 		return nil, fmt.Errorf("Bless takes one to %d distinct recipients", limit)
 	}
 	c := b.Casting
-	if !c.Verbal || !c.Somatic || !cast.HolySymbol || available <= 0 {
+	if !c.Verbal || !c.Somatic || cast.Item == nil && (!cast.HolySymbol || available <= 0) {
 		return nil, fmt.Errorf("Bless components or slot unavailable")
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Before: c.Concentration, TimeBefore: cast.Now, TimeAfter: cast.Now, SlotsBefore: available, SlotsAfter: available - 1, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice,
 		SourceIDs: []string{blessSource, prefix + "rules-glossary/concentration", source}}
 	c.Concentration = &Concentration{ID: cast.ActionID, Spell: BlessSpell, CastSlotLevel: slot, RecipientIDs: slices.Clone(cast.RecipientIDs), StartedAt: cast.Now, ExpiresAt: cast.Now + BlessDurationSeconds}
-	if record {
+	switch {
+	case cast.Item != nil:
+		r.SlotsAfter = available
+		c.Concentration.BlessSlot, c.Concentration.ItemDC, c.Concentration.ItemAttack = slot, cast.Item.SaveDC, cast.Item.Attack
+		r.After = c.Concentration
+		r.Reason = fmt.Sprintf("Bless on %s: each adds 1d4 to attack rolls and saving throws for up to 60 seconds. Magic action; no spell slot.", strings.Join(cast.Recipients, ", "))
+		return r, nil
+	case record:
 		spendFeatureSlot(b.Features, slot)
 		c.Concentration.BlessSlot = slot
-	} else {
+	default:
 		c.Slots--
 	}
 	r.After = c.Concentration

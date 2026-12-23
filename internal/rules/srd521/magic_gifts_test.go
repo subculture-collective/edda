@@ -46,7 +46,7 @@ func TestMagicGiftNamed(t *testing.T) {
 		"Weapon, +1":                  "made from",
 		"Spell Scroll":                "name the scroll's spell",
 		"Spell Scroll of Wish":        "doesn't play a scroll of Wish",
-		"Scroll of Detect Thoughts":   "doesn't play a scroll of Detect Thoughts",
+		"Scroll of True Strike":       "doesn't play a scroll of True Strike",
 		"Amulet of Health":            "doesn't play",
 		"+1 Arrows":                   "",
 		"Longsword":                   "",

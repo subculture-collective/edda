@@ -4,14 +4,17 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -19,6 +22,7 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // scrollOf gives the actor one found Spell Scroll.
@@ -123,8 +127,14 @@ func compareScrolls(t *testing.T, fight bool) {
 				}
 				s.kept = map[string]bool{}
 				s.hold(spell.ID)
+				if spell.ID == srd521.WardingBondSpell {
+					// The one component worn rather than held.
+					s.item(srd521.PlatinumRingID, fmt.Sprintf(`{"srd521_id":%q,"value_gp":%d}`, srd521.PlatinumRingID, srd521.PlatinumRingMinGP), true)
+				}
 				for _, entry := range entries {
 					own := s.previewIntent(castIntent(entry, slot))
+					// The scroll itself can't be the object that Light touches.
+					own.Targets = slices.DeleteFunc(own.Targets, func(o game.ActionTarget) bool { return o.ID == scroll })
 					got := read[entry]
 					compared++
 					if got.Available != own.Available || got.Reason != own.Reason || slot == spell.Level && !reflect.DeepEqual(got.Targets, own.Targets) {
@@ -134,6 +144,7 @@ func compareScrolls(t *testing.T, fight bool) {
 						t.Errorf("%s costs %+v", entry, got.Costs)
 					}
 				}
+				s.exec(`DELETE FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'=$2`, s.actor, srd521.PlatinumRingID)
 			}
 			if after := s.resources(); after != before {
 				t.Errorf("resources: %s\nbefore: %s", after, before)
@@ -153,10 +164,11 @@ func (s sceneTable) resources() string {
 	return string(s.encode(sheet.Resources))
 }
 
-// tryScroll confirms the casting on its first target, then rolls it back.
+// tryScroll confirms the casting on its first target, then rolls it back. The
+// caster, who doesn't have the spell, must stay readable with what it saved.
 func (s sceneTable) tryScroll(p *game.ActionPreview, scroll uuid.UUID) {
 	s.t.Helper()
-	s.exec(`CREATE OR REPLACE FUNCTION undo_cast() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'undone: % left. %', (SELECT quantity FROM items WHERE id='` + scroll.String() + `'), NEW.llm_response; END; $$`)
+	s.exec(`CREATE OR REPLACE FUNCTION undo_cast() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'undone: % left. %', (SELECT quantity FROM items WHERE id='` + scroll.String() + `'), NEW.llm_response USING DETAIL=(SELECT to_jsonb(c) FROM player_characters c WHERE c.id='` + s.actor.String() + `')::text; END; $$`)
 	s.exec(`CREATE OR REPLACE TRIGGER undo_cast BEFORE INSERT ON session_logs FOR EACH ROW EXECUTE FUNCTION undo_cast()`)
 	defer s.exec(`DROP TRIGGER undo_cast ON session_logs`)
 	request := s.request(p, uuid.Nil)
@@ -171,8 +183,19 @@ func (s sceneTable) tryScroll(p *game.ActionPreview, scroll uuid.UUID) {
 	e, err := engine.New(testPool, nil, config.LLMConfig{}, engine.WithActionDice(midDice{}))
 	s.must(err)
 	_, err = e.ConfirmAction(s.t.Context(), s.campaign, request)
-	if err == nil || !strings.Contains(err.Error(), "undone: 0 left") || strings.Contains(err.Error(), "consumed") {
+	var undone *pgconn.PgError
+	if !errors.As(err, &undone) || !strings.Contains(undone.Message, "undone: 0 left") || strings.Contains(undone.Message, "consumed") {
 		s.t.Errorf("%s: %v", p.Intent.EntryID, err)
+		return
+	}
+	var saved struct {
+		Stats                 json.RawMessage
+		Level, HP, Experience int
+		MaxHP                 int `json:"max_hp"`
+	}
+	s.must(json.Unmarshal([]byte(undone.Detail), &saved))
+	if _, err := srd521.Project(saved.Stats, saved.Level, saved.HP, saved.MaxHP, saved.Experience); err != nil {
+		s.t.Errorf("%s leaves an unreadable character: %v", p.Intent.EntryID, err)
 	}
 }
 
@@ -284,7 +307,8 @@ func TestIntegrationSpellScrollRefusals(t *testing.T) {
 		{scrollIntent("lightning-bolt", uuid.New()), "not one of your items"},
 		{scrollIntent("fireball", wand), "no spell from that item"},
 		{scrollIntent("cure-wounds", f.scrollOf("cure-wounds", 1)), "class's spell list"},
-		{scrollIntent("detect-thoughts", f.scrollOf("detect-thoughts", 2)), "from an item yet"},
+		{scrollIntent("true-strike", f.scrollOf("true-strike", 0)), "from an item yet"},
+		{scrollIntent("bless", f.scrollOf("bless", 1)), "class's spell list"},
 		{scrollIntent("shield", f.scrollOf("shield", 1)), "reaction window"},
 		{scrollIntent("fireball", f.scrollOf("fireball", 2)), "spell and level are not known"},
 		{scrollIntent("detect-magic:ritual", f.scrollOf("detect-magic", 1)), "from an item"},
@@ -293,6 +317,87 @@ func TestIntegrationSpellScrollRefusals(t *testing.T) {
 		f.refused(refusal.intent, refusal.want)
 	}
 	f.refused(scrollIntent("lightning-bolt+distant-spell", bolt), "Metamagic")
+}
+
+// A flame held without concentration is hurled with the attack bonus of the
+// scroll that made it, by a Druid who doesn't know the cantrip, until it ends.
+func TestIntegrationScrollFlameKeepsItsAttack(t *testing.T) {
+	f := newResourceTable(t, "druid", 3, 10)
+	f.hold("druid", 3)
+	f.openFoe()
+	f.spellRuled(f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	hurl := castIntent("produce-flame:"+srd521.FlameAttack, 0)
+	f.refused(hurl, "")
+	f.roll(f.request(f.previewIntent(scrollIntent(srd521.ProduceFlameSpell, f.scrollOf(srd521.ProduceFlameSpell, 0))), f.actor))
+	// Its own attack bonus would be +3. The foe is within 5 feet.
+	receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(hurl), f.target), 10, 11, 2))
+	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "d20 10, total 15") {
+		t.Fatalf("hurled: %+v", receipt)
+	}
+	if saved := f.savedBuild().Casting.SpellCohort.ItemEffects; len(saved) != 1 || saved[0].Attack != 5 {
+		t.Fatalf("saved: %+v", saved)
+	}
+	f.passTurn(1)
+	f.roll(f.request(f.previewIntent(castIntent("produce-flame:"+srd521.CohortExtinguish, 0)), f.actor))
+	if p := f.previewIntent(hurl); p.Available {
+		t.Fatalf("an extinguished flame: %+v", p)
+	}
+}
+
+// Light and Bless have routes of their own. A Cleric who has neither prepared,
+// and no Holy Symbol, casts both from scrolls.
+func TestIntegrationLightAndBlessScrolls(t *testing.T) {
+	f := newResourceTable(t, "cleric", 3, 10)
+	f.hold("cleric", 3)
+	slots := f.resources(f.sheet())
+	helm := f.item("Helmet", `{"srd521_id":"helmet"}`, false)
+
+	light := f.scrollOf("light", 0)
+	f.refused(scrollIntent("light", light), "Light color")
+	f.refused(game.ActionIntent{Kind: srd521.DismissLight, ItemID: light}, "Only a spell")
+	p := f.previewIntent(scrollIntent("light:blue", light))
+	if !p.Available || !slices.ContainsFunc(p.Targets, func(o game.ActionTarget) bool { return o.ID == helm }) || slices.ContainsFunc(p.Targets, func(o game.ActionTarget) bool { return o.ID == light }) || strings.Contains(strings.Join(p.Options, " "), "focus") || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "item:" + light.String(), Amount: 1}) {
+		t.Fatalf("Light: %+v", p)
+	}
+	request := f.request(p, helm)
+	f.rollsBack(request, nil, itemStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	lit := receiptAs[srd521.LightReceipt](t, result)
+	if lit.After == nil || lit.After.Color != "blue" || lit.Scroll == nil || !lit.Scroll.Cast || f.sheet().Light == nil || f.sheet().LightItem != "Helmet" || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, light) != 0 {
+		t.Fatalf("lit: %+v, sheet %+v", lit, f.sheet().Light)
+	}
+
+	// A level 3 scroll blesses five, and a level 3 Cleric needs a check for it:
+	// Wisdom +1 against DC 13.
+	bless := f.scrollOf("bless", 3)
+	f.exec(`UPDATE items SET quantity=2 WHERE id=$1`, bless)
+	f.refused(scrollIntent("cleric-bless", bless), "your own spell slot")
+	p = f.previewIntent(scrollIntent("bless", bless))
+	if options := strings.Join(p.Options, " "); !p.Available || p.MaxTargets != 5 || p.Intent.SlotLevel != 3 || strings.Contains(options, "Holy Symbol") || !strings.Contains(options, "Wisdom check, DC 13") {
+		t.Fatalf("Bless: %+v", p)
+	}
+	request = f.request(p, uuid.Nil)
+	request.TargetIDs = []uuid.UUID{f.actor}
+	failed := receiptAs[srd521.CohortCastReceipt](t, f.roll(request, 11))
+	if failed.Label != "Bless" || failed.Scroll == nil || failed.Scroll.Cast || f.concentrationOf() != nil || f.number(`SELECT quantity FROM items WHERE id=$1`, bless) != 1 {
+		t.Fatalf("failed reading: %+v", failed)
+	}
+	request = f.request(f.previewIntent(scrollIntent("bless", bless)), uuid.Nil)
+	request.TargetIDs = []uuid.UUID{f.actor}
+	f.rollsBack(request, []int{12}, itemStages...)
+	request, result = f.races(request, 12)
+	f.replays(request, result)
+	cast := receiptAs[srd521.EffectReceipt](t, result)
+	held := f.concentrationOf()
+	if cast.SlotsBefore != cast.SlotsAfter || cast.Scroll == nil || !strings.Contains(cast.Reason, "13 vs DC 13 succeeds") || held == nil || held.Spell != srd521.BlessSpell || held.BlessSlot != 3 || !reflect.DeepEqual(f.resources(f.sheet()), slots) || f.number(`SELECT quantity FROM items WHERE id=$1`, bless) != 0 {
+		t.Fatalf("blessed: %+v, held %+v", cast, held)
+	}
+	save := receiptAs[srd521.CheckReceipt](t, f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.SavingThrow, Ability: "strength"}), f.actor), 10, 4))
+	if save.Bless == nil || save.Bless.Die != 4 {
+		t.Fatalf("the blessed save: %+v", save)
+	}
 }
 
 // Every client finds the scroll's spell in the inventory and casts it by naming
@@ -427,5 +532,80 @@ func TestIntegrationSpellScrollsForACastingThief(t *testing.T) {
 	receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.target), 1))
 	if receipt.Scroll == nil || receipt.Scroll.Outcome != srd521.ScrollDisintegrate || f.foeHP() != before || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, ruin) != 0 {
 		t.Fatalf("a failed reading: %+v", receipt)
+	}
+}
+
+// componentText names a Material component in a receipt.
+var componentText = regexp.MustCompile(`(?i)\b(retain|consumed|dust|ink|focus|incense|strips|pearl|platinum|GP)\b`)
+
+// componentKept names a component the caster would have to own, in an option.
+var componentKept = regexp.MustCompile(`(?i)\b0 GP|retain your|are retained|keep the jade|waives`)
+
+// maxDice shows every die's highest face.
+type maxDice struct{}
+
+func (maxDice) Intn(n int) int { return n - 1 }
+
+// A spell that needs a GM ruling of its own takes it for a scroll too, from a
+// caster who neither has the spell nor owns its components. Once cast, its
+// later uses stay open to them.
+func TestIntegrationSpellScrollsUseGMRulings(t *testing.T) {
+	for id, stage := range stagedSpells() {
+		t.Run(id, func(t *testing.T) {
+			f := newWizardCastTable(t)
+			for _, other := range []struct{ spell, class string }{{srd521.ConjureAnimalsSpell, "druid"}, {srd521.DancingLightsSpell, "bard"}} {
+				if id == other.spell {
+					f = newResourceTable(t, other.class, 11, 10)
+					f.hold(other.class, 11)
+				}
+			}
+			listed := func() []srd521.SpellChoice {
+				// The sheet route shows the last character made, which can be a witness.
+				pc, err := statedb.New(testPool).GetPlayerCharacterByID(t.Context(), dbutil.ToPgtype(f.actor))
+				f.must(err)
+				sheet, err := game.ProjectCharacterSheet(t.Context(), testPool, pc)
+				f.must(err)
+				for _, s := range sheet.Spellcasting.Spells {
+					if s.ID == id {
+						return s.Choices
+					}
+				}
+				return nil
+			}
+			if listed() != nil {
+				t.Fatal("the reader has the spell")
+			}
+			scroll := f.scrollOf(id, stage.level)
+			stage.rule(f)
+			p := f.previewIntent(scrollIntent(stage.entry, scroll))
+			if !p.Available || len(p.Targets) == 0 {
+				t.Fatalf("preview: %s %+v", p.Reason, p.Targets)
+			}
+			if options := strings.Join(p.Options, " "); componentKept.MatchString(options) {
+				t.Errorf("options: %s", options)
+			}
+			e, err := engine.New(testPool, nil, config.LLMConfig{}, engine.WithActionDice(maxDice{}))
+			f.must(err)
+			request := f.request(p, p.Targets[0].ID)
+			if p.MaxTargets > 1 {
+				request.TargetID, request.TargetIDs = uuid.Nil, []uuid.UUID{p.Targets[0].ID}
+			}
+			result, err := e.ConfirmAction(t.Context(), f.campaign, request)
+			f.must(err)
+			r := receiptAs[srd521.CohortCastReceipt](t, result)
+			if r.Spell != id || r.SlotLevel != stage.level || r.SlotsAfter != r.SlotsBefore || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, scroll) != 0 || componentText.MatchString(r.Reason) && id != srd521.InstantSummonsSpell {
+				t.Fatalf("receipt: %+v", r)
+			}
+			later := []string{}
+			for _, c := range listed() {
+				q := f.previewIntent(castIntent(id+":"+c.ID, 0))
+				later = append(later, fmt.Sprintf("%s %v %s", c.ID, q.Available, q.Reason))
+			}
+			spell, _ := srd521.CohortSpellByID(id)
+			if srd521.HasLaterUses(spell) != (len(later) > 0) {
+				t.Errorf("later uses: %q", later)
+			}
+			t.Logf("%s later: %q", id, later)
+		})
 	}
 }

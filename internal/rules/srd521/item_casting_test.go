@@ -30,11 +30,12 @@ func TestItemSpellOffersThePrintedOptions(t *testing.T) {
 				t.Errorf("%s offers %s", spell.ID, o.ID)
 			}
 		}
-		if ok && s.ChoiceRequired && len(s.Choices) == 0 {
+		// Legend Lore's subjects are the GM's ruling.
+		if ok && s.ChoiceRequired && len(s.Choices) == 0 && spell.ID != LegendLoreSpell {
 			t.Errorf("%s needs a choice and offers none", spell.ID)
 		}
 	}
-	for _, id := range []string{ShieldSpell, BlessSpell, DetectThoughtsSpell, "wish", "no-such-spell"} {
+	for _, id := range []string{ShieldSpell, TrueStrikeSpell, "wish", "no-such-spell"} {
 		if _, ok := ItemSpell(id, 1); ok {
 			t.Errorf("an item casts %s", id)
 		}
@@ -89,30 +90,87 @@ func TestBindItemCastingKeepsTheItemsValues(t *testing.T) {
 // The later uses of an item's spell join the sheet's own entry, or one of
 // their own for a caster who doesn't have the spell.
 func TestAddItemFollowUps(t *testing.T) {
-	sheet := func(c *Concentration, spells ...Spell) *CharacterSheet {
-		return &CharacterSheet{Concentration: c, Spellcasting: &Spellcasting{Spells: spells}}
+	sheet := func(spells ...Spell) *CharacterSheet {
+		return &CharacterSheet{Spellcasting: &Spellcasting{Spells: spells}}
+	}
+	build := func(c *Concentration, effects ...ItemEffect) *Build {
+		return &Build{Casting: &CastingBuild{Concentration: c, SpellCohort: &SpellCohortFixture{ItemEffects: effects}}}
 	}
 	live := &Concentration{Spell: VampiricTouchSpell, CastSlotLevel: 3, ItemDC: 15, ItemAttack: 7}
-	s := sheet(live)
-	AddItemFollowUps(s)
+	s := sheet()
+	AddItemFollowUps(s, build(live), 0)
 	if len(s.Spellcasting.Spells) != 1 || !s.Spellcasting.Spells[0].GrantedAction || len(s.Spellcasting.Spells[0].SlotLevels) != 0 || s.Spellcasting.Spells[0].Choices[0].ID != CohortRepeat {
 		t.Errorf("alone: %+v", s.Spellcasting.Spells)
 	}
 	own := Spell{ID: VampiricTouchSpell, Prepared: true, SlotLevels: []int{3}, Choices: []SpellChoice{{ID: CohortRepeat}}}
-	s = sheet(live, own)
-	AddItemFollowUps(s)
+	s = sheet(own)
+	AddItemFollowUps(s, build(live), 0)
 	if len(s.Spellcasting.Spells) != 1 || len(s.Spellcasting.Spells[0].Choices) != 1 || !s.Spellcasting.Spells[0].Prepared {
 		t.Errorf("with the spell: %+v", s.Spellcasting.Spells)
 	}
-	for name, c := range map[string]*Concentration{
-		"nothing held":        nil,
-		"the caster's own":    {Spell: VampiricTouchSpell, CastSlotLevel: 3},
-		"a spell with no use": {Spell: "haste", CastSlotLevel: 3, ItemDC: 15},
+	message := ItemEffect{Spell: MessageSpell, SaveDC: 13, Attack: 5, ExpiresAt: 60}
+	s = sheet()
+	AddItemFollowUps(s, build(nil, message), 59)
+	if len(s.Spellcasting.Spells) != 1 || s.Spellcasting.Spells[0].ID != MessageSpell {
+		t.Errorf("without concentration: %+v", s.Spellcasting.Spells)
+	}
+	for name, b := range map[string]*Build{
+		"nothing held":        build(nil),
+		"the caster's own":    build(&Concentration{Spell: VampiricTouchSpell, CastSlotLevel: 3}),
+		"a spell with no use": build(&Concentration{Spell: "haste", CastSlotLevel: 3, ItemDC: 15}),
+		"an ended effect":     build(nil, message),
+		"no casting":          {},
 	} {
-		s := sheet(c)
-		if AddItemFollowUps(s); len(s.Spellcasting.Spells) != 0 {
+		s := sheet()
+		if AddItemFollowUps(s, b, 60); len(s.Spellcasting.Spells) != 0 {
 			t.Errorf("%s: %+v", name, s.Spellcasting.Spells)
 		}
 	}
-	AddItemFollowUps(&CharacterSheet{Concentration: live})
+	AddItemFollowUps(&CharacterSheet{}, build(live), 0)
+}
+
+// A spell without concentration keeps its item's values until its later uses
+// end, and the caster's own casting of it drops them.
+func TestItemEffects(t *testing.T) {
+	message, _ := CohortSpellByID(MessageSpell)
+	hold, _ := CohortSpellByID("hold-person")
+	bolt, _ := CohortSpellByID("fire-bolt")
+	item := func(level int) *ItemCasting { return &ItemCasting{Level: level, SaveDC: 15, Attack: 7} }
+	f := &SpellCohortFixture{}
+	f.keepItemEffect(message, item(0), 100)
+	f.keepItemEffect(hold, item(2), 100)
+	f.keepItemEffect(bolt, item(0), 100)
+	if len(f.ItemEffects) != 1 || f.ItemEffects[0] != (ItemEffect{Spell: MessageSpell, SaveDC: 15, Attack: 7, ExpiresAt: 160}) {
+		t.Fatalf("kept: %+v", f.ItemEffects)
+	}
+	b := &Build{Casting: &CastingBuild{SpellCohort: f}}
+	if later := liveItemCasting(b, MessageSpell); later == nil || !later.Later || later.SaveDC != 15 || later.Attack != 7 || !ItemCastLives(b, MessageSpell) || ItemCastLives(b, "fire-bolt") {
+		t.Fatalf("later: %+v", later)
+	}
+	if f.keepItemEffect(message, nil, 120); f.ItemEffects != nil {
+		t.Fatalf("the caster's own casting kept %+v", f.ItemEffects)
+	}
+	f.keepItemEffect(message, item(0), 100)
+	if f.keepItemEffect(bolt, nil, 160); f.ItemEffects != nil {
+		t.Fatalf("an ended effect stayed: %+v", f.ItemEffects)
+	}
+}
+
+// Every spell an item casts has a record, and Light and Bless name theirs.
+func TestItemSpellRoutes(t *testing.T) {
+	light, ok := ItemSpell(LightSpell, 0)
+	if !ok || !light.ChoiceRequired || len(light.Choices) != len(LightColors) || light.Choices[0] != (SpellChoice{ID: "white", Label: "White light"}) {
+		t.Errorf("Light: %+v", light)
+	}
+	if bless, ok := ItemSpell(BlessSpell, 2); !ok || bless.ChoiceRequired || len(bless.SlotLevels) != 1 || bless.SlotLevels[0] != 2 {
+		t.Errorf("Bless: %+v", bless)
+	}
+	for _, id := range itemWindowSpells {
+		if _, ok := ItemSpell(id, 9); ok || ItemCastGap(id) == "" {
+			t.Errorf("%s is cast from an item", id)
+		}
+	}
+	if itemCastChoice(LegendLoreSpell, "subject-x") || !itemCastChoice(LegendLoreSpell, "subject-7d9f0c2e-6b0e-4b7f-9d3a-2f7a5f0f8f11") {
+		t.Error("Legend Lore takes a subject of the GM's ruling")
+	}
 }

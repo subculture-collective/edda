@@ -1131,7 +1131,7 @@
   {
    "item": "I49",
    "title": "Read Spell Scrolls of other spells",
-   "scope": "Cast from a scroll the spells Edda resolves but still refuses there: those in a Reaction window, those with a GM ruling, and those that act later without Concentration. Casting every other resolved spell and copying a scroll's spell into a spellbook play.",
+   "scope": "Cast from a scroll the spells Edda resolves but still refuses there: Counterspell, Feather Fall, Hellish Rebuke, Shield and True Strike. Casting every other resolved spell and copying a scroll's spell into a spellbook play.",
    "records": [
     "srd-5.2.1:content/items/spell-scroll/variant/cantrip",
     "srd-5.2.1:content/items/spell-scroll/variant/level-1",
@@ -7499,11 +7499,12 @@
     ],
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck"
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7545,11 +7546,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7591,11 +7593,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7637,11 +7640,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7683,11 +7687,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7729,11 +7734,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7775,11 +7781,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7821,11 +7828,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7867,11 +7875,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [
@@ -7913,11 +7922,12 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
    "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and those that wait for a ruling or act later without Concentration are refused."
+    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
    ],
    "status": "partial",
    "owners": [

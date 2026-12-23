@@ -30,7 +30,11 @@ func (e *Engine) DeclareDimensionDoor(ctx context.Context, campaign, owner uuid.
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if pc.CurrentLocationID == nil || *pc.CurrentLocationID != r.Origin || r.Revision != game.DoorPose(pc) || !game.DimensionDoorAuthor(pc) || c.Status != domain.CampaignStatusActive {
+	casts, err := game.CanCast(ctx, tx, pc, srd521.DimensionDoorSpell)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if pc.CurrentLocationID == nil || *pc.CurrentLocationID != r.Origin || r.Revision != game.DoorPose(pc) || !casts || c.Status != domain.CampaignStatusActive {
 		return uuid.Nil, refused
 	}
 	enc, err := game.ReadEncounter(ctx, tx, campaign)

@@ -88,7 +88,7 @@ func prepareArcaneSword(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 		return "No matching known creature with spell attack defenses at the sword point.", nil
 	}
 	if !repeat {
-		p.Material, err = readCostlyItem(ctx, db, c.ID, pc.ID, srd521.ArcaneSwordFocusID, srd521.ArcaneSwordFocusGP, lock)
+		p.Material, err = p.costly(ctx, db, c.ID, pc.ID, srd521.ArcaneSwordFocusID, srd521.ArcaneSwordFocusGP, lock)
 		if err != nil {
 			return "", err
 		}

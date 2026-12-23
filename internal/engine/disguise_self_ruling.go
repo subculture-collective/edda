@@ -29,15 +29,8 @@ func (e *Engine) SetDisguiseSelfRuling(ctx context.Context, campaign, owner, act
 	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) {
-		return ErrRulingNotFound
-	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.DisguiseSelfSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.DisguiseSelfSpell); err != nil {
+		return err
 	}
 	if r.Scene != *pc.CurrentLocationID || !game.ValidateDisguiseRuling(ctx, tx, campaign, owner, actor, r, true) {
 		return RulingRefusal{Reason: "Invalid witnessed body, disguise, gear or observer."}

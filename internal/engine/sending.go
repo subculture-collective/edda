@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -20,12 +19,10 @@ func sendingActor(ctx context.Context, tx pgx.Tx, campaign, owner, actor uuid.UU
 	if err != nil {
 		return pc, err
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || pc.CurrentLocationID == nil || pc.Status != "active" || sheet.Spellcasting == nil ||
-		!slices.ContainsFunc(sheet.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == srd521.SendingSpell && s.Prepared && s.Playable }) {
+	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return pc, ErrRulingNotFound
 	}
-	return pc, nil
+	return pc, mayRule(ctx, tx, pc, srd521.SendingSpell)
 }
 
 func (e *Engine) SetSendingContact(ctx context.Context, campaign, owner, actor uuid.UUID, c game.SendingContact) error {

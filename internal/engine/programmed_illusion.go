@@ -24,15 +24,7 @@ func programmedActor(ctx context.Context, tx pgx.Tx, campaign, owner, actor uuid
 	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return pc, ErrRulingNotFound
 	}
-	var saved struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &saved) != nil ||
-		!srd521.CohortEntitledAt(&saved.Build, srd521.CasterClassLevel(sheet), srd521.ProgrammedIllusionSpell) {
-		return pc, ErrRulingNotFound
-	}
-	return pc, nil
+	return pc, mayRule(ctx, tx, pc, srd521.ProgrammedIllusionSpell)
 }
 
 func saveProgrammed(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, key string, body any) error {
@@ -150,7 +142,7 @@ func confirmProgrammedIllusion(ctx context.Context, tx pgx.Tx, campaign uuid.UUI
 		r.ProgrammedIllusion = &srd521.ProgrammedPlayback{Cast: p.Mark.Cast, State: phase}
 		out = fmt.Sprintf("Your programmed illusion is %s. Review does not show any performance.", phase)
 	default:
-		if !p.Draft.Declaration.Valid() || p.Draft.At != r.TimeBefore || plan.Material == nil || plan.Material.ValueGP < srd521.ProgrammedIllusionJadeGP {
+		if !p.Draft.Declaration.Valid() || p.Draft.At != r.TimeBefore || !plan.Material.Worth(srd521.ProgrammedIllusionJadeGP) {
 			return ErrActionRefresh
 		}
 		mark := srd521.ProgrammedMark{Cast: request.ActionID, Caster: pc.ID, Since: r.TimeAfter, Declaration: p.Draft.Declaration, DiscoveryDC: srd521.SpellSaveDC(sheet), DiscoverySlot: r.SlotLevel}

@@ -213,7 +213,7 @@ func prepareIdentify(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if len(plan.Targets) == 0 {
 		return reason, nil
 	}
-	pearl, err := readCostlyItem(ctx, db, campaign.ID, pc.ID, srd521.IdentifyPearlID, srd521.IdentifyPearlGP, lock)
+	pearl, err := plan.costly(ctx, db, campaign.ID, pc.ID, srd521.IdentifyPearlID, srd521.IdentifyPearlGP, lock)
 	if err != nil {
 		return "", err
 	}

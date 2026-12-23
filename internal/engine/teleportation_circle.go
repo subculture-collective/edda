@@ -32,12 +32,8 @@ func (e *Engine) SetCircleTeleport(ctx context.Context, campaign, owner, actor u
 	if pc.CurrentLocationID == nil || pc.Status != "active" || c.Status != domain.CampaignStatusActive {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	var env struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if err != nil || json.Unmarshal(pc.Stats, &env) != nil || !srd521.IsSpellCohortFixture(sheet) || !srd521.CohortEntitledAt(&env.Build, srd521.CasterClassLevel(sheet), srd521.TeleportCircleSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.TeleportCircleSpell); err != nil {
+		return err
 	}
 	state, exists := game.ReadCircleState(pc.Stats)
 	refusal := RulingRefusal{Reason: "Invalid permanent circle or sigil facts."}

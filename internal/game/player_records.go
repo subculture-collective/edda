@@ -284,10 +284,15 @@ func projectDragonBreathRecipient(ctx context.Context, database statedb.DBTX, ca
 // applySavedEffects adds the effects and choices at the campaign's current time.
 func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.PlayerCharacter, sheet *srd521.CharacterSheet) error {
 	campaignID, actor := dbutil.FromPgtype(pc.CampaignID), playerCharacterToDomain(pc)
-	srd521.AddItemFollowUps(sheet)
 	now, err := ReadSpellClock(ctx, database, campaignID)
 	if err != nil {
 		return fmt.Errorf("read spell clock: %w", err)
+	}
+	var cast struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(pc.Stats, &cast) == nil {
+		srd521.AddItemFollowUps(sheet, cast.Build, now)
 	}
 	if err := projectCircleKnowledge(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err
@@ -297,6 +302,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectGlibnessChoices(ctx, database, campaignID, pc.Stats, now, sheet); err != nil {
 		return err
 	}
+	srd521.DropEmptyFollowUps(sheet)
 	if err := ProjectScryingOrb(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err
 	}
