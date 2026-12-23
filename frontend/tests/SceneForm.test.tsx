@@ -105,3 +105,32 @@ it('asks what a creature is only once it is chosen, and suggests the stat blocks
   await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
   await vi.waitFor(() => expect(sent).toMatchObject([{ values: { here: ['bones'], 'block:bones': ['Commoner'] } }]));
 });
+
+it('has the storyteller answer, with what the player is trying to do', async () => {
+  const sent = server(Response.json({ error: 'The storyteller gave no usable answer.' }, { status: 502 }));
+  const saved = vi.fn();
+  show(<SceneFormControl campaignId="c" form={fireball} onSaved={saved} />);
+  await userEvent.type(screen.getByLabelText('Tell the storyteller your aim (optional)'), 'Both of them');
+  await userEvent.click(screen.getByRole('button', { name: 'Ask the storyteller' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('The storyteller gave no usable answer.');
+  expect(saved).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Ask the storyteller' }));
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(vi.mocked(fetch).mock.calls.map(c => String(c[0]))).toEqual(Array(2).fill(expect.stringMatching(/\/campaigns\/c\/rulings\/spell-scene\/ask$/)));
+  expect(sent[1]).toEqual({ actor_id: 'a', location_id: 'hall', spell: 'fireball', slot_level: 3, revision: 'r1', values: {}, note: 'Both of them' });
+});
+
+it("sends the storyteller the player's own part, and needs the question a power is asked", async () => {
+  const sent = server();
+  show(<SceneFormControl campaignId="c" form={{ ...guardian, needed: true, title: 'What the dead answer', asks: 'Your question', fields: [
+    { id: 'corpse', label: 'The corpse', kind: 'one', player: true, options: here },
+    { id: 'answer', label: 'Answer', kind: 'text', max: 80 },
+  ] }} />);
+  await userEvent.selectOptions(screen.getByLabelText('The corpse'), 'bones');
+  await userEvent.click(screen.getByRole('button', { name: 'Ask the storyteller' }));
+  expect(screen.getByLabelText('Your question')).toBeInvalid();
+  expect(sent).toEqual([]);
+  await userEvent.type(screen.getByLabelText('Your question'), 'Who did this?{Enter}');
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ values: { corpse: ['bones'] }, note: 'Who did this?' });
+});

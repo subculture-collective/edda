@@ -150,6 +150,15 @@ part with those on the sheet first.
 
 Each gift and loss has a private receipt. The code is `internal/game/story_goods.go`.
 
+## Questions about the scene
+
+Some spells and powers need to know what only the story can say: who stands in
+the Fireball, whether the wounded guard lets you touch them, what the dead
+answer. The sheet asks, and you can answer yourself or let the storyteller do it
+with **Ask the storyteller** (TUI: `/gm ask`). It isn't a story turn: no time
+passes and nothing is narrated. See
+[Let the storyteller answer](gm-rulings.md#let-the-storyteller-answer).
+
 ## When a story turn is refused
 
 A refused turn never reaches the model and saves nothing. The reason is shown
@@ -173,7 +182,6 @@ instead of a story turn. See [that request](srd-5.2.1-text-actions.md).
 
 ## Not yet
 
-The storyteller can't give you magic items other than a Potion of Healing, or
-answer the sheet's questions about a scene (who is near, what a spell reaches).
-You still answer those on the sheet. Creatures it stages stand in the open with no
-cover, and nobody is surprised.
+The storyteller can't give you magic items other than a Potion of Healing. It
+answers the sheet's questions about a scene only when you ask it to. Creatures it
+stages stand in the open with no cover, and nobody is surprised.

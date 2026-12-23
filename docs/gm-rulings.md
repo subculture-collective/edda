@@ -16,6 +16,7 @@ No model tool writes them.
 | `PUT /campaigns/{id}/rulings/space` | `actor_id`, `location_id` and either `teleport` or `large_room` ([Goliath traits](species-traits-goliath.md#gm-rulings-on-space)) | `player_characters.stats.srd521_teleport` or `srd521_large_form_space`, and a history entry. |
 | `POST /campaigns/{id}/rulings/creature-between` | `actor_id`, `location_id`, `revision`, `creature_id` (null withdraws), `size` when the record allows two, and `foe_ids` | One ruling on [the creature between a Halfling and its foes](species-traits-halfling.md#a-creature-in-the-way) in `player_characters.stats.srd521_creature_between` and a history entry. |
 | `POST /campaigns/{id}/rulings/spell-scene` | `actor_id`, `location_id`, `spell`, `choice` and `slot_level` when the form has them, `revision`, and `values` ([below](#what-a-spell-asks-about-the-scene)) | The spell's scene facts on the caster, and on the creatures and characters the answers are about, listed under [Trusted facts](spell-cohort.md#trusted-facts), and a history entry. |
+| `POST /campaigns/{id}/rulings/spell-scene/ask` | The same body, with `values` only for what the player decides, and an optional `note` of up to 400 characters | The same facts, with the [storyteller's answers](#let-the-storyteller-answer), and a history entry. |
 
 ## What a spell asks about the scene
 
@@ -87,6 +88,36 @@ stone that holds a caster, and a Nature's Sanctuary.
   number, such as `/gm answer 1=1,2; 2=15`, then `/confirm-gm`. `none` chooses
   nobody or leaves a question blank. A question you leave out keeps its present
   answer.
+
+### Let the storyteller answer
+
+The storyteller can answer a form for you. It reads the story so far, who is
+there and what you want, and answers every question that isn't yours to decide.
+
+- **Web.** Write what you are trying to do and choose **Ask the storyteller**.
+- **Terminal.** `/gm ask` after a preview or `/gm scene`, with your aim behind it
+  if you like: `/gm ask catch the two by the door`.
+
+Its answers are saved at once, as if you had confirmed them, and the action is
+previewed again. Nothing is cast yet. You don't see the answers themselves: an
+omen or a reply from the dead reaches you when you cast the spell. Who stands in
+an area shows in the preview. If you disagree, answer the form yourself; your
+answers replace the storyteller's.
+
+Some questions stay yours:
+
+- **What you ask.** Augury needs your plan, Divination your question and Commune
+  up to three questions. Write them where the form asks for them.
+- **What your character chooses.** The corpse, the language and the questions for
+  Speak with Dead, the target and command for Geas, and what Daylight shines from.
+  Answer these first. In the terminal they are marked "(yours)": `/gm ask 1=1;
+  3=Common; 4=Who killed you?`.
+
+A form in the API has `asks` when the storyteller needs a `note`, and a field has
+`player: true` when the player decides it. The server keeps the model to the
+form's options and checks its answers like an owner's. It asks up to three times
+and then returns 502, and nothing is saved. When the scene changed in the
+meantime it returns 409.
 
 Still without a form: the Beast that carries an Animal Messenger, and where
 Prismatic Spray's violet ray sends a creature.

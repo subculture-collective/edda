@@ -9,39 +9,54 @@ type Answers = Record<string, string[]>;
 const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
 const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
 
-// What the campaign owner answers about the scene for one spell. The server
-// names the questions and choices, and checks the answers against them.
+// What the campaign owner answers about the scene for one spell, or has the
+// storyteller answer. The server names the questions and choices, and checks the
+// answers against them.
 export function SceneFormControl({ campaignId, form, onSaved }: { readonly campaignId: string; readonly form: SceneForm; readonly onSaved?: () => void }) {
   const client = useQueryClient();
   const blocks = useId();
   const [answers, setAnswers] = useState<Answers>(() => Object.fromEntries(form.fields.map(f => [f.id, f.value ?? []])));
   const [reviewing, setReviewing] = useState(false);
-  const save = useMutation({
-    mutationFn: (values: Answers) => apiFetchVoid(buildCampaignPath(campaignId, 'rulings', 'spell-scene'), {
-      method: 'POST', body: { actor_id: form.actor_id, location_id: form.location_id, spell: form.spell, choice: form.choice, slot_level: form.slot_level, revision: form.revision, values },
-    }),
+  const [note, setNote] = useState('');
+  const subject = { actor_id: form.actor_id, location_id: form.location_id, spell: form.spell, choice: form.choice, slot_level: form.slot_level, revision: form.revision };
+  const settled = {
     retry: false,
     onSuccess: () => { onSaved?.(); },
     onSettled: () => { setReviewing(false); void client.invalidateQueries({ queryKey: ['campaign', campaignId] }); },
-  });
+  };
+  const save = useMutation({ ...settled, mutationFn: (values: Answers) => apiFetchVoid(buildCampaignPath(campaignId, 'rulings', 'spell-scene'), { method: 'POST', body: { ...subject, values } }) });
+  const ask = useMutation({ ...settled, mutationFn: (values: Answers) => apiFetchVoid(buildCampaignPath(campaignId, 'rulings', 'spell-scene', 'ask'), { method: 'POST', body: { ...subject, values, note } }) });
+  const busy = save.isPending || ask.isPending;
+  const failed = save.error ?? ask.error;
   // A question about creatures in the area lists only those chosen for it, and
   // one about a single creature is asked only when that creature is chosen.
   const fields = form.fields.map(f => f.within ? { ...f, options: f.options?.filter(o => answers[f.within ?? '']?.includes(o.id)) } : f)
     .filter(f => (!f.within || f.options?.length) && (!f.when || answers[f.when.field]?.includes(f.when.option)));
   const values = Object.fromEntries(fields.map(f => [f.id, (answers[f.id] ?? []).filter(v => v !== '' && (!f.options || f.options.some(o => o.id === v)))]));
-  const set = (id: string, value: string[]) => { save.reset(); setAnswers(a => ({ ...a, [id]: value })); };
-  const review = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); save.reset(); setReviewing(true); };
+  const reset = () => { save.reset(); ask.reset(); };
+  const set = (id: string, value: string[]) => { reset(); setAnswers(a => ({ ...a, [id]: value })); };
+  const review = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); reset(); setReviewing(true); };
+  // What the player decides, such as the questions for a corpse, comes first.
+  const own = form.fields.filter(f => f.player).map(f => f.id);
+  const teller = <form className="space-y-2" aria-label="Ask the storyteller" onSubmit={event => { event.preventDefault(); reset(); ask.mutate(Object.fromEntries(own.map(id => [id, values[id] ?? []]))); }}>
+    <label className="block">{form.asks ?? 'Tell the storyteller your aim (optional)'}
+      <input className={field} type="text" maxLength={400} required={!!form.asks} disabled={busy} value={note} onChange={e => { reset(); setNote(e.target.value); }} />
+    </label>
+    <button type="submit" className={button} disabled={busy}>{ask.isPending ? 'The storyteller is deciding…' : 'Ask the storyteller'}</button>
+    <p className="text-pewter">{own.length ? 'Fill in your own part above. The storyteller answers the rest from the story so far and saves it.' : 'The storyteller answers from the story so far and saves it. You can also answer yourself:'}</p>
+  </form>;
   const said = (f: SceneForm['fields'][number]) => {
     const names = values[f.id].map(v => f.options?.find(o => o.id === v)?.label ?? v);
     return names.length ? names.join(', ') : f.kind === 'many' ? 'none' : 'left blank';
   };
   const body = <div className="space-y-2">
     <p>{form.help}</p>
-    {save.isError && <p role="alert">{save.error.message}</p>}
+    {failed && <p role="alert">{failed.message}</p>}
+    {!reviewing && !own.length && teller}
     {reviewing ? <div className="space-y-2">
       <ul aria-label="Your answers">{fields.map(f => <li key={f.id}>{f.label}: {said(f)}</li>)}</ul>
-      <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate(values)}>Confirm answers</button>{' '}
-      <button type="button" className={button} disabled={save.isPending} onClick={() => setReviewing(false)}>Change answers</button>
+      <button type="button" className={button} disabled={busy} onClick={() => save.mutate(values)}>Confirm answers</button>{' '}
+      <button type="button" className={button} disabled={busy} onClick={() => setReviewing(false)}>Change answers</button>
     </div> : <form className="space-y-2" onSubmit={review}>
       {fields.map(f => {
         const value = values[f.id];
@@ -64,8 +79,9 @@ export function SceneFormControl({ campaignId, form, onSaved }: { readonly campa
         </label>;
       })}
       {form.stat_blocks && <datalist id={blocks}>{form.stat_blocks.map(b => <option key={b} value={b} />)}</datalist>}
-      <button type="submit" className={button}>Review answers</button>
+      <button type="submit" className={button} disabled={busy}>Review answers</button>
     </form>}
+    {!reviewing && own.length > 0 && teller}
   </div>;
   if (form.needed) return <section aria-label={form.title} className="my-3 space-y-2 text-sm"><h3 className="font-semibold">{form.title}</h3>{body}</section>;
   return <details className="my-3 text-sm"><summary className="min-h-11 cursor-pointer py-2">{form.title}</summary>{body}</details>;

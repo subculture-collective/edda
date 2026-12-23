@@ -48,6 +48,9 @@ type SceneForm struct {
 	Fields []SceneField `json:"fields"`
 	// StatBlocks names what a field with StatBlock takes.
 	StatBlocks []string `json:"stat_blocks,omitempty"`
+	// Asks is what the player has to tell the storyteller before it can answer,
+	// such as the question Divination puts. It is empty where a note is optional.
+	Asks string `json:"asks,omitempty"`
 
 	// company marks the form that asks who is here, whatever spell it is for, and
 	// party one that offers the owner's other characters.
@@ -80,6 +83,12 @@ type SceneField struct {
 	Optional bool          `json:"optional,omitempty"`
 	// StatBlock marks a text that names one of the form's StatBlocks.
 	StatBlock bool `json:"stat_block,omitempty"`
+	// Player marks what the player decides, such as the question a corpse is
+	// asked. The storyteller doesn't answer it.
+	Player bool `json:"player,omitempty"`
+	// about names the player's text this field answers. The storyteller isn't
+	// asked while that is blank.
+	about string
 	// Value is what holds now, for the owner to change.
 	Value []string `json:"value,omitempty"`
 }
@@ -149,6 +158,69 @@ type SceneRulingRequest struct {
 	Location uuid.UUID    `json:"location_id"`
 	Revision string       `json:"revision"`
 	Values   SceneAnswers `json:"values"`
+}
+
+// SceneAskRequest asks the storyteller to answer a form. Values holds the
+// player's own answers, and Note what the player says about it.
+type SceneAskRequest struct {
+	SceneRulingRequest
+	Note string `json:"note"`
+}
+
+// PlayerAnswers are the checked answers to the questions that are the player's.
+// One that isn't given keeps its present value.
+func (f *SceneForm) PlayerAnswers(values SceneAnswers) (SceneAnswers, error) {
+	out := SceneAnswers{}
+	for _, field := range f.Fields {
+		if !field.Player {
+			continue
+		}
+		given, ok := values[field.ID]
+		if !ok {
+			given = field.Value
+		}
+		checked, err := field.check(given)
+		if err != nil {
+			return nil, err
+		}
+		out[field.ID] = checked
+	}
+	return out, nil
+}
+
+// StoryFields are the questions left to the storyteller once the player has
+// given their own answers.
+func (f *SceneForm) StoryFields(own SceneAnswers) []SceneField {
+	return slices.DeleteFunc(slices.Clone(f.Fields), func(field SceneField) bool {
+		return field.Player || field.about != "" && own.one(field.about) == ""
+	})
+}
+
+// SceneLines say who is here, how far away and how hurt, for the storyteller.
+func SceneLines(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter) ([]string, error) {
+	b, err := newSceneBuilder(ctx, database, campaign, pc, false)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	known, options, _, err := b.creatures(anywhereFeet)
+	if err != nil {
+		return nil, err
+	}
+	lines := []string{}
+	if b.fighting() {
+		lines = append(lines, fmt.Sprintf("A fight is on, round %d.", b.enc.Round))
+	}
+	for i, t := range known {
+		line := options[i].Label
+		if options[i].Detail != "" {
+			line += ", " + options[i].Detail
+		}
+		if t.MaxHP > 0 {
+			line += fmt.Sprintf(", %d of %d Hit Points", t.HP, t.MaxHP)
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
 }
 
 // Answer checks the owner's answers against the form. The error is a sentence

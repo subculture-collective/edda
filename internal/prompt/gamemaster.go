@@ -16,3 +16,9 @@ var GameMaster string
 //
 //go:embed gamemaster_srd.txt
 var GameMasterSRD string
+
+// SceneAnswers is the storyteller's system prompt for the questions the rules
+// engine asks about the scene of a spell or other power.
+//
+//go:embed scene_answers.txt
+var SceneAnswers string
