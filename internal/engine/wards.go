@@ -195,6 +195,9 @@ func holyAuraRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	if err != nil {
 		return err
 	}
+	if casting := caster.Build.Casting; casting != nil {
+		dc = casting.Concentration.SaveDCFor(srd521.HolyAuraSpell, dc)
+	}
 	rebuke := &srd521.FoeSaveRider{Ability: "constitution", DC: dc, Condition: srd521.ConditionBlinded}
 	attack.HolyAura = rebuke
 	var saver *areaSaver

@@ -238,7 +238,7 @@ func prepareWave2(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err := others(cohortNeeds{rangeFeet: spell.RangeFeet, willing: true}); err != nil {
 			return "", true, err
 		}
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.NondetectionDustMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.NondetectionDustMinGP, lock); err == nil && plan.Material == nil {
 			return "Nondetection consumes diamond dust you own recorded at 25 GP or more.", true, nil
 		}
 		return "", true, err

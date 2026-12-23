@@ -1,6 +1,9 @@
 package srd521
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Innate Sorcery's spell benefits (SRD 5.2.1 PDF p. 65; adapted, see
 // Attribution): while it is active, the Sorcerer's spell save DC rises by 1
@@ -35,15 +38,30 @@ func InnateSorceryBonus(sheet *CharacterSheet) int {
 }
 
 // SpellSaveDC is the caster's spell save DC: 8 plus the Proficiency Bonus and
-// the spellcasting modifier, plus Innate Sorcery's bonus while it is active.
+// the spellcasting modifier, plus Innate Sorcery's bonus while it is active. A
+// spell cast from an item uses the item's own.
 func SpellSaveDC(sheet *CharacterSheet) int {
+	if item := sheet.Spellcasting.Item; item != nil {
+		return item.SaveDC
+	}
 	return 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value + InnateSorceryBonus(sheet)
+}
+
+// SpellAttackModifier is the caster's spell attack bonus: the spellcasting
+// modifier plus the Proficiency Bonus. A spell cast from an item uses the
+// item's own.
+func SpellAttackModifier(sheet *CharacterSheet) Value {
+	casting := sheet.Spellcasting
+	if item := casting.Item; item != nil {
+		return derived(Term{Label: "Spell attack bonus of the " + item.Label, Value: item.Attack, SourceID: item.Source})
+	}
+	return derived(term(strings.ToUpper(casting.Ability[:1])+casting.Ability[1:], casting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
 }
 
 // withInnateAdvantage adds Innate Sorcery's Advantage to a spell attack's
 // facts while it is active, once. The caller's slice is not changed.
 func withInnateAdvantage(sheet *CharacterSheet, facts IncomingAttack) IncomingAttack {
-	if !InnateSorceryActive(sheet) || slices.Contains(facts.Advantage, InnateSorceryAdvantage) {
+	if !InnateSorceryActive(sheet) || sheet.Spellcasting.Item != nil || slices.Contains(facts.Advantage, InnateSorceryAdvantage) {
 		return facts
 	}
 	facts.Advantage = append(slices.Clone(facts.Advantage), InnateSorceryAdvantage)

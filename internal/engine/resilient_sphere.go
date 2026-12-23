@@ -17,7 +17,7 @@ func sphereAdmission(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 	if target.SphereWilling {
 		return true, nil
 	}
-	dc := 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
+	dc := srd521.SpellSaveDC(sheet)
 	saver, err := saverFor(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, target.ID, "dexterity", target.Cover, dc, encounter)
 	if err != nil {
 		return false, err

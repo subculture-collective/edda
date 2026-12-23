@@ -249,6 +249,39 @@ it('requires an explicit casting slot and self target before confirmation', asyn
  expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({target_id:'hero',intent:{kind:'spell-cast',entry_id:'cure-wounds',slot_level:1}});
 });
 
+it('casts the spell a scroll holds by naming the item, with no slot to choose', async () => {
+ const spell = (id: string, label: string, level: number, choices?: { id: string; label: string }[]) => ({id,label,playable:true,known:false,prepared:false,components:[],components_available:true,slot_levels:level ? [level] : [],source_id:'spell',...(choices ? {choices,choice_required:true} : {})});
+ const scroll = (id: string, name: string, quantity: number, spells: ReturnType<typeof spell>[]) => ({id,campaign_id:'reading',name,description:'',rarity:'uncommon',item_type:'consumable',properties:{srd521_id:'spell-scroll'},equipped:false,quantity,spells});
+ vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+  scroll('fire','Spell Scroll of Fireball',1,[spell('fireball','Fireball',5)]), scroll('blind','Spell Scroll of Blindness/Deafness',1,[spell('blindness-deafness','Blindness/Deafness',2,[{id:'blinded',label:'Blinded'},{id:'deafened',label:'Deafened'}])]),
+  scroll('bolt','Spell Scroll of Fire Bolt',1,[spell('fire-bolt','Fire Bolt',0)]), scroll('none','Spell Scroll of Bane',0,[spell('bane','Bane',1)]), scroll('ward','Spell Scroll of Sanctuary',1,[]),
+ ]);
+ const caster = {...sheet, spellcasting: { ability:'intelligence', modifier:sheet.skills.athletics, spells:[{...spell('fireball','Fireball',3),prepared:true}] }} as CharacterSheetProjection;
+ vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'read',turn_number:1,narrative:'Fireball saved.',state_changes:[],combat_active:false,resolution_events:[]});
+ render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="reading" actorId="hero" sheet={caster} /></QueryClientProvider>);
+ const fire = await screen.findByRole('option',{name:'Fireball from Spell Scroll of Fireball (level 5, no spell slot)'});
+ expect(screen.getByRole('option',{name:'Fire Bolt from Spell Scroll of Fire Bolt (cantrip)'})).toBeInTheDocument();
+ expect(screen.queryByRole('option',{name:/Bane/})).not.toBeInTheDocument();
+ // A scroll Edda casts nothing from keeps the entry that says why.
+ expect(screen.getByRole('option',{name:'Use Spell Scroll of Sanctuary'})).toBeInTheDocument();
+ expect(screen.queryByRole('option',{name:'Use Spell Scroll of Fireball'})).not.toBeInTheDocument();
+ vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,available:false,reason:'No eligible known target.'});
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),'spell-cast:blindness-deafness@blind');
+ await userEvent.selectOptions(screen.getByLabelText('Spell option'),'deafened');
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(previewCharacterAction).toHaveBeenLastCalledWith('reading',{actor_id:'hero',kind:'spell-cast',entry_id:'blindness-deafness:deafened',item_id:'blind'});
+ vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',slot_level:5,item_id:'fire'},targets:[{id:'foe',label:'Ghoul'}],costs:[{resource_id:'magic-action',amount:1},{resource_id:'item:fire',amount:1}],cost_status:'fixture-only'});
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),fire);
+ expect(screen.queryByLabelText('Spell slot level')).not.toBeInTheDocument();
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(previewCharacterAction).toHaveBeenLastCalledWith('reading',{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',item_id:'fire'});
+ expect(await screen.findByText(/Spell Scroll of Fireball: 1/)).toBeVisible();
+ await userEvent.selectOptions(screen.getByLabelText('Spell target'),'foe');
+ await userEvent.click(screen.getByRole('button',{name:'Confirm action'}));
+ expect(await screen.findByText('Action saved.')).toBeVisible();
+ expect(vi.mocked(confirmCharacterAction).mock.calls.at(-1)?.[1]).toMatchObject({target_id:'foe',intent:{kind:'spell-cast',entry_id:'fireball',slot_level:5,item_id:'fire'}});
+});
+
 it('routes Tactical Mind decline through preview and requires explicit confirmation', async () => {
   const tactical = { ...ready, intent: { actor_id: 'hero', kind: 'tactical-mind', entry_id: 'decline' }, modifier: undefined, options: ['Close the saved failed-check window without rolling or spending.'] };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce(tactical);

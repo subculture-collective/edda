@@ -117,6 +117,19 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 			view.CanUnpack, view.ClothingTraits = EquipmentHints(ctx, database, campaign, pc, item)
 			view.CanConsult = BookHint(ctx, database, campaign, pc, item)
 			view.CanChangeArmor = ArmorHint(ctx, database, campaign, pc, item)
+			for _, spell := range ItemSpells(pc, item) {
+				cast := domain.ItemCastOption{Label: spell.Label, Required: spell.ChoiceRequired}
+				if len(spell.SlotLevels) > 0 {
+					cast.Level = spell.SlotLevels[0]
+				}
+				for _, choice := range spell.Choices {
+					cast.Options = append(cast.Options, choice.ID)
+				}
+				view.Casts = append(view.Casts, cast)
+			}
+			if copying := SpellbookCopyHint(pc, item); copying != nil {
+				view.SpellbookCopy = SpellbookCopyText(*copying)
+			}
 			view.CanWrite = WritingHint(ctx, database, campaign, pc, item)
 			view.ToolTasks = ToolHints(ctx, database, campaign, pc, item)
 			records.Inventory = append(records.Inventory, view)
@@ -271,6 +284,7 @@ func projectDragonBreathRecipient(ctx context.Context, database statedb.DBTX, ca
 // applySavedEffects adds the effects and choices at the campaign's current time.
 func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.PlayerCharacter, sheet *srd521.CharacterSheet) error {
 	campaignID, actor := dbutil.FromPgtype(pc.CampaignID), playerCharacterToDomain(pc)
+	srd521.AddItemFollowUps(sheet)
 	now, err := ReadSpellClock(ctx, database, campaignID)
 	if err != nil {
 		return fmt.Errorf("read spell clock: %w", err)

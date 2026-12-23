@@ -29,6 +29,33 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, err
 	}
 	srd521.BindWizardCasting(&envelope.Build, sheet)
+	// A scroll is read first: a failed check uses it up and casts nothing.
+	var scroll *srd521.ScrollReceipt
+	var item *srd521.ItemCasting
+	if plan.Item != nil {
+		req := *plan.Item.Scroll
+		conditions, err := srd521.DecodeConditions(pc.Stats)
+		if a := encounterActor(encounter, pc.ID); activeEncounter(encounter) && a != nil {
+			conditions, err = a.Conditions, nil
+		}
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		req.Conditions = &conditions
+		if scroll, err = srd521.UseScroll(sheet, req, dice); err != nil {
+			return nil, ErrActionRefresh
+		}
+		if scroll.Consumed {
+			if err := consumeItem(ctx, tx, campaignID, pc.ID, plan.Item.ID, plan.Item.Quantity); err != nil {
+				return nil, err
+			}
+		}
+		if !scroll.Cast {
+			return srd521.FailedScrollCast(&envelope.Build, sheet, request.Intent.EntryID, scroll, prepared.Clock), nil
+		}
+		item = plan.Item.Casting
+	}
+	srd521.BindItemCasting(&envelope.Build, sheet, request.Intent.EntryID, item)
 	srd521.InitiateCastSheet(sheet, &envelope.Build, request.Intent.EntryID)
 	if plan.Choice == srd521.CohortEnd {
 		conditions, err := srd521.DecodeConditions(pc.Stats)
@@ -69,6 +96,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
+	}
+	if scroll != nil {
+		r.Scroll = scroll
+		r.SourceIDs = append(r.SourceIDs, scroll.SourceIDs...)
 	}
 	if plan.FamiliarTouch != nil {
 		if encounter == nil || encounter.Status != "active" {
@@ -431,14 +462,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := exec(`UPDATE items SET properties=jsonb_set(properties,'{`+srd521.ShillelaghKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND item_type='weapon' AND equipped`, effect, first.ID, campaignID, pc.ID); err != nil {
 			return nil, err
 		}
-		dice, sides := srd521.ShillelaghDie(pc.Level)
+		dice, sides := srd521.ShillelaghDie(plan.Level)
 		result(first, fmt.Sprintf("uses your spellcasting ability for its melee attack and damage rolls (when it is higher than Strength) and deals %dd%d in place of its damage die, as Force damage if you choose, for 1 minute", dice, sides))
 	case spell.ID == srd521.FindSteedSpell:
 		if err := confirmSteed(ctx, tx, campaignID, pc, plan, first, sheet, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.GuardianOfFaithSpell:
-		if err := confirmGuardian(ctx, tx, campaignID, pc, request, r); err != nil {
+		if err := confirmGuardian(ctx, tx, campaignID, pc, request, sheet.Spellcasting.Item, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.FindFamiliarSpell:
@@ -1167,14 +1198,16 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.GentleReposeSpell:
-		after := plan.Holding.Coins
-		after.CP -= srd521.GentleReposeCopper
-		written, err := game.WriteCoinHolding(ctx, tx, campaignID, pc.ID, plan.Holding, after)
-		if err != nil {
-			return nil, err
-		}
-		if !written {
-			return nil, ErrActionRefresh
+		if plan.Item == nil {
+			after := plan.Holding.Coins
+			after.CP -= srd521.GentleReposeCopper
+			written, err := game.WriteCoinHolding(ctx, tx, campaignID, pc.ID, plan.Holding, after)
+			if err != nil {
+				return nil, err
+			}
+			if !written {
+				return nil, ErrActionRefresh
+			}
 		}
 		interval, err := json.Marshal([]srd521.ReposeInterval{{CastID: request.ActionID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.GentleReposeSeconds}})
 		if err != nil {
@@ -1283,6 +1316,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if slow != nil && slow.Somatic && !slow.Failed {
 		r.Reason += fmt.Sprintf(" Slow: d100 %d; the cast goes through.", slow.Percent)
 	}
+	noteItemCast(plan, r)
 	for _, entry := range r.Results {
 		r.Reason += " " + entry.Target + ": " + strings.TrimSuffix(entry.Outcome, ".") + "."
 	}
@@ -1474,7 +1508,28 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // the TUI. Targets stay a separate explicit selection.
 func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
 	if scroll, ok := strings.CutPrefix(entry, "scroll:"); ok {
-		if _, err := uuid.Parse(scroll); err != nil || slot != 0 {
+		// A caster casts the scroll's spell, with the options after its ID.
+		scroll, options := scroll[:min(len(scroll), 36)], scroll[min(len(scroll), 36):]
+		id, err := uuid.Parse(scroll)
+		if err != nil || slot != 0 || e.baseDB == nil {
+			return nil, ErrActionRefresh
+		}
+		_, pc, err := e.actingSnapshot(ctx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		spells, err := game.ReadItemSpells(ctx, e.baseDB, pc, id)
+		if err != nil {
+			return nil, err
+		}
+		if len(spells) > 0 {
+			prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: spells[0].ID + options, ItemID: id})
+			if err != nil {
+				return nil, err
+			}
+			return prepared.Preview, nil
+		}
+		if options != "" {
 			return nil, ErrActionRefresh
 		}
 		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll})

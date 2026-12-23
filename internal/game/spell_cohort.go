@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -250,6 +251,8 @@ type CohortPlan struct {
 	Metamagic *CohortMetamagic
 	// Power is what the Evoker's features do to this cast, or nil.
 	Power *CohortPower
+	// Item is the owned item the spell is cast from, or nil.
+	Item *ItemCast
 }
 
 // CohortMetamagic is the Metamagic a Sorcerer's cast carries: the priced plan
@@ -384,6 +387,9 @@ type CohortMaterial struct {
 	ID       uuid.UUID
 	Quantity int
 	ValueGP  int
+	// Waived says the casting needs no Material component: nothing is held and
+	// nothing is consumed.
+	Waived bool `json:",omitempty"`
 }
 
 // readCostlyItem returns the caster's least valuable item recorded as the
@@ -547,8 +553,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
-	// Paladin's Smite spends no slot, so it leaves the turn's one slotted spell.
-	case intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite:
+	// Paladin's Smite and an item spend no slot, so they leave the turn's one
+	// slotted spell.
+	case intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite && s.Cohort.Item == nil:
 		return encounter.SpendSpell(actor, bonus)
 	case bonus:
 		return encounter.Spend(actor, srd521.ConsumableUse)
@@ -1565,14 +1572,39 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	var item *ItemCast
 	if err == nil {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
+		if intent.ItemID != uuid.Nil {
+			var reason string
+			if item, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, lock); err != nil {
+				return nil, err
+			}
+			if reason == "" && len(srd521.MetamagicPicks(intent.EntryID)) > 0 {
+				reason = "Metamagic can't change a spell cast from an item."
+			}
+			if reason != "" {
+				preview.Reason = reason
+				return result, nil
+			}
+			// The item has one level, so the player need not name it.
+			if intent.SlotLevel == 0 {
+				intent.SlotLevel = item.Casting.Level
+				preview.Intent = intent
+			}
+			// It supplies the spell without a Material component.
+			spell.MaterialText, spell.Costly = "", false
+		}
+		srd521.BindItemCasting(&envelope.Build, sheet, intent.EntryID, item.casting())
 	}
 	if err != nil || !srd521.IsSpellCohortFixture(sheet) || pc.UserID != campaign.CreatedBy || !srd521.CohortEntitledFor(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice) {
 		preview.Reason = spell.Label + " is not available to this caster."
 		if err == nil && choice == srd521.CohortIntervention {
 			// Divine Intervention says what it needs.
 			preview.Reason = srd521.DivineInterventionReason(&envelope.Build, srd521.CasterClassLevel(sheet), spell, intent.SlotLevel)
+		}
+		if err == nil && item != nil {
+			preview.Reason = cmp.Or(srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel), preview.Reason)
 		}
 		return result, nil
 	}
@@ -1718,7 +1750,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			spell.Casting = srd521.CastingBonusAction
 		}
 	}
-	rangeFeet := srd521.CohortRange(spell, pc.Level)
+	// A cantrip works at its caster's level: a scribed scroll keeps its scribe's.
+	level := pc.Level
+	if item != nil && spell.Level == 0 {
+		level = item.Scroll.CantripLevel(pc.Level)
+	}
+	rangeFeet := srd521.CohortRange(spell, level)
 	// Improved Potent Spellcasting lengthens a Druid cantrip's range.
 	extended := srd521.PotentRange(sheet, spell, rangeFeet)
 	extended += srd521.EldritchSpearBonus(sheet, spell, rangeFeet)
@@ -1727,7 +1764,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
-	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: pc.Level, MaxTargets: spell.MaxTargets, Metamagic: metamagic}
+	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: level, MaxTargets: spell.MaxTargets, Metamagic: metamagic, Item: item}
 	if !casting.Focus && focusCanSupply(&envelope.Build, spell, choice) {
 		if plan.Focus, err = heldFocus(ctx, database, campaign.ID, pc, envelope.Build.Class, lock); err != nil {
 			return nil, err
@@ -2098,7 +2135,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			saves, decodeErr := srd521.DecodeDeathSaves(t.Raw)
 			return (t.Kind == "character" && (decodeErr != nil || !saves.Dead)) || !srd521.Revivable(t.Raw, now)
 		})
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RevivifyDiamondMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RevivifyDiamondMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Revivify consumes a diamond you own recorded at 300 GP or more."
 		}
 	case spell.ID == srd521.ProtectionFromEvilAndGoodSpell:
@@ -2112,7 +2149,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.HolyWaterID, srd521.HolyWaterMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.HolyWaterID, srd521.HolyWaterMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Protection from Evil and Good consumes a flask of Holy Water you own recorded at 25 GP or more."
 		}
 	case spell.ID == srd521.RaiseDeadSpell:
@@ -2130,7 +2167,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			saves, decodeErr := srd521.DecodeDeathSaves(t.Raw)
 			return (t.Kind == "character" && (decodeErr != nil || !saves.Dead)) || !srd521.Raisable(t.Raw, now)
 		})
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RaiseDeadDiamondMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RaiseDeadDiamondMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Raise Dead consumes a diamond you own recorded at 500 GP or more."
 		}
 	case spell.ID == srd521.AnimateDeadSpell:
@@ -2167,7 +2204,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				plan.Targets = append(plan.Targets, t)
 			}
 		}
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.RestorationDustMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.RestorationDustMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Greater Restoration consumes diamond dust you own recorded at 100 GP or more."
 		}
 	case spell.ID == srd521.RemoveCurseSpell:
@@ -2334,6 +2371,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.GentleReposeSpell:
 		if plan.Targets, err = readCohortRemains(ctx, database, campaign, pc, rangeFeet, lock); err != nil {
+			break
+		}
+		if item != nil {
 			break
 		}
 		var reason string
@@ -2637,6 +2677,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	revision := []any{preview.ExpectedRevision, plan.Targets, plan.Findings, plan.Objects, result.Magic, holding, worn, plan.Material, plan.Area, plan.SunburstOverlap, plan.Teleport, plan.Traps, plan.Weather, plan.Found, plan.PlantEvents, plan.Plants, plan.Stone, plan.Messenger, plan.Speech, now, plan.Chain, plan.Omen, plan.Answer, plan.RepeatSlot, plan.BreathType, plan.Daylight, plan.Geas}
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
+	}
+	if item != nil {
+		revision = append(revision, item)
 	}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
@@ -3040,6 +3083,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	slotMissing := ""
 	switch {
+	case item != nil:
+		// The item pays with itself: no slot and no feature.
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "item:" + item.ID.String(), Amount: 1})
+		preview.Options = append([]string{scrollNote(sheet, *item.Scroll)}, preview.Options...)
+		preview.SourceIDs = append(preview.SourceIDs, item.Casting.Source)
 	case spell.Level == 0 || srd521.IsRitualChoice(choice) || choice == srd521.CohortRepeat:
 		if intent.SlotLevel != 0 {
 			slotMissing = "This casting spends no slot."
@@ -3116,7 +3164,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if reason := srd521.CohortAccessReasonAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell, choice, intent.SlotLevel); slotMissing == "" && reason != "" {
 		slotMissing = reason
 	}
-	switch spell.ID {
+	component := spell.ID
+	if item != nil {
+		component = ""
+	}
+	switch component {
 	case srd521.RevivifySpell, srd521.RaiseDeadSpell, srd521.ResurrectionSpell, srd521.TrueResurrectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
 	case srd521.ProtectionFromEvilAndGoodSpell:

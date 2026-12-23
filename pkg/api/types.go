@@ -212,6 +212,13 @@ type ItemResponse struct {
 	Properties        map[string]any `json:"properties"`
 	Equipped          bool           `json:"equipped"`
 	Quantity          int            `json:"quantity"`
+	// Spells are the spells its owner can cast from the item: a spell-cast
+	// action whose item_id names the item. SlotLevels holds the level the item
+	// casts at.
+	Spells []srd521.Spell `json:"spells,omitempty"`
+	// SpellbookCopy is what copying this scroll's spell into its owner's
+	// spellbook takes: a spellbook-copy action naming the item.
+	SpellbookCopy *srd521.ScrollCopy `json:"spellbook_copy,omitempty"`
 	// MagicItem is set for a magic item Edda plays.
 	MagicItem *MagicItemResponse `json:"magic_item,omitempty"`
 }

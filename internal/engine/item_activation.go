@@ -253,7 +253,12 @@ func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.
 
 // consumeScroll uses up one scroll of the prepared stack.
 func consumeScroll(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, plan *game.ItemPlan) error {
-	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, plan.ItemID, campaignID, actorID, plan.Quantity)
+	return consumeItem(ctx, tx, campaignID, actorID, plan.ItemID, plan.Quantity)
+}
+
+// consumeItem uses up one of an owned stack whose size the preparation read.
+func consumeItem(ctx context.Context, tx pgx.Tx, campaignID, actorID, itemID uuid.UUID, quantity int) error {
+	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, itemID, campaignID, actorID, quantity)
 	if err != nil {
 		return err
 	}
@@ -274,6 +279,15 @@ func setItemProperties(ctx context.Context, tx pgx.Tx, campaignID, actorID, item
 		err = ErrActionRefresh
 	}
 	return err
+}
+
+// dawnText tells the owner what the passed dawns gave back.
+func dawnText(recharges []srd521.ItemRecharge) string {
+	text := ""
+	for _, c := range recharges {
+		text += fmt.Sprintf(" Dawn: the wand regains %d charges (%d to %d).", c.After-c.Before, c.Before, c.After)
+	}
+	return text
 }
 
 // rechargeAtDawn gives each owned Wand of Magic Detection in the campaign

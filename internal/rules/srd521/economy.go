@@ -13,12 +13,13 @@ const (
 	LifestyleChoose = "lifestyle-choose"
 	ProvisionBuy    = "provision-buy"
 	ShipRepair      = "ship-repair"
-	// CraftStart (crafting.go) pays a project's cost once.
+	// CraftStart (crafting.go) pays a project's cost once, and SpellbookCopy
+	// (spellbook_copy.go) for a spell copied from a scroll.
 )
 
 // IsEconomy reports whether kind moves or records coins.
 func IsEconomy(kind string) bool {
-	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy, ShipRepair, CraftStart}, kind)
+	return slices.Contains([]string{CoinPayment, TradeBuy, TradeSell, LifestyleChoose, ProvisionBuy, ShipRepair, CraftStart, SpellbookCopy}, kind)
 }
 
 // CoinCostStatus marks a preview whose only cost is the coins it names.
@@ -41,8 +42,10 @@ type EconomyReceipt struct {
 	PeriodID string `json:"period_id,omitempty"`
 	MarkID   string `json:"mark_id,omitempty"`
 	// Repair is the paid berthed repair of one vessel.
-	Repair    *VesselRepair `json:"repair,omitempty"`
-	SourceIDs []string      `json:"source_ids"`
+	Repair *VesselRepair `json:"repair,omitempty"`
+	// Copy is a scroll's spell copied, or not, into a spellbook.
+	Copy      *SpellbookCopyReceipt `json:"copy,omitempty"`
+	SourceIDs []string              `json:"source_ids"`
 }
 
 // CoinPurse is the owner's view of the character's coin holding.

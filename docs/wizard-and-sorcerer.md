@@ -294,7 +294,9 @@ Metamagic on an option that casts nothing (a repeat, a follow-up). Tests:
 
 ## Wizard book rules
 
-These change the saved spellbook only; there is no action for them yet.
+These change the saved spellbook only. Copying a found spell from a scroll has a
+confirmed action, and Spell Mastery is chosen while advancing. The lost book and
+copying the own book have no action yet.
 
 - **Initial book (#1768).** `InitialSpellbook`: three cantrips and exactly six
   distinct level 1 Wizard spells. The six suggested spells are never required.
@@ -317,8 +319,9 @@ These change the saved spellbook only; there is no action for them yet.
 - **Copy a found spell (#1770).** `CopyFoundSpell` adds a level 1 or higher Wizard
   spell from found text, such as a spell scroll, to the own book at 2 hours and 50
   GP per spell level. A cantrip, a spell off the Wizard list, a spell the book
-  holds and a level above the Wizard's slots are refused. It prices and adds only;
-  the scroll item itself is the caller's and is not touched.
+  holds and a level above the Wizard's slots are refused. The
+  [scroll action](item-activation.md#copying-a-scroll-into-a-spellbook) adds the
+  Arcana check and spends the scroll, the coins and the hours.
 - **Lost spellbook (#1772).** `ReplaceLostBook` rebuilds a lost book from the
   prepared spells (and the always prepared Signature and Mastery spells) at 1 hour
   and 10 GP per spell level. Everything else the old book held is gone. The Savant
@@ -560,10 +563,8 @@ tests pin those grants for the Sorcerer.
 - Casting a spell the cohort doesn't have and Arcane Recovery.
 - Casting from mixed spellcasting classes. The isolated Fighter/Wizard
   uses the Wizard as its sole spellcasting class.
-- Actions, receipts and saved history for copying a found spell, the lost book,
-  Spell Mastery and replacing a Metamagic option. They are rule functions with unit tests.
-  Sorcery Incarnate, Sorcerous Restoration, Dragon Wings and the Long Rest spell
-  changes run through confirmed actions.
+- The lost spellbook and copying one's own book: rule functions with unit tests
+  and no action.
 
 ## Verification
 

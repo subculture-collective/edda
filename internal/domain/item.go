@@ -19,12 +19,17 @@ const (
 )
 
 type Item struct {
-	CanConsult        bool     `json:"-"`
-	CanChangeArmor    bool     `json:"-"`
-	CanWrite          bool     `json:"-"`
-	ToolTasks         []string `json:"-"`
-	CanUnpack         bool     `json:"-"`
-	ClothingTraits    []string `json:"-"`
+	CanConsult     bool     `json:"-"`
+	CanChangeArmor bool     `json:"-"`
+	CanWrite       bool     `json:"-"`
+	ToolTasks      []string `json:"-"`
+	CanUnpack      bool     `json:"-"`
+	ClothingTraits []string `json:"-"`
+	// Casts are the spells its owner can cast from it.
+	Casts []ItemCastOption `json:"-"`
+	// SpellbookCopy says what copying its spell into the owner's spellbook
+	// takes, or is empty.
+	SpellbookCopy     string `json:"-"`
 	ID                uuid.UUID
 	CampaignID        uuid.UUID
 	PlayerCharacterID *uuid.UUID
@@ -37,6 +42,15 @@ type Item struct {
 	Quantity          int
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+// ItemCastOption is one spell an item casts, with the options it can be cast
+// with. Required says one of them must be named.
+type ItemCastOption struct {
+	Label    string
+	Level    int
+	Options  []string
+	Required bool
 }
 
 func (i *Item) Validate() error {

@@ -1322,14 +1322,14 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			span = srd521.ExtendedOwnedSpellDuration(srd521.GreaseSpell)
 		}
 		rounds := span / 6
-		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: truthBound}
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: truthBound}
 		// The appearance save counts as these creatures' save for the turn.
 		for _, id := range members {
 			zone.Saved[id.String()] = turnKey(encounter)
 		}
 		encounter.AddGround(zone)
 	case srd521.ZoneSpell(spell.ID):
-		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Near: ruledNear(encounter, ruled.Ruling), Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Near: ruledNear(encounter, ruled.Ruling), Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
 		if rule := zone.Rule(); (rule.Damage && !rule.Sure) || spell.ID == srd521.BlackTentaclesSpell {
 			// The appearance save counts as these creatures' save for the turn.
 			for _, id := range castSaved {

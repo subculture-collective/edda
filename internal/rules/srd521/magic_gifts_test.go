@@ -22,6 +22,9 @@ func TestMagicGiftNamed(t *testing.T) {
 		"Chain Mail of Cold Resistance": {"Chain Mail of Cold Resistance", "rare", 5, `{"srd521_base":"srd-5.2.1:content/items/chain-mail/variant/standard","srd521_id":"chain-mail","srd521_item":"srd-5.2.1:content/items/armor-of-resistance/variant/standard","srd521_resistance":"cold"}`},
 		"Belt of Stone Giant Strength":  {"Belt of Frost or Stone Giant Strength", "very rare", 11, ""},
 		"Belt of Storm Giant Strength":  {"Belt of Storm Giant Strength", "legendary", 17, ""},
+		"scroll of Fireball":            {"Spell Scroll of Fireball", "uncommon", 1, `{"srd521_id":"spell-scroll","srd521_item":"srd-5.2.1:content/items/spell-scroll/variant/level-3","srd521_scroll":{"level":3,"spell":"fireball"}}`},
+		"Spell Scroll of Sacred Flame":  {"Spell Scroll of Sacred Flame", "common", 1, ""},
+		"Finger of Death Spell Scroll":  {"Spell Scroll of Finger of Death", "very rare", 11, ""},
 		"the Cloak of Protection":       {"Cloak of Protection", "uncommon", 1, ""},
 		"Wand of Magic Missiles":        {"Wand of Magic Missiles", "uncommon", 1, ""},
 	} {
@@ -32,7 +35,7 @@ func TestMagicGiftNamed(t *testing.T) {
 		if got, _ := json.Marshal(gift.Properties); want.properties != "" && string(got) != want.properties {
 			t.Errorf("%s: %s", name, got)
 		}
-		if gift.Permanent() == strings.Contains(name, "ealing") {
+		if gift.Permanent() == (strings.Contains(name, "ealing") || strings.Contains(strings.ToLower(name), "scroll")) {
 			t.Errorf("%s: permanent %v", name, gift.Permanent())
 		}
 	}
@@ -41,6 +44,9 @@ func TestMagicGiftNamed(t *testing.T) {
 		"Ring of Resistance":          "damage type",
 		"Belt of Giant Strength":      "name the giant",
 		"Weapon, +1":                  "made from",
+		"Spell Scroll":                "name the scroll's spell",
+		"Spell Scroll of Wish":        "doesn't play a scroll of Wish",
+		"Scroll of Detect Thoughts":   "doesn't play a scroll of Detect Thoughts",
 		"Amulet of Health":            "doesn't play",
 		"+1 Arrows":                   "",
 		"Longsword":                   "",

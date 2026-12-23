@@ -274,7 +274,9 @@ func grapplingHands(ctx context.Context, database statedb.DBTX, campaignID, acto
 // castHands says why a spell cast can't be made with what the character holds,
 // or "" (SRD 5.2.1 pp. 105-106). A Somatic component needs a free hand, or the
 // hand that holds the spell's Material components or Spellcasting Focus; a
-// Cleric's or Paladin's Holy Symbol can be on its Shield. It reads records of
+// Cleric's or Paladin's Holy Symbol can be on its Shield. A scroll waives the
+// Material component, and Edda rules that the same hand still makes the
+// gestures: a scroll is never harder to cast than the spell. It reads records of
 // real characters only: the older fixtures state their own components.
 func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) (string, error) {
 	var envelope struct {
@@ -293,6 +295,10 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 			return "", nil
 		}
 		somatic, material = c.Spell.Somatic, c.Spell.MaterialText != "" && intent.Kind != srd521.ItemUse
+		if c.Item != nil {
+			printed, _ := srd521.CohortSpellByID(c.Spell.ID)
+			material = printed.MaterialText != ""
+		}
 		if c.Focus.ID != uuid.Nil {
 			return "", nil
 		}

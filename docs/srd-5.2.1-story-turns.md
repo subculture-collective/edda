@@ -140,9 +140,11 @@ it:
   ammunition, and is worth no more than a [gift of coins](#experience-and-coins-from-the-story)
   at your level.
 - A magic item that Edda plays: the ones [you wear and
-  hold](item-activation.md#magic-items-you-wear-and-hold), and Greater, Superior
-  and Supreme Potions of Healing. You put it on, hold it, attune to it or drink it
-  on the sheet.
+  hold](item-activation.md#magic-items-you-wear-and-hold), Greater, Superior and
+  Supreme Potions of Healing, and Spell Scrolls of most spells Edda plays. You put
+  it on, hold it, attune to it, drink it or
+  [cast from it](item-activation.md#casting-from-a-spell-scroll) on the sheet. The
+  storyteller is told when your character can't cast a scroll's spell.
 - An object that matters only to the story, such as a letter or a key. It has a
   name and a description you can read, weighs nothing and has no effect in the
   rules.
@@ -157,7 +159,8 @@ The SRD leaves treasure to the GM, so these limits on magic items are Edda's:
 | Legendary | 17 |
 
 The story gives lasting magic items one at a time, and never more of them than the
-character has levels. One gift holds at most two potions. When the storyteller
+character has levels. One gift holds at most two potions or two copies of a
+scroll. When the storyteller
 names a magic item that Edda doesn't play, the server refuses it and says why.
 
 `take_item` removes something you give away, use up, leave behind or drop in what

@@ -175,6 +175,8 @@ func (h *CharacterHandlers) GetCharacterInventory(w http.ResponseWriter, r *http
 			_, view.CanCrushSummons = game.MarkedSummonsSapphire(item.Properties, dbutil.FromPgtype(item.ID), dbutil.FromPgtype(pcs[len(pcs)-1].ID))
 		}
 		view.CanWrite = game.WritingHint(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
+		view.Spells = game.ItemSpells(pcs[len(pcs)-1], item)
+		view.SpellbookCopy = game.SpellbookCopyHint(pcs[len(pcs)-1], item)
 		view.ToolTasks = game.ToolHints(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
 		resp = append(resp, view)
 	}

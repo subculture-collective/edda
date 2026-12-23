@@ -319,7 +319,7 @@ func initiateAbilityFor(sheet *CharacterSheet, b *Build, id, choice string) stri
 // cast. It changes nothing for any other sheet or spell, or for a spell the
 // class itself prepared that is cast without the feat's free use.
 func InitiateCastSheet(sheet *CharacterSheet, b *Build, entry string) {
-	if sheet == nil || sheet.Spellcasting == nil {
+	if sheet == nil || sheet.Spellcasting == nil || sheet.Spellcasting.Item != nil {
 		return
 	}
 	spell, choice, ok := ParseCohortEntry(entry)

@@ -96,9 +96,10 @@ this project requires no tool, helper, or separate component.
   `/confirm-craft` retries the same action instead of starting a new one.
 
 Completion creates one cantrip scroll and records the scribe's class, level,
-spell save DC, and spell attack bonus. **Scribing does not let you cast from
-the scroll.** It spends no spell slot, doesn't advance the campaign clock, and
-does not support other cantrips or scroll levels.
+spell save DC, and spell attack bonus. A Warlock can
+[cast from it](item-activation.md#casting-from-a-spell-scroll). Scribing spends
+no spell slot, doesn't advance the campaign clock, and does not support other
+cantrips or scroll levels.
 
 ## Scribe a Cleric scroll
 

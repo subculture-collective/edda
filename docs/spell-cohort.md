@@ -75,9 +75,10 @@ cast:
 - **Components.** Verbal needs a voice, Somatic a free hand, and a Material
   component a hand to reach it. A focus replaces only a Material component that
   has no price and isn't consumed. Armor worn without training stops all
-  casting. A magic item's cast needs only the components the item states, and
-  a Spell Scroll needs the spell on the reader's list and no Material component;
-  no cohort cast uses those two channels yet.
+  casting. A [Spell Scroll](item-activation.md#casting-from-a-spell-scroll)
+  needs the spell on the reader's class list and no Material component. A magic
+  item's cast needs only the components the item states; no cohort cast uses
+  that channel yet.
 - **Slot cost.** In an encounter, only one spell slot can be expended to cast a
   spell on a turn. A known invalid target still costs the slot (see Hold Person
   below).

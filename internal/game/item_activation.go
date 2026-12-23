@@ -449,34 +449,24 @@ func prepareScroll(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan
 		return "Item actions are unavailable for this character build."
 	}
 	level, played := scrollSpells[item.Scroll.Spell]
-	req := srd521.ScrollRequest{ItemFacts: item.ItemFacts, Spell: item.Scroll.Spell, Level: item.Scroll.Level, EffectQualified: played && level == item.Scroll.Level, OnClassList: srd521.SpellOnClassList(envelope.Build.Class, item.Scroll.Spell), NormalMax: srd521.NormalCastMax(sheet), Scribe: item.Scribe}
-	if sheet.Spellcasting != nil {
-		req.Ability = sheet.Spellcasting.Ability
-	}
-	values := fmt.Sprintf("save DC %d, attack bonus %+d", req.SaveDC(), req.AttackBonus())
-	if req.Scribe != nil {
-		values += fmt.Sprintf(", saved from its level %d scribe", req.Scribe.Level)
-	}
+	req := scrollRequest(item, &envelope.Build, sheet, played && level == item.Scroll.Level)
 	p.SourceIDs = []string{"srd-5.2.1:content/items/spell-scroll", "srd-5.2.1:content/spells/" + req.Spell}
 	if req.Scribe != nil {
 		p.SourceIDs = append(p.SourceIDs, srd521.ScrollScribingSourceID)
 	}
 	if reason := srd521.ScrollReason(sheet, req); reason != "" {
-		p.Options = []string{fmt.Sprintf("Spell Scroll of %s (level %d): %s.", req.SpellName(), req.Level, values)}
+		// A caster reads any other scroll by casting its spell (item_casting.go).
+		if !req.EffectQualified && req.OnClassList && IsCohortBuild(pc.Stats) {
+			if reason = srd521.ItemCastGap(req.Spell); reason == "" {
+				reason = "Choose " + req.SpellName() + " among your spells to cast it from this scroll."
+			}
+		}
+		p.Options = []string{fmt.Sprintf("Spell Scroll of %s (level %d): %s.", req.SpellName(), req.Level, scrollValues(req))}
 		return reason
 	}
 	plan.Scroll = &req
 	p.Costs = []ActionCost{{ResourceID: "item:" + plan.ItemID.String(), Amount: 1}, {ResourceID: "action", Amount: 1}}
-	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component; %s. The scroll is used up when the spell is cast.", req.SpellName(), req.Level, values)
-	switch {
-	case srd521.HasUseMagicDevice(sheet) && srd521.ThiefScrollCheckDC(req.Level) > 0:
-		note += fmt.Sprintf(" Use Magic Device: Intelligence (Arcana) check, DC %d; on a failure the scroll disintegrates.", srd521.ThiefScrollCheckDC(req.Level))
-	case srd521.HasUseMagicDevice(sheet):
-		note += " Use Magic Device: you read it with Intelligence."
-	case req.Level > req.NormalMax:
-		note += fmt.Sprintf(" It is above the level you can cast: %s check, DC %d; on a failure the spell vanishes from the scroll.", srd521.AbilityLabel(req.Ability), 10+req.Level)
-	}
-	p.Options = []string{note}
+	p.Options = []string{scrollNote(sheet, req)}
 	switch req.Spell {
 	case srd521.DetectMagicID:
 		p.Options = append(p.Options, "Detect Magic: sense magic within 30 feet for up to 10 minutes. "+itemDetectMagicNote)

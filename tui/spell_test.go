@@ -21,6 +21,7 @@ type spellMock struct {
 	max     int
 	entry   string
 	slot    int
+	item    uuid.UUID // the scroll a caster's preview names
 	careful *game.CarefulRecipients
 	evoker  *game.EvokerChoices
 }
@@ -45,6 +46,9 @@ func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry str
 			return p, nil
 		}
 		p.Available, p.ExpectedRevision, p.Targets = true, "scroll", m.targets
+		if m.item != uuid.Nil {
+			p.Intent = game.ActionIntent{Kind: srd521.SpellCast, EntryID: "fireball", SlotLevel: 3, ItemID: m.item}
+		}
 		return p, nil
 	}
 	if strings.HasSuffix(entry, "+"+srd521.SculptOption) {
@@ -210,6 +214,33 @@ func TestTUIScribedScrollCancelConfirmAndRetry(t *testing.T) {
 	send("/spell scroll:"+scroll+" 1", "Edda does not play that spell's effect yet.")
 	if a.spellRequest != nil || strings.Count(a.narrativeView().View(), "saved from its level 5 scribe") < 2 {
 		t.Fatalf("an unavailable scroll hides its values:\n%s", a.narrativeView().View())
+	}
+}
+
+// A caster's scroll shows its values with the target list and confirms the spell
+// with the item it is cast from.
+func TestTUICasterScroll(t *testing.T) {
+	foe, scroll := uuid.New(), uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: foe, Label: "Ghoul"}}, item: scroll}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell scroll:" + scroll.String())
+	if view := a.narrativeView().View(); !strings.Contains(view, "saved from its level 5 scribe") || !strings.Contains(view, "1. Ghoul") {
+		t.Fatalf("listing:\n%s", view)
+	}
+	send("/spell scroll:" + scroll.String() + " 1")
+	send("/confirm-spell")
+	if len(m.requests) != 1 || m.requests[0].Intent != (game.ActionIntent{Kind: srd521.SpellCast, EntryID: "fireball", SlotLevel: 3, ItemID: scroll}) || m.requests[0].TargetID != foe {
+		t.Fatalf("request: %+v", m.requests)
 	}
 }
 

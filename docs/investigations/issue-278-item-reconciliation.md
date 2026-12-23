@@ -41,7 +41,7 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 104 | 35 | 374 | 513 |
+| Variants | 104 | 43 | 366 | 513 |
 | Mechanic keys | 140 | 179 | 1,016 | 1,335 |
 
 What runs today:
@@ -78,8 +78,9 @@ What runs today:
     Missiles;
   - partial, because the damage type must be recorded on the item: Ring of
     Resistance and Armor of Resistance;
-  - partial for other gaps: Wand of Magic Detection and the level 1 and 2 Spell
-    Scrolls.
+  - partial for other gaps: Wand of Magic Detection;
+  - partial until every spell Edda plays can be cast from one: all ten Spell
+    Scrolls. A Wizard can copy a scroll into a spellbook.
 
 - **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).
 
@@ -95,10 +96,9 @@ tracker items come first:
   Book, Scholar's Pack, Backpack, writing supplies, Lamp and Oil, Tinderbox,
   Glass Bottle), all under gate #1747;
 - Hat of Disguise #2051 (tracker #2168);
-- the Light scroll #1134 (cantrip Spell Scroll), the Druidic Focus item #984,
-  and #2121 for every tool's Craft entries.
+- the Druidic Focus item #984 and #2121 for every tool's Craft entries.
 
-37 unsupported records have an existing owner. The Backpack, Lamp, Oil and
+36 unsupported records have an existing owner. The Backpack, Lamp, Oil and
 Tinderbox records are still marked unavailable although
 [item-activation.md](../item-activation.md) describes what plays today; refresh
 them with the next change to that gear. The rest, and the gaps the
@@ -120,7 +120,7 @@ existing owners do not cover, are owned by 49 new one-PR items in tracker
 | I28–I30 | Rings |
 | I31–I33 | Potions and oils, including the stronger Potions of Healing |
 | I34–I48 | Wondrous items by mechanic, including Ioun Stones (I48) |
-| I49 | Spell Scrolls of other spells, and copying into a spellbook |
+| I49 | Spell Scrolls of the spells still refused there: Reactions, GM rulings and later actions without Concentration |
 
 The item titles, scopes, pages and record lists are in the JSON `followups`
 array and in the tracker.

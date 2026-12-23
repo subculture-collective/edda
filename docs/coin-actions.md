@@ -1,12 +1,13 @@
 # Coin actions (#2083–#2088)
 
-A character has one coin holding. Seven confirmed actions use it: paying a GM
+A character has one coin holding. Eight confirmed actions use it: paying a GM
 charge, buying, selling, choosing a lifestyle, buying food, drink or lodging,
-[repairing a ship](transport-actions.md#ship-repair) and
-[starting a crafting project](crafting-actions.md). Source: SRD 5.2.1
-p. 89 (Coins, Selling Equipment), pp. 101–102 (Lifestyle Expenses; Food,
-Drink, and Lodging; Ship Repair) and pp. 205–206 (Magic Item Values by
-Rarity).
+[repairing a ship](transport-actions.md#ship-repair),
+[starting a crafting project](crafting-actions.md) and
+[copying a scroll into a spellbook](item-activation.md#copying-a-scroll-into-a-spellbook).
+Source: SRD 5.2.1 p. 77 (Expanding and Replacing a Spellbook), p. 89 (Coins,
+Selling Equipment), pp. 101–102 (Lifestyle Expenses; Food, Drink, and Lodging;
+Ship Repair) and pp. 205–206 (Magic Item Values by Rarity).
 
 ## The holding
 
@@ -37,6 +38,7 @@ the same three parts as `paid=2pp`, `change=5gp` and `received=7gp,5sp`, plus
 | `trade-sell`, with a target item | a `buys` offer | half the listed cost, the recorded value, or a magic item's GM price | `received` |
 | `ship-repair`, `quantity` 1–500 | a vessel | 20 GP a Hit Point, or 10 GP where labor is abundant | `paid`, `change` |
 | `craft-start` | a [crafting product](crafting-actions.md#products) | the procedure's cost | `paid`, `change` |
+| `spellbook-copy` | an owned Spell Scroll | 50 GP a spell level | `paid`, `change` |
 | `lifestyle-choose` | a lifestyle | the daily price × the period's day count | `paid`, `change`; none for Wretched |
 | `provision-buy`, `quantity` 1–100 | a table row | the row price × quantity, or nothing when marked included | `paid`, `change`; none when included |
 
@@ -141,8 +143,8 @@ without the amount.
   fit, and you confirm it in the action menu. The menu also lists each action.
   Leave its coin boxes empty, or type the coins you want to use, and preview again.
 - **TUI.** `/coins` lists the holding and what can be done. Then `/pay`,
-  `/lifestyle`, `/provision`, `/buy` or `/sell`, followed by `/confirm-coins`
-  or `/cancel-coins`. The preview picks coins that fit. To choose them yourself,
+  `/lifestyle`, `/provision`, `/buy`, `/sell` or `/copy-spell`, followed by
+  `/confirm-coins` or `/cancel-coins`. The preview picks coins that fit. To choose them yourself,
   write them after the command as `2pp 5gp change 1sp`.
 
 A mundane ammunition offer buys one source-listed bundle. The preview and
@@ -230,7 +232,7 @@ rarity values (pp. 205–206).
 
 Default magic-item prices, magic-item effects, scribing, hired spell execution,
 mount and vehicle purchases, banking, debt, refunds, coin exchange and character
-carrying capacity. Only a ship repair advances campaign time. No clock opens or
-closes a lifestyle period.
+carrying capacity. Only a ship repair and copying a scroll advance campaign time.
+No clock opens or closes a lifestyle period.
 Campaign export lists items by name, quantity and equipped state only, so it
 carries no coin counts, GM records or private payment operands.

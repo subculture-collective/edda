@@ -70,7 +70,7 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 	for _, want := range []string{"20 GP · worth 20 GP · 20 coins, 2/5 lb.", `GM charge "Ferry": 15 GP`, "Offer 2. Buyer for Longsword: 7 GP, 5 SP. /sell 2", "wretched free; modest 7 GP", "meal-modest"} {
 		shows(want)
 	}
-	for _, bad := range []string{"/pay 15", "/pay -1gp", "/pay 1.5gp", "/pay change 1gp", "/pay 1gp change", "/coins now", "/lifestyle", "/provision ale", "/provision ale 0", "/provision ale -1", "/buy", "/buy x 15gp", "/sell", "/sell 2 7gp item 0", "/sell 2 item 1 7gp", "/sell 2 7gp change 1gp"} {
+	for _, bad := range []string{"/pay 15", "/pay -1gp", "/pay 1.5gp", "/pay change 1gp", "/pay 1gp change", "/coins now", "/lifestyle", "/provision ale", "/provision ale 0", "/provision ale -1", "/buy", "/buy x 15gp", "/copy-spell", "/copy-spell scroll 150", "/sell", "/sell 2 7gp item 0", "/sell 2 item 1 7gp", "/sell 2 7gp change 1gp"} {
 		send(bad)
 		if a.coinRequest != nil || len(m.intents) != 0 {
 			t.Fatalf("%q prepared an action", bad)
@@ -125,6 +125,12 @@ func TestTUICoinPreviewConfirmRetryCancelAndTrade(t *testing.T) {
 			return i.Kind == srd521.ProvisionBuy && i.EntryID == "meal-modest" && i.Quantity == 1 && i.Coins == nil
 		},
 		"/provision wine-fine 2 20gp": func(i game.ActionIntent) bool { return i.Quantity == 2 && i.Coins.Paid == (srd521.Coins{GP: 20}) },
+		"/copy-spell scroll-1": func(i game.ActionIntent) bool {
+			return i.Kind == srd521.SpellbookCopy && i.EntryID == "scroll-1" && i.Coins == nil && i.ItemID == uuid.Nil
+		},
+		"/copy-spell scroll-1 150gp": func(i game.ActionIntent) bool {
+			return i.Kind == srd521.SpellbookCopy && i.Coins.Paid == (srd521.Coins{GP: 150})
+		},
 		"/buy 1 15gp": func(i game.ActionIntent) bool {
 			return i.Kind == srd521.TradeBuy && i.EntryID == "offer-1" && i.Coins.Paid == (srd521.Coins{GP: 15})
 		},

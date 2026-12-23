@@ -347,6 +347,9 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	result := map[string]any{"item_id": item.String(), "name": name, "quantity": gift.Quantity, "reason": gift.Reason}
 	if isMagic {
 		result["gives"] = magic.Item.Gives()
+		if magic.Item.Scroll != nil && len(itemSpells(pc, item, encoded)) == 0 {
+			result["note"] = "this character can't cast it: the spell isn't on the character's class list"
+		}
 		if magic.Permanent() {
 			operands[permanentGiftKey] = true
 		}
@@ -361,7 +364,8 @@ const (
 	// permanentGiftKey marks the receipt of a given magic item that isn't used
 	// up.
 	permanentGiftKey = "permanent_magic_item"
-	// maxGivenPotions is how many magic potions one gift can hold.
+	// maxGivenPotions is how many magic potions or copies of a scroll one gift
+	// can hold.
 	maxGivenPotions = 2
 )
 
@@ -437,7 +441,7 @@ func (s *StoryService) carriedItems(ctx context.Context, campaign, actor uuid.UU
 // are the further ones of a magic item Edda plays.
 var (
 	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", AmmunitionUnitKey, StoryItemKey}
-	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey}
+	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemScrollKey}
 )
 
 // TakeItem removes an item the character gave away, used up or dropped.

@@ -162,7 +162,7 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 	plan.Targets = []CohortTarget{self}
 	owned := func(id string, minGP int, label string) (string, error) {
 		var err error
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, id, minGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, id, minGP, lock); err == nil && plan.Material == nil {
 			return fmt.Sprintf("%s needs %s you own recorded at %d GP or more.", spell.Label, label, minGP), nil
 		}
 		return "", err

@@ -220,6 +220,9 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 
 // CohortAccessReasonAt is CohortAccessReason for a caster of this class level.
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
+	if item := itemCastingOf(b, spell.ID); item != nil {
+		return item.accessReason(spell, choice, slot)
+	}
 	if FaithfulSteedChoice(choice) {
 		return FaithfulSteedAccessReason(b, level, spell, slot)
 	}

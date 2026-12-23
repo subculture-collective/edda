@@ -205,6 +205,9 @@ func consumeMaterial(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	if m == nil {
 		return ErrActionRefresh
 	}
+	if m.Waived {
+		return nil
+	}
 	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, m.ID, campaignID, actorID, m.Quantity)
 	if err == nil && tag.RowsAffected() != 1 {
 		return ErrActionRefresh

@@ -254,7 +254,7 @@ func prepareRanger(ctx context.Context, database statedb.DBTX, campaign domain.C
 			return "", err
 		}
 		var err error
-		if plan.Material, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.StoneskinDustMinGP, lock); err == nil && plan.Material == nil {
+		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RestorationDustID, srd521.StoneskinDustMinGP, lock); err == nil && plan.Material == nil {
 			return "Stoneskin consumes diamond dust you own recorded at 100 GP or more.", nil
 		}
 		return "", err

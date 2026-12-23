@@ -78,14 +78,19 @@ func (s sceneTable) hold(id string) {
 	path := `{srd521,casting,spell_cohort,spells}`
 	if s.class == "wizard" {
 		path = `{srd521,features,spellbook,prepared}`
+		if spellLevel(id) == 0 {
+			path = `{srd521,features,spellbook,cantrips}`
+		}
 	}
 	var original, raw []byte
 	var level, hp, maxHP, xp int
 	var held []string
+	// A Wizard's sheet also lists the unprepared Rituals of the book.
+	prepared := func(x srd521.Spell) bool { return x.ID == id && (x.Prepared || spellLevel(id) == 0) }
 	holds := func() bool {
 		s.must(testPool.QueryRow(s.t.Context(), `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1`, s.actor).Scan(&raw, &level, &hp, &maxHP, &xp))
 		sheet, err := srd521.Project(raw, level, hp, maxHP, xp)
-		return err == nil && slices.ContainsFunc(sheet.Spellcasting.Spells, func(x srd521.Spell) bool { return x.ID == id })
+		return err == nil && slices.ContainsFunc(sheet.Spellcasting.Spells, prepared)
 	}
 	if holds() {
 		return
@@ -99,7 +104,7 @@ func (s sceneTable) hold(id string) {
 		next := slices.Clone(held)
 		next[i] = id
 		s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,$3::text[],$2::jsonb) WHERE id=$1`, s.actor, s.encode(next), path)
-		if s.class == "wizard" {
+		if s.class == "wizard" && spellLevel(id) > 0 {
 			s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,spellbook,book}',(stats#>'{srd521,features,spellbook,book}')||to_jsonb($2::text)) WHERE id=$1 AND NOT stats#>'{srd521,features,spellbook,book}' ? $2`, s.actor, id)
 		}
 		if holds() {

@@ -223,3 +223,35 @@ func TestSpellScrollAddresses(t *testing.T) {
 		}
 	}
 }
+
+// A scroll the character can cast from names its command, its level and its
+// options, and no longer the lines of a scroll Edda reads for a non-caster.
+func TestSpellScrollCastLines(t *testing.T) {
+	id := uuid.New()
+	item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll of Fireball", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"sacred-flame","level":0}}`)}
+	address := "/spell scroll:" + id.String()
+	for want, cast := range map[string]domain.ItemCastOption{
+		address + " casts Fireball at level 3 with no spell slot.":                                                {Label: "Fireball", Level: 3},
+		address + " casts Sacred Flame with no spell slot.":                                                       {Label: "Sacred Flame"},
+		address + ":<option> casts Blindness/Deafness at level 2 with no spell slot. Options: blinded, deafened.": {Label: "Blindness/Deafness", Level: 2, Options: []string{"blinded", "deafened"}, Required: true},
+	} {
+		item.Casts = []domain.ItemCastOption{cast}
+		if lines := strings.Join(itemLines(item), "\n"); !strings.Contains(lines, want) || strings.Contains(lines, "lists creatures") {
+			t.Errorf("missing %q:\n%s", want, lines)
+		}
+	}
+}
+
+// A scroll a Wizard can copy names the command and what it takes.
+func TestSpellbookCopyLine(t *testing.T) {
+	id := uuid.New()
+	item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll of Fireball", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"fireball","level":3}}`)}
+	if lines := strings.Join(itemLines(item), "\n"); strings.Contains(lines, "/copy-spell") {
+		t.Errorf("offered a copy the server didn't:\n%s", lines)
+	}
+	item.SpellbookCopy = "copies Fireball into your spellbook: 6 hours, 150 GP, Arcana DC 13"
+	want := "/copy-spell " + id.String() + " copies Fireball into your spellbook: 6 hours, 150 GP, Arcana DC 13."
+	if lines := strings.Join(itemLines(item), "\n"); !strings.Contains(lines, want) {
+		t.Errorf("missing %q:\n%s", want, lines)
+	}
+}

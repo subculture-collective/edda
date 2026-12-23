@@ -97,7 +97,10 @@ type MagicItem struct {
 	Bonus int
 	// Resistance is the damage type a Ring or Armor of Resistance resists.
 	Resistance string
-	Attuned    bool
+	// Scroll is a Spell Scroll's spell and level, or nil when the record names
+	// none that fits its catalogue variant.
+	Scroll  *ScrollFacts
+	Attuned bool
 	// Name is what players call the item: "+1 Longsword", "Ring of Fire
 	// Resistance".
 	Name string
@@ -112,6 +115,10 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 		Base       string `json:"srd521_base"`
 		Resistance string `json:"srd521_resistance"`
 		Attuned    bool   `json:"srd521_attuned"`
+		Scroll     *struct {
+			Spell string `json:"spell"`
+			Level *int   `json:"level"`
+		} `json:"srd521_scroll"`
 	}
 	if json.Unmarshal(properties, &record) != nil {
 		return MagicItem{}, false
@@ -148,6 +155,16 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 	}
 	if m.Family == RingOfResistanceID && m.Resistance != "" {
 		m.Name = "Ring of " + titleWord(m.Resistance) + " Resistance"
+	}
+	if s := record.Scroll; m.Family == SpellScrollID && s != nil && s.Level != nil {
+		level, printed := scrollVariantLevel(listing.Identity)
+		if spell, ok := CohortSpellByID(s.Spell); ok && printed && level == *s.Level && (level == spell.Level || spell.Level > 0 && level > spell.Level) {
+			m.Scroll = &ScrollFacts{Spell: spell.ID, Level: level}
+			m.Name = SpellScrollItem + " of " + spell.Label
+			if level > spell.Level {
+				m.Name += fmt.Sprintf(" (level %d)", level)
+			}
+		}
 	}
 	if m.Family == GiantStrengthBeltID {
 		words := strings.Split(m.Variant, "-")
@@ -230,7 +247,7 @@ func (m MagicItem) handItem() (HandItem, bool) {
 func (m MagicItem) Playable() bool {
 	_, worn := m.worn()
 	_, held := m.handItem()
-	return worn || held || m.Family == healingPotionSlug
+	return worn || held || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
 }
 
 // Usable reports an item with an action of its own: the Ring of Jumping's
@@ -274,6 +291,14 @@ func (m MagicItem) Gives() string {
 		return text
 	}
 	switch m.Family {
+	case SpellScrollID:
+		if m.Scroll != nil {
+			cast := "at level " + strconv.Itoa(m.Scroll.Level)
+			if m.Scroll.Level == 0 {
+				cast = "as a cantrip"
+			}
+			return "a spellcaster whose class spell list has the spell can cast it once, " + cast + ", with no spell slot or Material component"
+		}
 	case magicWeaponFamily:
 		return fmt.Sprintf("+%d to attack and damage rolls made with it", m.Bonus)
 	case MissileWandID:

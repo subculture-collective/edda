@@ -56,7 +56,7 @@ func CopyFoundSpell(b *Build, level int, spell string, hours, gold int) (*SpellC
 	case entry.Level > highestSlotLevel(level):
 		return nil, fmt.Errorf("a level %d Wizard cannot prepare a level %d spell", level, entry.Level)
 	case slices.Contains(s.Book, spell):
-		return nil, fmt.Errorf("%q is already in the book", spell)
+		return nil, fmt.Errorf("%s is already in the book", entry.Name)
 	}
 	needHours, needGold := CopyFoundSpellCost(entry.Level)
 	if hours < needHours || gold < needGold {

@@ -32,6 +32,8 @@ type Guardian struct {
 	StartedAt  int    `json:"started_at"`
 	ExpiresAt  int    `json:"expires_at"`
 	Dealt      int    `json:"dealt"`
+	// ItemDC is the save DC of the item it was cast from.
+	ItemDC int `json:"item_dc,omitempty"`
 }
 
 // Live reports a guardian that stands at location at now.

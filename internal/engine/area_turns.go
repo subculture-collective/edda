@@ -59,6 +59,15 @@ func (c *areaCaster) saveDC() (int, error) {
 	return 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value, nil
 }
 
+// zoneDC is the save DC of a creature in the zone: the item's it was cast from,
+// or the caster's.
+func (c *areaCaster) zoneDC(zone *combat.SpellZone) (int, error) {
+	if zone.ItemDC > 0 {
+		return zone.ItemDC, nil
+	}
+	return c.saveDC()
+}
+
 // syncAreas keeps the encounter's zone, Sleep and hail true to the caster's
 // saved Concentration and rulings. A cast whose Concentration ended is gone. A
 // live zone is built from the caster's saved cast, so an encounter that starts
@@ -224,11 +233,11 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	members = r.outsideBurned(encounter, caster, concentration.ID, members)
 	if encounter.Zone == nil {
-		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Near: near, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
+		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, ItemDC: concentration.ItemDC, Members: members, Near: near, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
 		if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 			zone.Anchor = ruling.Anchor
 		}
-		if dc, err := caster.saveDC(); err == nil {
+		if dc, err := caster.zoneDC(zone); err == nil {
 			zone.DC = dc
 		}
 		for _, raw := range fixture.Area.Spared {
@@ -397,7 +406,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	if rule.Sure {
 		return r.zoneBurn(ctx, encounter, zone, actor, trigger)
 	}
-	dc, err := caster.saveDC()
+	dc, err := caster.zoneDC(zone)
 	if err != nil {
 		return err
 	}

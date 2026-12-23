@@ -28,6 +28,21 @@ func (g MagicGift) FromLevel() int { return magicGiftLevels[g.Item.Listing.Rarit
 // Rarity is the item's rarity in words: "very rare".
 func (g MagicGift) Rarity() string { return strings.ReplaceAll(g.Item.Listing.Rarity, "-", " ") }
 
+// listedSpells are the spells of every class's printed list, each once.
+var listedSpells = sync.OnceValue(func() []ClassSpell {
+	seen := map[string]bool{}
+	var out []ClassSpell
+	for _, class := range []string{"bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"} {
+		for _, spell := range ClassSpellList(class) {
+			if !seen[spell.ID] {
+				seen[spell.ID] = true
+				out = append(out, spell)
+			}
+		}
+	}
+	return out
+})
+
 // magicGifts are the magic items Edda plays, by the key of every name for
 // them. A basic Potion of Healing is ordinary goods and isn't among them.
 var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
@@ -51,7 +66,10 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 		}
 		properties["srd521_id"] = item.Slug()
 		spellings := []string{item.Name}
-		if item.Base == "" && item.Resistance == "" {
+		if item.Scroll != nil {
+			label := strings.TrimPrefix(item.Name, SpellScrollItem)
+			spellings = append(spellings, "Scroll"+label)
+		} else if item.Base == "" && item.Resistance == "" {
 			spellings = append(spellings, item.Listing.Name)
 		}
 		for _, alias := range equipmentAliases[base.Name] {
@@ -68,6 +86,19 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 			gifts[key] = MagicGift{item, properties}
 		}
 		return nil
+	}
+	for _, spell := range listedSpells() {
+		if ItemCastGap(spell.ID) != "" {
+			continue
+		}
+		variant := "cantrip"
+		if spell.Level > 0 {
+			variant = fmt.Sprintf("level-%d", spell.Level)
+		}
+		properties := map[string]any{"srd521_item": spellScrollVariant + variant, ItemScrollKey: map[string]any{"spell": spell.ID, "level": spell.Level}}
+		if err := add(properties, EquipmentListing{}); err != nil {
+			return nil, err
+		}
 	}
 	for _, listing := range listings {
 		if listing.Rarity == "common" || magicGiftLevels[listing.Rarity] == 0 {
@@ -119,6 +150,11 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 	if err != nil {
 		return MagicGift{}, false, err
 	}
+	for _, spell := range listedSpells() {
+		if key == EquipmentNameKey(SpellScrollItem+" of "+spell.Name) || key == EquipmentNameKey("Scroll of "+spell.Name) {
+			return MagicGift{}, true, fmt.Errorf("Edda doesn't play a scroll of %s yet, so it can't be given", spell.Name)
+		}
+	}
 	for _, listing := range listings {
 		family, _, _ := strings.Cut(listing.Name, " (")
 		if listing.family == healingPotionSlug || key != EquipmentNameKey(listing.Name) && key != EquipmentNameKey(family) {
@@ -129,6 +165,8 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 			return MagicGift{}, true, fmt.Errorf("name the damage type of %s, such as Ring of Fire Resistance or Chain Mail of Cold Resistance", listing.Name)
 		case GiantStrengthBeltID:
 			return MagicGift{}, true, fmt.Errorf("name the giant, such as Belt of Hill Giant Strength")
+		case SpellScrollID:
+			return MagicGift{}, true, fmt.Errorf("name the scroll's spell, such as Spell Scroll of Fireball")
 		case magicWeaponFamily, magicArmorFamily:
 			return MagicGift{}, true, fmt.Errorf("name what it is made from, such as +1 Longsword or +1 Chain Mail")
 		}
@@ -139,4 +177,4 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 
 // PlayedMagicItems names the magic items the storyteller can give, for its
 // tool.
-const PlayedMagicItems = "+1, +2 or +3 and a weapon, a suit of armor or Shield (+1 Longsword); Greater, Superior or Supreme Healing Potion; Cloak of Protection; Gauntlets of Ogre Power; Headband of Intellect; Ring of Jumping; Wand of Magic Detection; Wand of Magic Missiles; Bracers of Defense; Ring of Protection; Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing; Belt of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength"
+const PlayedMagicItems = "+1, +2 or +3 and a weapon, a suit of armor or Shield (+1 Longsword); Greater, Superior or Supreme Healing Potion; Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once; Cloak of Protection; Gauntlets of Ogre Power; Headband of Intellect; Ring of Jumping; Wand of Magic Detection; Wand of Magic Missiles; Bracers of Defense; Ring of Protection; Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing; Belt of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength"
