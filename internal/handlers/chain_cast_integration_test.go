@@ -61,6 +61,7 @@ func TestIntegrationChainCastMode(t *testing.T) {
 		t.Fatal("incense not consumed")
 	}
 	f.incense(10)
+	f.familiarSpace(10, true)
 	p = f.previewIntent(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.FindFamiliarSpell + ":chain-owl"})
 	if !p.Available {
 		t.Fatalf("reform %+v", p)

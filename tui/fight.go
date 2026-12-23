@@ -112,6 +112,9 @@ func (a *App) previewFight(ctx context.Context, campaign uuid.UUID, fields []str
 // previewed step for /confirm-fight.
 func (a *App) fightPrepared(m fightPreparedMsg) {
 	a.turnBusy = false
+	if m.err == nil && m.p != nil {
+		defer a.sceneAsked(m.p)
+	}
 	switch {
 	case m.err != nil || m.p == nil:
 		a.systemSay("Could not preview the fight.")

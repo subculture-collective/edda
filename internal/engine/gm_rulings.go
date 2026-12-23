@@ -328,9 +328,11 @@ func (e *Engine) SetAlignmentApproval(ctx context.Context, campaignID, ownerID, 
 	return tx.Commit(ctx)
 }
 
-func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UUID) (*game.RulingScene, error) {
+// ruledCharacter reads the active character an owner rules for: actor, or the
+// one the caller plays.
+func (e *Engine) ruledCharacter(ctx context.Context, campaign, owner, actor uuid.UUID) (c domain.Campaign, pc domain.PlayerCharacter, err error) {
 	if owner == uuid.Nil {
-		return nil, ErrRulingNotFound
+		return c, pc, ErrRulingNotFound
 	}
 	if actor == uuid.Nil {
 		if selected, named := ActorFromContext(ctx); named {
@@ -338,22 +340,30 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 		}
 	}
 	if actor == uuid.Nil {
-		var err error
 		actor, err = e.currentCharacterID(ctx, campaign)
 		if err != nil {
-			return nil, ErrRulingNotFound
+			return c, pc, ErrRulingNotFound
 		}
 	}
-	c, pc, err := game.ReadActionSnapshot(ctx, e.baseDB, campaign, actor, owner, false)
+	c, pc, err = game.ReadActionSnapshot(ctx, e.baseDB, campaign, actor, owner, false)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrRulingNotFound
+		return c, pc, ErrRulingNotFound
 	}
+	if err != nil {
+		return c, pc, err
+	}
+	if c.RulesVersion != domain.RulesVersionSRD521 || c.Status != domain.CampaignStatusActive || pc.Status != "active" {
+		return c, pc, ErrRulingNotFound
+	}
+	return c, pc, nil
+}
+
+func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UUID) (*game.RulingScene, error) {
+	c, pc, err := e.ruledCharacter(ctx, campaign, owner, actor)
 	if err != nil {
 		return nil, err
 	}
-	if c.RulesVersion != domain.RulesVersionSRD521 || c.Status != domain.CampaignStatusActive || pc.Status != "active" {
-		return nil, ErrRulingNotFound
-	}
+	actor = pc.ID
 	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
 	scene.DimensionDoor, err = game.ReadDoorScene(ctx, e.baseDB, c, pc)
 	if err != nil {
@@ -369,6 +379,9 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	}
 	sphereEncounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
 	if err != nil {
+		return nil, err
+	}
+	if scene.LiveAreas, err = game.LiveSceneForms(ctx, e.baseDB, c, pc); err != nil {
 		return nil, err
 	}
 	if game.PackAuthor(pc) {

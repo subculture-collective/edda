@@ -119,6 +119,8 @@ func TestIntegrationFindFamiliarCastAndReform(t *testing.T) {
 	// A Ritual: no slot, an hour and ten minutes, and the one familiar adopts
 	// the new form: the same identity, the Owl's statistics, no Fey type.
 	f.incense(25)
+	f.refused(familiarIntent(srd521.FindFamiliarSpell+":ritual-owl", 0), "unoccupied space within 10 feet")
+	f.familiarSpace(10, true)
 	ritual := f.castFamiliar("ritual-owl", 0)
 	if !ritual.Available || containsCost(ritual.Costs, "spell-slot-1", 1) || !strings.Contains(ritual.Targets[0].Label, "your familiar adopts the new form") {
 		t.Fatalf("ritual preview: %+v", ritual)
@@ -157,6 +159,7 @@ func TestIntegrationFamiliarDisappearsAndReturns(t *testing.T) {
 
 	// Casting again (here, a Bat) revives the same one at the new form's Hit Points.
 	f.incense(10)
+	f.familiarSpace(5, true)
 	f.confirmCast(f.castFamiliar("bat", 1))
 	if f.familiars() != 1 || f.familiarID() != id || f.summonOf(id).Kind != "bat" || f.number(`SELECT hp FROM npcs WHERE id=$1 AND alive AND NOT properties ? 'srd521_death'`, id) != 1 {
 		t.Fatalf("returned: %+v", f.summonOf(id))
@@ -168,6 +171,7 @@ func TestIntegrationFamiliarDisappearsAndReturns(t *testing.T) {
 		t.Fatal("dismissed forever")
 	}
 	f.incense(10)
+	f.familiarSpace(5, true)
 	f.confirmCast(f.castFamiliar("hawk", 1))
 	if f.familiars() != 1 || f.familiarID() == id || f.summonOf(f.familiarID()).Kind != "hawk" {
 		t.Fatal("a new familiar")

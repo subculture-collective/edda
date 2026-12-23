@@ -181,7 +181,11 @@ func TestIntegrationConjureWoodlandBeingsAura(t *testing.T) {
 	rival := startWaveEncounter(t, e, false)
 	inside := areaOptions{size: 10, creatures: []uuid.UUID{rival}}
 	outside := areaOptions{size: 10}
-	e.unavailable(srd521.ConjureWoodlandBeingsSpell, 4, "10-foot Emanation")
+	// The Emanation is measured from the caster, so the declared 5 feet settle
+	// who is in it. A ruling still decides otherwise.
+	if p := e.prepare(e.spell(srd521.ConjureWoodlandBeingsSpell, 4)); !p.Available {
+		t.Fatalf("without a ruling: %+v", p)
+	}
 	e.area(srd521.ConjureWoodlandBeingsSpell, outside)
 	e.unavailable(srd521.ConjureWoodlandBeingsSpell, 3, "level 4")
 	// The Bonus Action Disengage needs the live spell (#1045).

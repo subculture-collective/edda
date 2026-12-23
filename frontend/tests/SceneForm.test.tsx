@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { SceneForm } from '../src/api/types';
+import { LiveAreasControl } from '../src/components/character/LiveAreasControl';
+import { SceneFormControl } from '../src/components/character/SceneFormControl';
+
+const show = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+const here = [{ id: 'bones', label: 'Bones', detail: '20 feet from you' }, { id: 'rattle', label: 'Rattle' }];
+const fireball: SceneForm = {
+  actor_id: 'a', location_id: 'hall', spell: 'fireball', slot_level: 3, revision: 'r1', needed: true,
+  title: 'Who is in the area of Fireball', help: 'Edda keeps no map, so say who stands in it.',
+  fields: [
+    { id: 'inside', label: 'Creatures in the area', kind: 'many', options: here },
+    { id: 'half_cover', within: 'inside', label: 'Behind Half Cover', kind: 'many', options: here },
+  ],
+};
+const guardian: SceneForm = {
+  actor_id: 'a', location_id: 'hall', spell: 'guardian-of-faith', choice: 'live', revision: 'r2', needed: false,
+  title: 'Who is near your Guardian of Faith now', help: 'Say who is near it.',
+  fields: [
+    { id: 'near', label: 'Creatures near the guardian', kind: 'many', options: here, value: ['bones'] },
+    { id: 'note', label: 'Note', kind: 'text', max: 80, optional: true },
+  ],
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+function server(...answers: Response[]) {
+  const sent: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST') return Response.json({ actor_id: 'a', live_areas: [guardian] });
+    sent.push(JSON.parse(String(init.body)));
+    return answers.shift() ?? new Response(null, { status: 204 });
+  }));
+  return sent;
+}
+
+it('asks about cover only for creatures in the area, and sends what the owner confirms', async () => {
+  const sent = server();
+  const saved = vi.fn();
+  show(<SceneFormControl campaignId="c" form={fireball} onSaved={saved} />);
+  expect(screen.getByRole('region', { name: 'Who is in the area of Fireball' })).toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Behind Half Cover' })).not.toBeInTheDocument();
+  await userEvent.click(within(screen.getByRole('group', { name: 'Creatures in the area' })).getByLabelText('Bones (20 feet from you)'));
+  const cover = within(screen.getByRole('group', { name: 'Behind Half Cover' }));
+  expect(cover.queryByLabelText('Rattle')).not.toBeInTheDocument();
+  await userEvent.click(cover.getByLabelText('Bones (20 feet from you)'));
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  expect(within(screen.getByRole('list', { name: 'Your answers' })).getAllByRole('listitem').map(i => i.textContent)).toEqual(['Creatures in the area: Bones', 'Behind Half Cover: Bones']);
+  expect(sent).toEqual([]);
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(sent).toEqual([{ actor_id: 'a', location_id: 'hall', spell: 'fireball', slot_level: 3, revision: 'r1', values: { inside: ['bones'], half_cover: ['bones'] } }]);
+});
+
+it('drops the cover of a creature that is no longer in the area, and shows why the server refused', async () => {
+  const sent = server(Response.json({ error: 'The scene changed. Preview it again.' }, { status: 409 }));
+  const saved = vi.fn();
+  show(<SceneFormControl campaignId="c" form={fireball} onSaved={saved} />);
+  const inside = within(screen.getByRole('group', { name: 'Creatures in the area' }));
+  await userEvent.click(inside.getByLabelText(/^Bones/));
+  await userEvent.click(within(screen.getByRole('group', { name: 'Behind Half Cover' })).getByLabelText(/^Bones/));
+  await userEvent.click(inside.getByLabelText(/^Bones/));
+  await userEvent.click(inside.getByLabelText('Rattle'));
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('The scene changed. Preview it again.');
+  expect(saved).not.toHaveBeenCalled();
+  expect(sent).toMatchObject([{ values: { inside: ['rattle'], half_cover: [] } }]);
+});
+
+it("lists the caster's own lasting effects and answers with their choice", async () => {
+  const sent = server();
+  show(<LiveAreasControl campaignId="c" actorId="a" />);
+  await userEvent.click(await screen.findByText('Who is near your Guardian of Faith now'));
+  await userEvent.click(screen.getByLabelText('Rattle'));
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  expect(screen.getByRole('list', { name: 'Your answers' })).toHaveTextContent('Note: left blank');
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  await vi.waitFor(() => expect(sent).toEqual([{ actor_id: 'a', location_id: 'hall', spell: 'guardian-of-faith', choice: 'live', revision: 'r2', values: { near: ['bones', 'rattle'], note: [] } }]));
+});

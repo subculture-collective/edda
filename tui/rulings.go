@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -27,17 +28,20 @@ type gmEngine interface {
 }
 
 type gmControls struct {
-	owner                  uuid.UUID
-	scene                  *game.RulingScene
-	circle                 *game.CircleAuthoringView
-	medicine               *gmMedicineViewMsg
-	medicinePendingActor   uuid.UUID
-	foes                   *game.BanditAdmissionScene
-	magicOfferWithdrawal   *magicOfferWithdrawal
-	magicOfferCreation     *magicOfferCreation
-	inkMaterial            *inkMaterialDraft
-	bookStudyChoices       *engine.BookStudyReview
-	bookStudyPending       *bookStudyDraft
+	owner                uuid.UUID
+	scene                *game.RulingScene
+	circle               *game.CircleAuthoringView
+	medicine             *gmMedicineViewMsg
+	medicinePendingActor uuid.UUID
+	foes                 *game.BanditAdmissionScene
+	magicOfferWithdrawal *magicOfferWithdrawal
+	magicOfferCreation   *magicOfferCreation
+	inkMaterial          *inkMaterialDraft
+	bookStudyChoices     *engine.BookStudyReview
+	bookStudyPending     *bookStudyDraft
+	// asked is the scene question behind the last preview, and form the one shown.
+	asked                  game.SceneSubject
+	form                   *game.SceneForm
 	pending                tea.Cmd
 	druidic                *engine.DruidicRequest
 	age                    *engine.BodyAgeRequest
@@ -97,7 +101,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ground stone|other whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
+const gmHelp = sceneFormHelp + " · " + "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step; with several foes use /gm scene teleport) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ground stone|other whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -295,6 +299,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				text += fmt.Sprintf("Creature %d: %s (%s, %s). ", i+1, c.Name, side, strings.Join(c.Sizes, " or "))
 			}
 		}
+		for _, f := range g.scene.LiveAreas {
+			text += f.Title + ": " + sceneCommand(f.SceneSubject) + ". "
+		}
 		if g.scene.SunburstOverlapRevision != "" {
 			text += fmt.Sprintf("Current known Darkness slot %d. /gm sunburst-overlap FEET declares actual center separation. ", g.scene.SunburstDarknessSlot)
 		}
@@ -341,6 +348,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			text += fmt.Sprintf("Current breathing fact %s: %d seconds remaining of %d. ", air.Mode, air.Remaining, air.BreathSeconds)
 		}
 		a.systemSay(text + gmHelp)
+		return nil, true
+	case gmSceneFormMsg:
+		a.showSceneForm(m)
 		return nil, true
 	case gmHearingsMsg:
 		a.turnBusy = false
@@ -393,9 +403,13 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case gmSavedMsg:
 		a.turnBusy = false
-		if m.err != nil {
+		var refusal engine.RulingRefusal
+		switch {
+		case errors.As(m.err, &refusal):
+			a.systemSay("Ruling refused, and nothing was recorded. " + refusal.Reason)
+		case m.err != nil:
 			a.systemSay("Ruling not confirmed. Check history and refresh with /gm before trying again.")
-		} else {
+		default:
 			a.systemSay("GM ruling recorded. Use /gm to refresh.")
 		}
 		return nil, true
@@ -457,6 +471,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			g.medicine = nil
 			g.circle = nil
 			g.foes = nil
+			g.form = nil
 			a.turnBusy = true
 			return cmd, true
 		}
@@ -489,6 +504,13 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if fields[1] == "book-study" {
 			return a.gmBookStudy(ctx, campaign, owner, fields[2:]), true
+		}
+		if fields[1] == "scene" {
+			return a.gmSceneForm(ctx, campaign, owner, fields[2:]), true
+		}
+		if fields[1] == "answer" {
+			a.answerSceneForm(ctx, campaign, owner, m.Input)
+			return nil, true
 		}
 		if fields[1] == "ink-material" {
 			return a.gmInkMaterial(ctx, campaign, owner, service, fields[2:]), true

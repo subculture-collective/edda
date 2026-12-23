@@ -55,12 +55,15 @@ func TestIntegrationWildCompanion(t *testing.T) {
 	}
 
 	// A slot casting reshapes the same familiar and spends one slot.
+	f.familiarSpace(10, true)
 	f.confirmCast(f.previewIntent(cast("companion-slot-owl", 1)))
 	if f.familiarID() != id || f.familiars() != 1 || f.summonOf(id).Kind != "owl" || f.savedBuild().Features.SlotsSpent[0] != 1 || f.savedBuild().Features.WildShapeSpent != 1 {
 		t.Fatalf("slot casting %+v", f.savedBuild().Features)
 	}
 	// No Wild Shape use remains after the second.
+	f.familiarSpace(10, true)
 	f.confirmCast(f.previewIntent(cast("companion-shape-bat", 0)))
+	f.familiarSpace(10, true)
 	f.refused(cast("companion-shape-bat", 0), "No Wild Shape use remains")
 
 	// A Short Rest keeps the familiar; a completed Long Rest ends it.

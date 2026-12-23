@@ -337,10 +337,11 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		}
 		outcome := fmt.Sprintf("teleports %d feet to the ruled unoccupied space; no Opportunity Attack is provoked", tp.Distance)
 		if active {
-			if tp.Foe == nil || encounter.Teleport(*tp.Foe) != nil {
+			feet := tp.FeetFrom(encounter)
+			if feet == nil || encounter.TeleportTo(feet) != nil {
 				return ErrActionRefresh
 			}
-			outcome += fmt.Sprintf("; the foe is now %d feet away", *tp.Foe)
+			outcome += "; " + game.TeleportText(encounter, feet)
 		}
 		result(first, outcome)
 	case spell.ID == srd521.LesserRestoration:

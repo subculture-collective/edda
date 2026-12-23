@@ -110,5 +110,5 @@ func (e *Engine) previewActorAction(ctx context.Context, campaignID uuid.UUID, i
 		return nil, err
 	}
 	intent.ActorID = pc.ID
-	return game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
+	return game.PreviewStoredAction(ctx, e.baseDB, c, pc, intent)
 }

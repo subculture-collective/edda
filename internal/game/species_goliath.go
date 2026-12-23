@@ -179,19 +179,19 @@ func prepareCloudsJaunt(pc domain.PlayerCharacter, intent ActionIntent, encounte
 		return
 	}
 	tp, ok := ReadTeleport(pc.Stats, pc.CurrentLocationID)
-	if !ok || tp.Foe == nil {
+	if !ok {
 		refuse("Cloud's Jaunt needs a free space you can see within 30 feet. Ask the GM for one.")
 		return
 	}
-	copy := *encounter
-	if err := copy.Teleport(*tp.Foe); err != nil {
+	after, err := tp.Preview(encounter)
+	if err != nil {
 		refuse(err.Error())
 		return
 	}
 	p.Modifier, p.Targets, p.CostStatus = nil, []ActionTarget{}, "encounter"
 	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.TraitCloudsJaunt, Amount: 1}}
 	p.SourceIDs = []string{srd521.SpeciesSource(sheet)}
-	p.Options = []string{fmt.Sprintf("Cloud's Jaunt: with a Bonus Action, teleport %d feet to the free space the GM named. You are then %d feet from the foe. It isn't a spell, uses no movement and provokes no Opportunity Attack. You have %d left; a Long Rest restores them.", tp.Distance, *tp.Foe, srd521.SpeciesUsesLeft(sheet, srd521.TraitCloudsJaunt))}
+	p.Options = []string{fmt.Sprintf("Cloud's Jaunt: with a Bonus Action, teleport %d feet to the free space the GM named; %s. It isn't a spell, uses no movement and provokes no Opportunity Attack. You have %d left; a Long Rest restores them.", tp.Distance, after, srd521.SpeciesUsesLeft(sheet, srd521.TraitCloudsJaunt))}
 }
 
 // applyStonesEndurance previews Stone's Endurance against the hit that waits,

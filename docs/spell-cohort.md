@@ -107,6 +107,8 @@ Friendship can be cast in an encounter; its other spells are outside encounters 
 
 The model can write no `srd521_*` property. Each record needs exactly its
 listed fields; a missing, unknown, hidden or foreign-scene record is not used.
+The campaign owner writes the caster's own records by answering
+[what a spell asks about the scene](gm-rulings.md#what-a-spell-asks-about-the-scene).
 
 | Where | Key | Fields |
 |---|---|---|
@@ -116,12 +118,12 @@ listed fields; a missing, unknown, hidden or foreign-scene record is not used.
 | Dead creature | `srd521_remains` | `profile` (`remains-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover` |
 | NPC row | `srd521_sense` | `profile` (`sense-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `direction`, `barrier`, `sense` (`creature-type`, `hallow`, `poison`, `poisonous-creature`, `magical-contagion`), `kind` |
 | NPC row for an object | `srd521_locate` | `profile` (`locate-object-v1`), `actor_ids`, `location_id` (the caster's), `kind`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path` |
-| The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`) |
+| The caster | `srd521_spell_areas` | One ruling per area spell, keyed by spell ID: `profile` (`spell-area-v1`), `location_id`, `hidden`, `distance_feet`, `clear_path`, `size_feet`, `creature_ids`, `half_cover_ids`, `three_quarters_cover_ids` (both subsets of the creatures), `object_ids`; Web's ruling also states `anchor` (`anchored` between two solid masses, `surface` layered across a floor, wall or ceiling, or `unanchored`), and optionally `sleepless_ids` (creatures that never sleep, for Sleep) and `pose`, a fingerprint of everyone's place that ends the ruling when someone moves |
 | Creature | `srd521_spell_defense` | `profile` (`spell-defense-v1`), `armor_class`, `constitution_save_modifier`, `wisdom_save_modifier`, `plant`, `sleeps`, `exhaustion_immune`, and optionally `humanoid` (Hold Person offers a creature that states it, `true` or `false`; one that doesn't state it is not offered) and `construct` (Shatter and Flesh to Stone read it the same way) |
 | NPC row for an object | `srd521_object` | `profile` (`object-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `armor_class`, `flammable`, `attended` (worn or carried), and optionally `magical` (Shatter damages an object only when it states `false`; a Shatter area that names an object without it is not offered) |
 | NPC row for a plant | `srd521_plant` | `profile` (`plant-v1`), `actor_ids`, `location_id`, `hidden`, `distance_feet`, `line_of_sight`, `cover`, `magical` |
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
-| The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's other creature, or `null`) |
+| The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's focused foe, or `null`) and, with more than one creature in the encounter, `from_feet` (its distance from each, by ID). An answer given in an encounter also has `pose`, which ends it when a creature moves |
 | The caster | `srd521_strong_wind` | `profile` (`strong-wind-v1`), `location_id`, `cast_id` (the Fog Cloud it reaches) |
 | The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Chain Lightning's links and first target may name objects (`srd521_object` NPC rows) as well. Without it neither can name a second creature |
 | Item | `srd521_id: black-pearl-powder`, `value_gp` | At least 500, carried by the caster; Circle of Death needs one and keeps it |

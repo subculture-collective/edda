@@ -309,6 +309,10 @@ func TestIntegrationSpellLife(t *testing.T) {
 	if wave.Total != 18 || len(wave.Dice) != 5 || len(wave.Results) != 3 || wave.Results[2].HPAfter != nil || vitals(bram) != "12/12" || scalar(`SELECT stats->'srd521_conditions'->>'unconscious' FROM player_characters WHERE id=$1`, bram) != "" {
 		t.Fatalf("Mass Cure Wounds: %+v %s", wave, vitals(bram))
 	}
+	if prepare(spell("mass-cure-wounds", 6)).Available {
+		t.Fatal("the used point healed again")
+	}
+	point(nil)
 	if upcast := cast("mass-cure-wounds", 6, bram); len(upcast.Dice) != 6 || upcast.Total != 21 {
 		t.Fatalf("upcast Mass Cure Wounds: %+v", upcast)
 	}

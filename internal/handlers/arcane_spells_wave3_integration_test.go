@@ -449,8 +449,11 @@ func TestIntegrationAugury(t *testing.T) {
 	if e.scalar(`SELECT SUM(quantity)::text FROM items WHERE campaign_id=$1`, e.campaign) != "2" {
 		t.Fatal("the tokens were consumed")
 	}
-	// Each casting after the first has a cumulative 25 percent chance of no
-	// answer: a d100 of 25 or less (second), 50 (third) or 75 (fourth) fails.
+	// Each casting is for one plan, so the next needs an omen of its own. Each
+	// after the first has a cumulative 25 percent chance of no answer: a d100 of
+	// 25 or less (second), 50 (third) or 75 (fourth) fails.
+	e.unavailable("augury", 2, "omen the GM has ruled")
+	ruling("woe", e.location)
 	e.refill()
 	e.dice.face = 25
 	second := e.cast("augury", 2, e.mira)
@@ -458,22 +461,26 @@ func TestIntegrationAugury(t *testing.T) {
 		t.Fatalf("second: %+v", second)
 	}
 	e.dice.face = 50
+	ruling("woe", e.location)
 	e.refill()
 	if third := e.cast("augury", 2, e.mira); !strings.Contains(third.Results[0].Outcome, "casting 3 of Augury") || !strings.Contains(third.Results[0].Outcome, "50 percent chance") {
 		t.Fatalf("third failed with a 50 against 50: %+v", third)
 	}
 	// The third had no answer too, so this one is the fourth: a 76 against 75.
 	e.dice.face = 76
+	ruling("woe", e.location)
 	e.refill()
 	if fourth := e.cast("augury", 2, e.mira); fourth.Results[0].Outcome != "Woe: the results will be bad" || !slices.Equal(fourth.Dice, []int{76}) {
 		t.Fatalf("fourth answered with a 76 against 75: %+v", fourth)
 	}
+	ruling("woe", e.location)
 	e.refill()
 	e.dice.face = 75
 	if fifth := e.cast("augury", 2, e.mira); !strings.Contains(fifth.Results[0].Outcome, "casting 5 of Augury") || !strings.Contains(fifth.Results[0].Outcome, "100 percent chance") {
 		t.Fatalf("fifth: %+v", fifth)
 	}
 	// A Ritual counts too: the sixth casting never answers either.
+	ruling("woe", e.location)
 	e.dice.face = 100
 	ritual := e.cast("augury:ritual", 0, e.mira)
 	if !strings.Contains(ritual.Results[0].Outcome, "casting 6 of Augury") || !strings.Contains(ritual.Results[0].Outcome, "100 percent chance") || ritual.TimeAfter-ritual.TimeBefore != 60+600 || ritual.SlotsAfter != ritual.SlotsBefore {
@@ -495,7 +502,10 @@ func TestIntegrationDivination(t *testing.T) {
 	}
 	e.setStat("srd521_divination", map[string]any{"profile": "divination-v1", "location_id": uuid.New(), "answer": "Take the north road."})
 	e.unavailable("divination", 4, "reply the GM has ruled")
-	e.setStat("srd521_divination", map[string]any{"profile": "divination-v1", "location_id": e.location, "answer": "Take the north road."})
+	road := func() {
+		e.setStat("srd521_divination", map[string]any{"profile": "divination-v1", "location_id": e.location, "answer": "Take the north road."})
+	}
+	road()
 	e.unavailable("divination", 4, "incense")
 	incense := func(gp int) {
 		e.give(e.mira, "Incense", 1, e.encode(map[string]any{"srd521_id": "incense", "value_gp": gp}))
@@ -518,8 +528,10 @@ func TestIntegrationDivination(t *testing.T) {
 	if e.scalar(`SELECT COALESCE(SUM(quantity),0)::text FROM items WHERE campaign_id=$1 AND name='Incense' AND (properties->>'value_gp')::int=25`, e.campaign) != "0" {
 		t.Fatal("the incense was not consumed")
 	}
-	// The second casting can fail, and still consumes its incense. Augury keeps
-	// its own count.
+	// The reply was for one question. The second casting can fail, and still
+	// consumes its incense. Augury keeps its own count.
+	e.unavailable("divination", 4, "reply the GM has ruled")
+	road()
 	incense(25)
 	e.refill()
 	e.dice.face = 10
@@ -530,6 +542,7 @@ func TestIntegrationDivination(t *testing.T) {
 	if e.scalar(`SELECT COALESCE(SUM(quantity),0)::text FROM items WHERE campaign_id=$1 AND name='Incense' AND (properties->>'value_gp')::int=25`, e.campaign) != "0" {
 		t.Fatal("the incense was kept")
 	}
+	road()
 	e.unavailable("divination", 4, "incense")
 	e.setStat("srd521_omen", map[string]any{"profile": "omen-v1", "location_id": e.location, "omen": "weal"})
 	e.tokens(25)

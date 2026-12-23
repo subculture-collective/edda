@@ -314,6 +314,30 @@ func (h *ActionHandlers) DeclareCreatureBetween(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// DeclareScene records the owner's answers about the scene of one spell.
+func (h *ActionHandlers) DeclareScene(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		DeclareScene(context.Context, uuid.UUID, uuid.UUID, game.SceneRulingRequest) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.SceneRulingRequest
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	if err := service.DeclareScene(r.Context(), campaign, user, d); err != nil {
+		h.writeRulingError(w, err, "scene not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *ActionHandlers) DeclareSunburstOverlap(w http.ResponseWriter, r *http.Request) {
 	campaign, user, gm, ok := h.rulingRequest(w, r)
 	if !ok {

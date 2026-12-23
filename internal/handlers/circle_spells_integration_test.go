@@ -808,7 +808,7 @@ func TestIntegrationCircleEncounter(t *testing.T) {
 
 	// Misty Step in the encounter moves the caster to the ruled distance.
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_teleport}',$2::jsonb) WHERE id=$1`, e.mira, e.encode(map[string]any{"profile": "teleport-v1", "location_id": e.location, "hidden": false, "distance_feet": 25, "seen": true, "occupied": false, "foe_distance_feet": nil}))
-	e.unavailable("misty-step", 2, "distance from the foe")
+	e.unavailable("misty-step", 2, "how far the space is from each creature")
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_teleport,foe_distance_feet}','25') WHERE id=$1`, e.mira)
 	e.cast("misty-step", 2, e.mira)
 	if *e.encounter().Space.DistanceFeet != 25 {

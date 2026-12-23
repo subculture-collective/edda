@@ -154,6 +154,12 @@ type AreaRuling struct {
 	// Grounded is a Wind Wall's ruled continuous path along the ground: no
 	// gap, nothing floating. No other spell states it.
 	Grounded *bool `json:"grounded,omitempty"`
+	// Sleepless names the creatures of a Sleep's area that never sleep. Only an
+	// owner's scene ruling states it; nil leaves the question open.
+	Sleepless []uuid.UUID `json:"sleepless_ids,omitzero"`
+	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
+	// while the creatures still stand there. A ruling without one has no limit.
+	Pose string `json:"pose,omitempty"`
 }
 
 // Cover is the cover the area's origin has against one creature.
@@ -185,7 +191,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.WindWallSpell {
 		keys = append(keys, "grounded")
 	}
-	if !exactFields(raw, keys...) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -248,6 +254,67 @@ type Teleport struct {
 	Distance int
 	// Foe is the destination's distance from the encounter's other creature.
 	Foe *int
+	// From is its distance from each creature of an encounter with several.
+	From map[uuid.UUID]int
+	// pose is the ScenePose the distances were given for, and location its scene.
+	pose     string
+	location uuid.UUID
+}
+
+// FeetFrom is the destination's distance from every creature that still stands
+// in the encounter, or nil while one is unknown or someone has moved since.
+func (t *Teleport) FeetFrom(e *combat.Encounter) map[uuid.UUID]int {
+	if t == nil || e == nil || e.Status != "active" || t.pose != "" && t.pose != ScenePose(&t.location, e) {
+		return nil
+	}
+	feet, focus := map[uuid.UUID]int{}, e.FocusFoe()
+	for _, a := range e.Actors {
+		if a.Player || a.HP <= 0 {
+			continue
+		}
+		d, ok := t.From[a.ID]
+		if !ok && t.Foe != nil && !e.Multi() && focus != nil && focus.ID == a.ID {
+			d, ok = *t.Foe, true
+		}
+		if !ok {
+			return nil
+		}
+		feet[a.ID] = d
+	}
+	if len(feet) == 0 {
+		return nil
+	}
+	return feet
+}
+
+// Preview reports whether the teleport can happen in the encounter, and how far
+// everyone is then. It changes nothing.
+func (t *Teleport) Preview(e *combat.Encounter) (string, error) {
+	feet := t.FeetFrom(e)
+	if feet == nil {
+		return "", errors.New("The GM has to say how far the space is from each creature in the fight.")
+	}
+	copied := *e
+	copied.Actors = slices.Clone(e.Actors)
+	if err := copied.TeleportTo(feet); err != nil {
+		return "", err
+	}
+	return strings.ReplaceAll(TeleportText(e, feet), " is now ", " is then "), nil
+}
+
+// TeleportText says how far each creature is after a teleport: "the foe is now
+// 40 feet away", or each by name.
+func TeleportText(e *combat.Encounter, feet map[uuid.UUID]int) string {
+	if !e.Multi() {
+		return fmt.Sprintf("the foe is now %d feet away", feet[e.FocusFoe().ID])
+	}
+	parts := []string{}
+	for _, a := range e.Actors {
+		if d, ok := feet[a.ID]; ok {
+			parts = append(parts, fmt.Sprintf("%s is now %d feet away", a.Name, d))
+		}
+	}
+	return joinNames(parts)
 }
 
 type teleportFacts struct {
@@ -258,6 +325,10 @@ type teleportFacts struct {
 	Seen     *bool     `json:"seen"`
 	Occupied *bool     `json:"occupied"`
 	Foe      *int      `json:"foe_distance_feet"`
+	// From is the distance from each creature in the fight, by ID.
+	From map[uuid.UUID]int `json:"from_feet,omitempty"`
+	// Pose is the ScenePose the distances were given for.
+	Pose string `json:"pose,omitempty"`
 }
 
 // ReadTeleport reads the caster's destination: unoccupied, seen, at most 30
@@ -274,6 +345,8 @@ func ReadTeleport(stats []byte, location *uuid.UUID) (*Teleport, bool) {
 		return nil, false
 	}
 	delete(fields, "foe_distance_feet")
+	delete(fields, "from_feet")
+	delete(fields, "pose")
 	trimmed, err := json.Marshal(fields)
 	if err != nil || !exactFields(trimmed, "profile", "location_id", "hidden", "distance_feet", "seen", "occupied") {
 		return nil, false
@@ -281,7 +354,12 @@ func ReadTeleport(stats []byte, location *uuid.UUID) (*Teleport, bool) {
 	if f.Profile != teleportProfile || location == nil || f.Location != *location || f.Hidden == nil || *f.Hidden || f.Distance == nil || *f.Distance < 0 || *f.Distance > 30 || f.Seen == nil || !*f.Seen || f.Occupied == nil || *f.Occupied || (f.Foe != nil && *f.Foe < 0) {
 		return nil, false
 	}
-	return &Teleport{Distance: *f.Distance, Foe: f.Foe}, true
+	for _, d := range f.From {
+		if d < 0 {
+			return nil, false
+		}
+	}
+	return &Teleport{Distance: *f.Distance, Foe: f.Foe, From: f.From, pose: f.Pose, location: f.Location}, true
 }
 
 // WindReaches reports a trusted ruling that a strong wind reaches the caster's
@@ -457,6 +535,54 @@ func withDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 	return out, nil
 }
 
+// ScenePose names who stands where: the scene and, in a fight, each creature's
+// declared position. What a ruling says about one pose says nothing about
+// another. Damage, conditions and rounds leave it alone.
+func ScenePose(location *uuid.UUID, enc *combat.Encounter) string {
+	if location == nil {
+		return ""
+	}
+	pose := []any{*location}
+	if enc != nil && enc.Status == "active" {
+		pose = append(pose, enc.ID)
+		for _, a := range enc.Actors {
+			if a.Player {
+				continue
+			}
+			pose = append(pose, a.ID)
+			if s := enc.SpaceOf(a.ID); s != nil {
+				pose = append(pose, s.DistanceFeet, s.LineOfSight, s.Cover)
+			}
+		}
+	}
+	raw, err := json.Marshal(pose)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("scene-pose-v1:%x", sha256.Sum256(raw))
+}
+
+// Stands reports a ruling whose creatures are still where they stood when it
+// was made.
+func (r AreaRuling) Stands(location *uuid.UUID, enc *combat.Encounter) bool {
+	return r.Pose == "" || r.Pose == ScenePose(location, enc)
+}
+
+// areaCreatures are the caster and every living creature of its scene that a
+// spell's area can hold.
+func areaCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]CohortTarget, error) {
+	needs := cohortNeeds{anywhere: true}
+	characters, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	creatures, err := readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat([]CohortTarget{{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}}, living(characters), creatures), nil
+}
+
 // readCohortArea resolves the caster's ruled area: every creature and object it
 // names that is known, in the caster's scene and still alive. A dead creature
 // is skipped; anything else it can't resolve, or a creature that lacks the
@@ -464,8 +590,12 @@ func withDefense(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 // would be a guess. reason is empty when the area is usable.
 func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, slot int, needDefense, lock bool) (*CohortArea, string, error) {
 	area, _ := srd521.AreaSpellByID(spell.ID)
+	enc, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, "", err
+	}
 	ruling, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot)
-	if !ok {
+	if !ok || !ruling.Stands(pc.CurrentLocationID, enc) {
 		derived, reason, err := ruledFightArea(ctx, database, campaign.ID, pc, spell, slot)
 		if err != nil || reason != "" {
 			return nil, reason, err
@@ -475,17 +605,10 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	if area.FromCaster && slices.Contains(ruling.Creatures, pc.ID) {
 		return nil, unresolvedArea, nil
 	}
-	needs := cohortNeeds{anywhere: true}
-	characters, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	known, err := areaCreatures(ctx, database, campaign, pc, lock)
 	if err != nil {
 		return nil, "", err
 	}
-	characters = living(characters)
-	creatures, err := readCohortCreatures(ctx, database, campaign, pc, needs, lock)
-	if err != nil {
-		return nil, "", err
-	}
-	known := slices.Concat([]CohortTarget{{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}}, characters, creatures)
 	gone := map[uuid.UUID]bool{}
 	rows, err := database.Query(ctx, `SELECT id FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND NOT alive UNION ALL SELECT id FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, campaign.ID, ruling.Creatures)
 	if err != nil {
@@ -516,6 +639,9 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 				} else if !ok {
 					return nil, unresolvedArea, nil
 				}
+				if ruling.Sleepless != nil && t.Defense.SleepUnstated {
+					t.Defense.Sleeps, t.Defense.SleepUnstated = !slices.Contains(ruling.Sleepless, id), false
+				}
 			}
 			result.Creatures = append(result.Creatures, t)
 		case gone[id]:
@@ -523,7 +649,7 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 			return nil, unresolvedArea, nil
 		}
 	}
-	if result.Objects, err = readCohortObjects(ctx, database, campaign, pc, append([]uuid.UUID{}, ruling.Objects...), needs, lock); err != nil {
+	if result.Objects, err = readCohortObjects(ctx, database, campaign, pc, append([]uuid.UUID{}, ruling.Objects...), cohortNeeds{anywhere: true}, lock); err != nil {
 		return nil, "", err
 	}
 	if len(result.Objects) != len(ruling.Objects) {
@@ -1062,8 +1188,10 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 			return "No sleeper is within 5 feet of you."
 		}
 	case spell.ID == srd521.MistyStepSpell:
-		if plan.Teleport != nil && plan.Teleport.Foe == nil {
-			return "Misty Step needs its destination's distance from the foe ruled for an encounter."
+		if plan.Teleport != nil {
+			if _, err := plan.Teleport.Preview(encounter); err != nil {
+				return err.Error()
+			}
 		}
 	case restrains(spell.ID) && plan.Area != nil:
 		// The restraint is tracked for the encounter's creatures only.
