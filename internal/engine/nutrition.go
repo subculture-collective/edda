@@ -151,6 +151,9 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 			check.SourceIDs = append(check.SourceIDs, srd521.MalnutritionSource)
 			r.Check = &check
 			failed = !result.Success()
+			if check.Luck != nil {
+				r.Reason += " " + check.Luck.Note()
+			}
 			r.Reason += fmt.Sprintf(" Constitution save %d vs DC 10: %s.", check.Total, check.Outcome)
 		} else if rule.AutomaticExhaustion {
 			r.Reason += " At least five consecutive days without food; a level is automatic."

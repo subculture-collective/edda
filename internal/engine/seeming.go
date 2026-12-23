@@ -21,6 +21,13 @@ func (d *seemingDice) Intn(n int) int {
 	d.draws = append(d.draws, srd521.SeemingDie{Sides: n, Face: v + 1})
 	return v
 }
+
+// NoteLuck passes a Luck reroll on to the confirmation's dice.
+func (d *seemingDice) NoteLuck(r srd521.LuckReroll) {
+	if noter, ok := d.d.(srd521.LuckNoter); ok {
+		noter.NoteLuck(r)
+	}
+}
 func confirmSeeming(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, targets []game.CohortTarget, req PreparedAction, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if pc.CurrentLocationID == nil || p.Choice != "" || r.SlotLevel < 5 || len(targets) < 1 || len(targets) > srd521.SeemingMaxWitnesses {
 		return ErrActionRefresh

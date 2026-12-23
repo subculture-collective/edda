@@ -270,6 +270,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if dice == nil {
 		dice = actionDice{}
 	}
+	luck := &luckDice{Dice: dice, self: pc.Name}
+	dice = luck
 	// Damage to a Zombie rolls its Undead Fortitude save with these dice.
 	ctx = withFortitudeDice(ctx, dice)
 	label := preview.Intent.Ability
@@ -291,6 +293,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	tool := "srd_check"
 	narrative := ""
 	encounter := prepared.Encounter
+	passageCost := 0
 	// freedInstance is the restraint Freedom of Movement's escape just left.
 	var freedInstance *srd521.ConditionInstance
 	// opportunity is the foe's Opportunity Attack the player's retreat
@@ -306,6 +309,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if !encounter.Living(request.TargetID) || encounter.Aim(request.TargetID) != nil {
 			return nil, ErrActionRefresh
 		}
+		if request.Intent.Kind == combat.EncounterApproach {
+			encounter.AimPast()
+			if prepared.Passage, err = encounter.Passage(); err != nil {
+				return nil, ErrActionRefresh
+			}
+		}
 	}
 	// While Alert's Initiative Swap window is open, only its answer is taken.
 	if encounter != nil && encounter.AlertSwap != (request.Intent.Kind == combat.EncounterAlertSwap) {
@@ -320,6 +329,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterGiantBoon && request.Intent.Kind != combat.EncounterStonesEndurance && request.Intent.Kind != combat.EncounterStormsThunder && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
+		if prepared.Passage != nil {
+			if passageCost, spendErr = encounter.PassageCost(); spendErr != nil {
+				return nil, ErrActionRefresh
+			}
+		}
 		bonusBefore, swapBefore := encounter.Budget.BonusAction, encounter.Budget.WeaponSwap
 		if request.Intent.Kind == srd521.SpellCast {
 			spendErr = prepared.SpendCast(encounter, pc.ID, request.Intent)
@@ -475,7 +489,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			size = "large"
 		}
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: large, Size: size, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: large, Size: size, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions, Lucky: srd521.HasLuck(sheet)}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -660,7 +674,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat {
 			narrative = fmt.Sprintf("Moved 5 feet; target distance is now %d feet.", *encounter.Space.DistanceFeet)
 		}
-		if !held && terrainStep {
+		if pass := prepared.Passage; pass != nil {
+			narrative = fmt.Sprintf("Halfling Nimbleness: moved %d feet through %s's space for %d feet of movement and ended beyond it. %s is now %d feet away.", pass.Feet, pass.Creature, passageCost, pass.Foe, *encounter.Space.DistanceFeet)
+			receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.TraitHalflingNimbleness, "movement_spent": passageCost, "source_ids": preview.SourceIDs}
+		} else if !held && terrainStep {
 			cost := preview.Costs[0].Amount
 			if request.Intent.Kind == combat.EncounterMove && !wasProne {
 				narrative = fmt.Sprintf("Moved 5 feet through Difficult Terrain for %d feet of movement without changing distance.", cost)
@@ -686,6 +703,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if !held && (request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
 			step := prepared.MovementRuling.StepFeet()
+			if prepared.Passage != nil {
+				step = prepared.Passage.Feet
+			}
 			if request.Intent.Kind == combat.EncounterApproach {
 				step = -step
 			}
@@ -1626,7 +1646,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil || prepared.Heroic == nil {
 			return nil, ErrActionRefresh
 		}
-		r, err := srd521.ResolveHeroicInspiration(*prepared.Heroic, held, request.Intent.EntryID, dice)
+		r, err := srd521.ResolveHeroicInspiration(*prepared.Heroic, held, srd521.HasLuck(sheet), request.Intent.EntryID, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -2983,6 +3003,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if fall != nil {
 		payload["flying_fall"] = fall
 		narrative += fall.note()
+	}
+	if len(luck.rerolls) > 0 {
+		payload["luck"] = luck.rerolls
+		narrative += luck.note()
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

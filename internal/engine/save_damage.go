@@ -267,7 +267,8 @@ func ApplyResistanceChange(ctx context.Context, tx pgx.Tx, campaignID, creatureI
 func initiativeNote(encounter *combat.Encounter) string {
 	for _, actor := range encounter.Actors {
 		roll := actor.InitiativeRoll
-		if !actor.Player || roll == nil {
+		// Without either, only Luck touched the roll, and its note says so.
+		if !actor.Player || roll == nil || len(roll.Advantage)+len(roll.Disadvantage) == 0 {
 			continue
 		}
 		values := make([]string, len(roll.Dice))

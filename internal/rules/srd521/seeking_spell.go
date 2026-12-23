@@ -57,14 +57,18 @@ func ResolveSeekingSpellAttackAt(sheet *CharacterSheet, spell CohortSpell, level
 		}
 		index = selected
 	}
-	face := dice.Intn(20) + 1
-	if face < 1 || face > 20 {
-		return nil, nil, fmt.Errorf("invalid replacement d20")
+	faces, luck, err := rollD20s(1, roller{lucky: HasLuck(sheet) && attack.Luck == nil}, dice)
+	if err != nil {
+		return nil, nil, err
 	}
+	face := faces[0]
 	after := slices.Clone(before)
 	after[index] = face
 	reroll := &SeekingReroll{Before: before, After: after, ReplacedIndex: index, BeforeDie: attack.Die, NewFace: face, BeforeTotal: attack.Total, Bless: attack.Bless.Bonus(), Bane: attack.Bane.Bonus()}
 	next := *attack
+	if luck != nil {
+		next.Luck = luck
+	}
 	if len(after) == 2 {
 		next.D20s = slices.Clone(after)
 		next.Die = max(after[0], after[1])

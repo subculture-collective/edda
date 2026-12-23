@@ -200,9 +200,9 @@ var speciesTable = map[string]speciesEntry{
 		sizes: []string{"small"}, speed: 30,
 		traits: []speciesTrait{
 			{id: TraitBrave, label: "Brave (Advantage on saving throws against being Frightened)", level: 1, playable: true},
-			{id: TraitHalflingNimbleness, label: "Halfling Nimbleness (move through the space of a creature one size or more larger)", level: 1},
-			{id: TraitHalflingLuck, label: "Luck (reroll a 1 on the d20 of a D20 Test)", level: 1},
-			{id: TraitNaturallyStealthy, label: "Naturally Stealthy (hide behind a creature one size or more larger)", level: 1},
+			{id: TraitHalflingNimbleness, label: "Halfling Nimbleness (move through the space of a creature one size or more larger)", level: 1, playable: true},
+			{id: TraitHalflingLuck, label: "Luck (reroll a 1 on the d20 of a D20 Test)", level: 1, playable: true},
+			{id: TraitNaturallyStealthy, label: "Naturally Stealthy (hide behind a creature one size or more larger)", level: 1, playable: true},
 		},
 	},
 	speciesHuman: {

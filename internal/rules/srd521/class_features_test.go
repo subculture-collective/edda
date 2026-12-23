@@ -222,7 +222,7 @@ func TestFeralInstinctInitiativeAdvantageAndCancellation(t *testing.T) {
 	} {
 		advantage, disadvantage := InitiativeCircumstances(tc.sheet, tc.conditions)
 		faces := slices.Clone(tc.faces)
-		die, roll, err := RollInitiativeDie(advantage, disadvantage, &faces)
+		die, roll, err := RollInitiativeDie(advantage, disadvantage, false, &faces)
 		if err != nil || len(faces) != 0 || die != tc.die {
 			t.Fatalf("%s: die %d, unused %v, err %v", tc.name, die, faces, err)
 		}
@@ -250,7 +250,7 @@ func TestFeralInstinctInitiativeAdvantageAndCancellation(t *testing.T) {
 		t.Fatalf("initiative: %+v", seven.Defenses["initiative"])
 	}
 	bad := zeroFaces{21, 3}
-	if _, _, err := RollInitiativeDie([]string{FeralInstinctAdvantage}, nil, &bad); err == nil {
+	if _, _, err := RollInitiativeDie([]string{FeralInstinctAdvantage}, nil, false, &bad); err == nil {
 		t.Fatal("accepted a d20 above 20")
 	}
 }

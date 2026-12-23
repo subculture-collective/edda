@@ -319,11 +319,11 @@ func SurvivorReason(sheet *CharacterSheet, dcKnown bool) string {
 
 // rerollSurvivor rolls the failed save again with no change to its modifier.
 // The new roll stands, even if it is worse.
-func rerollSurvivor(sheet *CharacterSheet, effect SaveDamage, conditions Conditions, dice Dice) (*SurvivorReroll, *CheckReceipt, bool, error) {
+func rerollSurvivor(sheet *CharacterSheet, effect SaveDamage, conditions Conditions, luckUsed bool, dice Dice) (*SurvivorReroll, *CheckReceipt, bool, error) {
 	if reason := SurvivorReason(sheet, effect.DCKnown); reason != "" {
 		return nil, nil, false, fmt.Errorf("%s", reason)
 	}
-	resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
+	resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions, LuckUsed: luckUsed}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, nil, false, err
 	}

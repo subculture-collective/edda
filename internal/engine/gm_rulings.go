@@ -444,6 +444,9 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 			}
 		}
 	}
+	if scene.BetweenRevision = game.CreatureBetweenRevision(pc, encounter); scene.BetweenRevision != "" {
+		scene.BetweenCreatures = game.CreatureBetweenChoices(encounter)
+	}
 	scene.MovementRevision = game.MovementRulingRevision(pc, encounter)
 	scene.IceRevision = game.IceDeclarationRevision(pc, encounter)
 	if current, err := game.ReadMovementRuling(pc.Stats); err == nil && current != nil && current.Ice != "" {

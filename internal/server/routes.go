@@ -282,6 +282,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/sunburst-overlap", handlers.AnyRulesWrite, actionH.DeclareSunburstOverlap)
 						campaign.Post("/rulings/movement-step", handlers.AnyRulesWrite, actionH.DeclareMovementStep)
 						campaign.Post("/rulings/oil-square", handlers.AnyRulesWrite, actionH.DeclareOilSquare)
+						campaign.Post("/rulings/creature-between", handlers.AnyRulesWrite, actionH.DeclareCreatureBetween)
 						campaign.Post("/rulings/flaming-sphere", handlers.AnyRulesWrite, actionH.DeclareFlamingSphere)
 						campaign.Post("/rulings/tinderbox-fire", handlers.AnyRulesWrite, actionH.DeclareTinderboxFire)
 						campaign.Post("/rulings/bullseye-lantern", handlers.AnyRulesWrite, actionH.DeclareBullseye)

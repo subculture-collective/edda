@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client';
+import type { CheckReceipt } from '../../api/types';
+import { LuckLine } from './LuckLine';
 
 type Preview = { revision: string; knows_druidic: boolean; language_source?: { language: string; source_id: string }; text?: string[] };
-type Receipt = { action_id: string; presence: boolean; written: boolean; text?: string[]; check?: { total: number } };
+type Receipt = { action_id: string; presence: boolean; written: boolean; text?: string[]; check?: Pick<CheckReceipt, 'total' | 'luck'> };
 type Request = { action_id: string; actor_id: string; expected_revision: string; kind: 'write' | 'search'; text?: string };
 
 export function Druidic({ campaignId, actorId }: { campaignId: string; actorId: string }) {
@@ -78,7 +80,7 @@ export function Druidic({ campaignId, actorId }: { campaignId: string; actorId: 
     </div>}
     {current && <div aria-label="Saved Druidic receipt">
       {current.written ? 'Druidic message left.' : current.presence ? 'You spot Druidic writing.' : 'You do not spot Druidic writing.'}
-      {current.check && <p>Intelligence (Investigation): {current.check.total}</p>}
+      {current.check && <><p>Intelligence (Investigation): {current.check.total}</p><LuckLine luck={current.check.luck} /></>}
       {current.text?.map((item, i) => <p className="whitespace-pre-wrap" key={i}>{item}</p>)}
     </div>}
   </section>;

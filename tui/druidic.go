@@ -77,7 +77,7 @@ func (a *App) updateDruidic(msg tea.Msg) (tea.Cmd, bool) {
 				a.systemSay("You don't spot Druidic writing.")
 			}
 			if m.receipt.Check != nil {
-				a.systemSay(fmt.Sprintf("Intelligence (Investigation): %d.", m.receipt.Check.Total))
+				a.systemSay(strings.TrimSpace(fmt.Sprintf("Intelligence (Investigation): %d. %s", m.receipt.Check.Total, m.receipt.Check.Luck.Note())))
 			}
 		}
 		return nil, true

@@ -320,7 +320,7 @@ func LeaveWildShape(b *Build, now int) (*WildShapeReceipt, error) {
 // form's Armor Class, Speeds, Strength, Dexterity and Constitution replace the
 // Druid's, its proficiencies are added (wild_shape_stats.go), and its attacks
 // are listed. Hit Points, mental scores and class features stay; the traits of
-// the Druid's species do not.
+// the Druid's species wait until the form ends.
 func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	s := ActiveWildShape(b, now)
 	if s == nil || !HasFeature(sheet, FeatureWildShape) {

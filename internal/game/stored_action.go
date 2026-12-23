@@ -69,6 +69,7 @@ type StoredAction struct {
 	IllusionStudy        *IllusionStudyPlan    `json:"-"`
 	SwimHour             *PreparedSwimHour     `json:"-"`
 	MovementRuling       *MovementRuling       `json:"-"`
+	Passage              *combat.Passage       `json:"-"`
 	SceneWeather         *ScenePrecipitation   `json:"-"`
 	OilMembership        *OilSquareRuling
 	SeemingObservation   *SeemingObservationPlan  `json:"-"`

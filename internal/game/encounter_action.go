@@ -1681,6 +1681,28 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if intent.Kind != combat.EncounterMove {
 				p.Options = []string{"Change the declared exact distance by 5 feet on a clear path."}
 			}
+			// A climb, a swim or a step on ice keeps to its own ruling.
+			if intent.Kind == combat.EncounterApproach && (ruled == nil || ruled.Mode == "walk" && ruled.Ice == "") {
+				if _, err := applyCreatureBetween(ctx, database, campaign.ID, pc, encounter, result.Clock); err != nil {
+					return nil, err
+				}
+				encounter.AimPast()
+				if result.Passage, err = encounter.Passage(); err != nil {
+					return unavailable(err.Error())
+				}
+				if pass := result.Passage; pass != nil {
+					cost, err := encounter.PassageCost()
+					if err != nil {
+						return unavailable(err.Error())
+					}
+					p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: cost}}
+					p.Options = []string{fmt.Sprintf("Halfling Nimbleness: move %d feet toward %s, through %s's space, and end on the ground beyond. It costs %d feet of movement.", pass.Feet, pass.Foe, pass.Creature, cost)}
+					if pass.Rough > 0 {
+						p.Options = append(p.Options, fmt.Sprintf("%s's space is Difficult Terrain: those %d feet cost double.", pass.Creature, pass.Rough))
+					}
+					p.SourceIDs = append(p.SourceIDs, srd521.HalflingSource)
+				}
+			}
 			if ruled != nil && ruled.Mode != "walk" {
 				if ruled.acrobatic() {
 					surface := map[string]string{"acrobatic-wall": "vertical surface", "acrobatic-liquid": "liquid"}[ruled.Mode]
@@ -1731,13 +1753,24 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.SourceIDs = append(p.SourceIDs, combat.DodgeSource)
 		}
 		if intent.Kind == combat.EncounterHide {
+			halfling, err := applyCreatureBetween(ctx, database, campaign.ID, pc, encounter, result.Clock)
+			if err != nil {
+				return nil, err
+			}
 			if reason := encounter.HideReason(); reason != "" {
+				if halfling && !encounter.Ruled() && encounter.Multi() {
+					reason += " Naturally Stealthy also lets you Hide behind a larger creature: ask the GM to rule that one stands between you and your foes."
+				}
 				return unavailable(reason)
 			}
 			p.Modifier = stealth
 			p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 			p.Options = []string{fmt.Sprintf("Hide: a DC %d Dexterity (Stealth) check. On a %d or higher you have the Invisible condition, and your total is the DC to find you; a lower total fails and changes nothing. It ends if you make a sound louder than a whisper, an enemy finds you, you make an attack roll or you cast a spell with a Verbal component.", srd521.HideDC, srd521.HideDC)}
 			p.SourceIDs = append(p.SourceIDs, srd521.HideSource)
+			if behind, _ := encounter.HiddenBehind(); behind != "" {
+				p.Options = append(p.Options, fmt.Sprintf("Naturally Stealthy: %s stands between you and your foes, so you can Hide behind it.", behind))
+				p.SourceIDs = append(p.SourceIDs, srd521.HalflingSource)
+			}
 		}
 		if wind {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}

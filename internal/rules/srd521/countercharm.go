@@ -82,6 +82,9 @@ type CountercharmTrigger struct {
 	// ReactionAvailable is the Bard's Reaction; it is false while the Bard is
 	// Incapacitated. Rerolled is true when this save was already rerolled.
 	ReactionAvailable, Rerolled bool
+	// Lucky says the creature is a Halfling character whose Luck this save has
+	// not used yet.
+	Lucky bool
 }
 
 // CountercharmReceipt is the player-safe record. It does not state the DC.
@@ -90,13 +93,15 @@ type CountercharmReceipt struct {
 	Creature     string `json:"creature"`
 	Condition    string `json:"condition"`
 	// Dice are the two fresh d20s; Die is the higher, which counts.
-	Dice             []int    `json:"dice"`
-	Die              int      `json:"die"`
-	Total            int      `json:"total"`
-	Success          bool     `json:"success"`
-	ConditionApplied bool     `json:"condition_applied,omitempty"`
-	Immune           bool     `json:"immune,omitempty"`
-	SourceIDs        []string `json:"source_ids"`
+	Dice []int `json:"dice"`
+	Die  int   `json:"die"`
+	// Luck records the 1 a Halfling's Luck rerolled; Dice hold the new face.
+	Luck             *LuckReroll `json:"luck,omitempty"`
+	Total            int         `json:"total"`
+	Success          bool        `json:"success"`
+	ConditionApplied bool        `json:"condition_applied,omitempty"`
+	Immune           bool        `json:"immune,omitempty"`
+	SourceIDs        []string    `json:"source_ids"`
 }
 
 // ResolveCountercharm rolls the replacement save with Advantage. The caller
@@ -124,14 +129,11 @@ func ResolveCountercharm(sheet *CharacterSheet, t CountercharmTrigger, dice Dice
 		return nil, fmt.Errorf("dice required")
 	}
 	r := &CountercharmReceipt{RulesVersion: "srd-5.2.1", Creature: t.Creature, Condition: condition, SourceIDs: []string{countercharmSource, prefix + "d20-tests/advantage-disadvantage", prefix + "rules-glossary/" + condition}}
-	for range 2 {
-		face := dice.Intn(20)
-		if face < 0 || face >= 20 {
-			return nil, fmt.Errorf("invalid d20")
-		}
-		r.Dice = append(r.Dice, face+1)
-		r.Die = max(r.Die, face+1)
+	faces, luck, err := rollD20s(2, roller{lucky: t.Lucky, creature: t.Creature}, dice)
+	if err != nil {
+		return nil, err
 	}
+	r.Dice, r.Die, r.Luck = faces, slices.Max(faces), luck
 	r.Total = r.Die + t.Modifier
 	r.Success = r.Total >= t.DC
 	return r, nil
