@@ -64,7 +64,7 @@ func TestMagicGiftNamed(t *testing.T) {
 		}
 	}
 	// The tool's text names only what can be given.
-	for name := range strings.SplitSeq(PlayedMagicItems, "; ") {
+	for name := range strings.SplitSeq(PlayedMagicItems(), "; ") {
 		if strings.Contains(name, ",") || strings.Contains(name, "(") {
 			continue
 		}

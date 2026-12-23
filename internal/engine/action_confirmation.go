@@ -499,6 +499,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil && len(sheet.ArmorDisadvantage("dexterity", "")) > 0 {
 			a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, sheet.ArmorSource())
 		}
+		if item, has := sheet.ItemAdvantage(srd521.AdvantageInitiative); has {
+			if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil {
+				a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, item.SourceID)
+			}
+		}
 		// Every admitted creature that joined, not only the chosen one.
 		for _, t := range prepared.Targets {
 			if t.BanditAdmission != nil && encounterActor(encounter, t.ID) != nil {

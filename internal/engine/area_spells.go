@@ -585,7 +585,7 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 
 // confirmSpellAttack rolls one spell attack cantrip and applies its damage and
 // rider on a hit.
-func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, encounter *combat.Encounter, now int) (int, error) {
+func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, t game.CohortTarget, encounter *combat.Encounter, now int) (int, error) {
 	actor := encounterActor(encounter, t.ID)
 	var ac, cover int
 	switch {
@@ -624,6 +624,9 @@ func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	default:
 		return 0, ErrActionRefresh
 	}
+	if srd521.SpellsPassHalfCover(sheet) && cover == (combat.Space{Cover: "half"}).CoverBonus() {
+		cover = 0
+	}
 	return ac + cover, nil
 }
 
@@ -652,7 +655,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 	}
-	ac, err := spellAttackArmorClass(ctx, tx, campaignID, t, encounter, now)
+	ac, err := spellAttackArmorClass(ctx, tx, campaignID, sheet, t, encounter, now)
 	if err != nil {
 		return nil, err
 	}

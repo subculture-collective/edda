@@ -62,6 +62,10 @@ func SpellAttackModifier(sheet *CharacterSheet) Value {
 	return derived(term(strings.ToUpper(casting.Ability[:1])+casting.Ability[1:], casting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
 }
 
+// SpellsPassHalfCover reports a caster whose spell attacks ignore Half Cover: one
+// who holds a Wand of the War Mage.
+func SpellsPassHalfCover(sheet *CharacterSheet) bool { return sheet.pastHalfCover }
+
 // withInnateAdvantage adds Innate Sorcery's Advantage to a spell attack's
 // facts while it is active, once. The caller's slice is not changed.
 func withInnateAdvantage(sheet *CharacterSheet, facts IncomingAttack) IncomingAttack {

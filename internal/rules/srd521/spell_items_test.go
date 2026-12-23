@@ -1,6 +1,9 @@
 package srd521
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -211,7 +214,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 		}
 	}
 	for id, item := range spellItems {
-		if strings.HasPrefix(id, "wand-") {
+		if strings.HasPrefix(id, "wand-") || item.staff {
 			continue
 		}
 		printed, ok := want[id]
@@ -236,6 +239,182 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 				t.Errorf("%s: Edda does not cast %s", id, s.id)
 			}
 		}
+	}
+}
+
+// #2357 I25: the staffs match their catalogue records. What Edda doesn't play is
+// named here.
+func TestStaffsMatchTheCatalogue(t *testing.T) {
+	unplayed := map[string][]string{StaffOfFrostID: {"wall-of-ice"}, StaffOfInsectsID: {"giant-insect"}, StaffOfWoodlandsID: {"awaken"}}
+	type cost struct {
+		Spell  string `json:"spell"`
+		Charge int    `json:"charge_cost"`
+	}
+	compared := 0
+	for _, file := range []string{"items_242", "items_243"} {
+		raw, err := os.ReadFile("testdata/" + file + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var batch struct {
+			Families []struct {
+				ID       string `json:"id"`
+				Variants []struct {
+					Details map[string]struct {
+						Classes    []string `json:"attunement_by_any_of"`
+						Max        int      `json:"max_charges"`
+						Resistance string   `json:"resistance"`
+						Weapon     int      `json:"attack_bonus"`
+						Damage     int      `json:"damage_bonus"`
+						Spells     []cost   `json:"spells"`
+						SpellBonus int      `json:"spell_attack_bonus"`
+						Cast       struct {
+							Charge int      `json:"charge_cost"`
+							Spells []string `json:"spells"`
+						} `json:"cast_spell"`
+						Cure struct {
+							Per int `json:"charges_per_spell_level"`
+							Max int `json:"maximum_spell_level"`
+						} `json:"cure_wounds"`
+						Recharge struct {
+							Dice  ItemDice `json:"dice"`
+							Bonus int      `json:"bonus"`
+						} `json:"recharge"`
+						RechargeDice ItemDice `json:"recharge_dice"`
+						Last         struct {
+							Sides     int    `json:"die_sides"`
+							Destroyed int    `json:"destroyed_on"`
+							Result    string `json:"result"`
+						} `json:"last_charge"`
+					} `json:"details"`
+				} `json:"variants"`
+			} `json:"families"`
+		}
+		if err := json.Unmarshal(raw, &batch); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range batch.Families {
+			id := strings.TrimPrefix(f.ID, itemIdentityPrefix)
+			item, ok := spellItems[id]
+			if !ok || !item.staff {
+				continue
+			}
+			compared++
+			for _, d := range f.Variants[0].Details {
+				want := map[string]itemSpell{}
+				for _, s := range d.Spells {
+					want[s.Spell] = itemSpell{cost: s.Charge}
+				}
+				for _, s := range d.Cast.Spells {
+					want[s] = itemSpell{cost: d.Cast.Charge}
+				}
+				if d.Cure.Max > 0 {
+					want[CureWoundsSpell] = itemSpell{cost: d.Cure.Per, most: d.Cure.Per * d.Cure.Max}
+				}
+				for _, s := range unplayed[id] {
+					if _, printed := want[s]; !printed {
+						t.Errorf("%s: %s is not printed", id, s)
+					}
+					if _, played := CohortSpellByID(s); played {
+						t.Errorf("%s: Edda casts %s now", id, s)
+					}
+					delete(want, s)
+				}
+				for _, s := range item.spells {
+					w, printed := want[s.id]
+					if _, played := CohortSpellByID(s.id); !printed || !played || s.cost != w.cost || s.most != w.most || s.dc != 0 || s.attack != 0 {
+						t.Errorf("%s: %+v, printed %+v", id, s, w)
+					}
+				}
+				die, plus := d.Recharge.Dice.Sides+d.RechargeDice.Sides, d.Recharge.Bonus
+				if len(item.spells) != len(want) || item.recharge != (recharge{max: d.Max, die: die, plus: plus}) || !slices.Equal(item.classes, d.Classes) || item.held.damage != d.Resistance || item.weapon != d.Weapon || item.weapon != d.Damage || item.held.spellAttack != d.SpellBonus || d.Last.Sides != lastChargeDie || d.Last.Destroyed != 1 || item.plain != strings.HasPrefix(d.Last.Result, "becomes") {
+					t.Errorf("%s: %+v, printed %+v", id, item, d)
+				}
+			}
+		}
+	}
+	staffs := 0
+	for _, item := range spellItems {
+		if item.staff {
+			staffs++
+		}
+	}
+	if compared != staffs {
+		t.Errorf("%d of %d staffs compared", compared, staffs)
+	}
+}
+
+// #2357 I24, I25: a staff is a Quarterstaff and an Arcane Focus, and gives its
+// bonuses only to whoever holds it and is attuned to it.
+func TestHeldItemBonuses(t *testing.T) {
+	wizard := completeProgressionWizard(t, 5)
+	sheet := func(held ...[]byte) *CharacterSheet {
+		t.Helper()
+		var worn []json.RawMessage
+		for i, raw := range held {
+			var item map[string]any
+			if err := json.Unmarshal(raw, &item); err != nil {
+				t.Fatal(err)
+			}
+			item["id"] = fmt.Sprint("item-", i)
+			encoded, err := json.Marshal(item)
+			if err != nil {
+				t.Fatal(err)
+			}
+			worn = append(worn, encoded)
+		}
+		s, err := Project(wizard.stats(map[string]any{WornItemsKey: worn}), wizard.level, wizard.hp, wizard.hp, wizard.xp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	record := func(id, variant string, attuned bool) []byte {
+		return []byte(fmt.Sprintf(`{"srd521_item":%q,"srd521_attuned":%v}`, itemIdentityPrefix+id+"/variant/"+variant, attuned))
+	}
+	fire := record(StaffOfFireID, "standard", true)
+	if s := sheet(fire); len(s.Resistances) != 1 || s.Resistances[0].DamageType != "fire" || s.Resistances[0].Name != "Staff of Fire" {
+		t.Errorf("the Staff of Fire resists %+v", s.Resistances)
+	}
+	if s := sheet(record(StaffOfFireID, "standard", false)); len(s.Resistances) != 0 {
+		t.Errorf("without attunement: %+v", s.Resistances)
+	}
+	bolt, _ := CohortSpellByID(FireBoltSpell)
+	attack := func(s *CharacterSheet) int {
+		t.Helper()
+		r, err := ResolveChoiceSpellAttack(s, bolt, 5, 0, "", 40, IncomingAttack{}, &zeroFaces{10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Total - 10
+	}
+	own := attack(sheet())
+	for n := 1; n <= 3; n++ {
+		s := sheet(record(WandOfTheWarMageID, fmt.Sprint("plus-", n), true))
+		if attack(s) != own+n || !SpellsPassHalfCover(s) {
+			t.Errorf("the +%d wand attacks at %+d, own %+d, past Half Cover %v", n, attack(s), own, SpellsPassHalfCover(s))
+		}
+	}
+	if s := sheet(record(WandOfTheWarMageID, "plus-3", false)); attack(s) != own || SpellsPassHalfCover(s) {
+		t.Error("an unattuned wand helps")
+	}
+	woodlands := record(StaffOfWoodlandsID, "standard", true)
+	if s := sheet(woodlands); attack(s) != own+2 || SpellsPassHalfCover(s) {
+		t.Errorf("the Staff of the Woodlands attacks at %+d", attack(s))
+	}
+	if w, ok := HandWeapon(woodlands); !ok || w.ID != "quarterstaff" || WeaponBonus(woodlands) != 2 || WeaponBonus(record(StaffOfWoodlandsID, "standard", false)) != 0 || WeaponBonus(fire) != 0 {
+		t.Errorf("in the hand: %+v %v", w, ok)
+	}
+	if h, ok := ReadHandItem(fire); !ok || h.Focus != FocusArcane {
+		t.Errorf("as a focus: %+v %v", h, ok)
+	}
+	m, ok := ReadMagicItem(record(WandOfTheWarMageID, "plus-2", true))
+	if !ok || m.Name != "+2 Wand of the War Mage" || !m.Playable() || !m.NeedsAttunement() || m.Gives() != "+2 to spell attack rolls and your spell attacks ignore Half Cover while you hold it; you must be attuned to it" {
+		t.Errorf("%+v: %q", m, m.Gives())
+	}
+	m, _ = ReadMagicItem(woodlands)
+	if want := "it holds 6 charges and regains 1d6 each dawn, and spending the last one risks destroying it; +2 to spell attack rolls while you hold it; it is also a Quarterstaff with +2 to attack and damage rolls; you must be attuned to it"; !strings.HasSuffix(m.Gives(), want) {
+		t.Errorf("%q", m.Gives())
 	}
 }
 
@@ -529,15 +708,24 @@ func TestChargedItemAttunement(t *testing.T) {
 	}
 	for id, item := range spellItems {
 		req := AttuneRequest{ItemFacts: ownedItem(id), FocusedShortRest: true}
-		if reason := AttuneReason(caster, nil, req); (reason != "") != item.open {
+		if reason := AttuneReason(caster, nil, req); (reason != "") != (item.open || len(item.classes) > 0 && !slices.Contains(item.classes, "wizard")) {
 			t.Errorf("a Wizard and the %s: %s", id, reason)
 		}
 		reason, want := AttuneReason(fighter, nil, req), ""
-		if item.open {
+		switch {
+		case item.open:
 			want = "The " + itemLabel(id) + " needs no attunement."
-		}
-		if item.caster {
+		case item.caster:
 			want = "Only a spellcaster can attune to the " + itemLabel(id) + "."
+		case id == StaffOfHealingID:
+			want = "Only a Bard, Cleric or Druid can attune to the Staff of Healing."
+		case id == StaffOfWoodlandsID:
+			want = "Only a Druid can attune to the Staff of the Woodlands."
+		case len(item.classes) > 0:
+			want = reason
+			if !strings.HasPrefix(reason, "Only a ") {
+				t.Errorf("a Fighter attunes to the %s", id)
+			}
 		}
 		if reason != want {
 			t.Errorf("a Fighter and the %s: %q", id, reason)

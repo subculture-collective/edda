@@ -10,7 +10,9 @@ and 176; see [attribution](srd-5.2.1-conformance.md)).
   A Two-Handed weapon, or a Versatile one used with two hands, needs the other
   hand empty when it attacks.
 - A Wand of Magic Detection, Magic Missiles, Binding, Fear, Fireballs, Lightning
-  Bolts, Paralysis or Web, or a Rod of Resurrection.
+  Bolts, Paralysis, the War Mage or Web, or a Rod of Resurrection.
+- A Staff of Charming, Fire, Frost, Healing, Swarming Insects or the Woodlands,
+  which is also a Quarterstaff.
 - A Shield, which is put on and taken off as armor is.
 - A Spellcasting Focus: an Arcane Focus or a Druidic Focus. A focus made as a
   staff is also a Quarterstaff.

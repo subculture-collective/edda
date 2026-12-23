@@ -100,6 +100,17 @@ type CharacterSheet struct {
 	// ownScores are the scores that a worn magic item sets, without the item
 	// (magic_items.go).
 	ownScores map[string]int
+	// spellAttack are the bonuses held magic items add to spell attack rolls, and
+	// pastHalfCover says those rolls ignore Half Cover.
+	spellAttack   []Term
+	pastHalfCover bool
+	// checkBonus are the bonuses worn magic items add to every ability check, which
+	// Skills already hold. itemAdvantage names the item behind each roll with
+	// Advantage. noCritical, lightArmor and trainedArmor are worn_effects.go's.
+	checkBonus               []Term
+	itemAdvantage            map[string]Term
+	noCritical               string
+	lightArmor, trainedArmor bool
 	// armor is what the worn armor costs, and ArmorPenalties says it in words
 	// (armor_penalties.go).
 	armor wornArmor

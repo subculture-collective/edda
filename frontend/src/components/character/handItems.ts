@@ -10,10 +10,10 @@ export function itemSlug(properties: Record<string, unknown>): string {
   return variant === 'standard' ? family : '';
 }
 
-/** The row of the Weapons table a weapon attacks with: a focus staff is also a Quarterstaff. */
+/** The row of the Weapons table a weapon attacks with: a focus staff or a magic staff is also a Quarterstaff. */
 export function weaponSlug(properties: Record<string, unknown>): string {
   const slug = itemSlug(properties);
-  return staffFoci.includes(slug) ? 'quarterstaff' : slug;
+  return staffFoci.includes(slug) || slug.startsWith('staff-of-') ? 'quarterstaff' : slug;
 }
 
 /** A weapon, a wand, a hand-held Spellcasting Focus or a spellbook: held and put away rather than worn. */

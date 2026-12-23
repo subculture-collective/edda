@@ -17,22 +17,43 @@ import (
 // playerArmorClass derives the player character's current Armor Class from what
 // the transaction has saved, including Shield of Faith.
 func playerArmorClass(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (int, error) {
-	sheet, err := playerSheet(ctx, tx, campaignID, actorID)
+	sheet, err := defendingSheet(ctx, tx, campaignID, actorID)
 	if err != nil {
-		return 0, err
-	}
-	now, err := game.ReadSpellClock(ctx, tx, campaignID)
-	if err != nil {
-		return 0, err
-	}
-	// A Wild Shape form's Armor Class replaces the Druid's.
-	if err := applyWildShape(ctx, tx, campaignID, actorID, now, sheet); err != nil {
-		return 0, err
-	}
-	if err := game.ApplyFaithAC(ctx, tx, campaignID, actorID, now, sheet); err != nil {
 		return 0, err
 	}
 	return sheet.Defenses["armor-class"].Value, nil
+}
+
+// defendingSheet is the player's sheet as an attack meets it: its Wild Shape
+// form's Armor Class, without what merged into the form, and its live wards.
+func defendingSheet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (*srd521.CharacterSheet, error) {
+	sheet, err := playerSheet(ctx, tx, campaignID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	// A Wild Shape form's Armor Class replaces the Druid's.
+	if err := applyWildShape(ctx, tx, campaignID, actorID, now, sheet); err != nil {
+		return nil, err
+	}
+	return sheet, game.ApplyFaithAC(ctx, tx, campaignID, actorID, now, sheet)
+}
+
+// wornImmunity names the worn item that makes a player character immune to a
+// damage type or a condition, or "".
+func wornImmunity(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, to string) (string, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats); err != nil {
+		return "", err
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return "", err
+	}
+	return srd521.WornImmunity(stats, to, now), nil
 }
 
 // playerSheet projects the player character from what the transaction has saved.
@@ -642,10 +663,12 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, ErrActionRefresh
 	}
-	ac, err := playerArmorClass(ctx, tx, campaignID, player.ID)
+	sheet, err := defendingSheet(ctx, tx, campaignID, player.ID)
 	if err != nil {
 		return nil, 0, err
 	}
+	ac := sheet.Defenses["armor-class"].Value
+	target.NoCritical = sheet.NoCriticalHits()
 	cover := combat.Space{Cover: encounter.CoverOf(player.ID, encounter.Space.Cover)}
 	ac += cover.CoverBonus() + encounter.ArmorBonus(player.ID)
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
@@ -737,7 +760,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return nil, 0, ErrActionRefresh
 		}
-		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane}, dice)
+		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane, NoCritical: target.NoCritical}, dice)
 	case encounter.Foe != nil:
 		attack, err = srd521.ResolveFoeAttack(*encounter.Foe, id, ac, *encounter.Space.DistanceFeet, target, dice)
 	default:

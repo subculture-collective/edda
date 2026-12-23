@@ -1,0 +1,172 @@
+package srd521
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+)
+
+// Magic items that work by being worn, carried or held (SRD 5.2.1 "Magic Items
+// A-Z", pp. 209-248; adapted, see Attribution): bonuses, Advantage, senses,
+// Speeds and immunities. Those that set a score or an Armor Class are in
+// magic_items.go, and those that cast are in spell_items.go.
+const (
+	AdamantineArmorID    = "adamantine-armor"
+	BootsOfElvenkindID   = "boots-of-elvenkind"
+	BootsOfWinterlandsID = "boots-of-the-winterlands"
+	BroochOfShieldingID  = "brooch-of-shielding"
+	CloakOfElvenkindID   = "cloak-of-elvenkind"
+	DwarvenPlateID       = "dwarven-plate"
+	ElvenChainID         = "elven-chain"
+	EyesOfTheEagleID     = "eyes-of-the-eagle"
+	GlamouredLeatherID   = "glamoured-studded-leather"
+	GlovesOfThieveryID   = "gloves-of-thievery"
+	GogglesOfNightID     = "goggles-of-night"
+	IounStoneID          = "ioun-stone"
+	LuckstoneID          = "stone-of-good-luck-luckstone"
+	MithralArmorID       = "mithral-armor"
+	PeriaptAgainstPoison = "periapt-of-proof-against-poison"
+	RingOfSwimmingID     = "ring-of-swimming"
+	RobeOfStarsID        = "robe-of-stars"
+	SentinelShieldID     = "sentinel-shield"
+
+	// An Ioun Stone raises a score by iounRaise, to iounHighest at most, and
+	// MaxIounStones orbit a head at once.
+	iounRaise, iounHighest = 2, 20
+	MaxIounStones          = 3
+
+	slotFeet = "pair of boots"
+
+	// AdvantageInitiative and AdvantageSight are the rolls beside a skill an item
+	// gives Advantage on: Initiative, and Perception checks that rely on sight.
+	AdvantageInitiative = "initiative"
+	AdvantageSight      = "perception-by-sight"
+)
+
+func init() {
+	for id, effect := range map[string]wornEffect{
+		LuckstoneID:          {attune: true, saves: 1, checks: 1, gives: "+1 to ability checks and saving throws while you carry it"},
+		BootsOfElvenkindID:   {slot: slotFeet, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear them, and silent steps"},
+		CloakOfElvenkindID:   {slot: slotCloak, attune: true, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear it; the Disadvantage on checks to notice you is not played yet"},
+		EyesOfTheEagleID:     {slot: slotLenses, advantage: []string{AdvantageSight}, gives: "Advantage on Wisdom (Perception) checks that rely on sight while you wear them"},
+		GlovesOfThieveryID:   {slot: slotGloves, skill: "sleight-of-hand", skillBonus: 5, gives: "+5 to Dexterity (Sleight of Hand) checks while you wear them, which nobody can perceive"},
+		GogglesOfNightID:     {slot: slotLenses, darkvision: 60, gives: "Darkvision out to 60 feet while you wear them, or 60 feet farther than your own"},
+		RingOfSwimmingID:     {swim: 40, gives: "a Swim Speed of 40 feet while you wear it"},
+		PeriaptAgainstPoison: {attune: true, immune: []string{"poison", ConditionPoisoned}, gives: "Immunity to the Poisoned condition and Poison damage while you wear it"},
+		BroochOfShieldingID:  {attune: true, damage: "force", gives: "Resistance to Force damage while you wear it"},
+		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", gives: "Resistance to Cold damage while you wear them; walking on ice and bearing extreme cold are not played yet"},
+		RobeOfStarsID:        {attune: true, saves: 1, gives: "+1 to saving throws while you wear it; its stars and its way to the Astral Plane are not played yet"},
+
+		SentinelShieldID:   {advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while you hold it"},
+		ElvenChainID:       {armorClass: 1, trained: true, gives: "+1 to Armor Class while you wear it, and you count as trained with it"},
+		MithralArmorID:     {light: true, gives: "it asks for no Strength and gives no Disadvantage on Dexterity (Stealth) checks"},
+		AdamantineArmorID:  {noCritical: true, gives: "a Critical Hit against you is a normal hit while you wear it"},
+		DwarvenPlateID:     {armorClass: 2, gives: "+2 to Armor Class while you wear it; its Reaction against being moved is not played yet"},
+		GlamouredLeatherID: {armorClass: 1, gives: "+1 to Armor Class while you wear it; its changing appearance is not played yet"},
+
+		IounStoneID + "/protection": {attune: true, armorClass: 1, gives: "+1 to Armor Class while it orbits your head"},
+		IounStoneID + "/awareness":  {attune: true, advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while it orbits your head"},
+	} {
+		wornEffects[id] = effect
+	}
+	for variant, ability := range map[string]string{"agility": "dexterity", "insight": "wisdom", "intellect": "intelligence", "leadership": "charisma", "strength": "strength"} {
+		wornEffects[IounStoneID+"/"+variant] = wornEffect{attune: true, ability: ability, raise: iounRaise, gives: "+2 to your " + abilityLabels[ability] + ", to a maximum of 20, while it orbits your head"}
+	}
+}
+
+// applyWornBonuses adds what a worn item gives beside its Armor Class, saving
+// throws, score and Resistance.
+func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
+	e := i.effect
+	add := func(v Value, n int) Value {
+		return derived(append(slices.Clone(v.Derivation), Term{Label: i.Name, Value: n, SourceID: source})...)
+	}
+	if e.checks > 0 {
+		for name, skill := range sheet.Skills {
+			sheet.Skills[name] = add(skill, e.checks)
+		}
+		if initiative, ok := sheet.Defenses["initiative"]; ok {
+			sheet.Defenses["initiative"] = add(initiative, e.checks)
+		}
+		sheet.PassivePerception.Value = add(sheet.PassivePerception.Value, e.checks)
+		sheet.checkBonus = append(sheet.checkBonus, Term{Label: i.Name, Value: e.checks, SourceID: source})
+	}
+	if e.skill != "" {
+		sheet.Skills[e.skill] = add(sheet.Skills[e.skill], e.skillBonus)
+	}
+	for _, roll := range e.advantage {
+		if sheet.itemAdvantage == nil {
+			sheet.itemAdvantage = map[string]Term{}
+		}
+		if _, has := sheet.itemAdvantage[roll]; has {
+			continue
+		}
+		sheet.itemAdvantage[roll] = Term{Label: i.Name, SourceID: source}
+		if roll == "perception" {
+			sheet.PassivePerception.Value = derived(append(slices.Clone(sheet.PassivePerception.Derivation), Term{Label: "Advantage on Wisdom (Perception) checks: " + i.Name, Value: 5, SourceID: source})...)
+		}
+	}
+	if e.darkvision > 0 {
+		feet := e.darkvision
+		if at := slices.IndexFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == "darkvision" }); at >= 0 {
+			feet += sheet.Senses[at].Feet
+			sheet.Senses = slices.Delete(slices.Clone(sheet.Senses), at, at+1)
+		}
+		sheet.Senses = append(sheet.Senses, SheetSense{ID: "darkvision", Label: "Darkvision", Feet: feet, Source: source})
+	}
+	sheet.SwimSpeed = max(sheet.SwimSpeed, e.swim)
+	if e.noCritical {
+		sheet.noCritical = i.Name
+	}
+	sheet.lightArmor, sheet.trainedArmor = sheet.lightArmor || e.light, sheet.trainedArmor || e.trained
+}
+
+// ItemAdvantage is the worn item that gives a roll Advantage: a skill's check,
+// AdvantageInitiative, or AdvantageSight for a check that relies on sight.
+func (s *CharacterSheet) ItemAdvantage(roll string) (Term, bool) {
+	item, has := s.itemAdvantage[roll]
+	return item, has
+}
+
+// NoCriticalHits names the worn item that turns every Critical Hit against the
+// character into a normal hit, or "".
+func (s *CharacterSheet) NoCriticalHits() string { return s.noCritical }
+
+// WornImmunity names the worn item that makes the character immune to a damage
+// type or a condition, or "". What merged into a Wild Shape form has no effect.
+func WornImmunity(stats []byte, to string, now int) string {
+	items, err := readWornItems(stats)
+	if err != nil || len(items) == 0 || ActiveWildShape(readBuild(stats), now) != nil {
+		return ""
+	}
+	w := readWearing(stats)
+	for _, i := range items {
+		if i.on(w) && slices.Contains(i.effect.immune, to) {
+			return i.Name
+		}
+	}
+	return ""
+}
+
+// WornDarkvision is the feet worn items add to the character's Darkvision.
+func WornDarkvision(stats []byte) int {
+	if !json.Valid(stats) {
+		return 0
+	}
+	items, err := readWornItems(stats)
+	if err != nil {
+		return 0
+	}
+	w, feet := readWearing(stats), 0
+	for _, i := range items {
+		if i.on(w) {
+			feet = max(feet, i.effect.darkvision)
+		}
+	}
+	return feet
+}
+
+// ItemImmunity is the receipt of damage a worn item's wearer is immune to.
+func ItemImmunity(name, damageType string, amount int) *ResistanceReceipt {
+	return &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: amount, Applied: []ResistedDamage{}, Reason: fmt.Sprintf("Immunity to %s damage (%s): %d becomes 0.", titleWord(damageType), name, amount), SourceIDs: []string{WearingItemsSource}}
+}

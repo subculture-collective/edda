@@ -51,6 +51,9 @@ func (l MagicListing) ItemType() string {
 	switch l.Category {
 	case "weapon", "armor":
 		return l.Category
+	case "staff":
+		// A staff is also a Quarterstaff.
+		return "weapon"
 	case "potion":
 		return "consumable"
 	}
@@ -104,6 +107,10 @@ func listMagic[D any](index map[string]MagicListing, load func() (ItemSourceBatc
 					ammunition: slices.Contains(v.RequiredMechanicKeys, ammunitionHitKey) || f.Base != nil && slices.Contains(f.Base.Options, "any-ammunition")}
 				if f.Base != nil {
 					listing.baseOptions, listing.excluded = f.Base.Options, f.Base.Excluded
+				}
+				// The source names an Ioun Stone's variant only by what it gives.
+				if listing.family == IounStoneID {
+					listing.Name = "Ioun Stone of " + v.Name
 				}
 				index[v.ID] = listing
 			}

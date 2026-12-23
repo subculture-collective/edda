@@ -96,7 +96,7 @@ func GiveItemTool() llm.Tool {
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"equipment":   map[string]any{"type": "string", "description": "The item's name in the SRD equipment list, such as Dagger, Torch, Arrows or Healer's Kit, or a magic item: " + srd521.PlayedMagicItems + "."},
+				"equipment":   map[string]any{"type": "string", "description": "The item's name in the SRD equipment list, such as Dagger, Torch, Arrows or Healer's Kit, or a magic item: " + srd521.PlayedMagicItems() + "."},
 				"name":        map[string]any{"type": "string", "maxLength": goodsNameLimit, "description": "What a story object is called."},
 				"description": map[string]any{"type": "string", "maxLength": goodsDescriptionLimit, "description": "What a story object looks like and says. The player can read it."},
 				"quantity":    map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("How many, 1 by default: at most %d, or %d pieces of ammunition.", MaxGivenItems, MaxGivenPieces)},

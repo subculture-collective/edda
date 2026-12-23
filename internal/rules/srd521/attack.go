@@ -11,20 +11,22 @@ const MartialAttack = "martial-attack"
 // AttackReceipt describes supported ordinary weapon and fixture attacks.
 // It never contains a target's private stats or raw stored properties.
 type AttackReceipt struct {
-	RulesVersion   string   `json:"rules_version"`
-	Kind           string   `json:"kind"`
-	Weapon         string   `json:"weapon"`
-	TargetID       string   `json:"target_id"`
-	Target         string   `json:"target"`
-	Die            int      `json:"die"`
-	Modifier       Value    `json:"modifier"`
-	Total          int      `json:"total"`
-	Outcome        string   `json:"outcome"`
-	DamageDice     []int    `json:"damage_dice"`
-	DamageModifier int      `json:"damage_modifier"`
-	Damage         int      `json:"damage"`
-	DamageType     string   `json:"damage_type"`
-	SourceIDs      []string `json:"source_ids"`
+	RulesVersion   string `json:"rules_version"`
+	Kind           string `json:"kind"`
+	Weapon         string `json:"weapon"`
+	TargetID       string `json:"target_id"`
+	Target         string `json:"target"`
+	Die            int    `json:"die"`
+	Modifier       Value  `json:"modifier"`
+	Total          int    `json:"total"`
+	Outcome        string `json:"outcome"`
+	DamageDice     []int  `json:"damage_dice"`
+	DamageModifier int    `json:"damage_modifier"`
+	Damage         int    `json:"damage"`
+	// Softened names what turned a Critical Hit into this normal hit, or "".
+	Softened   string   `json:"softened,omitempty"`
+	DamageType string   `json:"damage_type"`
+	SourceIDs  []string `json:"source_ids"`
 	// WindWall says a Wind Wall turned the missile aside: an automatic miss.
 	WindWall bool `json:"wind_wall,omitempty"`
 	// FoeExtra are a roster foe's further damage parts (the Ghoul's Necrotic
@@ -222,6 +224,9 @@ type IncomingAttack struct {
 	PeerlessAim bool
 	// WindWall says the missile crosses a Wind Wall and so misses.
 	WindWall bool
+	// NoCritical names what turns a Critical Hit against the target into a normal
+	// hit, or "".
+	NoCritical string
 }
 
 // MagicWeaponTerm is a weapon's bonus to attack and damage: from the Magic
@@ -358,6 +363,10 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	}
 	r.Outcome = "hit"
 	count = damageCount
+	if target.NoCritical != "" && (naturalCritical || target.CriticalOnHit != "") {
+		r.Softened = target.NoCritical
+		naturalCritical, target.CriticalOnHit = false, ""
+	}
 	if naturalCritical || target.CriticalOnHit != "" {
 		count *= 2
 		r.Outcome = "critical-hit"
@@ -420,6 +429,9 @@ func (r *AttackReceipt) RollNote() string {
 	}
 	if r.PeerlessAim {
 		note = strings.TrimSpace(note + " Peerless Aim: the miss became a hit; it is spent until the start of your next turn.")
+	}
+	if r.Softened != "" {
+		note = strings.TrimSpace(fmt.Sprintf("%s %s turns the Critical Hit into a normal hit.", note, r.Softened))
 	}
 	if e := r.Enfeebled; e != nil {
 		note = strings.TrimSpace(fmt.Sprintf("%s Ray of Enfeeblement subtracted %d (1d8) from the damage: %d to %d.", note, e.Die, e.Before, e.After))

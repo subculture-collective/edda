@@ -42,17 +42,40 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Ring of Resistance | no | Resistance to its damage type |
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
+| Ring of Swimming | no | a Swim Speed of 40 feet |
+| Stone of Good Luck (Luckstone) | yes | +1 to ability checks and saving throws |
+| Robe of Stars | yes | +1 to saving throws |
+| Boots of Elvenkind | no | Advantage on Dexterity (Stealth) checks |
+| Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks |
+| Eyes of the Eagle | no | Advantage on Wisdom (Perception) checks that rely on sight |
+| Gloves of Thievery | no | +5 to Dexterity (Sleight of Hand) checks |
+| Goggles of Night | no | Darkvision out to 60 feet, or 60 feet farther |
+| Periapt of Proof against Poison | yes | Immunity to Poison damage and the Poisoned condition |
+| Brooch of Shielding, Boots of the Winterlands | yes | Resistance to Force, or to Cold damage |
+| Ioun Stone of Agility, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
+| Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
+| Ioun Stone of Protection | yes | +1 to Armor Class |
+| Sentinel Shield | no | Advantage on Initiative rolls and Wisdom (Perception) checks |
+| Adamantine armor | no | a Critical Hit against you is a normal hit |
+| Mithral armor | no | no Strength requirement and no Disadvantage on Stealth |
+| Elven Chain | no | +1 to Armor Class, and you count as trained with it |
+| Dwarven Plate, Glamoured Studded Leather | no | +2, or +1, to Armor Class |
 | Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
 | Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-an-item) |
 | Wand of Fireballs, Lightning Bolts, Paralysis or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
-| Circlet, cape, helms, lenses, medallion, rings, rod, chime and Crystal Balls | see [the table](#casting-from-an-item) | spells |
+| Circlet, cape, helms, lenses, medallion, rings, rod, chime, staffs and Crystal Balls | see [the table](#casting-from-an-item) | spells |
+| Wand of the War Mage, +1, +2 or +3 | yes, by a spellcaster | held: the bonus to spell attack rolls, which ignore Half Cover |
+| Staff of Fire, Staff of Frost | yes, by some classes | held: Resistance to Fire or Cold damage |
+| Staff of the Woodlands | yes, by a Druid | held: +2 to spell attack rolls, and +2 to attack and damage rolls made with it |
 
 Magic armor and Shields go on and off [like the ones they are made
 from](hands.md), with the same time and training. A magic weapon or a wand is
 held and put away like any weapon. A ring, cloak, belt or other worn item goes
 on or off outside encounters and takes no time, since the source gives none. You
 can wear one cloak, one pair of gloves or gauntlets, one pair of bracers, one pair
-of lenses and one item of headwear; the source sets no limit for rings and belts.
+of lenses or goggles, one pair of boots and one item of headwear, and have three Ioun
+Stones in orbit; the source sets no limit for rings and belts. A Luckstone is put on
+like a ring, though you only carry it.
 
 An item can come from the story, a [purchase](coin-actions.md#magic-items) or
 [crafting](crafting-actions.md). `ReadMagicItem`
@@ -157,6 +180,12 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Wand of Paralysis | by a spellcaster | its own ray for 1 charge, below | 15 |
 | Wand of Web | by a spellcaster | Web for 1 charge | 13 |
 | Rod of Resurrection | yes | Heal for 1 charge, Resurrection for 5 | |
+| Staff of Charming | by a Bard, Cleric, Druid, Sorcerer, Warlock or Wizard | Charm Person, Command or Comprehend Languages for 1 charge | |
+| Staff of Fire | by a Druid, Sorcerer, Warlock or Wizard | Burning Hands for 1 charge, Fireball for 3, Wall of Fire for 4 | |
+| Staff of Frost | by a Druid, Sorcerer, Warlock or Wizard | Fog Cloud for 1 charge, Ice Storm for 4, Cone of Cold for 5 | |
+| Staff of Healing | by a Bard, Cleric or Druid | Cure Wounds for 1 charge a level, up to 4; Lesser Restoration for 2; Mass Cure Wounds for 5 | |
+| Staff of Swarming Insects | by a Bard, Cleric, Druid, Sorcerer, Warlock or Wizard | Insect Plague for 5 charges | |
+| Staff of the Woodlands | by a Druid | Animal Friendship or Speak with Animals for 1 charge; Barkskin, Locate Animals or Plants or Pass without Trace for 2; Speak with Plants for 3; Wall of Thorns for 6 | |
 | Eyes of Charming | yes | Charm Person at level 1 for 1 charge, one level higher for each extra charge, up to 3 | 13 |
 | Medallion of Thoughts | yes | Detect Thoughts for 1 charge | 13 |
 | Ring of Animal Influence | no | Animal Friendship, Fear (Beasts only) or Speak with Animals for 1 charge | 13 |
@@ -169,7 +198,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Helm of Comprehending Languages | no | Comprehend Languages at will | |
 | Ring of Water Walking | no | Water Walk at will, on yourself | |
 
-- **Who can use them.** Anyone, unless the table names a spellcaster. The user
+- **Who can use them.** Anyone, unless the table names a spellcaster or classes. The user
   needs no such spell on their class list and no spells of their own. A spellcaster
   is someone who can cast at least one spell with their own traits or features: a
   Fighter with Magic Initiate counts, one without any spell doesn't.
@@ -184,9 +213,13 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 - **Charges.** A wand holds 7 and regains 1d6 + 1 at each dawn that a confirmed
   action takes the campaign clock past. The Medallion of Thoughts holds 5 and
   regains 1d4, the Ring of Animal Influence 3 and 1d3, the Eyes of Charming 3 and
-  all of them, the Rod of Resurrection 5 and 1. The same dawn gives back what is
-  used once a day. Spending the last charge of a wand or the rod rolls 1d20: on a 1
-  the item is gone. The chime cracks at its tenth use, with no roll.
+  all of them, the Rod of Resurrection 5 and 1. The Staff of the Woodlands holds 6
+  and regains 1d6, the other staffs 10 and 1d6 + 4, or 1d8 + 2 for the Staff of
+  Charming. The same dawn gives back what is used once a day. Spending the last
+  charge of a wand, a staff or the rod rolls 1d20: on a 1 the item is gone, and the
+  Staff of the Woodlands stays as an ordinary Quarterstaff. The chime cracks at its
+  tenth use, with no roll.
+- **Staffs in the hand.** A staff is also a Quarterstaff and an Arcane Focus.
 - **Who knows the charges.** The owner once attuned, in the inventory
   (`magic_item.charges` and `max_charges`), and whoever casts Identify on it.
   Nobody is attuned to a ring or a chime that needs no attunement, so its preview
@@ -254,8 +287,20 @@ after any confirmed action. The receipt lists the recharges (`item_recharges` or
 
 - The Wand of Polymorph has no effect until Edda plays Polymorph.
 - The paralyzing ray reaches creatures in the active encounter only.
+- Some staffs lack a property: the Staff of Frost's Wall of Ice, the Staff of
+  Swarming Insects' Giant Insect and Insect Cloud, the Staff of the Woodlands'
+  Awaken and Tree Form, and the Staff of Charming's Reflect Enchantment and Resist
+  Enchantment.
 - The greater Crystal Balls cast Scrying only. What they add at the spell's sensor
   (Detect Thoughts, telepathy and Suggestion, Truesight) is not played.
+- Some worn items lack a property: Dwarven Plate's Reaction against being moved,
+  Glamoured Studded Leather's appearance, the Cloak of Elvenkind's Disadvantage on
+  checks to notice you, the Boots of the Winterlands' footing on ice, and the Robe of
+  Stars' stars and Astral travel.
+- The Periapt of Proof against Poison keeps a new Poisoned condition away. One you
+  already had when you put it on stays.
+- An Ioun Stone goes up and comes down outside encounters, in no time. One whose
+  attunement ends stays up without effect.
 - The Helm of Telepathy's telepathy is told to the player and the storyteller. No
   action sends a message by it.
 - Metamagic doesn't change a spell cast from an item.
