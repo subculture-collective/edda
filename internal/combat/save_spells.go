@@ -35,6 +35,16 @@ func (e *Encounter) Banish(target uuid.UUID, cast string) {
 	}
 }
 
+// Outlast keeps an affliction whose Concentration ran its whole span on the
+// creature until the turn the span ends at.
+func (e *Encounter) Outlast(target uuid.UUID, castID string) {
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == target && a.CastID == castID {
+			a.Concentration = false
+		}
+	}
+}
+
 // Calmed reports a creature Calm Emotions makes immune to Charmed and
 // Frightened.
 func (e *Encounter) Calmed(id uuid.UUID) bool {
@@ -57,6 +67,16 @@ func (e *Encounter) HeatedOn(id uuid.UUID) *TurnEffect {
 func (e *Encounter) Dropped(id uuid.UUID) bool {
 	t := e.HeatedOn(id)
 	return t != nil && t.Amount == 1
+}
+
+// Drop records whether id let go of Heat Metal's weapon.
+func (e *Encounter) Drop(id uuid.UUID, dropped bool) {
+	if t := e.HeatedOn(id); t != nil {
+		t.Amount = 0
+		if dropped {
+			t.Amount = 1
+		}
+	}
 }
 
 // contagious reports Contagion's Disadvantage on id's saves with ability while

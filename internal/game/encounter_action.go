@@ -63,7 +63,8 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 				return nil, fmt.Errorf("invalid private encounter association")
 			}
 		}
-		if len(encounter.Actors) < 2 || players != 1 || encounter.Turn < 0 || encounter.Turn >= len(encounter.Actors) || encounter.Round < 1 {
+		// A fight whose last foe left for another plane keeps only the player.
+		if (len(encounter.Actors) < 2 && encounter.Status == "active") || players != 1 || encounter.Turn < 0 || encounter.Turn >= len(encounter.Actors) || encounter.Round < 1 {
 			return nil, fmt.Errorf("invalid saved encounter")
 		}
 		if encounter.Status == "active" {
@@ -101,21 +102,26 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 	return encounter, nil
 }
 
-const awayReason = "This creature is away in the Lower Planes until the end of the Warlock's next turn."
+const hurledReason = "This creature is away in the Lower Planes until the end of the Warlock's next turn."
 
-// awayGate takes the creatures Hurl Through Hell sent away out of a spell's
+// awayGate takes the creatures that are away on another plane out of a spell's
 // targets, and holds a spell left with no one to aim at.
 func awayGate(encounter *combat.Encounter, result *StoredAction) string {
 	if encounter == nil || encounter.Status != "active" || result.Cohort == nil {
 		return ""
 	}
-	before := len(result.Cohort.Targets)
+	reason := ""
+	for _, t := range result.Cohort.Targets {
+		if encounter.Away(t.ID) {
+			reason = awayReason(encounter, t.ID)
+		}
+	}
 	result.Cohort.Targets = slices.DeleteFunc(result.Cohort.Targets, func(t CohortTarget) bool { return encounter.Away(t.ID) })
 	result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool { return encounter.Away(t.ID) })
-	if before > 0 && len(result.Cohort.Targets) == 0 {
-		return awayReason
+	if len(result.Cohort.Targets) > 0 {
+		return ""
 	}
-	return ""
+	return reason
 }
 
 // PrepareStoredAction adds a durable encounter fingerprint and enforces turn
@@ -995,9 +1001,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				// A creature ruled inside a Heavily Obscured area can't be seen.
 				unseen := spatialErr == nil && active && encounter.Unseen(target.ID)
-				// Hurl Through Hell sent it through the Lower Planes.
+				// Hurl Through Hell or Banishment sent it to another plane.
 				if spatialErr == nil && active && encounter.Away(target.ID) {
-					spatialErr = fmt.Errorf("%s", awayReason)
+					spatialErr = fmt.Errorf("%s", awayReason(encounter, target.ID))
 				}
 				// Declared light (#145) must also let the actor see the target.
 				// Legacy facts without light keep the line-of-sight ruling.

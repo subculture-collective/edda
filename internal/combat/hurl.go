@@ -25,6 +25,12 @@ func (e *Encounter) Hurl(holder, warlock uuid.UUID, instance srd521.ConditionIns
 	e.EndGrapples()
 }
 
+// Hurled reports an actor that Hurl Through Hell sent away.
+func (e *Encounter) Hurled(id uuid.UUID) bool {
+	a := e.actor(id)
+	return a != nil && a.HurledBy != uuid.Nil
+}
+
 // Away reports an actor that Hurl Through Hell or Banishment sent away: no one
 // can target it.
 func (e *Encounter) Away(id uuid.UUID) bool {

@@ -404,6 +404,12 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmPhantasmal(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.CommandSpell:
 		return confirmCommand(ctx, tx, campaignID, pc, plan.Choice, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.DivineWordSpell:
+		return confirmDivineWord(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.HeatMetalSpell:
+		return confirmHeatMetal(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dc, dice)
+	case spell.ID == srd521.CalmEmotionsSpell:
+		return confirmCalm(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case isAfflictionSpell(spell.ID):
 		return confirmAffliction(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SleepSpell:

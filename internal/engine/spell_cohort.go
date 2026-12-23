@@ -353,6 +353,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmDominateOrder(ctx, tx, campaignID, encounter, pc.ID, plan.Choice, targets, r, dice); err != nil {
 			return nil, err
 		}
+	case srd521.Compels(plan.Choice):
+		if !activeEncounter(encounter) || r.After == nil {
+			return nil, ErrActionRefresh
+		}
+		if err := confirmCompulsion(encounter, pc.ID, plan.Choice, r.After.ID, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.EyebiteSpell && plan.Choice == srd521.CohortShake:
 		if r.After == nil || len(targets) != 1 {
 			return nil, ErrActionRefresh

@@ -643,6 +643,8 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	for _, id := range ruling.Creatures {
 		i := slices.IndexFunc(known, func(t CohortTarget) bool { return t.ID == id })
 		switch {
+		case enc != nil && enc.Status == "active" && enc.Away(id):
+			// It is on another plane, out of every area here.
 		case i >= 0 && !gone[id]:
 			t := known[i]
 			t.Cover = ruling.Cover(id)
@@ -844,7 +846,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if encounter == nil || encounter.Status != "active" {
 			return spell.Label + " needs an active encounter: an affected creature's turns are tracked only there.", nil
 		}
-		if !sees {
+		// Divine Word reaches a creature its caster can't see.
+		ranged.visible = spell.ID != srd521.DivineWordSpell
+		if !sees && ranged.visible {
 			break
 		}
 		var found []CohortTarget
@@ -864,8 +868,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if a, ok := srd521.AfflictionByID(spell.ID); ok {
 			constructs, beasts = a.ConstructSucceeds, a.Beast
 		}
-		// Bane needs the creature's ruled Charisma save.
-		charisma := spell.ID == srd521.BaneSpell
+		// These need the creature's ruled Charisma save.
+		charisma := spell.ID == srd521.BaneSpell || spell.ID == srd521.BanishmentSpell || spell.ID == srd521.DivineWordSpell
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
 			if spell.ID == srd521.IrresistibleDanceSpell {
 				if !encounter.Living(t.ID) {
@@ -878,6 +882,10 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			}
 			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (beasts && srd521.StatedValidity(t.Defense.Beast) == srd521.TargetUnverified) || (charisma && t.Defense.Charisma == nil)
 		})
+		if srd521.ManyTargets(spell.ID) {
+			// MaxTargets above one selects a list, even when only one is offered.
+			plan.MaxTargets = max(2, len(plan.Targets))
+		}
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		plan.MaxTargets = srd521.AnimalFriendshipTargets(slot)
 		var encounter *combat.Encounter
@@ -1008,7 +1016,21 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			}
 			plan.Targets = append(plan.Targets, contacts...)
 		}
+	case spell.ID == srd521.HeatMetalSpell:
+		return prepareHeatMetal(ctx, database, campaign, pc, plan, casting, ranged, sees, lock)
+	case choice == srd521.CalmWard:
+		encounter, err := activeEncounter(ctx, database, campaign.ID)
+		if err != nil || encounter == nil {
+			return calmNeedsEncounter, err
+		}
+		plan.Targets = calmSide(encounter, self)
+		plan.MaxTargets = max(2, len(plan.Targets))
 	case hasArea:
+		if spell.ID == srd521.CalmEmotionsSpell {
+			if encounter, err := activeEncounter(ctx, database, campaign.ID); err != nil || encounter == nil {
+				return calmNeedsEncounter, err
+			}
+		}
 		if restrains(spell.ID) {
 			encounter, err := ReadEncounter(ctx, database, campaign.ID)
 			if err != nil {
@@ -1049,6 +1071,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}):
 			// Zone of Truth reads a Charisma saving throw; a creature without a
 			// ruled modifier would be spared by a guess.
+			return unresolvedArea, nil
+		case spell.ID == srd521.CalmEmotionsSpell && calmUnstated(plan.Area):
 			return unresolvedArea, nil
 		case spell.ID == srd521.SleepSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
 			return t.Defense != nil && t.Defense.SleepUnstated && !t.Defense.ExhaustionImmune
@@ -1217,11 +1241,11 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 				return err.Error()
 			}
 		}
-	case restrains(spell.ID) && plan.Area != nil:
-		// The restraint is tracked for the encounter's creatures only.
+	case (restrains(spell.ID) || spell.ID == srd521.CalmEmotionsSpell) && plan.Area != nil:
+		// The effect is tracked for the encounter's creatures only.
 		for _, c := range plan.Area.Creatures {
 			if c.ID != pc.ID && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == c.ID }) {
-				return "The ruled area names a creature this encounter doesn't track; its restraint needs a GM ruling."
+				return "The ruled area names a creature this encounter doesn't track; its effect needs a GM ruling."
 			}
 		}
 	case plan.Area != nil:
@@ -1250,11 +1274,17 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return spell.ID != srd521.ViciousMockerySpell || !encounter.Living(t.HearingNPC) || space == nil || space.Validate() != nil || space.Cover == "total" || *space.DistanceFeet > 60
 	}
 	switch {
-	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse:
+	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse || srd521.Compels(plan.Choice):
 		return t.ID != pc.ID
+	case plan.Choice == srd521.CalmWard:
+		return false // Read from the encounter: the caster and its allies.
 	case spell.ID == srd521.LesserRestoration:
 		return t.Holder != pc.ID
-	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
+	case spell.ID == srd521.DivineWordSpell || (spell.ID == srd521.HeatMetalSpell && plan.Choice == srd521.CohortRepeat):
+		// Range decides; only the word needs a clear path, and neither sight.
+		s := encounter.SpaceOf(t.ID)
+		return !other || s == nil || s.Validate() != nil || *s.DistanceFeet > srd521.CohortRange(spell, 0) || (spell.ID == srd521.DivineWordSpell && s.Cover == "total")
+	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID) || spell.ID == srd521.HeatMetalSpell:
 		if t.Kind != "creature" {
 			return false
 		}

@@ -242,6 +242,10 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if instance.Condition == srd521.ConditionFrightened && actor != nil && encounter.Heroic(creatureID) {
 		immunities = append(immunities, srd521.ConditionFrightened)
 	}
+	// Calm Emotions: immune to Charmed and Frightened.
+	if (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened) && encounter.Calmed(creatureID) {
+		immunities = append(immunities, instance.Condition)
+	}
 	// Mind Blank: immune to Charmed; Heroes' Feast: to Frightened and Poisoned.
 	if player && (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened || instance.Condition == srd521.ConditionPoisoned) {
 		now, err := damageClock(ctx, tx, campaignID, encounter)

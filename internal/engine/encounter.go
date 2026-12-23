@@ -97,6 +97,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Multi() && encounter.Active().HP <= 0 {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// A creature on another plane takes no part in the fight.
+	if encounter.Away(encounter.Active().ID) {
+		return receipts, effects, emanation.endTurn(ctx, encounter)
+	}
 	// An Undead that failed Turn Undead's save tries to move as far from the
 	// Cleric as it can; the Incapacitated condition it also has leaves it no
 	// action, so its turn ends after the move.
@@ -142,6 +146,13 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		// Opportunity Attack decision.
 		if encounter.Reaction.Pending != nil {
 			return receipts, effects, nil
+		}
+		// Compulsion moves the creature; the rest of its turn is its own.
+		if srd521.Compels(command) {
+			if err := emanation.compulsionRepeat(ctx, encounter); err != nil {
+				return nil, nil, err
+			}
+			done = false
 		}
 		if done || encounter.Status != "active" {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -668,6 +679,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	if encounter.Haunted(npc.ID) {
 		target.Disadvantage = append(target.Disadvantage, srd521.PhantasmalDisadvantage)
+	}
+	if encounter.Seared(npc.ID) {
+		target.Disadvantage = append(target.Disadvantage, srd521.HeatMetalDisadvantage)
 	}
 	// A Bestow Curse on the foe gives its attack rolls against the player,
 	// the caster, Disadvantage.

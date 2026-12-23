@@ -1750,6 +1750,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareMeld(ctx, database, campaign, pc, plan, self, now)
 	case srd521.DominateOrder(choice):
 		blocked, err = prepareDominateOrder(ctx, database, campaign, pc, plan, casting, now)
+	case srd521.Compels(choice):
+		blocked, err = prepareCompulsion(ctx, database, campaign, pc, plan, self, casting, now)
 	case srd521.ConjuredChoice(choice):
 		blocked, err = prepareConjured(ctx, database, campaign, pc, plan, self)
 	case spell.ID == srd521.ConjureAnimalsSpell:
@@ -2980,7 +2982,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				preview.Options = []string{"Use your action to shake the selected creature awake. Eyebite continues on other targets."}
 			}
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove:
+		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove, srd521.CompelAway, srd521.CompelToward:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}

@@ -148,6 +148,15 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 				r.areaNotes = append(r.areaNotes, fmt.Sprintf("Flesh to Stone ends, and %s stays Petrified: you concentrated for the whole minute.", actorName(encounter, a.TargetID)))
 				continue
 			}
+			if full && a.Exile {
+				if a.TargetID == encounter.Active().ID {
+					// The spell's last round ends as its caster's turn starts.
+					encounter.Outlast(a.TargetID, a.CastID)
+				} else if err := r.exileBanished(ctx, encounter, a.TargetID); err != nil || !activeEncounter(encounter) {
+					return err
+				}
+				continue
+			}
 			if gone := encounter.EndAffliction(a.TargetID, a.CastID); gone != nil {
 				label := a.Spell
 				if spell, found := srd521.CohortSpellByID(a.Spell); found {
@@ -351,7 +360,7 @@ func actorName(e *combat.Encounter, id uuid.UUID) string {
 // zoneTrigger makes one creature save against the live zone, once per turn.
 func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, zone *combat.SpellZone, id uuid.UUID, trigger string) error {
 	actor := encounterActor(encounter, id)
-	if zone == nil || actor == nil || !activeEncounter(encounter) {
+	if zone == nil || actor == nil || !activeEncounter(encounter) || encounter.Away(id) {
 		return nil
 	}
 	// A creature the webs already hold needs no second save.
@@ -755,6 +764,12 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		label := a.Spell
 		if s, ok := srd521.CohortSpellByID(a.Spell); ok {
 			label = s.Label
+		}
+		if a.Exile {
+			if err := r.exileBanished(ctx, encounter, a.TargetID); err != nil || !activeEncounter(encounter) {
+				return err
+			}
+			continue
 		}
 		if a.Petrified != "" {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends, and %s stays Petrified.", label, actorName(encounter, a.TargetID)))

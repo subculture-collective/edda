@@ -113,7 +113,7 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	if err != nil {
 		return false, err
 	}
-	check := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hex || e.CursedSave(a.Target, "intelligence") || e.Active().Has(srd521.ConditionPoisoned) || e.SunlightSensitive(a.Target)}
+	check := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hex || e.Cursed(a.Target) == "intelligence" || e.Seared(a.Target) || e.Active().Has(srd521.ConditionPoisoned) || e.SunlightSensitive(a.Target)}
 	rolled, err := check.Roll(run.dice)
 	if err != nil {
 		return false, err

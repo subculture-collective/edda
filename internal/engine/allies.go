@@ -211,6 +211,9 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	if encounter.Haunted(attacker) {
 		incoming.Disadvantage = append(incoming.Disadvantage, srd521.PhantasmalDisadvantage)
 	}
+	if encounter.Seared(attacker) {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.HeatMetalDisadvantage)
+	}
 	if label := encounter.AllyDodge(target, attacker); label != "" {
 		incoming.Disadvantage = append(incoming.Disadvantage, label)
 	}

@@ -24,8 +24,8 @@ const (
 	contagionDice    = 11
 
 	// CompulsionSpell is a level 4 Action, range 30 feet, Concentration up to 1
-	// minute. On later turns a Bonus Action names the direction every Charmed
-	// creature moves in on its next turn. Edda plays two directions.
+	// minute. A Bonus Action names the direction every Charmed creature moves
+	// in on its next turn. Edda plays two directions.
 	CompulsionSpell = "compulsion"
 	CompelToward    = "compel-toward"
 	CompelAway      = "compel-away"
@@ -42,6 +42,9 @@ const (
 	// CalmIndifferent is the order a creature Calm Emotions made Indifferent
 	// follows: it stands down on each of its turns.
 	CalmIndifferent = "calm-indifferent"
+	// CalmWard is the spell cast around the caster for its other effect, which
+	// needs no ruled area.
+	CalmWard = "calm-ward"
 )
 
 // saveSpells are this wave's spells. The Circle path casts them all.
@@ -78,6 +81,8 @@ func saveChoices(id string) []SpellChoice {
 			{ID: CompelAway, Label: "Direction: away from you (Bonus Action; no slot)", Slotless: true},
 			{ID: CompelToward, Label: "Direction: toward you (Bonus Action; no slot)", Slotless: true},
 		}
+	case CalmEmotionsSpell:
+		return []SpellChoice{{ID: CalmWard, Label: "Around you: you and your allies are immune to Charmed and Frightened"}}
 	case HeatMetalSpell:
 		return []SpellChoice{
 			{ID: HeatWeapon, Label: "Heat the metal weapon it holds"},
@@ -119,6 +124,8 @@ type DivineWordEffect struct {
 	Dies       bool
 	Conditions []string
 	Seconds    int
+	// Span words Seconds.
+	Span string
 }
 
 // DivineWordAt reads the Divine Word Effects table (SRD 5.2.1 PDF p. 125).
@@ -127,11 +134,11 @@ func DivineWordAt(hp int) DivineWordEffect {
 	case hp <= 20:
 		return DivineWordEffect{Dies: true}
 	case hp <= 30:
-		return DivineWordEffect{Conditions: []string{ConditionBlinded, ConditionDeafened, ConditionStunned}, Seconds: 3600}
+		return DivineWordEffect{Conditions: []string{ConditionBlinded, ConditionDeafened, ConditionStunned}, Seconds: 3600, Span: "1 hour"}
 	case hp <= 40:
-		return DivineWordEffect{Conditions: []string{ConditionBlinded, ConditionDeafened}, Seconds: 600}
+		return DivineWordEffect{Conditions: []string{ConditionBlinded, ConditionDeafened}, Seconds: 600, Span: "10 minutes"}
 	case hp <= 50:
-		return DivineWordEffect{Conditions: []string{ConditionDeafened}, Seconds: 60}
+		return DivineWordEffect{Conditions: []string{ConditionDeafened}, Seconds: 60, Span: "1 minute"}
 	}
 	return DivineWordEffect{}
 }
@@ -183,7 +190,7 @@ func saveLine(spell, choice string) string {
 	case ContagionSpell:
 		return fmt.Sprintf("is Poisoned, with Disadvantage on %s saving throws meanwhile, and saves again at the end of each of its turns: three successes end the spell, three failures hold it for 7 days", strings.ToUpper(choice[:1])+choice[1:])
 	case CompulsionSpell:
-		return "is Charmed by you while you concentrate, for up to 1 minute: a Bonus Action on your later turns names the direction it must move in on its next turn, after which it saves again"
+		return "is Charmed by you while you concentrate, for up to 1 minute: a Bonus Action names the direction it must move in on its next turn, after which it saves again"
 	}
 	return ""
 }
