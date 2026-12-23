@@ -10,7 +10,7 @@ const athletics = {
 };
 
 for (const viewport of [{ width: 1440, height: 900, earlyFrame: false }, { width: 390, height: 844, earlyFrame: false }, { width: 390, height: 844, earlyFrame: true }]) {
-  test(`prepares the exact SRD Athletics text at ${viewport.width}px without websocket fallback${viewport.earlyFrame ? ' when a frame precedes the panel commit' : ''}`, async ({ page, game }) => {
+  test(`prepares the exact SRD Athletics text at ${viewport.width}px without a story turn${viewport.earlyFrame ? ' when a frame precedes the panel commit' : ''}`, async ({ page, game }) => {
     if (viewport.earlyFrame) {
       // A frame may run before React commits the newly selected panel. Model
       // that ordering without relying on CPU load or wall-clock timing.
@@ -44,7 +44,7 @@ for (const viewport of [{ width: 1440, height: 900, earlyFrame: false }, { width
     await signIn(page); await page.goto('/play/alpha');
     const input = page.getByLabel('Your move');
     await input.fill('Make an Athletics check');
-    await expect(page.getByRole('button', { name: 'Prepare action', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Send action', exact: true })).toBeEnabled();
     await input.press('Enter');
     await expect(page.getByRole('tab', { name: 'Character', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tabpanel', { name: 'Character', exact: true })).toBeFocused();
@@ -60,16 +60,20 @@ for (const viewport of [{ width: 1440, height: 900, earlyFrame: false }, { width
   });
 }
 
-test('keeps unsupported SRD text in the draft and never sends it to the websocket', async ({ page, game }) => {
+test('sends other SRD text as a story turn and prepares nothing', async ({ page, game }) => {
+  let prepared = 0;
   await page.route('**/api/v1/campaigns/alpha', route => route.fulfill({ json: { ...campaign(), rules_mode: 'crunch', rules_version: 'srd-5.2.1' } }));
   await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: srdCharacter() }));
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-end-turn' }, rules_version: 'srd-5.2.1', available: false, targets: [], options: [], costs: [], cost_status: 'encounter', source_ids: [] } }));
-  await page.route('**/api/v1/campaigns/alpha/character/action-preview', route => route.fulfill({ status: 400, json: { error: 'Use the exact supported text: Make an Athletics check.' } }));
+  await page.route('**/api/v1/campaigns/alpha/character/action-preview', route => { prepared++; return route.fulfill({ status: 400, json: { error: 'Use the exact supported text: Make an Athletics check.' } }); });
   await page.route('**/api/v1/campaigns/alpha/action**', route => route.fulfill({ json: null }));
   await signIn(page); await page.goto('/play/alpha');
   const input = page.getByLabel('Your move');
+  await expect(input).toBeEnabled();
   await input.fill('Make an athletics check'); await input.press('Enter');
-  await expect(page.getByText('Use the exact supported text: Make an Athletics check.', { exact: true })).toBeVisible();
-  await expect(input).toHaveValue('Make an athletics check');
-  expect(game.actions).toEqual([]);
+  await expect(page.getByText('You find a silver key.', { exact: true })).toBeVisible();
+  await expect(input).toHaveValue('');
+  await page.getByRole('region', { name: 'Suggested choices' }).getByRole('button', { name: /Inspect the key/ }).click();
+  await expect.poll(() => game.actions).toEqual(['Make an athletics check', 'Inspect the key']);
+  expect(prepared).toBe(0);
 });

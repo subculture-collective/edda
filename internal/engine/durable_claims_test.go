@@ -1,6 +1,12 @@
 package engine
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
+)
 
 func TestAuditDurableClaimsFlagsMissingMovement(t *testing.T) {
 	issues := AuditDurableClaims("You arrive at the Lower Tier Corridor.", nil, []string{"move_player", "create_location"})
@@ -217,5 +223,24 @@ func TestAuditDurableClaimsRejectsHostileDroneWithoutLock(t *testing.T) {
 	issues := AuditDurableClaims("The drone hangs in the corridor, a hostile presence overhead.", nil, []string{"initiate_combat"})
 	if len(issues) != 0 {
 		t.Fatalf("expected no combat issue, got %#v", issues)
+	}
+}
+
+// The player's sheet plays the fights of an SRD 5.2.1 campaign, so the story
+// may say that one is over. An item still needs its tool.
+func TestAuditDurableClaimsTrustsTheSheetsFights(t *testing.T) {
+	story := []string{domain.RequestCheckTool, "move_player"}
+	if issues := AuditDurableClaims("The fight ends as suddenly as it began.", nil, story); len(issues) != 0 {
+		t.Fatalf("a fight the sheet played: %#v", issues)
+	}
+	if issues := AuditDurableClaims("The fight ends. The ring is now in your inventory.", nil, story); len(issues) != 1 || issues[0].Kind != DurableClaimInventoryCreated {
+		t.Fatalf("an item nothing granted: %#v", issues)
+	}
+	fallen := &llm.Response{Content: "The fight ends. The road is quiet.\n\nChoices:\n1. Go on.\n2. Search the ditch.\n3. Rest."}
+	if err := validateRecoveryNarration(fallen, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateRecoveryNarration(fallen, nil, false); !errors.Is(err, ErrUnresolvedDurableClaims) {
+		t.Fatalf("legacy recovery: %v", err)
 	}
 }

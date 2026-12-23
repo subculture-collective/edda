@@ -98,10 +98,9 @@ A character that is dead, at 0 HP or Unconscious cannot act, so a free-text
 turn never reaches the model. The web story and the TUI show the reason and
 point to the `death-save` action (or, in an encounter, to ending the turn).
 The check reads the same `srd521_death_saves` and condition state as the
-rules actions. SRD 5.2.1 campaigns already refuse every free-text turn with a
-generic guard; this reason replaces it while the character cannot act. A
-[pending Counterspell decision](counterspell-window.md) comes first. Edda
-has no mode in which the model narrates the world while the player waits.
+rules actions. A [pending Counterspell decision](counterspell-window.md) comes
+first. [Story turns](srd-5.2.1-story-turns.md#when-a-story-turn-is-refused)
+lists the other reasons. Edda has no mode in which the model narrates the world while the player waits.
 
 ## Characters left at 0 HP by older builds
 

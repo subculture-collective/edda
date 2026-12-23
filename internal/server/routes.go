@@ -335,7 +335,9 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Get("/codex/beliefs", worldH.ListKnownBeliefSystems)
 						campaign.Get("/codex/economies", worldH.ListKnownEconomicSystems)
 						campaign.Get("/map", worldH.GetMapData)
-						campaign.With(needsModel).Post("/action", handlers.LegacyRulesWrite, actionH.ProcessAction)
+						// Tells the story. In an SRD 5.2.1 campaign the engine offers the
+						// storyteller only tools that leave the rules state alone.
+						campaign.With(needsModel).Post("/action", handlers.AnyRulesWrite, actionH.ProcessAction)
 						// Runs a typed action that the engine validates against the campaign's
 						// own rules.
 						campaign.With(needsModel).Post("/action/confirm", handlers.AnyRulesWrite, actionH.ConfirmAction)

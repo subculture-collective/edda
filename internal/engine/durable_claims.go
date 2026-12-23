@@ -2,7 +2,10 @@ package engine
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 )
 
 type DurableClaimKind string
@@ -23,9 +26,12 @@ type DurableClaimIssue struct {
 	Message string
 }
 
+// AuditDurableClaims lists what the narrative says happened without a tool that
+// did it. advertised names the tools of the turn. Where the player's sheet plays
+// the fights, the story may say that one is over: the sheet recorded it.
 func AuditDurableClaims(narrative string, applied []AppliedToolCall, advertised []string) []DurableClaimIssue {
 	lower := strings.ToLower(narrative)
-	_ = advertised
+	sheetFights := slices.Contains(advertised, domain.RequestCheckTool)
 
 	var sawMovePlayer bool
 	var sawCreateLocationMove bool
@@ -84,7 +90,7 @@ func AuditDurableClaims(narrative string, applied []AppliedToolCall, advertised 
 	if claimsCombatStarted(lower) && !sawCombatStartTool {
 		issues = append(issues, DurableClaimIssue{Kind: DurableClaimCombatStarted, Message: "narrative claims combat start without matching applied combat tool"})
 	}
-	if claimsCombatResolved(lower) && !sawCombatResolveTool {
+	if claimsCombatResolved(lower) && !sawCombatResolveTool && !sheetFights {
 		issues = append(issues, DurableClaimIssue{Kind: DurableClaimCombatResolved, Message: "narrative claims combat resolution without matching applied combat tool"})
 	}
 	return issues

@@ -25,6 +25,8 @@ front:
 - `/faith` and `/end-concentration` name their caster by ID, so they take no
   `/as`.
 - Free text takes no `/as`. A turn is always played by the current character.
+- `/roll` prepares the [check the story asks for](srd-5.2.1-story-turns.md), as
+  the character it was asked of, so it takes no `/as`.
 
 The commands that take `/as` are `/light`, `/cover-light`, `/uncover-light`,
 `/dismiss-light`, `/detect-magic`, `/study-detect-magic`, `/bless`,

@@ -364,6 +364,20 @@ export interface CharacterResponse {
   current_location_id?: string;
   /** The saved name is blank and this server can save a new one. Older servers omit it. */
   needs_name?: boolean;
+  /** The check an SRD 5.2.1 storyteller waits for. */
+  asked_check?: AskedCheck;
+}
+
+/** An ability check or saving throw the story asked for and has not taken up yet. The server never sends its DC. */
+export interface AskedCheck {
+  kind: 'ability-check' | 'saving-throw';
+  ability: string;
+  skill?: string;
+  label: string;
+  reason: string;
+  status: 'waiting' | 'success' | 'failure';
+  /** Absent while waiting, or when a condition failed the check without a roll. */
+  total?: number;
 }
 
 export interface CharacterRenameRequest {

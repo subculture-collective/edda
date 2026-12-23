@@ -297,6 +297,8 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 	}
 	last := applied[len(applied)-1]
 	switch last.Tool {
+	case tools.RequestCheckToolName:
+		return "The outcome is uncertain. Roll for it."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)
@@ -600,7 +602,7 @@ func (tp *TurnProcessor) repairDurableClaims(ctx context.Context, messages []llm
 	if !durableRequirementsSatisfied(applied, requirements) {
 		return "", nil, fmt.Errorf("%w: repair did not satisfy required durable tool calls", ErrUnresolvedDurableClaims)
 	}
-	if len(AuditDurableClaims(repairedNarrative, applied, advertisedToolNames(repairTools))) > 0 {
+	if len(AuditDurableClaims(repairedNarrative, applied, advertisedToolNames(availableTools))) > 0 {
 		return "", nil, fmt.Errorf("%w: repair narrative still contains unbacked claims", ErrUnresolvedDurableClaims)
 	}
 	return repairedNarrative, applied, nil
@@ -684,7 +686,7 @@ func (tp *TurnProcessor) finalizeResponseState(ctx context.Context, messages []l
 			if errors.Is(err, ErrTurnPersistence) {
 				return "", applied, err
 			}
-			fallback, fallbackErr := tp.rewriteUnsafeDurableClaimsAsProvisional(ctx, messages, narrative, applied, issues, err)
+			fallback, fallbackErr := tp.rewriteUnsafeDurableClaimsAsProvisional(ctx, messages, availableTools, narrative, applied, issues, err)
 			if fallbackErr != nil {
 				return "", nil, err
 			}
@@ -698,7 +700,7 @@ func (tp *TurnProcessor) finalizeResponseState(ctx context.Context, messages []l
 	return narrative, applied, nil
 }
 
-func (tp *TurnProcessor) rewriteUnsafeDurableClaimsAsProvisional(ctx context.Context, messages []llm.Message, narrative string, applied []AppliedToolCall, issues []DurableClaimIssue, repairErr error) (string, error) {
+func (tp *TurnProcessor) rewriteUnsafeDurableClaimsAsProvisional(ctx context.Context, messages []llm.Message, availableTools []llm.Tool, narrative string, applied []AppliedToolCall, issues []DurableClaimIssue, repairErr error) (string, error) {
 	rewriteMessages := make([]llm.Message, len(messages), len(messages)+2)
 	copy(rewriteMessages, messages)
 	rewriteMessages = append(rewriteMessages, llm.Message{Role: llm.RoleAssistant, Content: narrative})
@@ -713,7 +715,7 @@ func (tp *TurnProcessor) rewriteUnsafeDurableClaimsAsProvisional(ctx context.Con
 	if rewritten == "" {
 		return "", ErrEmptyTurnResponse
 	}
-	if remaining := AuditDurableClaims(rewritten, applied, nil); len(remaining) > 0 {
+	if remaining := AuditDurableClaims(rewritten, applied, advertisedToolNames(availableTools)); len(remaining) > 0 {
 		tp.logger.Warn("durable-claim provisional rewrite still has unbacked claims", "issues", remaining)
 		return "", ErrUnresolvedDurableClaims
 	}

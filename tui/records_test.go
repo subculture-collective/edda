@@ -198,6 +198,7 @@ func TestTabsRefreshWhenATurnOrConfirmedActionEnds(t *testing.T) {
 		"detect magic":                 detectMagicConfirmedMsg{result: done},
 		"fall":                         fallConfirmedMsg{result: done},
 		"death save":                   deathSaveConfirmedMsg{result: done},
+		"asked check":                  rollConfirmedMsg{result: done},
 		"exploration":                  explorationConfirmedMsg{control: doorControl, result: done},
 		"action with uncertain result": lightConfirmedMsg{err: failed},
 	} {

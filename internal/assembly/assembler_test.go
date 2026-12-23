@@ -606,3 +606,29 @@ func TestTools_ReturnsRegisteredTools(t *testing.T) {
 		t.Errorf("unexpected tool names: %v", got)
 	}
 }
+
+func TestSRDSystemMessage(t *testing.T) {
+	state := makeState()
+	state.Campaign.RulesVersion = domain.RulesVersionSRD521
+	state.RulesMode = "crunch"
+	system := func() string { return NewContextAssembler(nil).AssembleContext(state, nil, "Go on")[0].Content }
+	if got := system(); !strings.HasPrefix(got, prompt.GameMasterSRD) || strings.Contains(got, "Rules Mode") || strings.Contains(got, "## Asked Check") || !strings.Contains(got, "Thornwood Village") {
+		t.Fatalf("system message:\n%s", got)
+	}
+	asked := &game.AskedCheck{Kind: "ability-check", Ability: "wisdom", Skill: "perception", DC: 15, Reason: "Spot the watcher"}
+	state.AskedCheck = asked
+	for _, tc := range []struct {
+		set  func()
+		want string
+	}{
+		{func() {}, "The player has not rolled it."},
+		{func() { asked.Rolled, asked.Total, asked.Success = true, 17, true }, "The player rolled 17: success."},
+		{func() { asked.Total, asked.Success = 6, false }, "The player rolled 6: failure."},
+		{func() { asked.Note = "you are Blinded" }, "It failed without a roll (you are Blinded)."},
+	} {
+		tc.set()
+		if got := system(); !strings.Contains(got, "You asked for a Wisdom (Perception) check, DC 15: Spot the watcher\n"+tc.want) {
+			t.Errorf("want %q in:\n%s", tc.want, got[len(prompt.GameMasterSRD):])
+		}
+	}
+}

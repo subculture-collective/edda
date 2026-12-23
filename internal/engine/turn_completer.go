@@ -36,8 +36,9 @@ func (c *TurnCompleter) CompleteAndPersist(ctx context.Context, tc *TurnContext)
 		return fmt.Errorf("complete turn: %w", err)
 	}
 
-	// If no choices were parsed from the narrative, ask the model to generate some.
-	if len(choices) == 0 && c.provider != nil {
+	// If no choices were parsed from the narrative, ask the model to generate
+	// some. A check to roll is the player's next step, so it needs none.
+	if len(choices) == 0 && c.provider != nil && !hasApplied(tc.Applied, domain.RequestCheckTool) {
 		generated, genErr := c.generateChoices(ctx, tc.Narrative)
 		if genErr == nil && len(generated) > 0 {
 			choices = generated

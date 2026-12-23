@@ -28,7 +28,9 @@ remaining work in the `Tracker: …` issues; see
 - **Narrative turns:** each action gets a streamed game-master response,
   followed by choices and updated state. The game master changes the world
   through typed tools (damage, conditions, experience, time, quests and more)
-  rather than free text alone.
+  rather than free text alone. In an SRD 5.2.1 campaign it tells the story and
+  asks for checks, and the rules engine keeps the character
+  ([story turns](docs/srd-5.2.1-story-turns.md)).
 - **Quests and objectives**, with branching quests, history and notes.
 - **Character sheet:** abilities, skills, feats, inventory and progression.
 - **Combat** with rounds and tracked combat state.

@@ -134,6 +134,10 @@ type App struct {
 	crawlRequest  *engine.PreparedAction
 	// deathSaveRequest is the previewed Death Saving Throw awaiting confirmation.
 	deathSaveRequest *engine.PreparedAction
+	// rollRequest is the previewed check the story asked for, awaiting
+	// confirmation. askedNotice waits for the narration that asks for it.
+	rollRequest *engine.PreparedAction
+	askedNotice string
 	// creationChoiceRequest is the previewed starting equipment or subclass
 	// awaiting confirmation.
 	creationChoiceRequest *engine.PreparedAction
@@ -210,7 +214,7 @@ func NewAppWithEngine(cfg config.Config, campaign statedb.Campaign, ctx context.
 	// Seed the narrative log with a welcome message for the selected campaign.
 	nv.AddEntry(narrative.Entry{
 		Kind: narrative.KindSystem,
-		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /choices: open choices such as starting equipment · /advance: gain a level · /fight: encounters · /spell: cast a spell · /hold and /stow: items in hand · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /action-surge: Action Surge in an encounter · /easy-athletics: Athletics check, DC 10 · /fall: resolve a declared fall · /saving-throw: save against a declared effect · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /mounts: animals, vehicles and ships · /craft: crafting projects · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
+		Text: fmt.Sprintf("Welcome to Edda  ·  Provider: %s · /roll: the check the story asks for · /choices: open choices such as starting equipment · /advance: gain a level · /fight: encounters · /spell: cast a spell · /hold and /stow: items in hand · /light: Light cantrip · /detect-magic: Magic Initiate Detect Magic · /action-surge: Action Surge in an encounter · /easy-athletics: Athletics check, DC 10 · /fall: resolve a declared fall · /saving-throw: save against a declared effect · /death-save: Death Saving Throw at 0 HP · /coins: coins, charges and trades · /mounts: animals, vehicles and ships · /craft: crafting projects · /as <name> <command>: act as a character other than your newest", cfg.LLM.Provider),
 	})
 	if campaign.Name != "" {
 		nv.AddEntry(narrative.Entry{
@@ -312,6 +316,9 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, cmd
 	}
 	if cmd, handled := a.updateDeathSave(msg); handled {
+		return a, cmd
+	}
+	if cmd, handled := a.updateRoll(msg); handled {
 		return a, cmd
 	}
 	if cmd, handled := a.updateSpiritGuardians(msg); handled {
@@ -668,6 +675,11 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.turnBusy {
 			return a, nil
 		}
+		// A mistyped command is not something the character does.
+		if input := strings.TrimSpace(msg.Input); strings.HasPrefix(input, "/") {
+			a.systemSay(fmt.Sprintf("Nothing was sent: %q is not a command.", input))
+			return a, nil
+		}
 		if nv := a.narrativeView(); nv != nil {
 			a.logger().Info("processing player input",
 				"campaign_id", dbutil.FromPgtype(a.campaign.ID),
@@ -721,9 +733,11 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			"tool_calls", len(msg.result.AppliedToolCalls),
 		)
 
+		a.askedNotice = askedCheckNotice(msg.result.AppliedToolCalls)
 		if msg.result.Narrative == "" {
 			a.turnBusy = false
 			nv.SetChoices(msg.result.Choices)
+			a.sayAskedCheck()
 			return a, nil
 		}
 
@@ -746,6 +760,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if nv := a.narrativeView(); nv != nil {
 			nv.SetChoices(msg.choices)
 		}
+		a.sayAskedCheck()
 		return a, nil
 
 	case msgs.NavigateBackMsg:

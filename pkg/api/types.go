@@ -77,6 +77,33 @@ type CharacterResponse struct {
 	// NeedsName is set when the saved name is blank. It also tells a client that
 	// this server has PUT /campaigns/{id}/character/name to save one.
 	NeedsName bool `json:"needs_name,omitempty"`
+	// AskedCheck is the check an SRD 5.2.1 storyteller waits for.
+	AskedCheck *AskedCheck `json:"asked_check,omitempty"`
+}
+
+// The states of an AskedCheck.
+const (
+	AskedCheckWaiting = "waiting"
+	AskedCheckSuccess = "success"
+	AskedCheckFailure = "failure"
+)
+
+// AskedCheck is the ability check or saving throw the storyteller asked for
+// and the story has not taken up yet. The player rolls it as a prepared action
+// with the same kind, ability and skill, then sends the next story turn. It
+// never holds the DC.
+type AskedCheck struct {
+	Kind    string `json:"kind"`
+	Ability string `json:"ability"`
+	Skill   string `json:"skill,omitempty"`
+	// Label names the check, such as "Dexterity (Stealth) check".
+	Label  string `json:"label"`
+	Reason string `json:"reason"`
+	// Status is waiting until the player rolls, then success or failure.
+	Status string `json:"status"`
+	// Total is the roll's total, absent while waiting or when a condition
+	// failed the check without a roll.
+	Total *int `json:"total,omitempty"`
 }
 
 // CharacterRenameRequest saves a new name for one of a campaign's characters.

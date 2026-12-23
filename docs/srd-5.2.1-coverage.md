@@ -33,7 +33,8 @@ changing register statuses or closing tracker issues alone cannot open the gate.
 The exact composer request **Make an Athletics check** prepares the same
 Athletics intent as the character sheet for the supported build. It shows a
 read-only preview first; the existing explicit Confirm action remains the only
-mutation. Other text requests receive a clarification and stay in the draft.
-Legacy campaigns keep their existing narrative WebSocket behavior. This
-bounded entry point does not enable general SRD narrative adjudication, remove
-the legacy mutation guard, or promote a whole rules family.
+mutation. Any other text is a [story turn](srd-5.2.1-story-turns.md): the model
+tells the story and may ask for a check, and only the rules engine changes the
+character. Legacy campaigns keep their existing narrative WebSocket behavior.
+Neither entry point removes the legacy mutation guard or promotes a whole rules
+family.

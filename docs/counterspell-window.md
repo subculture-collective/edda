@@ -51,9 +51,7 @@ at 0 HP holds nothing.
 A free-text turn waits too. The shared turn path refuses it before the model
 runs and saves nothing, and the web story and the TUI show the reason the other
 actions give. It does not resolve the window: only an explicit react or decline
-does. SRD 5.2.1 campaigns, the only ones that can hold an attempt, already
-refuse every free-text turn with a generic guard. This reason replaces it while
-the attempt is pending, and it also replaces the
+does. Only SRD 5.2.1 campaigns can hold an attempt. This reason replaces the
 [reason for a character that cannot act](zero-hp.md#free-text-turns), because
 the death save that reason points to is held as well.
 

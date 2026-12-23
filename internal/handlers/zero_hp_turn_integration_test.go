@@ -12,7 +12,6 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/config"
-	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -50,9 +49,12 @@ func TestIntegrationZeroHPRefusesNarrativeTurns(t *testing.T) {
 			t.Fatalf("want cannot act %q: %v", want, err)
 		}
 	}
-	// A character with HP keeps the existing SRD guard against legacy turns.
-	if err := f.narrativeTurnError(); !errors.Is(err, domain.ErrLegacyRulesMutation) || errors.Is(err, engine.ErrPlayerCannotAct) {
-		t.Fatalf("healthy turn: %v", err)
+	// A character with HP reaches the storyteller.
+	storyteller := &qualificationProvider{}
+	e, err := engine.New(testPool, storyteller, config.LLMConfig{})
+	f.must(err)
+	if _, err := e.ProcessTurn(context.Background(), f.campaign, "I get up and run"); err == nil || errors.Is(err, engine.ErrPlayerCannotAct) || storyteller.calls.Load() != 1 {
+		t.Fatalf("healthy turn: %v model=%d", err, storyteller.calls.Load())
 	}
 	f.dropByFall("f1")
 	cannotAct("Unconscious at 0 HP")
@@ -62,7 +64,7 @@ func TestIntegrationZeroHPRefusesNarrativeTurns(t *testing.T) {
 		f.must(err)
 	}
 	cannotAct("Stable")
-	_, err := testPool.Exec(context.Background(), `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_death_saves}','{"failures":3,"dead":true}') WHERE id=$1`, f.actor)
+	_, err = testPool.Exec(context.Background(), `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_death_saves}','{"failures":3,"dead":true}') WHERE id=$1`, f.actor)
 	f.must(err)
 	cannotAct("dead")
 }

@@ -25,7 +25,7 @@ type Handler func(ctx context.Context, args map[string]any) (*ToolResult, error)
 // Registry stores tool definitions and their handlers.
 type Registry struct {
 	aroundExecute func(context.Context, string, map[string]any, Handler) (*ToolResult, error)
-	beforeExecute func(context.Context) error
+	beforeExecute func(context.Context, string, map[string]any) error
 	tools         []llm.Tool
 	handlers      map[string]Handler
 	metas         map[string]ToolMeta
@@ -176,7 +176,7 @@ func (r *Registry) Execute(ctx context.Context, name string, args map[string]any
 		return nil, fmt.Errorf("tool %q is not registered", name)
 	}
 	if r.beforeExecute != nil {
-		if err := r.beforeExecute(ctx); err != nil {
+		if err := r.beforeExecute(ctx, name, args); err != nil {
 			return nil, err
 		}
 	}

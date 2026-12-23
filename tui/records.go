@@ -67,7 +67,7 @@ func (v recordViews) notify(notice string) {
 func changesRecords(msg tea.Msg) bool {
 	switch msg.(type) {
 	case msgs.RefreshRecordsMsg, gmSavedMsg, gmBookStudySavedMsg, turnProcessedMsg, surgeConfirmedMsg, tacticalConfirmedMsg, faithConfirmedMsg,
-		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg,
+		lightConfirmedMsg, detectMagicConfirmedMsg, fallConfirmedMsg, deathSaveConfirmedMsg, rollConfirmedMsg,
 		explorationConfirmedMsg, coinConfirmedMsg, packConfirmedMsg, guardiansConfirmedMsg, loadConfirmedMsg,
 		saveDamageConfirmedMsg, creationChoiceConfirmedMsg:
 		return true

@@ -31,6 +31,8 @@ var toolMetas = []tools.ToolMeta{
 	{Name: "search_memory", Category: tools.CategoryBase},
 	{Name: "advance_time", Category: tools.CategoryBase},
 	{Name: "rest", Category: tools.CategoryBase},
+	// request_check exists only in SRD 5.2.1 campaigns.
+	{Name: tools.RequestCheckToolName, Category: tools.CategoryBase},
 
 	// ── Combat ──────────────────────────────────────────────────────
 	// initiate_combat is CategoryExploration because it is available
@@ -81,7 +83,7 @@ var toolMetas = []tools.ToolMeta{
 // if any registration fails. The embedder may be nil; tools that support
 // auto-embedding will skip it when nil.
 func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedder tools.Embedder, searcher tools.SearchMemorySearcher, timeDB ...tools.TimeStore) error {
-	registry.RequireLegacyCampaign(queries)
+	registry.GuardCampaignRules(queries)
 	locSvc := game.NewLocationService(queries)
 	var stateStore *game.StateStore
 	if len(timeDB) > 0 && timeDB[0] != nil {
@@ -107,6 +109,7 @@ func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedde
 	errs = appendErr(errs, tools.RegisterModifyItem(registry, invSvc))
 	errs = appendErr(errs, tools.RegisterCreateItem(registry, invSvc))
 	errs = appendErr(errs, tools.RegisterRollDice(registry))
+	errs = appendErr(errs, tools.RegisterRequestCheck(registry))
 	errs = appendErr(errs, tools.RegisterUpdateNPC(registry, npcSvc))
 	errs = appendErr(errs, tools.RegisterInitiateCombat(registry, combatSvc))
 	errs = appendErr(errs, tools.RegisterCreateLanguage(registry, worldSvc, worldSvc, embedder))

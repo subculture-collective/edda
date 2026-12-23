@@ -138,7 +138,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /locations/{lid}/routes/{to}":         handlers.AnyRulesWrite,
 	"POST /quests/{qid}/notes":                 handlers.LegacyRulesWrite,
 	"DELETE /quests/{qid}/notes/{noteID}":      handlers.LegacyRulesWrite,
-	"POST /action":                             handlers.LegacyRulesWrite,
+	"POST /action":                             handlers.AnyRulesWrite,
 	"POST /action/confirm":                     handlers.AnyRulesWrite,
 	"POST /saves":                              handlers.LegacyRulesWrite,
 	"POST /start-over":                         handlers.LegacyRulesWrite,

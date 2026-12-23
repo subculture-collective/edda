@@ -103,18 +103,19 @@ func TestIntegrationDeclaredSliceQualification(t *testing.T) {
 		if err := testPool.QueryRow(ctx, `SELECT row_to_json(p)::text FROM player_characters p WHERE id=$1`, pc.ID).Scan(&before); err != nil {
 			t.Fatal(err)
 		}
-		var writesBefore, writesAfter int
-		if err := testPool.QueryRow(ctx, `SELECT (SELECT count(*) FROM session_logs WHERE campaign_id=$1)+(SELECT count(*) FROM turn_attempts WHERE campaign_id=$1)`, dbutil.ToPgtype(campaign)).Scan(&writesBefore); err != nil {
+		var turnsBefore, turnsAfter int
+		if err := testPool.QueryRow(ctx, `SELECT count(*) FROM session_logs WHERE campaign_id=$1`, dbutil.ToPgtype(campaign)).Scan(&turnsBefore); err != nil {
 			t.Fatal(err)
 		}
+		// A story turn whose model call fails rolls nothing and changes nothing.
 		provider := &qualificationProvider{}
 		guardDice := &confirmationDice{}
 		e, err := engine.New(testPool, provider, config.LLMConfig{}, engine.WithActionDice(guardDice))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.ProcessTurn(ctx, campaign, "Inspect the gate"); !errors.Is(err, domain.ErrLegacyRulesMutation) {
-			t.Fatalf("turn error=%v", err)
+		if _, err := e.ProcessTurn(ctx, campaign, "Inspect the gate"); err == nil || errors.Is(err, domain.ErrLegacyRulesMutation) || provider.calls.Load() != 1 {
+			t.Fatalf("turn error=%v model=%d", err, provider.calls.Load())
 		}
 		stream, err := e.ProcessTurnStream(ctx, campaign, "Inspect the gate")
 		if err != nil {
@@ -126,11 +127,11 @@ func TestIntegrationDeclaredSliceQualification(t *testing.T) {
 				streamErr = event.Err
 			}
 		}
-		if !errors.Is(streamErr, domain.ErrLegacyRulesMutation) || provider.calls.Load() != 0 || guardDice.rolls.Load() != 0 {
+		if streamErr == nil || errors.Is(streamErr, domain.ErrLegacyRulesMutation) || provider.calls.Load() != 2 || guardDice.rolls.Load() != 0 {
 			t.Fatalf("stream=%v model=%d rolls=%d", streamErr, provider.calls.Load(), guardDice.rolls.Load())
 		}
-		if err := testPool.QueryRow(ctx, `SELECT (SELECT count(*) FROM session_logs WHERE campaign_id=$1)+(SELECT count(*) FROM turn_attempts WHERE campaign_id=$1)`, dbutil.ToPgtype(campaign)).Scan(&writesAfter); err != nil || writesAfter != writesBefore {
-			t.Fatalf("writes before=%d after=%d err=%v", writesBefore, writesAfter, err)
+		if err := testPool.QueryRow(ctx, `SELECT count(*) FROM session_logs WHERE campaign_id=$1`, dbutil.ToPgtype(campaign)).Scan(&turnsAfter); err != nil || turnsAfter != turnsBefore {
+			t.Fatalf("turns before=%d after=%d err=%v", turnsBefore, turnsAfter, err)
 		}
 		if err := testPool.QueryRow(ctx, `SELECT row_to_json(p)::text FROM player_characters p WHERE id=$1`, pc.ID).Scan(&after); err != nil || after != before {
 			t.Fatalf("state changed before=%q after=%q err=%v", before, after, err)
