@@ -192,6 +192,20 @@ func allocationLines(crunch *game.Allocations) []string {
 
 var abilityOrder = []string{"strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"}
 
+// speciesCommands are the terminal commands that use a species trait.
+var speciesCommands = map[string]string{
+	srd521.TraitDragonbornBreath: "/fight breath cone or /fight breath line",
+	srd521.TraitDraconicFlight:   "/fight wings",
+	srd521.TraitAdrenalineRush:   "/fight rush",
+	srd521.TraitCloudsJaunt:      "/fight jaunt",
+	srd521.TraitFiresBurn:        "/fight boon after a hit",
+	srd521.TraitFrostsChill:      "/fight boon after a hit",
+	srd521.TraitHillsTumble:      "/fight boon after a hit",
+	srd521.TraitStonesEndurance:  "/fight stones-endurance when hit",
+	srd521.TraitStormsThunder:    "/fight storms-thunder when hit",
+	srd521.TraitLargeForm:        "/fight large-form",
+}
+
 // rulesLines shows the server-derived values; it computes none of them.
 func rulesLines(sheet *srd521.CharacterSheet) []string {
 	var lines []string
@@ -447,10 +461,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on a declared save in the web client only"
 			case capability.ID == srd521.FeatureReliableTalent && srd521.IsRogueFixture(sheet):
 				support = "supported on proficient skill checks"
-			case capability.Playable && slices.Contains([]string{srd521.TraitDragonbornBreath, srd521.TraitAdrenalineRush}, capability.ID):
-				support = "supported in web client encounters; the TUI has none"
-			case capability.Playable && capability.ID == srd521.TraitDraconicFlight:
-				support = "web client only; the TUI has no command"
+			case capability.Playable && speciesCommands[capability.ID] != "":
+				support = "use " + speciesCommands[capability.ID]
 			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
 				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":

@@ -47,6 +47,10 @@ func TestIntegrationTieflingRebukesWithoutASlot(t *testing.T) {
 	if !p.Available || !slices.Equal(p.Costs, []game.ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: "species-spell-hellish-rebuke", Amount: 1}}) || !strings.Contains(strings.Join(p.Options, " "), "2d10 Fire") {
 		t.Fatalf("preview: %+v", p)
 	}
+	// The terminal's /fight rebuke previews the same cast.
+	if q, err := e.engine().PreviewFight(t.Context(), e.campaign, game.ActionIntent{Kind: free.Kind, EntryID: free.EntryID, SlotLevel: free.SlotLevel}); err != nil || q.Intent != free || q.ExpectedRevision != p.ExpectedRevision {
+		t.Fatalf("terminal preview: %+v %v", q, err)
+	}
 	// A failed save (1 + 1) takes two 10s, which kills the foe and ends the fight.
 	e.exec(`UPDATE npcs SET hp=20 WHERE id=$1`, rival)
 	rebuke := func() (srd521.CohortCastReceipt, string) {

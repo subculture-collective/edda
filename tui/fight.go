@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,13 +14,76 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
-const fightUsage = "Use /fight to list creatures, /fight TARGET-ID [WEAPON-ID] to roll Initiative, or /fight approach|retreat|move|end-turn on your turn, or /fight react|decline when a creature gives you a reaction; then /confirm-fight or /cancel-fight. A Goliath also has /fight boon [TARGET-ID] after a hit, /fight jaunt, /fight large-form [end], /fight stones-endurance and /fight storms-thunder."
+const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
+	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn.\n" +
+	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down.\n" +
+	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
+	"Then /confirm-fight or /cancel-fight."
 
-// goliathMoves are the Goliath's traits /fight previews.
-var goliathMoves = map[string]string{"boon": combat.EncounterGiantBoon, "jaunt": combat.EncounterCloudsJaunt, "large-form": combat.EncounterLargeForm, "stones-endurance": combat.EncounterStonesEndurance, "storms-thunder": combat.EncounterStormsThunder}
+// fightMoves are the steps /fight previews that name nothing else.
+var fightMoves = map[string]game.ActionIntent{
+	"dash":                 {Kind: combat.EncounterDash},
+	"dodge":                {Kind: combat.EncounterDodge},
+	"disengage":            {Kind: combat.EncounterDisengage},
+	"hide":                 {Kind: combat.EncounterHide},
+	"deflect":              {Kind: combat.EncounterDeflect},
+	"uncanny-dodge":        {Kind: combat.EncounterUncannyDodge},
+	"cutting-words attack": {Kind: combat.EncounterCuttingWords, EntryID: "attack"},
+	"cutting-words damage": {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
+	"hunters-defense":      {Kind: combat.EncounterHuntersDefense},
+	// An Infernal Tiefling casts Hellish Rebuke once without a slot.
+	"rebuke":           {Kind: combat.EncounterHellishRebuke, EntryID: srd521.CohortSpecies, SlotLevel: 1},
+	"breath cone":      {Kind: combat.EncounterBreathWeapon, EntryID: srd521.BreathWeaponCone},
+	"breath line":      {Kind: combat.EncounterBreathWeapon, EntryID: srd521.BreathWeaponLine},
+	"wings":            {Kind: combat.EncounterDraconicFlight},
+	"wings dismiss":    {Kind: combat.EncounterDraconicFlight, EntryID: srd521.DraconicFlightDismissEntry},
+	"rush":             {Kind: combat.EncounterDash, EntryID: srd521.AdrenalineRushEntry},
+	"boon":             {Kind: combat.EncounterGiantBoon},
+	"jaunt":            {Kind: combat.EncounterCloudsJaunt},
+	"large-form":       {Kind: combat.EncounterLargeForm},
+	"large-form end":   {Kind: combat.EncounterLargeForm, EntryID: srd521.LargeFormEndEntry},
+	"stones-endurance": {Kind: combat.EncounterStonesEndurance},
+	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
+}
+
+// fightSpells are the reaction spells /fight casts with a slot.
+var fightSpells = map[string]string{"rebuke": combat.EncounterHellishRebuke, "shield": combat.EncounterShield, "counterspell": combat.EncounterCounterspell}
+
+// fightIntent reads the words after /fight. target is the creature to fight or
+// to use a Goliath's boon on.
+func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok bool) {
+	if len(words) == 0 {
+		return game.ActionIntent{Kind: combat.EncounterStart}, uuid.Nil, true
+	}
+	if move, known := fightMoves[strings.Join(words, " ")]; known {
+		return move, uuid.Nil, true
+	}
+	if len(words) == 1 && guardiansMoves[words[0]] != "" {
+		return game.ActionIntent{Kind: guardiansMoves[words[0]]}, uuid.Nil, true
+	}
+	if len(words) > 2 {
+		return intent, uuid.Nil, false
+	}
+	last := ""
+	if len(words) == 2 {
+		last = words[1]
+	}
+	switch kind := fightSpells[words[0]]; {
+	case kind != "":
+		slot, err := strconv.Atoi(last)
+		return game.ActionIntent{Kind: kind, SlotLevel: slot}, uuid.Nil, err == nil && slot >= 1 && slot <= 9
+	case words[0] == "react":
+		return game.ActionIntent{Kind: combat.EncounterReact, EntryID: last}, uuid.Nil, last == "" || uuid.Validate(last) == nil
+	case words[0] == "boon":
+		target, err := uuid.Parse(last)
+		return game.ActionIntent{Kind: combat.EncounterGiantBoon}, target, err == nil
+	}
+	target, err := uuid.Parse(words[0])
+	return game.ActionIntent{Kind: combat.EncounterStart, EntryID: last}, target, err == nil && target != uuid.Nil && (last == "" || uuid.Validate(last) == nil)
+}
 
 type fightEngine interface {
-	PreviewFight(context.Context, uuid.UUID, string, string) (*game.ActionPreview, error)
+	PreviewFight(context.Context, uuid.UUID, game.ActionIntent) (*game.ActionPreview, error)
 }
 
 type fightPreparedMsg struct {
@@ -32,44 +96,14 @@ type fightPreparedMsg struct {
 // previewFight reads "/fight ..." and previews what it names.
 func (a *App) previewFight(ctx context.Context, campaign uuid.UUID, fields []string) tea.Cmd {
 	se, ok := a.engine.(fightEngine)
-	kind, weapon, target := combat.EncounterStart, "", uuid.Nil
-	valid := ok && len(fields) <= 3
-	if valid && len(fields) > 1 && fields[1] == "react" {
-		kind = combat.EncounterReact
-		if len(fields) == 3 {
-			weapon = fields[2]
-			valid = uuid.Validate(weapon) == nil
-		}
-	} else if valid && len(fields) == 2 && guardiansMoves[fields[1]] != "" {
-		kind = guardiansMoves[fields[1]]
-	} else if valid && len(fields) > 1 && goliathMoves[fields[1]] != "" {
-		kind = goliathMoves[fields[1]]
-		if len(fields) == 3 {
-			switch {
-			case kind == combat.EncounterLargeForm && fields[2] == srd521.LargeFormEndEntry:
-				weapon = fields[2]
-			case kind == combat.EncounterGiantBoon && uuid.Validate(fields[2]) == nil:
-				target = uuid.MustParse(fields[2])
-			default:
-				valid = false
-			}
-		}
-	} else if valid && len(fields) > 1 {
-		var err error
-		target, err = uuid.Parse(fields[1])
-		valid = err == nil && target != uuid.Nil
-		if valid && len(fields) == 3 {
-			weapon = fields[2]
-			valid = uuid.Validate(weapon) == nil
-		}
-	}
-	if !valid {
+	intent, target, valid := fightIntent(fields[1:])
+	if !ok || !valid {
 		a.systemSay(fightUsage)
 		return nil
 	}
 	a.turnBusy = true
 	return func() tea.Msg {
-		p, err := se.PreviewFight(ctx, campaign, kind, weapon)
+		p, err := se.PreviewFight(ctx, campaign, intent)
 		return fightPreparedMsg{campaign, target, p, err}
 	}
 }

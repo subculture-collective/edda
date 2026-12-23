@@ -19,15 +19,16 @@ type fightMock struct {
 	target uuid.UUID
 }
 
-func (m *fightMock) PreviewFight(_ context.Context, _ uuid.UUID, kind, weapon string) (*game.ActionPreview, error) {
-	if kind == combat.EncounterCloudsJaunt || kind == combat.EncounterLargeForm {
-		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: game.ActionIntent{Kind: kind, EntryID: weapon}}, nil
+func (m *fightMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
+	kind := intent.Kind
+	if kind != combat.EncounterStart && kind != combat.EncounterReact && kind != combat.EncounterGiantBoon {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent}, nil
 	}
 	targets := []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}
 	if kind == combat.EncounterReact {
 		targets = targets[:1]
 	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: game.ActionIntent{Kind: kind, EntryID: weapon}, Options: []string{"Next step: " + kind}, Targets: targets}, nil
+	return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent, Options: []string{"Next step: " + kind}, Targets: targets}, nil
 }
 
 func TestTUIFight(t *testing.T) {
@@ -77,8 +78,8 @@ func TestTUIFight(t *testing.T) {
 	if len(m.requests) != 3 || m.requests[2].Intent.Kind != combat.EncounterEndTurn || m.requests[2].TargetID != uuid.Nil {
 		t.Fatalf("end turn: %+v", m.requests)
 	}
-	// The Goliath's traits. A boon with one creature hit names it; with more,
-	// it lists them.
+	// Turns, reactions and species traits. A boon with one creature hit names it;
+	// with more, it lists them.
 	for command, want := range map[string]game.ActionIntent{
 		"/fight boon " + m.target.String(): {Kind: combat.EncounterGiantBoon},
 		"/fight jaunt":                     {Kind: combat.EncounterCloudsJaunt},
@@ -86,6 +87,15 @@ func TestTUIFight(t *testing.T) {
 		"/fight large-form end":            {Kind: combat.EncounterLargeForm, EntryID: "end"},
 		"/fight stones-endurance":          {Kind: combat.EncounterStonesEndurance},
 		"/fight storms-thunder":            {Kind: combat.EncounterStormsThunder},
+		"/fight hide":                      {Kind: combat.EncounterHide},
+		"/fight rush":                      {Kind: combat.EncounterDash, EntryID: "adrenaline-rush"},
+		"/fight breath line":               {Kind: combat.EncounterBreathWeapon, EntryID: "line"},
+		"/fight wings dismiss":             {Kind: combat.EncounterDraconicFlight, EntryID: "dismiss"},
+		"/fight rebuke":                    {Kind: combat.EncounterHellishRebuke, EntryID: "species", SlotLevel: 1},
+		"/fight rebuke 2":                  {Kind: combat.EncounterHellishRebuke, SlotLevel: 2},
+		"/fight shield 1":                  {Kind: combat.EncounterShield, SlotLevel: 1},
+		"/fight counterspell 3":            {Kind: combat.EncounterCounterspell, SlotLevel: 3},
+		"/fight cutting-words damage":      {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
 	} {
 		send(command)
 		p := a.records.pack
@@ -94,11 +104,12 @@ func TestTUIFight(t *testing.T) {
 		}
 		send("/cancel-fight")
 	}
-	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now"} {
+	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight breath", "/fight wings now"} {
 		if send(command); a.records.pack != nil {
 			t.Fatalf("%s was held", command)
 		}
 	}
+	send("/fight boon")
 	if view := a.narrativeView().View(); !strings.Contains(view, "Creatures you just hit: Known rival") {
 		t.Fatal(view)
 	}

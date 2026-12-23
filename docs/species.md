@@ -48,7 +48,7 @@ spend one. The spell list shows both ways. A cast without a slot is named
 `<spell>:species` in requests, and its resource is `species-spell-<spell>`.
 
 Hellish Rebuke is a Reaction, so an Infernal Tiefling is asked after a hit that
-damages them. The terminal app has no command for that Reaction yet.
+damages them. In the terminal app that is `/fight rebuke`.
 
 ## Active traits
 

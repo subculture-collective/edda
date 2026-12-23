@@ -77,6 +77,9 @@ applies.
 
 ## The terminal app
 
-It has no encounters and no command for wings, so it lists the first three traits
-as web client actions. Relentless Endurance and the wings' Fly Speed apply there
-too.
+- `/fight breath cone` or `/fight breath line` previews the Breath Weapon.
+- `/fight wings` brings out the Dragonborn's wings and `/fight wings dismiss`
+  retracts them, in or out of an encounter.
+- `/fight rush` previews Adrenaline Rush.
+
+Confirm each with `/confirm-fight`. Relentless Endurance applies by itself.
