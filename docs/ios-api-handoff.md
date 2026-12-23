@@ -445,8 +445,32 @@ A story turn can have these resolution events:
 | `stage_fight` | the creatures' names | |
 | `award_experience` | `75 XP` | `level_ready` (enough XP for the next level), `quest` (a completed quest's title) |
 | `give_coins` | `5 GP, 3 SP` | `reason` |
+| `ask_payment` | the price, such as `5 SP` | `reason` (what it is for) |
+| `offer_goods` | the names of up to six things for sale | `buys` (how many things they buy from the character) |
+| `give_item`, `take_item` | the item's name, and `× 3` when there are several | `reason` |
 
-A turn that gives coins also has an `inventory_item` state change for the purse.
+A turn that gives or takes coins or items also has an `inventory_item` state
+change.
+
+### Prices and shops from the story
+
+`economy` on the character's rules sheet lists what the player can pay or trade.
+`charge.story` and `offers[].story` are true for what the story opened:
+
+```json
+{
+  "charge": { "id": "<record>", "label": "the ferry crossing", "price_cp": 50, "story": true },
+  "offers": [{ "id": "<record>", "direction": "sells", "name": "Rope", "price_cp": 100, "story": true }]
+}
+```
+
+- `direction` names what the other party does: the character buys what they
+  `sells`.
+- To pay, preview `kind` `coin-payment` with the charge's ID as `entry_id`. To
+  trade, preview `trade-buy` or `trade-sell` with the offer's ID.
+- A preview without coins picks some and returns them in its `intent`. Confirm that
+  intent. A sale also needs the item's ID from `targets` as `target_id`.
+- The charge is gone after the next story turn. The offers stay at the location.
 
 ### Live gameplay WebSocket
 

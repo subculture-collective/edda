@@ -1,6 +1,6 @@
 import { expect, signIn, test } from './fixtures';
 import { campaign, srdCharacter, timestamp } from '../fixtures/data';
-import type { AskedCheck, StagedFight } from '../../src/api/types';
+import type { AskedCheck, SheetEconomy, StagedFight } from '../../src/api/types';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 
@@ -153,5 +153,101 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     expect(confirmed).toMatchObject({ target_id: 'wolf-1', expected_revision: 'wolves-v1', intent: { kind: 'combat-start', entry_id: 'sword' } });
     await page.getByRole('button', { name: 'Close details', exact: true }).click();
     await expect(card).toHaveCount(0);
+  });
+}
+
+const coins = (counts: object) => ({ pp: 0, gp: 0, ep: 0, sp: 0, cp: 0, ...counts });
+const purse = { coins: coins({ gp: 10 }), value_cp: 1000, count: 10, weight_pounds_numerator: 1, weight_pounds_denominator: 5 };
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`a story turn names a price and opens a shop at ${viewport.width}px`, async ({ page, game }) => {
+    void game;
+    await page.setViewportSize(viewport);
+    let economy: SheetEconomy = { purse };
+    let narrative = 'Mira paid 5 SP: the ferry crossing.';
+    const intents: string[] = [];
+    const confirmed: { intent: object }[] = [];
+    await openStory(page, () => undefined);
+    await page.route('**/api/v1/campaigns/alpha/character', route => {
+      const character = srdCharacter();
+      return route.fulfill({ json: { ...character, sheet: { ...fixture.sheet, economy } } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get('kind') === 'combat-end-turn') return route.fulfill({ json: { intent: { actor_id: 'hero', kind: 'combat-end-turn' }, rules_version: 'srd-5.2.1', available: false, targets: [], options: [], costs: [], cost_status: 'encounter', source_ids: [] } });
+      intents.push(params.toString());
+      return route.fulfill({ json: { intent: { actor_id: 'hero', kind: params.get('kind'), entry_id: params.get('entry_id'), coins: { paid: coins({ gp: 1 }), change: coins({ sp: 5 }), received: coins({}) } }, rules_version: 'srd-5.2.1', expected_revision: 'coins-v1', available: true, targets: [], options: ['Hand over 1 GP; change returned: 5 SP. You will then hold 9 GP, 5 SP.'], costs: [], cost_status: 'coins', source_ids: [] } });
+    });
+    await page.route('**/api/v1/campaigns/alpha/action/confirm', route => {
+      confirmed.push(route.request().postDataJSON());
+      economy = { ...economy, charge: undefined };
+      return route.fulfill({ json: turn(narrative, 4) });
+    });
+    await page.routeWebSocket(/\/api\/v1\/campaigns\/alpha\/ws(\?|$)/, socket => {
+      let said = 0;
+      socket.onMessage(() => {
+        const first = said++ === 0;
+        economy = first
+          ? { purse, charge: { id: 'crossing', label: 'the ferry crossing', price_cp: 50, story: true } }
+          : { purse, offers: [
+            { id: 'rope', direction: 'sells', name: 'Rope', price_cp: 100, story: true },
+            { id: 'torch', direction: 'sells', name: 'Torch', price_cp: 1, story: true },
+            { id: 'dagger', direction: 'sells', name: 'Dagger', price_cp: 200 },
+            { id: 'sword', direction: 'buys', name: 'Longsword', price_cp: 750, story: true },
+          ] };
+        socket.send(JSON.stringify({ type: 'result', timestamp, payload: first
+          ? turn('"Five silver," says the ferryman.', 3, [{ type: 'ask_payment', label: 'Asked to pay', outcome: '5 SP', details: { reason: 'the ferry crossing' } }])
+          : turn('Ropes and torches crowd the shelves.', 5, [
+            { type: 'offer_goods', label: 'For sale here', outcome: 'Rope, Torch', details: { buys: 1 } },
+            { type: 'give_item', label: 'Received', outcome: 'Sealed letter', details: { reason: 'Pressed into your hand' } },
+            { type: 'take_item', label: 'Gave up', outcome: 'Torch × 2', details: { reason: 'Left with the ferryman' } },
+          ]) }));
+      });
+    });
+    await signIn(page); await page.goto('/play/alpha');
+    const input = page.getByLabel('Your move');
+    await expect(input).toBeEnabled();
+    await input.fill('What does the crossing cost?'); await input.press('Enter');
+    const price = page.getByRole('region', { name: 'A price to pay' });
+    await expect(price).toContainText('A price to pay: 5 SP');
+    await expect(price).toContainText('the ferry crossing');
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+    await fits();
+    await test.info().attach(`asked-payment-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    await price.getByRole('button', { name: 'Pay 5 SP', exact: true }).click();
+    const actions = page.getByLabel('Character action');
+    await expect(actions).toHaveValue('coin-payment:crossing');
+    await expect(page.getByText('Hand over 1 GP; change returned: 5 SP.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByLabel('Saved action result')).toContainText(narrative);
+    expect(confirmed[0].intent).toMatchObject({ kind: 'coin-payment', entry_id: 'crossing', coins: { paid: coins({ gp: 1 }), change: coins({ sp: 5 }) } });
+    await page.getByRole('button', { name: 'Close details', exact: true }).click();
+    await expect(price).toHaveCount(0);
+
+    await input.fill('What do you sell?'); await input.press('Enter');
+    const shop = page.getByRole('region', { name: 'Goods to trade' });
+    await expect(shop).toContainText('For sale: Rope, Torch. They buy: Longsword.');
+    const last = page.locator('.narrative-entry').last();
+    await expect(last.getByText('Received: Sealed letter · Pressed into your hand')).toBeVisible();
+    await expect(last.getByText('Gave up: Torch × 2 · Left with the ferryman')).toBeVisible();
+    await last.getByText('Turn details').click();
+    await expect(last.getByText('For sale here: Rope, Torch · they buy from you')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send action', exact: true })).toBeInViewport({ ratio: 1 });
+    await shop.getByRole('button', { name: 'Show goods', exact: true }).click();
+    await expect(shop.getByRole('listitem')).toHaveText(['Buy Rope · 1 GPBuy', 'Buy Torch · 1 CPBuy', 'Sell Longsword · 7 GP, 5 SPSell']);
+    await fits();
+    await test.info().attach(`goods-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    narrative = 'Mira bought Rope.';
+    await shop.getByRole('button', { name: 'Buy Rope', exact: true }).click();
+    await expect(actions).toHaveValue('trade-buy:rope');
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    await expect(page.getByLabel('Saved action result')).toContainText(narrative);
+
+    // The sheet's own list prepares a trade in the action menu.
+    await page.getByLabel('Coins', { exact: true }).getByRole('button', { name: 'Buy Dagger', exact: true }).click();
+    await expect(actions).toHaveValue('trade-buy:dagger');
+    await expect(page.getByRole('button', { name: 'Confirm action', exact: true })).toBeInViewport();
+    await test.info().attach(`sheet-trade-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    expect(intents).toEqual(['actor_id=hero&kind=coin-payment&entry_id=crossing', 'actor_id=hero&kind=trade-buy&entry_id=rope', 'actor_id=hero&kind=trade-buy&entry_id=dagger']);
   });
 }

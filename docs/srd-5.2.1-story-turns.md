@@ -10,12 +10,13 @@ character sheet and never by the storyteller.
 | It can | It can't |
 |---|---|
 | Create and move people, places, peoples and quests | Change Hit Points, conditions or levels |
-| Record facts and lore, search past events | Give or take items, or cast spells |
+| Record facts and lore, search past events | Cast spells or give magic items, except a Potion of Healing |
 | Move the party between places, with its travel time | Decide that someone is hurt or dies |
 | Advance the clock | Finish a rest |
 | Ask for one ability check or saving throw | Roll a die or tell you the DC |
 | Put a fight in front of you | Start or play the fight |
-| Give experience and coins, within limits | Take coins away |
+| Give experience, coins and items, within limits | Take coins, or an item you didn't part with |
+| Name a price and open a shop | Pay, buy or sell for you |
 
 `internal/tools/rules_guard.go` lists the tools it may call. The registry
 refuses every other tool, whatever the model asks for, and the storyteller's
@@ -102,7 +103,52 @@ gift is worth at most 100 GP at levels 1 to 4, 1,000 GP at levels 5 to 10,
 10,000 GP at levels 11 to 16 and 50,000 GP from level 17. These caps are Edda's.
 Each gift has a private receipt like the ones of [coin actions](coin-actions.md).
 
-Both appear in the turn's details on the web and as a line in the TUI.
+Both appear under the narration, on the web and in the TUI.
+
+## Prices, shops and items
+
+**A price to pay.** When your character agrees to pay for something, the
+storyteller calls `ask_payment` with the price and what it is for.
+
+1. The web app shows a card with the price. The TUI prints it.
+2. Select **Pay** (TUI: `/pay`) to prepare the payment, then confirm it (TUI:
+   `/confirm-coins`). Edda picks coins that fit, and you can
+   [name others](coin-actions.md#player-controls).
+3. You can write something else instead: refuse, haggle or leave. A price that
+   the storyteller doesn't name again is gone after that turn.
+
+The storyteller can't ask for more than your coins are worth. It learns that you
+paid from the sheet, and only then hands over what you paid for.
+
+**A shop.** `offer_goods` sets what the people at this place sell and what they
+would buy from you, up to 20 things each.
+
+1. The web app shows a card that opens the list. The TUI prints it.
+2. Select **Buy** or **Sell** next to a line (TUI: `/coins`, then `/buy N` or
+   `/sell N`) and confirm.
+
+The names come from the SRD equipment list. The price is the listed one, or half
+of it for what you sell; the storyteller can't set it. The list stays at that
+place when you leave and come back, until the storyteller changes it. Magic items
+can't be on it.
+
+**Items.** `give_item` puts something in your inventory when your character takes
+it:
+
+- Equipment from the SRD list, or a Potion of Healing. It works like your
+  starting equipment. One gift holds at most 10 of an item, or 50 pieces of
+  ammunition, and is worth no more than a [gift of coins](#experience-and-coins-from-the-story)
+  at your level.
+- An object that matters only to the story, such as a letter or a key. It has a
+  name and a description you can read, weighs nothing and has no effect in the
+  rules.
+
+`take_item` removes something you give away, use up, leave behind or drop in what
+you write. The server refuses it for what you wear or hold, what is packed away or
+loaded on an animal, coins, and anything else the rules engine keeps track of. You
+part with those on the sheet first.
+
+Each gift and loss has a private receipt. The code is `internal/game/story_goods.go`.
 
 ## When a story turn is refused
 
@@ -127,7 +173,7 @@ instead of a story turn. See [that request](srd-5.2.1-text-actions.md).
 
 ## Not yet
 
-The storyteller can't give you items, sell you anything, or answer the sheet's
-questions about a scene (who is near, what a spell reaches). You still do that on
-the sheet. Creatures it stages stand in the open with no cover, and nobody is
-surprised.
+The storyteller can't give you magic items other than a Potion of Healing, or
+answer the sheet's questions about a scene (who is near, what a spell reaches).
+You still answer those on the sheet. Creatures it stages stand in the open with no
+cover, and nobody is surprised.

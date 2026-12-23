@@ -29,6 +29,9 @@ import { CheckReceipt } from '../character/CheckReceipt';
 import type { CheckReceipt as Receipt } from '../../api/types';
 import { LoadingIndicator } from './LoadingIndicator';
 
+// What the storyteller's tools did on the sheet.
+const storySheetEvents = new Set(['stage_fight', 'award_experience', 'give_coins', 'ask_payment', 'offer_goods', 'give_item', 'take_item']);
+
 export type NarrativeEntryKind = 'player' | 'gm' | 'system';
 
 export interface NarrativeChoiceOption {
@@ -144,9 +147,9 @@ export function NarrativeEntry({ entry, className }: NarrativeEntryProps) {
   );
 }
 
-// What the story gave the character stays in view. Everything else waits in the
+// What the story gave the character, or took, stays in view. Everything else waits in the
 // turn's details.
-const isReward = (event: ResolutionEvent) => event.type === 'award_experience' || event.type === 'give_coins';
+const isReward = (event: ResolutionEvent) => ['award_experience', 'give_coins', 'give_item', 'take_item'].includes(event.type);
 
 // The turn history and the action panel show each saved receipt the same way.
 export function ResolutionEventBadge({ event }: { readonly event: ResolutionEvent }) {
@@ -186,8 +189,8 @@ if (event.type === 'srd_light' && event.details.receipt) return <LightReceipt re
     return <p className="border border-pewter/25 px-3 py-2 text-xs text-champagne/80">{event.type === 'request_check' ? `${event.label} asked for` : `${event.label}: ${event.outcome}`}{detail ? ` · ${detail}` : ''}</p>;
   }
 
-  if (event.type === 'stage_fight' || event.type === 'award_experience' || event.type === 'give_coins') {
-    const detail = [stringDetail(event.details.quest) ?? stringDetail(event.details.reason), event.details.level_ready === true ? 'enough for the next level' : undefined].filter(Boolean).join(' · ');
+  if (storySheetEvents.has(event.type)) {
+    const detail = [stringDetail(event.details.quest) ?? stringDetail(event.details.reason), event.details.level_ready === true ? 'enough for the next level' : undefined, event.details.buys ? 'they buy from you' : undefined].filter(Boolean).join(' · ');
     return <p className="border border-pewter/25 px-3 py-2 text-xs text-champagne/80">{event.label}: {event.outcome}{detail ? ` · ${detail}` : ''}</p>;
   }
 

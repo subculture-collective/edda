@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,7 +78,7 @@ func TestStoryToolFilter(t *testing.T) {
 		return names
 	}
 	srd := offered(domain.RulesVersionSRD521)
-	for name, want := range map[string]bool{tools.RequestCheckToolName: true, domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true, "move_player": true, "create_npc": true, "skill_check": false, "roll_dice": false, "update_player_hp": false, "add_item": false, "initiate_combat": false} {
+	for name, want := range map[string]bool{tools.RequestCheckToolName: true, domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true, domain.AskPaymentTool: true, domain.OfferGoodsTool: true, domain.GiveItemTool: true, domain.TakeItemTool: true, "move_player": true, "create_npc": true, "skill_check": false, "roll_dice": false, "update_player_hp": false, "add_item": false, "initiate_combat": false} {
 		if srd[name] != want {
 			t.Errorf("SRD storyteller offered %s = %v", name, srd[name])
 		}
@@ -117,6 +118,15 @@ func TestStoryToolRefusal(t *testing.T) {
 		{domain.AwardExperienceTool, creatures, calls(domain.StageFightTool), true},
 		{domain.AwardExperienceTool, creatures, calls("update_npc"), false},
 		{"create_npc", nil, calls("create_npc", domain.StageFightTool), false},
+		{domain.AskPaymentTool, nil, calls(domain.OfferGoodsTool, domain.GiveItemTool), false},
+		{domain.AskPaymentTool, nil, calls(domain.AskPaymentTool), true},
+		{domain.AskPaymentTool, nil, calls(domain.StageFightTool), true},
+		{domain.StageFightTool, nil, calls(domain.AskPaymentTool), true},
+		{domain.RequestCheckTool, nil, calls(domain.AskPaymentTool), true},
+		{domain.OfferGoodsTool, nil, calls(domain.OfferGoodsTool), false},
+		{domain.GiveItemTool, nil, calls(domain.GiveItemTool, domain.GiveItemTool, domain.TakeItemTool), false},
+		{domain.GiveItemTool, nil, calls(slices.Repeat([]string{domain.GiveItemTool}, maxItemCalls)...), true},
+		{domain.TakeItemTool, nil, calls(slices.Repeat([]string{domain.TakeItemTool}, maxItemCalls)...), true},
 	} {
 		if err := storyToolRefusal(tc.tool, tc.args, tc.done); (err != nil) != tc.refused {
 			t.Errorf("%s after %v: %v", tc.tool, tc.done, err)

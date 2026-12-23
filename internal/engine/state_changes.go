@@ -98,6 +98,10 @@ func stateChangesFromAppliedToolCall(call AppliedToolCall) []StateChange {
 		return nil
 	case domain.GiveCoinsTool:
 		return one(entityStateChange("inventory_item", data, "item_id", "updated"))
+	case domain.GiveItemTool:
+		return one(entityStateChange("inventory_item", data, "item_id", "created"))
+	case domain.TakeItemTool:
+		return one(entityStateChange("inventory_item", data, "item_id", "removed"))
 	case domain.StageFightTool:
 		// The player learns only who is there, never a stat block.
 		foes, _ := data["foes"].([]any)

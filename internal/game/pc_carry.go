@@ -107,8 +107,11 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 		if json.Unmarshal(r.Properties, &keys) != nil {
 			return nil, "A carried item's exact identity is unknown.", nil
 		}
-		var weight srd521.Pounds
-		if identity.CoinRecord {
+		weight := srd521.WholePounds(0)
+		switch {
+		case len(keys) == 1 && string(keys[StoryItemKey]) == "true":
+			// An object that matters only to the story weighs nothing.
+		case identity.CoinRecord:
 			if coinsSeen || r.Quantity != 1 || identity.Equipment {
 				return nil, "The coin holding is ambiguous.", nil
 			}
@@ -123,7 +126,7 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 			}
 			coinsSeen = true
 			weight = srd521.CoinWeight(coins)
-		} else {
+		default:
 			// Restrict weight authority to canonical mundane rows with no unknown
 			// modifiers or untracked contents; never use display names.
 			for key := range keys {

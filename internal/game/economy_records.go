@@ -45,8 +45,11 @@ type EconomyRecord struct {
 type ChargeFacts struct {
 	Deckhand *DeckhandOffer `json:"deckhand,omitempty"`
 	Service  *ServiceOffer  `json:"service,omitempty"`
-	PriceCP  int64          `json:"price_cp"`
-	Label    string         `json:"label"`
+	// Story is set when the storyteller asked for the payment. The next story
+	// turn withdraws it unless it asks again.
+	Story   bool   `json:"story,omitempty"`
+	PriceCP int64  `json:"price_cp"`
+	Label   string `json:"label"`
 }
 
 const maxChargeLabel = 80
@@ -75,6 +78,14 @@ type OfferFacts struct {
 	// and names neither.
 	PriceCP int64  `json:"price_cp,omitempty"`
 	Base    string `json:"base,omitempty"`
+	// Story is set when the storyteller made the offer. A trade doesn't use it
+	// up: it stands until the storyteller changes it.
+	Story bool `json:"story,omitempty"`
+}
+
+// subject identifies an offer without a price of its own.
+func (f OfferFacts) subject() string {
+	return f.LocationID.String() + "|" + f.Direction + "|" + f.Identity
 }
 
 const valuableIdentityPrefix = "valuable:"
@@ -128,6 +139,20 @@ type LifestyleChoiceFacts struct {
 type InclusionMarkFacts struct {
 	PeriodID uuid.UUID `json:"period_id"`
 	Row      string    `json:"row"`
+}
+
+// OpenEconomyRecord saves one new open record. A nil character makes it the
+// whole campaign's.
+func OpenEconomyRecord(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, characterID *uuid.UUID, kind, subject string, facts any) (*EconomyRecord, error) {
+	encoded, err := json.Marshal(facts)
+	if err != nil {
+		return nil, err
+	}
+	record := &EconomyRecord{Kind: kind, CharacterID: characterID, Subject: subject, Status: "open", Facts: encoded}
+	if err := database.QueryRow(ctx, `INSERT INTO srd521_economy_records(campaign_id,character_id,kind,subject,facts) VALUES($1,$2,$3,$4,$5) RETURNING id`, campaignID, characterID, kind, subject, encoded).Scan(&record.ID); err != nil {
+		return nil, err
+	}
+	return record, nil
 }
 
 // openRecords reads the campaign's open records of one kind, in ID order.

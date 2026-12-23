@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// coinReasonLimit keeps the reason short enough for a client's event line.
-const coinReasonLimit = 200
+// storyReasonLimit keeps a reason short enough for a client's event line.
+const storyReasonLimit = 200
 
 // CoinGiver puts coins in the character's purse.
 type CoinGiver interface {
@@ -22,26 +22,30 @@ type CoinGiver interface {
 
 // GiveCoinsTool returns the give_coins tool definition and JSON schema.
 func GiveCoinsTool() llm.Tool {
-	count := func(name string) map[string]any {
-		return map[string]any{"type": "integer", "minimum": 0, "description": "How many " + name + "."}
-	}
+	properties := coinProperties()
+	properties["reason"] = map[string]any{"type": "string", "description": "Where the coins come from, in a few words. The player sees it."}
 	return llm.Tool{
 		Name:        domain.GiveCoinsTool,
-		Description: "Put coins in the character's purse, when they take coins they found or accept coins they are paid. It never takes coins away: the player pays on their character sheet. Call it at most once per turn.",
+		Description: "Put coins in the character's purse, when they take coins they found or accept coins they are paid. It never takes coins away: that is ask_payment. Call it at most once per turn.",
 		Parameters: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"cp":     count("Copper Pieces"),
-				"sp":     count("Silver Pieces, worth 10 CP each"),
-				"ep":     count("Electrum Pieces, worth 5 SP each"),
-				"gp":     count("Gold Pieces, worth 10 SP each"),
-				"pp":     count("Platinum Pieces, worth 10 GP each"),
-				"reason": map[string]any{"type": "string", "description": "Where the coins come from, in a few words. The player sees it."},
-			},
+			"type":                 "object",
+			"properties":           properties,
 			"required":             []string{"reason"},
 			"additionalProperties": false,
 		},
 	}
+}
+
+// coinProperties are the parameters that parseCoins reads.
+func coinProperties() map[string]any {
+	properties := map[string]any{}
+	for key, name := range map[string]string{
+		"cp": "Copper Pieces", "sp": "Silver Pieces, worth 10 CP each", "ep": "Electrum Pieces, worth 5 SP each",
+		"gp": "Gold Pieces, worth 10 SP each", "pp": "Platinum Pieces, worth 10 GP each",
+	} {
+		properties[key] = map[string]any{"type": "integer", "minimum": 0, "description": "How many " + name + "."}
+	}
+	return properties
 }
 
 // RegisterGiveCoins registers the give_coins tool and handler.
@@ -58,12 +62,9 @@ func RegisterGiveCoins(reg *Registry, giver CoinGiver) error {
 		if err != nil {
 			return nil, err
 		}
-		reason, err := parseStringArg(args, "reason")
+		reason, err := parseReason(args)
 		if err != nil {
 			return nil, err
-		}
-		if utf8.RuneCountInString(reason) > coinReasonLimit {
-			return nil, fmt.Errorf("reason must be at most %d characters", coinReasonLimit)
 		}
 		data, err := giver.GiveCoins(ctx, campaign, actor, coins, reason)
 		if err != nil {
@@ -72,6 +73,14 @@ func RegisterGiveCoins(reg *Registry, giver CoinGiver) error {
 		data["next"] = "The coins are in the purse now. Tell the player how many they are."
 		return &ToolResult{Success: true, Data: data, Narrative: "The character receives coins."}, nil
 	})
+}
+
+func parseReason(args map[string]any) (string, error) {
+	reason, err := parseStringArg(args, "reason")
+	if err == nil && utf8.RuneCountInString(reason) > storyReasonLimit {
+		err = fmt.Errorf("reason must be at most %d characters", storyReasonLimit)
+	}
+	return reason, err
 }
 
 func parseCoins(args map[string]any) (srd521.Coins, error) {

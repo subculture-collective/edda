@@ -19,7 +19,8 @@ import (
 )
 
 // StoryService does what the storyteller's tools may do to the rules state of
-// an SRD 5.2.1 campaign: stage a fight, give experience and give coins.
+// an SRD 5.2.1 campaign: stage a fight, give experience, coins and items, and
+// ask for payment.
 type StoryService struct{ db statedb.DBTX }
 
 // NewStoryService returns the service that writes through db.

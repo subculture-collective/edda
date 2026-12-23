@@ -13,7 +13,8 @@ import { EncounterSummary } from '../combat/EncounterSummary';
 import { ResolutionEventBadge } from '../narrative/NarrativeEntry';
 import { concentrationName } from '../../lib/concentrationName';
 import { casterEntries, advancingFixture, className, completeLesson, fromSpellbook, initiateEntry, initiateReplace, isSkilledLesson, skilledLesson, skilledPicks, type InitiatePicks } from '../../lib/advancement';
-import { emptyCoinEntry, formatCoinValue, offerLabel, readCoinEntry } from '../../lib/coins';
+import { emptyCoinEntry, formatCoinValue, offerLabel, readCoinEntry, tradeAction } from '../../lib/coins';
+import { preparedActionKey } from '../../lib/preparedAction';
 import { CoinFields } from './CoinFields';
 import { LoadFields } from './LoadFields';
 import { currentLoad, isLoadAction, vesselStatus } from '../../lib/transports';
@@ -137,7 +138,7 @@ const statesOwnCosts = (kind: string) => isCreationChoice(kind) || isCoinAction(
 const craftDayPattern = /^[1-9]\d{0,5}$/;
 // These name a whole number: of purchases, or of Hit Points to repair.
 const quantityPatterns: Record<string, RegExp> = { 'provision-buy': /^([1-9]\d?|100)$/, 'ship-repair': /^([1-9]\d?|[1-4]\d\d|500)$/ };
-const startSelection = (preview: ActionPreview) => ['combat-start', preview.intent.entry_id].filter(Boolean).join(':');
+const startSelection = (preview: ActionPreview) => [preview.intent.kind, preview.intent.entry_id].filter(Boolean).join(':');
 const isLight = (intent: ActionPreview['intent']) => intent.kind.startsWith('light-') || !!intent.entry_id?.startsWith('light:');
 
 const fightingStyles = [
@@ -186,14 +187,14 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [initiatePicks, setInitiatePicks] = useState<InitiatePicks>({});
   // Null means the campaign clock's current day; a cleared box stays empty.
   const [craftDay, setCraftDay] = useState<string | null>(null);
-  const storageKey = `edda:prepared-action:${campaignId}:${actorId}`;
+  const storageKey = preparedActionKey(campaignId, actorId);
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') as PreparedAction | null; } catch { return null; }
   });
   const requestRef = useRef(pending);
   const restoredActionId = useRef(pending?.action_id);
   const [completed, setCompleted] = useState<TurnResponse | null>(null);
-  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialPreview?.intent.ability ? `${initialPreview.intent.kind}:${initialPreview.intent.ability}` : initialPreview?.intent.kind === 'combat-start' ? startSelection(initialPreview) : initialSelection);
+  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialPreview?.intent.ability ? `${initialPreview.intent.kind}:${initialPreview.intent.ability}` : initialPreview && (initialPreview.intent.kind === 'combat-start' || isCoinAction(initialPreview.intent.kind)) ? startSelection(initialPreview) : initialSelection);
   const [providedPreview, setProvidedPreview] = useState(initialPreview);
   // A preview can be the only source of a reaction entry, and choosing it discards that preview.
   const [chosenReaction, setChosenReaction] = useState<NonNullable<Encounter['reaction']>['pending']>();
@@ -494,8 +495,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {sheet.prone && <optgroup label="Prone"><option value="combat-stand">Stand up from Prone</option></optgroup>}
         {sheet.doors?.some(door => door.state !== 'open') && <optgroup label="Doors">{sheet.doors.filter(door => door.state !== 'open').map(door => <option key={door.id} value={`door-open:${door.id}`}>Open {door.name}</option>)}</optgroup>}
         {sheet.travel_paces && <optgroup label="Travel (up to one hour)">{sheet.travel_paces.map(pace => <option key={pace} value={`travel-hour:${pace}`}>Travel at a {paceLabels[pace]}</option>)}</optgroup>}
-        {economy?.charge && <optgroup label="GM charge"><option value={`coin-payment:${economy.charge.id}`}>Pay “{economy.charge.label}” · {formatCoinValue(economy.charge.price_cp)}</option></optgroup>}
-        {!!economy?.offers?.length && <optgroup label="Trade offers">{economy.offers.map(offer => <option key={offer.id} value={`trade-${offer.direction === 'sells' ? 'buy' : 'sell'}:${offer.id}`}>{offerLabel(offer)}</option>)}</optgroup>}
+        {economy?.charge && <optgroup label={economy.charge.story ? 'Asked payment' : 'GM charge'}><option value={`coin-payment:${economy.charge.id}`}>Pay “{economy.charge.label}” · {formatCoinValue(economy.charge.price_cp)}</option></optgroup>}
+        {!!economy?.offers?.length && <optgroup label="Trade offers">{economy.offers.map(offer => <option key={offer.id} value={`${tradeAction(offer).kind}:${offer.id}`}>{offerLabel(offer)}</option>)}</optgroup>}
         {economy?.lifestyle && !economy.lifestyle.choice && <optgroup label="Lifestyle for this period">{economy.lifestyle.options.map(option => <option key={option.id} value={`lifestyle-choose:${option.id}`}>{option.name} · {option.period_price_cp ? formatCoinValue(option.period_price_cp) : 'free'}</option>)}</optgroup>}
         {!!economy?.provisions?.length && <optgroup label="Food, Drink, and Lodging">{economy.provisions.map(row => <option key={row.id} value={`provision-buy:${row.id}`}>{row.name} · {economy.lifestyle?.included_rows?.includes(row.id) ? 'one included by the GM' : formatCoinValue(row.price_cp)}</option>)}</optgroup>}
         {!!transports?.animals.length && <optgroup label="Pack loads">{transports.animals.map(animal => <option key={animal.id} value={`animal-load:${animal.id}`}>Load {animal.name} ({animal.row})</option>)}</optgroup>}
@@ -548,7 +549,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {craftDayInvalid && <p role="alert" className="text-ruby">A campaign day is a whole number from 1.</p>}
     {quantityPatterns[selectedKind] && <label className="block text-sm">{selectedKind === 'ship-repair' ? 'Hit Points to repair' : 'Quantity'}<input type="text" inputMode="numeric" value={quantity} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setQuantity(event.target.value))} className="block min-h-11 w-full bg-midnight p-2" /></label>}
     {isCoinAction(selectedKind) && <CoinFields parts={selectedKind === 'trade-sell' ? ['received'] : ['paid', 'change']} entry={coinEntry} disabled={!!pending || preview.isPending} onChange={entry => changeCoinInput(() => setCoinEntry(entry))} />}
-    {isCoinAction(selectedKind) && <p className="text-sm text-pewter">Leave every box empty to see the price, or when nothing is charged.</p>}
+    {isCoinAction(selectedKind) && <p className="text-sm text-pewter">Leave every box empty and the preview picks coins that fit.</p>}
     {coinEntryInvalid && <p role="alert" className="text-ruby">{selectedKind === 'ship-repair' ? 'Coin counts and repaired Hit Points are whole numbers.' : 'Coin counts are whole numbers; a quantity is 1 to 100.'}</p>}
     <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || !casterChoices || (choosingLesson && !completeLesson(lesson)) || (initiateName && !initiateChoice) || (needsAdditional && !additional) || coinEntryInvalid || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(() => previewRequest(selection)); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
     {preview.isError && <p role="alert" className="text-ruby">Could not prepare this action. Try the preview again.</p>}

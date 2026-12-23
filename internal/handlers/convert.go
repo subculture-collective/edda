@@ -385,8 +385,11 @@ func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
 	return out
 }
 
-// storyRewardEvent shows a fight the storyteller staged, or the experience or
-// coins it gave.
+// goodsEventLimit is how many goods an event names before it counts the rest.
+const goodsEventLimit = 6
+
+// storyRewardEvent shows a fight the storyteller staged, a price it named, or
+// the experience, coins and items that changed hands.
 func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	var result struct {
 		Foes []struct {
@@ -397,6 +400,16 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		LevelReady bool   `json:"level_ready"`
 		Coins      string `json:"coins"`
 		Reason     string `json:"reason"`
+		Price      string `json:"price"`
+		Label      string `json:"label"`
+		Name       string `json:"name"`
+		Quantity   int    `json:"quantity"`
+		Sells      []struct {
+			Name string `json:"name"`
+		} `json:"sells"`
+		Buys []struct {
+			Name string `json:"name"`
+		} `json:"buys"`
 	}
 	if json.Unmarshal(call.Result, &result) != nil {
 		return api.ResolutionEvent{}, false
@@ -417,8 +430,37 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		}
 	case domain.GiveCoinsTool:
 		event.Label, event.Outcome, event.Details["reason"] = "Coins", result.Coins, result.Reason
+	case domain.AskPaymentTool:
+		event.Label, event.Outcome, event.Details["reason"] = "Asked to pay", result.Price, result.Label
+	case domain.OfferGoodsTool:
+		names := make([]string, 0, len(result.Sells))
+		for _, goods := range result.Sells {
+			names = append(names, goods.Name)
+		}
+		event.Label, event.Outcome = "For sale here", goodsText(names)
+		if len(names) == 0 {
+			event.Label, event.Outcome = "Trade here", "nothing is for sale"
+		}
+		if n := len(result.Buys); n > 0 {
+			event.Details["buys"] = n
+		}
+	case domain.GiveItemTool, domain.TakeItemTool:
+		event.Label, event.Outcome, event.Details["reason"] = "Received", result.Name, result.Reason
+		if call.Tool == domain.TakeItemTool {
+			event.Label = "Gave up"
+		}
+		if result.Quantity > 1 {
+			event.Outcome = fmt.Sprintf("%s × %d", result.Name, result.Quantity)
+		}
 	}
 	return event, event.Outcome != ""
+}
+
+func goodsText(names []string) string {
+	if more := len(names) - goodsEventLimit; more > 0 {
+		return fmt.Sprintf("%s and %d more", strings.Join(names[:goodsEventLimit], ", "), more)
+	}
+	return strings.Join(names, ", ")
 }
 
 // askedCheckEvent shows a check the storyteller asked for, or the outcome the
@@ -469,7 +511,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if event, ok := askedCheckEvent(call); ok {
 				out = append(out, event)
 			}
-		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool:
+		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool:
 			if event, ok := storyRewardEvent(call); ok {
 				out = append(out, event)
 			}

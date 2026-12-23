@@ -98,3 +98,59 @@ func TestStoryActor(t *testing.T) {
 		t.Fatalf("%s %s %v", gotCampaign, gotActor, err)
 	}
 }
+
+func TestParseGoods(t *testing.T) {
+	long := strings.Repeat("x", goodsNameLimit+1)
+	many := make([]any, MaxOfferedGoods+1)
+	for i := range many {
+		many[i] = "Torch"
+	}
+	for name, tc := range map[string]struct {
+		args map[string]any
+		ok   bool
+	}{
+		"both lists":    {map[string]any{"sells": []any{" Torch "}, "buys": []any{"Dagger"}}, true},
+		"closing":       {map[string]any{"sells": []any{}, "buys": []any{}}, true},
+		"one list":      {map[string]any{"sells": []any{"Torch"}}, true},
+		"not a list":    {map[string]any{"sells": "Torch"}, false},
+		"not a name":    {map[string]any{"sells": []any{4.0}}, false},
+		"an empty name": {map[string]any{"buys": []any{" "}}, false},
+		"a long name":   {map[string]any{"buys": []any{long}}, false},
+		"too many":      {map[string]any{"sells": many}, false},
+	} {
+		offer, err := parseGoodsOffer(tc.args)
+		if (err == nil) != tc.ok || name == "both lists" && (offer.Sells[0] != "Torch" || offer.Buys[0] != "Dagger") {
+			t.Errorf("%s: %+v, %v", name, offer, err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		args map[string]any
+		ok   bool
+	}{
+		"equipment":        {map[string]any{"equipment": "Dagger", "reason": "A gift"}, true},
+		"story object":     {map[string]any{"name": "Letter", "description": "Sealed.", "quantity": 10.0, "reason": "Found"}, true},
+		"both":             {map[string]any{"equipment": "Dagger", "name": "Letter", "description": "Sealed.", "reason": "Found"}, false},
+		"neither":          {map[string]any{"reason": "Found"}, false},
+		"no description":   {map[string]any{"name": "Letter", "reason": "Found"}, false},
+		"no reason":        {map[string]any{"equipment": "Dagger"}, false},
+		"none of it":       {map[string]any{"equipment": "Dagger", "quantity": 0.0, "reason": "Found"}, false},
+		"too many letters": {map[string]any{"name": "Letter", "description": "Sealed.", "quantity": 11.0, "reason": "Found"}, false},
+		"a long name":      {map[string]any{"name": long, "description": "Sealed.", "reason": "Found"}, false},
+	} {
+		gift, err := parseItemGift(tc.args)
+		if (err == nil) != tc.ok || name == "equipment" && gift.Quantity != 1 {
+			t.Errorf("give %s: %+v, %v", name, gift, err)
+		}
+	}
+	loss, err := parseItemLoss(map[string]any{"name": "Torch", "quantity": 2.0, "reason": "Left for the ferryman"})
+	if err != nil || loss != (ItemLoss{Name: "Torch", Quantity: 2, Reason: "Left for the ferryman"}) {
+		t.Errorf("take: %+v, %v", loss, err)
+	}
+	for name, args := range map[string]map[string]any{
+		"nothing": {"reason": "Lost"}, "no reason": {"name": "Torch"}, "a negative number": {"name": "Torch", "quantity": -1.0, "reason": "Lost"},
+	} {
+		if _, err := parseItemLoss(args); err == nil {
+			t.Errorf("take %s was accepted", name)
+		}
+	}
+}

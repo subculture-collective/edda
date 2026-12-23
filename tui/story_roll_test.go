@@ -106,14 +106,28 @@ func TestStoryNotices(t *testing.T) {
 		call(domain.StageFightTool, `{"foes":[{"npc_id":"`+wolf+`","name":"Reed Wolf","stat_block":"wolf"},{"npc_id":"x","name":"Reed Wolf 2","stat_block":"wolf"}],"distance_feet":30,"light":"dim"}`),
 		call(domain.AwardExperienceTool, `{"xp":75,"quest":"Find the ferryman","level_ready":true}`),
 		call(domain.GiveCoinsTool, `{"coins":"5 GP, 3 SP","reason":"The ferryman's thanks."}`),
+		call(domain.GiveItemTool, `{"name":"Sealed letter","quantity":1,"reason":"Pressed into your hand."}`),
+		call(domain.GiveItemTool, `{"name":"Torch","quantity":3,"reason":"For the road"}`),
+		call(domain.TakeItemTool, `{"name":"Rope","quantity":1,"reason":"Lent to the ferryman"}`),
+		call(domain.AskPaymentTool, `{"label":"the crossing","price":"1 GP"}`),
+		call(domain.AskPaymentTool, `{"label":"the ferry crossing","price":"5 SP"}`),
+		call(domain.OfferGoodsTool, `{"sells":[{"name":"Rope","price":"1 GP"},{"name":"Torch","price":"1 CP"}],"buys":[{"name":"Longsword","price":"7 GP, 5 SP"}]}`),
 	})
 	want := []string{
 		"You gain 75 XP for Find the ferryman. That is enough for the next level.",
 		"You receive 5 GP, 3 SP: The ferryman's thanks.",
+		"You receive Sealed letter: Pressed into your hand.",
+		"You receive Torch × 3: For the road.",
+		"You give up Rope: Lent to the ferryman.",
 		"A fight is at hand: Reed Wolf, Reed Wolf 2, 30 feet away in dim light. Type /fight " + wolf + " to prepare Initiative, or write something else: talk, run or hide.",
+		"A price to pay: 5 SP for the ferry crossing. Type /pay to prepare it, or write something else and keep your coins.",
+		"You can trade here. For sale: Rope (1 GP), Torch (1 CP). They buy: Longsword (7 GP, 5 SP). Type /coins to number the offers, then /buy N or /sell N.",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("notices:\n%s", strings.Join(got, "\n"))
+	}
+	if got := storyNotices([]engine.AppliedToolCall{call(domain.OfferGoodsTool, `{"sells":[],"buys":[]}`)}); got != nil {
+		t.Fatalf("a closed shop has notices: %q", got)
 	}
 	if got := storyNotices(nil); got != nil {
 		t.Fatalf("a plain turn has notices: %q", got)

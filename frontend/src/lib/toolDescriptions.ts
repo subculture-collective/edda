@@ -17,6 +17,14 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   add_experience: 'Gaining experience',
   level_up: 'Level up!',
   search_memory: 'Recalling past events',
+  request_check: 'Asking for a roll',
+  stage_fight: 'A fight is at hand',
+  award_experience: 'Gaining experience',
+  give_coins: 'You received coins',
+  ask_payment: 'Naming a price',
+  offer_goods: 'Setting out goods',
+  give_item: 'You received an item',
+  take_item: 'An item changes hands',
 };
 
 export function describeToolCall(toolName: string): string {

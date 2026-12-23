@@ -144,6 +144,15 @@ func (e *economyPreparation) tender() srd521.CoinTender {
 	return *e.intent.Coins
 }
 
+// suggest names the coins of a preview that named none. The preview returns
+// them, and a confirmation has to name them.
+func (e *economyPreparation) suggest(tender srd521.CoinTender) {
+	e.intent.Coins, e.preview.Intent.Coins = &tender, &tender
+}
+
+// suggests reports whether this is a preview that leaves the coins to Edda.
+func (e *economyPreparation) suggests() bool { return e.intent.Coins == nil && !e.lock }
+
 // pay plans one exact payment of the price from the actor's holding.
 func (e *economyPreparation) pay(ctx context.Context, price int64) (bool, error) {
 	holding, reason, err := e.purse(ctx)
@@ -152,6 +161,13 @@ func (e *economyPreparation) pay(ctx context.Context, price int64) (bool, error)
 	}
 	if holding == nil {
 		return false, e.refuse(reason)
+	}
+	if e.suggests() {
+		paid, change, enough := holding.Coins.SuggestPayment(price)
+		if !enough {
+			return false, e.refuse(fmt.Sprintf("Your coins are worth less than the price of %s.", srd521.FormatCoinValue(price)))
+		}
+		e.suggest(srd521.CoinTender{Paid: paid, Change: change})
 	}
 	tender := e.tender()
 	if !tender.Received.IsZero() {
@@ -177,6 +193,9 @@ func (e *economyPreparation) credit(ctx context.Context, price int64) (bool, err
 	}
 	if holding == nil {
 		return false, e.refuse(reason)
+	}
+	if e.suggests() {
+		e.suggest(srd521.CoinTender{Received: srd521.CoinsWorth(price)})
 	}
 	tender := e.tender()
 	if !tender.Paid.IsZero() || !tender.Change.IsZero() {
@@ -255,7 +274,7 @@ func prepareEconomy(ctx context.Context, database statedb.DBTX, campaign domain.
 		return result, nil
 	}
 	// The revision binds the request to everything it was prepared from.
-	encoded, err := json.Marshal([]any{campaign, pc, intent, e.plan})
+	encoded, err := json.Marshal([]any{campaign, pc, e.intent, e.plan})
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +325,11 @@ func (e *economyPreparation) chargePayment(ctx context.Context) error {
 				return e.refuse("This service cannot cast through a hired caster. No payment is taken.")
 			}
 		}
-		e.say("GM charge %q: %s.", facts.Label, srd521.FormatCoinValue(facts.PriceCP))
+		if facts.Story {
+			e.say("Pay %s: %s.", srd521.FormatCoinValue(facts.PriceCP), facts.Label)
+		} else {
+			e.say("GM charge %q: %s.", facts.Label, srd521.FormatCoinValue(facts.PriceCP))
+		}
 		if ok, err := e.pay(ctx, facts.PriceCP); err != nil || !ok {
 			return err
 		}
@@ -314,6 +337,11 @@ func (e *economyPreparation) chargePayment(ctx context.Context) error {
 		e.plan.Receipt.Reason = "A GM charge was paid with named coins."
 		e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID}
 		e.plan.Narrative = e.pc.Name + " paid a GM charge."
+		if facts.Story {
+			// The story has told the player and everyone who reads along.
+			e.plan.Receipt.Reason = "A price in the story was paid with named coins."
+			e.plan.Narrative = fmt.Sprintf("%s paid %s: %s.", e.pc.Name, srd521.FormatCoinValue(facts.PriceCP), facts.Label)
+		}
 		if facts.Service != nil {
 			e.plan.Receipt.SourceIDs = append(e.plan.Receipt.SourceIDs, srd521.ServicesSource)
 			e.plan.Receipt.Reason = "A hireling agreement was paid with named coins."
@@ -537,7 +565,10 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	}
 	e.preview.SourceIDs = append(e.preview.SourceIDs, grant.Identity)
 	e.plan.Grant = &grant
-	e.plan.Consume, e.plan.Records = []uuid.UUID{record.ID}, records
+	e.plan.Records = records
+	if !facts.Story {
+		e.plan.Consume = []uuid.UUID{record.ID}
+	}
 	e.plan.Receipt.Item, e.plan.Receipt.Quantity = grant.Name, max(1, grant.AmmunitionPieces)
 	e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID, grant.Identity}
 	if magic != nil {
@@ -570,7 +601,10 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	if err != nil || !ok {
 		return err
 	}
-	consume, used := []uuid.UUID{record.ID}, []EconomyRecord{*record}
+	consume, used := []uuid.UUID{}, []EconomyRecord{*record}
+	if !facts.Story {
+		consume = append(consume, record.ID)
+	}
 	var price int64
 	var valuable *ValuableFacts
 	var identityID, name string
@@ -811,7 +845,7 @@ func ReadSheetEconomy(ctx context.Context, database statedb.DBTX, campaignID uui
 				continue
 			}
 		}
-		out.Charge = &srd521.PendingCharge{ID: record.ID.String(), Label: facts.Label, PriceCP: facts.PriceCP}
+		out.Charge = &srd521.PendingCharge{ID: record.ID.String(), Label: facts.Label, PriceCP: facts.PriceCP, Story: facts.Story}
 	}
 	if out.Offers, err = sheetOffers(ctx, database, campaignID, pc); err != nil {
 		return nil, err
@@ -860,7 +894,7 @@ func sheetOffers(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 		if facts.LocationID != *pc.CurrentLocationID {
 			continue
 		}
-		offer := srd521.SheetOffer{ID: record.ID.String(), Direction: facts.Direction}
+		offer := srd521.SheetOffer{ID: record.ID.String(), Direction: facts.Direction, Story: facts.Story}
 		if id, ok := ValuableRecordID(facts.Identity); ok {
 			if valuables == nil {
 				if valuables, err = openRecords(ctx, database, campaignID, RecordValuable, false); err != nil {

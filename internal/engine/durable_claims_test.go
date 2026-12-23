@@ -241,6 +241,9 @@ func TestAuditDurableClaimsTrustsTheSheetsFights(t *testing.T) {
 	if issues := AuditDurableClaims("The purse is now in your inventory. Combat begins.", purse, story); len(issues) != 0 {
 		t.Fatalf("coins given and a fight staged: %#v", issues)
 	}
+	if issues := AuditDurableClaims("The letter is now in your inventory.", []AppliedToolCall{{Tool: domain.GiveItemTool}}, append(story, domain.GiveItemTool)); len(issues) != 0 {
+		t.Fatalf("an item given: %#v", issues)
+	}
 	fallen := &llm.Response{Content: "The fight ends. The road is quiet.\n\nChoices:\n1. Go on.\n2. Search the ditch.\n3. Rest."}
 	if err := validateRecoveryNarration(fallen, nil, true); err != nil {
 		t.Fatal(err)
