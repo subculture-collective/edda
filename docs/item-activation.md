@@ -163,8 +163,8 @@ attuned to them (SRD 5.2.1 pp. 205–206 and 250–251). The rules are the table
 | Web | Web for 1 charge | 13 |
 
 - **Cost.** The spell's own casting time and the charges. A cast spends no spell
-  slot and needs no component, so Silence and armor without training don't stop
-  it. A Thief's Use Magic Device keeps the charges on a 6 on 1d6.
+  slot and needs no component, so Silence doesn't stop it. Armor without training
+  still does. A Thief's Use Magic Device keeps the charges on a 6 on 1d6.
 - **Values.** The spell is cast at its lowest level, or a higher one the charges
   pay for, with the wand's save DC. A spell that lasts keeps that save DC and
   needs Concentration as usual. The caster needs no such spell on their class
