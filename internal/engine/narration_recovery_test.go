@@ -21,7 +21,7 @@ func TestRecoveryNarrationRejectsNewMechanics(t *testing.T) {
 		{"valid", &llm.Response{Content: "A quiet pause.\n\nChoices:\n1. Wait.\n2. Look.\n3. Listen."}, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := validateRecoveryNarration(tt.resp, nil); !errors.Is(err, tt.want) {
+			if err := validateRecoveryNarration(tt.resp, nil, false); !errors.Is(err, tt.want) {
 				t.Fatalf("error = %v, want %v", err, tt.want)
 			}
 		})

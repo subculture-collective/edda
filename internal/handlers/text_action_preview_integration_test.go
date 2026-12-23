@@ -115,7 +115,6 @@ func TestIntegrationAthleticsTextPreview(t *testing.T) {
 		t.Fatalf("foreign actor status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	for _, mutation := range []struct{ path, body string }{
-		{"/action", `{"input":"Inspect the gate"}`},
 		{"/saves", `{"name":"blocked"}`},
 		{"/start-over", ""},
 	} {

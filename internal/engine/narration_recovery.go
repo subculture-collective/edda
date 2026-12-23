@@ -60,7 +60,7 @@ func (e *Engine) recoverNarration(ctx context.Context, tc *TurnContext, a stored
 		if err != nil {
 			return &recoveryError{id: a.id, cause: err}
 		}
-		if err := validateRecoveryNarration(resp, tc.Applied); err != nil {
+		if err := validateRecoveryNarration(resp, tc.Applied, srdStoryTurn(tc)); err != nil {
 			return &recoveryError{id: a.id, cause: err}
 		}
 		tc.Narrative = resp.Content
@@ -145,12 +145,16 @@ func (e *Engine) recordCompletionCandidate(ctx context.Context, tc *TurnContext)
 	return nil
 }
 
-func validateRecoveryNarration(resp *llm.Response, applied []AppliedToolCall) error {
+func validateRecoveryNarration(resp *llm.Response, applied []AppliedToolCall, srd bool) error {
 	if resp == nil || strings.TrimSpace(resp.Content) == "" {
 		return ErrEmptyTurnResponse
 	}
+	var advertised []string
+	if srd {
+		advertised = []string{domain.RequestCheckTool}
+	}
 	// A hallucinated tool call is rejected, never dispatched to the registry.
-	if len(resp.ToolCalls) != 0 || len(AuditDurableClaims(resp.Content, applied, nil)) != 0 {
+	if len(resp.ToolCalls) != 0 || len(AuditDurableClaims(resp.Content, applied, advertised)) != 0 {
 		return ErrUnresolvedDurableClaims
 	}
 	cleaned, _, err := extractChoicesStrict(resp.Content)
