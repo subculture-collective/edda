@@ -93,7 +93,7 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		if actor.Player {
 			who = "You"
 		}
-		line := fmt.Sprintf("Ghast Stench: %s rolled %d against Constitution save DC %d.", who, roll.Total, roll.DC)
+		line := fmt.Sprintf("Ghast Stench: %s rolled %d against Constitution save DC %d%s.", who, roll.Total, roll.DC, saver.from())
 		if roll.Success {
 			if _, err := r.tx.Exec(ctx, `INSERT INTO srd521_ghast_stench_immunities(campaign_id,source_id,recipient_id,expires_at)
 				VALUES($1,$2,$3,$4) ON CONFLICT (campaign_id,source_id,recipient_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,

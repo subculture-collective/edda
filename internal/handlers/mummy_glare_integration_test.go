@@ -129,6 +129,22 @@ func TestIntegrationMummyStatsGlareAndCasterNextTurn(t *testing.T) {
 	}
 }
 
+// #2091, #2103: Brave gives a Halfling Advantage on the save against Dreadful
+// Glare, whose failure would be the Frightened condition. A Human rolls once.
+func TestIntegrationBraveAgainstDreadfulGlare(t *testing.T) {
+	for species, dice := range map[string]int{"halfling": 2, "human": 1} {
+		e := createdSpecies(t, "fighter", "criminal", "a", species, "")
+		e.startMummy(e.placeMummy("Mummy", "medium", 60))
+		e.dice.queue = []int{3, 19}
+		turn := e.action(combat.EncounterEndTurn)
+		r := glareOf(t, turn)
+		if len(r.Saves) != 1 || len(r.Saves[0].Save.Dice) != dice || strings.Contains(turn.Narrative, "(Brave)") != (dice == 2) ||
+			e.mira2().HasFromSource(srd521.ConditionFrightened, srd521.MummyGlareSource) != (dice == 1) {
+			t.Errorf("%s: %+v %s", species, r, turn.Narrative)
+		}
+	}
+}
+
 func (e *circleEnv) storedPoisonOrParalysis() bool {
 	a := e.mira2()
 	return a.Has(srd521.ConditionParalyzed) || a.Has(srd521.ConditionPoisoned)

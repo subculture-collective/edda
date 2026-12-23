@@ -56,6 +56,15 @@ func (s *areaSaver) against(condition string) {
 	}
 }
 
+// from names what gave the save Advantage or Disadvantage, as " (Brave)", or
+// is "".
+func (s *areaSaver) from() string {
+	if len(s.Notes) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(s.Notes, "; ") + ")"
+}
+
 // saverFor reads id's saving throw against dc: a creature from its trusted
 // rulings, a character from its sheet with Bless and Warding Bond, and either
 // one's conditions. cover is the cover from the area's origin.

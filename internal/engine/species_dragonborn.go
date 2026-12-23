@@ -69,10 +69,7 @@ func resolveBreathWeapon(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, "", err
 		}
 		result := srd521.ChannelResult{TargetID: t.ID.String(), Target: t.Name, Saved: &saved, Damage: hurt.Taken}
-		result.Outcome = fmt.Sprintf("%s and takes %d %s damage%s", saveWord(saved, "dexterity"), hurt.Taken, r.DamageType, hurt.Note)
-		if len(saver.Notes) > 0 {
-			result.Outcome += " (" + strings.Join(saver.Notes, "; ") + ")"
-		}
+		result.Outcome = fmt.Sprintf("%s and takes %d %s damage%s", saveWord(saved, "dexterity"), hurt.Taken, r.DamageType, hurt.Note) + saver.from()
 		r.Results = append(r.Results, result)
 		lines = append(lines, t.Name+" "+result.Outcome)
 	}

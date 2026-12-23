@@ -246,3 +246,23 @@ func TestHighElfCantrip(t *testing.T) {
 		t.Error("the first cantrip leaves nothing saved")
 	}
 }
+
+// Each trait gives Advantage on saves against its own condition and no other.
+func TestSpeciesSaveAdvantageNamesOneCondition(t *testing.T) {
+	for _, tc := range []struct{ species, lineage, trait, condition string }{
+		{"dwarf", "", "Dwarven Resilience", ConditionPoisoned},
+		{"elf", "drow", "Fey Ancestry", ConditionCharmed},
+		{"halfling", "", "Brave", ConditionFrightened},
+	} {
+		_, sheet := traitBuild(t, tc.species, tc.lineage, "fighter")
+		for _, against := range []string{"", ConditionPoisoned, ConditionCharmed, ConditionFrightened} {
+			want := ""
+			if against == tc.condition {
+				want = tc.trait
+			}
+			if got, _ := SpeciesSaveAdvantage(sheet, "wisdom", against); got != want {
+				t.Errorf("%s against %q: %q, want %q", tc.species, against, got, want)
+			}
+		}
+	}
+}

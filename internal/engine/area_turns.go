@@ -383,7 +383,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		return err
 	}
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: zone.CastID, Spell: zone.Spell, CreatureID: id.String(), Creature: actor.Name, Trigger: trigger, Success: ok, SourceIDs: []string{srd521.SourceID(zone.Spell)}}
-	receipt.Reason = fmt.Sprintf("%s %s the %s save against %s (%s).", actor.Name, map[bool]string{true: "succeeds on", false: "fails"}[ok], abilityLabel(area.Ability), spell.Label, trigger)
+	receipt.Reason = fmt.Sprintf("%s %s the %s save against %s (%s)%s.", actor.Name, map[bool]string{true: "succeeds on", false: "fails"}[ok], abilityLabel(area.Ability), spell.Label, trigger, saver.from())
 	switch zone.Spell {
 	case srd521.SleetStormSpell:
 		if !ok {
