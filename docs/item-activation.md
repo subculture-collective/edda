@@ -129,8 +129,6 @@ event. The receipt lists the recharges (`item_recharges` or `recharges`).
 - An item's Detect Magic holds no concentration and offers no follow-up study.
 - Clock changes from travel, crafting and other actions don't recharge wands.
 - Signal Whistle range isn't checked against a listener's position.
-- Heavy armor's Strength requirement reads the character's own score, not the one
-  a belt or gauntlets give.
 - A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
   [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.

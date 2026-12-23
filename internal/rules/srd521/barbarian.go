@@ -11,9 +11,8 @@ import (
 // The Speed is derived from the saved armor and conditions, so it is never
 // stored or granted twice.
 //
-// A Barbarian lacks Heavy armor training. The source then gives Disadvantage
-// on every Strength or Dexterity D20 Test (p. 92); Edda does not apply that
-// penalty, so those tests are unavailable while the fixture wears chain mail.
+// A Barbarian lacks Heavy armor training, so chain mail also gives it
+// Disadvantage on every Strength or Dexterity D20 Test (applyArmorPenalties).
 
 // BarbarianFixtureProfile names the only stored Barbarian Edda projects. It is
 // a test entitlement: no creation or import writes it, and it grants no
@@ -33,8 +32,7 @@ const (
 	barbarianExtraAttackSource      = prefix + "barbarian/extra-attack"
 	barbarianExtraAttackLevel       = 5
 
-	untrainedHeavyArmor = "Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need a GM ruling and are unavailable."
-	barbarianDonReason  = "This Barbarian has no Heavy armor training; only removing worn chain mail is supported."
+	barbarianDonReason = "This Barbarian has no Heavy armor training; only removing worn chain mail is supported."
 )
 
 // BarbarianFixture is a Barbarian's entitlement. Unarmored Defense
@@ -109,15 +107,6 @@ func (s *CharacterSheet) WalkingSpeed() int {
 	return s.Speed.Value
 }
 
-// UntrainedArmorBlocks returns why a D20 Test with ability is unavailable in
-// the worn armor, or "".
-func (s *CharacterSheet) UntrainedArmorBlocks(ability string) string {
-	if s == nil || (ability != "strength" && ability != "dexterity") {
-		return ""
-	}
-	return s.UntrainedArmor
-}
-
 func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditions, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Barbarian
 	// Only the level 5 the fixture advanced to may carry a saved advancement.
@@ -126,7 +115,7 @@ func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditi
 	if b.Advancement != nil && (level != barbarianTransition.From+1 || b.Advancement.Level != level) {
 		return nil, fmt.Errorf("invalid saved Barbarian advancement")
 	}
-	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
+	// The fixture is stated with the Strength 13 chain mail asks for.
 	if b.Class != "barbarian" || f == nil || f.Profile != BarbarianFixtureProfile || !f.Entitled || f.UnarmoredArmorClass < 0 || b.Bard != nil || martialOrCasterFields(&rest) || len(b.Expertise) > 0 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
 		return nil, fmt.Errorf("supported Barbarian projection: the entitled isolated fixture, unarmored or in chain mail, only")
 	}
@@ -143,7 +132,6 @@ func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditi
 			terms = append(terms, term("Shield", 2, "armor/shield"))
 		}
 		sheet.Defenses["armor-class"] = derived(terms...)
-		sheet.UntrainedArmor = untrainedHeavyArmor
 	}
 	speed := []Term{speciesSpeedTerm(b)}
 	if level >= fastMovementLevel {

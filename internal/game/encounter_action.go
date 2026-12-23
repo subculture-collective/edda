@@ -167,9 +167,6 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		reason = err.Error()
 	}
-	if reason == "" {
-		reason = untrainedArmorReason(pc, intent)
-	}
 	if reason != "" {
 		result.Preview.Available = false
 		result.Preview.Reason = reason
@@ -180,6 +177,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if held == "" {
 		held = failedSaveGate(pc.Stats, intent.Kind)
+	}
+	if held == "" {
+		if held, err = armorCastGate(ctx, database, campaign, pc, intent, result); err != nil {
+			return nil, err
+		}
 	}
 	if held == "" {
 		if held, err = silenceGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
@@ -300,6 +302,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if result.Preview.Available {
+		if err := armorCheckNote(ctx, database, campaign, pc, intent, result); err != nil {
+			return nil, err
+		}
 		if err := bindMissileClock(ctx, database, campaign.ID, result, lock); err != nil {
 			return nil, err
 		}
@@ -323,30 +328,6 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	return result, nil
-}
-
-// untrainedArmorReason names why the worn armor leaves intent's Strength or
-// Dexterity D20 Test unsupported, or returns "". Starting an encounter rolls
-// Initiative, a Dexterity check; a fall rolls one only with its entry check.
-func untrainedArmorReason(pc domain.PlayerCharacter, intent ActionIntent) string {
-	ability := intent.Ability
-	if intent.Skill != "" {
-		ability, _ = srd521.AbilityForSkill(intent.Skill)
-	}
-	switch intent.Kind {
-	case combat.EncounterStart:
-		ability = "dexterity"
-	case combat.EncounterUnarmed:
-		ability = "strength"
-	case srd521.AbilityCheck, srd521.SavingThrow, srd521.FallResolve:
-	default:
-		return ""
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil {
-		return ""
-	}
-	return sheet.UntrainedArmorBlocks(ability)
 }
 
 // conditionReason names why the actor's conditions forbid intent; that reason
@@ -1466,8 +1447,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable(reason)
 			}
 		}
-		// The encounter's own account replaces the preview's Heavy note.
-		p.Options = slices.DeleteFunc(p.Options, func(o string) bool { return strings.HasPrefix(o, "Disadvantage: Heavy") })
+		// The encounter's own account replaces the preview's Heavy and armor
+		// notes.
+		p.Options = slices.DeleteFunc(p.Options, func(o string) bool {
+			return strings.HasPrefix(o, "Disadvantage: Heavy") || strings.HasPrefix(o, "Disadvantage: no training")
+		})
 		// With several foes the notes describe the focus while it is a legal
 		// target, otherwise the first legal one.
 		view := encounter
@@ -1480,6 +1464,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err != nil {
 			return unavailable(err.Error())
 		}
+		facts.PactWeapon, facts.SpellAbility = result.PactWeapon, result.attackSpell(sheet, intent.EntryID)
+		sources = append(sources, sheet.ArmorWeaponAttack(&facts, weapon)...)
 		if view.Multi() {
 			p.Options = append(p.Options, "Attack roll notes below are for "+view.FocusFoe().Name+".")
 		}

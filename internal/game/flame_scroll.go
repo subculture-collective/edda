@@ -46,8 +46,8 @@ func prepareFlameScroll(ctx context.Context, database statedb.DBTX, campaign dom
 	case encounter != nil && encounter.Slowed(pc.ID):
 		p.Reason = "Reading a scroll with slowed Somatic gestures is unavailable."
 		return a, nil
-	case sheet.UntrainedArmor != "":
-		p.Reason = "You can't cast spells while wearing armor you lack training with."
+	case sheet.ArmorCastReason() != "":
+		p.Reason = sheet.ArmorCastReason()
 		return a, nil
 	}
 	plan := &CohortPlan{Spell: spell, Level: item.Scroll.CantripLevel(pc.Level)}

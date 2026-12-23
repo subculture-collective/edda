@@ -111,7 +111,8 @@ type CheckReceipt struct {
 	Burst int `json:"burst_of_ingenuity,omitempty"`
 	// AdvantageFrom names the class features that gave this roll Advantage.
 	AdvantageFrom []string `json:"advantage_from,omitempty"`
-	// DisadvantageFrom names the conditions that gave this roll Disadvantage.
+	// DisadvantageFrom names the conditions and worn armor that gave this roll
+	// Disadvantage.
 	DisadvantageFrom []string `json:"disadvantage_from,omitempty"`
 	// AutomaticFailure names the condition that failed the check without a roll.
 	AutomaticFailure string `json:"automatic_failure,omitempty"`
@@ -206,9 +207,6 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 	}
 	if hasTerm(modifier, auraOfProtectionSource) {
 		sources = append(sources, auraOfProtectionSource)
-	}
-	if reason := sheet.UntrainedArmorBlocks(check.Ability); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
 	}
 	receipt := CheckReceipt{
 		RulesVersion: sheet.RulesVersion, Kind: check.Kind, Ability: check.Ability,
@@ -339,6 +337,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			receipt.DisadvantageFrom = []string{reason}
 			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"rules-glossary/restrained")
 		}
+	}
+	if reasons := sheet.ArmorDisadvantage(check.Ability, check.Skill); len(reasons) > 0 {
+		check.Disadvantage = true
+		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, reasons...)
+		receipt.SourceIDs = append(receipt.SourceIDs, sheet.ArmorSource())
 	}
 	if check.Precipitation != "" {
 		if check.Kind != AbilityCheck || check.Ability != "wisdom" || check.Skill != "perception" || !HeavyPrecipitation(check.Precipitation) {

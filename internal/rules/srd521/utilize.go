@@ -102,7 +102,7 @@ func PrepareToolRoll(id string, n int, stats []byte, sheet *CharacterSheet) *Too
 		}
 	}
 	conditions, err := DecodeConditions(stats)
-	if err != nil || sheet.UntrainedArmorBlocks(l.tool.Ability) != "" {
+	if err != nil {
 		return nil
 	}
 	u := l.tool.Utilize[n-1]

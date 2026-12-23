@@ -50,14 +50,13 @@ refused. Neither fixture can make a weapon attack, cast, rest or advance.
   level 5 unless it wears chain mail. At 0 Hit Points or Unconscious it is 0. It
   is derived from the saved armor and conditions, never stored, so it cannot
   stack. Other sheets derive no Speed and keep the 30-foot encounter default.
-- **Untrained Heavy armor.** A Barbarian lacks Heavy armor training. The source
-  gives Disadvantage on Strength and Dexterity D20 Tests; Edda does not apply
-  that, so those checks, saves and Initiative are unavailable in chain mail.
+- **Untrained Heavy armor.** A Barbarian lacks Heavy armor training, so in chain
+  mail its Strength and Dexterity checks, saves, attacks and Initiative have
+  Disadvantage ([armor penalties](action-previews.md#armor-penalties)).
 - **Equipment.** The shared equipment action can remove the chain mail (five
   minutes), and the receipt records Speed before and after. Donning any armor or
   a Shield is unavailable on this fixture. A Barbarian feature record can wear
-  what a Barbarian is trained in ([armor and
-  Shields](action-previews.md#armor-and-shields)).
+  any armor ([armor and Shields](action-previews.md#armor-and-shields)).
 - **Movement.** Without chain mail, the fixture can start the two-actor
   encounter with no weapon. Its Speed becomes the turn's movement and the Dash
   amount. A blocked or unresolved path still refuses the step. The web offers

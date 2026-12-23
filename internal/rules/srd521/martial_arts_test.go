@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
@@ -120,8 +121,14 @@ func TestMartialArtsIsWithheldInArmorAndForceNeedsEmpoweredStrikes(t *testing.T)
 		if _, err := ResolveUnarmedStrike(sheet, 12, IncomingAttack{}, UnarmedMartialArts, &zeroFaces{15, 4}); err == nil {
 			t.Errorf("%s: Martial Arts resolved", name)
 		}
-		// Empowered Strikes is a Monk feature, not an armor-gated one.
-		if r, err := ResolveUnarmedStrike(sheet, 12, IncomingAttack{}, UnarmedForce, &zeroFaces{15}); err != nil || r.DamageType != "force" {
+		// Empowered Strikes is a Monk feature, not an armor-gated one. A Monk
+		// has no training with Chain Mail, so its strike rolls two d20s.
+		faces := zeroFaces{15}
+		if name == "chain mail" {
+			faces = zeroFaces{18, 15}
+		}
+		r, err := ResolveUnarmedStrike(sheet, 12, IncomingAttack{}, UnarmedForce, &faces)
+		if err != nil || r.DamageType != "force" || len(faces) != 0 || slices.Contains(r.SourceIDs, prefix+"armor/chain-mail") != (name == "chain mail") {
 			t.Errorf("%s: Force %+v %v", name, r, err)
 		}
 	}

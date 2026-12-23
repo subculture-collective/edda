@@ -36,6 +36,7 @@ func resolveSlipperyIce(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *c
 	if err != nil {
 		return slipperyIceReceipt{}, err
 	}
+	srd521.SetAsideArmorInForm(pc.Stats, sheet, now)
 	if err := game.ApplyWardingBond(ctx, tx, campaign, a.ID, now, sheet); err != nil {
 		return slipperyIceReceipt{}, err
 	}

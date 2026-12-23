@@ -256,6 +256,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
 			return nil, ErrActionRefresh
 		}
+		srd521.SetAsideArmorInForm(pc.Stats, sheet, prepared.Clock)
 		if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, prepared.Clock, sheet); err != nil {
 			return nil, err
 		}
@@ -481,7 +482,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if invisible != "" {
 			initiative.Instances = append(slices.Clone(initiative.Instances), srd521.SpellInvisibleInstance(invisible))
 		}
-		advantage, _ := srd521.InitiativeCircumstances(sheet, initiative)
+		advantage, disadvantage := srd521.InitiativeCircumstances(sheet, initiative)
 		fly, err := game.ReadCohortEffects(ctx, tx, campaignID, pc.ID, srd521.FlySpell, prepared.Clock)
 		if err != nil {
 			return nil, err
@@ -492,9 +493,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			size = "large"
 		}
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: large, Size: size, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions, Lucky: srd521.HasLuck(sheet)}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: large, Size: size, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions, Lucky: srd521.HasLuck(sheet), InitiativeDisadvantage: disadvantage}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
+		}
+		if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil && len(sheet.ArmorDisadvantage("dexterity", "")) > 0 {
+			a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, sheet.ArmorSource())
 		}
 		// Every admitted creature that joined, not only the chosen one.
 		for _, t := range prepared.Targets {

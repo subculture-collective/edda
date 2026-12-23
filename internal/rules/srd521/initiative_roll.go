@@ -1,6 +1,9 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // InitiativeRoll is the player's Initiative roll when Advantage or
 // Disadvantage, or a Halfling's Luck, touches it (SRD 5.2.1 PDF pp. 7, 13, 29 and 184). With one of
@@ -19,7 +22,8 @@ type InitiativeRoll struct {
 // InitiativeCircumstances lists what gives the character's own Initiative roll
 // Advantage or Disadvantage. Feral Instinct gives only Advantage: it cancels
 // no surprise and adds no bonus. Being Invisible when Initiative is rolled
-// gives Advantage too.
+// gives Advantage too, and armor without training Disadvantage: Initiative is
+// a Dexterity check.
 func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (advantage, disadvantage []string) {
 	if HasFeature(sheet, FeatureFeralInstinct) {
 		advantage = []string{FeralInstinctAdvantage}
@@ -37,6 +41,7 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 	if conditions.IsIncapacitated() {
 		disadvantage = []string{IncapacitatedDisadvantage}
 	}
+	disadvantage = append(disadvantage, sheet.ArmorDisadvantage("dexterity", "")...)
 	return advantage, disadvantage
 }
 
@@ -72,7 +77,7 @@ func RollInitiativeDie(advantage, disadvantage []string, lucky bool, dice Dice) 
 			sources = append(sources, source)
 		}
 	}
-	if len(disadvantage) > 0 {
+	if slices.Contains(disadvantage, IncapacitatedDisadvantage) {
 		sources = append(sources, incapacitatedSource)
 	}
 	return die, &InitiativeRoll{Mode: mode, Dice: rolled, Advantage: advantage, Disadvantage: disadvantage, Luck: luck, SourceIDs: sources}, nil

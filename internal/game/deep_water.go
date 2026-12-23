@@ -275,7 +275,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 			return nil, err
 		}
 		mod, _, err := srd521.CheckModifier(sheet, check)
-		if err != nil || sheet.UntrainedArmorBlocks(check.Ability) != "" {
+		if err != nil {
 			p.Reason = "Constitution saving throw unavailable."
 			return result, nil
 		}

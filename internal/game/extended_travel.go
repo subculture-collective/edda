@@ -83,7 +83,7 @@ func prepareTravelAdvances(ctx context.Context, db statedb.DBTX, campaign domain
 				return nil, nil, "", err
 			}
 			modifier, _, err := srd521.CheckModifier(sheet, check)
-			if err != nil || sheet.UntrainedArmorBlocks(check.Ability) != "" {
+			if err != nil {
 				return nil, nil, "An enrolled traveller has no supported Constitution save.", nil
 			}
 			advance.Saves = append(advance.Saves, PreparedTravelSave{Boundary: boundary, Check: check, Sheet: sheet, Modifier: modifier})

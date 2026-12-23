@@ -84,9 +84,9 @@ Strike.
 From Ranger level 6 the sheet's Speed is 40 feet (30 plus 10) with its own
 derivation term, and `climb_speed` and `swim_speed` equal it. A Ranger at 0 Hit
 Points is Unconscious, so all three are 0. The encounter's turn movement reads
-the sheet Speed, so a level 6 Ranger starts with 40 feet. A Ranger has no Heavy
-armor training, so it never wears the armor that would stop the bonus. Climb and Swim Speeds are
-shown on the sheet but no encounter reads them.
+the sheet Speed, so a level 6 Ranger starts with 40 feet. Heavy armor
+withholds the 10 feet; the other two Speeds still equal the Speed. Climb and Swim
+Speeds are shown on the sheet but no encounter reads them.
 
 ## Expertise and languages (#993, #987)
 

@@ -18,7 +18,7 @@ import (
 // every confirmed action adds a history turn, which ends the window. It rolls
 // and writes nothing.
 func prepareHeroicInspiration(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
-	// A neutral base: Wisdom checks stay open in untrained armor.
+	// A neutral base: worn armor never affects a Wisdom check.
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
 	if err != nil {
 		return nil, err

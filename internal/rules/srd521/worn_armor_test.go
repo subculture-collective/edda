@@ -3,7 +3,6 @@ package srd521
 import (
 	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -93,20 +92,15 @@ func TestWornArmorClass(t *testing.T) {
 			for category, suit := range suits {
 				b := record()
 				_, err := ChangeEquipment(&b, EquipmentEquip, suit.item, false, 100)
-				if !slices.Contains(c.trained, category) {
-					if err == nil || !strings.Contains(err.Error(), "training") || b.Armor != "none" {
-						t.Fatalf("%s: %v", suit.item, err)
-					}
-					b.Armor = suit.item
-					if _, err := projectWorn(t, b, c.level); err == nil {
-						t.Fatalf("untrained %s projected", suit.item)
-					}
-					continue
-				}
 				if err != nil {
 					t.Fatalf("%s: %v", suit.item, err)
 				}
+				// Armor gives its Armor Class with or without training.
 				check(b, suit.ac+c.defense)
+				sheet, err := projectWorn(t, b, c.level)
+				if err != nil || (sheet.ArmorCastReason() == "") != slices.Contains(c.trained, category) {
+					t.Fatalf("%s: %v casts: %q", suit.item, err, sheet.ArmorCastReason())
+				}
 				if _, err := ChangeEquipment(&b, EquipmentRemove, suit.item, true, 100); err != nil {
 					t.Fatalf("remove %s: %v", suit.item, err)
 				}
@@ -114,20 +108,18 @@ func TestWornArmorClass(t *testing.T) {
 			}
 			b := record()
 			_, err := ChangeEquipment(&b, EquipmentEquip, "shield", false, 100)
-			if !slices.Contains(c.trained, "shields") {
-				if err == nil || b.Shield {
-					t.Fatalf("untrained Shield: %v", err)
-				}
-				b.Shield = true
-				if _, err := projectWorn(t, b, c.level); err == nil {
-					t.Fatal("untrained Shield projected")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			check(b, c.unarmored+2)
+			// A Shield gives nothing without training, and ends a Monk's
+			// Unarmored Defense.
+			want := c.unarmored
+			if slices.Contains(c.trained, "shields") {
+				want += 2
+			} else if c.class == "monk" {
+				want = 13
+			}
+			check(b, want)
 		})
 	}
 }
@@ -155,13 +147,12 @@ func TestWornArmorClassFormulas(t *testing.T) {
 			t.Fatalf("paladin %s: %v", armor, err)
 		}
 	}
-	// Plate needs Strength 15; taking it off needs nothing.
+	// Plate asks for Strength 15; anyone can put it on and take it off.
 	weak := wornRecord(t, "paladin", 1)
 	weak.Abilities["strength"] = 14
-	if _, err := ChangeEquipment(&weak, EquipmentEquip, "plate-armor", false, 0); err == nil || !strings.Contains(err.Error(), "Strength 15") {
+	if _, err := ChangeEquipment(&weak, EquipmentEquip, "plate-armor", false, 0); err != nil || weak.Armor != "plate-armor" {
 		t.Fatalf("weak: %v", err)
 	}
-	weak.Armor = "plate-armor"
 	if r, err := ChangeEquipment(&weak, EquipmentRemove, "plate-armor", true, 0); err != nil || r.TimeAfter != 300 || weak.Armor != "none" {
 		t.Fatalf("doff: %v %+v", err, r)
 	}

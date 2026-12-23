@@ -118,12 +118,13 @@ func ResolveUnarmedStrike(sheet *CharacterSheet, armorClass int, facts IncomingA
 	if force {
 		damageType = "force"
 	}
+	armor := sheet.ArmorAttack(&facts, c.Ability())
 	facts.championCriticalMinimum, facts.lucky = ChampionCriticalMinimum(sheet), HasLuck(sheet)
 	r, err := resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", withExhaustion(sheet, UnarmedModifier(sheet, c.Ability())), modifier, sides, damageType, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
 	}
-	sources := []string{prefix + "d20-tests/attack-rolls", UnarmedSource}
+	sources := append([]string{prefix + "d20-tests/attack-rolls", UnarmedSource}, armor...)
 	if sides > 0 {
 		sources = append(sources, prefix+"damage/critical-hits")
 	}

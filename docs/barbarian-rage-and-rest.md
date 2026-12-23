@@ -104,8 +104,8 @@ From level 15 (the level 18 fixture):
 
 - **Duration.** A Rage lasts 10 minutes (100 rounds) without being extended,
   and `combat-rage` refuses to extend it. It ends early only on the
-  Unconscious condition. Heavy armor would also end it, but a Barbarian can't
-  put it on.
+  Unconscious condition. Heavy armor would also end it, but nobody
+  puts armor on during an encounter.
 - **Initiative.** Starting an encounter with the entry `persistent-rage`
   regains every spent Rage use as Initiative is rolled. It needs at least one
   spent use and works once per Long Rest; `stats.srd521.features.persistent_rage_used`

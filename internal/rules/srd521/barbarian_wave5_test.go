@@ -58,8 +58,8 @@ func TestBarbarianFeatureFixturesDeriveUnarmoredDefense(t *testing.T) {
 		}
 		// Armor still ends the formula, and the stated value never replaces it.
 		f.build.Shield, f.build.Armor = false, "chain-mail"
-		if _, err := f.project(); err == nil {
-			t.Errorf("%s projected armor", name)
+		if sheet, err := f.project(); err != nil || sheet.Defenses["armor-class"].Value != 16 {
+			t.Errorf("%s in Chain Mail: %v", name, err)
 		}
 		f.build.Armor, f.build.Features.ArmorClass = "none", 30
 		if sheet, err := f.project(); err != nil || sheet.Defenses["armor-class"].Value != plain {

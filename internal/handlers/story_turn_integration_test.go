@@ -104,7 +104,7 @@ func (f *storyFixture) say(input string, replies ...llm.Response) *engine.TurnRe
 	return result
 }
 
-func (f *storyFixture) roll(kind, ability, skill string, face int) *engine.TurnResult {
+func (f *storyFixture) roll(kind, ability, skill string, faces ...int) *engine.TurnResult {
 	f.t.Helper()
 	c, pc, err := game.ReadActionSnapshot(f.t.Context(), testPool, f.campaign, f.actor, testUserID, false)
 	f.must(err)
@@ -113,7 +113,7 @@ func (f *storyFixture) roll(kind, ability, skill string, face int) *engine.TurnR
 	if !a.Preview.Available {
 		f.t.Fatalf("%s %s%s: %s", kind, ability, skill, a.Preview.Reason)
 	}
-	f.faces.faces, f.faces.calls = []int{face}, 0
+	f.faces.faces, f.faces.calls = faces, 0
 	request := engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: a.Preview.ExpectedRevision, Intent: a.Preview.Intent}
 	if kind == srd521.SavingThrow {
 		request.TargetID = f.actor
@@ -217,7 +217,8 @@ func TestIntegrationStoryTurnAsksForACheck(t *testing.T) {
 	if other := f.roll(srd521.AbilityCheck, "", "athletics", 20); strings.Contains(other.Narrative, "the story asked for") || f.asked().Rolled {
 		t.Fatalf("an Athletics roll answered the Stealth check: %s", other.Narrative)
 	}
-	rolled := f.roll(srd521.AbilityCheck, "", "stealth", 18)
+	// The Fighter's Chain Mail gives it Disadvantage: the lower die counts.
+	rolled := f.roll(srd521.AbilityCheck, "", "stealth", 18, 19)
 	if !strings.Contains(rolled.Narrative, "This is the roll the story asked for") || strings.Contains(rolled.Narrative, "14") {
 		t.Fatalf("roll narrative: %s", rolled.Narrative)
 	}
@@ -228,7 +229,7 @@ func TestIntegrationStoryTurnAsksForACheck(t *testing.T) {
 	if shown := f.shown(t); shown == nil || shown.Status != api.AskedCheckSuccess || shown.Total == nil || *shown.Total != a.Total {
 		t.Fatalf("shown after the roll: %+v", shown)
 	}
-	if again := f.roll(srd521.AbilityCheck, "", "stealth", 1); strings.Contains(again.Narrative, "the story asked for") || !f.asked().Success {
+	if again := f.roll(srd521.AbilityCheck, "", "stealth", 1, 1); strings.Contains(again.Narrative, "the story asked for") || !f.asked().Success {
 		t.Fatalf("a second roll replaced the first: %+v", f.asked())
 	}
 

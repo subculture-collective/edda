@@ -56,9 +56,11 @@ func TestEquipmentRules(t *testing.T) {
 		})
 	}
 	b := &Build{Class: "cleric", Armor: "none", Abilities: map[string]int{"strength": 16}, Casting: &CastingBuild{Concentration: &Concentration{ID: "effect", Spell: "shield-of-faith", StartedAt: 0, ExpiresAt: 600}}}
-	if _, err := ChangeEquipment(b, EquipmentEquip, "chain-mail", false, 595); err == nil {
-		t.Fatal("untrained heavy armor accepted")
+	heavy := *b
+	if r, err := ChangeEquipment(&heavy, EquipmentEquip, "chain-mail", false, 0); err != nil || heavy.Armor != "chain-mail" || r.TimeAfter != 600 {
+		t.Fatalf("Heavy armor without training: %+v %v", r, err)
 	}
+	b.Casting = &CastingBuild{Concentration: &Concentration{ID: "effect", Spell: "shield-of-faith", StartedAt: 0, ExpiresAt: 600}}
 	r, err := ChangeEquipment(b, EquipmentEquip, "shield", false, 595)
 	if err != nil || r.Expired == nil || b.Casting.Concentration != nil {
 		t.Fatalf("expiry=%+v err=%v", r, err)

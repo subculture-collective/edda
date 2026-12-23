@@ -652,7 +652,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Defenses["armor-class"] = ac
 	}
 	sheet.Defenses["initiative"] = derived(term("dexterity", dexterity, "combat/initiative"))
-	if b.Class == "sorcerer" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {
+	if b.Class == "sorcerer" && b.Armor == "none" && hasDraconicFeature(level, f.Subclass, "draconic-resilience") {
 		sheet.Defenses["armor-class"] = draconicResilienceAC(sheet)
 	}
 	if b.Class == "ranger" && level >= rovingLevelMin {

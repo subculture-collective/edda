@@ -42,7 +42,7 @@ func (s *StoredAction) InspirationTarget(id uuid.UUID) *InspirationTarget {
 // nil, with the preview unavailable, when the character is not the campaign
 // owner's isolated Bard or the intent carries a stray field.
 func bardBase(ctx context.Context, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, slotLevel bool) (*StoredAction, *srd521.Build, *srd521.CharacterSheet, error) {
-	// A neutral base: Wisdom checks stay open in untrained armor.
+	// A neutral base: worn armor never affects a Wisdom check.
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
 	if err != nil {
 		return nil, nil, nil, err

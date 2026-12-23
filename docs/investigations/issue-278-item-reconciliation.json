@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "unavailable": 374,
-   "supported": 79,
-   "partial": 60
+   "supported": 104,
+   "partial": 35
   },
   "mechanic_keys": {
    "unavailable": 1016,
-   "partial": 210,
-   "supported": 109
+   "partial": 179,
+   "supported": 140
   }
  },
  "deduplication": {
@@ -47,7 +47,6 @@
    2121
   ],
   "blocked_by_items": [
-   "I06",
    "I08",
    "I09",
    "I10",
@@ -197,29 +196,6 @@
   "note": "Gate #280 cannot qualify an item family until every owner below is done. Closing #278 establishes no playable support."
  },
  "followups": [
-  {
-   "item": "I06",
-   "title": "Wear any armor from the Armor table",
-   "scope": "Don and doff every armor through the equipment action with its listed times, training for every class, the Strength speed reduction and Stealth Disadvantage.",
-   "records": [
-    "srd-5.2.1:content/items/breastplate/variant/standard",
-    "srd-5.2.1:content/items/chain-mail/variant/standard",
-    "srd-5.2.1:content/items/chain-shirt/variant/standard",
-    "srd-5.2.1:content/items/half-plate-armor/variant/standard",
-    "srd-5.2.1:content/items/hide-armor/variant/standard",
-    "srd-5.2.1:content/items/leather-armor/variant/standard",
-    "srd-5.2.1:content/items/padded-armor/variant/standard",
-    "srd-5.2.1:content/items/plate-armor/variant/standard",
-    "srd-5.2.1:content/items/ring-mail/variant/standard",
-    "srd-5.2.1:content/items/scale-mail/variant/standard",
-    "srd-5.2.1:content/items/shield/variant/standard",
-    "srd-5.2.1:content/items/splint-armor/variant/standard",
-    "srd-5.2.1:content/items/studded-leather-armor/variant/standard"
-   ],
-   "pages": [
-    92
-   ]
-  },
   {
    "item": "I08",
    "title": "Throw splash gear and apply coatings",
@@ -392,23 +368,16 @@
    "records": [
     "srd-5.2.1:content/items/amulet-of-health/variant/standard",
     "srd-5.2.1:content/items/belt-of-dwarvenkind/variant/standard",
-    "srd-5.2.1:content/items/belt-of-giant-strength/variant/hill",
-    "srd-5.2.1:content/items/belt-of-giant-strength/variant/frost-or-stone",
-    "srd-5.2.1:content/items/belt-of-giant-strength/variant/fire",
-    "srd-5.2.1:content/items/belt-of-giant-strength/variant/cloud",
-    "srd-5.2.1:content/items/belt-of-giant-strength/variant/storm",
     "srd-5.2.1:content/items/manual-of-bodily-health/variant/standard",
     "srd-5.2.1:content/items/manual-of-gainful-exercise/variant/standard",
     "srd-5.2.1:content/items/manual-of-quickness-of-action/variant/standard",
     "srd-5.2.1:content/items/tome-of-clear-thought/variant/standard",
     "srd-5.2.1:content/items/tome-of-leadership-and-influence/variant/standard",
-    "srd-5.2.1:content/items/tome-of-understanding/variant/standard",
-    "srd-5.2.1:content/items/gauntlets-of-ogre-power/variant/standard"
+    "srd-5.2.1:content/items/tome-of-understanding/variant/standard"
    ],
    "pages": [
     209,
     213,
-    223,
     229,
     230,
     249,
@@ -421,22 +390,15 @@
    "scope": "Armor Class bonuses, removed Strength or Stealth drawbacks and critical-hit protection on worn magic armor and shields, and Bracers of Defense. Depends on I06.",
    "records": [
     "srd-5.2.1:content/items/adamantine-armor/variant/standard",
-    "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-1",
-    "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-2",
-    "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-3",
     "srd-5.2.1:content/items/arrow-catching-shield/variant/standard",
     "srd-5.2.1:content/items/dwarven-plate/variant/standard",
     "srd-5.2.1:content/items/elven-chain/variant/standard",
     "srd-5.2.1:content/items/glamoured-studded-leather/variant/standard",
     "srd-5.2.1:content/items/mithral-armor/variant/standard",
-    "srd-5.2.1:content/items/sentinel-shield/variant/standard",
-    "srd-5.2.1:content/items/shield-1-2-or-3/variant/plus-1",
-    "srd-5.2.1:content/items/shield-1-2-or-3/variant/plus-2",
-    "srd-5.2.1:content/items/shield-1-2-or-3/variant/plus-3"
+    "srd-5.2.1:content/items/sentinel-shield/variant/standard"
    ],
    "pages": [
     209,
-    210,
     211,
     219,
     220,
@@ -1462,8 +1424,7 @@
     "integration": []
    },
    "gaps": [
-    "The damage type has to be recorded on the armor. Bought armor has none, so it can't be worn, and the d10 table's roll is not played.",
-    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
+    "The damage type has to be recorded on the armor. Bought armor has none, so it can't be worn, and the d10 table's roll is not played."
    ],
    "status": "partial",
    "owners": [
@@ -1523,16 +1484,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
     ]
    },
-   "gaps": [
-    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-2",
@@ -1560,16 +1513,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
     ]
    },
-   "gaps": [
-    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-3",
@@ -1597,16 +1542,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
     ]
    },
-   "gaps": [
-    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/arrow-catching-shield/variant/standard",
@@ -1879,16 +1816,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
     ]
    },
-   "gaps": [
-    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/belt-of-giant-strength/variant/frost-or-stone",
@@ -1918,16 +1847,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
     ]
    },
-   "gaps": [
-    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/belt-of-giant-strength/variant/fire",
@@ -1957,16 +1878,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
     ]
    },
-   "gaps": [
-    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/belt-of-giant-strength/variant/cloud",
@@ -1996,16 +1909,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
     ]
    },
-   "gaps": [
-    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/belt-of-giant-strength/variant/storm",
@@ -2035,16 +1940,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
     ]
    },
-   "gaps": [
-    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/berserker-axe/variant/standard",
@@ -4080,16 +3977,8 @@
      "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
     ]
    },
-   "gaps": [
-    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/gem-of-brightness/variant/standard",
@@ -7477,16 +7366,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/shield-1-2-or-3/variant/plus-2",
@@ -7514,16 +7395,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/shield-1-2-or-3/variant/plus-3",
@@ -7551,16 +7424,8 @@
      "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard",
@@ -11013,27 +10878,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/chain-mail/variant/standard",
@@ -11057,29 +10917,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "A character below the printed Strength is refused instead of losing 10 feet of Speed.",
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/chain-shirt/variant/standard",
@@ -11101,27 +10954,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/half-plate-armor/variant/standard",
@@ -11144,28 +10992,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/hide-armor/variant/standard",
@@ -11187,27 +11029,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/leather-armor/variant/standard",
@@ -11229,27 +11066,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/padded-armor/variant/standard",
@@ -11272,28 +11104,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/plate-armor/variant/standard",
@@ -11317,29 +11143,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "A character below the printed Strength is refused instead of losing 10 feet of Speed.",
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-mail/variant/standard",
@@ -11362,28 +11181,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/scale-mail/variant/standard",
@@ -11406,28 +11219,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/shield/variant/standard",
@@ -11449,27 +11256,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/splint-armor/variant/standard",
@@ -11493,29 +11295,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "A character below the printed Strength is refused instead of losing 10 feet of Speed.",
-    "Stealth Disadvantage is not applied.",
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/studded-leather-armor/variant/standard",
@@ -11537,27 +11332,22 @@
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
      "internal/rules/srd521/equipment.go:ArmorTraining",
-     "internal/rules/srd521/feat_effects.go:featArmorClass"
+     "internal/rules/srd521/feat_effects.go:featArmorClass",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/armor_penalties_test.go:TestArmorStrengthTakesSpeed",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
      "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
-     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass",
+     "internal/handlers/armor_penalties_integration_test.go:TestIntegrationArmorPenalties"
     ]
    },
-   "gaps": [
-    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I06",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/alchemists-supplies/variant/standard",
@@ -15891,7 +15681,7 @@
    ]
   },
   "ability.no-effect-if-strength-not-lower": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-giant-strength/variant/hill",
     "belt-of-giant-strength/variant/frost-or-stone",
@@ -15899,9 +15689,7 @@
     "belt-of-giant-strength/variant/cloud",
     "belt-of-giant-strength/variant/storm"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.strength": {
    "status": "partial",
@@ -15933,13 +15721,11 @@
    ]
   },
   "ability.strength-score-19": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "gauntlets-of-ogre-power/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.strength-score-bonus-4-max-30": {
    "status": "unavailable",
@@ -15951,7 +15737,7 @@
    ]
   },
   "ability.strength-score-by-giant-type": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-giant-strength/variant/hill",
     "belt-of-giant-strength/variant/frost-or-stone",
@@ -15959,9 +15745,7 @@
     "belt-of-giant-strength/variant/cloud",
     "belt-of-giant-strength/variant/storm"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.strength-score-set-by-giant-type": {
    "status": "unavailable",
@@ -16823,131 +16607,105 @@
    ]
   },
   "armor-class.11-plus-dexterity": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "leather-armor/variant/standard",
     "padded-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.12-plus-dexterity": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "studded-leather-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.12-plus-dexterity-max-2": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hide-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.13-plus-dexterity-max-2": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-shirt/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.14": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-mail/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.14-plus-dexterity-max-2": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "breastplate/variant/standard",
     "scale-mail/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.15-plus-dexterity-max-2": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "half-plate-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.16": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-mail/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.17": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "splint-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.18": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "plate-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor-class.bonus-2": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor.heavy": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-mail/variant/standard",
     "plate-armor/variant/standard",
     "ring-mail/variant/standard",
     "splint-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor.light": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "leather-armor/variant/standard",
     "padded-armor/variant/standard",
     "studded-leather-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor.medium": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "breastplate/variant/standard",
     "chain-shirt/variant/standard",
@@ -16955,9 +16713,7 @@
     "hide-armor/variant/standard",
     "scale-mail/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor.no-stealth-disadvantage": {
    "status": "unavailable",
@@ -16978,16 +16734,14 @@
    ]
   },
   "armor.shield": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "armor.training": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "breastplate/variant/standard",
     "chain-mail/variant/standard",
@@ -17003,9 +16757,7 @@
     "splint-armor/variant/standard",
     "studded-leather-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "attack.advantage-against-elementals": {
    "status": "unavailable",
@@ -20252,15 +20004,13 @@
    ]
   },
   "defense.armor-class-bonus": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "armor-1-2-or-3/variant/plus-1",
     "armor-1-2-or-3/variant/plus-2",
     "armor-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "defense.armor-class-bonus-1": {
    "status": "partial",
@@ -20316,15 +20066,13 @@
    ]
   },
   "defense.armor-class-bonus-by-rarity": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield-1-2-or-3/variant/plus-1",
     "shield-1-2-or-3/variant/plus-2",
     "shield-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "defense.attackers-have-disadvantage": {
    "status": "unavailable",
@@ -20582,7 +20330,7 @@
    ]
   },
   "doff.minutes-1": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "breastplate/variant/standard",
     "chain-shirt/variant/standard",
@@ -20593,56 +20341,46 @@
     "scale-mail/variant/standard",
     "studded-leather-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "doff.minutes-5": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-mail/variant/standard",
     "plate-armor/variant/standard",
     "ring-mail/variant/standard",
     "splint-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "doff.utilize-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "don.minutes-1": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "leather-armor/variant/standard",
     "padded-armor/variant/standard",
     "studded-leather-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "don.minutes-10": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-mail/variant/standard",
     "plate-armor/variant/standard",
     "ring-mail/variant/standard",
     "splint-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "don.minutes-5": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "breastplate/variant/standard",
     "chain-shirt/variant/standard",
@@ -20650,18 +20388,14 @@
     "hide-armor/variant/standard",
     "scale-mail/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "don.utilize-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "duration.1-hour": {
    "status": "unavailable",
@@ -24067,8 +23801,7 @@
     "I29",
     "I30",
     "I28",
-    "I39",
-    "I06"
+    "I39"
    ]
   },
   "item.wear-armor": {
@@ -24149,8 +23882,7 @@
     "shield/variant/standard"
    ],
    "owners": [
-    1719,
-    "I06"
+    1719
    ]
   },
   "item.wield-shield": {
@@ -27609,7 +27341,7 @@
    ]
   },
   "stealth.disadvantage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-mail/variant/standard",
     "half-plate-armor/variant/standard",
@@ -27619,28 +27351,22 @@
     "scale-mail/variant/standard",
     "splint-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "strength.13": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-mail/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "strength.15": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "plate-armor/variant/standard",
     "splint-armor/variant/standard"
    ],
-   "owners": [
-    "I06"
-   ]
+   "owners": []
   },
   "study.48-hours-within-6-days": {
    "status": "unavailable",

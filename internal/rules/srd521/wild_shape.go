@@ -331,6 +331,7 @@ func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 		return
 	}
 	setAsideWornItems(sheet)
+	setAsideArmor(sheet)
 	source := strings.TrimPrefix(m.ID, prefix)
 	sheet.Defenses["armor-class"] = derived(term(m.Name+" Armor Class (Wild Shape)", m.AC, source))
 	speed := derived(term(m.Name+" Speed (Wild Shape)", m.Speeds["walk"], source))

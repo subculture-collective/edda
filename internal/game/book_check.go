@@ -112,7 +112,7 @@ func prepareBook(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc dom
 		return nil, err
 	}
 	modifier, sources, err := srd521.CheckModifier(sheet, roll)
-	if err != nil || sheet.UntrainedArmorBlocks(roll.Ability) != "" {
+	if err != nil {
 		return a, nil
 	}
 	b.Roll = roll

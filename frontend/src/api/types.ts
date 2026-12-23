@@ -305,8 +305,8 @@ export interface CharacterSheetProjection {
   // Trusted size, one category larger while an Enlarge lasts; the live Enlarge cast.
   size?: string;
   enlarged_by?: string;
-  // Why Strength and Dexterity tests are unavailable in the worn armor.
-  untrained_armor?: string;
+  // What the worn armor and Shield cost their wearer, one line each.
+  armor_penalties?: string[];
   // The isolated Monk's Focus save DC, from Monk level 2.
   focus_save_dc?: DerivedValue;
   // The creature the isolated Open Hand Monk's Quivering Palm vibrations are in, from Monk level 17.
