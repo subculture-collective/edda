@@ -140,6 +140,27 @@ func TestPlayerProperties(t *testing.T) {
 	}
 }
 
+func TestMagicItemHints(t *testing.T) {
+	id, owner := uuid.New(), uuid.New()
+	for _, c := range []struct {
+		properties string
+		kind       domain.ItemType
+		want       []string
+	}{
+		{`{"srd521_id":"cloak-of-protection"}`, domain.ItemTypeMisc, []string{"Cloak of Protection: +1 to Armor Class", "/attune " + id.String()}},
+		{`{"srd521_id":"ring-of-jumping","srd521_attuned":true}`, domain.ItemTypeMisc, []string{"/unattune " + id.String(), "/item " + id.String()}},
+		{`{"srd521_id":"potion-of-healing","srd521_item":"srd-5.2.1:content/items/potion-of-healing/variant/superior"}`, domain.ItemTypeConsumable, []string{"/drink " + id.String(), "8d4 + 8"}},
+		{`{"srd521_id":"longsword","srd521_item":"srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-1"}`, domain.ItemTypeWeapon, []string{"+1 Longsword: +1 to attack and damage rolls"}},
+	} {
+		text := strings.Join(itemLines(domain.Item{ID: id, PlayerCharacterID: &owner, Quantity: 1, ItemType: c.kind, Name: "Item", Properties: []byte(c.properties)}), "\n")
+		for _, want := range c.want {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: no %q in\n%s", c.properties, want, text)
+			}
+		}
+	}
+}
+
 func TestBasicPotionAllyAidHintRequiresOwnedStock(t *testing.T) {
 	id, owner := uuid.New(), uuid.New()
 	basic := domain.Item{ID: id, PlayerCharacterID: &owner, Quantity: 1, ItemType: domain.ItemTypeConsumable,

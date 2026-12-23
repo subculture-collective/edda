@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 405,
-   "supported": 74,
-   "partial": 34
+   "unavailable": 374,
+   "supported": 79,
+   "partial": 60
   },
   "mechanic_keys": {
-   "unavailable": 1040,
-   "partial": 190,
-   "supported": 105
+   "unavailable": 1016,
+   "partial": 210,
+   "supported": 109
   }
  },
  "deduplication": {
@@ -32,7 +32,6 @@
   "blocked_by_issues": [
    984,
    1134,
-   1718,
    1719,
    1722,
    1723,
@@ -45,8 +44,6 @@
    1730,
    1731,
    2051,
-   2069,
-   2070,
    2121
   ],
   "blocked_by_items": [
@@ -400,18 +397,18 @@
     "srd-5.2.1:content/items/belt-of-giant-strength/variant/fire",
     "srd-5.2.1:content/items/belt-of-giant-strength/variant/cloud",
     "srd-5.2.1:content/items/belt-of-giant-strength/variant/storm",
-    "srd-5.2.1:content/items/headband-of-intellect/variant/standard",
     "srd-5.2.1:content/items/manual-of-bodily-health/variant/standard",
     "srd-5.2.1:content/items/manual-of-gainful-exercise/variant/standard",
     "srd-5.2.1:content/items/manual-of-quickness-of-action/variant/standard",
     "srd-5.2.1:content/items/tome-of-clear-thought/variant/standard",
     "srd-5.2.1:content/items/tome-of-leadership-and-influence/variant/standard",
-    "srd-5.2.1:content/items/tome-of-understanding/variant/standard"
+    "srd-5.2.1:content/items/tome-of-understanding/variant/standard",
+    "srd-5.2.1:content/items/gauntlets-of-ogre-power/variant/standard"
    ],
    "pages": [
     209,
     213,
-    225,
+    223,
     229,
     230,
     249,
@@ -428,7 +425,6 @@
     "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-2",
     "srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-3",
     "srd-5.2.1:content/items/arrow-catching-shield/variant/standard",
-    "srd-5.2.1:content/items/bracers-of-defense/variant/standard",
     "srd-5.2.1:content/items/dwarven-plate/variant/standard",
     "srd-5.2.1:content/items/elven-chain/variant/standard",
     "srd-5.2.1:content/items/glamoured-studded-leather/variant/standard",
@@ -442,7 +438,6 @@
     209,
     210,
     211,
-    214,
     219,
     220,
     223,
@@ -499,10 +494,7 @@
     "srd-5.2.1:content/items/mace-of-disruption/variant/standard",
     "srd-5.2.1:content/items/mace-of-smiting/variant/standard",
     "srd-5.2.1:content/items/vicious-weapon/variant/standard",
-    "srd-5.2.1:content/items/weapon-of-warning/variant/standard",
-    "srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-1",
-    "srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-2",
-    "srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-3"
+    "srd-5.2.1:content/items/weapon-of-warning/variant/standard"
    ],
    "pages": [
     209,
@@ -1454,7 +1446,26 @@
     "item.damage-type-table",
     "defense.resistance-chosen-damage-type"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": []
+   },
+   "gaps": [
+    "The damage type has to be recorded on the armor. Bought armor has none, so it can't be worn, and the d10 table's roll is not played.",
+    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I18",
@@ -1497,7 +1508,25 @@
     "item.wear-armor",
     "defense.armor-class-bonus"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/equipment.go:ChangeEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
+   },
+   "gaps": [
+    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I17",
@@ -1516,7 +1545,25 @@
     "item.wear-armor",
     "defense.armor-class-bonus"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/equipment.go:ChangeEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
+   },
+   "gaps": [
+    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I17",
@@ -1535,7 +1582,25 @@
     "item.wear-armor",
     "defense.armor-class-bonus"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/equipment.go:ChangeEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
+   },
+   "gaps": [
+    "The gaps of the armor it is made from remain: no Stealth Disadvantage, no reduced Speed below the printed Strength, and no wearing without training (I06)."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I17",
@@ -1799,7 +1864,25 @@
     "ability.strength-score-by-giant-type",
     "ability.no-effect-if-strength-not-lower"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "gaps": [
+    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I16",
@@ -1820,7 +1903,25 @@
     "ability.strength-score-by-giant-type",
     "ability.no-effect-if-strength-not-lower"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "gaps": [
+    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I16",
@@ -1841,7 +1942,25 @@
     "ability.strength-score-by-giant-type",
     "ability.no-effect-if-strength-not-lower"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "gaps": [
+    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I16",
@@ -1862,7 +1981,25 @@
     "ability.strength-score-by-giant-type",
     "ability.no-effect-if-strength-not-lower"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "gaps": [
+    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I16",
@@ -1883,7 +2020,25 @@
     "ability.strength-score-by-giant-type",
     "ability.no-effect-if-strength-not-lower"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "gaps": [
+    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I16",
@@ -2083,13 +2238,23 @@
     "item.wear",
     "defense.armor-class-bonus-2-without-armor-or-shield"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/brazier-of-commanding-fire-elementals/variant/standard",
@@ -2403,8 +2568,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
-     "internal/rules/srd521/thief_items.go:ProtectionBonus",
-     "internal/rules/srd521/thief_items.go:WithProtectionItems"
+     "internal/rules/srd521/magic_items.go:applyWornItems"
     ],
     "tests": [
      "internal/rules/srd521/thief_items_test.go:TestProtectionItems",
@@ -2413,7 +2577,8 @@
     ],
     "integration": [
      "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems",
-     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
+     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter",
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationWearingAMagicItem"
     ]
    },
    "status": "supported",
@@ -3903,7 +4068,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
-     "internal/rules/srd521/thief_items.go:WithGauntlets"
+     "internal/rules/srd521/magic_items.go:applyWornItems"
     ],
     "tests": [
      "internal/rules/srd521/thief_items_test.go:TestGauntletsOfOgrePower",
@@ -3915,8 +4080,16 @@
      "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
     ]
    },
-   "status": "supported",
-   "owners": []
+   "gaps": [
+    "Heavy armor's Strength requirement still reads the character's own score, not the item's."
+   ],
+   "status": "partial",
+   "owners": [
+    {
+     "item": "I16",
+     "tracker": 2357
+    }
+   ]
   },
   {
    "id": "srd-5.2.1:content/items/gem-of-brightness/variant/standard",
@@ -4212,13 +4385,23 @@
     "item.wear",
     "ability.intelligence-score-19"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationScoreItemsAndBracers"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/helm-of-brilliance/variant/standard",
@@ -6515,8 +6698,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
-     "internal/rules/srd521/thief_items.go:ProtectionBonus",
-     "internal/rules/srd521/thief_items.go:WithProtectionItems"
+     "internal/rules/srd521/magic_items.go:applyWornItems"
     ],
     "tests": [
      "internal/rules/srd521/thief_items_test.go:TestProtectionItems",
@@ -6525,7 +6707,8 @@
     ],
     "integration": [
      "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems",
-     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
+     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter",
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationWearingAMagicItem"
     ]
    },
    "status": "supported",
@@ -6565,7 +6748,24 @@
     "defense.resistance-one-damage-type",
     "table.damage-type-and-gemstone-1d10"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationWearingAMagicItem"
+    ]
+   },
+   "gaps": [
+    "The damage type has to be recorded on the ring. A bought ring has none, so it can't be worn, and the d10 table's roll and gemstone are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I28",
@@ -7262,7 +7462,25 @@
     "item.hold",
     "defense.armor-class-bonus-by-rarity"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/equipment.go:ChangeEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
+   },
+   "gaps": [
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I17",
@@ -7281,7 +7499,25 @@
     "item.hold",
     "defense.armor-class-bonus-by-rarity"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/equipment.go:ChangeEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
+   },
+   "gaps": [
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I17",
@@ -7300,7 +7536,25 @@
     "item.hold",
     "defense.armor-class-bonus-by-rarity"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:ReadMagicItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/equipment.go:ChangeEquipment"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
+     "internal/rules/srd521/magic_items_test.go:TestWornArmorBonuses"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
+   },
+   "gaps": [
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I17",
@@ -8561,17 +8815,24 @@
     "spell.level-1-plus-1-per-extra-charge",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 2069,
-     "tracker": 2168
-    },
-    {
-     "issue": 2070,
-     "tracker": 2168
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/missile_wand.go:SpendMissileWand",
+     "internal/rules/srd521/missile_wand.go:MissileWandReady"
+    ],
+    "tests": [
+     "internal/rules/srd521/missile_wand_test.go:TestMissileWandExpenditure"
+    ],
+    "integration": [
+     "internal/handlers/missile_wand_integration_test.go:TestIntegrationMissileWand",
+     "internal/handlers/missile_wand_integration_test.go:TestIntegrationMissileWandDawn",
+     "internal/handlers/missile_wand_integration_test.go:TestIntegrationMissileWandEncounter",
+     "internal/handlers/missile_wand_integration_test.go:TestIntegrationMissileWandLastChargeThroughDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-paralysis/variant/standard",
@@ -8793,13 +9054,22 @@
     "item.magic-weapon",
     "bonus.attack-and-damage-by-rarity"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:WeaponBonus",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/game/stored_action.go:prepareStoredActionBase"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestMagicItemsInTheHand"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicWeapon"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-2",
@@ -8812,13 +9082,22 @@
     "item.magic-weapon",
     "bonus.attack-and-damage-by-rarity"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:WeaponBonus",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/game/stored_action.go:prepareStoredActionBase"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestMagicItemsInTheHand"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicWeapon"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-3",
@@ -8831,13 +9110,22 @@
     "item.magic-weapon",
     "bonus.attack-and-damage-by-rarity"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:WeaponBonus",
+     "internal/rules/srd521/weapon_attack.go:ResolveWeaponAttack",
+     "internal/game/stored_action.go:prepareStoredActionBase"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestMagicItemsInTheHand"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicWeapon"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/well-of-many-worlds/variant/standard",
@@ -10720,7 +11008,26 @@
     "don.minutes-5",
     "doff.minutes-1"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -10745,24 +11052,26 @@
     "don.minutes-10",
     "doff.minutes-5"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
-     "internal/rules/srd521/character.go:projectBuild"
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
-     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction"
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
     ]
    },
    "gaps": [
-    "Only the Fighter and Cleric builds can don or doff it through the equipment action; other classes' armor training is not played.",
+    "A character below the printed Strength is refused instead of losing 10 feet of Speed.",
     "Stealth Disadvantage is not applied.",
-    "Strength under 13 is refused instead of reducing Speed by 10 feet."
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
    ],
    "status": "partial",
    "owners": [
@@ -10787,20 +11096,24 @@
     "don.minutes-5",
     "doff.minutes-1"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/character.go:projectBuild",
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
      "internal/rules/srd521/feat_effects.go:featArmorClass"
     ],
     "tests": [
-     "internal/rules/srd521/creation_choices_test.go:TestHumanClericStartingEquipmentPackages",
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
    },
    "gaps": [
-    "Armor Class is derived only on the Cleric creation sheet and the feat-selection fixture; there is no don or doff action."
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
    ],
    "status": "partial",
    "owners": [
@@ -10826,7 +11139,27 @@
     "don.minutes-5",
     "doff.minutes-1"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Stealth Disadvantage is not applied.",
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -10849,7 +11182,26 @@
     "don.minutes-5",
     "doff.minutes-1"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -10872,26 +11224,27 @@
     "don.minutes-1",
     "doff.minutes-1"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/feat_effects.go:lookupArmor",
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
      "internal/rules/srd521/feat_effects.go:featArmorClass"
     ],
     "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
    },
    "gaps": [
-    "Armor Class is derived only in the feat-selection fixture; there is no don or doff action."
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
    ],
    "status": "partial",
    "owners": [
-    {
-     "issue": 1718,
-     "tracker": 2154
-    },
     {
      "item": "I06",
      "tracker": 2357
@@ -10914,7 +11267,27 @@
     "don.minutes-1",
     "doff.minutes-1"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Stealth Disadvantage is not applied.",
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -10939,7 +11312,28 @@
     "don.minutes-10",
     "doff.minutes-5"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "A character below the printed Strength is refused instead of losing 10 feet of Speed.",
+    "Stealth Disadvantage is not applied.",
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -10963,7 +11357,27 @@
     "don.minutes-10",
     "doff.minutes-5"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Stealth Disadvantage is not applied.",
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -10987,7 +11401,27 @@
     "don.minutes-5",
     "doff.minutes-1"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Stealth Disadvantage is not applied.",
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -11010,22 +11444,24 @@
     "don.utilize-action",
     "doff.utilize-action"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
      "internal/rules/srd521/equipment.go:ChangeEquipment",
-     "internal/rules/srd521/character.go:projectBuild"
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
     ],
     "tests": [
      "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
      "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
     ],
     "integration": [
-     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction"
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
     ]
    },
    "gaps": [
-    "Only the Fighter and Cleric builds can don or doff it through the equipment action; other classes' armor training is not played."
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
    ],
    "status": "partial",
    "owners": [
@@ -11052,7 +11488,28 @@
     "don.minutes-10",
     "doff.minutes-5"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "A character below the printed Strength is refused instead of losing 10 feet of Speed.",
+    "Stealth Disadvantage is not applied.",
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -11075,7 +11532,26 @@
     "don.minutes-1",
     "doff.minutes-1"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/equipment.go:ChangeEquipment",
+     "internal/rules/srd521/equipment.go:ArmorTraining",
+     "internal/rules/srd521/feat_effects.go:featArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/equipment_test.go:TestEquipmentRules",
+     "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+    ],
+    "integration": [
+     "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+     "internal/handlers/worn_armor_integration_test.go:TestIntegrationWornArmorByClass"
+    ]
+   },
+   "gaps": [
+    "Armor or a Shield the character isn't trained in is refused; the penalties for wearing it anyway are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I06",
@@ -15059,7 +15535,23 @@
     "healing.roll",
     "healing.cap-at-max-hp"
    ],
-   "status": "unavailable",
+   "resolver": "consumable-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/consumable.go:ReadHealingPotion",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationStrongerHealingPotions"
+    ]
+   },
+   "gaps": [
+    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md)."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I31",
@@ -15081,7 +15573,24 @@
     "healing.roll",
     "healing.cap-at-max-hp"
    ],
-   "status": "unavailable",
+   "resolver": "consumable-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/consumable.go:ReadHealingPotion",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationStrongerHealingPotions"
+    ]
+   },
+   "gaps": [
+    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md).",
+    "A bought one can't be drunk; one the story gives can."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I31",
@@ -15103,7 +15612,24 @@
     "healing.roll",
     "healing.cap-at-max-hp"
    ],
-   "status": "unavailable",
+   "resolver": "consumable-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/consumable.go:ReadHealingPotion",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
+    ],
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationStrongerHealingPotions"
+    ]
+   },
+   "gaps": [
+    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md).",
+    "A bought one can't be drunk; one the story gives can."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I31",
@@ -15347,13 +15873,11 @@
    ]
   },
   "ability.intelligence-score-19": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "headband-of-intellect/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.maximum-30": {
    "status": "unavailable",
@@ -15367,7 +15891,7 @@
    ]
   },
   "ability.no-effect-if-strength-not-lower": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-giant-strength/variant/hill",
     "belt-of-giant-strength/variant/frost-or-stone",
@@ -15409,11 +15933,13 @@
    ]
   },
   "ability.strength-score-19": {
-   "status": "supported",
+   "status": "partial",
    "records": [
     "gauntlets-of-ogre-power/variant/standard"
    ],
-   "owners": []
+   "owners": [
+    "I16"
+   ]
   },
   "ability.strength-score-bonus-4-max-30": {
    "status": "unavailable",
@@ -15425,7 +15951,7 @@
    ]
   },
   "ability.strength-score-by-giant-type": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-giant-strength/variant/hill",
     "belt-of-giant-strength/variant/frost-or-stone",
@@ -16303,12 +16829,11 @@
     "padded-armor/variant/standard"
    ],
    "owners": [
-    1718,
     "I06"
    ]
   },
   "armor-class.12-plus-dexterity": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "studded-leather-armor/variant/standard"
    ],
@@ -16317,7 +16842,7 @@
    ]
   },
   "armor-class.12-plus-dexterity-max-2": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "hide-armor/variant/standard"
    ],
@@ -16335,7 +16860,7 @@
    ]
   },
   "armor-class.14": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-mail/variant/standard"
    ],
@@ -16344,7 +16869,7 @@
    ]
   },
   "armor-class.14-plus-dexterity-max-2": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "breastplate/variant/standard",
     "scale-mail/variant/standard"
@@ -16354,7 +16879,7 @@
    ]
   },
   "armor-class.15-plus-dexterity-max-2": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "half-plate-armor/variant/standard"
    ],
@@ -16372,7 +16897,7 @@
    ]
   },
   "armor-class.17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "splint-armor/variant/standard"
    ],
@@ -16381,7 +16906,7 @@
    ]
   },
   "armor-class.18": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "plate-armor/variant/standard"
    ],
@@ -16418,7 +16943,6 @@
     "studded-leather-armor/variant/standard"
    ],
    "owners": [
-    1718,
     "I06"
    ]
   },
@@ -16480,8 +17004,7 @@
     "studded-leather-armor/variant/standard"
    ],
    "owners": [
-    "I06",
-    1718
+    "I06"
    ]
   },
   "attack.advantage-against-elementals": {
@@ -16853,15 +17376,13 @@
    ]
   },
   "bonus.attack-and-damage-by-rarity": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "weapon-1-2-or-3/variant/plus-1",
     "weapon-1-2-or-3/variant/plus-2",
     "weapon-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "bonus.construct-3": {
    "status": "unavailable",
@@ -19731,7 +20252,7 @@
    ]
   },
   "defense.armor-class-bonus": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "armor-1-2-or-3/variant/plus-1",
     "armor-1-2-or-3/variant/plus-2",
@@ -19779,13 +20300,11 @@
    ]
   },
   "defense.armor-class-bonus-2-without-armor-or-shield": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bracers-of-defense/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "defense.armor-class-bonus-against-ranged-attacks": {
    "status": "unavailable",
@@ -19797,7 +20316,7 @@
    ]
   },
   "defense.armor-class-bonus-by-rarity": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "shield-1-2-or-3/variant/plus-1",
     "shield-1-2-or-3/variant/plus-2",
@@ -19944,7 +20463,7 @@
    ]
   },
   "defense.resistance-chosen-damage-type": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "armor-of-resistance/variant/standard",
     "armor-of-vulnerability/variant/standard"
@@ -19987,7 +20506,7 @@
    ]
   },
   "defense.resistance-one-damage-type": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-resistance/variant/standard",
     "ring-of-resistance/variant/standard"
@@ -20075,8 +20594,7 @@
     "studded-leather-armor/variant/standard"
    ],
    "owners": [
-    "I06",
-    1718
+    "I06"
    ]
   },
   "doff.minutes-5": {
@@ -20108,7 +20626,6 @@
     "studded-leather-armor/variant/standard"
    ],
    "owners": [
-    1718,
     "I06"
    ]
   },
@@ -21704,8 +22221,6 @@
     "I22",
     "I23",
     "I24",
-    2069,
-    2070,
     "I34"
    ]
   },
@@ -22019,7 +22534,7 @@
    ]
   },
   "item.damage-type-table": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "armor-of-resistance/variant/standard"
    ],
@@ -22111,7 +22626,7 @@
    ]
   },
   "item.destroyed-on-1-after-last-charge": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rod-of-resurrection/variant/standard",
     "staff-of-charming/variant/standard",
@@ -22134,9 +22649,7 @@
     "I27",
     "I25",
     "I23",
-    "I24",
-    2069,
-    2070
+    "I24"
    ]
   },
   "item.destroyed-on-failure": {
@@ -22528,8 +23041,6 @@
     "I25",
     "I23",
     "I24",
-    2069,
-    2070,
     "I42"
    ]
   },
@@ -22718,7 +23229,7 @@
    ]
   },
   "item.magic-weapon": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "berserker-axe/variant/standard",
     "dagger-of-venom/variant/standard",
@@ -23557,12 +24068,11 @@
     "I30",
     "I28",
     "I39",
-    "I06",
-    1718
+    "I06"
    ]
   },
   "item.wear-armor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "adamantine-armor/variant/standard",
     "armor-of-invulnerability/variant/standard",
@@ -26310,14 +26820,11 @@
    ]
   },
   "spell.cast-magic-missile": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-magic-missiles/variant/standard"
    ],
-   "owners": [
-    2069,
-    2070
-   ]
+   "owners": []
   },
   "spell.cast-magic-missile-level-5": {
    "status": "unavailable",
@@ -26708,14 +27215,11 @@
    ]
   },
   "spell.level-1-plus-1-per-extra-charge": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-magic-missiles/variant/standard"
    ],
-   "owners": [
-    2069,
-    2070
-   ]
+   "owners": []
   },
   "spell.level-3-plus-1-per-extra-charge": {
    "status": "unavailable",
@@ -27129,7 +27633,7 @@
    ]
   },
   "strength.15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "plate-armor/variant/standard",
     "splint-armor/variant/standard"
@@ -27273,7 +27777,7 @@
    ]
   },
   "table.damage-type-and-gemstone-1d10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-resistance/variant/standard"
    ],

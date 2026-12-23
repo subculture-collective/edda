@@ -104,7 +104,7 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 // be held or worn stay equipped; receipt names them for adjudication rather
 // than failing the change, so damage that drops the character still applies.
 func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, receipt *srd521.ConditionReceipt) error {
-	held, err := game.ReadUnconsciousObjects(ctx, tx, campaignID, actorID, true)
+	held, err := game.ReadHeldObjects(ctx, tx, campaignID, actorID, true)
 	if err != nil {
 		return err
 	}

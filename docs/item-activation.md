@@ -9,11 +9,13 @@ receipt (`srd_item`, `ItemReceipt`).
 
 ## Item state
 
-Item state lives in the row's `properties`, beside `srd521_id`. No migration
-was needed.
+Item state lives in the row's `properties`, beside `srd521_id`.
 
 | Key | Meaning |
 |---|---|
+| `srd521_item` | the catalogue identity of a magic item, such as `srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-1` |
+| `srd521_base` | the identity of the weapon, armor or Shield a magic item is made from |
+| `srd521_resistance` | the damage type of a Ring or Armor of Resistance |
 | `srd521_attuned` | the owner is attuned to the item |
 | `srd521_charges` | a wand's charges. Missing means full (3), so wands saved earlier load unchanged |
 | `srd521_recharged` | the last 8 dawn events that recharged the wand |
@@ -22,20 +24,46 @@ was needed.
 | `srd521_scroll_scribe` | a scribed scroll's saved `{spell, class, character_level, save_dc, attack_bonus}`. A found scroll has none |
 
 The item must be the actor's own, in its campaign, with quantity above 0. The
-row's `equipped` flag means worn (rings, cloak, gauntlets) or held (wand).
+row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
+
+## Magic items you wear and hold
+
+| Item | Attunement | What it gives |
+|---|---|---|
+| Weapon, +1, +2 or +3 | no | the bonus to attack and damage rolls made with it |
+| Armor, +1, +2 or +3 | no | the bonus to Armor Class while worn |
+| Shield, +1, +2 or +3 | no | the bonus to Armor Class beside the Shield's own +2 |
+| Cloak of Protection, Ring of Protection | yes | +1 to Armor Class and saving throws |
+| Bracers of Defense | yes | +2 to Armor Class with no armor and no Shield |
+| Gauntlets of Ogre Power | yes | Strength 19, unless it is higher |
+| Belt of Giant Strength | yes | Strength 21 to 29 by its giant, unless it is higher |
+| Headband of Intellect | yes | Intelligence 19, unless it is higher |
+| Ring of Resistance | no | Resistance to its damage type |
+| Armor of Resistance | yes | Resistance to its damage type |
+| Ring of Jumping | yes | Jump on yourself, below |
+| Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
+
+Magic armor and Shields go on and off [like the ones they are made
+from](hands.md), with the same time and training. A magic weapon or a wand is
+held and put away like any weapon. A ring, cloak, belt or other worn item goes
+on or off outside encounters and takes no time, since the source gives none. You
+can wear one cloak, one pair of gloves or gauntlets, one pair of bracers and one
+item of headwear; the source sets no limit for rings and belts.
+
+An item can come from the story, a [purchase](coin-actions.md#magic-items) or
+[crafting](crafting-actions.md). `ReadMagicItem`
+(`internal/rules/srd521/magic_items.go`) reads all of them the same way. The
+sheet applies what is worn from `stats.srd521_worn`, which a database trigger
+(`migrations/00083_srd521_worn_items.sql`) copies from the item rows. So an item
+that is taken off, sold or lost stops working at once, whatever removed it.
 
 ## Actions
 
 - **Attune and end attunement**: one Short Rest (one hour) spent focusing on the
-  item. Edda can attune to the Cloak of Protection, Gauntlets of Ogre Power, Ring
-  of Jumping and Ring of Protection. The limit is three attuned items, or four
-  for a Thief with Use Magic Device. A second item of a kind, an item that is
+  item. Edda can attune to the items the table above marks. The limit is three
+  attuned items, or four for a Thief with Use Magic Device. A second item of a kind, an item that is
   already attuned and a cursed item's ending are refused. The hour recovers
   nothing else; spend Hit Dice through `rest-short`. Not during an encounter.
-- **Worn items**: every sheet, encounter Armor Class and confirmation reads them
-  through `ApplyFaithAC`. Each worn, attuned Cloak and Ring of Protection adds +1
-  to Armor Class and saving throws. Worn, attuned Gauntlets of Ogre Power raise
-  Strength to 19. Unequipping an item removes exactly its bonus.
 - **Signal Whistle**: the Utilize action. It is heard out to 600 feet and is not
   used up.
 - **Wand of Magic Detection**: the Magic action and one held charge. Use Magic
@@ -101,12 +129,27 @@ event. The receipt lists the recharges (`item_recharges` or `recharges`).
 - An item's Detect Magic holds no concentration and offers no follow-up study.
 - Clock changes from travel, crafting and other actions don't recharge wands.
 - Signal Whistle range isn't checked against a listener's position.
+- Heavy armor's Strength requirement reads the character's own score, not the one
+  a belt or gauntlets give.
+- A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
+- Magic items that this page doesn't name have no effect yet. The
+  [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.
 - Spell Scrolls cast only Detect Magic, Aid, Sacred Flame and the bounded Thief
   Light fixture. Other spells need the spell cohort to accept a scroll caster.
 
 ## Controls
 
-In the web action menu, open **Magic items**. In the terminal, use
+On the web, choose **Put on …**, **Take off …**, **Hold …**, **Put away …**,
+**Attune to …** or **End attunement …** in the action menu, then preview and
+confirm. The inventory shows what each magic item gives and whether it is worn
+and attuned.
+
+In the terminal, the inventory lists the command for each item: `/don ITEM-ID`,
+`/doff ITEM-ID`, `/hold ITEM-ID` and `/stow ITEM-ID` with `/confirm-equipment` or
+`/cancel-equipment`, and `/attune ITEM-ID` and `/unattune ITEM-ID` with
+`/confirm-attune` or `/cancel-attune`.
+
+To use an item, open **Magic items** in the web action menu. In the terminal, use
 `/item <id>` for the ring, then `/confirm-item` or `/cancel-item`. For a
 Light scroll, use `/scroll-light <id> <color>` to list eligible objects, then
 append the object number. Use `/confirm-light` or `/cancel-light`.

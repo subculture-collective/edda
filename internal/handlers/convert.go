@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -306,7 +307,18 @@ func itemToResponse(i statedb.Item) api.ItemResponse {
 		Properties:        properties,
 		Equipped:          i.Equipped,
 		Quantity:          int(i.Quantity),
+		MagicItem:         magicItemToResponse(i.Properties),
 	}
+}
+
+func magicItemToResponse(properties []byte) *api.MagicItemResponse {
+	item, ok := srd521.ReadMagicItem(properties)
+	if !ok || !item.Playable() {
+		return nil
+	}
+	_, held := srd521.ReadHandItem(properties)
+	return &api.MagicItemResponse{ID: item.Family, Gives: item.Gives(), Worn: item.WornGear() || item.Armor(), Held: held,
+		NeedsAttunement: item.NeedsAttunement(), Attuned: item.Attuned, Usable: item.Usable()}
 }
 
 // withheldWarning replaces the error text of a tool's "*_warning" result in
@@ -688,7 +700,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 				Receipt *srd521.HealingReceipt `json:"receipt"`
 			}
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.ConsumableUse {
-				out = append(out, api.ResolutionEvent{Type: "srd_consumable", Label: "Potion of Healing", Outcome: "healed", Details: map[string]any{"receipt": result.Receipt}})
+				out = append(out, api.ResolutionEvent{Type: "srd_consumable", Label: cmp.Or(result.Receipt.Item, "Potion of Healing"), Outcome: "healed", Details: map[string]any{"receipt": result.Receipt}})
 			}
 		case "srd_attack":
 			var result struct {

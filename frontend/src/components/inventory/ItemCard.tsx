@@ -10,6 +10,7 @@ const RARITY_TONE: Record<string, string> = {
   common: 'border-pewter/30 bg-pewter/10 text-pewter',
   uncommon: 'border-jade/30 bg-jade/10 text-jade',
   rare: 'border-sapphire/40 bg-sapphire/10 text-sapphire',
+  'very-rare': 'border-ruby/40 bg-ruby/10 text-ruby',
   epic: 'border-ruby/40 bg-ruby/10 text-ruby',
   legendary: 'border-gold/40 bg-gold/10 text-gold',
 };
@@ -45,6 +46,7 @@ export function ItemCard({ item, className }: ItemCardProps) {
       </div>
 
       <p className="mt-4 text-sm leading-6 text-champagne/70">{item.description || 'No description provided.'}</p>
+      {item.magic_item && <p className="mt-2 text-sm leading-6 text-champagne">Magic: {item.magic_item.gives}.{item.magic_item.needs_attunement && (item.magic_item.attuned ? ' You are attuned to it.' : ' You aren’t attuned to it yet.')}</p>}
       {item.clothing_traits?.map(trait => <p key={trait}>{trait.replaceAll("-", " ")}</p>)}
 
       <div className="mt-5 space-y-3">

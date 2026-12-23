@@ -1,6 +1,9 @@
 package srd521
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func intp(n int) *int { return &n }
 
@@ -240,10 +243,27 @@ func TestAttunementEnds(t *testing.T) {
 	}
 }
 
-func worn(id string) ItemFacts {
-	i := ownedItem(id)
-	i.Worn, i.Attuned = true, true
-	return i
+// wornStats is the build with item records worn, as the database mirrors them.
+func (f *featureBuild) wornStats(items ...map[string]any) []byte {
+	for i, item := range items {
+		if item["id"] == nil {
+			item["id"] = fmt.Sprintf("item-%d", i)
+		}
+	}
+	return f.stats(map[string]any{WornItemsKey: items})
+}
+
+func (f *featureBuild) wearing(items ...map[string]any) *CharacterSheet {
+	f.t.Helper()
+	sheet, err := Project(f.wornStats(items...), f.level, f.hp, f.hp, f.xp)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return sheet
+}
+
+func attunedItem(id string) map[string]any {
+	return map[string]any{"srd521_id": id, "srd521_attuned": true}
 }
 
 // #1144, #1147: +1 to Armor Class and every save from each distinct worn,
@@ -252,43 +272,33 @@ func TestProtectionItems(t *testing.T) {
 	f := rogueBuild(t, 3)
 	f.build.Features.ArmorClass = 14
 	sheet := f.sheet()
-	saves := map[string]int{}
-	for k, v := range sheet.Saves {
-		saves[k] = v.Value
-	}
-	cloak, ring := worn(CloakOfProtectionID), worn(RingOfProtectionID)
 	for name, tc := range map[string]struct {
-		items []ItemFacts
+		items []map[string]any
 		bonus int
 	}{
-		"none": {nil, 0}, "the cloak": {[]ItemFacts{cloak}, 1}, "the ring": {[]ItemFacts{ring}, 1}, "both": {[]ItemFacts{cloak, ring}, 2},
-		"a second cloak": {[]ItemFacts{cloak, func() ItemFacts { c := cloak; c.Instance = "cloak-2"; return c }()}, 1},
+		"none":           {nil, 0},
+		"the cloak":      {[]map[string]any{attunedItem(CloakOfProtectionID)}, 1},
+		"the ring":       {[]map[string]any{attunedItem(RingOfProtectionID)}, 1},
+		"both":           {[]map[string]any{attunedItem(CloakOfProtectionID), attunedItem(RingOfProtectionID)}, 2},
+		"a second cloak": {[]map[string]any{attunedItem(CloakOfProtectionID), attunedItem(CloakOfProtectionID)}, 1},
+		"unattuned":      {[]map[string]any{{"srd521_id": CloakOfProtectionID}}, 0},
+		"another cloak":  {[]map[string]any{attunedItem("cloak-of-displacement")}, 0},
 	} {
-		got := WithProtectionItems(sheet, tc.items)
+		got := f.wearing(tc.items...)
 		if got.Defenses["armor-class"].Value != 14+tc.bonus {
 			t.Errorf("%s: AC %d", name, got.Defenses["armor-class"].Value)
 		}
 		for k, v := range got.Saves {
-			if v.Value != saves[k]+tc.bonus {
+			if v.Value != sheet.Saves[k].Value+tc.bonus {
 				t.Errorf("%s: %s save %d", name, k, v.Value)
 			}
 		}
-		// Neither attacks nor checks change, and the source sheet is untouched.
-		if got.Skills["stealth"].Value != sheet.Skills["stealth"].Value || got.Abilities["dexterity"].Score != 16 || sheet.Defenses["armor-class"].Value != 14 || sheet.Saves["dexterity"].Value != saves["dexterity"] {
+		// Neither attacks nor checks change.
+		if got.Skills["stealth"].Value != sheet.Skills["stealth"].Value || got.Abilities["dexterity"].Modifier.Value != 3 {
 			t.Errorf("%s: changed more than AC and saves", name)
 		}
 	}
-	for name, item := range map[string]ItemFacts{
-		"merely held":   func() ItemFacts { c := cloak; c.Worn = false; c.Held = true; return c }(),
-		"unattuned":     func() ItemFacts { c := cloak; c.Attuned = false; return c }(),
-		"foreign":       func() ItemFacts { c := cloak; c.Owned = false; return c }(),
-		"another cloak": func() ItemFacts { c := cloak; c.ID = "cloak-of-displacement"; return c }(),
-	} {
-		if bonus, _ := ProtectionBonus([]ItemFacts{item}); bonus != 0 || WithProtectionItems(sheet, []ItemFacts{item}) != sheet {
-			t.Errorf("%s gave a bonus", name)
-		}
-	}
-	got := WithProtectionItems(sheet, []ItemFacts{cloak, ring})
+	got := f.wearing(attunedItem(CloakOfProtectionID), attunedItem(RingOfProtectionID))
 	if !hasTerm(got.Defenses["armor-class"], prefix+"items/"+CloakOfProtectionID) || !hasTerm(got.Defenses["armor-class"], prefix+"items/"+RingOfProtectionID) {
 		t.Errorf("sources %+v", got.Defenses["armor-class"].Derivation)
 	}
@@ -297,37 +307,23 @@ func TestProtectionItems(t *testing.T) {
 // #1145: Strength becomes 19 while attuned and worn, never lowered, and never
 // written to the base.
 func TestGauntletsOfOgrePower(t *testing.T) {
-	gauntlets := worn(GauntletsOfOgrePowerID)
 	for _, tc := range []struct{ base, score, modifier int }{{10, 19, 4}, {8, 19, 4}, {18, 19, 4}, {19, 19, 4}, {20, 20, 5}} {
 		f := rogueBuild(t, 3)
 		f.build.Abilities["strength"] = tc.base
-		sheet := f.sheet()
-		got := WithGauntlets(sheet, []ItemFacts{gauntlets})
-		if got.Abilities["strength"].Score != tc.score || got.Abilities["strength"].Modifier.Value != tc.modifier {
+		sheet, got := f.sheet(), f.wearing(attunedItem(GauntletsOfOgrePowerID))
+		if got.Abilities["strength"].Score != tc.score || got.Abilities["strength"].Modifier.Value != tc.modifier || got.ownScore("strength") != tc.base {
 			t.Errorf("STR %d: %+v", tc.base, got.Abilities["strength"])
 		}
-		if got.Saves["strength"].Value != sheet.Saves["strength"].Value+tc.modifier-sheet.Abilities["strength"].Modifier.Value || got.Skills["athletics"].Value != sheet.Skills["athletics"].Value+tc.modifier-sheet.Abilities["strength"].Modifier.Value {
+		gain := tc.modifier - sheet.Abilities["strength"].Modifier.Value
+		if got.Saves["strength"].Value != sheet.Saves["strength"].Value+gain || got.Skills["athletics"].Value != sheet.Skills["athletics"].Value+gain {
 			t.Errorf("STR %d: save %d athletics %d", tc.base, got.Saves["strength"].Value, got.Skills["athletics"].Value)
 		}
-		// Dexterity is not substituted, and the base sheet is not mutated.
-		if got.Abilities["dexterity"].Score != 16 || sheet.Abilities["strength"].Score != tc.base || got.Skills["stealth"].Value != sheet.Skills["stealth"].Value {
+		if got.Abilities["dexterity"].Score != 16 || got.Skills["stealth"].Value != sheet.Skills["stealth"].Value {
 			t.Errorf("STR %d: collateral change", tc.base)
 		}
 	}
-	sheet := rogueBuild(t, 3).sheet()
-	for name, item := range map[string]ItemFacts{
-		"held":       func() ItemFacts { g := gauntlets; g.Worn = false; g.Held = true; return g }(),
-		"unattuned":  func() ItemFacts { g := gauntlets; g.Attuned = false; return g }(),
-		"foreign":    func() ItemFacts { g := gauntlets; g.Owned = false; return g }(),
-		"other item": func() ItemFacts { g := gauntlets; g.ID = "belt-of-giant-strength"; return g }(),
-	} {
-		if WithGauntlets(sheet, []ItemFacts{item}) != sheet {
-			t.Errorf("%s changed Strength", name)
-		}
-	}
-	// Removing the gauntlets restores the real score, not a stale 10.
-	if again := WithGauntlets(sheet, nil); again.Abilities["strength"].Score != 10 {
-		t.Errorf("%+v", again.Abilities["strength"])
+	if got := rogueBuild(t, 3).wearing(map[string]any{"srd521_id": GauntletsOfOgrePowerID}); got.Abilities["strength"].Score != 10 {
+		t.Errorf("unattuned: %+v", got.Abilities["strength"])
 	}
 }
 

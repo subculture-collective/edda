@@ -109,7 +109,10 @@ unavailable and nothing is charged.
 An item that incorporates Equipment names it in `base`, such as Plate Armor for
 Armor, +1. The base must be one the catalogue record allows. The bought record is
 named `Armor, +1 (Plate Armor)` and stores `srd521_item` and `srd521_base`. A
-sale needs both to match. Buying one enables no attunement, property or effect.
+sale needs both to match. It then works like
+[any magic item](item-activation.md#magic-items-you-wear-and-hold): the buyer wears
+or holds it and attunes to it on the sheet. Items that page doesn't name have no
+effect yet.
 
 The guide is for the GM only: the guide route and the response to opening a magic
 offer return it. No player sheet, preview, history or TUI command does. It lists

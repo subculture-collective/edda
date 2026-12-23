@@ -68,6 +68,11 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 		return nil, nil
 	}
 	r, pinned := srd521.IdentifyPinnedItem(record.ID, record)
+	if !pinned && record.ID != srd521.MissileWandID && record.ID != srd521.WandOfMagicDetectionID {
+		if magic, ok := srd521.IdentifyMagicItem(raw); ok {
+			r, pinned = magic, true
+		}
+	}
 	known := pinned
 	if !known {
 		// A source-linked ordinary object is not an unknown magic item.
@@ -117,7 +122,7 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 		if json.Unmarshal(v, &effect) != nil || effect.CastID == "" || effect.CasterID == "" || effect.StartedAt < 0 || effect.ExpiresAt-effect.StartedAt != srd521.ShillelaghSeconds {
 			return nil, nil
 		}
-		if equipped && effect.Live(now) && srd521.ShillelaghWeapon(record.ID) {
+		if weapon, ok := srd521.HandWeapon(raw); ok && equipped && effect.Live(now) && srd521.ShillelaghWeapon(weapon.ID) {
 			r.Ongoing = append(r.Ongoing, "Shillelagh")
 		}
 	}

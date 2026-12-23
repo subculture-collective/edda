@@ -195,7 +195,8 @@ func ResolveAbilityReduction(sheet *CharacterSheet, level, aidBonus int, stored 
 	if slices.ContainsFunc(stored, func(o AbilityReduction) bool { return o.ID == r.ID }) {
 		return nil, fmt.Errorf("the ability score reduction %q is already in effect", r.ID)
 	}
-	before := sheet.Abilities[r.Ability].Score
+	// An item that sets the score covers the lowered one: it doesn't change it.
+	before := sheet.ownScore(r.Ability)
 	after := before - r.Amount
 	if after < 1 {
 		return nil, fmt.Errorf("an ability score reduced to 0 is not supported")
@@ -220,48 +221,55 @@ func applyAbilityReductions(sheet *CharacterSheet, reductions []AbilityReduction
 		if total == 0 {
 			continue
 		}
-		old := sheet.Abilities[name]
-		score := max(1, old.Score-total)
+		old := sheet.Abilities[name].Score
+		score := max(1, old-total)
 		source := reductions[slices.IndexFunc(reductions, func(r AbilityReduction) bool { return r.Ability == name })].Source
-		t := Term{Label: fmt.Sprintf("%s score reduced by %d", abilityLabels[name], old.Score-score), Value: abilityModifier(score) - abilityModifier(old.Score), SourceID: source}
-		lowered := func(v Value) Value {
-			if t.Value == 0 {
-				return v
-			}
-			return derived(append(slices.Clone(v.Derivation), t)...)
-		}
-		sheet.Abilities[name] = Ability{Score: score, Modifier: lowered(old.Modifier)}
-		sheet.Saves[name] = lowered(sheet.Saves[name])
-		for skill, ability := range skillAbilities {
-			if ability == name {
-				sheet.Skills[skill] = lowered(sheet.Skills[skill])
-			}
-		}
+		shiftAbility(sheet, name, score, fmt.Sprintf("%s score reduced by %d", abilityLabels[name], old-score), source)
+	}
+}
+
+// shiftAbility sets a projected score and moves everything the sheet derives
+// from its modifier. label and source name what changed it.
+func shiftAbility(sheet *CharacterSheet, name string, score int, label, source string) {
+	old := sheet.Abilities[name]
+	t := Term{Label: label, Value: abilityModifier(score) - abilityModifier(old.Score), SourceID: source}
+	shifted := func(v Value) Value {
 		if t.Value == 0 {
-			continue
+			return v
 		}
-		switch name {
-		case "wisdom":
-			sheet.PassivePerception.Value = lowered(sheet.PassivePerception.Value)
-			if sheet.FocusSaveDC != nil {
-				dc := lowered(*sheet.FocusSaveDC)
-				sheet.FocusSaveDC = &dc
-			}
-		case "dexterity":
-			if v, ok := sheet.Defenses["initiative"]; ok {
-				sheet.Defenses["initiative"] = lowered(v)
-			}
+		return derived(append(slices.Clone(v.Derivation), t)...)
+	}
+	sheet.Abilities[name] = Ability{Score: score, Modifier: shifted(old.Modifier)}
+	sheet.Saves[name] = shifted(sheet.Saves[name])
+	for skill, ability := range skillAbilities {
+		if ability == name {
+			sheet.Skills[skill] = shifted(sheet.Skills[skill])
 		}
-		if v, ok := sheet.Defenses["armor-class"]; ok {
-			terms := slices.Clone(v.Derivation)
-			for i := range terms {
-				terms[i].Value = armorTermAfter(terms[i], name, sheet.Abilities[name].Modifier.Value)
-			}
-			sheet.Defenses["armor-class"] = derived(terms...)
+	}
+	if t.Value == 0 {
+		return
+	}
+	switch name {
+	case "wisdom":
+		sheet.PassivePerception.Value = shifted(sheet.PassivePerception.Value)
+		if sheet.FocusSaveDC != nil {
+			dc := shifted(*sheet.FocusSaveDC)
+			sheet.FocusSaveDC = &dc
 		}
-		if c := sheet.Spellcasting; c != nil && c.Ability == name {
-			c.Modifier = sheet.Abilities[name].Modifier
+	case "dexterity":
+		if v, ok := sheet.Defenses["initiative"]; ok {
+			sheet.Defenses["initiative"] = shifted(v)
 		}
+	}
+	if v, ok := sheet.Defenses["armor-class"]; ok {
+		terms := slices.Clone(v.Derivation)
+		for i := range terms {
+			terms[i].Value = armorTermAfter(terms[i], name, sheet.Abilities[name].Modifier.Value)
+		}
+		sheet.Defenses["armor-class"] = derived(terms...)
+	}
+	if c := sheet.Spellcasting; c != nil && c.Ability == name {
+		c.Modifier = sheet.Abilities[name].Modifier
 	}
 }
 

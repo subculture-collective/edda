@@ -70,7 +70,7 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if err != nil {
 			return nil, err
 		}
-		healing, err := srd521.ResolveAdministeredPotion(0, pc.MaxHP, healDice)
+		healing, err := srd521.ResolveAdministeredPotion(prepared.Potion, 0, pc.MaxHP, healDice)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +90,7 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, err
 		}
 		r = &srd521.ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: srd521.ZeroHPAllyHealing, Outcome: "healed", HPAfter: healing.HPAfter, MaxHP: pc.MaxHP, Before: saves, Healing: healing, SourceIDs: []string{"srd-5.2.1:content/items/potion-of-healing", "srd-5.2.1:content/damage/healing", "srd-5.2.1:content/damage/falling-unconscious"}}
-		r.Reason = fmt.Sprintf("%s administers a Potion of Healing: %s regains %d HP (0 to %d). Unconscious ends and Prone remains. One potion consumed; %d remain.", helper.Name, pc.Name, healing.Healing, healing.HPAfter, healing.QuantityAfter)
+		r.Reason = fmt.Sprintf("%s administers a %s: %s regains %d HP (0 to %d). Unconscious ends and Prone remains. One potion consumed; %d remain.", helper.Name, healing.Item, pc.Name, healing.Healing, healing.HPAfter, healing.QuantityAfter)
 		if r.Condition, err = ApplyConditionChange(ctx, tx, campaignID, pc.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious, Apply: false}, dice); err != nil {
 			return nil, err
 		}

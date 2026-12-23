@@ -1,9 +1,52 @@
 package srd521
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+)
 
-// ConsumableUse is the basic Potion of Healing slice.
+// ConsumableUse drinks a Potion of Healing or gives it to a creature.
 const ConsumableUse = "consumable-use"
+
+// HealingPotion is one kind of Potion of Healing: the basic one, or a greater,
+// superior or supreme one.
+type HealingPotion struct {
+	Name                string
+	Count, Sides, Bonus int
+}
+
+// Heals is the potion's healing roll, such as "2d4 + 2".
+func (p HealingPotion) Heals() string { return fmt.Sprintf("%dd%d + %d", p.Count, p.Sides, p.Bonus) }
+
+// HealingPotionFor is the potion of a catalogue variant ID.
+func HealingPotionFor(identity string) (HealingPotion, error) {
+	v, found, err := healingPotionVariant(identity)
+	if err != nil {
+		return HealingPotion{}, err
+	}
+	if !found || v.Healing == nil {
+		return HealingPotion{}, fmt.Errorf("this identity is no Potion of Healing")
+	}
+	return HealingPotion{Name: v.Name, Count: v.Healing.Dice, Sides: v.Healing.Sides, Bonus: v.Healing.Bonus}, nil
+}
+
+// ReadHealingPotion reads the potion an item record saved as srd521_id. One
+// that names no variant is the basic potion. A bought potion has no srd521_id
+// and its own checks.
+func ReadHealingPotion(properties []byte) (HealingPotion, bool) {
+	var record struct {
+		ID string `json:"srd521_id"`
+	}
+	if json.Unmarshal(properties, &record) != nil || record.ID != healingPotionSlug {
+		return HealingPotion{}, false
+	}
+	m, ok := ReadMagicItem(properties)
+	if !ok {
+		return HealingPotion{}, false
+	}
+	p, err := HealingPotionFor(m.Listing.Identity)
+	return p, err == nil
+}
 
 // HealingReceipt records dice, capped HP and the exact inventory cost.
 type HealingReceipt struct {
@@ -24,23 +67,22 @@ type HealingReceipt struct {
 	SourceIDs      []string `json:"source_ids"`
 }
 
-// ResolveHealingPotion implements only basic 2d4+2 healing, capped at Max HP.
-// Quantity is revalidated and decremented by the transactional engine caller.
-func ResolveHealingPotion(hp, maxHP int, dice Dice) (*HealingReceipt, error) {
-	return resolveHealingPotion(hp, maxHP, 1, dice)
+// ResolveHealingPotion rolls a potion's healing, capped at Max HP. Quantity is
+// revalidated and decremented by the transactional engine caller.
+func ResolveHealingPotion(potion HealingPotion, hp, maxHP int, dice Dice) (*HealingReceipt, error) {
+	return resolveHealingPotion(potion, hp, maxHP, 1, dice)
 }
 
 // resolveHealingPotion heals a target with at least minHP Hit Points.
-func resolveHealingPotion(hp, maxHP, minHP int, dice Dice) (*HealingReceipt, error) {
-	if hp < minHP || maxHP < hp || maxHP < 1 || dice == nil {
+func resolveHealingPotion(potion HealingPotion, hp, maxHP, minHP int, dice Dice) (*HealingReceipt, error) {
+	if hp < minHP || maxHP < hp || maxHP < 1 || dice == nil || potion.Count < 1 {
 		return nil, fmt.Errorf("conscious target and dice required")
 	}
-	r := &HealingReceipt{RulesVersion: "srd-5.2.1", Kind: ConsumableUse, Item: "Potion of Healing", Bonus: 2, HPBefore: hp, SourceIDs: []string{prefix + "items/potion-of-healing", prefix + "damage/healing"}}
-	r.RolledHealing = 2
-	for i := 0; i < 2; i++ {
-		v := dice.Intn(4)
-		if v < 0 || v >= 4 {
-			return nil, fmt.Errorf("invalid d4")
+	r := &HealingReceipt{RulesVersion: "srd-5.2.1", Kind: ConsumableUse, Item: potion.Name, Bonus: potion.Bonus, RolledHealing: potion.Bonus, HPBefore: hp, SourceIDs: []string{prefix + "items/potion-of-healing", prefix + "damage/healing"}}
+	for range potion.Count {
+		v := dice.Intn(potion.Sides)
+		if v < 0 || v >= potion.Sides {
+			return nil, fmt.Errorf("invalid d%d", potion.Sides)
 		}
 		r.Dice = append(r.Dice, v+1)
 		r.RolledHealing += v + 1

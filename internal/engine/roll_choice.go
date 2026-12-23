@@ -107,10 +107,10 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	case combat.RollWeaponAttack:
 		attack := window.Attack
 		attack.RollChoice = r
-		prepared.Weapon, prepared.Shillelagh, prepared.PoisonersKit, prepared.PactWeapon, prepared.MagicWeapon = window.Weapon, window.Shillelagh, window.PoisonersKit, window.PactWeapon, window.MagicWeapon
+		prepared.Weapon, prepared.Shillelagh, prepared.PoisonersKit, prepared.PactWeapon, prepared.MagicWeapon, prepared.MagicItem = window.Weapon, window.Shillelagh, window.PoisonersKit, window.PactWeapon, window.MagicWeapon, window.MagicItem
 		var text string
 		if r.Success {
-			modifier := srd521.WeaponDamageModifier(sheet, weapon, srd521.IncomingAttack{SpellAbility: window.SpellAbility, PactWeapon: window.PactWeapon, MagicWeapon: window.MagicWeapon}, options.Light || options.Nick)
+			modifier := srd521.WeaponDamageModifier(sheet, weapon, srd521.IncomingAttack{SpellAbility: window.SpellAbility, PactWeapon: window.PactWeapon, MagicWeapon: window.MagicWeapon, MagicItem: window.MagicItem}, options.Light || options.Nick)
 			if err := srd521.HitAfterRollChoice(attack, r, weapon, modifier, window.CriticalOnHit, dice); err != nil {
 				return nil, "", "", "", ErrActionRefresh
 			}

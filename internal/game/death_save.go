@@ -108,7 +108,7 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 	if !conditions.Unconscious {
 		// An older build left the character at 0 HP without Unconscious.
 		// Confirming applies it once; the next confirmation rolls the save.
-		held, err := ReadUnconsciousObjects(ctx, database, campaign.ID, pc.ID, lock)
+		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return nil, err
 		}

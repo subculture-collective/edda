@@ -197,8 +197,10 @@ type IncomingAttack struct {
 	AttackerBless string
 	// AttackerBane names the live Bane cast on the attacking creature.
 	AttackerBane string
-	// MagicWeapon is a live Magic Weapon's bonus on the attacking weapon.
+	// MagicWeapon is the attacking weapon's bonus from a live Magic Weapon
+	// spell, or its own when MagicItem says it is a +1, +2 or +3 weapon.
 	MagicWeapon int
+	MagicItem   bool
 	// SacredWeapon is a live Sacred Weapon's bonus to this weapon's attack
 	// rolls only (never its damage).
 	SacredWeapon int
@@ -218,8 +220,15 @@ type IncomingAttack struct {
 	WindWall bool
 }
 
-// MagicWeaponTerm is the weapon's Magic Weapon bonus to attack and damage.
-func MagicWeaponTerm(bonus int) Term { return term("Magic Weapon", bonus, "spells/magic-weapon") }
+// MagicWeaponTerm is a weapon's bonus to attack and damage: from the Magic
+// Weapon spell, or its own as a magic item. The spell needs a nonmagical
+// weapon, so no weapon has both.
+func MagicWeaponTerm(bonus int, item bool) Term {
+	if item {
+		return term("Magic item", bonus, "items/"+magicWeaponFamily)
+	}
+	return term("Magic Weapon", bonus, "spells/magic-weapon")
+}
 
 // LongswordModifier uses Fighter martial proficiency and Strength.
 func LongswordModifier(sheet *CharacterSheet) Value {

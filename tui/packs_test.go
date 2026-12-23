@@ -28,6 +28,51 @@ func (m *packMock) PreviewItemUse(_ context.Context, _, id uuid.UUID) (*game.Act
 	return &game.ActionPreview{Available: true, ExpectedRevision: "ring", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String()}}, nil
 }
 
+func (m *packMock) PreviewAttune(_ context.Context, _, id uuid.UUID, end bool) (*game.ActionPreview, error) {
+	kind := srd521.ItemAttune
+	if end {
+		kind = srd521.ItemUnattune
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "attune", Intent: game.ActionIntent{Kind: kind, EntryID: id.String()}}, nil
+}
+
+var drinker, ally = uuid.New(), uuid.New()
+
+func (m *packMock) PreviewPotion(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "potion", Intent: game.ActionIntent{ActorID: drinker, Kind: srd521.ConsumableUse, EntryID: id.String()},
+		Targets: []game.ActionTarget{{ID: drinker, Label: "Mira (self)"}, {ID: ally, Label: "Bran"}}}, nil
+}
+
+func TestTUIMagicItems(t *testing.T) {
+	m := &packMock{}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	id := uuid.New().String()
+	for _, c := range []struct {
+		send, confirm, kind string
+		target              uuid.UUID
+	}{
+		{"/attune " + id, "/confirm-attune", srd521.ItemAttune, uuid.Nil},
+		{"/unattune " + id, "/confirm-attune", srd521.ItemUnattune, uuid.Nil},
+		{"/drink " + id, "/confirm-drink", srd521.ConsumableUse, drinker},
+		{"/drink " + id + " " + ally.String(), "/confirm-drink", srd521.ConsumableUse, ally},
+	} {
+		m.requests = nil
+		for _, input := range []string{c.send, c.confirm} {
+			model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+			a = model.(App)
+			if cmd != nil {
+				model, _ = a.Update(cmd())
+				a = model.(App)
+			}
+		}
+		if len(m.requests) != 1 || m.requests[0].Intent.Kind != c.kind || m.requests[0].Intent.EntryID != id || m.requests[0].TargetID != c.target || a.records.pack != nil {
+			t.Fatalf("%s: %+v", c.send, m.requests)
+		}
+	}
+}
+
 func TestTUIUnpack(t *testing.T)        { testItemConfirmation(t, "unpack", ":unpack") }
 func TestTUIRingOfJumping(t *testing.T) { testItemConfirmation(t, "item", "") }
 

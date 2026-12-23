@@ -49,12 +49,11 @@ func prepareConsumable(ctx context.Context, database statedb.DBTX, campaign doma
 	if err != nil {
 		return nil, err
 	}
-	var item struct {
-		ID string `json:"srd521_id"`
-	}
-	if json.Unmarshal(properties, &item) != nil || item.ID != "potion-of-healing" {
+	potion, ok := srd521.ReadHealingPotion(properties)
+	if !ok {
 		return result, nil
 	}
+	result.Potion = potion
 	encoded, err := json.Marshal([]any{preview.ExpectedRevision, itemID, properties, updated, quantity})
 	if err != nil {
 		return nil, err
@@ -64,7 +63,7 @@ func prepareConsumable(ctx context.Context, database statedb.DBTX, campaign doma
 	preview.Available = true
 	preview.Reason = ""
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
-	preview.Options = []string{fmt.Sprintf("Quantity: %d; regain 2d4 + 2 HP, capped at %d (current %d); self-use only", quantity, pc.MaxHP, pc.HP)}
+	preview.Options = []string{fmt.Sprintf("Quantity: %d; regain %s HP, capped at %d (current %d); self-use only", quantity, potion.Heals(), pc.MaxHP, pc.HP)}
 	preview.Costs = []ActionCost{{ResourceID: "item:" + itemID.String(), Amount: 1}, {ResourceID: "bonus-action", Amount: 1}}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/items/potion-of-healing", "srd-5.2.1:content/damage/healing"}
@@ -77,7 +76,7 @@ func prepareConsumable(ctx context.Context, database statedb.DBTX, campaign doma
 			return nil, err
 		}
 		preview.ExpectedRevision = fmt.Sprintf("potion-ally-v1:%x", sha256.Sum256(encoded))
-		preview.Options = []string{fmt.Sprintf("Quantity: %d; regain 2d4 + 2 HP capped at target maximum HP; self or one prepared willing conscious ally within 5 feet; one potion and one Bonus Action; outside encounters only for allies", quantity)}
+		preview.Options = []string{fmt.Sprintf("Quantity: %d; regain %s HP capped at target maximum HP; self or one prepared willing conscious ally within 5 feet; one potion and one Bonus Action; outside encounters only for allies", quantity, potion.Heals())}
 	}
 	return result, nil
 }

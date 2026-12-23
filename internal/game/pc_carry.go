@@ -100,7 +100,9 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 	checkedCarriers := map[uuid.UUID]bool{}
 	for _, r := range out.Basis {
 		identity := ReadItemIdentity(r.Properties)
-		if identity.Unreadable || r.Rarity != "common" || r.Quantity < 1 {
+		magic, isMagic := srd521.ReadMagicItem(r.Properties)
+		isMagic = isMagic && magic.Playable()
+		if identity.Unreadable || r.Rarity != "common" && !isMagic || r.Quantity < 1 {
 			return nil, "A carried item's exact weight or properties are unknown.", nil
 		}
 		var keys map[string]json.RawMessage
@@ -126,6 +128,15 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 			}
 			coinsSeen = true
 			weight = srd521.CoinWeight(coins)
+		case isMagic:
+			var known bool
+			if weight, known = magic.Weight(r.Quantity); !known {
+				return nil, "A carried magic item's weight is unknown.", nil
+			}
+			if r.Equipped && r.Quantity == 1 && magic.Base != "" {
+				armor = armor || magic.Base == wornArmor
+				shield = shield || magic.Base == "shield"
+			}
 		default:
 			// Restrict weight authority to canonical mundane rows with no unknown
 			// modifiers or untracked contents; never use display names.

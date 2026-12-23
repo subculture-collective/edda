@@ -49,12 +49,12 @@ func ResolveAllyStabilize(saves DeathSaves, maxHP, modifier int, dice Dice) (*Ze
 	return r, nil
 }
 
-// ResolveAdministeredPotion is a basic Potion of Healing that another creature
+// ResolveAdministeredPotion is a Potion of Healing that another creature
 // administers. Unlike drinking one, the target may be at 0 HP: any healing
 // ends Unconscious and resets the Death Saving Throw counts, which the caller
 // applies.
-func ResolveAdministeredPotion(hp, maxHP int, dice Dice) (*HealingReceipt, error) {
-	return resolveHealingPotion(hp, maxHP, 0, dice)
+func ResolveAdministeredPotion(potion HealingPotion, hp, maxHP int, dice Dice) (*HealingReceipt, error) {
+	return resolveHealingPotion(potion, hp, maxHP, 0, dice)
 }
 
 const HealersKitSource = "srd-5.2.1:content/items/healers-kit/variant/standard"

@@ -34,11 +34,22 @@ participants to another scene requires a fresh trusted location/touch ruling.
 Model NPC creation rejects the entire reserved namespace; update/dialogue tools
 cannot author it. Disposition and narrative prose never provide consent.
 
-Unconscious/unwilling NPC targets, thrown effects and stronger variants remain
-unsupported. A trusted ally can give an Unconscious player one of the player's
-potions; see [Dropping to 0 HP](zero-hp.md#help-from-an-ally). The two-actor encounter offers only self-use; it has no allied
-participant support. Active legacy combat remains rejected.
-The wider magic-item catalogue stays explicitly unsupported.
+Unconscious/unwilling NPC targets and thrown effects remain unsupported. A
+trusted ally can give an Unconscious player one of the player's potions; see
+[Dropping to 0 HP](zero-hp.md#help-from-an-ally). The two-actor encounter offers
+only self-use; it has no allied participant support. Active legacy combat remains
+rejected.
+
+## Stronger potions
+
+A Greater, Superior or Supreme Potion of Healing that
+[the story gives](srd-5.2.1-story-turns.md#prices-shops-and-items) works the same
+way, for yourself or an ally, with its own dice: 4d4 + 4, 8d4 + 8 or 10d4 + 20.
+In the terminal, use `/drink POTION-ID`, or `/drink POTION-ID TARGET-ID` to give it
+to an ally, then `/confirm-drink` or `/cancel-drink`.
+
+Bought potions keep their own commands below. A bought Superior or Supreme potion
+can't be drunk yet.
 
 The pinned [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
 specifies this item's Bonus Action, five-foot administration and healing
@@ -66,8 +77,7 @@ The browser journeys at 1440 and 390 pixels use API doubles to check explicit
 ally/self selection, costs, lost responses, retry, reload reconciliation,
 inventory refresh and transcript receipts. They prove UI behavior separately
 from database durability; 390 pixels is a viewport, not a physical phone.
-The existing shared Go/API result remains available to TUI consumers; this change
-does not add a terminal target-selection screen.
+In the terminal, `/drink` takes the ally's ID.
 
 ## Drink a purchased Greater Potion in the trusted TUI
 

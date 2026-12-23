@@ -277,7 +277,7 @@ func WeaponDamageModifier(sheet *CharacterSheet, w Weapon, facts IncomingAttack,
 		modifier = min(0, modifier)
 	}
 	if facts.MagicWeapon > 0 {
-		modifier += MagicWeaponTerm(facts.MagicWeapon).Value
+		modifier += MagicWeaponTerm(facts.MagicWeapon, facts.MagicItem).Value
 	}
 	return modifier
 }

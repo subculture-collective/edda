@@ -192,8 +192,8 @@ it('previews a potion quantity and effect and confirms self-use only', async () 
 
 it('offers magic item use and attunement and confirms without a target', async () => {
  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
-  { id:'wand',campaign_id:'healing',name:'Wand of Magic Detection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'wand-of-magic-detection'},equipped:true,quantity:1 },
-  { id:'cloak',campaign_id:'healing',name:'Cloak of Protection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'cloak-of-protection',srd521_attuned:true},equipped:true,quantity:1 },
+  { id:'wand',campaign_id:'healing',name:'Wand of Magic Detection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'wand-of-magic-detection'},magic_item:{id:'wand-of-magic-detection',gives:'casts Detect Magic from its 3 charges',held:true,usable:true},equipped:true,quantity:1 },
+  { id:'cloak',campaign_id:'healing',name:'Cloak of Protection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'cloak-of-protection',srd521_attuned:true},magic_item:{id:'cloak-of-protection',gives:'+1 to Armor Class and saving throws while you wear it',worn:true,needs_attunement:true,attuned:true},equipped:true,quantity:1 },
  ]);
  vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'item-use',entry_id:'wand'},modifier:undefined,targets:[{id:'hero',label:'Mira (self)'}],options:['Wand of Magic Detection: expend 1 of its 3 charges'],costs:[{resource_id:'item-charge:wand',amount:1},{resource_id:'magic-action',amount:1}],cost_status:'fixture-only'});
  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'saved',turn_number:2,narrative:'Mira casts Detect Magic from the wand.',state_changes:[],resolution_events:[],combat_active:false});
@@ -201,6 +201,8 @@ it('offers magic item use and attunement and confirms without a target', async (
  await screen.findByRole('option',{name:'Use Wand of Magic Detection'});
  expect(screen.getByRole('option',{name:'End attunement to Cloak of Protection (Short Rest)'})).toBeInTheDocument();
  expect(screen.queryByRole('option',{name:/Fast Hands/})).not.toBeInTheDocument();
+ expect(screen.getByRole('option',{name:'Take off Cloak of Protection'})).toHaveValue('equipment-remove:cloak');
+ expect(screen.getByRole('option',{name:'Put away Wand of Magic Detection'})).toHaveValue('equipment-remove:wand');
  await userEvent.selectOptions(screen.getByLabelText('Character action'),'item-use:wand');
  await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
  expect(await screen.findByText(/expend 1 of its 3 charges/)).toBeVisible();
