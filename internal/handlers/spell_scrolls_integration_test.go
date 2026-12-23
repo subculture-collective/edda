@@ -498,41 +498,96 @@ func TestIntegrationStoryGivesSpellScrolls(t *testing.T) {
 	}
 }
 
-// A Thief who casts through Magic Initiate reads any scroll with Use Magic
-// Device: with Intelligence, whatever the class list, and with an Arcana check
+// A Thief reads any scroll with Use Magic Device, with or without spells of
+// their own: with Intelligence, whatever the class list, and with an Arcana check
 // above level 1 that disintegrates the scroll when it fails.
-func TestIntegrationSpellScrollsForACastingThief(t *testing.T) {
-	f := newThiefTable(t, 13, true)
-	f.exec(`UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,casting}','{"verbal":true,"somatic":true,"focus":true,"spell_cohort":{"profile":"magic-initiate-cast-isolated-v1","isolated_entitlement":true,"spells":[]}}'),'{srd521,features,feats}','[{"grant":"level-4","feat":"magic-initiate","magic_initiate":{"list":"cleric","ability":"wisdom","cantrips":["sacred-flame","guidance"],"spell":"cure-wounds"}}]') WHERE id=$1`, f.actor)
-	if s := f.sheet(); s.Spellcasting == nil || s.Spellcasting.Ability == "intelligence" {
-		t.Fatalf("the Thief casts with %+v", s.Spellcasting)
+func TestIntegrationSpellScrollsForAThief(t *testing.T) {
+	for name, casts := range map[string]bool{"without spells": false, "with Magic Initiate": true} {
+		t.Run(name, func(t *testing.T) {
+			f := newThiefTable(t, 13, true)
+			if casts {
+				f.exec(`UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,casting}','{"verbal":true,"somatic":true,"focus":true,"spell_cohort":{"profile":"magic-initiate-cast-isolated-v1","isolated_entitlement":true,"spells":[]}}'),'{srd521,features,feats}','[{"grant":"level-4","feat":"magic-initiate","magic_initiate":{"list":"cleric","ability":"wisdom","cantrips":["sacred-flame","guidance"],"spell":"cure-wounds"}}]') WHERE id=$1`, f.actor)
+			}
+			if s := f.sheet(); (s.Spellcasting != nil) != casts || casts && s.Spellcasting.Ability == "intelligence" {
+				t.Fatalf("the Thief casts with %+v", s.Spellcasting)
+			}
+			f.openFoe()
+			f.spellRuled(f.target)
+			f.act(combat.EncounterStart, "", f.target, 18, 1)
+			bolt, ruin := f.scrollOf("magic-missile", 1), f.scrollOf("disintegrate", 6)
+			p := f.previewIntent(scrollIntent("magic-missile", bolt))
+			if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "you read it with Intelligence") {
+				t.Fatalf("a level 1 scroll: %+v", p)
+			}
+			before := f.foeHP()
+			darts := f.request(p, uuid.Nil)
+			darts.TargetIDs = []uuid.UUID{f.target}
+			f.roll(darts, 1, 2, 3)
+			if f.foeHP() != before-9 || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, bolt) != 0 {
+				t.Fatalf("Magic Missile leaves %d of %d HP", f.foeHP(), before)
+			}
+			f.passTurn(1)
+			p = f.previewIntent(scrollIntent("disintegrate", ruin))
+			if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Intelligence (Arcana) check, DC 16; on a failure the scroll disintegrates") {
+				t.Fatalf("a level 6 scroll: %+v", p)
+			}
+			before = f.foeHP()
+			// Reliable Talent reads the 1 as a 10, which with +5 still misses DC 16.
+			receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.target), 1))
+			if receipt.Scroll == nil || receipt.Scroll.Outcome != srd521.ScrollDisintegrate || f.foeHP() != before || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, ruin) != 0 {
+				t.Fatalf("a failed reading: %+v", receipt)
+			}
+			if s := f.sheet(); (s.Spellcasting != nil) != casts {
+				t.Errorf("the scrolls left the Thief casting with %+v", s.Spellcasting)
+			}
+		})
 	}
+}
+
+// A Thief with no spells keeps what a lasting spell of a scroll needs: a Light,
+// a concentration and its later uses. Nothing is left when they end.
+func TestIntegrationLastingScrollsForAThief(t *testing.T) {
+	f := newThiefTable(t, 13, true)
 	f.openFoe()
 	f.spellRuled(f.target)
+	torch := f.item("Torch", `{}`, false)
+	own := func(want bool) {
+		t.Helper()
+		if s := f.sheet(); (s.Spellcasting != nil) != want || want && (s.Spellcasting.Ability != "" || s.Spellcasting.Modifier.Value != 0) {
+			t.Fatalf("spellcasting %+v, want %v", s.Spellcasting, want)
+		}
+	}
+	red := game.ActionIntent{Kind: srd521.SpellCast, EntryID: game.LightEntryPrefix + "red", ItemID: f.scrollOf("light", 0)}
+	p := f.previewIntent(red)
+	terminal, err := f.featureEngine().PreviewSpellCohort(engine.WithActor(t.Context(), f.actor), f.campaign, "scroll:"+red.ItemID.String()+":red", 0)
+	if f.must(err); terminal.Intent != p.Intent || terminal.ExpectedRevision != p.ExpectedRevision {
+		t.Errorf("the terminal previews %+v", terminal)
+	}
+	light := f.request(p, torch)
+	f.rollsBack(light, nil, append(itemStages, [2]string{"player_characters", "UPDATE"})...)
+	light, result := f.races(light)
+	f.replays(light, result)
+	if s := f.sheet(); s.Light == nil || s.Light.ItemID != torch.String() {
+		t.Fatalf("Light: %+v", s.Light)
+	}
+	own(false)
+	f.act(srd521.CoverLight, "", uuid.Nil)
+	f.act(srd521.DismissLight, "", uuid.Nil)
+	if s := f.sheet(); s.Light != nil {
+		t.Fatalf("Light stays: %+v", s.Light)
+	}
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
-	bolt, ruin := f.scrollOf("magic-missile", 1), f.scrollOf("disintegrate", 6)
-	p := f.previewIntent(scrollIntent("magic-missile", bolt))
-	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "you read it with Intelligence") {
-		t.Fatalf("a level 1 scroll: %+v", p)
+	// Reliable Talent and +5 read the scroll, DC 15. The foe's 12 and +1 miss 17.
+	f.roll(f.request(f.previewIntent(scrollIntent("hold-monster", f.scrollOf("hold-monster", 5))), f.target), 10, 12)
+	if held := f.concentrationOf(); held == nil || held.ItemDC != 17 || !f.foe().Has(srd521.ConditionParalyzed) {
+		t.Fatalf("Hold Monster: %+v, foe %+v", held, f.foe())
 	}
-	before := f.foeHP()
-	darts := f.request(p, uuid.Nil)
-	darts.TargetIDs = []uuid.UUID{f.target}
-	f.roll(darts, 1, 2, 3)
-	if f.foeHP() != before-9 || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, bolt) != 0 {
-		t.Fatalf("Magic Missile leaves %d of %d HP", f.foeHP(), before)
+	own(true)
+	f.act(srd521.EndConcentration, "", uuid.Nil)
+	if f.foe().Has(srd521.ConditionParalyzed) {
+		t.Fatal("the foe stays Paralyzed")
 	}
-	f.passTurn(1)
-	p = f.previewIntent(scrollIntent("disintegrate", ruin))
-	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Intelligence (Arcana) check, DC 16; on a failure the scroll disintegrates") {
-		t.Fatalf("a level 6 scroll: %+v", p)
-	}
-	before = f.foeHP()
-	// Reliable Talent reads the 1 as a 10, which with +5 still misses DC 16.
-	receipt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.target), 1))
-	if receipt.Scroll == nil || receipt.Scroll.Outcome != srd521.ScrollDisintegrate || f.foeHP() != before || f.number(`SELECT count(*) FROM items WHERE id=$1 AND quantity>0`, ruin) != 0 {
-		t.Fatalf("a failed reading: %+v", receipt)
-	}
+	own(false)
 }
 
 // componentText names a Material component in a receipt.

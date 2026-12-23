@@ -79,9 +79,9 @@ func TestIntegrationArmorPenalties(t *testing.T) {
 	check("arcana", "", 9)
 	const cast = "You can't cast spells while you wear Plate Armor: you have no training with it."
 	f.refused(castIntent(srd521.MageArmorSpell, 1), cast)
-	// Casting from a scroll is casting.
-	scroll := f.item("Spell Scroll (Detect Magic)", `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"detect-magic","level":1}}`, false)
-	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll.String()}, cast)
+	// Casting from a scroll or another item is casting.
+	f.refused(scrollIntent("detect-magic", f.scrollOf("detect-magic", 1)), cast)
+	f.refused(chargeIntent("comprehend-languages", f.spellItem(srd521.HelmOfLanguagesID), 0), cast)
 
 	f.act(srd521.EquipmentRemove, plate.String(), uuid.Nil)
 	if s := f.sheet(); s.WalkingSpeed() != 30 || len(s.ArmorPenalties) != 0 {

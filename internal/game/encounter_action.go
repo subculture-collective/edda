@@ -129,6 +129,9 @@ func awayGate(encounter *combat.Encounter, result *StoredAction) string {
 // The actor's conditions gate every kind here, so web, TUI and confirmation
 // share one availability and disabled reason.
 func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	if intent.ItemID != uuid.Nil {
+		pc.Stats = srd521.WithItemCaster(pc.Stats)
+	}
 	result, err := prepareStoredAction(ctx, database, campaign, pc, intent, lock)
 	if err != nil || result == nil || result.Preview == nil {
 		return result, err

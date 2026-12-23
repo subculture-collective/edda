@@ -206,26 +206,17 @@ func TestPurchasedSignalWhistleAddressFromPrivateInventory(t *testing.T) {
 	}
 }
 
-// #2118: a Sacred Flame scroll lists its targets; one Edda doesn't play shows
-// its values.
+// A scroll its owner can't cast from names the command that says why.
 func TestSpellScrollAddresses(t *testing.T) {
 	id := uuid.New()
-	for spell, want := range map[string]string{
-		"sacred-flame": "/spell scroll:" + id.String() + " lists creatures you can read it at.",
-		"sanctuary":    "/spell scroll:" + id.String() + " shows its save DC and attack bonus.",
-		"revivify":     "/spell scroll:" + id.String() + " shows its save DC and attack bonus.",
-		"fireball":     "",
-	} {
-		item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"` + spell + `","level":0}}`)}
-		lines := strings.Join(itemLines(item), "\n")
-		if want != "" && !strings.Contains(lines, want) || want == "" && strings.Contains(lines, "/spell scroll:") {
-			t.Errorf("%s: %s", spell, lines)
-		}
+	item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"sanctuary","level":1}}`)}
+	if lines := strings.Join(itemLines(item), "\n"); !strings.Contains(lines, "/spell scroll:"+id.String()+" shows its save DC and attack bonus, and why you can't cast it.") {
+		t.Errorf("no command:\n%s", lines)
 	}
 }
 
 // A scroll the character can cast from names its command, its level and its
-// options, and no longer the lines of a scroll Edda reads for a non-caster.
+// options, and not the line of a scroll nobody casts from.
 func TestSpellScrollCastLines(t *testing.T) {
 	id := uuid.New()
 	item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll of Fireball", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"sacred-flame","level":0}}`)}
@@ -240,7 +231,7 @@ func TestSpellScrollCastLines(t *testing.T) {
 		address + ":<option> casts Blindness/Deafness at level 2 with no spell slot. Options: blinded, deafened.": {Label: "Blindness/Deafness", Level: 2, Options: []string{"blinded", "deafened"}, Required: true},
 	} {
 		item.Casts = []domain.ItemCastOption{cast}
-		if lines := strings.Join(itemLines(item), "\n"); !strings.Contains(lines, want) || strings.Contains(lines, "lists creatures") {
+		if lines := strings.Join(itemLines(item), "\n"); !strings.Contains(lines, want) || strings.Contains(lines, "why you can't cast it") {
 			t.Errorf("missing %q:\n%s", want, lines)
 		}
 	}

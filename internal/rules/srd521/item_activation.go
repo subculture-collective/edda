@@ -28,6 +28,7 @@ const (
 	// Item row property keys.
 	ItemAttunedKey   = "srd521_attuned"
 	ItemChargesKey   = "srd521_charges"
+	ItemSpentKey     = "srd521_spent"
 	ItemRechargedKey = "srd521_recharged"
 	ItemCursedKey    = "srd521_cursed"
 	ItemScrollKey    = "srd521_scroll"
@@ -83,6 +84,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		Attuned   bool     `json:"srd521_attuned"`
 		Charges   *int     `json:"srd521_charges"`
 		Recharged []string `json:"srd521_recharged"`
+		Spent     []string `json:"srd521_spent"`
 		Cursed    bool     `json:"srd521_cursed"`
 		Scroll    *struct {
 			Spell string `json:"spell"`
@@ -96,7 +98,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	// A magic item is known by its own family, also when its record names the
 	// armor or weapon it is made from.
 	magic, isMagic := ReadMagicItem(properties)
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Name: ItemLabel(p.ID), Cursed: p.Cursed}
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed}
 	if isMagic && magic.Playable() {
 		r.ID, r.Name = magic.Family, magic.Name
 	}
@@ -228,18 +230,6 @@ type TinderboxFireReceipt struct {
 	Ignited  bool   `json:"ignited"`
 }
 
-// FlameReceipt is one Sacred Flame cast from a scroll. It holds no saving
-// throw modifier or Hit Points of the creature.
-type FlameReceipt struct {
-	TargetID    string `json:"target_id"`
-	Target      string `json:"target"`
-	CasterLevel int    `json:"caster_level"`
-	Saved       bool   `json:"saved"`
-	Dice        []int  `json:"dice,omitempty"`
-	Damage      int    `json:"damage"`
-	Outcome     string `json:"outcome"`
-}
-
 // ItemReceipt is one confirmed item action.
 type ItemReceipt struct {
 	TinderboxFire  *TinderboxFireReceipt `json:"tinderbox_fire,omitempty"`
@@ -267,23 +257,20 @@ type ItemReceipt struct {
 	AttunedAfter  int                  `json:"attuned_after"`
 	Whistle       *SignalWhistleResult `json:"whistle,omitempty"`
 	Wand          *WandCast            `json:"wand,omitempty"`
-	Scroll        *ScrollReceipt       `json:"scroll,omitempty"`
 	// MagicSensed says whether a Detect Magic from the item senses magic.
 	MagicSensed *bool         `json:"magic_sensed,omitempty"`
-	Aid         *AidGrant     `json:"aid,omitempty"`
-	Light       *LightReceipt `json:"light,omitempty"`
 	Jump        *RangerEffect `json:"jump,omitempty"`
-	// Flame is what a Sacred Flame scroll did to its creature.
-	Flame *FlameReceipt `json:"flame,omitempty"`
 	// Recharges are the wand charges dawn gave back while the hour passed.
 	Recharges []ItemRecharge `json:"recharges,omitempty"`
 	Reason    string         `json:"reason"`
 	SourceIDs []string       `json:"source_ids"`
 }
 
-// ItemRecharge is one wand's recharge at one dawn.
+// ItemRecharge is one item's recharge at one dawn.
 type ItemRecharge struct {
 	ItemID string `json:"item_id"`
+	// Spells are the spells it can cast again.
+	Spells []string `json:"spells,omitempty"`
 	WandRecharge
 }
 

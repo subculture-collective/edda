@@ -18,7 +18,8 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 | `srd521_resistance` | the damage type of a Ring or Armor of Resistance |
 | `srd521_attuned` | the owner is attuned to the item |
 | `srd521_charges` | a wand's charges. Missing means full, so wands saved earlier load unchanged |
-| `srd521_recharged` | the last 8 dawn events that recharged the wand |
+| `srd521_recharged` | the last 8 dawn events that recharged the item |
+| `srd521_spent` | the spells the item can't cast again until the next dawn |
 | `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
 | `srd521_scroll_scribe` | a scribed scroll's saved `{spell, class, character_level, save_dc, attack_bonus}`. A found scroll has none |
@@ -42,15 +43,16 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
 | Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
-| Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-a-charged-wand) |
-| Wand of Fireballs, Lightning Bolts, Paralysis or Web | yes, by a spellcaster | [spells from charges](#casting-from-a-charged-wand) |
+| Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-an-item) |
+| Wand of Fireballs, Lightning Bolts, Paralysis or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
+| Circlet, cape, helms, lenses, medallion, rings, rod, chime and Crystal Balls | see [the table](#casting-from-an-item) | spells |
 
 Magic armor and Shields go on and off [like the ones they are made
 from](hands.md), with the same time and training. A magic weapon or a wand is
 held and put away like any weapon. A ring, cloak, belt or other worn item goes
 on or off outside encounters and takes no time, since the source gives none. You
-can wear one cloak, one pair of gloves or gauntlets, one pair of bracers and one
-item of headwear; the source sets no limit for rings and belts.
+can wear one cloak, one pair of gloves or gauntlets, one pair of bracers, one pair
+of lenses and one item of headwear; the source sets no limit for rings and belts.
 
 An item can come from the story, a [purchase](coin-actions.md#magic-items) or
 [crafting](crafting-actions.md). `ReadMagicItem`
@@ -75,16 +77,9 @@ that is taken off, sold or lost stops working at once, whatever removed it.
   spell's 1-minute effect on the wearer. During that minute, you can jump
   up to 30 feet once per turn for 10 feet of movement. Removing the ring
   prevents another cast and leaves the current effect in place.
-- **Spell Scroll**: a character who casts spells casts the scroll's spell as the
-  [next section](#casting-from-a-spell-scroll) says. A Thief with Use Magic
-  Device who casts no spells of their own reads four of them by using the item:
-  - Detect Magic (level 1) and Aid (level 2, the reader only), outside
-    encounters. Detect Magic always succeeds; Aid needs an Intelligence (Arcana)
-    check, DC 12, and the scroll disintegrates if it fails.
-  - Sacred Flame, at one creature within 60 feet that the Thief can see. In an
-    encounter it spends the action and the target is a foe.
-  - Light, on one offered object, for one hour. The item entry is
-    `<id>:light-<color>`. The active-Light controls cover and dismiss it.
+- **Spell Scroll**: a scroll is no item action. Its spell is cast from it, as the
+  [next section](#casting-from-a-spell-scroll) says. Using the scroll itself shows
+  its save DC and attack bonus, and why the character can't cast it.
 - **Fast Hands** (`:fast-hands`): a Thief uses the whistle or the wand with the
   Bonus Action instead.
 
@@ -95,8 +90,8 @@ action, and Fast Hands or the ring spends the Bonus Action.
 
 A spellcaster casts most of the spells Edda plays from a scroll, in or out of an
 encounter. The spell must be on the character's class list; it doesn't have to
-be prepared or known. A Thief with Use Magic Device who casts through a feat or a
-species reads any scroll, with Intelligence.
+be prepared or known. A Thief with Use Magic Device reads any scroll, with
+Intelligence, whether or not they have spells of their own.
 
 - **Cost.** The spell's own casting time, and the scroll. It spends no spell slot
   and needs no Material component, not even a costly one. Verbal and Somatic
@@ -147,47 +142,66 @@ its options and level.
 A Cleric reader's Potent Spellcasting applies to a Sacred Flame scroll. The
 Improved Blessed Strikes Temporary Hit Points aren't offered.
 
-### Casting from a charged wand
+### Casting from an item
 
-These wands cast from their own charges while their owner holds them and is
-attuned to them (SRD 5.2.1 pp. 205–206 and 250–251). The rules are the table
-`chargedItems` in `internal/rules/srd521/charged_items.go`.
+These items cast spells while their owner holds, wears or carries them (SRD 5.2.1
+pp. 205–206 and 215–251). The rules are the table `spellItems` in
+`internal/rules/srd521/spell_items.go`, which a test compares with the catalogue.
 
-| Wand | Casts | Save DC |
-|---|---|---:|
-| Binding | Hold Monster for 5 charges, Hold Person for 2 | 17 |
-| Fear | Command (Flee or Grovel only) for 1 charge, Fear in a 60-foot Cone for 3 | 15 |
-| Fireballs | Fireball at level 3 for 1 charge, one level higher for each extra charge, up to 3 | 15 |
-| Lightning Bolts | Lightning Bolt, the same way | 15 |
-| Paralysis | its own ray for 1 charge, below | 15 |
-| Web | Web for 1 charge | 13 |
+| Item | Attunement | Casts | Save DC |
+|---|---|---|---:|
+| Wand of Binding | yes | Hold Monster for 5 charges, Hold Person for 2 | 17 |
+| Wand of Fear | yes | Command (Flee or Grovel only) for 1 charge, Fear in a 60-foot Cone for 3 | 15 |
+| Wand of Fireballs | by a spellcaster | Fireball at level 3 for 1 charge, one level higher for each extra charge, up to 3 | 15 |
+| Wand of Lightning Bolts | by a spellcaster | Lightning Bolt, the same way | 15 |
+| Wand of Paralysis | by a spellcaster | its own ray for 1 charge, below | 15 |
+| Wand of Web | by a spellcaster | Web for 1 charge | 13 |
+| Rod of Resurrection | yes | Heal for 1 charge, Resurrection for 5 | |
+| Eyes of Charming | yes | Charm Person at level 1 for 1 charge, one level higher for each extra charge, up to 3 | 13 |
+| Medallion of Thoughts | yes | Detect Thoughts for 1 charge | 13 |
+| Ring of Animal Influence | no | Animal Friendship, Fear (Beasts only) or Speak with Animals for 1 charge | 13 |
+| Chime of Opening | no | Knock, 10 times in all | |
+| Cape of the Mountebank | no | Dimension Door, once until the next dawn | |
+| Circlet of Blasting | no | Scorching Ray, +5 to hit, once until the next dawn | |
+| Helm of Telepathy | yes | Detect Thoughts and Suggestion, each once until the next dawn | 13 for Suggestion |
+| Crystal Balls | yes | Scrying at will | 17 |
+| Hat of Disguise | yes | Disguise Self at will, until the hat comes off | |
+| Helm of Comprehending Languages | no | Comprehend Languages at will | |
+| Ring of Water Walking | no | Water Walk at will, on yourself | |
 
-- **Cost.** The spell's own casting time and the charges. A cast spends no spell
-  slot and needs no component, so Silence doesn't stop it. Armor without training
-  still does. A Thief's Use Magic Device keeps the charges on a 6 on 1d6.
-- **Values.** The spell is cast at its lowest level, or a higher one the charges
-  pay for, with the wand's save DC. A spell that lasts keeps that save DC and
-  needs Concentration as usual. The caster needs no such spell on their class
-  list.
-- **Charges.** Each wand holds 7. It regains 1d6 + 1 at each dawn that a
-  confirmed action takes the campaign clock past. Spending the last charge rolls 1d20: on
-  a 1 the wand crumbles into ashes and is gone.
+- **Who can use them.** Anyone, unless the table names a spellcaster. The user
+  needs no such spell on their class list and no spells of their own. A spellcaster
+  is someone who can cast at least one spell with their own traits or features: a
+  Fighter with Magic Initiate counts, one without any spell doesn't.
+- **Cost.** The spell's own casting time, and what the table says. A cast spends no
+  spell slot and needs no component, so Silence doesn't stop it. Armor without
+  training still does. A Thief's Use Magic Device keeps the charges on a 6 on 1d6.
+- **Values.** The spell is cast at its lowest level, or a higher one the charges pay
+  for, with the item's save DC and attack bonus. Where the item states none, they
+  are the user's own: Edda takes the best of their spellcasting abilities. Someone
+  with no spellcasting ability adds +0 and their Proficiency Bonus. A spell that
+  lasts keeps its save DC and needs Concentration as usual.
+- **Charges.** A wand holds 7 and regains 1d6 + 1 at each dawn that a confirmed
+  action takes the campaign clock past. The Medallion of Thoughts holds 5 and
+  regains 1d4, the Ring of Animal Influence 3 and 1d3, the Eyes of Charming 3 and
+  all of them, the Rod of Resurrection 5 and 1. The same dawn gives back what is
+  used once a day. Spending the last charge of a wand or the rod rolls 1d20: on a 1
+  the item is gone. The chime cracks at its tenth use, with no roll.
 - **Who knows the charges.** The owner once attuned, in the inventory
   (`magic_item.charges` and `max_charges`), and whoever casts Identify on it.
-- **Attunement by a spellcaster.** Someone who can cast at least one spell with
-  their own traits or features. A Fighter with Magic Initiate counts; one without
-  any spell doesn't.
+  Nobody is attuned to a ring or a chime that needs no attunement, so its preview
+  names the cost and not what is left.
 - **Paralyzing ray.** It isn't a spell: nothing is cast, and it needs no
-  Concentration. The target makes a Constitution
-  save or is Paralyzed for 1 minute, and saves again at the end of each of its
-  turns.
-- **GM rulings.** A wand that changes the size of a spell's area needs a ruling of
-  its own. The Wand of Fear's Cone is twice as long as the spell's, so its form
-  carries the wand in `item_id`.
+  Concentration. The target makes a Constitution save or is Paralyzed for 1 minute,
+  and saves again at the end of each of its turns.
+- **GM rulings.** A spell that needs a ruling needs the same one from an item. Get it
+  while you hold or wear the item. An item that changes the size of a spell's area
+  needs a ruling of its own: the Wand of Fear's Cone is twice as long as the
+  spell's, so its form carries the wand in `item_id`.
 
-An `action-preview` request names the spell in `entry_id`, the wand in `item_id`
-and the level in `slot_level`. The inventory response lists the spells the charges
-left can cast under `spells`, with their levels in `slot_levels`.
+An `action-preview` request names the spell in `entry_id`, the item in `item_id` and
+the level in `slot_level`. The inventory response lists the spells the item can cast
+now under `spells`, with their levels in `slot_levels`.
 
 ### Scribed Spell Scrolls
 
@@ -233,16 +247,17 @@ response lists what a copy takes under `spellbook_copy`.
 
 Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
 passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
-event. The other wands [regain theirs](#casting-from-a-charged-wand)
+event. The other wands [regain theirs](#casting-from-an-item)
 after any confirmed action. The receipt lists the recharges (`item_recharges` or `recharges`).
 
 ## Limits
 
-- A character who casts no spells of their own, such as a Fighter or a Rogue
-  without a feat or species spell, can attune to a Wand of Binding or Fear and
-  can't cast from it yet.
 - The Wand of Polymorph has no effect until Edda plays Polymorph.
 - The paralyzing ray reaches creatures in the active encounter only.
+- The greater Crystal Balls cast Scrying only. What they add at the spell's sensor
+  (Detect Thoughts, telepathy and Suggestion, Truesight) is not played.
+- The Helm of Telepathy's telepathy is told to the player and the storyteller. No
+  action sends a message by it.
 - Metamagic doesn't change a spell cast from an item.
 - An item's Detect Magic holds no concentration and offers no follow-up study.
 - Clock changes from travel, crafting and other actions don't recharge the Wand of
@@ -251,8 +266,6 @@ after any confirmed action. The receipt lists the recharges (`item_recharges` or
 - A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
   [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.
-- A Thief who casts no spells of their own reads only the four scrolls listed
-  under [Actions](#actions).
 - A failed reading takes no campaign time outside an encounter.
 - A scroll bought through the GM's magic item trade names no spell, so it can't be
   read.
@@ -277,7 +290,7 @@ terminal, the inventory lists its command: `/spell scroll:<item UUID>` lists the
 targets, and `:<option>` after the UUID names one of the spell's options. Then use
 `/confirm-spell` or `/cancel-spell`.
 
-A charged wand's spells are in the same place. **Spell level** sets how many
+The spells of a wand or another item are in the same place. **Spell level** sets how many
 charges it spends. In the terminal, the inventory lists
 `/spell item:<item UUID>:<spell>[:<option>]`, with `slot=<level>` for a higher
 level, and `/gm scene <spell> item=<item UUID>` opens the questions about its area.
@@ -289,9 +302,7 @@ slot. For True Strike, choose the scroll under **Cast True Strike from** in the
 web's True Strike controls, or add `+scroll:<item UUID>` to the terminal's
 `/weapon-attack WEAPON-ID true-strike-normal`.
 
-For a Thief who casts no spells, **Magic items** offers **Read …**, and
-`/scroll-light <id> <color>` lists the objects for Light; append the object
-number, then use `/confirm-light` or `/cancel-light`.
+To cast Light from a scroll, name its color: `/spell scroll:<item UUID>:<color>`.
 See [Light](spell-actions.md) for the active effect controls.
 
 To copy a scroll, choose it under **Copy into your spellbook** in the web action

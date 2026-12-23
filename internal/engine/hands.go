@@ -57,5 +57,15 @@ func confirmWorn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if change.ACBefore != change.ACAfter {
 		text += fmt.Sprintf(" AC %d to %d.", change.ACBefore, change.ACAfter)
 	}
+	if !prepared.Worn.On {
+		// Disguise Self from a Hat of Disguise ends when the hat comes off.
+		tag, err = tx.Exec(ctx, `UPDATE player_characters p SET stats=stats-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND EXISTS(SELECT 1 FROM turn_attempts a WHERE a.campaign_id=$2 AND a.id::text=p.stats#>>ARRAY[$3::text,'cast_id'] AND a.final_result#>>'{AppliedToolCalls,0,Result,receipt,charges,item_id}'=$4::text)`, pc.ID, campaignID, srd521.DisguiseMarkKey, change.ItemID)
+		if err != nil {
+			return nil, "", err
+		}
+		if tag.RowsAffected() > 0 {
+			text += " Its disguise ends."
+		}
+	}
 	return change, text, nil
 }

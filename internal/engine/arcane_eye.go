@@ -35,7 +35,7 @@ func (e *Engine) SetArcaneEyeRuling(ctx context.Context, campaign, owner, actor 
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build.Casting == nil {
+	if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build.Casting == nil && r.Cast != uuid.Nil {
 		return ErrRulingNotFound
 	}
 	if err := mayRule(ctx, tx, pc, srd521.ArcaneEyeSpell); err != nil {

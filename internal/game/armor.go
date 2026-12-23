@@ -33,7 +33,7 @@ func (s *StoredAction) casts(intent ActionIntent) bool {
 		_, options, ok := srd521.ParseWeaponEntry(intent.EntryID)
 		return ok && options.TrueStrike != ""
 	case intent.Kind == srd521.ItemUse && s.Item != nil:
-		return s.Item.Scroll != nil || s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID
+		return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID
 	}
 	return false
 }

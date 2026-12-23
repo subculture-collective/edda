@@ -38,8 +38,9 @@ func (e *circleEnv) scroll(owner uuid.UUID, spell string, level int, scribe stri
 	return id
 }
 
+// read casts Sacred Flame from the scroll.
 func (e *circleEnv) read(scroll uuid.UUID) game.ActionIntent {
-	return game.ActionIntent{ActorID: e.mira, Kind: srd521.ItemUse, EntryID: scroll.String()}
+	return game.ActionIntent{ActorID: e.mira, Kind: srd521.SpellCast, EntryID: srd521.SacredFlameSpell, ItemID: scroll}
 }
 
 func (e *circleEnv) unreadable(intent game.ActionIntent, reason string) *game.ActionPreview {
@@ -71,7 +72,7 @@ func TestIntegrationScribedSacredFlameScroll(t *testing.T) {
 	if !p.Available || p.MaxTargets > 1 || len(p.Targets) != 1 || p.Targets[0].ID != ghoul || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
-	for _, want := range []string{"save DC 14, attack bonus +6, saved from its level 5 scribe", "caster level 5", "against DC 14", "2d8 Radiant"} {
+	for _, want := range []string{"save DC 14, attack bonus +6, saved from its level 5 scribe"} {
 		if !strings.Contains(options, want) {
 			t.Fatalf("preview lacks %q: %s", want, options)
 		}
@@ -83,7 +84,7 @@ func TestIntegrationScribedSacredFlameScroll(t *testing.T) {
 	tui, err := e.engine().PreviewSpellCohort(ctx, e.campaign, "scroll:"+scribed.String(), 0)
 	e.must(err)
 	// The terminal casts the scroll's spell, because the reader is a caster.
-	if cast := (game.ActionIntent{ActorID: e.mira, Kind: srd521.SpellCast, EntryID: srd521.SacredFlameSpell, ItemID: scribed}); !tui.Available || tui.Intent != cast || !strings.Contains(strings.Join(tui.Options, " "), "save DC 14, attack bonus +6, saved from its level 5 scribe") {
+	if !tui.Available || tui.Intent != e.read(scribed) || tui.ExpectedRevision != p.ExpectedRevision || !strings.Contains(strings.Join(tui.Options, " "), "save DC 14, attack bonus +6, saved from its level 5 scribe") {
 		t.Fatalf("terminal preview: %+v", tui)
 	}
 	for _, entry := range []string{"scroll:", "scroll:x", "scroll:" + scribed.String() + ":fast-hands"} {
@@ -150,13 +151,13 @@ func TestIntegrationScribedSacredFlameScroll(t *testing.T) {
 		t.Fatalf("%d dice, %s HP, %s scrolls", e.dice.calls-calls, e.hp(ghoul), e.quantityOf(scribed))
 	}
 	done := campaignSnapshot(t, e.campaign)
-	r := receiptAs[srd521.ItemReceipt](t, e.confirm(request))
+	r := receiptAs[srd521.CohortCastReceipt](t, e.confirm(request))
 	if campaignSnapshot(t, e.campaign) != done || e.dice.calls != calls+3 {
 		t.Fatal("the replay wrote or rolled")
 	}
 	if r.Scroll == nil || !r.Scroll.Cast || !r.Scroll.Consumed || !r.Scroll.Scribed || r.Scroll.SaveDC != 14 || r.Scroll.AttackBonus != 6 || r.Scroll.Check != nil || r.Scroll.SlotSpent != 0 ||
-		r.Flame == nil || r.Flame.Saved || r.Flame.CasterLevel != 5 || !slices.Equal(r.Flame.Dice, []int{3, 4}) || r.Flame.Damage != 7 || r.Flame.TargetID != ghoul.String() {
-		t.Fatalf("receipt: %+v %+v", r.Scroll, r.Flame)
+		!slices.Equal(r.Dice, []int{3, 4}) || r.Total != 7 || len(r.Results) != 1 || r.Results[0].TargetID != ghoul.String() {
+		t.Fatalf("receipt: %+v %+v", r.Scroll, r)
 	}
 	conflicting := request
 	conflicting.Intent.EntryID += ":ritual"
@@ -166,37 +167,35 @@ func TestIntegrationScribedSacredFlameScroll(t *testing.T) {
 	// A found scroll: DC 13 and one die at the reader's level.
 	found := e.scroll(e.mira, srd521.SacredFlameSpell, 0, "")
 	p = e.prepare(e.read(found))
-	if options := strings.Join(p.Options, " "); !p.Available || strings.Contains(options, "scribe") || !strings.Contains(options, "against DC 13") || !strings.Contains(options, "1d8 Radiant") || slices.Contains(p.SourceIDs, srd521.ScrollScribingSourceID) {
+	if options := strings.Join(p.Options, " "); !p.Available || strings.Contains(options, "scribe") || !strings.Contains(options, "save DC 13") || slices.Contains(p.SourceIDs, srd521.ScrollScribingSourceID) {
 		t.Fatalf("found preview: %+v", p)
 	}
 	e.dice.queue = []int{11, 5}
-	r = receiptAs[srd521.ItemReceipt](t, e.confirm(e.request(e.read(found), ghoul)))
-	if r.Scroll.Scribed || r.Scroll.SaveDC != 13 || r.Scroll.AttackBonus != 5 || r.Flame.CasterLevel != 1 || !slices.Equal(r.Flame.Dice, []int{5}) || e.hp(ghoul) != "88" {
-		t.Fatalf("found receipt: %+v %+v", r.Scroll, r.Flame)
+	r = receiptAs[srd521.CohortCastReceipt](t, e.confirm(e.request(e.read(found), ghoul)))
+	if r.Scroll.Scribed || r.Scroll.SaveDC != 13 || r.Scroll.AttackBonus != 5 || !slices.Equal(r.Dice, []int{5}) || e.hp(ghoul) != "88" {
+		t.Fatalf("found receipt: %+v %+v", r.Scroll, r)
 	}
 	// The same 12 saves against DC 13: the scroll is used up for no damage.
 	found = e.scroll(e.mira, srd521.SacredFlameSpell, 0, "")
 	e.dice.queue = []int{12}
-	r = receiptAs[srd521.ItemReceipt](t, e.confirm(e.request(e.read(found), ghoul)))
-	if !r.Flame.Saved || len(r.Flame.Dice) != 0 || e.hp(ghoul) != "88" || e.quantityOf(found) != "0" {
-		t.Fatalf("saved receipt: %+v", r.Flame)
+	r = receiptAs[srd521.CohortCastReceipt](t, e.confirm(e.request(e.read(found), ghoul)))
+	if len(r.Dice) != 0 || e.hp(ghoul) != "88" || e.quantityOf(found) != "0" {
+		t.Fatalf("saved receipt: %+v", r)
 	}
 
 	// Another character's scroll, and a reader whose class lacks the spell.
 	foreign := e.scroll(e.bram, srd521.SacredFlameSpell, 0, levelFiveScribe(srd521.SacredFlameSpell))
 	e.unreadable(e.read(foreign), "not one of your items")
-	fighter := e.read(foreign)
-	fighter.ActorID = e.bram
-	e.unreadable(fighter, "class's spell list")
+	e.unreadable(game.ActionIntent{ActorID: e.bram, Kind: srd521.ItemUse, EntryID: foreign.String()}, "class's spell list")
 
 	// Sanctuary has no effect owner: its scroll shows the saved values and stays.
 	sanctuary := e.scroll(e.mira, srd521.SanctuarySpell, 1, levelFiveScribe(srd521.SanctuarySpell))
 	held := campaignSnapshot(t, e.campaign)
-	p = e.unreadable(e.read(sanctuary), "does not play")
+	p = e.unreadable(game.ActionIntent{ActorID: e.mira, Kind: srd521.ItemUse, EntryID: sanctuary.String()}, "does not play")
 	if !strings.Contains(strings.Join(p.Options, " "), "Spell Scroll of Sanctuary (level 1): save DC 14, attack bonus +6, saved from its level 5 scribe.") {
 		t.Fatalf("Sanctuary: %+v", p)
 	}
-	forged := engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: "flame-scroll-v1:x", TargetID: ghoul}
+	forged := engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: "x", TargetID: ghoul}
 	refused(forged, engine.ErrActionRefresh)
 	if campaignSnapshot(t, e.campaign) != held || e.quantityOf(sanctuary) != "1" {
 		t.Fatal("a refused reading changed the scroll")
@@ -218,10 +217,10 @@ func TestIntegrationScribedScrollInAnEncounter(t *testing.T) {
 	hp := e.encounter().FocusFoe().HP
 	e.dice.queue = []int{12, 8, 8}
 	result := e.confirm(e.request(e.read(scribed), rival))
-	r := receiptAs[srd521.ItemReceipt](t, result)
+	r := receiptAs[srd521.CohortCastReceipt](t, result)
 	enc := e.encounter()
-	if r.Flame == nil || r.Flame.Damage != 16 || enc.FocusFoe().HP != hp-16 || e.hp(rival) != fmt.Sprint(hp-16) || enc.Budget.Action || !enc.Budget.BonusAction {
-		t.Fatalf("receipt: %+v budget %+v", r.Flame, enc.Budget)
+	if r.Total != 16 || enc.FocusFoe().HP != hp-16 || e.hp(rival) != fmt.Sprint(hp-16) || enc.Budget.Action || !enc.Budget.BonusAction {
+		t.Fatalf("receipt: %+v budget %+v", r, enc.Budget)
 	}
 	e.unreadable(e.read(spare), "ction")
 	// A blinded reader sees no creature to choose.
@@ -236,7 +235,7 @@ func TestIntegrationScribedScrollInAnEncounter(t *testing.T) {
 		})
 	}
 	blind(srd521.ConditionInstance{ID: "sand", Condition: srd521.ConditionBlinded, Source: "srd-5.2.1:content/spells/color-spray"})
-	e.unreadable(e.read(spare), "creature you can see within 60 feet")
+	e.unreadable(e.read(spare), "you are Blinded")
 	blind()
 	// Killing the foe through the scroll ends the fight like any other damage.
 	e.exec(`UPDATE npcs SET hp=1 WHERE id=$1`, rival)
@@ -260,7 +259,7 @@ func TestIntegrationScribedScrollHTTP(t *testing.T) {
 	// This table's dice are zero-based: 11 is a 12.
 	c := &classTable{t: t, campaign: e.campaign, actor: e.mira, location: e.location, queries: statedb.New(testPool), dice: &lifecycleIntegrationDice{values: []int{11, 2, 3}}}
 	call := campaignActionHTTP(t, c)
-	path := "/character/action-preview?actor_id=" + e.mira.String() + "&kind=item-use&entry_id=" + scribed.String()
+	path := "/character/action-preview?actor_id=" + e.mira.String() + "&kind=spell-cast&entry_id=sacred-flame&item_id=" + scribed.String()
 	var p game.ActionPreview
 	e.must(json.Unmarshal([]byte(call("GET", path, "", 200)), &p))
 	if !p.Available {
@@ -274,7 +273,7 @@ func TestIntegrationScribedScrollHTTP(t *testing.T) {
 		t.Fatal("a client's values wrote")
 	}
 	first := call("POST", "/action/confirm", body, 200)
-	if !jsonEqual(t, []byte(first), []byte(call("POST", "/action/confirm", body, 200))) || e.hp(ghoul) != "93" || !strings.Contains(first, "reads the Spell Scroll and casts Sacred Flame (save DC 14)") {
+	if !jsonEqual(t, []byte(first), []byte(call("POST", "/action/confirm", body, 200))) || e.hp(ghoul) != "93" || !strings.Contains(first, "Sacred Flame") {
 		t.Fatalf("confirm: %s HP, %s", e.hp(ghoul), first)
 	}
 	for _, public := range []string{first, call("GET", "/history", "", 200)} {

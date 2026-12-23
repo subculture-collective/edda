@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -53,36 +52,4 @@ func castSacredFlame(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet
 		out.Outcome += fmt.Sprintf(" (Potent Spellcasting adds your Wisdom modifier, %+d, to the damage)", potent)
 	}
 	return out, nil
-}
-
-// confirmFlameScroll reads a Sacred Flame scroll: it uses the scroll up and
-// casts the cantrip with the scroll's own save DC and caster level.
-func confirmFlameScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.ItemReceipt, error) {
-	item, plan, now := prepared.Item, prepared.Cohort, prepared.Clock
-	if item.Scroll.Spell != srd521.SacredFlameSpell || len(targets) != 1 {
-		return nil, ErrActionRefresh
-	}
-	scroll, err := srd521.UseScroll(sheet, *item.Scroll, dice)
-	if err != nil || !scroll.Cast {
-		return nil, ErrActionRefresh
-	}
-	if err := consumeScroll(ctx, tx, campaignID, pc.ID, item); err != nil {
-		return nil, err
-	}
-	if encounter != nil {
-		encounter.EndHide(srd521.HideEndVerbal)
-	}
-	target := targets[0]
-	flame, err := castSacredFlame(ctx, tx, campaignID, sheet, plan, target, scroll.SaveDC, now, encounter, dice)
-	if err != nil {
-		return nil, err
-	}
-	r := &srd521.ItemReceipt{RulesVersion: "srd-5.2.1", Kind: request.Intent.Kind, ItemID: item.ItemID.String(), Item: srd521.ItemLabel(srd521.SpellScrollID), Action: srd521.ActionMagic, TimeBefore: now, TimeAfter: now,
-		AttunedBefore: len(item.Attuned), AttunedAfter: len(item.Attuned), Scroll: scroll, SourceIDs: scroll.SourceIDs,
-		Flame: &srd521.FlameReceipt{TargetID: target.ID.String(), Target: target.Name, CasterLevel: plan.Level, Saved: !flame.Damaged, Dice: flame.Dice, Damage: flame.Taken, Outcome: flame.Outcome}}
-	if flame.Potent {
-		r.SourceIDs = append(r.SourceIDs, srd521.ClericPotentSource)
-	}
-	r.Reason = fmt.Sprintf("%s reads the Spell Scroll and casts Sacred Flame (save DC %d); the scroll crumbles. %s %s.", pc.Name, scroll.SaveDC, target.Name, flame.Outcome)
-	return r, nil
 }

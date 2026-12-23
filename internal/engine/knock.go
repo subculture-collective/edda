@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -11,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func confirmKnock(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, r *srd521.CohortCastReceipt) error {
+func confirmKnock(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, item *game.ItemCast, target game.CohortTarget, r *srd521.CohortCastReceipt) error {
 	if target.Kind != "object" || target.Object == nil || target.ID == uuid.Nil {
 		return ErrActionRefresh
 	}
@@ -28,6 +27,11 @@ func confirmKnock(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target gam
 	if err != nil || tag.RowsAffected() != 1 {
 		return ErrActionRefresh
 	}
-	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: fmt.Sprintf("%s. A loud knock, audible up to 300 feet, emanates from the target.", outcome)})
+	outcome += "."
+	if !item.Charged() {
+		// A Chime of Opening's note says what sound replaces this one.
+		outcome += " A loud knock, audible up to 300 feet, emanates from the target."
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: outcome})
 	return nil
 }

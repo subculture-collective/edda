@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 360,
-   "supported": 118,
-   "partial": 35
+   "unavailable": 345,
+   "supported": 131,
+   "partial": 37
   },
   "mechanic_keys": {
-   "unavailable": 1002,
-   "partial": 183,
-   "supported": 150
+   "unavailable": 967,
+   "partial": 200,
+   "supported": 168
   }
  },
  "deduplication": {
@@ -42,7 +42,6 @@
    1729,
    1730,
    1731,
-   2051,
    2121
   ],
   "blocked_by_items": [
@@ -542,12 +541,9 @@
    "title": "Wands that cast spells from charges",
    "scope": "Cast Fireball, Lightning Bolt, Web, Hold Monster, Polymorph, Fear and the paralysis ray from a held wand's charges through the spell cohort, with dawn recharge and last-charge destruction.",
    "records": [
-    "srd-5.2.1:content/items/wand-of-binding/variant/standard",
-    "srd-5.2.1:content/items/wand-of-fear/variant/standard",
     "srd-5.2.1:content/items/wand-of-polymorph/variant/standard"
    ],
    "pages": [
-    250,
     251
    ]
   },
@@ -616,7 +612,6 @@
    "records": [
     "srd-5.2.1:content/items/immovable-rod/variant/standard",
     "srd-5.2.1:content/items/rod-of-alertness/variant/standard",
-    "srd-5.2.1:content/items/rod-of-resurrection/variant/standard",
     "srd-5.2.1:content/items/rod-of-rulership/variant/standard",
     "srd-5.2.1:content/items/rod-of-security/variant/standard"
    ],
@@ -638,8 +633,7 @@
     "srd-5.2.1:content/items/ring-of-regeneration/variant/standard",
     "srd-5.2.1:content/items/ring-of-resistance/variant/standard",
     "srd-5.2.1:content/items/ring-of-swimming/variant/standard",
-    "srd-5.2.1:content/items/ring-of-warmth/variant/standard",
-    "srd-5.2.1:content/items/ring-of-water-walking/variant/standard"
+    "srd-5.2.1:content/items/ring-of-warmth/variant/standard"
    ],
    "pages": [
     238,
@@ -651,7 +645,6 @@
    "title": "Rings with activations",
    "scope": "Ring of Invisibility, X-Ray Vision, Telekinesis, Animal Influence, the Ram and Shooting Stars, with their charges and uses.",
    "records": [
-    "srd-5.2.1:content/items/ring-of-animal-influence/variant/standard",
     "srd-5.2.1:content/items/ring-of-invisibility/variant/standard",
     "srd-5.2.1:content/items/ring-of-shooting-stars/variant/standard",
     "srd-5.2.1:content/items/ring-of-telekinesis/variant/standard",
@@ -659,7 +652,6 @@
     "srd-5.2.1:content/items/ring-of-the-ram/variant/standard"
    ],
    "pages": [
-    237,
     238,
     239
    ]
@@ -811,7 +803,6 @@
     "srd-5.2.1:content/items/gem-of-seeing/variant/standard",
     "srd-5.2.1:content/items/gloves-of-thievery/variant/standard",
     "srd-5.2.1:content/items/goggles-of-night/variant/standard",
-    "srd-5.2.1:content/items/helm-of-comprehending-languages/variant/standard",
     "srd-5.2.1:content/items/lantern-of-revealing/variant/standard",
     "srd-5.2.1:content/items/robe-of-eyes/variant/standard"
    ],
@@ -821,7 +812,6 @@
     221,
     223,
     224,
-    226,
     228,
     240
    ]
@@ -860,7 +850,6 @@
    "title": "Invisibility, illusion and obscuring items",
    "scope": "Cloak of Invisibility, Dust of Disappearance, Cape of the Mountebank, Robe of Scintillating Colors, Deck of Illusions, Eversmoking Bottle, Dust of Sneezing and Choking and Dust of Dryness.",
    "records": [
-    "srd-5.2.1:content/items/cape-of-the-mountebank/variant/standard",
     "srd-5.2.1:content/items/cloak-of-invisibility/variant/standard",
     "srd-5.2.1:content/items/deck-of-illusions/variant/standard",
     "srd-5.2.1:content/items/dust-of-disappearance/variant/standard",
@@ -961,7 +950,6 @@
    "scope": "Bead of Force, Circlet of Blasting, Necklace of Fireballs, Horn of Blasting, Helm of Brilliance, Gem of Brightness, Wind Fan and both Pipes.",
    "records": [
     "srd-5.2.1:content/items/bead-of-force/variant/standard",
-    "srd-5.2.1:content/items/circlet-of-blasting/variant/standard",
     "srd-5.2.1:content/items/gem-of-brightness/variant/standard",
     "srd-5.2.1:content/items/helm-of-brilliance/variant/standard",
     "srd-5.2.1:content/items/horn-of-blasting/variant/standard",
@@ -972,7 +960,6 @@
    ],
    "pages": [
     212,
-    215,
     223,
     225,
     226,
@@ -986,7 +973,6 @@
    "title": "Binding, climbing and object-altering items",
    "scope": "Feather Tokens, Rope of Climbing, Rope of Entanglement, Iron Bands, Dimensional Shackles, Sovereign Glue, Universal Solvent, Chime of Opening and Marvelous Pigments.",
    "records": [
-    "srd-5.2.1:content/items/chime-of-opening/variant/standard",
     "srd-5.2.1:content/items/dimensional-shackles/variant/standard",
     "srd-5.2.1:content/items/feather-token/variant/anchor",
     "srd-5.2.1:content/items/feather-token/variant/bird",
@@ -1002,7 +988,6 @@
     "srd-5.2.1:content/items/universal-solvent/variant/standard"
    ],
    "pages": [
-    215,
     218,
     221,
     228,
@@ -1039,20 +1024,15 @@
    "title": "Scrying and telepathy items",
    "scope": "The four Crystal Balls, Medallion of Thoughts, Helm of Telepathy, Eyes of Charming and Sending Stones.",
    "records": [
-    "srd-5.2.1:content/items/crystal-ball/variant/standard",
     "srd-5.2.1:content/items/crystal-ball-of-mind-reading/variant/standard",
     "srd-5.2.1:content/items/crystal-ball-of-telepathy/variant/standard",
     "srd-5.2.1:content/items/crystal-ball-of-true-seeing/variant/standard",
-    "srd-5.2.1:content/items/eyes-of-charming/variant/standard",
     "srd-5.2.1:content/items/helm-of-telepathy/variant/standard",
-    "srd-5.2.1:content/items/medallion-of-thoughts/variant/standard",
     "srd-5.2.1:content/items/sending-stones/variant/standard"
    ],
    "pages": [
     216,
-    221,
     226,
-    230,
     243
    ]
   },
@@ -2236,13 +2216,24 @@
     "item.once-until-next-dawn",
     "area.vacated-space-lightly-obscured"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I38",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/carpet-of-flying/variant/standard",
@@ -2301,13 +2292,22 @@
     "item.limited-uses",
     "item.useless-after-final-use"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I43",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/circlet-of-blasting/variant/standard",
@@ -2322,13 +2322,25 @@
     "spell.attack-bonus-5",
     "item.once-until-next-dawn"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I42",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationCircletOfBlasting",
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItemsAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/cloak-of-arachnida/variant/standard",
@@ -2512,13 +2524,22 @@
     "spell.cast-scrying",
     "spell.scrying-save-dc-17"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/crystal-ball-of-mind-reading/variant/standard",
@@ -2536,7 +2557,24 @@
     "spell.detect-thoughts-save-dc-17",
     "concentration.detect-thoughts-ends-with-scrying"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "gaps": [
+    "It casts Scrying only: Detect Thoughts on creatures near the spell's sensor is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I45",
@@ -2562,7 +2600,24 @@
     "concentration.suggestion-ends-with-scrying",
     "item.once-until-next-dawn"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "gaps": [
+    "It casts Scrying only: telepathy with creatures near the spell's sensor and Suggestion through it are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I45",
@@ -2584,7 +2639,24 @@
     "spell.scrying-save-dc-17",
     "senses.truesight-120-feet-at-sensor"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "gaps": [
+    "It casts Scrying only: Truesight at the spell's sensor is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I45",
@@ -3464,13 +3536,25 @@
     "spell.charm-person-save-dc-13",
     "spell.level-increases-per-extra-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationChargedSpellItems",
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItemsAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/eyes-of-minute-seeing/variant/standard",
@@ -4201,13 +4285,23 @@
     "spell.cast-disguise-self",
     "item.spell-ends-when-removed"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 2051,
-     "tracker": 2168
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems",
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationHatOfDisguiseEnds"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/hat-of-many-spells/variant/standard",
@@ -4309,13 +4403,22 @@
     "item.wear",
     "spell.cast-comprehend-languages"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I36",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/helm-of-telepathy/variant/standard",
@@ -4333,7 +4436,26 @@
     "spell.suggestion-save-dc-13",
     "item.once-until-next-dawn"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "gaps": [
+    "Its telepathy out to 30 feet is told to the player and the storyteller; no action sends a message by it."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I45",
@@ -5289,13 +5411,25 @@
     "spell.cast-detect-thoughts",
     "spell.detect-thoughts-save-dc-13"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems",
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItemsAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/mirror-of-life-trapping/variant/standard",
@@ -6260,13 +6394,25 @@
     "spell.cast-speak-with-animals",
     "spell.save-dc-13"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I29",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems",
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationChargedSpellItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-djinni-summoning/variant/standard",
@@ -6802,13 +6948,22 @@
     "spell.cast-water-walk",
     "spell.target-self-only"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-x-ray-vision/variant/standard",
@@ -7071,13 +7226,25 @@
     "spell.cast-resurrection",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I27",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationChargedSpellItems",
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItemsAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/rod-of-rulership/variant/standard",
@@ -8656,33 +8823,26 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/charged_items.go:ChargedCasting",
-     "internal/rules/srd521/charged_items.go:SpendItemCharges",
-     "internal/rules/srd521/charged_items.go:Recharge",
-     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
     ],
     "tests": [
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
-     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
-     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
-     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemCasting",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
     ],
     "integration": [
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfBinding",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsForAFighter",
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
     ]
    },
-   "gaps": [
-    "A character who casts no spells of their own, such as a Fighter or a Rogue without a feat or species spell, can attune to the wand and can't cast from it yet."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-enemy-detection/variant/standard",
@@ -8726,34 +8886,27 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/charged_items.go:ChargedCasting",
-     "internal/rules/srd521/charged_items.go:SpendItemCharges",
-     "internal/rules/srd521/charged_items.go:Recharge",
-     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
     ],
     "tests": [
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
-     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
-     "internal/rules/srd521/charged_items_test.go:TestChargedSpells",
-     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
-     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemCasting",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemSpells",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
     ],
     "integration": [
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfFear",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfFearCommands",
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
     ]
    },
-   "gaps": [
-    "A character who casts no spells of their own, such as a Fighter or a Rogue without a feat or species spell, can attune to the wand and can't cast from it yet."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-fireballs/variant/standard",
@@ -8775,17 +8928,17 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/charged_items.go:ChargedCasting",
-     "internal/rules/srd521/charged_items.go:SpendItemCharges",
-     "internal/rules/srd521/charged_items.go:Recharge",
-     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
     ],
     "tests": [
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
-     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
-     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
-     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemCasting",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
     ],
     "integration": [
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfFireballs",
@@ -8818,17 +8971,17 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/charged_items.go:ChargedCasting",
-     "internal/rules/srd521/charged_items.go:SpendItemCharges",
-     "internal/rules/srd521/charged_items.go:Recharge",
-     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
     ],
     "tests": [
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
-     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
-     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
-     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemCasting",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
     ],
     "integration": [
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfLightningBolts",
@@ -8933,17 +9086,17 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/charged_items.go:ChargedCasting",
-     "internal/rules/srd521/charged_items.go:SpendItemCharges",
-     "internal/rules/srd521/charged_items.go:Recharge",
-     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
     ],
     "tests": [
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
-     "internal/rules/srd521/charged_items_test.go:TestItemPower",
-     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
-     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestItemPower",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
     ],
     "integration": [
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfParalysis",
@@ -9017,17 +9170,17 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/charged_items.go:ChargedCasting",
-     "internal/rules/srd521/charged_items.go:SpendItemCharges",
-     "internal/rules/srd521/charged_items.go:Recharge",
-     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
     ],
     "tests": [
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
-     "internal/rules/srd521/charged_items_test.go:TestChargedSpells",
-     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
-     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
-     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemSpells",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
     ],
     "integration": [
      "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandLastCharge",
@@ -16210,7 +16363,7 @@
    ]
   },
   "action.magic": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "amulet-of-the-planes/variant/standard",
     "armor-of-invulnerability/variant/standard",
@@ -16838,13 +16991,11 @@
    ]
   },
   "area.vacated-space-lightly-obscured": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cape-of-the-mountebank/variant/standard"
    ],
-   "owners": [
-    "I38"
-   ]
+   "owners": []
   },
   "armor-class.11-plus-dexterity": {
    "status": "supported",
@@ -17755,7 +17906,7 @@
    ]
   },
   "communication.telepathy-within-30-feet-of-sensor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-telepathy/variant/standard"
    ],
@@ -17764,7 +17915,7 @@
    ]
   },
   "concentration.detect-thoughts-ends-with-scrying": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-mind-reading/variant/standard"
    ],
@@ -17782,7 +17933,7 @@
    ]
   },
   "concentration.suggestion-ends-with-scrying": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-telepathy/variant/standard"
    ],
@@ -21878,7 +22029,6 @@
     "I22",
     "I47",
     "I20",
-    2051,
     "I44",
     "I42",
     "I39",
@@ -22174,7 +22324,6 @@
     "I38",
     "I46",
     "I47",
-    "I45",
     "I42",
     "I36",
     "I20",
@@ -22182,7 +22331,6 @@
     "I29",
     "I30",
     "I28",
-    "I27",
     "I37",
     "I25",
     "I26",
@@ -22613,7 +22761,6 @@
     "wand-of-wonder/variant/standard"
    ],
    "owners": [
-    "I27",
     "I25",
     "I23",
     "I24"
@@ -23136,13 +23283,11 @@
    ]
   },
   "item.limited-uses": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chime-of-opening/variant/standard"
    ],
-   "owners": [
-    "I43"
-   ]
+   "owners": []
   },
   "item.loses-magic-after-use": {
    "status": "unavailable",
@@ -23403,7 +23548,7 @@
    ]
   },
   "item.once-until-next-dawn": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "armor-of-invulnerability/variant/standard",
     "bowl-of-commanding-water-elementals/variant/standard",
@@ -23433,8 +23578,6 @@
    "owners": [
     "I18",
     "I41",
-    "I38",
-    "I42",
     "I37",
     "I35",
     "I45",
@@ -23700,13 +23843,11 @@
    ]
   },
   "item.spell-ends-when-removed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hat-of-disguise/variant/standard"
    ],
-   "owners": [
-    2051
-   ]
+   "owners": []
   },
   "item.spell-slot-expended": {
    "status": "unavailable",
@@ -23812,7 +23953,7 @@
    ]
   },
   "item.touch": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball/variant/standard",
     "crystal-ball-of-mind-reading/variant/standard",
@@ -23879,13 +24020,11 @@
    ]
   },
   "item.useless-after-final-use": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chime-of-opening/variant/standard"
    ],
-   "owners": [
-    "I43"
-   ]
+   "owners": []
   },
   "item.vials-per-size-above-medium": {
    "status": "unavailable",
@@ -24029,7 +24168,6 @@
     "I35",
     "I18",
     "I45",
-    2051,
     "I44",
     "I29",
     "I30",
@@ -26321,7 +26459,7 @@
    ]
   },
   "sense.telepathy-30-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "helm-of-telepathy/variant/standard"
    ],
@@ -26358,7 +26496,7 @@
    ]
   },
   "senses.truesight-120-feet-at-sensor": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-true-seeing/variant/standard"
    ],
@@ -26466,23 +26604,20 @@
    ]
   },
   "spell.attack-bonus-5": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "circlet-of-blasting/variant/standard"
    ],
-   "owners": [
-    "I42"
-   ]
+   "owners": []
   },
   "spell.cast-animal-friendship": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-animal-friendship/variant/standard",
     "ring-of-animal-influence/variant/standard"
    ],
    "owners": [
-    "I33",
-    "I29"
+    "I33"
    ]
   },
   "spell.cast-by-linked-plane": {
@@ -26498,13 +26633,12 @@
    ]
   },
   "spell.cast-charm-person": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "eyes-of-charming/variant/standard",
     "staff-of-charming/variant/standard"
    ],
    "owners": [
-    "I45",
     "I25"
    ]
   },
@@ -26518,13 +26652,12 @@
    ]
   },
   "spell.cast-comprehend-languages": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "helm-of-comprehending-languages/variant/standard",
     "staff-of-charming/variant/standard"
    ],
    "owners": [
-    "I36",
     "I25"
    ]
   },
@@ -26556,7 +26689,7 @@
    ]
   },
   "spell.cast-detect-thoughts": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-mind-reading/variant/standard",
     "helm-of-telepathy/variant/standard",
@@ -26567,22 +26700,18 @@
    ]
   },
   "spell.cast-dimension-door": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cape-of-the-mountebank/variant/standard"
    ],
-   "owners": [
-    "I38"
-   ]
+   "owners": []
   },
   "spell.cast-disguise-self": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hat-of-disguise/variant/standard"
    ],
-   "owners": [
-    2051
-   ]
+   "owners": []
   },
   "spell.cast-dominate-beast": {
    "status": "unavailable",
@@ -26612,13 +26741,11 @@
    ]
   },
   "spell.cast-fear-beasts-only": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-animal-influence/variant/standard"
    ],
-   "owners": [
-    "I29"
-   ]
+   "owners": []
   },
   "spell.cast-fireball": {
    "status": "supported",
@@ -26689,13 +26816,11 @@
    ]
   },
   "spell.cast-heal": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rod-of-resurrection/variant/standard"
    ],
-   "owners": [
-    "I27"
-   ]
+   "owners": []
   },
   "spell.cast-insect-plague": {
    "status": "unavailable",
@@ -26714,13 +26839,11 @@
    "owners": []
   },
   "spell.cast-knock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chime-of-opening/variant/standard"
    ],
-   "owners": [
-    "I43"
-   ]
+   "owners": []
   },
   "spell.cast-lesser-restoration": {
    "status": "unavailable",
@@ -26771,8 +26894,7 @@
    "owners": [
     "I27",
     "I25",
-    "I26",
-    "I23"
+    "I26"
    ]
   },
   "spell.cast-magic-missile": {
@@ -26829,25 +26951,21 @@
    ]
   },
   "spell.cast-resurrection": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rod-of-resurrection/variant/standard"
    ],
-   "owners": [
-    "I27"
-   ]
+   "owners": []
   },
   "spell.cast-scorching-ray": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "circlet-of-blasting/variant/standard"
    ],
-   "owners": [
-    "I42"
-   ]
+   "owners": []
   },
   "spell.cast-scrying": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball/variant/standard",
     "crystal-ball-of-mind-reading/variant/standard",
@@ -26868,13 +26986,11 @@
    ]
   },
   "spell.cast-speak-with-animals": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-animal-influence/variant/standard"
    ],
-   "owners": [
-    "I29"
-   ]
+   "owners": []
   },
   "spell.cast-stored-spell": {
    "status": "unavailable",
@@ -26886,7 +27002,7 @@
    ]
   },
   "spell.cast-suggestion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-telepathy/variant/standard",
     "helm-of-telepathy/variant/standard"
@@ -26923,13 +27039,11 @@
    ]
   },
   "spell.cast-water-walk": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-water-walking/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "spell.cast-web": {
    "status": "partial",
@@ -26951,13 +27065,11 @@
    ]
   },
   "spell.charm-person-save-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyes-of-charming/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.cleric-or-druid-level-1-without-slot": {
    "status": "unavailable",
@@ -27021,18 +27133,17 @@
    ]
   },
   "spell.detect-thoughts-save-dc-13": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "medallion-of-thoughts/variant/standard",
     "potion-of-mind-reading/variant/standard"
    ],
    "owners": [
-    "I45",
     "I33"
    ]
   },
   "spell.detect-thoughts-save-dc-17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-mind-reading/variant/standard"
    ],
@@ -27191,13 +27302,11 @@
    ]
   },
   "spell.level-increases-per-extra-charge": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyes-of-charming/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.minimum-range-120-feet": {
    "status": "unavailable",
@@ -27285,7 +27394,6 @@
    ],
    "owners": [
     "I33",
-    "I29",
     "I42"
    ]
   },
@@ -27306,13 +27414,11 @@
    ]
   },
   "spell.save-dc-17": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wand-of-binding/variant/standard"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "spell.save-dc-18": {
    "status": "unavailable",
@@ -27329,7 +27435,7 @@
    ]
   },
   "spell.scrying-save-dc-17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball/variant/standard",
     "crystal-ball-of-mind-reading/variant/standard",
@@ -27341,7 +27447,7 @@
    ]
   },
   "spell.suggestion-save-dc-13": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "helm-of-telepathy/variant/standard"
    ],
@@ -27350,7 +27456,7 @@
    ]
   },
   "spell.suggestion-save-dc-17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "crystal-ball-of-telepathy/variant/standard"
    ],
@@ -27386,14 +27492,12 @@
    ]
   },
   "spell.target-self-only": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-jumping/variant/standard",
     "ring-of-water-walking/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "spell.uses-original-caster-statistics": {
    "status": "unavailable",

@@ -166,7 +166,7 @@ func itemLines(item domain.Item) []string {
 			continue
 		}
 		address := "  /spell scroll:" + item.ID.String()
-		if isMagic && srd521.IsChargedItem(magic.Family) {
+		if isMagic && srd521.IsSpellItem(magic.Family) {
 			address = "  /spell item:" + item.ID.String() + ":" + cast.ID
 		}
 		if cast.Required {
@@ -188,11 +188,7 @@ func itemLines(item domain.Item) []string {
 		lines = append(lines, styles.Body.Render(line))
 	}
 	if fields["srd521_id"] == srd521.SpellScrollID && item.ID != uuid.Nil && len(item.Casts) == 0 {
-		if scroll, _ := fields[srd521.ItemScrollKey].(map[string]any); scroll["spell"] == srd521.SacredFlameSpell {
-			lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" lists creatures you can read it at."))
-		} else if scroll["spell"] == srd521.SanctuarySpell || scroll["spell"] == srd521.RevivifySpell {
-			lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" shows its save DC and attack bonus."))
-		}
+		lines = append(lines, styles.Body.Render("  /spell scroll:"+item.ID.String()+" shows its save DC and attack bonus, and why you can't cast it."))
 	}
 	if item.SpellbookCopy != "" {
 		lines = append(lines, styles.Body.Render("  /copy-spell "+item.ID.String()+" "+item.SpellbookCopy+"."))

@@ -37,7 +37,7 @@ type lightConfirmedMsg struct {
 	err    error
 }
 
-const lightUsage = "Use /light for status, /light <color> to list eligible objects, then /light <color> <number>. For a scroll use /scroll-light <item-id> <color> [number]. Use /cover-light, /uncover-light or /dismiss-light for the active Light; then /confirm-light or /cancel-light."
+const lightUsage = "Use /light for status, /light <color> to list eligible objects, then /light <color> <number>. Use /cover-light, /uncover-light or /dismiss-light for the active Light; then /confirm-light or /cancel-light."
 
 // updateLight handles the Light commands and their results. It reports whether
 // the message belonged to Light.
@@ -64,7 +64,7 @@ func (a *App) updateLight(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case narrative.SubmitMsg:
 		fields := strings.Fields(msg.Input)
-		if len(fields) == 0 || !slices.Contains([]string{"/light", "/scroll-light", "/confirm-light", "/cancel-light", "/dismiss-light", "/cover-light", "/uncover-light"}, fields[0]) {
+		if len(fields) == 0 || !slices.Contains([]string{"/light", "/confirm-light", "/cancel-light", "/dismiss-light", "/cover-light", "/uncover-light"}, fields[0]) {
 			return nil, false
 		}
 		return a.submitLight(fields), true
@@ -82,7 +82,7 @@ func (a *App) submitLight(fields []string) tea.Cmd {
 	}
 	ctx, campaign := a.ctx, dbutil.FromPgtype(a.campaign.ID)
 	command, args := fields[0], fields[1:]
-	if command != "/light" && command != "/scroll-light" && len(args) != 0 {
+	if command != "/light" && len(args) != 0 {
 		a.systemSay(lightUsage)
 		return nil
 	}
@@ -104,19 +104,6 @@ func (a *App) submitLight(fields []string) tea.Cmd {
 		}
 	}
 
-	var scroll uuid.UUID
-	if command == "/scroll-light" {
-		if len(args) < 2 || len(args) > 3 {
-			a.systemSay(lightUsage)
-			return nil
-		}
-		id, err := uuid.Parse(args[0])
-		if err != nil || id == uuid.Nil || !slices.Contains(srd521.LightColors, strings.ToLower(args[1])) {
-			a.systemSay(lightUsage)
-			return nil
-		}
-		scroll, args = id, args[1:]
-	}
 	prepared := lightPreparedMsg{}
 	var intent game.ActionIntent
 	switch {
@@ -131,9 +118,6 @@ func (a *App) submitLight(fields []string) tea.Cmd {
 		intent.Kind, prepared.status = srd521.DismissLight, true
 	case len(args) <= 2:
 		intent = game.ActionIntent{Kind: srd521.SpellCast, EntryID: game.LightEntryPrefix + strings.ToLower(args[0])}
-		if scroll != uuid.Nil {
-			intent = game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll.String() + ":light-" + strings.ToLower(args[0])}
-		}
 		if len(args) == 2 {
 			number, err := strconv.Atoi(args[1])
 			if err != nil || number < 1 {
@@ -184,19 +168,14 @@ func (a *App) lightPrepared(msg lightPreparedMsg) {
 	}
 	request := engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: preview.ExpectedRevision, Intent: preview.Intent}
 	object := ""
-	if preview.Intent.Kind == srd521.SpellCast || preview.Intent.Kind == srd521.ItemUse {
+	if preview.Intent.Kind == srd521.SpellCast {
 		if msg.object == 0 {
 			lines := []string{"Eligible objects:"}
 			for i, target := range preview.Targets {
 				lines = append(lines, fmt.Sprintf("%d. %s", i+1, target.Label))
 			}
 			color, _ := game.LightColor(preview.Intent.EntryID)
-			command := "/light " + color
-			if preview.Intent.Kind == srd521.ItemUse {
-				id, choice, _ := strings.Cut(preview.Intent.EntryID, ":light-")
-				command = "/scroll-light " + id + " " + choice
-			}
-			a.systemSay(strings.Join(lines, "\n") + "\nType " + command + " <number> to preview the cast. Nothing spent.")
+			a.systemSay(strings.Join(lines, "\n") + "\nType /light " + color + " <number> to preview the cast. Nothing spent.")
 			return
 		}
 		if msg.object > len(preview.Targets) {

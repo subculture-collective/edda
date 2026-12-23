@@ -1,7 +1,6 @@
 package srd521
 
 import (
-	"slices"
 	"testing"
 )
 
@@ -117,100 +116,5 @@ func TestSpellScrollTableAndConsumption(t *testing.T) {
 	// A Thief below level 13 is an ordinary reader.
 	if _, err := UseScroll(thiefBuild(t, 12).sheet(), scrollOf("fireball", 5), &zeroFaces{20}); err == nil {
 		t.Error("a level 12 Thief read any scroll")
-	}
-}
-
-// #1143: an Aid scroll: DC 12, up to three creatures within 30 feet, +5.
-func TestAidScroll(t *testing.T) {
-	sheet := thiefBuild(t, 13).sheet()
-	targets := []AidTarget{{ID: "ally", DistanceFeet: 30, HP: 10, MaxHP: 20}}
-	aid := scrollOf(AidSpell, AidScrollLevel)
-	r, err := ScrollAid(sheet, aid, targets, "cast-1", "rogue", 100, &zeroFaces{12})
-	if err != nil || !r.Scroll.Cast || len(r.Grants) != 1 {
-		t.Fatalf("%v %+v", err, r)
-	}
-	g := r.Grants[0]
-	if g.HPBefore != 10 || g.HPAfter != 15 || g.MaxAfter != 25 || g.Gain != 5 || g.Effect.Bonus != 5 || g.Effect.ExpiresAt != 100+8*3600 {
-		t.Errorf("%+v", g)
-	}
-	// 11 fails: the scroll disintegrates and nothing is granted.
-	fail, err := ScrollAid(sheet, aid, targets, "cast-2", "rogue", 100, &zeroFaces{11})
-	if err != nil || fail.Scroll.Cast || fail.Scroll.Outcome != ScrollDisintegrate || !fail.Scroll.Consumed || len(fail.Grants) != 0 {
-		t.Errorf("%v %+v", err, fail)
-	}
-	// Three creatures work; each keeps its own stored Aid through the shared stacking.
-	stored := &AidEffect{CastID: "old", CasterID: "cleric", Bonus: 10, StartedAt: 0, ExpiresAt: 8 * 3600}
-	three := []AidTarget{{ID: "a", DistanceFeet: 5, HP: 1, MaxHP: 10}, {ID: "b", DistanceFeet: 30, HP: 5, MaxHP: 5}, {ID: "c", DistanceFeet: 10, HP: 8, MaxHP: 8, Stored: stored}}
-	r, err = ScrollAid(sheet, aid, three, "cast-3", "rogue", 100, &zeroFaces{15})
-	if err != nil || len(r.Grants) != 3 || r.Grants[0].Gain != 5 || r.Grants[2].Gain != 0 || r.Grants[2].Effect.Bonus != 10 || len(r.Grants[2].Effect.Suppressed) != 1 {
-		t.Fatalf("%v %+v", err, r)
-	}
-	// Four targets, 31 feet, a repeat, a bad HP and the wrong scroll are
-	// refused before any die is rolled.
-	four := append(slices.Clone(three), AidTarget{ID: "d", DistanceFeet: 5, HP: 1, MaxHP: 1})
-	far := []AidTarget{{ID: "a", DistanceFeet: 31, HP: 1, MaxHP: 10}}
-	repeat := []AidTarget{{ID: "a", DistanceFeet: 5, HP: 1, MaxHP: 10}, {ID: "a", DistanceFeet: 5, HP: 1, MaxHP: 10}}
-	overhealed := []AidTarget{{ID: "a", DistanceFeet: 5, HP: 11, MaxHP: 10}}
-	for name, tc := range map[string]struct {
-		req     ScrollRequest
-		targets []AidTarget
-	}{"four targets": {aid, four}, "31 feet": {aid, far}, "a repeated target": {aid, repeat}, "impossible HP": {aid, overhealed}, "no target": {aid, nil}, "a level 3 scroll": {scrollOf(AidSpell, 3), targets}, "another spell": {scrollOf("bless", 2), targets}} {
-		dice := zeroFaces{20}
-		if r, err := ScrollAid(sheet, tc.req, tc.targets, "cast-4", "rogue", 100, &dice); err == nil || len(dice) != 1 {
-			t.Errorf("%s accepted: %+v", name, r)
-		}
-	}
-	if _, err := ScrollAid(sheet, aid, targets, "", "rogue", 100, &zeroFaces{12}); err == nil {
-		t.Error("no cast identity")
-	}
-	// It needs an effect qualified owner, like any scroll.
-	unqualified := aid
-	unqualified.EffectQualified = false
-	if _, err := ScrollAid(sheet, unqualified, targets, "cast-5", "rogue", 100, &zeroFaces{12}); err == nil {
-		t.Error("an unqualified Aid read")
-	}
-}
-
-func visibleSubject(id string, feet int, visible bool) DetectMagicSubject {
-	hidden := false
-	return DetectMagicSubject{ID: id, Label: id, Facts: DetectMagicFacts{Profile: DetectMagicFactsProfile, Bearer: "object", ActorIDs: []string{"a"}, LocationID: "l", Hidden: &hidden, DistanceFeet: &feet, Barrier: "none", Visible: &visible, Origin: "spell", School: "evocation"}}
-}
-
-// #1135: a Detect Magic scroll: Intelligence, concentration, no slot, no Ritual.
-func TestDetectMagicScroll(t *testing.T) {
-	sheet := thiefBuild(t, 13).sheet()
-	scroll := scrollOf(DetectMagicID, 1)
-	subjects := []DetectMagicSubject{visibleSubject("sword", 20, true), visibleSubject("ring", 10, false), visibleSubject("far", 40, true)}
-	r, err := ScrollDetectMagic(sheet, scroll, subjects, "act-1", 50, &zeroFaces{1})
-	if err != nil || !r.Scroll.Cast || r.Scroll.SlotSpent != 0 || r.Ritual || !r.Presence || r.Concentration == nil || r.Concentration.Spell != DetectMagicID || r.Concentration.StartedAt != 50 || r.Concentration.ExpiresAt != 650 || r.Scroll.CastAbility != "intelligence" {
-		t.Fatalf("%v %+v", err, r)
-	}
-	// The study discloses only visible sensed subjects: not an invisible
-	// object's aura, not one beyond 30 feet.
-	auras, err := StudyScrollDetectMagic(r.Concentration, subjects, 100)
-	if err != nil || len(auras) != 1 || auras[0].SubjectID != "sword" {
-		t.Errorf("%v %+v", err, auras)
-	}
-	if _, err := StudyScrollDetectMagic(r.Concentration, subjects, 650); err == nil {
-		t.Error("a study after the concentration ended")
-	}
-	if _, err := StudyScrollDetectMagic(nil, subjects, 100); err == nil {
-		t.Error("a study with no concentration")
-	}
-	// Nothing sensed: presence is false and no claim is made.
-	if r, err := ScrollDetectMagic(sheet, scroll, nil, "act-2", 50, &zeroFaces{1}); err != nil || r.Presence || r.Concentration == nil {
-		t.Errorf("%v %+v", err, r)
-	}
-	// An interrupted casting starts no concentration and consumes nothing.
-	interrupted := scroll
-	interrupted.Interrupted = true
-	if r, err := ScrollDetectMagic(sheet, interrupted, subjects, "act-3", 50, nil); err != nil || r.Concentration != nil || r.Scroll.Consumed || r.Presence {
-		t.Errorf("%v %+v", err, r)
-	}
-	if _, err := ScrollDetectMagic(sheet, scrollOf("light", 0), subjects, "act-4", 50, &zeroFaces{1}); err == nil {
-		t.Error("another spell accepted")
-	}
-	if _, err := ScrollDetectMagic(sheet, scroll, subjects, "", 50, &zeroFaces{1}); err == nil {
-		t.Error("no action identity")
 	}
 }

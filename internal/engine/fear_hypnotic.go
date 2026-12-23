@@ -110,10 +110,15 @@ func shakeHypnotized(encounter *combat.Encounter, r *srd521.CohortCastReceipt) e
 // applyFear rolls the Wisdom save of each ruled creature in the Cone. One that
 // fails drops what it holds and has the Frightened condition while the caster
 // concentrates; on each of its turns it must Dash away from the caster, and at
-// the end of a turn spent out of the caster's sight it saves again.
-func applyFear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+// the end of a turn spent out of the caster's sight it saves again. beasts says
+// the item it is cast from affects only Beasts.
+func applyFear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, beasts bool, dice srd521.Dice) error {
 	cast := request.ActionID.String()
 	for _, t := range ruled.Creatures {
+		if beasts && game.ChannelCreatureType(encounter, t.ID) != "beast" {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "is no Beast: no effect"})
+			continue
+		}
 		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, t.Cover, dc, encounter)
 		if err != nil {
 			return err

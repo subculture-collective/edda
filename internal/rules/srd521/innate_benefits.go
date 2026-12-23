@@ -55,6 +55,10 @@ func SpellAttackModifier(sheet *CharacterSheet) Value {
 	if item := casting.Item; item != nil {
 		return derived(Term{Label: "Spell attack bonus of the " + item.Label, Value: item.Attack, SourceID: item.Source})
 	}
+	if casting.Ability == "" {
+		// Whoever casts only from items adds nothing but the Proficiency Bonus.
+		return derived(term("Spell attack proficiency", sheet.Proficiency.Value, "magic-items/spells-cast-from-items"))
+	}
 	return derived(term(strings.ToUpper(casting.Ability[:1])+casting.Ability[1:], casting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
 }
 

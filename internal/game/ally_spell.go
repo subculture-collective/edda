@@ -59,8 +59,9 @@ func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign dom
 	if intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DragonsBreathSpell+":"+srd521.CohortRepeat {
 		return prepareDragonBreathRecipient(ctx, database, campaign, pc, intent, lock)
 	}
-	// The spell cohort fixture has its own spell list, and only it plays it.
-	if IsCohortBuild(pc.Stats) {
+	// The spell cohort fixture has its own spell list, and only it plays it. An
+	// item casts through it for anyone.
+	if IsCohortBuild(pc.Stats) || intent.ItemID != uuid.Nil {
 		return prepareSpellCohort(ctx, database, campaign, pc, intent, lock)
 	}
 	// The Spirit Guardians fixture has its one spell, and only it plays it.
