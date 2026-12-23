@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 142,
-   "unavailable": 150,
-   "partial": 47
+   "supported": 151,
+   "unavailable": 135,
+   "partial": 53
   },
   "mechanic_keys": {
-   "unavailable": 590,
-   "supported": 348,
-   "partial": 182
+   "unavailable": 545,
+   "supported": 372,
+   "partial": 203
   }
  },
  "deduplication": {
@@ -649,16 +649,12 @@
    "title": "Resolve the restoration and revival spells",
    "scope": "Mass Heal, Regenerate, Reincarnate, Resurrection, True Resurrection and Heroes’ Feast need a revival model, regrowth and the feast’s lasting benefits.",
    "records": [
-    "srd-5.2.1:content/spells/mass-heal",
     "srd-5.2.1:content/spells/regenerate",
     "srd-5.2.1:content/spells/reincarnate",
     "srd-5.2.1:content/spells/resurrection",
-    "srd-5.2.1:content/spells/true-resurrection",
-    "srd-5.2.1:content/spells/heroes-feast"
+    "srd-5.2.1:content/spells/true-resurrection"
    ],
    "pages": [
-    140,
-    147,
     158,
     170
    ]
@@ -671,16 +667,12 @@
     "srd-5.2.1:content/spells/antilife-shell",
     "srd-5.2.1:content/spells/forbiddance",
     "srd-5.2.1:content/spells/hallow",
-    "srd-5.2.1:content/spells/holy-aura",
-    "srd-5.2.1:content/spells/sanctuary",
-    "srd-5.2.1:content/spells/divine-word"
+    "srd-5.2.1:content/spells/sanctuary"
    ],
    "pages": [
     109,
-    125,
     133,
     138,
-    141,
     159
    ]
   },
@@ -1481,17 +1473,23 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 939,
-     "tracker": 2156
-    },
-    {
-     "issue": 940,
-     "tracker": 2156
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:BanishmentSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/save_spells_test.go:TestPlanesOfOrigin",
+     "internal/rules/srd521/save_spells_test.go:TestSaveSpellsScale",
+     "internal/combat/save_spells_test.go:TestBanishedCreatureComesBackWithItsSpell"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationBanishment",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationBanishmentSendsAFiendHome",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationBanishmentOfTwo"
+    ]
+   },
+   "status": "supported",
    "source_page": 112
   },
   {
@@ -1919,7 +1917,25 @@
     "attitude.indifferent-until-damage",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:CalmEmotionsSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices",
+     "internal/combat/save_spells_test.go:TestCalmSuppressesCharmedAndFrightened",
+     "internal/combat/save_spells_test.go:TestIndifferenceEndsWhenAnAllyIsHurt"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotions",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotionsAroundTheCaster"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "A foe always becomes Indifferent and the caster's side is always suppressed; the caster does not choose the effect for each creature."
+   ],
    "owners": [
     {
      "item": "F10",
@@ -2394,7 +2410,22 @@
     "target.visible-creatures-of-choice",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:CompulsionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCompulsion"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Only two directions are played, toward the caster and away from it."
+   ],
    "owners": [
     {
      "item": "F10",
@@ -2685,7 +2716,23 @@
     "choice.contagion-ability",
     "save.constitution"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:ContagionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices",
+     "internal/combat/save_spells_test.go:TestContagionDisadvantageLastsWhileItPoisons"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationContagion"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The Constitution save against an effect that would end the Poisoned condition is not played."
+   ],
    "owners": [
     {
      "item": "F10",
@@ -3586,13 +3633,21 @@
     "banish.divine-word-planar",
     "save.charisma"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F07",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:DivineWordAt"
+    ],
+    "tests": [
+     "internal/rules/srd521/save_spells_test.go:TestDivineWordAt",
+     "internal/rules/srd521/save_spells_test.go:TestPlanesOfOrigin"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationDivineWord",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationDivineWordForcesAFiendHome"
+    ]
+   },
+   "status": "supported",
    "source_page": 125
   },
   {
@@ -4851,13 +4906,19 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1602,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wards.go:ForesightSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells2_test.go:TestWards"
+    ],
+    "integration": [
+     "internal/handlers/wards_integration_test.go:TestIntegrationForesight"
+    ]
+   },
+   "status": "supported",
    "source_page": 134
   },
   {
@@ -5575,7 +5636,26 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:HeatedGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/save_spells_test.go:TestHeatedGear",
+     "internal/rules/srd521/save_spells_test.go:TestMetalGearIsInTheTables",
+     "internal/rules/srd521/save_spells_test.go:TestSaveSpellsScale",
+     "internal/combat/save_spells_test.go:TestHeatMetalOnTheEncounter"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationHeatMetal",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationHeatMetalArmor"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Only a metal weapon or armor that the creature's stat block lists can be heated."
+   ],
    "owners": [
     {
      "item": "F09",
@@ -5624,13 +5704,19 @@
     "cast.ten-minutes",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F06",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wards.go:HeroesFeastSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells2_test.go:TestWards"
+    ],
+    "integration": [
+     "internal/handlers/wards_integration_test.go:TestIntegrationHeroesFeast"
+    ]
+   },
+   "status": "supported",
    "source_page": 140
   },
   {
@@ -5804,13 +5890,20 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F07",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wards.go:HolyAuraSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells2_test.go:TestWards"
+    ],
+    "integration": [
+     "internal/handlers/wards_integration_test.go:TestIntegrationHolyAura",
+     "internal/handlers/wards_integration_test.go:TestIntegrationHolyAuraSparesOtherCreatures"
+    ]
+   },
+   "status": "supported",
    "source_page": 141
   },
   {
@@ -6353,29 +6446,19 @@
     "ending.light-recast",
     "components.material"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/light.go:CastLight",
-     "internal/game/light_spell.go:ApplyLight"
+     "internal/rules/srd521/light.go:LightSource"
     ],
     "tests": [
-     "internal/rules/srd521/light_test.go:TestCastLightRecastDismissAndExpiry"
+     "internal/rules/srd521/list_spells2_test.go:TestLightIsAClassCantrip"
     ],
     "integration": [
-     "internal/handlers/light_spell_integration_test.go:TestIntegrationLightOnCarriedObject"
+     "internal/handlers/list_spells2_integration_test.go:TestIntegrationClassLight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Bounded fixture (#264): Light on one known carried object; other objects and the Dexterity save for an unwilling holder are not resolved."
-   ],
-   "owners": [
-    {
-     "issue": 967,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 144
   },
   {
@@ -6831,13 +6914,20 @@
     "healing.mass-heal-pool",
     "remove.mass-heal-conditions"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F06",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/revival_spells.go:MassHealSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/revival_spells_test.go:TestRestorationSpells"
+    ],
+    "integration": [
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationMassHeal",
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationMassHealInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 147
   },
   {
@@ -7043,13 +7133,19 @@
     "immunity.mind-blank-psychic-and-charmed",
     "protection.mind-blank-ward"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1914,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wards.go:MindBlankSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells2_test.go:TestWards"
+    ],
+    "integration": [
+     "internal/handlers/wards_integration_test.go:TestIntegrationMindBlank"
+    ]
+   },
+   "status": "supported",
    "source_page": 149
   },
   {
@@ -8225,7 +8321,24 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/revival_spells.go:RegenerateSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/revival_spells_test.go:TestRestorationSpells",
+     "internal/rules/srd521/revival_spells_test.go:TestRegenerateRoll"
+    ],
+    "integration": [
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationRegenerate",
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationRegenerateInAFight"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Edda tracks no severed body parts, so none grows back."
+   ],
    "owners": [
     {
      "item": "F06",
@@ -8346,7 +8459,22 @@
     "cast.one-hour",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/revival_spells.go:ResurrectionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/revival_spells_test.go:TestResurrectable"
+    ],
+    "integration": [
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationResurrection"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "A death a year or more old is refused: the strain on the caster is not played."
+   ],
    "owners": [
     {
      "item": "F06",
@@ -9250,13 +9378,20 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1406,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wards.go:SpiderClimbSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells2_test.go:TestWards"
+    ],
+    "integration": [
+     "internal/handlers/wards_integration_test.go:TestIntegrationSpiderClimb",
+     "internal/handlers/wards_integration_test.go:TestIntegrationSpiderClimbSpeed"
+    ]
+   },
+   "status": "supported",
    "source_page": 164
   },
   {
@@ -10039,7 +10174,22 @@
     "cast.one-hour",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/revival_spells.go:TrueResurrectionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/revival_spells_test.go:TestResurrectable"
+    ],
+    "integration": [
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationTrueResurrection"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "A body to touch is required; a new body for a creature whose original is gone is not made."
+   ],
    "owners": [
     {
      "item": "F06",
@@ -10846,13 +10996,11 @@
    "owners": []
   },
   "advantage.holy-aura-saving-throws": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "holy-aura"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "advantage.hunters-mark-find": {
    "status": "supported",
@@ -11354,7 +11502,7 @@
    ]
   },
   "attitude.indifferent-until-damage": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calm-emotions"
    ],
@@ -11363,13 +11511,11 @@
    ]
   },
   "banish.divine-word-planar": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "divine-word"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "banishment.maze": {
    "status": "unavailable",
@@ -11561,22 +11707,18 @@
    "owners": []
   },
   "buff.foresight-attackers-disadvantage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "foresight"
    ],
-   "owners": [
-    1602
-   ]
+   "owners": []
   },
   "buff.foresight-d20-advantage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "foresight"
    ],
-   "owners": [
-    1602
-   ]
+   "owners": []
   },
   "cast.bonus-action-after-hit": {
    "status": "supported",
@@ -11678,7 +11820,6 @@
     1279,
     1280,
     "F11",
-    1602,
     945,
     946,
     1613,
@@ -11848,7 +11989,6 @@
     "F07",
     1605,
     1606,
-    "F06",
     1363,
     1915,
     1916,
@@ -12135,7 +12275,7 @@
    "owners": []
   },
   "choice.contagion-ability": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "contagion"
    ],
@@ -12254,7 +12394,7 @@
    ]
   },
   "choice.per-creature-effect": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calm-emotions"
    ],
@@ -12684,8 +12824,6 @@
     1579,
     1580,
     "F11",
-    939,
-    940,
     1582,
     1583,
     "F02",
@@ -12745,7 +12883,6 @@
     1599,
     1600,
     1601,
-    1602,
     1340,
     1341,
     1342,
@@ -12792,7 +12929,6 @@
     1064,
     1363,
     1364,
-    967,
     941,
     935,
     936,
@@ -12872,7 +13008,6 @@
     1975,
     1636,
     1637,
-    1406,
     1084,
     1976,
     1407,
@@ -13178,8 +13313,6 @@
     1254,
     1833,
     1834,
-    939,
-    940,
     949,
     "F02",
     "F09",
@@ -13292,7 +13425,6 @@
     1080,
     1400,
     "F03",
-    1406,
     1084,
     1407,
     1408,
@@ -13371,7 +13503,7 @@
    ]
   },
   "condition.calm-emotions-chosen-effect": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calm-emotions"
    ],
@@ -13438,7 +13570,7 @@
    "owners": []
   },
   "condition.compulsion-charmed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "compulsion"
    ],
@@ -13484,7 +13616,7 @@
    ]
   },
   "condition.contagion-poisoned": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "contagion"
    ],
@@ -13647,13 +13779,11 @@
    ]
   },
   "condition.holy-aura-blinded": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "holy-aura"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "condition.hypnotic-pattern-charmed": {
    "status": "supported",
@@ -13663,14 +13793,11 @@
    "owners": []
   },
   "condition.incapacitated": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "banishment"
    ],
-   "owners": [
-    939,
-    940
-   ]
+   "owners": []
   },
   "condition.invisibility-invisible": {
    "status": "supported",
@@ -14184,7 +14311,7 @@
    "owners": []
   },
   "control.compulsion-direction": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "compulsion"
    ],
@@ -14408,13 +14535,11 @@
    ]
   },
   "create.heroes-feast": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "heroes-feast"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "create.magnificent-mansion-door": {
    "status": "unavailable",
@@ -14798,7 +14923,7 @@
    ]
   },
   "damage.contagion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "contagion"
    ],
@@ -15147,7 +15272,7 @@
    "owners": []
   },
   "damage.heat-metal": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "heat-metal"
    ],
@@ -16167,13 +16292,11 @@
    "owners": []
   },
   "disadvantage.holy-aura-attacks-against": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "holy-aura"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "disadvantage.magic-circle-attacks": {
    "status": "unavailable",
@@ -16506,13 +16629,11 @@
    ]
   },
   "effect.divine-word-hit-point-table": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "divine-word"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "effect.druidcraft-bloom": {
    "status": "supported",
@@ -16698,13 +16819,11 @@
    ]
   },
   "ending.foresight-recast": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "foresight"
    ],
-   "owners": [
-    1602
-   ]
+   "owners": []
   },
   "ending.gaseous-form-zero-hit-points-or-magic-action": {
    "status": "unavailable",
@@ -16795,13 +16914,11 @@
    "owners": []
   },
   "ending.light-recast": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "light"
    ],
-   "owners": [
-    967
-   ]
+   "owners": []
   },
   "ending.mage-armor-don-armor": {
    "status": "supported",
@@ -17271,13 +17388,11 @@
    "owners": []
   },
   "healing.mass-heal-pool": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mass-heal"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "healing.mass-healing-word": {
    "status": "supported",
@@ -17314,7 +17429,7 @@
    ]
   },
   "healing.regenerate-initial": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "regenerate"
    ],
@@ -17323,7 +17438,7 @@
    ]
   },
   "healing.regenerate-turn": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "regenerate"
    ],
@@ -17573,7 +17688,7 @@
    ]
   },
   "immunity.charmed-frightened-suppression": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "calm-emotions"
    ],
@@ -17594,13 +17709,11 @@
    ]
   },
   "immunity.heroes-feast-frightened-poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "heroes-feast"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "immunity.heroism-frightened": {
    "status": "supported",
@@ -17610,13 +17723,11 @@
    "owners": []
   },
   "immunity.mind-blank-psychic-and-charmed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mind-blank"
    ],
-   "owners": [
-    1914
-   ]
+   "owners": []
   },
   "immunity.one-minute-after-successful-save": {
    "status": "unavailable",
@@ -17651,13 +17762,11 @@
    ]
   },
   "increase.heroes-feast-hit-point-maximum": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "heroes-feast"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "initiative.shared-after-caster": {
    "status": "unavailable",
@@ -17845,13 +17954,11 @@
    ]
   },
   "light.light-cantrip": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "light"
    ],
-   "owners": [
-    967
-   ]
+   "owners": []
   },
   "light.moonbeam-dim": {
    "status": "supported",
@@ -18359,13 +18466,11 @@
    ]
   },
   "movement.spider-climb": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spider-climb"
    ],
-   "owners": [
-    1406
-   ]
+   "owners": []
   },
   "movement.spirit-guardians-half-speed": {
    "status": "supported",
@@ -18586,7 +18691,7 @@
    "owners": []
   },
   "penalty.resurrection-d20-tests": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "resurrection"
    ],
@@ -18595,7 +18700,7 @@
    ]
   },
   "penalty.resurrection-long-dead-caster": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "resurrection"
    ],
@@ -18805,13 +18910,11 @@
    ]
   },
   "protection.mind-blank-ward": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mind-blank"
    ],
-   "owners": [
-    1914
-   ]
+   "owners": []
   },
   "protection.nondetection": {
    "status": "supported",
@@ -18961,13 +19064,11 @@
    "owners": []
   },
   "remove.mass-heal-conditions": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mass-heal"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "repair.mending": {
    "status": "supported",
@@ -19007,13 +19108,11 @@
    "owners": []
   },
   "resistance.heroes-feast-poison": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "heroes-feast"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "resistance.necrotic": {
    "status": "supported",
@@ -19061,7 +19160,7 @@
    ]
   },
   "restoration.regenerate-body-parts": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "regenerate"
    ],
@@ -19258,7 +19357,7 @@
    ]
   },
   "revive.resurrection": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "resurrection"
    ],
@@ -19274,7 +19373,7 @@
    "owners": []
   },
   "revive.true-resurrection": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "true-resurrection"
    ],
@@ -19369,7 +19468,7 @@
    ]
   },
   "save-penalty.contagion-chosen-ability": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "contagion"
    ],
@@ -19410,11 +19509,8 @@
     "divine-word"
    ],
    "owners": [
-    939,
-    940,
     "F10",
-    944,
-    "F07"
+    944
    ]
   },
   "save.charisma-negates": {
@@ -19515,7 +19611,6 @@
     "stinking-cloud"
    ],
    "owners": [
-    "F07",
     1364,
     "F02"
    ]
@@ -19579,7 +19674,7 @@
    "owners": []
   },
   "save.contagion-resist-ending-poisoned": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "contagion"
    ],
@@ -19588,7 +19683,7 @@
    ]
   },
   "save.contagion-three-successes-or-failures": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "contagion"
    ],
@@ -19864,7 +19959,7 @@
    "owners": []
   },
   "save.heat-metal-drop-object": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "heat-metal"
    ],
@@ -20003,7 +20098,7 @@
    ]
   },
   "save.repeat-after-forced-move": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "compulsion"
    ],
@@ -20705,8 +20800,6 @@
     "spider-climb"
    ],
    "owners": [
-    939,
-    940,
     905,
     "F01",
     1310,
@@ -20716,8 +20809,7 @@
     1340,
     1341,
     1342,
-    1064,
-    1406
+    1064
    ]
   },
   "scaling.until-dispelled-by-slot": {
@@ -21578,14 +21670,11 @@
    ]
   },
   "target.creature-type": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "banishment"
    ],
-   "owners": [
-    939,
-    940
-   ]
+   "owners": []
   },
   "target.deity-or-divine-proxy": {
    "status": "supported",
@@ -21689,7 +21778,7 @@
    "owners": []
   },
   "target.visible-creatures-of-choice": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "compulsion"
    ],
@@ -22166,24 +22255,18 @@
    ]
   },
   "transport.banishment": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "banishment"
    ],
-   "owners": [
-    939,
-    940
-   ]
+   "owners": []
   },
   "transport.banishment-associated-plane": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "banishment"
    ],
-   "owners": [
-    939,
-    940
-   ]
+   "owners": []
   },
   "transport.blink": {
    "status": "unavailable",
@@ -22218,14 +22301,11 @@
    ]
   },
   "transport.return-space-or-nearest-unoccupied": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "banishment"
    ],
-   "owners": [
-    939,
-    940
-   ]
+   "owners": []
   },
   "transport.secret-chest-ethereal": {
    "status": "unavailable",
