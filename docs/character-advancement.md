@@ -10,8 +10,9 @@ level 2. Multiclassing works only in tests; see
 To gain a level:
 
 1. **Earn the experience.** [Defeating foes](#xp-for-defeated-foes) in an
-   encounter gives it. Nothing else does: there is no award button, and the
-   story text never grants XP.
+   encounter gives it. In a story turn the storyteller can also give XP for a
+   [completed quest or for creatures you got past](srd-5.2.1-story-turns.md#experience-and-coins-from-the-story).
+   There is no award button.
 2. **Make the choices that are still open.** A Ranger, for example, must settle
    Deft Explorer before level 3. The sheet says when a level is waiting for a
    choice. [Feats](#feats-from-the-background-and-from-levels) can stay open.
@@ -68,9 +69,9 @@ narrative says "You earn 25 XP." A replay awards nothing again.
 - Allies, and practice targets without a pinned stat block, are worth nothing.
 - Each creature is worth its XP once. One that recovers and is defeated again
   earns nothing more.
-- Talking a foe down, driving it off or removing it by magic also neutralizes
-  it under the SRD, but Edda has no record of those outcomes, so they award
-  nothing yet.
+- Talking a foe down or driving it off also neutralizes it under the SRD. The
+  storyteller awards that XP for creatures it put in front of the character. A
+  foe removed by magic during an encounter awards nothing yet.
 
 ## Shared transaction and the isolated Barbarian (#429)
 

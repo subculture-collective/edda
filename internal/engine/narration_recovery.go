@@ -76,7 +76,7 @@ func (e *Engine) recoverNarration(ctx context.Context, tc *TurnContext, a stored
 	if err != nil {
 		return &recoveryError{id: a.id, cause: err}
 	}
-	if len(choices) == 0 && e.choiceProvider != nil && !hasApplied(tc.Applied, domain.RequestCheckTool) {
+	if len(choices) == 0 && e.choiceProvider != nil && !awaitsPlayer(tc.Applied) {
 		if err := e.claimNarrationAttempt(ctx, a.id); err != nil {
 			if errors.Is(err, ErrNarrationAttemptsExhausted) && srdStoryTurn(tc) {
 				return e.completeRecovered(ctx, tc, a.id)

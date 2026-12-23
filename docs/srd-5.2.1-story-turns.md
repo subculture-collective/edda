@@ -9,11 +9,13 @@ character sheet and never by the storyteller.
 
 | It can | It can't |
 |---|---|
-| Create and move people, places, peoples and quests | Hit Points, conditions, experience or levels |
-| Record facts and lore, search past events | Items, coins or spells |
-| Move the party between places, with its travel time | Start or play a fight, or decide that someone dies |
+| Create and move people, places, peoples and quests | Change Hit Points, conditions or levels |
+| Record facts and lore, search past events | Give or take items, or cast spells |
+| Move the party between places, with its travel time | Decide that someone is hurt or dies |
 | Advance the clock | Finish a rest |
 | Ask for one ability check or saving throw | Roll a die or tell you the DC |
+| Put a fight in front of you | Start or play the fight |
+| Give experience and coins, within limits | Take coins away |
 
 `internal/tools/rules_guard.go` lists the tools it may call. The registry
 refuses every other tool, whatever the model asks for, and the storyteller's
@@ -47,6 +49,61 @@ You never see the DC. The character response carries the open check as
 `request_check` and `asked_check` resolution events
 ([API](ios-api-handoff.md#checks-the-story-asks-for)).
 
+## Fights the story brings
+
+When creatures are about to fight your character, or you attack someone, the
+storyteller calls `stage_fight` with one or more creatures, a stat block for
+each, a distance from 5 to 80 feet and the light (`internal/tools/stage_fight.go`).
+
+1. The web app shows a card with the creatures' names, the distance and the
+   light. The TUI prints them.
+2. Select **Roll Initiative** (TUI: `/fight TARGET-ID`) to prepare the start,
+   then confirm it (TUI: `/confirm-fight`). Every creature on the card joins, and
+   the [rules engine](gm-rulings.md#add-foes-to-a-fight) plays the fight.
+3. You can write something else instead: talk, run or hide. The storyteller then
+   either keeps the creatures in front of you or lets the fight go. A fight it
+   doesn't call for again is gone after that turn.
+
+What the server checks (`internal/game/story_fight.go`):
+
+- A creature uses one of the stat blocks that
+  [an owner can add to a fight](gm-rulings.md#add-foes-to-a-fight). The
+  storyteller can give it any name and look.
+- Together the creatures are worth no more XP than the high
+  [budget](encounter-budgets.md) of one character of your level, because you
+  fight alone. A Mummy always stands alone.
+- A creature who is already there needs to be alive, with no more Hit Points than
+  the stat block's average. New creatures get that average.
+- A staged fight replaces foes the owner had added for the same character and
+  who have not fought yet.
+
+An owner's own ruling lapses when the character changes. A staged fight doesn't:
+you can drink a potion first and then start it. Leaving the place ends it.
+
+Whoever plays never sees a stat block's name, only the creature's.
+
+## Experience and coins from the story
+
+A fight on the sheet [gives its XP by itself](character-advancement.md). The
+storyteller can add more with `award_experience`, once per turn:
+
+- **For a completed quest**, once per quest. The storyteller calls it low,
+  moderate or high, and the server gives the XP budget of a fight of that
+  difficulty for one character of your level. The size is Edda's rule; the SRD
+  sets no XP for quests.
+- **For creatures from a staged fight that you got past without fighting.** Each
+  gives the XP of its stat block, once, whether you fight it later or not.
+
+You still choose when to advance on the sheet. The turn says when you have
+enough XP for the next level.
+
+`give_coins` puts coins you find or are paid in your purse, once per turn. One
+gift is worth at most 100 GP at levels 1 to 4, 1,000 GP at levels 5 to 10,
+10,000 GP at levels 11 to 16 and 50,000 GP from level 17. These caps are Edda's.
+Each gift has a private receipt like the ones of [coin actions](coin-actions.md).
+
+Both appear in the turn's details on the web and as a line in the TUI.
+
 ## When a story turn is refused
 
 A refused turn never reaches the model and saves nothing. The reason is shown
@@ -70,6 +127,7 @@ instead of a story turn. See [that request](srd-5.2.1-text-actions.md).
 
 ## Not yet
 
-The storyteller can't start a fight, answer the sheet's questions about a scene
-(who is near, what a spell reaches) or award experience and treasure. You still
-do that on the sheet.
+The storyteller can't give you items, sell you anything, or answer the sheet's
+questions about a scene (who is near, what a spell reaches). You still do that on
+the sheet. Creatures it stages stand in the open with no cover, and nobody is
+surprised.

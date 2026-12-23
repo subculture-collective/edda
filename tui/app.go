@@ -135,9 +135,9 @@ type App struct {
 	// deathSaveRequest is the previewed Death Saving Throw awaiting confirmation.
 	deathSaveRequest *engine.PreparedAction
 	// rollRequest is the previewed check the story asked for, awaiting
-	// confirmation. askedNotice waits for the narration that asks for it.
-	rollRequest *engine.PreparedAction
-	askedNotice string
+	// confirmation. storyNotices wait for the narration they belong to.
+	rollRequest  *engine.PreparedAction
+	storyNotices []string
 	// creationChoiceRequest is the previewed starting equipment or subclass
 	// awaiting confirmation.
 	creationChoiceRequest *engine.PreparedAction
@@ -733,11 +733,11 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			"tool_calls", len(msg.result.AppliedToolCalls),
 		)
 
-		a.askedNotice = askedCheckNotice(msg.result.AppliedToolCalls)
+		a.storyNotices = storyNotices(msg.result.AppliedToolCalls)
 		if msg.result.Narrative == "" {
 			a.turnBusy = false
 			nv.SetChoices(msg.result.Choices)
-			a.sayAskedCheck()
+			a.sayStoryNotices()
 			return a, nil
 		}
 
@@ -760,7 +760,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if nv := a.narrativeView(); nv != nil {
 			nv.SetChoices(msg.choices)
 		}
-		a.sayAskedCheck()
+		a.sayStoryNotices()
 		return a, nil
 
 	case msgs.NavigateBackMsg:

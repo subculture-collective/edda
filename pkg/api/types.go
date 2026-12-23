@@ -79,6 +79,9 @@ type CharacterResponse struct {
 	NeedsName bool `json:"needs_name,omitempty"`
 	// AskedCheck is the check an SRD 5.2.1 storyteller waits for.
 	AskedCheck *AskedCheck `json:"asked_check,omitempty"`
+	// StagedFight is the fight an SRD 5.2.1 storyteller put in front of the
+	// character and the player has not started.
+	StagedFight *StagedFight `json:"staged_fight,omitempty"`
 }
 
 // The states of an AskedCheck.
@@ -104,6 +107,23 @@ type AskedCheck struct {
 	// Total is the roll's total, absent while waiting or when a condition
 	// failed the check without a roll.
 	Total *int `json:"total,omitempty"`
+}
+
+// StagedFight is a fight that is ready to start. The player starts it as a
+// combat-start prepared action with any of the foes as its target, and all of
+// them join. It lasts until the next story turn, and never says what the foes
+// can do.
+type StagedFight struct {
+	Foes         []StagedFoe `json:"foes"`
+	DistanceFeet int         `json:"distance_feet"`
+	// Light is bright or dim.
+	Light string `json:"light"`
+}
+
+// StagedFoe is one creature of a staged fight.
+type StagedFoe struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // CharacterRenameRequest saves a new name for one of a campaign's characters.

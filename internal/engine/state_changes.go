@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"github.com/google/uuid"
 )
 
@@ -95,6 +96,19 @@ func stateChangesFromAppliedToolCall(call AppliedToolCall) []StateChange {
 			return []StateChange{change}
 		}
 		return nil
+	case domain.GiveCoinsTool:
+		return one(entityStateChange("inventory_item", data, "item_id", "updated"))
+	case domain.StageFightTool:
+		// The player learns only who is there, never a stat block.
+		foes, _ := data["foes"].([]any)
+		changes := make([]StateChange, 0, len(foes))
+		for _, foe := range foes {
+			fields, _ := foe.(map[string]any)
+			if change, ok := entityStateChange("npc", map[string]any{"npc_id": fields["npc_id"], "name": fields["name"]}, "npc_id", "updated"); ok {
+				changes = append(changes, change)
+			}
+		}
+		return changes
 	case "advance_time":
 		// No campaign_id is present in the current tool result shape, so there is
 		// no stable projection target for a campaign_time state change.

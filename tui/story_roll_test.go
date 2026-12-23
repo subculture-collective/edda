@@ -95,3 +95,27 @@ func TestTUIRollsTheAskedCheck(t *testing.T) {
 		t.Fatalf("a mistyped command reached the story: %q", m.inputs)
 	}
 }
+
+func TestStoryNotices(t *testing.T) {
+	wolf := uuid.NewString()
+	call := func(tool, result string) engine.AppliedToolCall {
+		return engine.AppliedToolCall{Tool: tool, Result: json.RawMessage(result)}
+	}
+	got := storyNotices([]engine.AppliedToolCall{
+		call("create_npc", `{"name":"Harl"}`),
+		call(domain.StageFightTool, `{"foes":[{"npc_id":"`+wolf+`","name":"Reed Wolf","stat_block":"wolf"},{"npc_id":"x","name":"Reed Wolf 2","stat_block":"wolf"}],"distance_feet":30,"light":"dim"}`),
+		call(domain.AwardExperienceTool, `{"xp":75,"quest":"Find the ferryman","level_ready":true}`),
+		call(domain.GiveCoinsTool, `{"coins":"5 GP, 3 SP","reason":"The ferryman's thanks."}`),
+	})
+	want := []string{
+		"You gain 75 XP for Find the ferryman. That is enough for the next level.",
+		"You receive 5 GP, 3 SP: The ferryman's thanks.",
+		"A fight is at hand: Reed Wolf, Reed Wolf 2, 30 feet away in dim light. Type /fight " + wolf + " to prepare Initiative, or write something else: talk, run or hide.",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("notices:\n%s", strings.Join(got, "\n"))
+	}
+	if got := storyNotices(nil); got != nil {
+		t.Fatalf("a plain turn has notices: %q", got)
+	}
+}

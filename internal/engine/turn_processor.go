@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/tools"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
@@ -299,6 +300,15 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 	switch last.Tool {
 	case tools.RequestCheckToolName:
 		return "The outcome is uncertain. Roll for it."
+	case domain.StageFightTool:
+		return "A fight is at hand."
+	case domain.AwardExperienceTool:
+		return "You have learned from what you did."
+	case domain.GiveCoinsTool:
+		if coins := stringFieldFromJSON(last.Result, "coins"); coins != "" {
+			return fmt.Sprintf("You receive %s.", coins)
+		}
+		return "You receive coins."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)
@@ -642,6 +652,7 @@ func durableRepairTools(availableTools []llm.Tool, issues []DurableClaimIssue) [
 		case DurableClaimInventoryCreated:
 			wanted["add_item"] = struct{}{}
 			wanted["create_item"] = struct{}{}
+			wanted[domain.GiveCoinsTool] = struct{}{}
 		case DurableClaimInventoryRemoved:
 			wanted["remove_item"] = struct{}{}
 		case DurableClaimInventoryUpdated:
@@ -649,6 +660,7 @@ func durableRepairTools(availableTools []llm.Tool, issues []DurableClaimIssue) [
 			wanted["update_item"] = struct{}{}
 		case DurableClaimCombatStarted:
 			wanted["initiate_combat"] = struct{}{}
+			wanted[domain.StageFightTool] = struct{}{}
 		case DurableClaimCombatResolved:
 			wanted["resolve_combat"] = struct{}{}
 		}

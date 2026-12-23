@@ -125,6 +125,16 @@ func (f *storyFixture) asked() *game.AskedCheck {
 // shown is the check the character route gives a client.
 func (f *storyFixture) shown(t *testing.T) *api.AskedCheck {
 	t.Helper()
+	character, body := f.response(t)
+	if _, asked, ok := strings.Cut(body, `"asked_check":{`); ok && strings.Contains(asked, `"dc"`) {
+		t.Fatal("the client was told the DC")
+	}
+	return character.AskedCheck
+}
+
+// response is the character route's answer to the campaign's owner.
+func (f *storyFixture) response(t *testing.T) (api.CharacterResponse, string) {
+	t.Helper()
 	cfg := config.Config{}
 	cfg.Server.JWTSecret = "story-turn-fixture"
 	router := server.NewRouterWithProvider(log.New(io.Discard), f.storyEngine(), statedb.New(testPool), nil, testPool, testUserID, cfg, nil)
@@ -138,10 +148,7 @@ func (f *storyFixture) shown(t *testing.T) *api.AskedCheck {
 	if err := json.Unmarshal(rec.Body.Bytes(), &character); err != nil || rec.Code != 200 {
 		t.Fatalf("character: %d %s", rec.Code, rec.Body.String())
 	}
-	if strings.Contains(rec.Body.String(), `"asked_check":{`) && strings.Contains(strings.SplitN(rec.Body.String(), `"asked_check":{`, 2)[1], `"dc"`) {
-		t.Fatal("the client was told the DC")
-	}
-	return character.AskedCheck
+	return character, rec.Body.String()
 }
 
 func (f *storyFixture) place(query string, id uuid.UUID) (location uuid.UUID) {

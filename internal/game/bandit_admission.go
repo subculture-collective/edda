@@ -146,11 +146,10 @@ func BanditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
 	if scene.StatBlocks, _, err = ruledStatBlocks(); err != nil {
 		return nil, err
 	}
-	budget, err := srd521.CalculateEncounterBudget([]srd521.EncounterPartyGroup{{Level: pc.Level, Count: 1}}, nil)
-	if err != nil {
+	if scene.Budget, err = encounterBudget(pc.Level); err != nil {
 		return nil, err
 	}
-	scene.Level, scene.Budget = pc.Level, budget.Budgets
+	scene.Level = pc.Level
 	for _, q := range scene.Candidates {
 		if q.Admitted {
 			for _, b := range scene.StatBlocks {
@@ -203,6 +202,10 @@ func banditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
 		a := rulings[q.ID]
 		q.NeedsFreshAttestation = q.hp == 0
 		q.basis = banditRulingBasis(c, pc, locRev, q.ID, npcRev, witnessVersion)
+		// What the storyteller staged doesn't lapse with the next change.
+		if staged := storyFightBasis(c.ID, pc.ID, out.LocationID, q.ID); a.admitted && a.basis == staged {
+			q.basis = staged
+		}
 		q.Revision = banditAdmissionDigest(q.basis, a.revision)
 		if a.admitted && a.location == out.LocationID && a.basis == q.basis && a.joined == nil && a.fresh == q.NeedsFreshAttestation {
 			if block, err := readRuledFoe(a.statBlock, size); err == nil && block.version == a.version {

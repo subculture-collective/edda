@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -18,10 +19,13 @@ type campaignRulesReader interface {
 
 // srdStoryTools are the tools the storyteller may use in an SRD 5.2.1
 // campaign: they tell the story and shape the world. The rules engine owns
-// everything else, so a tool that would change Hit Points, items, experience,
-// conditions or a fight is refused.
+// everything else, so a tool that would change Hit Points, items or conditions,
+// or play a fight, is refused.
 var srdStoryTools = map[string]bool{
 	RequestCheckToolName: true,
+
+	// Fights, experience and coins, within the limits of the rules engine.
+	domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true,
 
 	// The scene and its people.
 	"describe_scene": true, "present_choices": true, "generate_name": true,
@@ -43,13 +47,16 @@ var srdStoryTools = map[string]bool{
 	"complete_objective": true, "branch_quest": true, "link_quest_entity": true,
 }
 
+// SRDOnlyTools are the story tools that a legacy campaign doesn't have.
+var SRDOnlyTools = []string{domain.RequestCheckTool, domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool}
+
 // SRDStoryTool says whether the storyteller may use the named tool in an
 // SRD 5.2.1 campaign.
 func SRDStoryTool(name string) bool { return srdStoryTools[name] }
 
 // GuardCampaignRules checks every execution against persisted campaign
 // metadata, even if tool filtering or engine gathering is bypassed. A legacy
-// campaign may use every tool but request_check, an SRD 5.2.1 campaign only the
+// campaign may use every tool but SRDOnlyTools, an SRD 5.2.1 campaign only the
 // story tools, and any other rules version none.
 // Call it before sharing the registry with any concurrent callers.
 func (r *Registry) GuardCampaignRules(q campaignRulesReader) {
@@ -69,7 +76,7 @@ func (r *Registry) GuardCampaignRules(q campaignRulesReader) {
 		if err := domain.RequireLegacyRules(version); err != nil {
 			return err
 		}
-		if name == RequestCheckToolName {
+		if slices.Contains(SRDOnlyTools, name) {
 			return fmt.Errorf("%s needs an SRD 5.2.1 campaign", name)
 		}
 		return nil

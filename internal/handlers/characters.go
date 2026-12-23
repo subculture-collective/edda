@@ -64,6 +64,15 @@ func (h *CharacterHandlers) GetCharacter(w http.ResponseWriter, r *http.Request)
 			}
 			response.AskedCheck = askedCheckToAPI(asked)
 		}
+		// The player starts a staged fight on the sheet, so without a sheet
+		// there is none to offer.
+		if h.Pool != nil && response.Sheet != nil {
+			fight, err := game.ReadStagedFight(r.Context(), h.Pool, campaignID, dbutil.FromPgtype(pcs[len(pcs)-1].ID))
+			if err != nil {
+				h.Logger.Error("read the staged fight", "campaign_id", campaignID, "error", logging.Redact(err.Error()))
+			}
+			response.StagedFight = stagedFightToAPI(fight)
+		}
 	}
 	pc := pcs[len(pcs)-1]
 	var results []string

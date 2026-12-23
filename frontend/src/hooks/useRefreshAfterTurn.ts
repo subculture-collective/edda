@@ -10,6 +10,7 @@ interface TurnResult {
 const ENTITY_TYPE_TO_CACHE_SEGMENT: Record<string, string> = {
   player_character: 'character',
   item: 'inventory',
+  inventory_item: 'inventory',
   quest: 'quests',
   location: 'locations',
   npc: 'npcs',

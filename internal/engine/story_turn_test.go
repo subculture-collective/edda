@@ -64,21 +64,62 @@ func TestCloseAskedCheck(t *testing.T) {
 
 func TestStoryToolFilter(t *testing.T) {
 	filter := NewPhaseToolFilter(testRegistry())
+	only := make([]llm.Tool, len(tools.SRDOnlyTools))
+	for i, name := range tools.SRDOnlyTools {
+		only[i] = llm.Tool{Name: name}
+	}
 	offered := func(version domain.RulesVersion) map[string]bool {
 		state := &game.GameState{Campaign: domain.Campaign{RulesVersion: version}}
 		names := map[string]bool{}
-		for _, tool := range filter.Filter(state, append(testRegistry().List(), llm.Tool{Name: tools.RequestCheckToolName})) {
+		for _, tool := range filter.Filter(state, append(testRegistry().List(), only...)) {
 			names[tool.Name] = true
 		}
 		return names
 	}
 	srd := offered(domain.RulesVersionSRD521)
-	for name, want := range map[string]bool{tools.RequestCheckToolName: true, "move_player": true, "create_npc": true, "skill_check": false, "roll_dice": false, "update_player_hp": false, "add_item": false, "initiate_combat": false} {
+	for name, want := range map[string]bool{tools.RequestCheckToolName: true, domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true, "move_player": true, "create_npc": true, "skill_check": false, "roll_dice": false, "update_player_hp": false, "add_item": false, "initiate_combat": false} {
 		if srd[name] != want {
 			t.Errorf("SRD storyteller offered %s = %v", name, srd[name])
 		}
 	}
-	if legacy := offered(domain.RulesVersionLegacy); legacy[tools.RequestCheckToolName] || !legacy["skill_check"] {
-		t.Error("a legacy storyteller lost its own checks or got request_check")
+	legacy := offered(domain.RulesVersionLegacy)
+	if !legacy["skill_check"] {
+		t.Error("a legacy storyteller lost its own checks")
+	}
+	for _, name := range tools.SRDOnlyTools {
+		if legacy[name] {
+			t.Errorf("a legacy storyteller got %s", name)
+		}
+	}
+}
+
+func TestStoryToolRefusal(t *testing.T) {
+	calls := func(names ...string) (done []AppliedToolCall) {
+		for _, name := range names {
+			done = append(done, AppliedToolCall{Tool: name})
+		}
+		return done
+	}
+	creatures := map[string]any{"npc_ids": []any{"a"}}
+	for _, tc := range []struct {
+		tool    string
+		args    map[string]any
+		done    []AppliedToolCall
+		refused bool
+	}{
+		{domain.StageFightTool, nil, calls("create_npc", domain.GiveCoinsTool), false},
+		{domain.StageFightTool, nil, calls(domain.StageFightTool), true},
+		{domain.StageFightTool, nil, calls(domain.RequestCheckTool), true},
+		{domain.RequestCheckTool, nil, calls(domain.StageFightTool), true},
+		{domain.GiveCoinsTool, nil, calls(domain.AwardExperienceTool), false},
+		{domain.GiveCoinsTool, nil, calls(domain.GiveCoinsTool), true},
+		{domain.AwardExperienceTool, map[string]any{"quest_id": "q"}, calls(domain.StageFightTool), false},
+		{domain.AwardExperienceTool, creatures, calls(domain.StageFightTool), true},
+		{domain.AwardExperienceTool, creatures, calls("update_npc"), false},
+		{"create_npc", nil, calls("create_npc", domain.StageFightTool), false},
+	} {
+		if err := storyToolRefusal(tc.tool, tc.args, tc.done); (err != nil) != tc.refused {
+			t.Errorf("%s after %v: %v", tc.tool, tc.done, err)
+		}
 	}
 }

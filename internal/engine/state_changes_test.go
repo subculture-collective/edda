@@ -2,8 +2,10 @@ package engine
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"github.com/google/uuid"
 )
 
@@ -167,5 +169,19 @@ func TestStateChangesFromAppliedToolCalls_UnknownOrMalformedSkipped(t *testing.T
 	})
 	if len(changes) != 0 {
 		t.Fatalf("changes = %#v, want none", changes)
+	}
+}
+
+func TestStateChangesOfTheStorySheetTools(t *testing.T) {
+	wolf, purse := uuid.New(), uuid.New()
+	changes := StateChangesFromAppliedToolCalls([]AppliedToolCall{
+		applied(domain.StageFightTool, `{"foes":[{"npc_id":"`+wolf.String()+`","name":"Reed Wolf","stat_block":"wolf","xp":50}]}`),
+		applied(domain.GiveCoinsTool, `{"item_id":"`+purse.String()+`","coins":"5 GP"}`),
+	})
+	if len(changes) != 2 || changes[0].Entity != "npc" || changes[0].EntityID != wolf || changes[1].Entity != "inventory_item" || changes[1].EntityID != purse {
+		t.Fatalf("changes: %+v", changes)
+	}
+	if strings.Contains(string(changes[0].NewValue), "stat_block") || strings.Contains(string(changes[0].NewValue), "xp") {
+		t.Errorf("the player learns too much: %s", changes[0].NewValue)
 	}
 }

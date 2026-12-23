@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"git.subcult.tv/subculture-collective/edda/internal/tools"
@@ -31,8 +32,11 @@ var toolMetas = []tools.ToolMeta{
 	{Name: "search_memory", Category: tools.CategoryBase},
 	{Name: "advance_time", Category: tools.CategoryBase},
 	{Name: "rest", Category: tools.CategoryBase},
-	// request_check exists only in SRD 5.2.1 campaigns.
-	{Name: tools.RequestCheckToolName, Category: tools.CategoryBase},
+	// tools.SRDOnlyTools
+	{Name: domain.RequestCheckTool, Category: tools.CategoryBase},
+	{Name: domain.StageFightTool, Category: tools.CategoryBase},
+	{Name: domain.AwardExperienceTool, Category: tools.CategoryBase},
+	{Name: domain.GiveCoinsTool, Category: tools.CategoryBase},
 
 	// ── Combat ──────────────────────────────────────────────────────
 	// initiate_combat is CategoryExploration because it is available
@@ -86,8 +90,10 @@ func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedde
 	registry.GuardCampaignRules(queries)
 	locSvc := game.NewLocationService(queries)
 	var stateStore *game.StateStore
+	var storyDB db.DBTX
 	if len(timeDB) > 0 && timeDB[0] != nil {
 		if timeStoreDB, ok := any(timeDB[0]).(db.DBTX); ok {
+			storyDB = timeStoreDB
 			stateStore = game.NewStateStore(queries, timeStoreDB)
 		} else {
 			stateStore = game.NewStateStore(queries)
@@ -160,6 +166,15 @@ func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedde
 		// Register crunch-mode tools (visibility controlled by PhaseToolFilter).
 		errs = appendErr(errs, tools.RegisterGrantFeat(registry, timeDB[0]))
 		errs = appendErr(errs, tools.RegisterAllocateSkill(registry, timeDB[0]))
+	}
+
+	if storyDB != nil {
+		story := game.NewStoryService(storyDB)
+		blocks, err := game.StagedFightBlocks()
+		errs = appendErr(errs, err)
+		errs = appendErr(errs, tools.RegisterStageFight(registry, story, blocks, game.MaxAdmittedFoes))
+		errs = appendErr(errs, tools.RegisterAwardExperience(registry, story))
+		errs = appendErr(errs, tools.RegisterGiveCoins(registry, story))
 	}
 
 	// Attach category metadata to every registered tool.

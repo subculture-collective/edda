@@ -631,4 +631,12 @@ func TestSRDSystemMessage(t *testing.T) {
 			t.Errorf("want %q in:\n%s", tc.want, got[len(prompt.GameMasterSRD):])
 		}
 	}
+	if strings.Contains(system(), "## Staged Fight") {
+		t.Error("a staged fight is listed when none waits")
+	}
+	wolf := uuid.New()
+	state.StagedFight = &game.StagedFight{Foes: []game.StagedFoe{{ID: wolf, Name: "Grey Muzzle", StatBlock: "wolf"}}, DistanceFeet: 30, Light: "dim"}
+	if got, want := system(), "30 feet away in dim light:\n- Grey Muzzle (npc_id "+wolf.String()+", stat block wolf)\n"; !strings.Contains(got, want) {
+		t.Errorf("want %q in:\n%s", want, got[len(prompt.GameMasterSRD):])
+	}
 }

@@ -48,6 +48,11 @@ creatures, many creatures and CR 0 risks from p. 203 can change actual difficult
 this numerical estimate does not adjudicate those risks or recommend encounters.
 It never starts combat, awards XP, generates encounters or automates loot.
 
+Two callers use its budgets for one character: the owner's
+[foe list](gm-rulings.md#add-foes-to-a-fight), as advice, and
+[story turns](srd-5.2.1-story-turns.md#fights-the-story-brings), as the limit of
+a staged fight and as the XP of a completed quest.
+
 ## Source and offline proof
 
 The pinned English [SRD 5.2.1 PDF](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)

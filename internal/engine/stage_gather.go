@@ -73,7 +73,7 @@ func (e *Engine) gatherStage() Stage {
 }
 
 // gatherSRDStory refuses a free-text turn while an SRD 5.2.1 character can't
-// take one, and reads the check the storyteller is waiting for.
+// take one, and reads the check and the fight the storyteller is waiting for.
 func (e *Engine) gatherSRDStory(ctx context.Context, tc *TurnContext, state *game.GameState) error {
 	// Receipts of confirmed actions are found by this prefix.
 	if strings.HasPrefix(strings.TrimSpace(tc.PlayerInput), game.PreparedInputPrefix) {
@@ -106,6 +106,9 @@ func (e *Engine) gatherSRDStory(ctx context.Context, tc *TurnContext, state *gam
 		return PlayerCannotActError{Reason: "Finish the fight on the character sheet before the story continues."}
 	}
 	if state.AskedCheck, err = game.ReadAskedCheck(ctx, e.baseDB, tc.CampaignID); err != nil {
+		return err
+	}
+	if state.StagedFight, err = game.ReadStagedFight(ctx, e.baseDB, tc.CampaignID, state.Player.ID); err != nil {
 		return err
 	}
 	return nil
