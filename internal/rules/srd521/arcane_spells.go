@@ -157,6 +157,8 @@ func AfflictionTargets(spell string, slot int) int {
 		return max(1, slot-3)
 	case MassSuggestionSpell:
 		return MassSuggestionTargets
+	case BanishmentSpell:
+		return BanishmentTargets(slot)
 	}
 	return 1
 }
@@ -165,8 +167,12 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell:
 		return ConditionCharmed
+	case BanishmentSpell:
+		return ConditionIncapacitated
+	case ContagionSpell:
+		return ConditionPoisoned
 	case PowerWordStunSpell:
 		return ConditionStunned
 	case FleshToStoneSpell:
@@ -220,7 +226,7 @@ func AfflictionLine(spell, choice string) string {
 	case DominatePersonSpell, DominateMonsterSpell:
 		return "is Charmed by you while you concentrate, for the span your slot gives; your telepathic commands, the Reaction you may command and its save when it takes damage are not played yet"
 	}
-	return ""
+	return saveLine(spell, choice)
 }
 
 // Flesh to Stone's repeated saves (SRD 5.2.1 PDF p. 133). The successes and

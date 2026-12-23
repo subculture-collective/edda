@@ -308,6 +308,9 @@ type EncounterActor struct {
 	// the Lower Planes (hurl.go). It is away until its Incapacitated
 	// instance ends at the end of that Warlock's next turn.
 	HurledBy uuid.UUID `json:"hurled_by,omitzero"`
+	// Banished is the Banishment cast that holds the actor in a demiplane
+	// (save_spells.go): it is away until that spell ends on it.
+	Banished string `json:"banished,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
 	// and its source-bound condition instances, under the same JSON keys as
 	// stats.srd521_conditions. Standing from Prone costs half its speed.
@@ -1648,7 +1651,7 @@ func (e *Encounter) Grapple(grappler uuid.UUID, instance srd521.ConditionInstanc
 
 // EndGrapples ends each grapple whose grappler is Incapacitated or defeated,
 // or whose target is beyond its reach, and returns the ended instances. A
-// grapple tied to a creature outside the encounter ends too.
+// grapple tied to a creature outside the encounter, or away from it, ends too.
 func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 	var ended []srd521.ConditionInstance
 	for i := range e.Actors {
@@ -1658,7 +1661,7 @@ func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 				space := e.spaceBetween(a.ID.String(), held.ID.String())
 				if a.ID.String() == id && a.ID != held.ID && space != nil && space.DistanceFeet != nil {
 					c := a.Conditions
-					if a.HP <= 0 && !a.Player {
+					if a.HP <= 0 && !a.Player || e.Away(a.ID) || e.Away(held.ID) {
 						c.Incapacitated = true
 					}
 					return c, *space.DistanceFeet, true

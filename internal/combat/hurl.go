@@ -22,10 +22,12 @@ func (e *Encounter) Hurl(holder, warlock uuid.UUID, instance srd521.ConditionIns
 	}
 	a.HurledBy = warlock
 	e.AddTimed(TimedCondition{HolderID: holder, InstanceID: instance.ID, Source: instance.Source, EndsOn: warlock, SkipApplied: true})
+	e.EndGrapples()
 }
 
-// Away reports an actor that Hurl Through Hell sent away: no one can target it.
+// Away reports an actor that Hurl Through Hell or Banishment sent away: no one
+// can target it.
 func (e *Encounter) Away(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && a.HurledBy != uuid.Nil
+	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "")
 }

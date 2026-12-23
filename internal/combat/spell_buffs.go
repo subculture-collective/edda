@@ -226,11 +226,11 @@ func (e *Encounter) Cursed(id uuid.UUID) string {
 	return ""
 }
 
-// CursedSave reports a creature whose Bestow Curse names ability: it has
-// Disadvantage on saving throws with it.
+// CursedSave reports a creature whose Bestow Curse or Contagion names ability:
+// it has Disadvantage on saving throws with it.
 func (e *Encounter) CursedSave(id uuid.UUID, ability string) bool {
 	curse := e.Cursed(id)
-	return curse != "" && curse == ability
+	return curse != "" && curse == ability || e != nil && e.contagious(id, ability)
 }
 
 // Confused reports a creature that failed Confusion's save.
