@@ -76,9 +76,6 @@ func ApplyFaithAC(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if err := ApplyAuraOfLife(ctx, database, campaign, actor, now, sheet); err != nil {
 		return err
 	}
-	if err := ApplyAttunedItems(ctx, database, campaign, actor, sheet); err != nil {
-		return err
-	}
 	// Barkskin's floor comes last, over every other bonus.
 	return ApplyRangerSpellEffects(ctx, database, campaign, actor, now, sheet)
 }

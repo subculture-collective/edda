@@ -2,18 +2,17 @@ package srd521
 
 import (
 	"fmt"
-	"maps"
 	"slices"
+	"strings"
+	"sync"
 )
 
-// The Thief's item rules (SRD 5.2.1 PDF pp. 64, 94, 99, 102-103, 216, 223, 238
-// and 251; adapted, see Attribution): a Signal Whistle used with Utilize, the
-// Wand of Magic Detection, attunement to the four items the Thief's Use Magic
-// Device names, and the passive bonuses of the Cloak of Protection, the Ring
-// of Protection and the Gauntlets of Ogre Power. They are rules: each function
-// takes the trusted ItemFacts a caller read from durable server state, and an
-// item no fact vouches for is unavailable, never assumed. No inventory write,
-// action or control uses them yet.
+// The Thief's item rules (SRD 5.2.1 PDF pp. 64, 94, 99, 102-103, 238 and 251;
+// adapted, see Attribution): a Signal Whistle used with Utilize, the Wand of
+// Magic Detection, attunement and the Ring of Jumping. Each function takes the
+// trusted ItemFacts a caller read from durable server state, and an item no
+// fact vouches for is unavailable, never assumed. What an item gives while it
+// is worn is in magic_items.go.
 const (
 	ThievesToolsID         = "thieves-tools"
 	SignalWhistleID        = "signal-whistle"
@@ -228,9 +227,17 @@ type AttuneRequest struct {
 	FocusedShortRest, RestInterrupted, IdentifyRest bool
 }
 
-// attunableItems are the four items Edda knows the attunement protocol for.
-// It adds no item effect and infers no restriction an item prints.
-var attunableItems = []string{CloakOfProtectionID, GauntletsOfOgrePowerID, RingOfJumpingID, RingOfProtectionID}
+// attunableItems are the families of the items Edda plays that need
+// attunement. None of them restricts who can attune to it.
+var attunableItems = sync.OnceValue(func() map[string]bool {
+	families := map[string]bool{}
+	for key, effect := range wornEffects {
+		if family, _, _ := strings.Cut(key, "/"); effect.attune {
+			families[family] = true
+		}
+	}
+	return families
+})
 
 // AttunementLimit is how many items the sheet's holder can be attuned to: 3,
 // or 4 with the Thief's Use Magic Device.
@@ -246,7 +253,7 @@ func AttuneReason(sheet *CharacterSheet, current []Attunement, req AttuneRequest
 	switch {
 	case !req.Owned || req.Instance == "":
 		return "You can attune only to an item you own."
-	case !slices.Contains(attunableItems, req.ID):
+	case !Attunable(req.ID):
 		return "Edda does not attune to that item."
 	case slices.ContainsFunc(current, func(a Attunement) bool { return a.Instance == req.Instance }):
 		return "You are already attuned to that item."
@@ -350,74 +357,12 @@ func SpellJumpCost(distanceFeet int, usedThisTurn bool, movementLeft int) (int, 
 	return JumpMovementFeet, nil
 }
 
-// ---- Items that change the sheet while attuned and worn ----
-
 // worn says the item gives its bonus: the actor's own, attuned and worn.
 func (i ItemFacts) worn() bool { return i.Owned && i.Attuned && i.Worn }
 
-// ProtectionBonus is the +1 to Armor Class and every saving throw each
-// distinct item of protection gives: a Cloak of Protection and a Ring of
-// Protection, each owned, attuned and worn. A second item of the same kind
-// adds nothing, and a held or stowed one adds nothing. It returns the bonus
-// and the item kinds that gave it.
-func ProtectionBonus(items []ItemFacts) (int, []string) {
-	var kinds []string
-	for _, id := range []string{CloakOfProtectionID, RingOfProtectionID} {
-		if slices.ContainsFunc(items, func(i ItemFacts) bool { return i.ID == id && i.worn() }) {
-			kinds = append(kinds, id)
-		}
-	}
-	return len(kinds), kinds
-}
-
 func itemLabel(id string) string {
-	return map[string]string{CloakOfProtectionID: "Cloak of Protection", RingOfProtectionID: "Ring of Protection", GauntletsOfOgrePowerID: "Gauntlets of Ogre Power"}[id]
-}
-
-// WithProtectionItems returns a copy of the sheet with the Armor Class and
-// saving throw bonuses of its worn, attuned items of protection. It adds to no
-// attack roll or ability check and writes no base stat, so removing the item
-// and projecting again removes exactly its contribution.
-func WithProtectionItems(sheet *CharacterSheet, items []ItemFacts) *CharacterSheet {
-	bonus, kinds := ProtectionBonus(items)
-	if sheet == nil || bonus == 0 {
-		return sheet
+	if m, err := MagicListingFor(EquipmentIdentityForSlug(id)); err == nil {
+		return m.Name
 	}
-	out := *sheet
-	out.Defenses, out.Saves = maps.Clone(sheet.Defenses), maps.Clone(sheet.Saves)
-	for _, id := range kinds {
-		t := Term{Label: itemLabel(id), Value: 1, SourceID: prefix + "items/" + id}
-		out.Defenses["armor-class"] = derived(append(slices.Clone(out.Defenses["armor-class"].Derivation), t)...)
-		for name, save := range out.Saves {
-			out.Saves[name] = derived(append(slices.Clone(save.Derivation), t)...)
-		}
-	}
-	return &out
-}
-
-// WithGauntlets returns a copy of the sheet whose Strength is 19 while the
-// holder is attuned to and wears Gauntlets of Ogre Power and its own Strength
-// is lower. A Strength of 19 or more is kept, never lowered. The Strength
-// modifier, the Strength saving throw and Strength skills follow; the base
-// score is not written, so taking the gauntlets off restores the real one.
-func WithGauntlets(sheet *CharacterSheet, items []ItemFacts) *CharacterSheet {
-	if sheet == nil || !slices.ContainsFunc(items, func(i ItemFacts) bool { return i.ID == GauntletsOfOgrePowerID && i.worn() }) {
-		return sheet
-	}
-	strength := sheet.Abilities["strength"]
-	if strength.Score >= GauntletsStrength {
-		return sheet
-	}
-	delta := abilityModifier(GauntletsStrength) - strength.Modifier.Value
-	t := Term{Label: "Gauntlets of Ogre Power: Strength " + fmt.Sprint(GauntletsStrength), Value: delta, SourceID: prefix + "items/" + GauntletsOfOgrePowerID}
-	out := *sheet
-	out.Abilities, out.Saves, out.Skills = maps.Clone(sheet.Abilities), maps.Clone(sheet.Saves), maps.Clone(sheet.Skills)
-	out.Abilities["strength"] = Ability{Score: GauntletsStrength, Modifier: derived(append(slices.Clone(strength.Modifier.Derivation), t)...)}
-	out.Saves["strength"] = derived(append(slices.Clone(sheet.Saves["strength"].Derivation), t)...)
-	for skill, ability := range skillAbilities {
-		if ability == "strength" {
-			out.Skills[skill] = derived(append(slices.Clone(sheet.Skills[skill].Derivation), t)...)
-		}
-	}
-	return &out
+	return ""
 }

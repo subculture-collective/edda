@@ -52,7 +52,10 @@ type EquipmentReceipt struct {
 	Equipment    string `json:"equipment"`
 	// Held names a weapon, focus or spellbook taken in hand or put away. It is
 	// empty for armor and a Shield.
-	Held           string `json:"held,omitempty"`
+	Held string `json:"held,omitempty"`
+	// Name names magic armor or a worn magic item. It is empty for ordinary
+	// armor and an ordinary Shield, which Equipment names.
+	Name           string `json:"name,omitempty"`
 	EquippedBefore bool   `json:"equipped_before"`
 	EquippedAfter  bool   `json:"equipped_after"`
 	ACBefore       int    `json:"ac_before"`

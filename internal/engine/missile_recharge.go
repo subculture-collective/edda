@@ -57,7 +57,7 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 	if len(events) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id,player_character_id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity=1 AND properties->>'srd521_id'=$2 ORDER BY id FOR UPDATE`, campaign, srd521.MissileWandID)
+	rows, err := tx.Query(ctx, `SELECT id,player_character_id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity=1 AND (properties->>'srd521_id'=$2 OR properties->>'srd521_item'=$3) ORDER BY id FOR UPDATE`, campaign, srd521.MissileWandID, srd521.EquipmentIdentityForSlug(srd521.MissileWandID))
 	if err != nil {
 		return nil, err
 	}

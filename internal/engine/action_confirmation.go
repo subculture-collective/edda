@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1598,6 +1599,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		tool, label = "srd_equipment", prepared.Hands.Name
+	} else if prepared.Worn != nil {
+		if receipt, narrative, err = confirmWorn(ctx, tx, campaignID, pc, prepared); err != nil {
+			return nil, err
+		}
+		tool, label = "srd_equipment", prepared.Equipment.Name
 	} else if srd521.IsEquipment(request.Intent.Kind) {
 		if prepared.Equipment == nil || prepared.Build == nil {
 			return nil, ErrActionRefresh
@@ -1629,8 +1635,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := saveSpellClock(ctx, tx, campaignID, equipment.TimeAfter); err != nil {
 			return nil, err
 		}
-		receipt, tool, label = equipment, "srd_equipment", equipment.Equipment
-		narrative = fmt.Sprintf("%s %s saved; AC %d to %d; campaign time advanced %d seconds.", request.Intent.Kind, equipment.Equipment, equipment.ACBefore, equipment.ACAfter, equipment.TimeAfter-equipment.TimeBefore)
+		what := cmp.Or(equipment.Name, equipment.Equipment)
+		receipt, tool, label = equipment, "srd_equipment", what
+		narrative = fmt.Sprintf("%s %s saved; AC %d to %d; campaign time advanced %d seconds.", request.Intent.Kind, what, equipment.ACBefore, equipment.ACAfter, equipment.TimeAfter-equipment.TimeBefore)
 		if equipment.SpeedAfter != 0 {
 			narrative += fmt.Sprintf(" Speed %d to %d feet.", equipment.SpeedBefore, equipment.SpeedAfter)
 		}
@@ -2275,7 +2282,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		healing, err := srd521.ResolveHealingPotion(hp, maxHP, healDice)
+		healing, err := srd521.ResolveHealingPotion(prepared.Potion, hp, maxHP, healDice)
 		if err != nil {
 			return nil, err
 		}
@@ -2309,10 +2316,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt = healing
 		tool = "srd_consumable"
-		label = "Potion of Healing"
-		narrative = fmt.Sprintf("%s drinks a Potion of Healing: regains %d HP (%d to %d). One potion consumed; %d remain. Bonus action recorded; a supported encounter tracks its turn budget.", pc.Name, healing.Healing, healing.HPBefore, healing.HPAfter, healing.QuantityAfter)
+		label = healing.Item
+		narrative = fmt.Sprintf("%s drinks a %s: regains %d HP (%d to %d). One potion consumed; %d remain. Bonus action recorded; a supported encounter tracks its turn budget.", pc.Name, healing.Item, healing.Healing, healing.HPBefore, healing.HPAfter, healing.QuantityAfter)
 		if target != nil {
-			narrative = fmt.Sprintf("%s administers a Potion of Healing to %s: regains %d HP (%d to %d). One potion consumed; %d remain. Bonus Action recorded.", pc.Name, targetName, healing.Healing, healing.HPBefore, healing.HPAfter, healing.QuantityAfter)
+			narrative = fmt.Sprintf("%s administers a %s to %s: regains %d HP (%d to %d). One potion consumed; %d remain. Bonus Action recorded.", pc.Name, healing.Item, targetName, healing.Healing, healing.HPBefore, healing.HPAfter, healing.QuantityAfter)
 		}
 	} else if request.Intent.Kind == srd521.AbilityCheck && request.Intent.EntryID == game.EasyAthleticsEntry {
 		guidance, err := game.GuidanceCastID(ctx, tx, campaignID, pc.ID, "athletics", prepared.Clock)

@@ -222,7 +222,8 @@ func TestIntegrationUnconsciousAmbiguousWands(t *testing.T) {
 	f.must(err)
 	bad := equipItem(t, f.campaign, f.actor, "Broken", "misc", `{"srd521_id":"wand-of-magic-missiles","srd521_charges":"unknown"}`)
 	r := becomeUnconscious(t, f, false, nil)
-	if !slices.Equal(r.Condition.Unclassified, []string{bad.String(), stack.String()}) || !itemEquipped(t, bad) || !itemEquipped(t, stack) {
+	// A wand is in hand whatever its saved charges say; a stack isn't.
+	if !slices.Equal(r.Condition.Unclassified, []string{stack.String()}) || itemEquipped(t, bad) || !itemEquipped(t, stack) {
 		t.Fatal(r.Condition)
 	}
 }

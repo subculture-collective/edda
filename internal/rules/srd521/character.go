@@ -97,6 +97,9 @@ type CharacterSheet struct {
 	// species is the character's species record (species.go), nil on an
 	// isolated record that names none.
 	species *SpeciesRecord
+	// ownScores are the scores that a worn magic item sets, without the item
+	// (magic_items.go).
+	ownScores map[string]int
 	// Species is the species with its lineage, for example "Elf (Wood Elf)".
 	Species        string         `json:"species,omitempty"`
 	StartingScores string         `json:"starting_scores,omitempty"`
@@ -406,6 +409,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		return nil, err
 	}
 	sheet.Resistances = append(sheet.Resistances, derivedResistances...)
+	if err := applyWornItems(sheet, stats); err != nil {
+		return nil, err
+	}
 	exhaustion, err := DecodeExhaustion(stats)
 	if err != nil {
 		return nil, err

@@ -212,6 +212,26 @@ type ItemResponse struct {
 	Properties        map[string]any `json:"properties"`
 	Equipped          bool           `json:"equipped"`
 	Quantity          int            `json:"quantity"`
+	// MagicItem is set for a magic item Edda plays.
+	MagicItem *MagicItemResponse `json:"magic_item,omitempty"`
+}
+
+// MagicItemResponse says what a magic item does and how it is used, so clients
+// need no list of items of their own.
+type MagicItemResponse struct {
+	// ID is the item's family, such as "cloak-of-protection".
+	ID string `json:"id"`
+	// Gives says what the item does, without a full stop.
+	Gives string `json:"gives"`
+	// Worn says it is put on and taken off, and Held that it is held and put
+	// away. A potion is neither.
+	Worn bool `json:"worn,omitempty"`
+	Held bool `json:"held,omitempty"`
+	// NeedsAttunement says it gives nothing until its owner is attuned to it.
+	NeedsAttunement bool `json:"needs_attunement,omitempty"`
+	Attuned         bool `json:"attuned,omitempty"`
+	// Usable says it has a use of its own: an item-use action.
+	Usable bool `json:"usable,omitempty"`
 }
 
 // SessionLogEntry describes a single turn in the campaign history.

@@ -43,21 +43,21 @@ func TestResolveAllyStabilize(t *testing.T) {
 
 func TestResolveAdministeredPotion(t *testing.T) {
 	faces := zeroFaces{3, 4}
-	r, err := ResolveAdministeredPotion(0, 12, &faces)
+	r, err := ResolveAdministeredPotion(basicPotion, 0, 12, &faces)
 	if err != nil || r.HPBefore != 0 || r.RolledHealing != 9 || r.HPAfter != 9 || r.Healing != 9 {
 		t.Fatalf("from 0 HP: %+v %v", r, err)
 	}
 	faces = zeroFaces{4, 4}
-	if r, err := ResolveAdministeredPotion(0, 5, &faces); err != nil || r.HPAfter != 5 || r.Healing != 5 {
+	if r, err := ResolveAdministeredPotion(basicPotion, 0, 5, &faces); err != nil || r.HPAfter != 5 || r.Healing != 5 {
 		t.Fatalf("capped: %+v %v", r, err)
 	}
 	for name, hp := range map[string]int{"negative": -1, "over max": 13} {
-		if _, err := ResolveAdministeredPotion(hp, 12, &zeroFaces{1, 1}); err == nil {
+		if _, err := ResolveAdministeredPotion(basicPotion, hp, 12, &zeroFaces{1, 1}); err == nil {
 			t.Fatalf("%s accepted", name)
 		}
 	}
 	// Drinking one yourself still needs a conscious drinker.
-	if _, err := ResolveHealingPotion(0, 12, &zeroFaces{1, 1}); err == nil {
+	if _, err := ResolveHealingPotion(basicPotion, 0, 12, &zeroFaces{1, 1}); err == nil {
 		t.Fatal("self-use at 0 HP accepted")
 	}
 }

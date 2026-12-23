@@ -35,3 +35,27 @@ func confirmHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	}
 	return change, text, nil
 }
+
+// confirmWorn saves a previewed change of a worn magic item. The database
+// keeps the character's list of worn items in step with the record.
+func confirmWorn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction) (*srd521.EquipmentReceipt, string, error) {
+	change := prepared.Equipment
+	if change == nil {
+		return nil, "", ErrActionRefresh
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET equipped=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped=$5 AND quantity=1`, change.EquippedAfter, change.ItemID, campaignID, pc.ID, change.EquippedBefore)
+	if err != nil {
+		return nil, "", err
+	}
+	if tag.RowsAffected() != 1 {
+		return nil, "", ErrActionRefresh
+	}
+	text := fmt.Sprintf("You take off the %s.", change.Name)
+	if prepared.Worn.On {
+		text = fmt.Sprintf("You put on the %s.", change.Name)
+	}
+	if change.ACBefore != change.ACAfter {
+		text += fmt.Sprintf(" AC %d to %d.", change.ACBefore, change.ACAfter)
+	}
+	return change, text, nil
+}

@@ -44,16 +44,6 @@ type HeldObjects struct {
 // classifies them. An armor record without srd521_id is a Shield when its
 // name says so; other armor counts as worn.
 func ReadHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, lock bool) (HeldObjects, error) {
-	return readHeldObjects(ctx, database, campaignID, actorID, lock, false)
-}
-
-// ReadUnconsciousObjects includes the equipment positions established by
-// magic item rules. Attack and grapple admission keep their separate scope.
-func ReadUnconsciousObjects(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, lock bool) (HeldObjects, error) {
-	return readHeldObjects(ctx, database, campaignID, actorID, lock, true)
-}
-
-func readHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, lock, unconscious bool) (HeldObjects, error) {
 	var h HeldObjects
 	locking := ""
 	if lock {
@@ -74,23 +64,15 @@ func readHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 		}
 		item.Shield = kind == "armor" && (key == "shield" || key == "" && strings.Contains(strings.ToLower(item.Name), "shield"))
 		known, isHandItem := srd521.ReadHandItem(properties)
+		magic, isMagic := srd521.ReadMagicItem(properties)
 		item.Focus, item.properties = known.Focus, properties
 		switch {
 		case kind == "weapon", item.Shield, kind == "misc" && isHandItem && quantity == 1:
 			h.Drop = append(h.Drop, item)
+		case kind == "misc" && quantity == 1 && isMagic && magic.WornGear():
+			// Worn: it takes no hand and nothing drops it.
 		case kind != "armor":
 			// Never infer a position from a label, arbitrary flags or a stack.
-			if unconscious && kind == "misc" && quantity == 1 {
-				if record, ok := srd521.DecodeItemRecord(item.ID.String(), properties, true, true); ok && record.ID == key {
-					if record.Held {
-						h.Drop = append(h.Drop, item)
-						continue
-					}
-					if record.Worn {
-						continue
-					}
-				}
-			}
 			h.Unclassified = append(h.Unclassified, item)
 		}
 	}

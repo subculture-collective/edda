@@ -73,7 +73,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 		return nil, "", err
 	}
-	facts.MagicWeapon = prepared.MagicWeapon
+	facts.MagicWeapon, facts.MagicItem = prepared.MagicWeapon, prepared.MagicItem
 	facts.PactWeapon = prepared.PactWeapon
 	facts.SacredWeapon = prepared.SacredWeapon
 	preciseHunter(&facts, &factSources, sheet, target.ID, prepared.Clock)
@@ -150,7 +150,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, "", ErrActionRefresh
 		}
 		if choices := srd521.RollOptions(sheet, roll, rollFacts); choices != nil {
-			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
+			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, MagicItem: facts.MagicItem, PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
 		}
 	}
 	if own {

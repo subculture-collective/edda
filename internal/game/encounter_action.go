@@ -1336,7 +1336,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	case srd521.ActionSurge:
 	case srd521.EquipmentEquip, srd521.EquipmentRemove:
 		if result.Hands == nil {
-			return unavailable("Armor and Shields are changed outside encounters. Weapons and Spellcasting Foci can be held or put away on your turn.")
+			return unavailable("Armor, Shields and worn magic items are changed outside encounters. Weapons and Spellcasting Foci can be held or put away on your turn.")
 		}
 		if !p.Available {
 			return result, nil

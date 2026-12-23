@@ -463,6 +463,16 @@ export interface ItemResponse {
   properties: Record<string, unknown>;
   equipped: boolean;
   quantity: number;
+  /** Set for a magic item Edda plays. */
+  magic_item?: {
+    id: string;
+    gives: string;
+    worn?: boolean;
+    held?: boolean;
+    needs_attunement?: boolean;
+    attuned?: boolean;
+    usable?: boolean;
+  };
 }
 
 export interface SessionLogEntry {
@@ -1210,7 +1220,7 @@ export interface CasterLevelChoice {
 export interface AdvancementReceipt { bard_choices?: string; warlock_choices?: string; class_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }
 
 export interface EquipmentReceipt {
- rules_version: string; kind: string; item_id: string; equipment: string; held?: string;
+ rules_version: string; kind: string; item_id: string; equipment: string; name?: string; held?: string;
  equipped_before: boolean; equipped_after: boolean; ac_before: number; ac_after: number;
  speed_before?: number; speed_after?: number;
  time_before: number; time_after: number; expired?: Concentration;

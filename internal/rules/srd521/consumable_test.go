@@ -11,7 +11,7 @@ func TestHealingPotion(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dice := &attackDice{values: []int{1, 2}}
-			r, err := ResolveHealingPotion(tc.hp, tc.max, dice)
+			r, err := ResolveHealingPotion(basicPotion, tc.hp, tc.max, dice)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -24,8 +24,10 @@ func TestHealingPotion(t *testing.T) {
 		hp, max int
 		rolls   []int
 	}{{0, 12, nil}, {13, 12, nil}, {1, 12, []int{4}}, {1, 12, []int{-1}}} {
-		if _, err := ResolveHealingPotion(tc.hp, tc.max, &attackDice{values: tc.rolls}); err == nil {
+		if _, err := ResolveHealingPotion(basicPotion, tc.hp, tc.max, &attackDice{values: tc.rolls}); err == nil {
 			t.Fatal("unsupported state/dice accepted")
 		}
 	}
 }
+
+var basicPotion = HealingPotion{Name: "Potion of Healing", Count: 2, Sides: 4, Bonus: 2}

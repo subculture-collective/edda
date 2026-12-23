@@ -731,6 +731,15 @@ interface ItemResponse {
   properties: Record<string, unknown>;
   equipped: boolean;
   quantity: number;
+  magic_item?: {
+    id: string; // "cloak-of-protection"
+    gives: string; // "+1 to Armor Class and saving throws while you wear it; …"
+    worn: boolean; // put on and taken off
+    held: boolean; // held in a hand and put away
+    needs_attunement: boolean;
+    attuned: boolean;
+    usable: boolean; // has an action of its own (item-use)
+  };
 }
 
 interface SessionHistoryResponse {

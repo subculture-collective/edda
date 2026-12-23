@@ -29,6 +29,30 @@ func (e *Engine) PreviewItemUse(ctx context.Context, campaign, id uuid.UUID) (*g
 	return prepared.Preview, nil
 }
 
+// PreviewAttune prepares attuning to an owned magic item, or ending the
+// attunement, over a Short Rest.
+func (e *Engine) PreviewAttune(ctx context.Context, campaign, id uuid.UUID, end bool) (*game.ActionPreview, error) {
+	kind := srd521.ItemAttune
+	if end {
+		kind = srd521.ItemUnattune
+	}
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind, EntryID: id.String()})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
+// PreviewPotion prepares drinking an owned Potion of Healing or giving it to
+// one of the preview's targets.
+func (e *Engine) PreviewPotion(ctx context.Context, campaign, id uuid.UUID) (*game.ActionPreview, error) {
+	prepared, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: srd521.ConsumableUse, EntryID: id.String()})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}
+
 func unpackEquipment(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan *game.ItemPlan, request PreparedAction, r *srd521.ItemReceipt) (*srd521.ItemReceipt, error) {
 	p := plan.Pack
 	if request.Intent.Kind != srd521.ItemUse || request.Intent.EntryID != plan.ItemID.String()+":unpack" || plan.Quantity < 1 {

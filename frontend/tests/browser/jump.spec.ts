@@ -13,7 +13,7 @@ for (const width of [1440, 390]) {
     const jumpIntent = { actor_id: 'hero', kind: 'combat-jump', entry_id: '20' };
     const dismissIntent = { actor_id: 'hero', kind: 'jump-dismiss' };
     await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [
-      { id: 'ring', name: 'Ring of Jumping', item_type: 'misc', rarity: 'uncommon', description: 'A ring.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: true, properties: { srd521_id: 'ring-of-jumping', srd521_attuned: true } },
+      { id: 'ring', name: 'Ring of Jumping', item_type: 'misc', rarity: 'uncommon', description: 'A ring.', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: true, properties: { srd521_id: 'ring-of-jumping', srd521_attuned: true }, magic_item: { id: 'ring-of-jumping', gives: 'you can cast Jump on yourself with a Bonus Action while you wear it; you must be attuned to it', worn: true, needs_attunement: true, attuned: true, usable: true } },
     ] }));
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
       ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, prone: false, capabilities: active ? [{ id: 'jump', label: 'Jump', playable: true, source_id: 'srd-5.2.1:content/spells/jump' }] : [] },

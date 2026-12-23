@@ -36,7 +36,10 @@ type storyteller struct {
 	replies []llm.Response
 	systems []string
 	offered [][]string
-	fail    bool
+	// heard is what each request said after the system message, tool answers
+	// included.
+	heard []string
+	fail  bool
 }
 
 func (s *storyteller) Complete(_ context.Context, messages []llm.Message, available []llm.Tool) (*llm.Response, error) {
@@ -49,6 +52,11 @@ func (s *storyteller) Complete(_ context.Context, messages []llm.Message, availa
 		names = append(names, tool.Name)
 	}
 	s.offered = append(s.offered, names)
+	var heard strings.Builder
+	for _, message := range messages[1:] {
+		heard.WriteString(message.Content + "\n")
+	}
+	s.heard = append(s.heard, heard.String())
 	if len(s.replies) == 0 {
 		return &llm.Response{Content: "The wind turns.\n\nChoices:\n1. Wait.\n2. Look.\n3. Listen."}, nil
 	}
@@ -90,7 +98,7 @@ func (f *storyFixture) storyEngine() *engine.Engine {
 
 func (f *storyFixture) say(input string, replies ...llm.Response) *engine.TurnResult {
 	f.t.Helper()
-	f.model.replies, f.model.systems, f.model.offered = replies, nil, nil
+	f.model.replies, f.model.systems, f.model.offered, f.model.heard = replies, nil, nil, nil
 	result, err := f.storyEngine().ProcessTurn(f.t.Context(), f.campaign, input)
 	f.must(err)
 	return result

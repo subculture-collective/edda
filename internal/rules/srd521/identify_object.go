@@ -123,3 +123,13 @@ func IdentifyPinnedItem(id string, item ItemRecord) (IdentifiedObject, bool) {
 	}
 	return r, true
 }
+
+// IdentifyMagicItem describes any other magic item Edda plays, from its record.
+func IdentifyMagicItem(properties []byte) (IdentifiedObject, bool) {
+	item, ok := ReadMagicItem(properties)
+	if !ok || !item.Playable() {
+		return IdentifiedObject{}, false
+	}
+	gives, attunement := item.Gives(), item.NeedsAttunement()
+	return IdentifiedObject{Name: item.Name, Properties: []string{strings.ToUpper(gives[:1]) + gives[1:] + "."}, AttunementRequired: &attunement, Ongoing: []string{}}, true
+}

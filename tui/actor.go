@@ -40,6 +40,7 @@ var actorCommands = map[string]bool{
 	"/acid-arrow": false, "/bless": false, "/counterspell": false, "/death-save": false, "/spell": false,
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/jump": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/scroll-light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
+	"/don": false, "/doff": false, "/hold": false, "/stow": false, "/attune": false, "/unattune": false, "/drink": false,
 	"/unpack": false, "/item": false, "/ally-aid": false, "/first-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
 	"/berry-eat":  false,
 	"/pact-blade": false,

@@ -94,7 +94,16 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 				}
 			}
 		}
-		if err == pgx.ErrNoRows || json.Unmarshal(properties, &props) != nil || (props.ID != "potion-of-healing" && !exactPurchase) {
+		known := exactPurchase
+		if exactPurchase {
+			result.Potion, err = srd521.HealingPotionFor(srd521.HealingPotionIdentity)
+			if err != nil {
+				return nil, err
+			}
+		} else if err == nil {
+			result.Potion, known = srd521.ReadHealingPotion(properties)
+		}
+		if !known {
 			p.Reason = "Only a Potion of Healing you carry can be administered to you."
 			return result, nil
 		}
@@ -183,7 +192,7 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		p.Costs = []ActionCost{{ResourceID: "healers-kit-use:" + kitID.String(), Amount: 1}}
 		p.SourceIDs = []string{srd521.HealersKitSource, "srd-5.2.1:content/actions/utilize", "srd-5.2.1:content/rules-glossary/stable"}
 	} else if potion {
-		p.Options = []string{fmt.Sprintf("The chosen ally takes one of your Potions of Healing (quantity %d) and, as a Bonus Action, gives it to you: you regain 2d4 + 2 HP, capped at %d. Unconscious ends, Prone remains and the Death Saving Throw counts reset. %s", result.Quantity, pc.MaxHP, round)}
+		p.Options = []string{fmt.Sprintf("The chosen ally takes one of your Potions of Healing (quantity %d) and, as a Bonus Action, gives it to you: you regain %s HP, capped at %d. Unconscious ends, Prone remains and the Death Saving Throw counts reset. %s", result.Quantity, result.Potion.Heals(), pc.MaxHP, round)}
 		p.Costs = []ActionCost{{ResourceID: "item:" + intent.EntryID, Amount: 1}}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/potion-of-healing", "srd-5.2.1:content/damage/healing", "srd-5.2.1:content/damage/falling-unconscious"}
 	} else {

@@ -412,12 +412,24 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		cost("bonus")
 	case srd521.SpellScrollID:
 		return prepareScroll(pc, sheet, plan, result)
-	case srd521.CloakOfProtectionID, srd521.RingOfProtectionID, srd521.GauntletsOfOgrePowerID:
-		return "This item has no action: it works while you wear it and are attuned to it."
 	default:
-		return "Edda does not activate that item."
+		return noItemAction(plan.Properties)
 	}
 	return ""
+}
+
+// noItemAction says why an item can't be used as an action.
+func noItemAction(properties []byte) string {
+	item, ok := srd521.ReadMagicItem(properties)
+	switch {
+	case !ok || !item.Playable():
+		return "Edda does not activate that item."
+	case item.NeedsAttunement():
+		return "This item has no action: it works while you wear it and are attuned to it."
+	case item.WornGear() || item.Armor():
+		return "This item has no action: it works while you wear it."
+	}
+	return "This item has no action of its own: " + item.Gives() + "."
 }
 
 // itemDetectMagicNote says what an item's Detect Magic keeps.
@@ -503,34 +515,4 @@ func (s *StoredAction) SpendKind(intent ActionIntent) string {
 		return s.Hands.spendKind()
 	}
 	return SpendKind(intent)
-}
-
-// ApplyAttunedItems adds what the actor's worn, attuned items give: a Cloak
-// and a Ring of Protection +1 to Armor Class and saving throws each, and
-// Gauntlets of Ogre Power Strength 19. An item that is not equipped or not
-// attuned gives nothing, and the base stats are never written.
-func ApplyAttunedItems(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, sheet *srd521.CharacterSheet) error {
-	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND equipped AND properties->'`+srd521.ItemAttunedKey+`'='true'::jsonb ORDER BY id`, campaign, actor)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	var items []srd521.ItemFacts
-	for rows.Next() {
-		var id uuid.UUID
-		var properties []byte
-		if err := rows.Scan(&id, &properties); err != nil {
-			return err
-		}
-		if record, ok := srd521.DecodeItemRecord(id.String(), properties, true, true); ok {
-			items = append(items, record.ItemFacts)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if len(items) > 0 && sheet != nil {
-		*sheet = *srd521.WithGauntlets(srd521.WithProtectionItems(sheet, items), items)
-	}
-	return nil
 }

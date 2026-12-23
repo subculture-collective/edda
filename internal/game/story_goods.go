@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -292,9 +293,22 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	receipt := uuid.New()
-	name, itemType, description := gift.Name, string(domain.ItemTypeQuest), &gift.Description
+	name, itemType, rarity, description := gift.Name, string(domain.ItemTypeQuest), "common", &gift.Description
 	properties := map[string]any{StoryItemKey: true}
-	if gift.Equipment != "" {
+	magic, isMagic, err := srd521.MagicGiftNamed(cmp.Or(gift.Equipment, gift.Name))
+	if err != nil {
+		return nil, err
+	}
+	if isMagic && gift.Equipment != "" {
+		if err := s.magicGiftAllowed(ctx, campaign, pc, magic, gift.Quantity); err != nil {
+			return nil, err
+		}
+		name, itemType, rarity, description = magic.Item.Name, magic.Item.Listing.ItemType(), magic.Item.Listing.Rarity, nil
+		properties = magic.Properties
+		properties["srd521_acquisition"] = map[string]any{"kind": givenItemKind, "receipt": receipt}
+	} else if isMagic {
+		return nil, fmt.Errorf("%s is a magic item; give it as equipment, or give this object a name of its own", magic.Item.Name)
+	} else if gift.Equipment != "" {
 		listed, err := srd521.StoryGiftNamed(gift.Equipment)
 		if err != nil {
 			return nil, fmt.Errorf("%w. Give an object that matters only to the story with a name and a description", err)
@@ -325,14 +339,57 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	var item uuid.UUID
-	if err := s.db.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,'common',false,$6,$7) RETURNING id`,
-		dbutil.ToPgtype(campaign), actor, name, description, itemType, gift.Quantity, encoded).Scan(&item); err != nil {
+	if err := s.db.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,$6,false,$7,$8) RETURNING id`,
+		dbutil.ToPgtype(campaign), actor, name, description, itemType, rarity, gift.Quantity, encoded).Scan(&item); err != nil {
 		return nil, fmt.Errorf("give %s: %w", name, err)
 	}
-	if err := s.itemReceipt(ctx, campaign, actor, receipt, StoryItemReceipt, map[string]any{"item_id": item, "name": name, "quantity": gift.Quantity, "properties": json.RawMessage(encoded), "reason": gift.Reason}); err != nil {
+	operands := map[string]any{"item_id": item, "name": name, "quantity": gift.Quantity, "properties": json.RawMessage(encoded), "reason": gift.Reason}
+	result := map[string]any{"item_id": item.String(), "name": name, "quantity": gift.Quantity, "reason": gift.Reason}
+	if isMagic {
+		result["gives"] = magic.Item.Gives()
+		if magic.Permanent() {
+			operands[permanentGiftKey] = true
+		}
+	}
+	if err := s.itemReceipt(ctx, campaign, actor, receipt, StoryItemReceipt, operands); err != nil {
 		return nil, err
 	}
-	return map[string]any{"item_id": item.String(), "name": name, "quantity": gift.Quantity, "reason": gift.Reason}, nil
+	return result, nil
+}
+
+const (
+	// permanentGiftKey marks the receipt of a given magic item that isn't used
+	// up.
+	permanentGiftKey = "permanent_magic_item"
+	// maxGivenPotions is how many magic potions one gift can hold.
+	maxGivenPotions = 2
+)
+
+// magicGiftAllowed says why the storyteller can't give a magic item now. The
+// source leaves treasure to the GM: these limits are Edda's own. A rarity
+// starts at a character level, and the story gives at most as many permanent
+// magic items as the character has levels.
+func (s *StoryService) magicGiftAllowed(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, gift srd521.MagicGift, quantity int) error {
+	if from := gift.FromLevel(); pc.Level < from {
+		return fmt.Errorf("%s is %s: it is for characters of level %d or higher, and this one is level %d", gift.Item.Name, gift.Rarity(), from, pc.Level)
+	}
+	if !gift.Permanent() {
+		if quantity > maxGivenPotions {
+			return fmt.Errorf("give at most %d of %s at once", maxGivenPotions, gift.Item.Name)
+		}
+		return nil
+	}
+	if quantity > 1 {
+		return fmt.Errorf("give one %s at a time", gift.Item.Name)
+	}
+	var given int
+	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM srd521_coin_receipts WHERE campaign_id=$1 AND character_id=$2 AND kind=$3 AND operands->$4='true'::jsonb`, dbutil.ToPgtype(campaign), pc.ID, StoryItemReceipt, permanentGiftKey).Scan(&given); err != nil {
+		return fmt.Errorf("count the magic items given: %w", err)
+	}
+	if given >= pc.Level {
+		return fmt.Errorf("the story has already given this level %d character %d lasting magic items, one for each level; give the next one after a level, or give a potion", pc.Level, given)
+	}
+	return nil
 }
 
 func (s *StoryService) itemReceipt(ctx context.Context, campaign, actor, id uuid.UUID, kind string, operands map[string]any) error {
@@ -376,8 +433,12 @@ func (s *StoryService) carriedItems(ctx context.Context, campaign, actor uuid.UU
 
 // storyItemKeys are the properties of an item that the storyteller can take
 // away: ordinary equipment, a Potion of Healing or a story object. Any other
-// rules property belongs to something the sheet keeps track of.
-var storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", AmmunitionUnitKey, StoryItemKey}
+// rules property belongs to something the sheet keeps track of. magicItemKeys
+// are the further ones of a magic item Edda plays.
+var (
+	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", AmmunitionUnitKey, StoryItemKey}
+	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey}
+)
 
 // TakeItem removes an item the character gave away, used up or dropped.
 func (s *StoryService) TakeItem(ctx context.Context, campaign, actor uuid.UUID, loss tools.ItemLoss) (map[string]any, error) {
@@ -462,9 +523,11 @@ func (s *StoryService) keptItems(ctx context.Context, campaign, actor uuid.UUID,
 	for _, item := range items {
 		var keys map[string]json.RawMessage
 		_ = json.Unmarshal(item.properties, &keys)
-		ordinary := item.rarity == "common" && !item.identity.Unreadable && !item.identity.Crafted
+		magic, isMagic := srd521.ReadMagicItem(item.properties)
+		isMagic = isMagic && magic.Playable()
+		ordinary := (item.rarity == "common" || isMagic) && !item.identity.Unreadable && !item.identity.Crafted
 		for key := range keys {
-			ordinary = ordinary && slices.Contains(storyItemKeys, key)
+			ordinary = ordinary && (slices.Contains(storyItemKeys, key) || isMagic && slices.Contains(magicItemKeys, key))
 		}
 		packed, err := BackpackItemReason(gear, item.id)
 		if err != nil {
@@ -482,6 +545,8 @@ func (s *StoryService) keptItems(ctx context.Context, campaign, actor uuid.UUID,
 			kept[item.id] = item.name + " is packed away; the player has to take it out on the character sheet first"
 		case slices.ContainsFunc(valuables, func(r EconomyRecord) bool { return r.Subject == item.id.String() }):
 			kept[item.id] = item.name + " has a recorded value; the player sells it on the character sheet"
+		case isMagic && magic.Attuned:
+			kept[item.id] = "the character is attuned to " + item.name + "; the player has to end the attunement on the character sheet first"
 		case !ordinary:
 			kept[item.id] = "the rules engine keeps track of " + item.name + ", so it can't leave the character this way"
 		}

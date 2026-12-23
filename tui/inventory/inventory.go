@@ -132,7 +132,12 @@ func itemLines(item domain.Item) []string {
 			lines = append(lines, styles.Body.Render("  "+strconv.Quote(key)+": "+string(value)))
 		}
 	}
-	if fields["srd521_id"] == srd521.MissileWandID {
+	magic, isMagic := srd521.ReadMagicItem(item.Properties)
+	isMagic = isMagic && magic.Playable()
+	if isMagic {
+		lines = append(lines, styles.Body.Render("  "+magic.Name+": "+magic.Gives()+"."))
+	}
+	if isMagic && magic.Family == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
 	if fields["srd521_id"] == srd521.SpellScrollID && item.ID != uuid.Nil {
@@ -143,9 +148,20 @@ func itemLines(item domain.Item) []string {
 		}
 	}
 	// These rows already come from the current actor's private inventory.
-	if item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil &&
-		item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable && fields["srd521_id"] == "potion-of-healing" {
-		lines = append(lines, styles.Body.Render("  /ally-aid potion "+item.ID.String()+" lists authorized helpers at 0 HP."))
+	owned := item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil
+	if _, potion := srd521.ReadHealingPotion(item.Properties); owned && potion && item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable {
+		lines = append(lines, styles.Body.Render("  /drink "+item.ID.String()),
+			styles.Body.Render("  /ally-aid potion "+item.ID.String()+" lists authorized helpers at 0 HP."))
+	}
+	if owned && isMagic && magic.NeedsAttunement() {
+		cmd := "/attune "
+		if magic.Attuned {
+			cmd = "/unattune "
+		}
+		lines = append(lines, styles.Body.Render("  "+cmd+item.ID.String()+" takes a Short Rest."))
+	}
+	if owned && isMagic && magic.Usable() {
+		lines = append(lines, styles.Body.Render("  /item "+item.ID.String()+" uses it."))
 	}
 	if item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil &&
 		item.Quantity == 1 && !item.Equipped && item.ItemType == domain.ItemTypeMisc && item.Rarity == "common" &&

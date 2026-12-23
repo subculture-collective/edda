@@ -74,6 +74,12 @@ func (r *packRequest) command() string {
 	if srd521.IsEquipment(r.Intent.Kind) {
 		return "equipment"
 	}
+	if r.Intent.Kind == srd521.ItemAttune || r.Intent.Kind == srd521.ItemUnattune {
+		return "attune"
+	}
+	if r.Intent.Kind == srd521.ConsumableUse {
+		return "drink"
+	}
 	if r.Intent.Kind == srd521.HeroicWarrior {
 		return "heroic-warrior"
 	}
@@ -178,6 +184,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		if m.p.Intent.Kind == srd521.FirstAid {
 			command, what, usage = "first-aid", "first aid", "/first-aid TARGET-ID"
 		}
+		if m.p.Intent.Kind == srd521.ConsumableUse {
+			command, what, usage = "drink", "potion", "/drink POTION-ID TARGET-ID"
+		}
 		if m.p.Intent.Kind == srd521.OilDouse {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
 		}
@@ -229,7 +238,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		a.turnBusy = false
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.DrinkGreaterPotionSuffix) || m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
+			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.DrinkGreaterPotionSuffix) || m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || srd521.IsItemActivation(m.p.Intent.Kind) && m.p.Intent.Kind != srd521.ItemUse || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -262,7 +271,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/attune", "/unattune", "/confirm-attune", "/cancel-attune", "/drink", "/confirm-drink", "/cancel-drink", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -574,7 +583,47 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /don or /doff ARMOR-ID for armor and Shields, and /hold or /stow ITEM-ID for weapons and Spellcasting Foci. The inventory lists the IDs.")
+			a.systemSay("Use /don or /doff ITEM-ID for armor, Shields and worn magic items, and /hold or /stow ITEM-ID for weapons, wands and Spellcasting Foci. The inventory lists the IDs.")
+			return nil, true
+		}
+		if f[0] == "/attune" || f[0] == "/unattune" {
+			reader, supported := a.engine.(interface {
+				PreviewAttune(context.Context, uuid.UUID, uuid.UUID, bool) (*game.ActionPreview, error)
+			})
+			if supported && len(f) == 2 {
+				if id, err := uuid.Parse(f[1]); err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewAttune(ctx, campaign, id, f[0] == "/unattune")
+						return packPreparedMsg{campaign, p, err}
+					}, true
+				}
+			}
+			a.systemSay("Use /attune or /unattune ITEM-ID. It takes a Short Rest. The inventory lists the IDs.")
+			return nil, true
+		}
+		if f[0] == "/drink" {
+			reader, supported := a.engine.(interface {
+				PreviewPotion(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
+			})
+			if supported && (len(f) == 2 || len(f) == 3) {
+				id, err := uuid.Parse(f[1])
+				var target uuid.UUID
+				if err == nil && len(f) == 3 {
+					target, err = uuid.Parse(f[2])
+				}
+				if err == nil {
+					a.turnBusy = true
+					return func() tea.Msg {
+						p, err := reader.PreviewPotion(ctx, campaign, id)
+						if p != nil && len(f) == 2 {
+							target = p.Intent.ActorID
+						}
+						return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, err}, target}
+					}, true
+				}
+			}
+			a.systemSay("Use /drink POTION-ID, or /drink POTION-ID TARGET-ID to give it to someone else.")
 			return nil, true
 		}
 		if f[0] == "/consult" {

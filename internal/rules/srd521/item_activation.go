@@ -62,6 +62,8 @@ type ScrollFacts struct {
 // holds, if any.
 type ItemRecord struct {
 	ItemFacts
+	// Name is what players call the item.
+	Name   string
 	Cursed bool
 	Scroll *ScrollFacts
 	// Scribe is what a scribed scroll saved of its scribe. A found scroll has
@@ -90,7 +92,13 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	if json.Unmarshal(properties, &p) != nil {
 		return ItemRecord{}, false
 	}
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Cursed: p.Cursed}
+	// A magic item is known by its own family, also when its record names the
+	// armor or weapon it is made from.
+	magic, isMagic := ReadMagicItem(properties)
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged}, Name: ItemLabel(p.ID), Cursed: p.Cursed}
+	if isMagic && magic.Playable() {
+		r.ID, r.Name = magic.Family, magic.Name
+	}
 	if p.Scroll != nil && p.Scroll.Level != nil {
 		r.Scroll = &ScrollFacts{Spell: p.Scroll.Spell, Level: *p.Scroll.Level}
 	}
@@ -102,16 +110,12 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		}
 	}
 	// Equipped alone cannot tell whether an object is held or worn. Only
-	// assign the position required by an existing item activation or benefit.
-	if equipped && owned {
-		switch p.ID {
-		case MissileWandID, WandOfMagicDetectionID:
-			r.Held = true
-		case CloakOfProtectionID, GauntletsOfOgrePowerID, RingOfJumpingID, RingOfProtectionID:
-			r.Worn = true
-		}
+	// assign the position the item's own rules require.
+	if equipped && owned && isMagic {
+		_, r.Held = magic.handItem()
+		_, r.Worn = magic.worn()
 	}
-	if p.ID == MissileWandID && r.Charges == nil {
+	if r.ID == MissileWandID && r.Charges == nil {
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(properties, &fields) != nil || fields[ItemChargesKey] != nil {
 			return ItemRecord{}, false
@@ -119,7 +123,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		full := MissileWandMax
 		r.Charges = &full
 	}
-	if p.ID == WandOfMagicDetectionID && r.Charges == nil {
+	if r.ID == WandOfMagicDetectionID && r.Charges == nil {
 		full := WandMaxCharges
 		r.Charges = &full
 	}
@@ -127,7 +131,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 }
 
 // Attunable says Edda knows the attunement protocol for the item.
-func Attunable(id string) bool { return slices.Contains(attunableItems, id) }
+func Attunable(id string) bool { return attunableItems()[id] }
 
 // UnattuneReason names why a Short Rest can't end the attunement now, or "".
 func UnattuneReason(item ItemRecord) string {

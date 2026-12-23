@@ -66,7 +66,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 		return err
 	}
-	facts.MagicWeapon = prepared.MagicWeapon
+	facts.MagicWeapon, facts.MagicItem = prepared.MagicWeapon, prepared.MagicItem
 	ac, err := targetArmorClass(ctx, tx, campaignID, second, prepared.Clock)
 	if err != nil {
 		return err

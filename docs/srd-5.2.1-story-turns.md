@@ -10,12 +10,12 @@ character sheet and never by the storyteller.
 | It can | It can't |
 |---|---|
 | Create and move people, places, peoples and quests | Change Hit Points, conditions or levels |
-| Record facts and lore, search past events | Cast spells or give magic items, except a Potion of Healing |
+| Record facts and lore, search past events | Cast spells |
 | Move the party between places, with its travel time | Decide that someone is hurt or dies |
 | Advance the clock | Finish a rest |
 | Ask for one ability check or saving throw | Roll a die or tell you the DC |
 | Put a fight in front of you | Start or play the fight |
-| Give experience, coins and items, within limits | Take coins, or an item you didn't part with |
+| Give experience, coins, items and magic items, within limits | Take coins, or an item you didn't part with |
 | Name a price and open a shop | Pay, buy or sell for you |
 
 `internal/tools/rules_guard.go` lists the tools it may call. The registry
@@ -139,12 +139,29 @@ it:
   starting equipment. One gift holds at most 10 of an item, or 50 pieces of
   ammunition, and is worth no more than a [gift of coins](#experience-and-coins-from-the-story)
   at your level.
+- A magic item that Edda plays: the ones [you wear and
+  hold](item-activation.md#magic-items-you-wear-and-hold), and Greater, Superior
+  and Supreme Potions of Healing. You put it on, hold it, attune to it or drink it
+  on the sheet.
 - An object that matters only to the story, such as a letter or a key. It has a
   name and a description you can read, weighs nothing and has no effect in the
   rules.
 
+The SRD leaves treasure to the GM, so these limits on magic items are Edda's:
+
+| Rarity | From character level |
+|---|---|
+| Uncommon | 1 |
+| Rare | 5 |
+| Very rare | 11 |
+| Legendary | 17 |
+
+The story gives lasting magic items one at a time, and never more of them than the
+character has levels. One gift holds at most two potions. When the storyteller
+names a magic item that Edda doesn't play, the server refuses it and says why.
+
 `take_item` removes something you give away, use up, leave behind or drop in what
-you write. The server refuses it for what you wear or hold, what is packed away or
+you write. The server refuses it for what you wear, hold or are attuned to, what is packed away or
 loaded on an animal, coins, and anything else the rules engine keeps track of. You
 part with those on the sheet first.
 
@@ -182,6 +199,6 @@ instead of a story turn. See [that request](srd-5.2.1-text-actions.md).
 
 ## Not yet
 
-The storyteller can't give you magic items other than a Potion of Healing. It
+The storyteller can give only the magic items that Edda plays. It
 answers the sheet's questions about a scene only when you ask it to. Creatures it
 stages stand in the open with no cover, and nobody is surprised.

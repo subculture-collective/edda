@@ -15,7 +15,7 @@ const (
 )
 
 // HandItem is what an item record is once it is in a hand: a weapon, a
-// Spellcasting Focus or, for a staff, both.
+// Spellcasting Focus or, for a staff, both. A magic wand is neither.
 type HandItem struct {
 	Slug string
 	Name string
@@ -84,8 +84,11 @@ func recordSlug(properties []byte) (slug string, both bool) {
 }
 
 // ReadHandItem reads what a record is in the hand. It is false for a record
-// that is neither a weapon nor a hand-held focus.
+// that is neither a weapon, a hand-held focus nor a magic wand Edda plays.
 func ReadHandItem(properties []byte) (HandItem, bool) {
+	if magic, ok := ReadMagicItem(properties); ok {
+		return magic.handItem()
+	}
 	slug, both := recordSlug(properties)
 	if weapon, ok := LookupWeapon(slug); ok {
 		return HandItem{Slug: slug, Name: weapon.Name, Weapon: weapon.ID, SourceID: weapon.SourceID}, true

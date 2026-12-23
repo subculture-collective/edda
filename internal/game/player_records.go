@@ -65,7 +65,7 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.InstantSummonsObjectKey)
 	delete(fields, srd521.InstantSummonsGemKey)
 	delete(fields, srd521.ScriptItemKey)
-	if fields["srd521_id"] == srd521.MissileWandID {
+	if item, ok := srd521.ReadMagicItem(raw); ok && item.Family == srd521.MissileWandID {
 		delete(fields, srd521.ItemChargesKey)
 		delete(fields, srd521.ItemRechargedKey)
 	}

@@ -61,13 +61,16 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	p.Available = false
 	p.Modifier = nil
-	p.Reason = "Only armor, a Shield, a weapon, a Spellcasting Focus or your spellbook can be worn or held."
+	p.Reason = "Only armor, a Shield, a weapon, a Spellcasting Focus, your spellbook or a magic item Edda plays can be worn or held."
 	id, err := uuid.Parse(intent.EntryID)
 	if err != nil {
 		return r, nil
 	}
 	if hands, err := prepareHands(ctx, database, campaign, pc, intent, p, id, lock); err != nil || hands != nil {
 		return hands, err
+	}
+	if worn, err := prepareWorn(ctx, database, campaign, pc, intent, p, id, lock); err != nil || worn != nil {
+		return worn, err
 	}
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return r, nil
@@ -107,33 +110,30 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	worn, suits, shields := "none", 0, 0
 	for n := range items {
 		i := &items[n]
-		key := equipmentActivationKey(i.Properties)
+		key, _, ok := wearable(i.Rarity, i.Properties)
 		if i.ID == id {
 			selected = i
-			if i.Type != "armor" || i.Rarity != "common" || i.Quantity != 1 || !srd521.IsWearable(key) {
+			if i.Type != "armor" || i.Quantity != 1 || !ok {
 				return r, nil
 			}
 		}
 		if !i.Equipped || i.Type != "armor" {
 			continue
 		}
-		if i.Quantity != 1 || i.Rarity != "common" {
+		if i.Quantity != 1 || !ok {
 			return r, nil
 		}
-		switch {
-		case key == "shield":
+		if key == "shield" {
 			shields++
-		case srd521.IsWearable(key):
+		} else {
 			suits++
 			worn = key
-		default:
-			return r, nil
 		}
 	}
 	if selected == nil || suits > 1 || shields > 1 {
 		return r, nil
 	}
-	held, err := ReadUnconsciousObjects(ctx, database, campaign.ID, pc.ID, lock)
+	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +147,9 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		p.Reason = "The inventory and the character record disagree about what is worn, so equipment can’t change here."
 		return r, nil
 	}
-	key := equipmentActivationKey(selected.Properties)
-	if key == "shield" && readItemIdentity(selected.Properties).Bought {
+	key, name, _ := wearable(selected.Rarity, selected.Properties)
+	magic := selected.Rarity != "common"
+	if key == "shield" && !magic && readItemIdentity(selected.Properties).Bought {
 		verified, err := verifyPurchasedShield(ctx, database, campaign.ID, pc.ID, id, selected.Properties)
 		if err != nil {
 			return nil, err
@@ -210,11 +211,27 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		p.Reason = err.Error()
 		return r, nil
 	}
-	stats, err := json.Marshal(map[string]any{"srd521": e.Build})
+	var stats map[string]json.RawMessage
+	if err = json.Unmarshal(pc.Stats, &stats); err != nil {
+		return nil, err
+	}
+	if stats["srd521"], err = json.Marshal(e.Build); err != nil {
+		return nil, err
+	}
+	changed, err := json.Marshal(stats)
 	if err != nil {
 		return nil, err
 	}
-	after, err := srd521.Project(stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	what := key
+	if magic {
+		item, _ := srd521.ReadMagicItem(selected.Properties)
+		receipt.Name, what = item.Name, item.Name
+		receipt.SourceIDs = append(receipt.SourceIDs, item.Listing.Identity)
+		if changed, err = srd521.WithWorn(changed, id.String(), selected.Properties, receipt.EquippedAfter); err != nil {
+			return nil, err
+		}
+	}
+	after, err := srd521.Project(changed, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return r, nil
 	}
@@ -233,18 +250,22 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 	p.Reason = ""
 	p.CostStatus = "fixture-only"
 	p.Costs = []ActionCost{{ResourceID: "campaign-seconds", Amount: receipt.TimeAfter - now}}
-	p.Options = []string{fmt.Sprintf("%s %s; AC %d to %d; %d seconds of uninterrupted downtime. Shield: one Utilize action, accounted as six seconds outside combat.", intent.Kind, key, receipt.ACBefore, receipt.ACAfter, receipt.TimeAfter-now)}
+	p.Options = []string{fmt.Sprintf("%s %s; AC %d to %d; %d seconds of uninterrupted downtime. Shield: one Utilize action, accounted as six seconds outside combat.", intent.Kind, what, receipt.ACBefore, receipt.ACAfter, receipt.TimeAfter-now)}
 	carriers, err := ReadTransports(ctx, database, campaign.ID, lock)
 	if err != nil {
 		return nil, err
 	}
 	if carrierOf(carriers, id) != nil {
 		p.Available = false
-		p.Reason = "Retrieve " + wearableName(key) + " from cargo first."
+		p.Reason = "Retrieve " + name + " from cargo first."
 		return r, nil
 	}
-	if key == "leather-armor" && e.Build.Class == "warlock" {
+	if key == "leather-armor" && !magic && e.Build.Class == "warlock" {
 		p.Options = []string{fmt.Sprintf("%s Leather Armor (11 + Dexterity modifier), AC %d to %d in 60 seconds. Light armor training from Warlock. No Strength requirement or Stealth penalty.", intent.Kind, receipt.ACBefore, receipt.ACAfter)}
+	}
+	if magic {
+		item, _ := srd521.ReadMagicItem(selected.Properties)
+		p.Options = append(p.Options, item.Name+": "+item.Gives()+".")
 	}
 	if receipt.SpeedAfter != 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Speed %d to %d feet.", receipt.SpeedBefore, receipt.SpeedAfter))
@@ -256,7 +277,10 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 // wearableName names a suit or the Shield in a sentence: "Leather Armor",
 // "the Shield".
 func wearableName(key string) string {
-	if key == "shield" {
+	switch key {
+	case "":
+		return ""
+	case "shield":
 		return "the Shield"
 	}
 	words := strings.Split(key, "-")
@@ -267,13 +291,20 @@ func wearableName(key string) string {
 }
 
 // ArmorHint reports that the owner can put on or take off this armor or
-// Shield, or hold or put away this weapon, focus or spellbook, now.
+// Shield or worn magic item, or hold or put away this weapon, wand, focus or
+// spellbook, now.
 func ArmorHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc statedb.PlayerCharacter, item statedb.Item) bool {
 	if db == nil || item.PlayerCharacterID != pc.ID || item.CampaignID != c.ID {
 		return false
 	}
-	_, hand := srd521.ReadHandItem(item.Properties)
-	if !hand && (item.ItemType != "armor" || !srd521.IsWearable(equipmentActivationKey(item.Properties))) {
+	_, use := srd521.ReadHandItem(item.Properties)
+	if !use && item.ItemType == "armor" {
+		_, _, use = wearable(item.Rarity, item.Properties)
+	} else if !use {
+		magic, ok := srd521.ReadMagicItem(item.Properties)
+		use = ok && magic.WornGear()
+	}
+	if !use {
 		return false
 	}
 	kind := srd521.EquipmentEquip

@@ -50,6 +50,10 @@ func newSceneTableOf(t *testing.T, species, lineage, class string, die int, figh
 	p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
 	p.openChoices()
 	p.ready()
+	// A weapon and a Shield leave no hand for a Somatic component.
+	for _, shield := range p.armor(`equipped AND properties->>'srd521_id'='shield'`) {
+		p.confirm(p.request(game.ActionIntent{Kind: srd521.EquipmentRemove, EntryID: shield.String()}, uuid.Nil))
+	}
 	p.toLevel(20, class, die)
 	s := sceneTable{ruledTable: p.fighting(), class: class, names: map[string]uuid.UUID{"me": p.actor}, kept: map[string]bool{}}
 	s.exec(`DELETE FROM npcs WHERE campaign_id=$1`, s.campaign)

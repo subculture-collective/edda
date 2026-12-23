@@ -30,9 +30,9 @@ import { equipmentChange, isHandItem, weaponSlug } from './handItems';
 const lightColors = ['white', 'yellow', 'orange', 'red', 'green', 'blue', 'violet'];
 const paceLabels = { slow: 'Slow pace', normal: 'Normal pace', fast: 'Fast pace' };
 // These choose one of the preview's offered targets before confirming.
-// Items an item action uses or attunes to (internal/rules/srd521/item_activation.go).
-const attunableItems = ['cloak-of-protection', 'gauntlets-of-ogre-power', 'ring-of-jumping', 'ring-of-protection'];
-const magicItems = [...attunableItems, 'signal-whistle', 'wand-of-magic-detection', 'spell-scroll'];
+const isWhistle = (item: ItemResponse) => item.properties.srd521_id === 'signal-whistle';
+// Items an item action uses or attunes to.
+const isMagicChoice = (item: ItemResponse) => Boolean(item.magic_item?.usable || item.magic_item?.needs_attunement) || isWhistle(item) || item.properties.srd521_id === 'spell-scroll';
 function isCantripScroll(properties: Record<string, unknown>, spell: string) {
   const scroll = properties.srd521_scroll as { spell?: string; level?: number } | undefined;
   return properties.srd521_id === 'spell-scroll' && scroll?.spell === spell && scroll.level === 0;
@@ -476,12 +476,12 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {sheet.scope.endsWith('-fast-movement-isolated-fixture') && <optgroup label="Barbarian"><option value="combat-start">Start ordinary encounter (Barbarian)</option></optgroup>}
         {advancing && <optgroup label="Advancement"><option value="advance-level:fixed">{advancing.label} level {advancing.level + 1} · fixed HP ({advancing.fixed} + Constitution)</option><option value="advance-level:roll">{advancing.label} level {advancing.level + 1} · roll d{advancing.die} HP</option></optgroup>}
         {sheet.scope === 'barbarian-4-fast-movement-isolated-fixture' && <optgroup label="Advancement"><option value="advance-level:fixed">Barbarian level 5 · fixed HP (7 + Constitution)</option><option value="advance-level:roll">Barbarian level 5 · roll d12 HP</option></optgroup>}
-        <optgroup label="Equipment">{inventory.data?.filter(item => isHandItem(item) || item.quantity === 1 && item.item_type === 'armor' && Boolean(item.properties.srd521_id ?? item.properties.srd521_item)).map(item => <option key={item.id} value={`equipment-${item.equipped ? 'remove' : 'equip'}:${item.id}`}>{equipmentChange(item)}</option>)}</optgroup>
-        <optgroup label="Magic items">{inventory.data?.filter(item => item.quantity > 0 && magicItems.includes(String(item.properties.srd521_id))).flatMap(item => [
-          ...(['signal-whistle', 'wand-of-magic-detection', 'ring-of-jumping'].includes(String(item.properties.srd521_id)) ? [<option key={`use-${item.id}`} value={`item-use:${item.id}`}>Use {item.name}</option>] : []),
+        <optgroup label="Equipment">{inventory.data?.filter(item => isHandItem(item) || item.magic_item?.worn || item.quantity === 1 && item.item_type === 'armor' && Boolean(item.properties.srd521_id ?? item.properties.srd521_item)).map(item => <option key={item.id} value={`equipment-${item.equipped ? 'remove' : 'equip'}:${item.id}`}>{equipmentChange(item)}</option>)}</optgroup>
+        <optgroup label="Magic items">{inventory.data?.filter(item => item.quantity > 0 && isMagicChoice(item)).flatMap(item => [
+          ...(isWhistle(item) || item.magic_item?.usable ? [<option key={`use-${item.id}`} value={`item-use:${item.id}`}>Use {item.name}</option>] : []),
           ...(isCantripScroll(item.properties, 'light') ? lightColors.map(color => <option key={`scroll-light-${item.id}-${color}`} value={`item-use:${item.id}:light-${color}`}>Read {item.name}: Light ({color}, select object)</option>) : String(item.properties.srd521_id) === 'spell-scroll' ? [<option key={`use-${item.id}`} value={`item-use:${item.id}`}>{isCantripScroll(item.properties, 'sacred-flame') ? `Read ${item.name} (select creature)` : `Use ${item.name}`}</option>] : []),
-          ...(hasCapability('fast-hands') && ['signal-whistle', 'wand-of-magic-detection'].includes(String(item.properties.srd521_id)) ? [<option key={`fast-${item.id}`} value={`item-use:${item.id}:fast-hands`}>Use {item.name} with Fast Hands (Bonus Action)</option>] : []),
-          ...(attunableItems.includes(String(item.properties.srd521_id)) ? [<option key={`attune-${item.id}`} value={`${item.properties.srd521_attuned === true ? 'item-unattune' : 'item-attune'}:${item.id}`}>{item.properties.srd521_attuned === true ? 'End attunement to' : 'Attune to'} {item.name} (Short Rest)</option>] : []),
+          ...(hasCapability('fast-hands') && (isWhistle(item) || item.magic_item?.id === 'wand-of-magic-detection') ? [<option key={`fast-${item.id}`} value={`item-use:${item.id}:fast-hands`}>Use {item.name} with Fast Hands (Bonus Action)</option>] : []),
+          ...(item.magic_item?.needs_attunement ? [<option key={`attune-${item.id}`} value={`${item.magic_item.attuned ? 'item-unattune' : 'item-attune'}:${item.id}`}>{item.magic_item.attuned ? 'End attunement to' : 'Attune to'} {item.name} (Short Rest)</option>] : []),
         ])}</optgroup>
         <optgroup label="Consumables">{inventory.data?.filter(item => item.quantity > 0 && item.item_type === 'consumable' && item.properties.srd521_id === 'potion-of-healing').map(item => <option key={item.id} value={`consumable-use:${item.id}`}>{item.name} (quantity {item.quantity}, select target)</option>)}</optgroup>
         {sheet.spellcasting && <optgroup label="Spells">{sheet.spellcasting.spells.filter(spell => spell.playable !== false).map(spell => <option key={spell.id} value={`spell-cast:${spell.id}`}>{spell.label} ({spell.granted_action ? 'granted action' : spell.prepared ? 'prepared' : 'not prepared'})</option>)}</optgroup>}

@@ -105,6 +105,7 @@ type StoredAction struct {
 	DragonOrder   *combat.DragonOrder
 	Allies        []MartialTarget `json:",omitempty"`
 	Quantity      int
+	Potion        srd521.HealingPotion `json:"-"`
 	Encounter     *combat.Encounter
 	Sight         *combat.Sight
 	Magic         []srd521.DetectMagicSubject
@@ -123,8 +124,10 @@ type StoredAction struct {
 	// Cohort is the server-only part of a spell cohort cast.
 	Cohort        *CohortPlan
 	SeekingTarget *CohortTarget `json:"-"`
-	// MagicWeapon is the live Magic Weapon bonus on the attacking weapon.
+	// MagicWeapon is the attacking weapon's bonus from a live Magic Weapon
+	// spell, or its own when MagicItem says it is a magic item.
 	MagicWeapon int
+	MagicItem   bool
 	// SacredWeapon is the live Sacred Weapon bonus to its attack rolls.
 	SacredWeapon int
 	// Shillelagh says the attacking Club or Quarterstaff carries the
@@ -144,6 +147,9 @@ type StoredAction struct {
 	Spare int
 	// Hands is the previewed change of what the character holds.
 	Hands *HandsPlan
+	// Worn is the plan of putting on or taking off a ring, cloak or other
+	// worn magic item.
+	Worn *WornPlan
 	// Check the Lance after refreshing the encounter's public members.
 	lance        *lanceGrip
 	MountedLance bool
@@ -454,8 +460,13 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
-	if result.MagicWeapon = MagicWeaponBonus(properties, now); result.MagicWeapon > 0 {
-		bonus := srd521.MagicWeaponTerm(result.MagicWeapon)
+	if result.MagicWeapon = srd521.WeaponBonus(properties); result.MagicWeapon > 0 {
+		result.MagicItem = true
+	} else {
+		result.MagicWeapon = MagicWeaponBonus(properties, now)
+	}
+	if result.MagicWeapon > 0 {
+		bonus := srd521.MagicWeaponTerm(result.MagicWeapon, result.MagicItem)
 		modifier.Derivation = append(modifier.Derivation, bonus)
 		modifier.Value += bonus.Value
 	}
@@ -488,7 +499,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			}
 			modifier = changed
 			if result.MagicWeapon > 0 {
-				bonus := srd521.MagicWeaponTerm(result.MagicWeapon)
+				bonus := srd521.MagicWeaponTerm(result.MagicWeapon, result.MagicItem)
 				modifier.Derivation = append(modifier.Derivation, bonus)
 				modifier.Value += bonus.Value
 			}
@@ -513,7 +524,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			return result, nil
 		}
 		if result.MagicWeapon > 0 {
-			bonus := srd521.MagicWeaponTerm(result.MagicWeapon)
+			bonus := srd521.MagicWeaponTerm(result.MagicWeapon, result.MagicItem)
 			modifier.Derivation = append(modifier.Derivation, bonus)
 			modifier.Value += bonus.Value
 		}
@@ -687,7 +698,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, note)
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/feature/paladin/oath-of-devotion/sacred-weapon")
 	}
-	if result.MagicWeapon > 0 {
+	if result.MagicItem {
+		preview.Options = append(preview.Options, fmt.Sprintf("+%d weapon: +%d to its attack and damage rolls.", result.MagicWeapon, result.MagicWeapon))
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/items/weapon-1-2-or-3")
+	} else if result.MagicWeapon > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/magic-weapon")
 	}

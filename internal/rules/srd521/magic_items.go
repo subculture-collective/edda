@@ -1,0 +1,506 @@
+package srd521
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Working magic items (SRD 5.2.1 pp. 102-103 and "Magic Items A-Z"; adapted,
+// see Attribution). An item record names the catalogue variant it is in
+// srd521_item, the Equipment it is made from in srd521_base, and in srd521_id
+// the short id every other action reads: the base item's for a weapon or a
+// suit of armor, the item's own for anything else. This file says which of
+// them Edda plays and what they give while they are worn.
+const (
+	// WornItemsKey holds the character's worn magic items in its stats. The
+	// database keeps it in step with the item records
+	// (migrations/00083_srd521_worn_items.sql); nothing else writes it.
+	WornItemsKey = "srd521_worn"
+	// ItemResistanceKey is the damage type of a Ring or Armor of Resistance.
+	ItemResistanceKey = "srd521_resistance"
+
+	BracersOfDefenseID  = "bracers-of-defense"
+	RingOfResistanceID  = "ring-of-resistance"
+	ArmorOfResistanceID = "armor-of-resistance"
+	GiantStrengthBeltID = "belt-of-giant-strength"
+	HeadbandID          = "headband-of-intellect"
+
+	magicWeaponFamily = "weapon-1-2-or-3"
+	magicArmorFamily  = "armor-1-2-or-3"
+	magicShieldFamily = "shield-1-2-or-3"
+	shieldSlug        = "shield"
+
+	// WearingItemsSource is the rule for putting magic items on.
+	WearingItemsSource = prefix + "magic-items/wearing-and-wielding-items"
+)
+
+// wornEffect is what one magic item gives while it is worn, and attuned to if
+// it needs that. The base record is never written: without the item the sheet
+// is the character's own again.
+type wornEffect struct {
+	// slot is the place only one item can take: a character wears one pair of
+	// gloves, one pair of bracers, one item of headwear and one cloak. Rings
+	// and belts have no limit in the source.
+	slot   string
+	attune bool
+	// armorClass and saves are flat bonuses. unarmored says the Armor Class
+	// bonus needs no armor and no Shield.
+	armorClass, saves int
+	unarmored         bool
+	// score is what the item sets ability to, if that is higher.
+	ability string
+	score   int
+	// resist says the record's own damage type is resisted.
+	resist bool
+}
+
+const (
+	slotCloak    = "cloak"
+	slotGloves   = "pair of gloves or gauntlets"
+	slotBracers  = "pair of bracers"
+	slotHeadwear = "item of headwear"
+)
+
+// wornEffects are the worn items Edda plays, by family or family/variant.
+var wornEffects = map[string]wornEffect{
+	CloakOfProtectionID:                     {slot: slotCloak, attune: true, armorClass: 1, saves: 1},
+	RingOfProtectionID:                      {attune: true, armorClass: 1, saves: 1},
+	RingOfJumpingID:                         {attune: true},
+	GauntletsOfOgrePowerID:                  {slot: slotGloves, attune: true, ability: "strength", score: GauntletsStrength},
+	HeadbandID:                              {slot: slotHeadwear, attune: true, ability: "intelligence", score: 19},
+	BracersOfDefenseID:                      {slot: slotBracers, attune: true, armorClass: 2, unarmored: true},
+	RingOfResistanceID:                      {resist: true},
+	ArmorOfResistanceID:                     {attune: true, resist: true},
+	GiantStrengthBeltID + "/hill":           {attune: true, ability: "strength", score: 21},
+	GiantStrengthBeltID + "/frost-or-stone": {attune: true, ability: "strength", score: 23},
+	GiantStrengthBeltID + "/fire":           {attune: true, ability: "strength", score: 25},
+	GiantStrengthBeltID + "/cloud":          {attune: true, ability: "strength", score: 27},
+	GiantStrengthBeltID + "/storm":          {attune: true, ability: "strength", score: 29},
+}
+
+// itemResistances are the damage types of a Ring or Armor of Resistance: the
+// tables of both leave out Bludgeoning, Piercing and Slashing.
+var itemResistances = []string{"acid", "cold", "fire", "force", "lightning", "necrotic", "poison", "psychic", "radiant", "thunder"}
+
+// MagicItem is an item record that names a catalogued magic item.
+type MagicItem struct {
+	Listing MagicListing
+	// Family is the catalogue family, such as "armor-1-2-or-3", and Variant
+	// its variant, such as "plus-1".
+	Family, Variant string
+	// Base is the slug of the Equipment the item is made from, or "".
+	Base string
+	// Bonus is a +1, +2 or +3 weapon's, armor's or Shield's.
+	Bonus int
+	// Resistance is the damage type a Ring or Armor of Resistance resists.
+	Resistance string
+	Attuned    bool
+	// Name is what players call the item: "+1 Longsword", "Ring of Fire
+	// Resistance".
+	Name string
+}
+
+// ReadMagicItem reads the magic item an item record names. It is false for
+// ordinary gear and for a record whose identities disagree.
+func ReadMagicItem(properties []byte) (MagicItem, bool) {
+	var record struct {
+		ID         string `json:"srd521_id"`
+		Item       string `json:"srd521_item"`
+		Base       string `json:"srd521_base"`
+		Resistance string `json:"srd521_resistance"`
+		Attuned    bool   `json:"srd521_attuned"`
+	}
+	if json.Unmarshal(properties, &record) != nil {
+		return MagicItem{}, false
+	}
+	if record.Item == "" {
+		record.Item = EquipmentIdentityForSlug(record.ID)
+	}
+	listing, err := MagicListingFor(record.Item)
+	if err != nil {
+		return MagicItem{}, false
+	}
+	_, variant, _ := strings.Cut(strings.TrimPrefix(listing.Identity, itemIdentityPrefix), "/variant/")
+	m := MagicItem{Listing: listing, Family: rowSlug(listing.Identity), Variant: variant, Resistance: record.Resistance, Attuned: record.Attuned, Name: listing.Name}
+	if listing.NeedsBase() {
+		if record.Base == "" && record.ID != "" {
+			record.Base = EquipmentIdentityForSlug(record.ID)
+		}
+		base, err := listing.Incorporated(record.Base)
+		if err != nil {
+			return MagicItem{}, false
+		}
+		m.Base = rowSlug(base.Identity)
+		m.Name = listing.TradeName(base)
+		if n, err := strconv.Atoi(strings.TrimPrefix(variant, "plus-")); err == nil && n >= 1 && n <= 3 {
+			m.Bonus = n
+			m.Name = fmt.Sprintf("+%d %s", n, base.Name)
+		}
+		if m.Family == ArmorOfResistanceID && m.Resistance != "" {
+			m.Name = base.Name + " of " + titleWord(m.Resistance) + " Resistance"
+		}
+	}
+	if record.ID != "" && record.ID != m.Slug() {
+		return MagicItem{}, false
+	}
+	if m.Family == RingOfResistanceID && m.Resistance != "" {
+		m.Name = "Ring of " + titleWord(m.Resistance) + " Resistance"
+	}
+	if m.Family == GiantStrengthBeltID {
+		words := strings.Split(m.Variant, "-")
+		for i, word := range words {
+			if word != "or" {
+				words[i] = titleWord(word)
+			}
+		}
+		m.Name = "Belt of " + strings.Join(words, " ") + " Giant Strength"
+	}
+	return m, true
+}
+
+// Slug is the srd521_id of the item's record: the base item's for a weapon or
+// armor, and its own family's for anything else.
+func (m MagicItem) Slug() string {
+	if m.Base != "" {
+		return m.Base
+	}
+	return m.Family
+}
+
+// worn is what the item gives while worn. It is false for an item Edda doesn't
+// play as a worn one.
+func (m MagicItem) worn() (wornEffect, bool) {
+	if e, ok := wornEffects[m.Family]; ok {
+		return e, !e.resist || slices.Contains(itemResistances, m.Resistance)
+	}
+	if e, ok := wornEffects[m.Family+"/"+m.Variant]; ok {
+		return e, true
+	}
+	switch m.Family {
+	case magicArmorFamily, magicShieldFamily:
+		return wornEffect{armorClass: m.Bonus}, true
+	}
+	return wornEffect{}, false
+}
+
+// Armor reports magic armor or a magic Shield Edda plays, which is put on and
+// taken off like the armor it is made from.
+func (m MagicItem) Armor() bool {
+	_, ok := m.worn()
+	return ok && m.Base != "" && IsWearable(m.Base)
+}
+
+// WornGear reports a ring, cloak, belt or other item that is worn but is no
+// armor.
+func (m MagicItem) WornGear() bool {
+	_, ok := m.worn()
+	return ok && m.Base == ""
+}
+
+// Slot names the place only one item can take, or "".
+func (m MagicItem) Slot() string {
+	e, _ := m.worn()
+	return e.slot
+}
+
+// NeedsAttunement reports an item that gives nothing until its wearer is
+// attuned to it.
+func (m MagicItem) NeedsAttunement() bool {
+	e, ok := m.worn()
+	return ok && e.attune
+}
+
+// handItem is what a magic item is in the hand: a +1, +2 or +3 weapon or a
+// wand Edda plays.
+func (m MagicItem) handItem() (HandItem, bool) {
+	if m.Family == magicWeaponFamily {
+		weapon, ok := LookupWeapon(m.Base)
+		return HandItem{Slug: m.Base, Name: m.Name, Weapon: weapon.ID, SourceID: m.Listing.Identity}, ok
+	}
+	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID {
+		return HandItem{Slug: m.Family, Name: m.Name, SourceID: m.Listing.Identity}, true
+	}
+	return HandItem{}, false
+}
+
+// Playable reports an item whose magic Edda applies.
+func (m MagicItem) Playable() bool {
+	_, worn := m.worn()
+	_, held := m.handItem()
+	return worn || held || m.Family == healingPotionSlug
+}
+
+// Usable reports an item with an action of its own: the Ring of Jumping's
+// spell and the Wand of Magic Detection's.
+func (m MagicItem) Usable() bool {
+	return m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID
+}
+
+// WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
+// any other record.
+func WeaponBonus(properties []byte) int {
+	if m, ok := ReadMagicItem(properties); ok && m.Family == magicWeaponFamily {
+		return m.Bonus
+	}
+	return 0
+}
+
+// Gives says what the item does, for a preview and for whoever gives it.
+func (m MagicItem) Gives() string {
+	text := ""
+	if e, ok := m.worn(); ok {
+		switch {
+		case m.Family == magicShieldFamily:
+			text = fmt.Sprintf("+%d to Armor Class beside the Shield's own +2 while you hold it", m.Bonus)
+		case m.Family == magicArmorFamily:
+			text = fmt.Sprintf("+%d to Armor Class while you wear it", m.Bonus)
+		case e.unarmored:
+			text = fmt.Sprintf("+%d to Armor Class while you wear them with no armor and no Shield", e.armorClass)
+		case e.armorClass > 0:
+			text = fmt.Sprintf("+%d to Armor Class and saving throws while you wear it", e.armorClass)
+		case e.score > 0:
+			text = fmt.Sprintf("your %s is %d while you wear it, unless your own is higher", abilityLabels[e.ability], e.score)
+		case e.resist:
+			text = "Resistance to " + titleWord(m.Resistance) + " damage while you wear it"
+		case m.Family == RingOfJumpingID:
+			text = "you can cast Jump on yourself with a Bonus Action while you wear it"
+		}
+		if e.attune {
+			text += "; you must be attuned to it"
+		}
+		return text
+	}
+	switch m.Family {
+	case magicWeaponFamily:
+		return fmt.Sprintf("+%d to attack and damage rolls made with it", m.Bonus)
+	case MissileWandID:
+		return fmt.Sprintf("casts Magic Missile from its %d charges", MissileWandMax)
+	case WandOfMagicDetectionID:
+		return fmt.Sprintf("casts Detect Magic from its %d charges", WandMaxCharges)
+	case healingPotionSlug:
+		if potion, err := HealingPotionFor(m.Listing.Identity); err == nil {
+			return "whoever drinks it regains " + potion.Heals() + " Hit Points"
+		}
+	}
+	return ""
+}
+
+// Weight is the item's listed weight: its base's for a magic weapon or armor,
+// and the basic Potion of Healing's for the stronger ones.
+// The source lists none for most other magic items, which then count as
+// nothing. known is false when a base's own weight isn't listed.
+func (m MagicItem) Weight(quantity int) (weight Pounds, known bool) {
+	record := CargoRecord{Identity: EquipmentIdentityForSlug(m.Base), ListedUnit: true, Quantity: quantity}
+	if m.Base == "" {
+		if m.Family != healingPotionSlug {
+			return WholePounds(0), true
+		}
+		record.Identity = EquipmentIdentityForSlug(healingPotionSlug)
+	}
+	weight, err := CargoWeight(record)
+	return weight, err == nil
+}
+
+// wornItem is one element of the stats' worn items.
+type wornItem struct {
+	MagicItem
+	id     string
+	effect wornEffect
+}
+
+// readWornItems reads the character's worn magic items that Edda plays.
+func readWornItems(stats []byte) ([]wornItem, error) {
+	var envelope struct {
+		Worn []json.RawMessage `json:"srd521_worn"`
+	}
+	if len(stats) == 0 {
+		return nil, nil
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return nil, fmt.Errorf("invalid worn magic items")
+	}
+	var items []wornItem
+	for _, raw := range envelope.Worn {
+		var row struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(raw, &row) != nil || row.ID == "" {
+			return nil, fmt.Errorf("invalid worn magic items")
+		}
+		m, ok := ReadMagicItem(raw)
+		if !ok {
+			continue
+		}
+		if e, ok := m.worn(); ok {
+			items = append(items, wornItem{m, row.ID, e})
+		}
+	}
+	return items, nil
+}
+
+// wearing is the suit of armor and the Shield a build wears.
+type wearing struct {
+	Armor  string `json:"armor"`
+	Shield bool   `json:"shield"`
+}
+
+func readWearing(stats []byte) wearing {
+	var envelope struct {
+		Build struct {
+			wearing
+			Feats *wearing `json:"feat_selection"`
+		} `json:"srd521"`
+	}
+	_ = json.Unmarshal(stats, &envelope)
+	w := envelope.Build.wearing
+	if f := envelope.Build.Feats; f != nil {
+		w = *f
+	}
+	if w.Armor == "none" {
+		w.Armor = ""
+	}
+	return w
+}
+
+// on reports the item gives its bonus now: attuned to if it needs that, and
+// for armor and a Shield, the one the build wears.
+func (i wornItem) on(w wearing) bool {
+	switch {
+	case i.effect.attune && !i.Attuned:
+		return false
+	case i.Base == shieldSlug:
+		return w.Shield
+	case i.Base != "":
+		return i.Base == w.Armor
+	}
+	return true
+}
+
+// applyWornItems adds what the character's worn magic items give. Of two items
+// of one kind only the first counts, and an item that sets a score changes
+// nothing when the character's own is as high.
+func applyWornItems(sheet *CharacterSheet, stats []byte) error {
+	items, err := readWornItems(stats)
+	if err != nil || len(items) == 0 {
+		return err
+	}
+	w := readWearing(stats)
+	seen := map[string]bool{}
+	for _, i := range items {
+		kind := i.Family
+		if i.effect.resist {
+			kind += "/" + i.Resistance
+		}
+		if seen[kind] || !i.on(w) {
+			continue
+		}
+		seen[kind] = true
+		source := itemIdentityPrefix + i.Family
+		if i.effect.armorClass > 0 && (!i.effect.unarmored || (w.Armor == "" && !w.Shield)) {
+			if ac, ok := sheet.Defenses["armor-class"]; ok {
+				sheet.Defenses["armor-class"] = derived(append(slices.Clone(ac.Derivation), Term{Label: i.Name, Value: i.effect.armorClass, SourceID: source})...)
+			}
+		}
+		if i.effect.saves > 0 {
+			for name, save := range sheet.Saves {
+				sheet.Saves[name] = derived(append(slices.Clone(save.Derivation), Term{Label: i.Name, Value: i.effect.saves, SourceID: source})...)
+			}
+		}
+		if own := sheet.Abilities[i.effect.ability]; i.effect.score > own.Score {
+			if sheet.ownScores == nil {
+				sheet.ownScores = map[string]int{}
+			}
+			if _, set := sheet.ownScores[i.effect.ability]; !set {
+				sheet.ownScores[i.effect.ability] = own.Score
+			}
+			shiftAbility(sheet, i.effect.ability, i.effect.score, fmt.Sprintf("%s: %s %d", i.Name, abilityLabels[i.effect.ability], i.effect.score), source)
+		}
+		if i.effect.resist {
+			sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "worn-item:" + i.id, DamageType: i.Resistance, Name: i.Name, Origin: "magic item", Ends: "when you take it off or your attunement to it ends"})
+		}
+	}
+	return nil
+}
+
+// ownScore is an ability score without the items that set it.
+func (s *CharacterSheet) ownScore(ability string) int {
+	if score, ok := s.ownScores[ability]; ok {
+		return score
+	}
+	return s.Abilities[ability].Score
+}
+
+// setAsideWornItems takes the worn magic items' part out of the sheet: what
+// merges into a Wild Shape form has no effect in it.
+func setAsideWornItems(sheet *CharacterSheet) {
+	item := func(t Term) bool {
+		family, ok := strings.CutPrefix(t.SourceID, itemIdentityPrefix)
+		if !ok {
+			return false
+		}
+		_, worn := wornEffects[family]
+		return worn || family == GiantStrengthBeltID || family == magicArmorFamily || family == magicShieldFamily
+	}
+	without := func(v Value) Value {
+		if !slices.ContainsFunc(v.Derivation, item) {
+			return v
+		}
+		return derived(slices.DeleteFunc(slices.Clone(v.Derivation), item)...)
+	}
+	for name, a := range sheet.Abilities {
+		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
+	}
+	sheet.ownScores = nil
+	for name, v := range sheet.Saves {
+		sheet.Saves[name] = without(v)
+	}
+	for name, v := range sheet.Skills {
+		sheet.Skills[name] = without(v)
+	}
+	for name, v := range sheet.Defenses {
+		sheet.Defenses[name] = without(v)
+	}
+	sheet.PassivePerception.Value = without(sheet.PassivePerception.Value)
+	if c := sheet.Spellcasting; c != nil {
+		c.Modifier = without(c.Modifier)
+	}
+	sheet.Resistances = slices.DeleteFunc(slices.Clone(sheet.Resistances), func(r ResistanceSource) bool { return strings.HasPrefix(r.ID, "worn-item:") })
+}
+
+// WithWorn returns the stats as they will be once an item is worn or taken
+// off, for a preview: the database writes the same list when the record
+// changes.
+func WithWorn(stats []byte, id string, properties []byte, worn bool) ([]byte, error) {
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return nil, fmt.Errorf("character stats are unreadable")
+	}
+	var items []map[string]json.RawMessage
+	if raw := envelope[WornItemsKey]; len(raw) > 0 {
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, fmt.Errorf("invalid worn magic items")
+		}
+	}
+	key, err := json.Marshal(id)
+	if err != nil {
+		return nil, err
+	}
+	items = slices.DeleteFunc(items, func(i map[string]json.RawMessage) bool { return string(i["id"]) == string(key) })
+	if worn {
+		item := map[string]json.RawMessage{}
+		if err := json.Unmarshal(properties, &item); err != nil {
+			return nil, fmt.Errorf("item properties are unreadable")
+		}
+		item["id"] = key
+		items = append(items, item)
+	}
+	if len(items) == 0 {
+		delete(envelope, WornItemsKey)
+	} else if envelope[WornItemsKey], err = json.Marshal(items); err != nil {
+		return nil, err
+	}
+	return json.Marshal(envelope)
+}

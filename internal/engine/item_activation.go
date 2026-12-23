@@ -38,7 +38,7 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	}
 	item := plan.Record
 	now := prepared.Clock
-	r := &srd521.ItemReceipt{RulesVersion: "srd-5.2.1", Kind: request.Intent.Kind, ItemID: plan.ItemID.String(), Item: srd521.ItemLabel(item.ID), TimeBefore: now, TimeAfter: now, AttunedBefore: len(plan.Attuned), AttunedAfter: len(plan.Attuned), FastHands: plan.FastHands, SourceIDs: []string{}}
+	r := &srd521.ItemReceipt{RulesVersion: "srd-5.2.1", Kind: request.Intent.Kind, ItemID: plan.ItemID.String(), Item: item.Name, TimeBefore: now, TimeAfter: now, AttunedBefore: len(plan.Attuned), AttunedAfter: len(plan.Attuned), FastHands: plan.FastHands, SourceIDs: []string{}}
 	if item.Attuned {
 		r.AttunedBefore++
 		r.AttunedAfter++
@@ -285,7 +285,7 @@ func rechargeAtDawn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, before
 	if len(events) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity>0 AND properties->>'srd521_id'=$2 ORDER BY id FOR UPDATE`, campaignID, srd521.WandOfMagicDetectionID)
+	rows, err := tx.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity>0 AND (properties->>'srd521_id'=$2 OR properties->>'srd521_item'=$3) ORDER BY id FOR UPDATE`, campaignID, srd521.WandOfMagicDetectionID, srd521.EquipmentIdentityForSlug(srd521.WandOfMagicDetectionID))
 	if err != nil {
 		return nil, err
 	}

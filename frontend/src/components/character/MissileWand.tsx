@@ -10,7 +10,7 @@ import type { TurnResponse } from '../../api/types';
 export function MissileWand({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
-  const wands = inventory.data?.filter(item => item.quantity === 1 && item.properties.srd521_id === 'wand-of-magic-missiles') ?? [];
+  const wands = inventory.data?.filter(item => item.quantity === 1 && (item.magic_item?.id ?? item.properties.srd521_id) === 'wand-of-magic-missiles') ?? [];
   const key = `edda:wand:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
