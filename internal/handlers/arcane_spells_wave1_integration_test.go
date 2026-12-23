@@ -196,7 +196,8 @@ func TestIntegrationChromaticOrb(t *testing.T) {
 	// With the ruling a level 1 slot allows one leap, to a creature within 30
 	// feet of the one hit. Two dice show the same number, so the orb leaps with
 	// its own attack and damage roll.
-	e.chain(map[uuid.UUID][]uuid.UUID{a: {b}, b: {a, c}, c: {b}})
+	links := map[uuid.UUID][]uuid.UUID{a: {b}, b: {a, c}, c: {b}}
+	e.chain(links)
 	if p := e.prepare(e.spell("chromatic-orb:fire", 1)); p.MaxTargets != 2 {
 		t.Fatalf("slot 1: %+v", p)
 	}
@@ -205,6 +206,11 @@ func TestIntegrationChromaticOrb(t *testing.T) {
 		t.Fatalf("leap: %+v a=%s b=%s", leap, e.hp(a), e.hp(b))
 	}
 	e.refill()
+	// Each cast uses its ruling up.
+	if p := e.prepare(e.spell("chromatic-orb:fire", 1)); p.MaxTargets > 1 {
+		t.Fatalf("a used ruling still allows a leap: %+v", p)
+	}
+	e.chain(links)
 	// A miss ends the chain; the creature named after it is untouched.
 	e.dice.face = 3
 	miss := e.cast("chromatic-orb:cold", 1, a, b)
@@ -212,6 +218,7 @@ func TestIntegrationChromaticOrb(t *testing.T) {
 		t.Fatalf("miss: %+v", miss)
 	}
 	e.refill()
+	e.chain(links)
 	e.dice.face = 20
 
 	// A level 2 slot allows two leaps, each from the prior creature. A creature
@@ -227,6 +234,7 @@ func TestIntegrationChromaticOrb(t *testing.T) {
 	if receipt := receiptAs[srd521.CohortCastReceipt](t, three); e.hp(c) != "136" || len(receipt.Results) != 5 {
 		t.Fatalf("two leaps: %+v c=%s", receipt, e.hp(c))
 	}
+	e.chain(links)
 	one := e.request(e.spell("chromatic-orb:fire", 1), a, b)
 	bad := one
 	bad.ActionID, bad.TargetIDs = uuid.New(), []uuid.UUID{a, b, c}
@@ -245,7 +253,8 @@ func TestIntegrationChainLightning(t *testing.T) {
 	}
 	far := e.creature("Far", 200, 151, "none")
 	farNear := e.creature("Far from first", 200, 120, "none")
-	e.chain(map[uuid.UUID][]uuid.UUID{first: near, near[0]: {farNear}})
+	links := map[uuid.UUID][]uuid.UUID{first: near, near[0]: {farNear}}
+	e.chain(links)
 
 	// The first creature must be within 150 feet; one at 151 isn't offered.
 	p := e.prepare(e.spell("chain-lightning", 6))
@@ -274,6 +283,7 @@ func TestIntegrationChainLightning(t *testing.T) {
 	}
 	// A level 7 slot adds a leaping bolt, not damage; a success takes half.
 	e.dice.face = 20
+	e.chain(links)
 	up := e.request(e.spell("chain-lightning", 7), first, near[0], near[1], near[2], near[3])
 	if r := receiptAs[srd521.CohortCastReceipt](t, e.confirm(up)); r.Total != 80 || len(r.Dice) != 10 || len(r.Results) != 5 || e.hp(near[3]) != "160" || !strings.Contains(r.Results[0].Outcome, "succeeds") {
 		t.Fatalf("slot 7: %+v hp=%s", r, e.hp(near[3]))
@@ -290,7 +300,8 @@ func TestIntegrationChainLightningObjects(t *testing.T) {
 	other := e.creature("Other", 200, 110, "none")
 	crate := e.object("Crate", 120, false, false)
 	farCrate := e.object("Far crate", 151, false, false)
-	e.chain(map[uuid.UUID][]uuid.UUID{first: {crate, other}, crate: {first, other}})
+	links := map[uuid.UUID][]uuid.UUID{first: {crate, other}, crate: {first, other}}
+	e.chain(links)
 
 	// Only an object within 150 feet is offered, as a creature is.
 	p := e.prepare(e.spell("chain-lightning", 6))
@@ -309,6 +320,7 @@ func TestIntegrationChainLightningObjects(t *testing.T) {
 	// The first bolt may strike an object too; later targets still need the
 	// first target's link, and the object can be targeted only once.
 	e.refill()
+	e.chain(links)
 	e.dice.face = 20
 	for _, targets := range [][]uuid.UUID{{crate, first, farCrate}, {first, crate, crate}} {
 		bad := e.request(e.spell("chain-lightning", 6), targets...)

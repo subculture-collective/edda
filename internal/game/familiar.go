@@ -15,7 +15,7 @@ import (
 // a summon bond (srd521.Summon, source find-familiar) and an ally ruling.
 // Where a familiar appears is the GM's trusted ruling in the caster's stats
 // (srd521.FamiliarSpaceKey): an unoccupied space the caster can see, at a
-// distance. It stays a standing ruling, as the other scene rulings do.
+// distance. The casting that uses the space spends the ruling.
 
 // familiarSpaceRuling is the stored ruling of where a familiar can appear.
 type familiarSpaceRuling struct {

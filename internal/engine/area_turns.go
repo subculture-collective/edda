@@ -179,7 +179,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		members := []uuid.UUID{}
 		if g.Spell == srd521.GuardianOfFaithSpell {
 			members = guardianMembers(encounter, caster)
-		} else if ruling, ok := ruleFor(caster, g.Spell, g.Slot); ok {
+		} else if ruling, ok := ruleFor(encounter, caster, g.Spell, g.Slot); ok {
 			members = ruledMembers(encounter, ruling)
 		}
 		var entered []uuid.UUID
@@ -199,7 +199,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		}
 	}
 	if h := encounter.Hail; h != nil && fixture != nil {
-		if ruling, ok := ruleFor(caster, srd521.IceStormSpell, 4); ok {
+		if ruling, ok := ruleFor(encounter, caster, srd521.IceStormSpell, 4); ok {
 			h.Members = ruledMembers(encounter, ruling)
 		} else {
 			h.Members = []uuid.UUID{}
@@ -209,13 +209,13 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return nil
 	}
 	members := []uuid.UUID{}
-	if ruling, ok := ruleFor(caster, concentration.Spell, fixture.Area.SlotLevel); ok {
+	if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 		members = ruledMembers(encounter, ruling)
 	}
 	members = r.outsideBurned(encounter, caster, concentration.ID, members)
 	if encounter.Zone == nil {
 		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
-		if ruling, ok := ruleFor(caster, concentration.Spell, fixture.Area.SlotLevel); ok {
+		if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 			zone.Anchor = ruling.Anchor
 		}
 		if dc, err := caster.saveDC(); err == nil {
@@ -321,12 +321,17 @@ func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) 
 	return nil
 }
 
-func ruleFor(caster *areaCaster, spellID string, slot int) (game.AreaRuling, bool) {
+// ruleFor is who stands in the caster's live area now: the owner's ruling, or
+// for an Emanation around the caster the declared distances.
+func ruleFor(encounter *combat.Encounter, caster *areaCaster, spellID string, slot int) (game.AreaRuling, bool) {
 	spell, ok := srd521.CohortSpellByID(spellID)
 	if !ok {
 		return game.AreaRuling{}, false
 	}
-	return game.ReadAreaRuling(caster.Stats, caster.Location, spell, slot)
+	if r, ok := game.ReadAreaRuling(caster.Stats, caster.Location, spell, slot); ok {
+		return r, true
+	}
+	return game.EmanationArea(caster.Location, encounter, spell, slot)
 }
 
 func actorName(e *combat.Encounter, id uuid.UUID) string {

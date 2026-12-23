@@ -109,8 +109,11 @@ more of them share the group `srd521-admitted-foes`.
   to, so every attack reads that foe's facts.
 - A foe admitted by the owner's ruling carries no spell ruling of its own.
   Spells read its facts from the admission and its stat block, and an area
-  without a written ruling needs exactly one creature in reach. See
-  [spells and weapons against a ruled foe](gm-rulings.md#spells-and-weapons-against-a-ruled-foe).
+  without a written ruling needs exactly one creature in reach. With more, the
+  preview asks the owner [who is in the area](gm-rulings.md#what-a-spell-asks-about-the-scene).
+- Misty Step, Blink Steps and Cloud's Jaunt change the caster's distance from
+  each foe, by the owner's answers. Ordinary movement still changes only the
+  distance from the focused foe.
 
 ## Still single-foe
 

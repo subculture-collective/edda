@@ -15,6 +15,71 @@ No model tool writes them.
 | `POST /campaigns/{id}/character/geas-violation` | `actor_id`, `cast_id`, `target_id` and `act` ([below](#an-act-against-a-geas)) | One pending act in `player_characters.stats.srd521_geas_violation` and a history entry. |
 | `PUT /campaigns/{id}/rulings/space` | `actor_id`, `location_id` and either `teleport` or `large_room` ([Goliath traits](species-traits-goliath.md#gm-rulings-on-space)) | `player_characters.stats.srd521_teleport` or `srd521_large_form_space`, and a history entry. |
 | `POST /campaigns/{id}/rulings/creature-between` | `actor_id`, `location_id`, `revision`, `creature_id` (null withdraws), `size` when the record allows two, and `foe_ids` | One ruling on [the creature between a Halfling and its foes](species-traits-halfling.md#a-creature-in-the-way) in `player_characters.stats.srd521_creature_between` and a history entry. |
+| `POST /campaigns/{id}/rulings/spell-scene` | `actor_id`, `location_id`, `spell`, `choice` and `slot_level` when the form has them, `revision`, and `values` ([below](#what-a-spell-asks-about-the-scene)) | The spell's scene facts on the caster, listed under [Trusted facts](spell-cohort.md#trusted-facts), and a history entry. |
+
+## What a spell asks about the scene
+
+Edda has no map. A spell that needs to know who stands in an area, how far away
+a point is or what an omen says can't be cast until the campaign owner says so.
+The preview of such a spell carries a form in `scene_form`: a title, a sentence
+of help and a list of fields. Only the owner, previewing their own character,
+gets it.
+
+| Field `kind` | Answer |
+| --- | --- |
+| `many` | Any number of the field's `options`, by ID |
+| `one` | One option ID. When `optional`, none |
+| `number` | A whole number from `min` to `max` |
+| `text` | One line of up to `max` characters |
+
+A field with `within` applies only to the creatures chosen for the field it
+names, such as cover inside an area. `value` is what holds now. `needed` is true
+while the spell can't be used without an answer.
+
+Send the answers in `values`, a list of strings for each field ID. The server
+builds the same form again and checks them. It refuses with 409 when `revision`
+no longer matches, because someone moved or something else changed, and with 422
+when the answers contradict the distances already declared. For example, two
+creatures 5 and 90 feet away can't stand in one 20-foot-radius Sphere.
+
+The forms cover:
+
+- area spells, from Burning Hands to Sunburst, and a Dragonborn's Breath
+  Weapon: who is in the area, their cover, the objects in it, and what one
+  spell needs besides, such as what holds a Web;
+- the space Misty Step, Blink Steps and Cloud's Jaunt teleport to, with its
+  distance from each creature in a fight;
+- who stands near enough for Mass Cure Wounds, Chain Lightning and Chromatic Orb;
+- the GM's answers for Augury, Divination, Commune, Druidcraft's weather, Speak
+  with Plants and Locate Animals or Plants;
+- where a familiar, a steed, a guardian or created food appears, the food Purify
+  Food and Drink cleans, the plants Plant Growth thickens or enriches, the stone
+  for Meld into Stone, the command for Geas, and the light of Daylight;
+- a Druid's Nature's Sanctuary.
+
+In a fight a ruling about an area, or about the space a teleport reaches, holds
+until a creature moves. A teleport uses up its ruling. One casting uses up the
+answers for Augury, Divination, Commune, Druidcraft, Mass Cure Wounds, Chain
+Lightning, Chromatic Orb, Create Food and Water, Geas, Find Familiar and Find
+Steed. The next one asks again.
+
+Some effects last while creatures come and go. `live_areas` in
+`GET /rulings/scene` lists a form for each of the caster's own: an area such as a
+Web, fire that reaches the webs, the light of Daylight, a Guardian of Faith, the
+stone that holds a caster, and a Nature's Sanctuary.
+
+- **Web.** The questions appear under the preview. Answer them, choose **Review
+  answers**, then **Confirm answers**; the action is previewed again. The lasting
+  effects are under **GM rulings**.
+- **Terminal.** `/gm scene` asks what the last previewed spell needs.
+  `/gm scene SPELL[:OPTION] [slot=LEVEL]` asks for one by name, as `/spell`
+  writes it, and `/gm` lists the lasting effects with their commands. Answer by
+  number, such as `/gm answer 1=1,2; 2=15`, then `/confirm-gm`. `none` chooses
+  nobody or leaves a question blank. A question you leave out keeps its present
+  answer.
+
+Still without a form: the Beast that carries an Animal Messenger, and where
+Prismatic Spray's violet ray sends a creature.
 
 ## Consulting a book
 
@@ -150,13 +215,13 @@ Edda keeps no map. The ruling states how far each creature is from the
 player, not its direction or how far the creatures are from each other. So
 without an area ruling from the GM for the caster, a cone, cube, line, sphere
 or cylinder works only when exactly one creature of the fight is within its
-reach. With two or more in reach, the preview refuses and says so. There is no
-Web or terminal control for writing an area ruling yet. Spells that leave a
-zone behind, restrain, or choose "up to" a number of creatures, and Web, still
-need their area ruling even with one creature.
+reach. With two or more in reach, the preview refuses, says so and
+[asks who is in the area](#what-a-spell-asks-about-the-scene). Spells that leave
+a zone behind, restrain, or choose "up to" a number of creatures, and Web, need
+that answer even with one creature.
 
-Sleep refuses a ruled foe unless its stat block makes it immune to Exhaustion,
-because neither source says whether the creature sleeps. Grapple and Shove
+Sleep also asks which of the creatures never sleep, unless a stat block makes one
+immune to Exhaustion, because nothing else says so. Grapple and Shove
 refuse a ruled foe whose size, or the player's size, is not stated. Weapon
 attacks and damaging Unarmed Strikes work for every class whose weapon
 training is on the character record.

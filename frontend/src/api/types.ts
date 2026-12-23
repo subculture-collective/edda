@@ -923,7 +923,31 @@ export interface ActionIntent {
   load?: LoadSelection;
   craft?: CraftSelection;
 }
+// What the campaign owner answers about the scene so a spell can resolve.
+export interface SceneForm {
+  actor_id: string;
+  location_id: string;
+  // The spell, or another power such as Nature's Sanctuary, and what the caster
+  // chose for it.
+  spell: string;
+  choice?: string;
+  slot_level?: number;
+  title: string;
+  help: string;
+  revision: string;
+  // The spell can't be used until these are answered.
+  needed: boolean;
+  fields: {
+    id: string; label: string; kind: 'many' | 'one' | 'number' | 'text';
+    // Only options also chosen for this field apply.
+    within?: string;
+    options?: { id: string; label: string; detail?: string }[];
+    min?: number; max?: number; optional?: boolean; value?: string[];
+  }[];
+}
+
 export interface ActionPreview {
+  scene_form?: SceneForm;
   heightened_recipients?: { limit: number; targets: { id: string; label: string }[] };
   careful_recipients?: { limit: number; targets: { id: string; label: string }[] };
   encounter?: Encounter;

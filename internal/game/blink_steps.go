@@ -28,12 +28,17 @@ func prepareBlinkSteps(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		return
 	}
 	tp, ok := ReadTeleport(pc.Stats, pc.CurrentLocationID)
-	if !ok || tp.Foe == nil {
+	if !ok {
 		unavailable("Blink Steps need a ruled unoccupied space you can see within 30 feet.")
+		return
+	}
+	after, err := tp.Preview(encounter)
+	if err != nil {
+		unavailable(err.Error())
 		return
 	}
 	p.Modifier, p.Targets, p.CostStatus = nil, []ActionTarget{}, "fixture-only"
 	p.Costs = []ActionCost{}
 	p.SourceIDs = []string{"srd-5.2.1:content/feats/boon-of-dimensional-travel"}
-	p.Options = []string{fmt.Sprintf("Blink Steps: immediately after your Attack or Magic action, you teleport %d feet to the ruled unoccupied space you can see. It costs no action, provokes no Opportunity Attack, and the foe is then %d feet away.", tp.Distance, *tp.Foe)}
+	p.Options = []string{fmt.Sprintf("Blink Steps: immediately after your Attack or Magic action, you teleport %d feet to the ruled unoccupied space you can see. It costs no action, provokes no Opportunity Attack, and %s.", tp.Distance, after)}
 }

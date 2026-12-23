@@ -119,3 +119,8 @@ The body also needs `actor_id` and `location_id`. In an encounter a teleport
 ruling needs the new distance from the foe. Misty Step reads the same teleport
 ruling. The web form appears only for a character with Cloud's Jaunt or Large
 Form.
+
+With more than one creature in a fight, the ruling needs a distance from each of
+them. `PUT /rulings/space` then refuses the teleport. Preview the trait or spell
+and answer [the questions about the scene](gm-rulings.md#what-a-spell-asks-about-the-scene)
+instead, or use `/gm scene teleport` in the terminal.

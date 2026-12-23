@@ -1035,15 +1035,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = fmt.Sprintf("Nature's Veil with a Bonus Action: %d of %d uses remain. You have the Invisible condition until the end of your next turn (round %d). It hides nothing else; a creature that perceives you another way still sees you.", veil.UsesAfter, veil.UsesBefore, veil.EndsRound)
 	} else if request.Intent.Kind == combat.EncounterBlinkSteps {
 		tp, ok := game.ReadTeleport(pc.Stats, pc.CurrentLocationID)
-		if !ok || tp.Foe == nil || encounter == nil || encounter.Teleport(*tp.Foe) != nil {
+		feet := tp.FeetFrom(encounter)
+		if !ok || feet == nil || encounter.TeleportTo(feet) != nil {
 			return nil, ErrActionRefresh
 		}
 		// The ruling is spent with the teleport.
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_teleport',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
-		receipt, tool, label = srd521.BlinkStepsReceipt(tp.Distance, *tp.Foe), "srd_encounter", "Blink Steps"
-		narrative = fmt.Sprintf("Blink Steps: you teleport %d feet to the ruled unoccupied space; no Opportunity Attack is provoked, and the foe is now %d feet away.", tp.Distance, *tp.Foe)
+		receipt, tool, label = srd521.BlinkStepsReceipt(tp.Distance, encounter.DistanceTo(encounter.FocusFoe().ID)), "srd_encounter", "Blink Steps"
+		narrative = fmt.Sprintf("Blink Steps: you teleport %d feet to the ruled unoccupied space; no Opportunity Attack is provoked, and %s.", tp.Distance, game.TeleportText(encounter, feet))
 	} else if request.Intent.Kind == combat.EncounterCloudsJaunt {
 		jaunt, text, err := confirmCloudsJaunt(ctx, tx, campaignID, pc, sheet, encounter)
 		if err != nil {
@@ -1885,6 +1886,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {
 			return nil, err
+		}
+		// An answer about one casting is spent with it.
+		if key := game.SpentScene(prepared.Cohort.Spell.ID, prepared.Cohort.Choice); key != "" {
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-$3::text WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, key); err != nil {
+				return nil, err
+			}
 		}
 		receipt, tool, label = cast, "srd_spell_cohort", cast.Label
 		narrative = cast.Reason

@@ -107,14 +107,16 @@ func TestIntegrationThaumaturgy(t *testing.T) {
 func TestIntegrationCommune(t *testing.T) {
 	e := newCircleEnv(t, "Commune")
 	e.unavailable("commune", 5, "answers the GM has ruled")
-	e.rule("srd521_commune", map[string]any{"profile": "commune-v1", "location_id": e.location, "answers": []string{"Yes", "No", "Unclear: the omen is mixed"}})
+	rule := func() {
+		e.rule("srd521_commune", map[string]any{"profile": "commune-v1", "location_id": e.location, "answers": []string{"Yes", "No", "Unclear: the omen is mixed"}})
+	}
 	for name, answers := range map[string][]string{"none": {}, "four": {"Yes", "No", "Yes", "No"}, "long": {strings.Repeat("a", 81)}} {
 		e.rule("srd521_commune", map[string]any{"profile": "commune-v1", "location_id": e.location, "answers": answers})
 		if p := e.prepare(e.spell("commune", 5)); p.Available {
 			t.Fatalf("%s: offered", name)
 		}
 	}
-	e.rule("srd521_commune", map[string]any{"profile": "commune-v1", "location_id": e.location, "answers": []string{"Yes", "No", "Unclear: the omen is mixed"}})
+	rule()
 	e.unavailable("commune", 4, "level 5")
 	before := campaignSnapshot(t, e.campaign)
 	if p := e.prepare(e.spell("commune", 5)); !p.Available || e.dice.calls != 0 || campaignSnapshot(t, e.campaign) != before || strings.Contains(e.encode(p), "Unclear") {
@@ -124,13 +126,16 @@ func TestIntegrationCommune(t *testing.T) {
 	if len(first.Results) != 3 || first.Results[0].Outcome != "Yes" || first.Results[2].Outcome != "Unclear: the omen is mixed" || len(first.Dice) != 0 {
 		t.Fatalf("first: %+v", first)
 	}
-	// The second casting since a Long Rest has a 25 percent chance of none: the
-	// d100 shows 3, so no answer comes.
+	// The second casting needs answers of its own. Since a Long Rest it has a 25
+	// percent chance of none: the d100 shows 3, so no answer comes.
+	e.unavailable("commune:ritual", 0, "answers the GM has ruled")
+	rule()
 	second := e.cast("commune:ritual", 0, e.mira)
 	if len(second.Results) != 1 || !strings.Contains(second.Results[0].Outcome, "no answer comes") || !strings.Contains(second.Results[0].Outcome, "25 percent") {
 		t.Fatalf("second: %+v", second)
 	}
 	e.dice.face = 90
+	rule()
 	third := e.cast("commune:ritual", 0, e.mira)
 	if len(third.Results) != 3 || third.Results[0].Outcome != "Yes" {
 		t.Fatalf("third: %+v", third)

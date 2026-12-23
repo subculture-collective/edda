@@ -232,9 +232,6 @@ func prepareRanger(ctx context.Context, database statedb.DBTX, campaign domain.C
 	switch spell.ID {
 	case srd521.ConjureWoodlandBeingsSpell:
 		plan.Targets = []CohortTarget{self}
-		if _, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot); !ok {
-			return "Conjure Woodland Beings needs a ruled 10-foot Emanation around you.", nil
-		}
 	case srd521.EnsnaringStrikeSpell:
 		var blocked string
 		var err error

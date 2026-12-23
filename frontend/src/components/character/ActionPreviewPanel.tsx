@@ -7,6 +7,7 @@ import { MagicInitiatePicks } from './MagicInitiatePicks';
 import { SkilledPicks } from './SkilledPicks';
 import { BlessRecipients } from './BlessRecipients';
 import { GuardianDesignation } from './GuardianDesignation';
+import { SceneFormControl } from './SceneFormControl';
 import { EncounterSummary } from '../combat/EncounterSummary';
 import { ResolutionEventBadge } from '../narrative/NarrativeEntry';
 import { concentrationName } from '../../lib/concentrationName';
@@ -610,6 +611,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       }}>{confirmation.isPending ? 'Confirming…' : pending ? 'Retry same action' : result.intent.kind === 'combat-command-dragon' ? 'Confirm Draconic Spirit command' : 'Confirm action'}</button>}
       <p className="text-pewter">Choose an action, then preview it. The preview shows what it costs, who it can affect and, if it is unavailable, why. Nothing is rolled or saved until you confirm. Outside an encounter the server holds distances, doors, light and hazards that the GM has recorded, and the GM rules on what a check does in the scene.</p>
     </div>}
+    {result?.scene_form && !pending && !completed && <SceneFormControl key={result.scene_form.revision} campaignId={campaignId} form={result.scene_form} onSaved={() => { setProvidedPreview(undefined); preview.mutate(() => previewCharacterAction(campaignId, { ...result.intent, actor_id: actorId })); }} />}
   </section>;
 }
 

@@ -402,9 +402,9 @@ const (
 	// PlacementKey rules where created things can appear; ProvisionsKey rules
 	// what the Sphere of Purify Food and Drink holds. The model can write neither.
 	PlacementKey      = "srd521_placement"
-	placementProfile  = "placement-v1"
+	PlacementProfile  = "placement-v1"
 	ProvisionsKey     = "srd521_provisions"
-	provisionsProfile = "provisions-v1"
+	ProvisionsProfile = "provisions-v1"
 )
 
 // PlacementRuling is the GM's ruling of an open space or container the caster
@@ -420,7 +420,7 @@ type PlacementRuling struct {
 
 // ValidPlacement reports a full ruling at scene location within maxFeet.
 func (p PlacementRuling) ValidPlacement(location string, maxFeet int) bool {
-	return p.Profile == placementProfile && location != "" && p.Location == location && p.Hidden != nil && !*p.Hidden && p.Sight != nil && *p.Sight && p.Clear != nil && *p.Clear && p.Distance != nil && *p.Distance >= 0 && *p.Distance <= maxFeet
+	return p.Profile == PlacementProfile && location != "" && p.Location == location && p.Hidden != nil && !*p.Hidden && p.Sight != nil && *p.Sight && p.Clear != nil && *p.Clear && p.Distance != nil && *p.Distance >= 0 && *p.Distance <= maxFeet
 }
 
 // CreatedProvisionsOutcome is what Create Food and Water makes.
@@ -449,7 +449,7 @@ type ProvisionEntry struct {
 // ValidProvisions reports a full ruling at scene location: the point within 10
 // feet, a Sphere of exactly 5 feet, and one to twenty well-formed entries.
 func (p SphereProvisions) ValidProvisions(location string) bool {
-	if p.Profile != provisionsProfile || location == "" || p.Location != location || p.Hidden == nil || *p.Hidden || p.Distance == nil || *p.Distance < 0 || *p.Distance > PurifyRangeFeet || p.Sphere == nil || *p.Sphere != PurifySphereFeet || len(p.Entries) < 1 || len(p.Entries) > PurifyMaxEntries {
+	if p.Profile != ProvisionsProfile || location == "" || p.Location != location || p.Hidden == nil || *p.Hidden || p.Distance == nil || *p.Distance < 0 || *p.Distance > PurifyRangeFeet || p.Sphere == nil || *p.Sphere != PurifySphereFeet || len(p.Entries) < 1 || len(p.Entries) > PurifyMaxEntries {
 		return false
 	}
 	for _, e := range p.Entries {

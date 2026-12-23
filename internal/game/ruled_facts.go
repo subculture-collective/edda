@@ -155,13 +155,15 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 	if pc.CurrentLocationID == nil || area.UpTo || srd521.ZoneSpell(spell.ID) || restrains(spell.ID) || spell.ID == srd521.WebSpell || !slices.Contains([]string{"cone", "cube", "line", "sphere", "cylinder"}, area.Shape) {
 		return AreaRuling{}, none, nil
 	}
-	// A ruling the caster has for this scene answers, even when it refuses.
+	// A ruling the caster has for this scene answers, even when it refuses. One
+	// made before the creatures moved is over.
 	var stored struct {
 		Areas map[string]struct {
 			Location uuid.UUID `json:"location_id"`
+			Pose     string    `json:"pose"`
 		} `json:"srd521_spell_areas"`
 	}
-	if json.Unmarshal(pc.Stats, &stored) == nil && stored.Areas[spell.ID].Location == *pc.CurrentLocationID {
+	if json.Unmarshal(pc.Stats, &stored) == nil && stored.Areas[spell.ID].Location == *pc.CurrentLocationID && stored.Areas[spell.ID].Pose == "" {
 		return AreaRuling{}, none, nil
 	}
 	ruled, err := readRuledSpellFacts(ctx, database, campaignID)
@@ -209,4 +211,24 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 		r.ThreeQuarters = near
 	}
 	return r, "", nil
+}
+
+// EmanationArea is an Emanation around the caster in a fight: every foe whose
+// declared distance is within it. It needs no ruling, because it is measured
+// from the caster. Outside a fight it holds nobody.
+func EmanationArea(location *uuid.UUID, enc *combat.Encounter, spell srd521.CohortSpell, slot int) (AreaRuling, bool) {
+	area, ok := srd521.AreaSpellByID(spell.ID)
+	if !ok || location == nil || !area.FromCaster || area.Shape != "emanation" {
+		return AreaRuling{}, false
+	}
+	yes, no, distance, size := true, false, 0, area.SizeAt(spell.Level, slot)
+	r := AreaRuling{Profile: areaProfile, Location: *location, Hidden: &no, ClearPath: &yes, Distance: &distance, Size: &size, Creatures: []uuid.UUID{}, Half: []uuid.UUID{}, ThreeQuarters: []uuid.UUID{}, Objects: []uuid.UUID{}}
+	if enc != nil && enc.Status == "active" {
+		for _, a := range enc.Actors {
+			if d := enc.DistanceTo(a.ID); enc.Living(a.ID) && d >= 0 && d <= size {
+				r.Creatures = append(r.Creatures, a.ID)
+			}
+		}
+	}
+	return r, true
 }

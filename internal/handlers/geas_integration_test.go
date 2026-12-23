@@ -85,6 +85,8 @@ func TestIntegrationGeas(t *testing.T) {
 	// d20 3 + Wisdom 1 fails DC 15.
 	e.dice.face = 3
 	e.refill()
+	e.unavailable("geas", 5, "ruling on your command")
+	e.geasRuling(warden, "Guard the bridge", true, false)
 	request := e.request(e.spell("geas", 5), warden)
 	// A failed write of the Geas or of the history leaves nothing behind.
 	before = campaignSnapshot(t, e.campaign)
@@ -109,6 +111,7 @@ func TestIntegrationGeas(t *testing.T) {
 	}
 	// A second Geas is not offered on a creature already under one.
 	e.refill()
+	e.geasRuling(warden, "Guard the bridge", true, false)
 	if p := e.prepare(e.spell("geas", 5)); p.Available {
 		t.Fatalf("second Geas offered: %+v", p)
 	}
@@ -151,6 +154,7 @@ func TestIntegrationGeasEndingsAndEncounter(t *testing.T) {
 
 	// Charmed, then fought: the creature takes its turn without attacking.
 	e.refill()
+	e.geasRuling(acolyte, "Leave the grove alone", true, false)
 	e.cast("geas", 5, acolyte)
 	e.exec(`UPDATE npcs SET properties=properties||jsonb_build_object('srd521_target',$2::jsonb) WHERE id=$1`, acolyte, rosterRuling(t, e.mira, srd521.FoePriestAcolyte, 30))
 	e.dice.queue = []int{18, 1}

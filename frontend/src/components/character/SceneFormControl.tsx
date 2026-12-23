@@ -1,0 +1,69 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiFetchVoid } from '../../api/client';
+import { buildCampaignPath } from '../../api/routes';
+import type { SceneForm } from '../../api/types';
+
+type Answers = Record<string, string[]>;
+
+const field = 'block w-full min-h-11 rounded border border-pewter bg-midnight px-2';
+const button = 'min-h-11 rounded border border-gold px-3 text-gold disabled:opacity-50';
+
+// What the campaign owner answers about the scene for one spell. The server
+// names the questions and choices, and checks the answers against them.
+export function SceneFormControl({ campaignId, form, onSaved }: { readonly campaignId: string; readonly form: SceneForm; readonly onSaved?: () => void }) {
+  const client = useQueryClient();
+  const [answers, setAnswers] = useState<Answers>(() => Object.fromEntries(form.fields.map(f => [f.id, f.value ?? []])));
+  const [reviewing, setReviewing] = useState(false);
+  const save = useMutation({
+    mutationFn: (values: Answers) => apiFetchVoid(buildCampaignPath(campaignId, 'rulings', 'spell-scene'), {
+      method: 'POST', body: { actor_id: form.actor_id, location_id: form.location_id, spell: form.spell, choice: form.choice, slot_level: form.slot_level, revision: form.revision, values },
+    }),
+    retry: false,
+    onSuccess: () => { onSaved?.(); },
+    onSettled: () => { setReviewing(false); void client.invalidateQueries({ queryKey: ['campaign', campaignId] }); },
+  });
+  // A question about creatures in the area lists only those chosen for it.
+  const fields = form.fields.map(f => f.within ? { ...f, options: f.options?.filter(o => answers[f.within ?? '']?.includes(o.id)) } : f)
+    .filter(f => !f.within || f.options?.length);
+  const values = Object.fromEntries(fields.map(f => [f.id, (answers[f.id] ?? []).filter(v => v !== '' && (!f.options || f.options.some(o => o.id === v)))]));
+  const set = (id: string, value: string[]) => { save.reset(); setAnswers(a => ({ ...a, [id]: value })); };
+  const review = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); save.reset(); setReviewing(true); };
+  const said = (f: SceneForm['fields'][number]) => {
+    const names = values[f.id].map(v => f.options?.find(o => o.id === v)?.label ?? v);
+    return names.length ? names.join(', ') : f.kind === 'many' ? 'none' : 'left blank';
+  };
+  const body = <div className="space-y-2">
+    <p>{form.help}</p>
+    {save.isError && <p role="alert">{save.error.message}</p>}
+    {reviewing ? <div className="space-y-2">
+      <ul aria-label="Your answers">{fields.map(f => <li key={f.id}>{f.label}: {said(f)}</li>)}</ul>
+      <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate(values)}>Confirm answers</button>{' '}
+      <button type="button" className={button} disabled={save.isPending} onClick={() => setReviewing(false)}>Change answers</button>
+    </div> : <form className="space-y-2" onSubmit={review}>
+      {fields.map(f => {
+        const value = values[f.id];
+        if (f.kind === 'many') return <fieldset key={f.id}><legend>{f.label}</legend>
+          {f.options?.length ? f.options.map(o => <label key={o.id} className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={value.includes(o.id)} onChange={e => set(f.id, e.target.checked ? [...value, o.id] : value.filter(v => v !== o.id))} />
+            {o.label}{o.detail && ` (${o.detail})`}
+          </label>) : <p className="text-pewter">Nobody is near enough.</p>}
+        </fieldset>;
+        if (f.kind === 'one') return <label key={f.id} className="block">{f.label}
+          <select className={field} required={!f.optional} value={value[0] ?? ''} onChange={e => set(f.id, [e.target.value])}>
+            <option value="">{f.optional ? 'None' : 'Choose…'}</option>
+            {f.options?.map(o => <option key={o.id} value={o.id}>{o.label}{o.detail && ` (${o.detail})`}</option>)}
+          </select>
+        </label>;
+        return <label key={f.id} className="block">{f.label}
+          {f.kind === 'number'
+            ? <input className={field} type="number" min={f.min ?? 0} max={f.max} step={1} required={!f.optional} value={value[0] ?? ''} onChange={e => set(f.id, [e.target.value])} />
+            : <input className={field} type="text" maxLength={f.max} required={!f.optional} value={value[0] ?? ''} onChange={e => set(f.id, [e.target.value])} />}
+        </label>;
+      })}
+      <button type="submit" className={button}>Review answers</button>
+    </form>}
+  </div>;
+  if (form.needed) return <section aria-label={form.title} className="my-3 space-y-2 text-sm"><h3 className="font-semibold">{form.title}</h3>{body}</section>;
+  return <details className="my-3 text-sm"><summary className="min-h-11 cursor-pointer py-2">{form.title}</summary>{body}</details>;
+}

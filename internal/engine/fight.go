@@ -38,7 +38,7 @@ func (e *Engine) PreviewFight(ctx context.Context, campaignID uuid.UUID, intent 
 		}
 	}
 	intent.ActorID = pc.ID
-	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
+	p, err := game.PreviewStoredAction(ctx, e.baseDB, c, pc, intent)
 	if err != nil {
 		return nil, err
 	}

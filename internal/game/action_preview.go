@@ -86,6 +86,9 @@ type ActionPreview struct {
 	Costs                []ActionCost       `json:"costs"`
 	CostStatus           string             `json:"cost_status"`
 	SourceIDs            []string           `json:"source_ids"`
+	// SceneForm is what the campaign owner can answer about the scene for this
+	// action. PreviewStoredAction sets it.
+	SceneForm *SceneForm `json:"scene_form,omitempty"`
 }
 
 // PrepareCharacterAction describes the supported sheet checks from one trusted

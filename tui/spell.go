@@ -51,6 +51,9 @@ func (a *App) updateSpell(msg tea.Msg) (tea.Cmd, bool) {
 	case spellPreparedMsg:
 		a.turnBusy = false
 		a.spellPrepared(msg)
+		if msg.err == nil && msg.preview != nil {
+			a.sceneAsked(msg.preview)
+		}
 		return nil, true
 	case spellConfirmedMsg:
 		a.turnBusy = false

@@ -113,7 +113,8 @@ func TestIntegrationFindSteedCast(t *testing.T) {
 
 	// The same type again moves the same steed, at full Hit Points.
 	f.exec(`UPDATE npcs SET hp=4 WHERE id=$1`, id)
-	f.castSteed("celestial", 2)
+	f.refused(celestial, "Large unoccupied space within 30 feet")
+	f.steedScene(steedSpace(30, true))
 	f.steedCast(f.castSteed("celestial", 2))
 	if f.steeds() != 1 || f.steedID() != id || f.steedHP(id) != 25 {
 		t.Fatalf("recast: %d %s", f.steeds(), f.steedID())
@@ -122,6 +123,7 @@ func TestIntegrationFindSteedCast(t *testing.T) {
 	// A different one replaces it: there is never a second steed. A level 4
 	// slot would give it flight, but a level 5 Paladin has none.
 	f.spend(map[string]any{"slots_spent": []int{0, 0}})
+	f.steedScene(steedSpace(30, true))
 	got := f.steedCast(f.castSteed(srd521.CohortSteedNew+"fiend", 2))
 	replaced := f.steedID()
 	if f.steeds() != 1 || replaced == id || !strings.Contains(got.Results[0].Outcome, "replaces your earlier steed") || f.number(`SELECT alive::int FROM npcs WHERE id=$1`, id) != 0 {
@@ -157,6 +159,7 @@ func TestIntegrationFaithfulSteed(t *testing.T) {
 	f.replays(request, result)
 	f.refused(familiarIntent(srd521.FindSteedSpell+":"+choice, 0), "since your last Long Rest")
 	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	f.steedScene(steedSpace(5, true))
 	if f.ledger().FaithfulSteedSpent != 0 || !f.castSteed(choice, 0).Available {
 		t.Fatalf("after rest: %+v", f.ledger())
 	}
@@ -238,6 +241,7 @@ func TestIntegrationFindSteedHealingTouchAndFeyStep(t *testing.T) {
 	f.replays(request, result)
 	f.refused(steedBonusIntent(), "since your last Long Rest")
 	// Summoning it again does not give the use back; a Long Rest does.
+	f.steedScene(steedSpace(5, true))
 	f.steedCast(f.castSteed("celestial", 2))
 	f.refused(steedBonusIntent(), "since your last Long Rest")
 	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
@@ -352,6 +356,7 @@ func TestIntegrationFindSteedIsBoundToItsCaster(t *testing.T) {
 	foreign, other := f.steedID(), uuid.New()
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.SummonKey+`,caster_id}',to_jsonb($2::text)) WHERE id=$1`, foreign, other.String())
 	f.refused(steedBonusIntent(), "no steed")
+	f.steedScene(steedSpace(5, true))
 	f.steedCast(f.castSteed(srd521.CohortSteedNew+"fiend", 2))
 	if f.steeds() != 2 || f.number(`SELECT alive::int FROM npcs WHERE id=$1`, foreign) != 1 || f.summonOf(foreign).CasterID != other.String() || f.number(`SELECT count(*) FROM npcs WHERE campaign_id=$1 AND properties->'`+srd521.SummonKey+`'->>'caster_id'=$2`, f.campaign, f.actor.String()) != 1 {
 		t.Fatalf("foreign steed: %d %+v", f.steeds(), f.summonOf(foreign))

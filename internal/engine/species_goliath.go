@@ -144,7 +144,8 @@ func (r *emanationRun) resumePausedHit(ctx context.Context, encounter *combat.En
 // already spent the Bonus Action.
 func confirmCloudsJaunt(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter) (*srd521.CloudsJauntReceipt, string, error) {
 	tp, ok := game.ReadTeleport(pc.Stats, pc.CurrentLocationID)
-	if !ok || tp.Foe == nil || !activeEncounter(encounter) || encounter.Teleport(*tp.Foe) != nil {
+	feet := tp.FeetFrom(encounter)
+	if !ok || feet == nil || encounter.TeleportTo(feet) != nil {
 		return nil, "", ErrActionRefresh
 	}
 	build, err := speciesBuild(pc.Stats)
@@ -162,8 +163,8 @@ func confirmCloudsJaunt(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_teleport' WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
 		return nil, "", err
 	}
-	r := &srd521.CloudsJauntReceipt{GiantReceipt: *use, TeleportFeet: tp.Distance, FoeDistanceFeet: *tp.Foe}
-	return r, fmt.Sprintf("Cloud's Jaunt with a Bonus Action: you teleport %d feet to the free space. No Opportunity Attack is provoked and no movement is spent; the foe is now %d feet away. %d of %d uses remain.", r.TeleportFeet, r.FoeDistanceFeet, r.UsesAfter, r.UsesBefore), nil
+	r := &srd521.CloudsJauntReceipt{GiantReceipt: *use, TeleportFeet: tp.Distance, FoeDistanceFeet: encounter.DistanceTo(encounter.FocusFoe().ID)}
+	return r, fmt.Sprintf("Cloud's Jaunt with a Bonus Action: you teleport %d feet to the free space. No Opportunity Attack is provoked and no movement is spent; %s. %d of %d uses remain.", r.TeleportFeet, game.TeleportText(encounter, feet), r.UsesAfter, r.UsesBefore), nil
 }
 
 // stonesEnduranceReady reports a Goliath that can lower the waiting hit.
@@ -342,6 +343,9 @@ func (e *Engine) DeclareSpace(ctx context.Context, campaign, owner uuid.UUID, r 
 	}
 	if r.Teleport != nil && activeEncounter(encounter) && r.Teleport.Foe == nil {
 		return RulingRefusal{Reason: "Give the space's distance from the foe too."}
+	}
+	if r.Teleport != nil && activeEncounter(encounter) && encounter.Multi() {
+		return RulingRefusal{Reason: "Several creatures are in this fight. Answer the teleport's scene questions, which ask how far each one is from the space."}
 	}
 	raw, err := json.Marshal(fact)
 	if err != nil {

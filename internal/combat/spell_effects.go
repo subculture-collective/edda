@@ -528,18 +528,41 @@ func (e *Encounter) EndFriendshipOnDamage(id uuid.UUID) bool {
 // Teleport moves the player to a space whose distance from the other actor is
 // feet, without provoking anything, and ends grapples that no longer reach.
 func (e *Encounter) Teleport(feet int) error {
+	return e.TeleportTo(map[uuid.UUID]int{e.npc().ID: feet})
+}
+
+// TeleportTo is Teleport with the space's distance from each creature that
+// still stands. One that is left out keeps the distance it had.
+func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 	if e.IceTracked() {
 		return fmt.Errorf("Teleportation needs a GM ruling on the ice at its destination.")
 	}
-	if e.Space == nil || e.Space.DistanceFeet == nil {
-		return fmt.Errorf("Clarify spatial facts before teleporting.")
+	moved := map[uuid.UUID]Space{}
+	for id, d := range feet {
+		old := e.SpaceOf(id)
+		if e.actor(id) == nil || old == nil || old.DistanceFeet == nil {
+			return fmt.Errorf("Clarify spatial facts before teleporting.")
+		}
+		space := *old
+		space.DistanceFeet = &d
+		if err := space.Validate(); err != nil {
+			return err
+		}
+		moved[id] = space
 	}
-	space := *e.Space
-	space.DistanceFeet = &feet
-	if err := space.Validate(); err != nil {
-		return err
+	for i, a := range e.Actors {
+		space, ok := moved[a.ID]
+		switch {
+		case !ok || a.Player:
+		case a.Foe != nil:
+			// A preview's copy of the encounter shares these facts.
+			facts := *a.Foe
+			facts.Space = &space
+			e.Actors[i].Foe = &facts
+		default:
+			e.Space = &space
+		}
 	}
-	e.Space = &space
 	e.noteGhastStenchMove(e.player().ID, true)
 	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()
