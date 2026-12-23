@@ -120,7 +120,7 @@ else:
                                            "Integration", "-count=1", "-timeout", "10m", "./internal/handlers"])
                 if len(argv) == 2:
                     self.assertEqual(argv[1][:5], ["test", "-tags", "integration", "-run", argv[1][4]])
-                    self.assertEqual(argv[1][5:], ["-count=1", "-timeout", "10m", "./internal/handlers"])
+                    self.assertEqual(argv[1][5:], ["-count=1", "-timeout", "15m", "./internal/handlers"])
                     self.assertTrue(argv[1][4].startswith("^("))
                     self.assertTrue(argv[1][4].endswith(")$"))
                 self.assertEqual({p.name for p in path.iterdir()}, {"go", "calls"})
