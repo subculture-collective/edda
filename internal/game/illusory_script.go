@@ -244,6 +244,9 @@ func prepareScript(ctx context.Context, db statedb.DBTX, campaign domain.Campaig
 	if len(p.Targets) != 1 {
 		return reason, nil
 	}
+	if plan.Item != nil {
+		p.Ink = &CohortMaterial{Waived: true}
+	}
 	if p.Ink == nil {
 		return "Illusory Script consumes a new owned bottle of ink worth 10+ GP.", nil
 	}

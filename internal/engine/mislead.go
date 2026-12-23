@@ -33,13 +33,8 @@ func (e *Engine) SetMisleadSpace(ctx context.Context, campaign, owner, actor uui
 	if pc.CurrentLocationID == nil || *pc.CurrentLocationID != s.Scene || pc.HP <= 0 || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	var saved struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &saved) != nil ||
-		!srd521.CohortEntitledAt(&saved.Build, srd521.CasterClassLevel(sheet), srd521.MisleadSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.MisleadSpell); err != nil {
+		return err
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {

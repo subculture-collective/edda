@@ -154,6 +154,9 @@ func prepareClairvoyance(ctx context.Context, db statedb.DBTX, campaign domain.C
 			p.Focus = &CohortMaterial{ID: g.ID, Quantity: 1, ValueGP: value}
 		}
 	}
+	if plan.Item != nil {
+		p.Focus = &CohortMaterial{Waived: true}
+	}
 	if p.Focus == nil {
 		return "Clairvoyance needs the matching owned glass eye or jeweled horn worth 100+ GP, retained.", nil
 	}

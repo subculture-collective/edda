@@ -67,3 +67,19 @@ func TestSplitSuperiorPrey(t *testing.T) {
 		t.Error("a Grapple deals no damage")
 	}
 }
+
+// A Spell Scroll makes these for a Ranger who has none of the spells prepared.
+func TestRangerKeepsWhatAScrollMade(t *testing.T) {
+	b := rangerCasterBuild(CureWoundsSpell)
+	f := b.Casting.SpellCohort
+	f.Alarms = []AlarmWard{{CastID: "a", Mode: AlarmAudible, SizeFeet: 20, Excluded: []string{}, StartedAt: 0, ExpiresAt: AlarmSeconds}}
+	f.Flame = &FlameEffect{CastID: "b", ExpiresAt: ProduceFlameSeconds}
+	f.Daylight = &DaylightEffect{CastID: "c", LocationID: "d", ExpiresAt: DaylightSeconds}
+	if err := validateRangerCasting(b, 9); err != nil {
+		t.Fatal(err)
+	}
+	f.Flame.ExpiresAt++
+	if err := validateRangerCasting(b, 9); err == nil {
+		t.Error("an impossible flame accepted")
+	}
+}

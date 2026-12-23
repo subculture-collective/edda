@@ -51,7 +51,7 @@ func confirmUtility(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return ErrActionRefresh
 		}
 	case srd521.LegendLoreSpell:
-		if plan.Lore == nil || len(plan.IvoryStrips) != srd521.IvoryStripCount {
+		if plan.Lore == nil || plan.Item == nil && len(plan.IvoryStrips) != srd521.IvoryStripCount {
 			return ErrActionRefresh
 		}
 		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {

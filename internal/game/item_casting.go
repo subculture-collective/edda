@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -123,13 +124,44 @@ func ReadItemSpells(ctx context.Context, database statedb.DBTX, pc domain.Player
 	return itemSpells(pc, itemID, properties), nil
 }
 
+// CanCast reports a character with a way to cast the spell: their own, an item
+// they carry and can read, or an item's live casting whose later uses remain. A
+// GM rules on a spell's scene only for such a character.
+func CanCast(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string) (bool, error) {
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &envelope) != nil {
+		return false, nil
+	}
+	if srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell) || srd521.ItemCastLives(&envelope.Build, spell) {
+		return true, nil
+	}
+	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`, dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID), srd521.SpellScrollID)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	held := false
+	for rows.Next() {
+		var id uuid.UUID
+		var properties []byte
+		if err := rows.Scan(&id, &properties); err != nil {
+			return false, err
+		}
+		held = held || slices.ContainsFunc(itemSpells(pc, id, properties), func(s srd521.Spell) bool { return s.ID == spell })
+	}
+	return held, rows.Err()
+}
+
 func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte) []srd521.Spell {
 	record, ok := srd521.DecodeItemRecord(itemID.String(), properties, true, false)
 	if !ok || record.ID != srd521.SpellScrollID || record.Scroll == nil || !IsCohortBuild(pc.Stats) {
 		return nil
 	}
 	spell, ok := srd521.ItemSpell(record.Scroll.Spell, record.Scroll.Level)
-	if !ok || srd521.IsClassBlessEntry(spell.ID) {
+	if !ok {
 		return nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -141,6 +173,9 @@ func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte) 
 	}
 	if json.Unmarshal(pc.Stats, &envelope) != nil || srd521.ScrollReason(sheet, scrollRequest(record, &envelope.Build, sheet, true)) != "" {
 		return nil
+	}
+	if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); spell.ID == srd521.LegendLoreSpell && r != nil {
+		spell.Choices = r.Choices()
 	}
 	return []srd521.Spell{spell}
 }
@@ -154,9 +189,18 @@ func scrollRequest(item srd521.ItemRecord, build *srd521.Build, sheet *srd521.Ch
 	return req
 }
 
+// castCommand is the terminal's command for a casting with this option: from the
+// item the intent names, or from the caster's own slot of the spell's level.
+func castCommand(intent ActionIntent, spell srd521.CohortSpell, choice string) string {
+	if intent.ItemID != uuid.Nil {
+		return "/spell scroll:" + intent.ItemID.String() + ":" + choice
+	}
+	return fmt.Sprintf("/spell %s:%s slot=%d", spell.ID, choice, spell.Level)
+}
+
 // scrollNote says what reading a scroll costs and rolls.
 func scrollNote(sheet *srd521.CharacterSheet, req srd521.ScrollRequest) string {
-	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component; %s. The scroll is used up when the spell is cast.", req.SpellName(), req.Level, scrollValues(req))
+	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component, even where the spell's text names one; %s. The scroll is used up when the spell is cast.", req.SpellName(), req.Level, scrollValues(req))
 	switch {
 	case srd521.HasUseMagicDevice(sheet) && srd521.ThiefScrollCheckDC(req.Level) > 0:
 		note += fmt.Sprintf(" Use Magic Device: Intelligence (Arcana) check, DC %d; on a failure the scroll disintegrates.", srd521.ThiefScrollCheckDC(req.Level))
@@ -183,8 +227,10 @@ func itemCastRoute(intent ActionIntent, stats []byte) string {
 	switch {
 	case intent.Kind != srd521.SpellCast:
 		return "Only a spell is cast from an item."
-	case IsLightIntent(intent) || srd521.IsClassBlessEntry(intent.EntryID) || !IsCohortBuild(stats):
-		return "Edda does not cast that spell from an item yet."
+	case srd521.IsClassBlessEntry(intent.EntryID):
+		return "That casting spends your own spell slot. Choose the item's spell instead."
+	case !IsCohortBuild(stats):
+		return "Edda does not cast a spell from an item for this character yet."
 	}
 	return ""
 }

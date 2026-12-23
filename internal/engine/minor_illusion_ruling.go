@@ -29,15 +29,8 @@ func (e *Engine) SetMinorIllusionRuling(ctx context.Context, campaign, owner, ac
 	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) {
-		return ErrRulingNotFound
-	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.MinorIllusionSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.MinorIllusionSpell); err != nil {
+		return err
 	}
 	if r.Scene != *pc.CurrentLocationID || !game.ValidateIllusionObservers(ctx, tx, campaign, owner, actor, r) {
 		return RulingRefusal{Reason: "Invalid Minor Illusion sound ruling or observer."}

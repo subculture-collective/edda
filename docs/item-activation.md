@@ -111,13 +111,22 @@ species reads any scroll, with Intelligence.
 - **Encounters.** A scroll spends no slot, so it doesn't count toward the one
   spell slot a turn allows.
 - **Later uses.** A caster who doesn't have the spell still gets its later uses on
-  the sheet while it lasts, such as another Vampiric Touch attack.
+  the sheet while it lasts, such as another Vampiric Touch attack or a hurled
+  Produce Flame.
+- **GM rulings.** A spell that needs the GM to describe the scene or a creature,
+  such as Detect Thoughts, Major Image or Scrying, needs the same ruling from a
+  scroll. Get the ruling while holding the scroll.
+- **Named components.** A scroll replaces the spell's Material components, even
+  where the spell's text names one: Warding Bond needs no ring to be cast, and
+  Find Familiar burns no incense. Instant Summons is the exception: it marks its
+  sapphire and later needs it, so it still needs one.
+- **Light and Bless.** They have controls of their own, and a scroll uses them
+  too. A Light scroll takes one of the seven colors and an object. A Bless scroll
+  needs no Holy Symbol.
 
 **Not played from a scroll:** Metamagic; Rituals; the Reaction spells Counterspell,
-Feather Fall, Hellish Rebuke and Shield; Bless, Light and True Strike; and spells
-that wait for a GM ruling or act later without Concentration, such as Detect
-Thoughts, Find Familiar, Major Image and Scrying. The preview gives the reason
-before anything is rolled or spent.
+Feather Fall, Hellish Rebuke and Shield; and True Strike. The preview gives the
+reason before anything is rolled or spent.
 
 An `action-preview` request names the spell in `entry_id` and the scroll in
 `item_id`. The inventory response lists each scroll's spell under `spells`, with

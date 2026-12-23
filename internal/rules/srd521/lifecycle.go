@@ -58,6 +58,8 @@ type EffectReceipt struct {
 	HitDiceBefore     int            `json:"hit_dice_before"`
 	HitDiceAfter      int            `json:"hit_dice_after"`
 	HealingDie        int            `json:"healing_die,omitempty"`
+	// Scroll is the reading of the Spell Scroll the spell was cast from.
+	Scroll *ScrollReceipt `json:"scroll,omitempty"`
 	// WeaponMastery records the confirmed new selection after replacement.
 	WeaponMastery []string `json:"weapon_mastery,omitempty"`
 	// HunterChoice records the replacement made on a completed rest.

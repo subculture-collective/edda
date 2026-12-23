@@ -39,7 +39,11 @@ func (e *Engine) DeclareSpectralPack(ctx context.Context, campaign, owner uuid.U
 	if err != nil {
 		return err
 	}
-	if c.Status != domain.CampaignStatusActive || !game.PackAuthor(pc) || pc.CurrentLocationID == nil || r.Scene != *pc.CurrentLocationID || r.Revision != game.PackPose(pc, enc) {
+	casts, err := game.CanCast(ctx, tx, pc, srd521.ConjureAnimalsSpell)
+	if err != nil {
+		return err
+	}
+	if c.Status != domain.CampaignStatusActive || !casts || pc.CurrentLocationID == nil || r.Scene != *pc.CurrentLocationID || r.Revision != game.PackPose(pc, enc) {
 		return RulingRefusal{Reason: "Refresh the actor's actual position before ruling.", Conflict: true}
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaign)

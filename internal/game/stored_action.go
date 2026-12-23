@@ -111,9 +111,14 @@ type StoredAction struct {
 	Magic         []srd521.DetectMagicSubject
 	Concentration *srd521.Concentration
 	LightObjects  []LightObject
-	JumpCasts     map[uuid.UUID][]uuid.UUID `json:"-"`
-	Light         *srd521.LightEffect
-	LightItem     string
+	// Scroll is the Spell Scroll Light or Bless is cast from. A cohort spell
+	// keeps its own on its plan.
+	Scroll    *ItemCast
+	JumpCasts map[uuid.UUID][]uuid.UUID `json:"-"`
+	Light     *srd521.LightEffect
+	LightItem string
+	// LightFocus is a held focus that supplies this one Light.
+	LightFocus    bool
 	Door          *KnownDoor
 	Fall          *DeclaredFall
 	SaveDamage    *DeclaredSaveDamage
@@ -233,7 +238,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.SpellCast {
-		if srd521.IsClassBlessEntry(intent.EntryID) {
+		if srd521.IsClassBlessEntry(intent.EntryID) || intent.EntryID == srd521.BlessSpell && intent.ItemID != uuid.Nil {
 			return prepareBless(ctx, database, campaign, pc, intent, lock)
 		}
 		cast := intent

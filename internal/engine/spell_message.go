@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -34,12 +33,10 @@ func (e *Engine) messageActor(ctx context.Context, tx pgx.Tx, campaign, owner, a
 		}
 		return pc, err
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || pc.CurrentLocationID == nil || pc.Status != "active" ||
-		sheet.Spellcasting == nil || !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == srd521.MessageSpell && s.Prepared && s.Playable }) {
+	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return pc, ErrRulingNotFound
 	}
-	return pc, nil
+	return pc, mayRule(ctx, tx, pc, srd521.MessageSpell)
 }
 
 func (e *Engine) SetMessagePath(ctx context.Context, campaign, owner, actor uuid.UUID, p game.MessagePathInput) error {

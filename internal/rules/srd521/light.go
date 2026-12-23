@@ -63,6 +63,8 @@ type LightReceipt struct {
 	After        *LightEffect `json:"after,omitempty"`
 	Time         int          `json:"time"`
 	SourceIDs    []string     `json:"source_ids"`
+	// Scroll is the reading of the Spell Scroll it was cast from.
+	Scroll *ScrollReceipt `json:"scroll,omitempty"`
 }
 
 // LightComponentsAvailable is the verbal and material ruling for the Magic

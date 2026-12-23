@@ -27,12 +27,11 @@ func (e *Engine) SetSpeakDeadRuling(ctx context.Context, campaignID, owner, acto
 	if err != nil {
 		return err
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if err != nil || pc.Status != "active" || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.SpeakDeadSpell) {
+	if pc.Status != "active" {
 		return ErrRulingNotFound
+	}
+	if err := mayRule(ctx, tx, pc, srd521.SpeakDeadSpell); err != nil {
+		return err
 	}
 	if r.Validate() != nil {
 		return RulingRefusal{Reason: "Invalid lifetime corpse ruling."}

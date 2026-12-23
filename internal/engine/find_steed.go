@@ -70,10 +70,11 @@ func confirmSteed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if !ok || space == nil || !space.CanAppear(srd521.SteedRangeFeet) {
 		return ErrActionRefresh
 	}
-	summon, m, err := srd521.NewSteed(creatureType, pc.ID.String(), request.ActionID.String(), r.SlotLevel, sheet.Proficiency.Value+sheet.Spellcasting.Modifier.Value, srd521.SpellSaveDC(sheet))
+	summon, m, err := srd521.NewSteed(creatureType, pc.ID.String(), request.ActionID.String(), r.SlotLevel, srd521.SpellAttackModifier(sheet).Value, srd521.SpellSaveDC(sheet))
 	if err != nil {
 		return ErrActionRefresh
 	}
+	summon.FromItem = sheet.Spellcasting.Item != nil
 	old := uuid.Nil
 	if steed != nil {
 		// A steed's spent Bonus Action stays spent until a Long Rest.

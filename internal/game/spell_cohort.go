@@ -392,6 +392,11 @@ type CohortMaterial struct {
 	Waived bool `json:",omitempty"`
 }
 
+// Worth reports a component that is waived or recorded at minGP or more.
+func (m *CohortMaterial) Worth(minGP int) bool {
+	return m != nil && (m.Waived || m.ValueGP >= minGP)
+}
+
 // readCostlyItem returns the caster's least valuable item recorded as the
 // component and worth at least minGP, or nil. A name is not a price.
 func readCostlyItem(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, id string, minGP int, lock bool) (*CohortMaterial, error) {
@@ -490,6 +495,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		return errors.New(reason)
 	}
 	if IsLightIntent(intent) {
+		return encounter.Spend(actor, intent.Kind)
+	}
+	if s.Scroll != nil {
 		return encounter.Spend(actor, intent.Kind)
 	}
 	if !s.IsCohortCast() {
@@ -1551,7 +1559,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	preview.Available, preview.Modifier = false, nil
 	preview.Reason = "Choose one of your spells and its option."
 	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-	if spell.ID == srd521.TrueStrikeSpell {
+	if spell.ID == srd521.TrueStrikeSpell && intent.ItemID == uuid.Nil {
 		preview.Available = false
 		preview.Reason = "To cast True Strike, choose the equipped weapon and damage type in the True Strike weapon controls."
 		return &StoredAction{Preview: preview}, nil
@@ -1651,7 +1659,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Reason = "Choose a subject named or described in your private GM ruling."
 		if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); r != nil {
 			for _, c := range r.Choices() {
-				preview.Reason += " /spell legend-lore:" + c.ID + " slot=5 — " + c.Label + "."
+				preview.Reason += " " + castCommand(intent, spell, c.ID) + " — " + c.Label + "."
 			}
 		}
 		return result, nil
@@ -1689,7 +1697,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return result, nil
 	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
-		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: /spell commune-with-nature:settlements,creature,water slot=5; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot."
+		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: " + castCommand(intent, spell, "settlements,creature,water")
+		if item == nil {
+			preview.Reason += "; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot"
+		}
+		preview.Reason += "."
 		return result, nil
 	}
 	casting := envelope.Build.Casting
@@ -2073,6 +2085,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			}
 		}
 		// The copper piece is not consumed.
+		if item != nil {
+			break
+		}
 		var reason string
 		if plan.Holding, reason, err = ReadCoinHolding(ctx, database, campaign.ID, pc.ID, lock); err == nil {
 			if value, valueErr := holdingValue(plan.Holding); reason != "" || valueErr != nil || value < 1 {
@@ -2353,17 +2368,22 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if found, err = characters(touch); err != nil {
 			break
 		}
-		var worn bool
-		if worn, err = wearsPlatinumRing(ctx, database, campaign.ID, pc.ID, lock); err != nil {
-			break
+		// The rings are its Material component, which an item's casting waives.
+		worn := item != nil
+		if !worn {
+			if worn, err = wearsPlatinumRing(ctx, database, campaign.ID, pc.ID, lock); err != nil {
+				break
+			}
 		}
 		if !worn {
 			blocked = "Warding Bond requires you to wear a platinum ring recorded at 50 GP or more."
 		}
 		for _, t := range found {
-			var ringed bool
-			if ringed, err = wearsPlatinumRing(ctx, database, campaign.ID, t.ID, lock); err != nil {
-				break
+			ringed := item != nil
+			if !ringed {
+				if ringed, err = wearsPlatinumRing(ctx, database, campaign.ID, t.ID, lock); err != nil {
+					break
+				}
 			}
 			if ringed && t.HP > 0 {
 				plan.Targets = append(plan.Targets, t)
@@ -2605,6 +2625,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if charmed, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
 			return nil, err
 		}
+	}
+	if item != nil {
+		// A scroll is used up, so it can't be the object its own spell changes.
+		plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool { return t.ID == intent.ItemID })
 	}
 	for _, t := range plan.Targets {
 		label := t.Name
@@ -2900,26 +2924,37 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.ScryingSpell && plan.Scrying != nil && plan.Scrying.Sensor != nil {
 		preview.Options = []string{"See and hear through your live Scrying sensor using only current GM-authorized observations. No new cast or slot."}
 	} else if spell.ID == srd521.ScryingSpell && plan.Scrying != nil && plan.Scrying.Fixed != nil {
-		preview.Options = []string{fmt.Sprintf("Scrying: ten uninterrupted minutes and a slot, retaining your %d GP focus. A stationary invisible, intangible sensor appears at an authorized previously seen location; no creature save.", plan.Scrying.Focus.ValueGP)}
+		cost := ""
+		if item == nil {
+			cost = fmt.Sprintf(" and a slot, retaining your %d GP focus", plan.Scrying.Focus.ValueGP)
+		}
+		preview.Options = []string{"Scrying: ten uninterrupted minutes" + cost + ". A stationary invisible, intangible sensor appears at an authorized previously seen location; no creature save."}
 	} else if spell.ID == srd521.ScryingSpell && plan.Scrying != nil {
-		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s. Retain your focus (worth %d GP). Target's roll and facts remain private.", plan.Scrying.Subject.Name, plan.Scrying.Focus.ValueGP))
+		focus := ""
+		if item == nil {
+			focus = fmt.Sprintf(" Retain your focus (worth %d GP).", plan.Scrying.Focus.ValueGP)
+		}
+		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s.%s Target's roll and facts remain private.", plan.Scrying.Subject.Name, focus))
 	}
 	if plan.SummonDragon != nil {
 		duration := "up to one hour with Concentration"
 		if dragon.Brief {
 			duration = "one minute without Concentration"
 		}
-		material := "Retain your 500+ GP dragon-engraved object."
-		if !spell.Costly {
+		material := " Retain your 500+ GP dragon-engraved object."
+		switch {
+		case item != nil:
+			material = ""
+		case !spell.Costly:
 			preview.SourceIDs = append(preview.SourceIDs, srd521.DragonCompanionSource())
-			material = "Dragon Companion waives the Material component."
+			material = " Dragon Companion waives the Material component."
 		}
-		preview.Options = append(preview.Options, fmt.Sprintf("Manifest one Large Draconic Spirit for %s. %s You gain %s resistance. The spirit joins your next encounter and uses %s breath when commanded to attack.", duration, material, dragon.Resistance, dragon.Breath))
+		preview.Options = append(preview.Options, fmt.Sprintf("Manifest one Large Draconic Spirit for %s.%s You gain %s resistance. The spirit joins your next encounter and uses %s breath when commanded to attack.", duration, material, dragon.Resistance, dragon.Breath))
 	}
 	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
 		if srd521.FollowUp(choice) {
 			preview.Options = []string{"Review or resolve the authorized illusion event. No action, spell slot or material is spent."}
-		} else {
+		} else if item == nil {
 			preview.Options = append(preview.Options, fmt.Sprintf("Keep the jade dust (worth %d GP).", plan.Material.ValueGP))
 		}
 	}
@@ -2977,7 +3012,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	}
 	if plan.Lore != nil {
-		preview.Options = append(preview.Options, "Subject: "+plan.Lore.Subject+". Four individually valued ivory strips are retained.")
+		subject := "Subject: " + plan.Lore.Subject + "."
+		if item == nil {
+			subject += " Four individually valued ivory strips are retained."
+		}
+		preview.Options = append(preview.Options, subject)
 		if plan.Lore.Prior != "" {
 			preview.Options = append(preview.Options, "Your prior knowledge: "+plan.Lore.Prior)
 		}

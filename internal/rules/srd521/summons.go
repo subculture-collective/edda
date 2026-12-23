@@ -79,6 +79,9 @@ type Summon struct {
 	AttackBonus int  `json:"attack_bonus,omitempty"`
 	SaveDC      int  `json:"save_dc,omitempty"`
 	BonusSpent  bool `json:"bonus_spent,omitempty"`
+	// FromItem marks a steed an item's casting summoned: it keeps the item's
+	// attack bonus and save DC when the caster's own change.
+	FromItem bool `json:"from_item,omitempty"`
 }
 
 // DecodeSummon strictly reads a stored summon. Missing is none.

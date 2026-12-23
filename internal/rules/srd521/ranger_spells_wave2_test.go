@@ -156,7 +156,8 @@ func TestProduceFlameAttackAndFlame(t *testing.T) {
 	if a, ok := AttackSpellByID(ProduceFlameSpell); !ok || a.Sides != 8 || a.Type != "fire" || !a.Ranged {
 		t.Fatalf("attack: %+v", a)
 	}
-	// The saved flame is valid only for the spell's entitled caster and exact duration.
+	// The saved flame is valid only for the spell's exact duration. A scroll can
+	// make it for a caster who doesn't have the spell.
 	stats := func(flame string, spells string) []byte {
 		raw := string(rangerCohortStats(spells, "[4,3,3,1,0,0,0,0,0]", true))
 		return []byte(strings.Replace(raw, `"druidic_warrior":true,`, `"druidic_warrior":true,"flame":`+flame+`,`, 1))
@@ -167,7 +168,7 @@ func TestProduceFlameAttackAndFlame(t *testing.T) {
 	}{
 		"live":          {`{"cast_id":"f","started_at":0,"expires_at":600}`, `["produce-flame"]`, true},
 		"an hour":       {`{"cast_id":"f","started_at":0,"expires_at":3600}`, `["produce-flame"]`, false},
-		"not entitled":  {`{"cast_id":"f","started_at":0,"expires_at":600}`, `["druidcraft"]`, false},
+		"from a scroll": {`{"cast_id":"f","started_at":0,"expires_at":600}`, `["druidcraft"]`, true},
 		"no cast":       {`{"cast_id":"","started_at":0,"expires_at":600}`, `["produce-flame"]`, false},
 		"negative time": {`{"cast_id":"f","started_at":-5,"expires_at":595}`, `["produce-flame"]`, false},
 	} {

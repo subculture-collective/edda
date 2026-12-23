@@ -222,6 +222,9 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		if reason, err := owned(srd521.IncenseID, srd521.LegendLoreIncenseGP, "incense"); reason != "" || err != nil {
 			return reason, err
 		}
+		if plan.Item != nil {
+			return "", nil
+		}
 		strips, err := readIvoryStrips(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return "", err

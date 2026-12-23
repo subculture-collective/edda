@@ -2,7 +2,6 @@ package game
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -44,15 +43,6 @@ func DoorPose(pc domain.PlayerCharacter) string {
 		return ""
 	}
 	return cantripDigest([]any{pc.ID, pc.CurrentLocationID, pc.UpdatedAt})
-}
-
-func DimensionDoorAuthor(pc domain.PlayerCharacter) bool {
-	var v struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	s, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	return err == nil && json.Unmarshal(pc.Stats, &v) == nil &&
-		srd521.IsSpellCohortFixture(s) && srd521.CohortEntitledAt(&v.Build, srd521.CasterClassLevel(s), srd521.DimensionDoorSpell)
 }
 
 func ReadDoorOffer(pc domain.PlayerCharacter) (DimensionDoorOffer, bool) {
@@ -124,7 +114,7 @@ func ValidateDoorOffer(ctx context.Context, db statedb.DBTX, c domain.Campaign, 
 		return nil, ErrDoorMap
 	}
 	if pc.CurrentLocationID == nil || *pc.CurrentLocationID != o.Ruling.Origin || o.Clock != now || o.ActorPose == "" || o.ActorPose != DoorPose(pc) ||
-		c.Status != domain.CampaignStatusActive || !DimensionDoorAuthor(pc) {
+		c.Status != domain.CampaignStatusActive {
 		return nil, ErrDoorMap
 	}
 	e, err := ReadEncounter(ctx, db, c.ID)
@@ -218,7 +208,11 @@ func ReadDoorScene(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc d
 		return nil, err
 	}
 	view := &DoorSceneView{}
-	if DimensionDoorAuthor(pc) {
+	casts, err := CanCast(ctx, db, pc, srd521.DimensionDoorSpell)
+	if err != nil {
+		return nil, err
+	}
+	if casts {
 		view.Revision = DoorPose(pc)
 		for _, q := range []struct {
 			query  string

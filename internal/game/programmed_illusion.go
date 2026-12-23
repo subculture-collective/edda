@@ -102,7 +102,7 @@ func prepareProgrammedIllusion(ctx context.Context, db statedb.DBTX, campaign do
 		if draft.At != now {
 			return missing, nil
 		}
-		material, err := readCostlyItem(ctx, db, campaign.ID, pc.ID, srd521.MagicMouthJadeID, srd521.ProgrammedIllusionJadeGP, lock)
+		material, err := plan.costly(ctx, db, campaign.ID, pc.ID, srd521.MagicMouthJadeID, srd521.ProgrammedIllusionJadeGP, lock)
 		if err != nil {
 			return "", err
 		}

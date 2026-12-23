@@ -29,15 +29,12 @@ func (e *Engine) SetContactRuling(ctx context.Context, campaign, owner, actor uu
 	if pc.Status != "active" {
 		return ErrRulingNotFound
 	}
+	if err := mayRule(ctx, tx, pc, srd521.ContactOtherPlaneSpell); err != nil {
+		return err
+	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) {
-		return ErrRulingNotFound
-	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.ContactOtherPlaneSpell) {
-		return ErrRulingNotFound
+	if err != nil {
+		return err
 	}
 	if r.Validate() != nil || (r.PatronID != nil && srd521.WarlockLevel(sheet) < srd521.ContactPatronLevel) {
 		return RulingRefusal{Reason: "Invalid Contact Other Plane ruling."}

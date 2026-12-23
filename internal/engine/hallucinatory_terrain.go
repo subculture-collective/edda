@@ -29,13 +29,8 @@ func (e *Engine) SetHallucinatoryTerrain(ctx context.Context, campaign, owner, a
 	if pc.CurrentLocationID == nil || pc.HP <= 0 || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	var env struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	s, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(s) || json.Unmarshal(pc.Stats, &env) != nil ||
-		!srd521.CohortEntitledAt(&env.Build, srd521.CasterClassLevel(s), srd521.HallucinatoryTerrainSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.HallucinatoryTerrainSpell); err != nil {
+		return err
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {

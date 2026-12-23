@@ -178,7 +178,9 @@ Blessed Warrior. `srd521.LightSource` names which of these grants it.
   Huge objects, stacks, consumables and quest items are not offered, and
   confirmation refuses them.
 - **Costs and components.** A Magic action and no slot. Verbal component; a
-  recorded focus stands in for the firefly or moss. In an encounter it is cast
+  focus stands in for the firefly or moss. For a Wizard that is the Arcane Focus
+  or spellbook in hand. A [Spell Scroll](item-activation.md#casting-from-a-spell-scroll)
+  needs neither, and its `item_id` joins the intent. In an encounter Light is cast
   on the caster's turn. Dismissal remains a no-action option in an encounter
   when the caster is not Incapacitated. Covering and uncovering the object are
   supported outside encounters only.

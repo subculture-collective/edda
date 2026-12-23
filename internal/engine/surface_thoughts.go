@@ -30,15 +30,8 @@ func (e *Engine) SetSurfaceThought(ctx context.Context, campaign, owner, actor u
 	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) {
-		return ErrRulingNotFound
-	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.DetectThoughtsSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.DetectThoughtsSpell); err != nil {
+		return err
 	}
 	if !r.Valid() {
 		return RulingRefusal{Reason: "Invalid surface thought ruling."}
@@ -64,6 +57,12 @@ func (e *Engine) SetSurfaceThought(ctx context.Context, campaign, owner, actor u
 	// The aware NPC may elect or withdraw its check before a later actual
 	// turn, using the same GM-authorized target; this never performs it.
 	attention := game.ReadThoughtAttention(pc.Stats)
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return err
+	}
 	if c := envelope.Build.Casting; c != nil && c.Concentration != nil && c.Concentration.Spell == srd521.DetectThoughtsSpell && c.Concentration.ID == attention.Cast && c.Concentration.ExpiresAt > now && attention.Aware && attention.Target == r.Target && attention.Scene == *pc.CurrentLocationID && r.DeepText != "" {
 		attention.TryArcana = r.AttemptArcana
 		if err := storeThoughtAttention(ctx, tx, campaign, actor, attention); err != nil {

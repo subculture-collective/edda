@@ -110,7 +110,7 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 	if r.ConnectionItem != uuid.Nil && len(p.ConnectionRaw) == 0 {
 		return reason, nil
 	}
-	p.Focus = scryingFocus(gear)
+	p.Focus = plan.scryingFocus(gear)
 	if p.Focus == nil {
 		return "Scrying needs an owned focus worth 1,000+ GP, retained.", nil
 	}
@@ -119,7 +119,12 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 	return "", nil
 }
 
-func scryingFocus(gear []gearRecord) *CohortMaterial {
+// scryingFocus is the caster's least valuable recorded focus. An item's
+// casting needs none.
+func (p *CohortPlan) scryingFocus(gear []gearRecord) *CohortMaterial {
+	if p.Item != nil {
+		return &CohortMaterial{Waived: true}
+	}
 	var focus *CohortMaterial
 	for _, g := range gear {
 		if g.Quantity != 1 {

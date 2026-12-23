@@ -1992,7 +1992,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool, label, narrative = "srd_jump", "Dismiss Jump", "Dismissed Jump for all recipients without spending an action."
 		receipt = map[string]any{"rules_version": "srd-5.2.1", "kind": game.DismissJump, "cast_id": request.TargetID, "source_ids": preview.SourceIDs}
 	} else if game.IsLightIntent(request.Intent) {
-		light, err := confirmLight(ctx, tx, campaignID, pc, sheet, prepared, request)
+		light, err := confirmLight(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -2019,15 +2019,33 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		for _, id := range request.TargetIDs {
 			cast.RecipientIDs = append(cast.RecipientIDs, id.String())
 		}
-		effect, err := srd521.CastBless(&envelope.Build, sheet, cast)
-		if err != nil {
-			return nil, ErrActionRefresh
+		var scroll *srd521.ScrollReceipt
+		if prepared.Scroll != nil {
+			srd521.BindWizardCasting(&envelope.Build, sheet)
+			if scroll, err = readCastScroll(ctx, tx, campaignID, pc, sheet, encounter, prepared.Scroll, dice); err != nil {
+				return nil, err
+			}
+			cast.SlotLevel, cast.Item = prepared.Scroll.Casting.Level, prepared.Scroll.Casting
 		}
-		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
-			return nil, err
+		if scroll != nil && !scroll.Cast {
+			failed := srd521.FailedScrollCast(&envelope.Build, sheet, request.Intent.EntryID, scroll, prepared.Clock)
+			receipt, tool, label, narrative = failed, "srd_spell_cohort", failed.Label, failed.Reason
+		} else {
+			effect, err := srd521.CastBless(&envelope.Build, sheet, cast)
+			if err != nil {
+				return nil, ErrActionRefresh
+			}
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
+			effect.Scroll = scroll
+			effect.Reason += scrollChecked(scroll)
+			receipt, tool, label = effect, "srd_effect", "Bless"
+			narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
+			if scroll != nil {
+				narrative = effect.Reason
+			}
 		}
-		receipt, tool, label = effect, "srd_effect", "Bless"
-		narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
 	} else if isGuardians {
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`

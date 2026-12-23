@@ -384,7 +384,11 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if scene.LiveAreas, err = game.LiveSceneForms(ctx, e.baseDB, c, pc); err != nil {
 		return nil, err
 	}
-	if game.PackAuthor(pc) {
+	pack, err := game.CanCast(ctx, e.baseDB, pc, srd521.ConjureAnimalsSpell)
+	if err != nil {
+		return nil, err
+	}
+	if pack {
 		scene.SpectralPackRevision = game.PackPose(pc, sphereEncounter)
 	}
 	if pack := game.ReadLivePack(ctx, e.baseDB, campaign, pc, sphereClock); pack != nil {

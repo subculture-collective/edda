@@ -120,7 +120,7 @@ existing owners do not cover, are owned by 49 new one-PR items in tracker
 | I28–I30 | Rings |
 | I31–I33 | Potions and oils, including the stronger Potions of Healing |
 | I34–I48 | Wondrous items by mechanic, including Ioun Stones (I48) |
-| I49 | Spell Scrolls of the spells still refused there: Reactions, GM rulings and later actions without Concentration |
+| I49 | Spell Scrolls of the spells still refused there: the four Reaction spells and True Strike |
 
 The item titles, scopes, pages and record lists are in the JSON `followups`
 array and in the tracker.

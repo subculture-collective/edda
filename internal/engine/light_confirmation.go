@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -16,7 +17,7 @@ import (
 // transaction. It writes only the active effect, so concentration,
 // slots and unknown stored fields are unchanged; the receipt and history are
 // written by the caller in the same transaction.
-func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction) (*srd521.LightReceipt, error) {
+func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.LightReceipt, error) {
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
@@ -48,7 +49,22 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if object == nil || !ok {
 		return nil, ErrActionRefresh
 	}
-	receipt, err := srd521.CastLight(&envelope.Build, sheet, object.ID.String(), object.Name, color, request.ActionID.String(), prepared.Clock)
+	var receipt *srd521.LightReceipt
+	var err error
+	if prepared.Scroll != nil {
+		// A cantrip's scroll needs no check, so the reading always casts it.
+		read, readErr := readCastScroll(ctx, tx, campaign, pc, sheet, encounter, prepared.Scroll, dice)
+		if readErr != nil {
+			return nil, readErr
+		}
+		if receipt, err = srd521.CastScrollLight(envelope.Build.Casting.Light, object.ID.String(), object.Name, color, request.ActionID.String(), prepared.Clock); err == nil {
+			receipt.Scroll = read
+		}
+	} else {
+		// Only the effect is saved, so the held focus stays an item's state.
+		envelope.Build.Casting.Focus = envelope.Build.Casting.Focus || prepared.LightFocus
+		receipt, err = srd521.CastLight(&envelope.Build, sheet, object.ID.String(), object.Name, color, request.ActionID.String(), prepared.Clock)
+	}
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

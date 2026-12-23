@@ -29,13 +29,8 @@ func (e *Engine) SetPrivateSanctumPlacement(ctx context.Context, campaign, owner
 	if pc.CurrentLocationID == nil || pc.Status != "active" || *pc.CurrentLocationID != p.Location {
 		return ErrRulingNotFound
 	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &envelope) != nil ||
-		!srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.PrivateSanctumSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.PrivateSanctumSpell); err != nil {
+		return err
 	}
 	if !p.Valid() {
 		return RulingRefusal{Reason: "Private Sanctum needs a known cube origin within 120 feet through a clear path, and a 5–100-foot side."}

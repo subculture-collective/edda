@@ -33,13 +33,8 @@ func (e *Engine) SetArcaneSwordRuling(ctx context.Context, campaign, owner, acto
 	if pc.CurrentLocationID == nil || *pc.CurrentLocationID != r.Scene || pc.HP <= 0 || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	var env struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	s, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(s) || json.Unmarshal(pc.Stats, &env) != nil ||
-		!srd521.CohortEntitledAt(&env.Build, srd521.CasterClassLevel(s), srd521.ArcaneSwordSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.ArcaneSwordSpell); err != nil {
+		return err
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {
@@ -83,7 +78,7 @@ func confirmArcaneSword(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 		r.Reason = "Arcane Sword repeat: Bonus Action; no slot or Material component."
 		prefix = fmt.Sprintf("Your sword moves %d feet. Its repeated attack ", *x.Motion.Distance)
 	} else {
-		if x.Motion != nil || p.Material == nil || p.Material.ValueGP < srd521.ArcaneSwordFocusGP || r.SlotLevel < 7 {
+		if x.Motion != nil || !p.Material.Worth(srd521.ArcaneSwordFocusGP) || r.SlotLevel < 7 {
 			return ErrActionRefresh
 		}
 		if activeEncounter(enc) {

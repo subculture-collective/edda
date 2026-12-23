@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -183,7 +184,8 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	p.Available, p.Modifier = false, nil
 	p.Reason = "Choose Light with an explicit color on one object you carry or that is unattended."
-	if intent != (ActionIntent{ActorID: pc.ID, Kind: intent.Kind, EntryID: intent.EntryID}) {
+	fromItem := intent.ItemID != uuid.Nil
+	if intent != (ActionIntent{ActorID: pc.ID, Kind: intent.Kind, EntryID: intent.EntryID, ItemID: intent.ItemID}) || fromItem && intent.Kind != srd521.SpellCast {
 		return result, nil
 	}
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
@@ -205,6 +207,23 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			}
 		}
 	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return nil, err
+	}
+	if fromItem {
+		srd521.BindWizardCasting(&envelope.Build, sheet)
+		var reason string
+		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, srd521.CohortSpell{ID: srd521.LightSpell, Label: "Light"}, intent.ItemID, lock); err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			result.Scroll, p.Reason = nil, reason
+			return result, nil
+		}
+	}
 	current := readLightEffect(pc.Stats)
 	if !current.Active(result.Clock) {
 		current = nil
@@ -218,6 +237,9 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		result.LightObjects, err = readObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return nil, err
+		}
+		if fromItem {
+			result.LightObjects = slices.DeleteFunc(result.LightObjects, func(o LightObject) bool { return o.ID == intent.ItemID })
 		}
 	}
 	currentItem, reachable, stowed := "", false, false
@@ -234,7 +256,11 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 	}
 	result.Light, result.LightItem = current, currentItem
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, result.Clock, encounter, current, currentItem, result.LightObjects})
+	seen := []any{p.ExpectedRevision, result.Clock, encounter, current, currentItem, result.LightObjects}
+	if fromItem {
+		seen = append(seen, result.Scroll)
+	}
+	encoded, err := json.Marshal(seen)
 	if err != nil {
 		return nil, err
 	}
@@ -288,36 +314,48 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Reason = "Choose an explicit Light color: " + strings.Join(srd521.LightColors, ", ") + "."
 		return result, nil
 	}
-	if spell == nil {
+	if spell == nil && !fromItem {
 		p.Reason = "This caster does not know Light."
 		return result, nil
 	}
-	if !spell.ComponentsAvailable {
-		p.Reason = "Light requires its verbal component and its material component or a focus."
+	if fromItem && !envelope.Build.Casting.Verbal {
+		p.Reason = "Light requires its Verbal component."
 		return result, nil
+	}
+	if !fromItem && !spell.ComponentsAvailable {
+		var reason string
+		if result.LightFocus, reason, err = lightFocus(ctx, database, campaign.ID, pc, &envelope.Build, lock); err != nil {
+			return nil, err
+		}
+		if !result.LightFocus {
+			p.Reason = cmp.Or(reason, "Light requires its verbal component and its material component or a focus.")
+			return result, nil
+		}
 	}
 	if len(result.LightObjects) == 0 {
 		p.Reason = "Light needs one eligible object you carry or that is unattended. Objects held by anyone else are unavailable."
 		return result, nil
 	}
 	p.Targets = lightTargets(result.LightObjects)
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
-		return nil, err
-	}
 	source := srd521.LightSource(&envelope.Build, srd521.CasterClassLevel(sheet))
 	from, material := srd521.LightFrom(source), "Holy Symbol focus"
 	if from == "class" {
 		material = "a firefly or phosphorescent moss, or a focus"
 	}
-	option := fmt.Sprintf("Light (%s cantrip); Magic action; verbal component and %s; no slot. Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", from, material, color, srd521.LightDurationSeconds)
+	cast := fmt.Sprintf("Light (%s cantrip); Magic action; verbal component and %s; no slot.", from, material)
+	if fromItem {
+		cast, source = "Light; Magic action.", result.Scroll.Casting.Source
+	}
+	option := fmt.Sprintf("%s Touch one object you carry or that is unattended: %s bright light in a 20-foot radius and dim light 20 feet further for one hour (%d campaign seconds), or until you cast it again or dismiss it.", cast, color, srd521.LightDurationSeconds)
 	if current != nil {
 		option += fmt.Sprintf(" Ends your current Light on %s.", currentItem)
 	}
 	p.Options = []string{option}
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+	if fromItem {
+		p.Options = []string{scrollNote(sheet, *result.Scroll.Scroll), option}
+		p.Costs = append(p.Costs, ActionCost{ResourceID: "item:" + intent.ItemID.String(), Amount: 1})
+	}
 	p.SourceIDs = append(p.SourceIDs, source)
 	p.Available, p.Reason = true, ""
 	return result, nil
@@ -412,4 +450,21 @@ func lightTargets(objects []LightObject) []ActionTarget {
 		targets = append(targets, ActionTarget{ID: object.ID, Label: object.Name + " (" + state + "; touch)"})
 	}
 	return targets
+}
+
+// lightFocus reports a held Spellcasting Focus, or a species trait, that stands
+// in for Light's Material component. The reason says what to hold.
+func lightFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, b *srd521.Build, lock bool) (bool, string, error) {
+	light, ok := srd521.CohortSpellByID(srd521.LightSpell)
+	if !ok || b.Casting == nil || !b.Casting.Verbal {
+		return false, "", nil
+	}
+	if srd521.SpeciesMaterial(b, pc.Level, light.ID) {
+		return true, "", nil
+	}
+	if !focusCanSupply(b, light, "") {
+		return false, "", nil
+	}
+	focus, err := heldFocus(ctx, database, campaign, pc, b.Class, lock)
+	return focus.ID != uuid.Nil, focusReason(b.Class), err
 }

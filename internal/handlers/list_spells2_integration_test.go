@@ -43,3 +43,20 @@ func TestIntegrationClassLight(t *testing.T) {
 		t.Fatalf("dismissed: %+v", light)
 	}
 }
+
+// A Wizard's record holds no focus of its own: the spellbook or Arcane Focus in
+// hand supplies Light's Material component, as it does for every other spell.
+func TestIntegrationWizardLightThroughAHeldFocus(t *testing.T) {
+	s := newSceneTable(t, "wizard", 4, false, map[string]int{"near": 5})
+	s.hold(srd521.LightSpell)
+	staff := s.item("Pole", `{}`, false)
+	s.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, s.actor)
+	light := castIntent("light:blue", 0)
+	s.refused(light, "hold your Arcane Focus or your spellbook first")
+	s.exec(`UPDATE items SET equipped=true WHERE player_character_id=$1 AND properties->>'srd521_id'='spellbook'`, s.actor)
+	request, result := s.races(s.request(s.previewIntent(light), staff))
+	s.replays(request, result)
+	if saved := s.savedBuild().Casting; saved.Focus || saved.Light == nil || saved.Light.ItemID != staff.String() || saved.Light.Color != "blue" {
+		t.Fatalf("saved: %+v", saved)
+	}
+}

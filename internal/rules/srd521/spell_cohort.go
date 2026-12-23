@@ -416,6 +416,9 @@ type SpellCohortFixture struct {
 	// PreparedRest is the campaign second of the completed Long Rest after
 	// which a class feature Ranger last replaced a spell (ranger_casting.go).
 	PreparedRest *int `json:"prepared_rest,omitempty"`
+	// ItemEffects are the live spells items cast that no concentration holds
+	// (item_casting.go).
+	ItemEffects []ItemEffect `json:"item_effects,omitempty"`
 	// Flame is the flame the caster's Produce Flame holds.
 	Flame *FlameEffect `json:"flame,omitempty"`
 	// Daylight is the caster's latest Daylight.
@@ -505,7 +508,7 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 	f := c.SpellCohort
 	other := otherCasting(c)
 	class, ok := cohortClassOf(b)
-	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || (f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell))) || (f.Daylight != nil && (!f.Daylight.valid() || !slices.Contains(f.Spells, DaylightSpell))) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (f.Flame != nil && !f.Flame.valid()) || (f.Daylight != nil && !f.Daylight.valid()) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric or Ranger fixture of total level 1 to 20 only")
 	}
 	sheet.Scope = fmt.Sprintf("%s-%d%s", class.id, level, cohortScopeSuffix)
@@ -1201,6 +1204,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if c.Concentration != nil && c.Concentration.ExpiresAt <= r.TimeAfter {
 		c.Concentration = nil
 	}
+	f.keepItemEffect(spell, item, r.TimeAfter)
 	r.SlotsAfter, r.After = r.SlotsBefore-spent, c.Concentration
 	cost := "Magic action"
 	switch {

@@ -32,8 +32,8 @@ func (e *Engine) DeclareDancingLights(ctx context.Context, campaign, owner uuid.
 	if err != nil {
 		return err
 	}
-	if !canRuleCantrip(pc, srd521.DancingLightsSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.DancingLightsSpell); err != nil {
+		return err
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {

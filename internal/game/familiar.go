@@ -160,7 +160,7 @@ func prepareFamiliar(ctx context.Context, database statedb.DBTX, campaign domain
 		return "", nil
 	}
 	var material error
-	if plan.Material, material = readCostlyItem(ctx, database, campaign.ID, pc.ID, srd521.IncenseID, srd521.FamiliarIncenseGP, lock); material != nil {
+	if plan.Material, material = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.IncenseID, srd521.FamiliarIncenseGP, lock); material != nil {
 		return "", material
 	}
 	if plan.Material == nil {

@@ -156,16 +156,6 @@ func PackStrengthCast(ctx context.Context, db statedb.DBTX, campaign, actor uuid
 	}
 	return m.Cast.String(), nil
 }
-func PackAuthor(pc domain.PlayerCharacter) bool {
-	var raw struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &raw) != nil {
-		return false
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	return err == nil && srd521.CohortEntitledAt(&raw.Build, srd521.CasterClassLevel(sheet), srd521.ConjureAnimalsSpell)
-}
 func prepareConjureAnimals(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, p *CohortPlan) (string, error) {
 	var r PackPlacement
 	enc, err := ReadEncounter(ctx, db, campaign.ID)

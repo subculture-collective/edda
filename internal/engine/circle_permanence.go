@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -32,7 +32,11 @@ func (e *Engine) RegisterCircleFloor(ctx context.Context, campaign, owner, actor
 	if err != nil {
 		return nil, err
 	}
-	if c.Status != domain.CampaignStatusActive || !circleAuthorEligible(pc) ||
+	eligible, err := circleAuthorEligible(ctx, tx, pc)
+	if err != nil {
+		return nil, err
+	}
+	if c.Status != domain.CampaignStatusActive || !eligible ||
 		*pc.CurrentLocationID != d.Scene || !pc.UpdatedAt.Equal(revision) {
 		return nil, ErrRulingNotFound
 	}
@@ -117,7 +121,11 @@ func (e *Engine) CircleAuthoring(ctx context.Context, campaign, owner, actor uui
 	if err != nil {
 		return nil, err
 	}
-	if c.Status != domain.CampaignStatusActive || !circleAuthorEligible(pc) {
+	eligible, err := circleAuthorEligible(ctx, e.baseDB, pc)
+	if err != nil {
+		return nil, err
+	}
+	if c.Status != domain.CampaignStatusActive || !eligible {
 		return nil, ErrRulingNotFound
 	}
 	view := &game.CircleAuthoringView{Actor: actor, Scene: *pc.CurrentLocationID, Revision: pc.UpdatedAt}
@@ -132,14 +140,9 @@ func (e *Engine) CircleAuthoring(ctx context.Context, campaign, owner, actor uui
 	view.Destinations, err = game.CircleAuthoringDestinations(ctx, e.baseDB, campaign, pc.Stats)
 	return view, err
 }
-func circleAuthorEligible(pc domain.PlayerCharacter) bool {
+func circleAuthorEligible(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter) (bool, error) {
 	if pc.Status != "active" || pc.HP <= 0 || pc.CurrentLocationID == nil {
-		return false
+		return false, nil
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	var env struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	return err == nil && srd521.IsSpellCohortFixture(sheet) && json.Unmarshal(pc.Stats, &env) == nil &&
-		srd521.CohortEntitledAt(&env.Build, srd521.CasterClassLevel(sheet), srd521.TeleportCircleSpell)
+	return game.CanCast(ctx, db, pc, srd521.TeleportCircleSpell)
 }

@@ -30,12 +30,8 @@ func (e *Engine) SetAlterSelfAppearanceRuling(ctx context.Context, campaign, own
 	if pc.Status != "active" || pc.HP <= 0 || !r.Valid() {
 		return RulingRefusal{Reason: "Alter Self appearance must state a cosmetic description with unchanged size and basic shape."}
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	var env struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) || json.Unmarshal(pc.Stats, &env) != nil || !srd521.CohortEntitledAt(&env.Build, srd521.CasterClassLevel(sheet), srd521.AlterSelfSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.AlterSelfSpell); err != nil {
+		return err
 	}
 	raw, err := json.Marshal(r)
 	if err != nil {

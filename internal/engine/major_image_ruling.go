@@ -29,15 +29,8 @@ func (e *Engine) SetMajorImageRuling(ctx context.Context, campaign, owner, actor
 	if pc.CurrentLocationID == nil || pc.Status != "active" {
 		return ErrRulingNotFound
 	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !srd521.IsSpellCohortFixture(sheet) {
-		return ErrRulingNotFound
-	}
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.MajorImageSpell) {
-		return ErrRulingNotFound
+	if err := mayRule(ctx, tx, pc, srd521.MajorImageSpell); err != nil {
+		return err
 	}
 	if r.SpellID() != srd521.MajorImageSpell || r.Scene != *pc.CurrentLocationID || !game.ValidateMajorImageObservers(ctx, tx, campaign, owner, actor, r) {
 		return RulingRefusal{Reason: "Invalid Major Image ruling or observer."}
