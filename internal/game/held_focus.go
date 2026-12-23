@@ -23,7 +23,7 @@ type HeldFocus struct {
 }
 
 // heldFocus reads the focus of the class's kind that the character holds: one
-// ordinary item, in a hand. Its own hand supplies the Material and Somatic
+// item, in a hand, which can be a magic wand. Its own hand supplies the Material and Somatic
 // components, so what else is held must leave room for it. A spellbook serves
 // only the Wizard it belongs to. ID is uuid.Nil when there is none.
 func heldFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, class string, lock bool) (HeldFocus, error) {
@@ -31,7 +31,7 @@ func heldFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	if err != nil {
 		return HeldFocus{}, err
 	}
-	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND item_type IN ('misc','weapon') AND quantity=1 AND rarity='common' ORDER BY id`, campaign, pc.ID)
+	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND equipped AND quantity=1 ORDER BY id`, campaign, pc.ID)
 	if err != nil {
 		return HeldFocus{}, err
 	}

@@ -108,6 +108,17 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 	if want := []game.SceneSubject{{Spell: "fly"}, {Spell: "web", SlotLevel: 2}}; !reflect.DeepEqual(f.asked, want) {
 		t.Fatalf("asked %+v", f.asked)
 	}
+	// An item that changes the size of the area is named with the spell.
+	item := uuid.New()
+	u.send("/gm scene fly item=nothing")
+	u.send("/gm scene fly slot=3 item=" + item.String())
+	if last := f.asked[len(f.asked)-1]; len(f.asked) != 3 || last != (game.SceneSubject{Spell: "fly", SlotLevel: 3, Item: item}) {
+		t.Fatalf("asked %+v", f.asked)
+	}
+	if got := sceneCommand(f.asked[2]); got != "/gm scene fly slot=3 item="+item.String() {
+		t.Fatalf("command %q", got)
+	}
+	u.send("/gm scene web slot=2")
 
 	for bad, why := range map[string]string{
 		"/gm answer":              "Those answers don't fit",

@@ -206,6 +206,7 @@ it('offers magic item use and attunement and confirms without a target', async (
  await userEvent.selectOptions(screen.getByLabelText('Character action'),'item-use:wand');
  await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
  expect(await screen.findByText(/expend 1 of its 3 charges/)).toBeVisible();
+ expect(screen.getByText(/^Wand of Magic Detection charges: 1, magic-action: 1/)).toBeVisible();
  expect(vi.mocked(previewCharacterAction).mock.calls.at(-1)?.[1]).toMatchObject({kind:'item-use',entry_id:'wand'});
  await userEvent.click(screen.getByRole('button',{name:'Confirm action'}));
  expect(await screen.findByText('Action saved.')).toBeVisible();
@@ -280,6 +281,29 @@ it('casts the spell a scroll holds by naming the item, with no slot to choose', 
  await userEvent.click(screen.getByRole('button',{name:'Confirm action'}));
  expect(await screen.findByText('Action saved.')).toBeVisible();
  expect(vi.mocked(confirmCharacterAction).mock.calls.at(-1)?.[1]).toMatchObject({target_id:'foe',intent:{kind:'spell-cast',entry_id:'fireball',slot_level:5,item_id:'fire'}});
+});
+
+it('casts from a charged wand at the level the player picks, and names what it spends', async () => {
+ const spell = (id: string, label: string, slot_levels: number[], granted_action?: boolean) => ({id,label,playable:true,known:false,prepared:false,components:[],components_available:true,slot_levels,source_id:'spell',granted_action});
+ const wand = (id: string, name: string, spells: ReturnType<typeof spell>[]) => ({id,campaign_id:'charged',name,description:'',rarity:'rare',item_type:'misc',properties:{srd521_id:id,srd521_attuned:true},magic_item:{id,gives:'casts spells from its charges',held:true,needs_attunement:true,attuned:true,charges:5,max_charges:7},equipped:true,quantity:1,spells});
+ vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+  wand('fire','Wand of Fireballs',[spell('fireball','Fireball',[3,4,5])]), wand('web','Wand of Web',[spell('web','Web',[2])]), wand('ray','Wand of Paralysis',[spell('wand-of-paralysis','Paralyzing Ray',[],true)]),
+ ]);
+ const caster = {...sheet, spellcasting: { ability:'intelligence', modifier:sheet.skills.athletics, spells:[] }} as CharacterSheetProjection;
+ render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="charged" actorId="hero" sheet={caster} /></QueryClientProvider>);
+ const fire = await screen.findByRole('option',{name:'Fireball from Wand of Fireballs (level 3, no spell slot)'});
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),screen.getByRole('option',{name:'Paralyzing Ray from Wand of Paralysis (its own power)'}));
+ expect(screen.queryByLabelText(/^Spell (slot )?level$/)).not.toBeInTheDocument();
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),screen.getByRole('option',{name:'Web from Wand of Web (level 2, no spell slot)'}));
+ expect(screen.queryByLabelText(/^Spell (slot )?level$/)).not.toBeInTheDocument();
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),fire);
+ const level = screen.getByLabelText('Spell level');
+ expect([...level.querySelectorAll('option')].map(o => o.textContent)).toEqual(['Level 3 (fewest charges)','Level 4 (1 more charge)','Level 5 (2 more charges)']);
+ await userEvent.selectOptions(level,'5');
+ vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',slot_level:5,item_id:'fire'},modifier:undefined,targets:[{id:'hero',label:'Mira (self)'}],costs:[{resource_id:'magic-action',amount:1},{resource_id:'item-charge:fire',amount:3}],cost_status:'fixture-only'});
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(await screen.findByText(/^magic-action: 1, Wand of Fireballs charges: 3/)).toBeVisible();
+ expect(previewCharacterAction).toHaveBeenLastCalledWith('charged',{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',slot_level:5,item_id:'fire'});
 });
 
 it('routes Tactical Mind decline through preview and requires explicit confirmation', async () => {

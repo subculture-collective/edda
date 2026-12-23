@@ -38,12 +38,8 @@ func confirmMissileWand(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 		r.Reason += " " + hit.Target + " is hit."
 	}
 	if spend.Destroyed() {
-		tag, err := tx.Exec(ctx, `DELETE FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, item.ItemID, campaign, pc.ID)
-		if err != nil {
+		if err := destroyItem(ctx, tx, campaign, pc.ID, item.ItemID); err != nil {
 			return nil, err
-		}
-		if tag.RowsAffected() != 1 {
-			return nil, ErrActionRefresh
 		}
 		r.Reason += " The wand crumbles into ashes."
 	}

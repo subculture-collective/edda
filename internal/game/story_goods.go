@@ -347,8 +347,8 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	result := map[string]any{"item_id": item.String(), "name": name, "quantity": gift.Quantity, "reason": gift.Reason}
 	if isMagic {
 		result["gives"] = magic.Item.Gives()
-		if magic.Item.Scroll != nil && len(itemSpells(pc, item, encoded)) == 0 {
-			result["note"] = "this character can't cast it: the spell isn't on the character's class list"
+		if note := giftNote(pc, item, magic.Item, encoded); note != "" {
+			result["note"] = note
 		}
 		if magic.Permanent() {
 			operands[permanentGiftKey] = true
@@ -358,6 +358,24 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	return result, nil
+}
+
+// giftNote says why the character can't use the magic item it was given, or "".
+func giftNote(pc domain.PlayerCharacter, id uuid.UUID, item srd521.MagicItem, properties []byte) string {
+	switch {
+	case item.Scroll != nil && len(itemSpells(pc, id, properties, false)) == 0:
+		return "this character can't cast it: the spell isn't on the character's class list"
+	case !srd521.IsChargedItem(item.Family):
+		return ""
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil || srd521.CanAttuneTo(sheet, item.Family) != "" {
+		return "this character can't attune to it: only a spellcaster can"
+	}
+	if !IsCohortBuild(pc.Stats) {
+		return "Edda doesn't let a character without spells of its own cast from it yet"
+	}
+	return ""
 }
 
 const (

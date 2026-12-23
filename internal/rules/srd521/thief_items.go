@@ -228,13 +228,16 @@ type AttuneRequest struct {
 }
 
 // attunableItems are the families of the items Edda plays that need
-// attunement. None of them restricts who can attune to it.
+// attunement.
 var attunableItems = sync.OnceValue(func() map[string]bool {
 	families := map[string]bool{}
 	for key, effect := range wornEffects {
 		if family, _, _ := strings.Cut(key, "/"); effect.attune {
 			families[family] = true
 		}
+	}
+	for family := range chargedItems {
+		families[family] = true
 	}
 	return families
 })
@@ -255,6 +258,8 @@ func AttuneReason(sheet *CharacterSheet, current []Attunement, req AttuneRequest
 		return "You can attune only to an item you own."
 	case !Attunable(req.ID):
 		return "Edda does not attune to that item."
+	case CanAttuneTo(sheet, req.ID) != "":
+		return CanAttuneTo(sheet, req.ID)
 	case slices.ContainsFunc(current, func(a Attunement) bool { return a.Instance == req.Instance }):
 		return "You are already attuned to that item."
 	case slices.ContainsFunc(current, func(a Attunement) bool { return a.Item == req.ID }):

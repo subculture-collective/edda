@@ -131,5 +131,13 @@ func IdentifyMagicItem(properties []byte) (IdentifiedObject, bool) {
 		return IdentifiedObject{}, false
 	}
 	gives, attunement := item.Gives(), item.NeedsAttunement()
-	return IdentifiedObject{Name: item.Name, Properties: []string{strings.ToUpper(gives[:1]) + gives[1:] + "."}, AttunementRequired: &attunement, Ongoing: []string{}}, true
+	var charges *int
+	if IsChargedItem(item.Family) {
+		record, ok := DecodeItemRecord("", properties, true, false)
+		if !ok {
+			return IdentifiedObject{}, false
+		}
+		charges = record.Charges
+	}
+	return IdentifiedObject{Charges: charges, Name: item.Name, Properties: []string{strings.ToUpper(gives[:1]) + gives[1:] + "."}, AttunementRequired: &attunement, Ongoing: []string{}}, true
 }

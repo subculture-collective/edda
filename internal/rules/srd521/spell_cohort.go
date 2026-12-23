@@ -142,6 +142,9 @@ type CohortSpell struct {
 	MaxTargets int
 	// NoVerbal marks a spell with no Verbal component (Mind Spike).
 	NoVerbal bool
+	// AreaFeet is the size of the spell's area when an item casts a larger one,
+	// or 0 for the spell's own.
+	AreaFeet int
 }
 
 const DispelMagicLow = "dispel-magic"
@@ -200,6 +203,9 @@ func cohortSpellContracts() []CohortSpell {
 func CohortSpellByID(id string) (CohortSpell, bool) {
 	if id == FlamingSphereSpell {
 		return FlamingSphereContract(), true
+	}
+	if power, ok := itemPowers[id]; ok {
+		return power, true
 	}
 	for _, s := range cohortSpellContracts() {
 		if s.ID == id {
@@ -914,6 +920,8 @@ type CohortCastReceipt struct {
 	// Scroll is the reading of the Spell Scroll the spell was cast from. A
 	// failed reading casts nothing.
 	Scroll *ScrollReceipt `json:"scroll,omitempty"`
+	// Charges is what the cast took from the charged item it was cast from.
+	Charges *ChargeUse `json:"charges,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
@@ -976,10 +984,10 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if len(picks) > 0 {
 			return nil, fmt.Errorf("Metamagic can’t change a spell cast from an item")
 		}
-		spell.MaterialText, spell.Costly = "", false
+		spell = item.Supplied(spell)
 	}
 	arcanumCast := item == nil && ArcanumCast(b, spell, choice)
-	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{prefix + "spells/" + spell.ID}}
+	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: totalCastSlots(sheet), TimeBefore: now, TimeAfter: now, Before: c.Concentration, Results: []CohortResult{}, SourceIDs: []string{SourceID(spell.ID)}}
 	var dragon DragonCast
 	if spell.ID == SummonDragonSpell && HasDragonCompanion(b, SorcererLevel(sheet)) {
 		dragon, _ = ParseDragonCast(choice)

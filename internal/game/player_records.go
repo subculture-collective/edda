@@ -65,8 +65,11 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.InstantSummonsObjectKey)
 	delete(fields, srd521.InstantSummonsGemKey)
 	delete(fields, srd521.ScriptItemKey)
-	if item, ok := srd521.ReadMagicItem(raw); ok && item.Family == srd521.MissileWandID {
-		delete(fields, srd521.ItemChargesKey)
+	// Only whoever is attuned to an item knows its charges.
+	if item, ok := srd521.ReadMagicItem(raw); ok && srd521.MaxCharges(item.Family) > 0 {
+		if !item.NeedsAttunement() || !item.Attuned {
+			delete(fields, srd521.ItemChargesKey)
+		}
 		delete(fields, srd521.ItemRechargedKey)
 	}
 	return fields
@@ -121,6 +124,9 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 				cast := domain.ItemCastOption{ID: spell.ID, Label: spell.Label, Required: spell.ChoiceRequired}
 				if len(spell.SlotLevels) > 0 {
 					cast.Level = spell.SlotLevels[0]
+				}
+				if len(spell.SlotLevels) > 1 {
+					cast.Levels = spell.SlotLevels
 				}
 				for _, choice := range spell.Choices {
 					cast.Options = append(cast.Options, choice.ID)

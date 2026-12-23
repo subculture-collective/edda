@@ -84,7 +84,7 @@ func TestMagicItemsInTheHand(t *testing.T) {
 	if WeaponBonus(sword) != 2 || WeaponBonus([]byte(`{"srd521_id":"longsword"}`)) != 0 {
 		t.Error("weapon bonus")
 	}
-	if item, ok := ReadHandItem([]byte(`{"srd521_id":"wand-of-magic-missiles"}`)); !ok || item.Weapon != "" || item.Focus != "" || item.Name != "Wand of Magic Missiles" {
+	if item, ok := ReadHandItem([]byte(`{"srd521_id":"wand-of-magic-missiles"}`)); !ok || item.Weapon != "" || item.Focus != FocusArcane || item.Name != "Wand of Magic Missiles" {
 		t.Errorf("%v %+v", ok, item)
 	}
 	if _, ok := ReadHandItem([]byte(`{"srd521_id":"cloak-of-protection"}`)); ok {

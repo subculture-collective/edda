@@ -165,7 +165,7 @@ func withTargetFacts(properties, profile []byte) ([]byte, error) {
 // whose area lasts, or whose ruling states its size or footing, is not derived.
 // reason says why the area is unusable.
 func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, slot int) (AreaRuling, string, error) {
-	area, _ := srd521.AreaSpellByID(spell.ID)
+	area, _ := spell.Area()
 	none := fmt.Sprintf("%s needs a ruled %s you can reach with a clear path.", spell.Label, area.Shape)
 	if pc.CurrentLocationID == nil || area.UpTo || srd521.ZoneSpell(spell.ID) || restrains(spell.ID) || spell.ID == srd521.WebSpell || !slices.Contains([]string{"cone", "cube", "line", "sphere", "cylinder"}, area.Shape) {
 		return AreaRuling{}, none, nil

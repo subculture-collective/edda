@@ -26,6 +26,12 @@ type ItemCasting struct {
 	Level  int
 	SaveDC int
 	Attack int
+	// Charges is what the casting takes from a charged item, or 0 for a scroll.
+	Charges int
+	// AreaFeet is the size of the spell's area where the item changes it.
+	AreaFeet int
+	// Choices are the only options the item gives the spell, or empty for all.
+	Choices []string
 	// Later marks a follow-up of a live spell the item already cast, which
 	// casts nothing again.
 	Later bool
@@ -35,6 +41,19 @@ type ItemCasting struct {
 // scribe's saved ones.
 func ScrollCasting(req ScrollRequest) *ItemCasting {
 	return &ItemCasting{Label: SpellScrollItem, Source: spellScrollSource, Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), Attack: req.AttackBonus()}
+}
+
+// Supplied is the spell with only the components the item's casting still needs.
+// A scroll waives the Material ones; a spell from any other item needs none.
+func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
+	spell.MaterialText, spell.Costly = "", false
+	if c.Charges > 0 {
+		spell.Somatic, spell.NoVerbal = false, true
+	}
+	if c.AreaFeet > 0 {
+		spell.AreaFeet = c.AreaFeet
+	}
+	return spell
 }
 
 // BindItemCasting binds an item's casting to the detached build and the sheet
@@ -53,7 +72,7 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 	}
 	b.Casting.Item, sheet.Spellcasting.Item = item, item
 	// Use Magic Device reads any scroll with Intelligence.
-	if item != nil && !item.Later && HasUseMagicDevice(sheet) {
+	if item != nil && !item.Later && item.Charges == 0 && HasUseMagicDevice(sheet) {
 		sheet.Spellcasting.Ability, sheet.Spellcasting.Modifier = "intelligence", sheet.Abilities["intelligence"].Modifier
 	}
 }
@@ -192,6 +211,8 @@ func (c *ItemCasting) accessReason(spell CohortSpell, choice string, slot int) s
 		return ""
 	case choice != "" && !itemCastChoice(spell.ID, choice):
 		return spell.Label + " can't be cast that way from an item."
+	case choice != "" && len(c.Choices) > 0 && !slices.Contains(c.Choices, choice):
+		return "The " + c.Label + " does not give " + spell.Label + " that option."
 	case slot != c.Level:
 		return "The item casts " + spell.Label + " at its own level."
 	case choice == PrivateSanctumExpand && slot < 5:
@@ -331,5 +352,11 @@ func FailedScrollCast(b *Build, sheet *CharacterSheet, entry string, scroll *Scr
 
 // costLine tells the receipt how the item paid for the casting.
 func (c *ItemCasting) costLine() string {
+	switch {
+	case IsItemPower(c.Spell):
+		return "; a power of the " + c.Label
+	case c.Charges > 0:
+		return "; cast from the " + c.Label + ", no spell slot or component"
+	}
 	return "; cast from a " + c.Label + ", no spell slot or Material component"
 }

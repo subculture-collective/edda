@@ -467,7 +467,7 @@ export interface ItemResponse {
   properties: Record<string, unknown>;
   equipped: boolean;
   quantity: number;
-  /** The spells its owner can cast from it; slot_levels holds the level it casts at. */
+  /** The spells its owner can cast from it; slot_levels holds the levels it casts at. */
   spells?: ListedSpell[];
   /** Set on a scroll its owner, a Wizard, can copy into a spellbook. */
   spellbook_copy?: ScrollCopy;
@@ -479,6 +479,9 @@ export interface ItemResponse {
     held?: boolean;
     needs_attunement?: boolean;
     attuned?: boolean;
+    /** What it has left and holds, known only to whoever is attuned to it. */
+    charges?: number;
+    max_charges?: number;
     usable?: boolean;
   };
 }
@@ -975,6 +978,8 @@ export interface SceneForm {
   spell: string;
   choice?: string;
   slot_level?: number;
+  // The item the spell is cast from, when it changes the size of the area.
+  item_id?: string;
   title: string;
   help: string;
   revision: string;

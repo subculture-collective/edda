@@ -45,11 +45,13 @@ type Item struct {
 }
 
 // ItemCastOption is one spell an item casts, with the options it can be cast
-// with. Required says one of them must be named.
+// with. Required says one of them must be named. Levels are the levels a charged
+// item can cast it at now, when it has more than one.
 type ItemCastOption struct {
 	ID       string // The spell's.
 	Label    string
 	Level    int
+	Levels   []int
 	Options  []string
 	Required bool
 }

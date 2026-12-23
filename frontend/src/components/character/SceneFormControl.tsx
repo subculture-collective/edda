@@ -18,7 +18,7 @@ export function SceneFormControl({ campaignId, form, onSaved }: { readonly campa
   const [answers, setAnswers] = useState<Answers>(() => Object.fromEntries(form.fields.map(f => [f.id, f.value ?? []])));
   const [reviewing, setReviewing] = useState(false);
   const [note, setNote] = useState('');
-  const subject = { actor_id: form.actor_id, location_id: form.location_id, spell: form.spell, choice: form.choice, slot_level: form.slot_level, revision: form.revision };
+  const subject = { actor_id: form.actor_id, location_id: form.location_id, spell: form.spell, choice: form.choice, slot_level: form.slot_level, item_id: form.item_id, revision: form.revision };
   const settled = {
     retry: false,
     onSuccess: () => { onSaved?.(); },

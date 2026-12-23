@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary|company|bodies] [slot=LEVEL] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
+const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary|company|bodies] [slot=LEVEL] [item=ITEM-ID] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
 
 const sceneAnswerHelp = "Answer with /gm answer NUMBER=ANSWER; NUMBER=ANSWER, such as /gm answer 1=1,2; 2=15. Several choices take commas, and none chooses nobody or leaves a question blank. A question you leave out keeps its present answer."
 
@@ -42,6 +42,9 @@ func sceneCommand(s game.SceneSubject) string {
 	}
 	if s.SlotLevel > 0 {
 		command += fmt.Sprintf(" slot=%d", s.SlotLevel)
+	}
+	if s.Item != uuid.Nil {
+		command += " item=" + s.Item.String()
 	}
 	return command
 }
@@ -126,6 +129,14 @@ func (a *App) gmSceneForm(ctx context.Context, campaign, owner uuid.UUID, args [
 	if len(args) > 0 {
 		subject = game.SceneSubject{}
 		subject.Spell, subject.Choice, _ = strings.Cut(strings.ToLower(args[0]), ":")
+	}
+	if len(args) > 1 {
+		var err error
+		if id, isItem := strings.CutPrefix(args[len(args)-1], "item="); isItem {
+			subject.Item, err = uuid.Parse(id)
+			ok = ok && err == nil
+			args = args[:len(args)-1]
+		}
 	}
 	if len(args) == 2 {
 		level, isSlot := strings.CutPrefix(args[1], "slot=")
