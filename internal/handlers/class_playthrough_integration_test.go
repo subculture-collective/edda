@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -276,6 +277,16 @@ func (p *playthrough) ready() (weapon uuid.UUID) {
 	return weapon
 }
 
+// armor lists the character's armor and Shields that match a condition.
+func (p *playthrough) armor(where string) (ids []uuid.UUID) {
+	p.t.Helper()
+	rows, err := testPool.Query(p.t.Context(), `SELECT id FROM items WHERE player_character_id=$1 AND item_type='armor' AND `+where, p.actor)
+	p.must(err)
+	ids, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	p.must(err)
+	return ids
+}
+
 // fight has the owner rule a Skeleton, then defeats it with the weapon in hand
 // and one spell, and earns its experience. It reports whether a spell was cast.
 func (p *playthrough) fight(weapon uuid.UUID) (cast bool) {
@@ -361,7 +372,11 @@ func TestIntegrationClassPlaythroughs(t *testing.T) {
 			p := &playthrough{classTable: table}
 			p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
 			p.openChoices()
-			if cast := p.fight(p.ready()); cast != class.casts {
+			weapon := p.ready()
+			if left := p.armor(`NOT equipped`); len(left) != 0 {
+				t.Fatalf("%d pieces of starting armor can't be put on", len(left))
+			}
+			if cast := p.fight(weapon); cast != class.casts {
 				t.Fatalf("cast a spell at the foe: %t", cast)
 			}
 			p.toTwenty(class.id, class.die)
