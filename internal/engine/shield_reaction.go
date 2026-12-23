@@ -13,66 +13,68 @@ import (
 )
 
 // shieldReady reports a player that could cast Shield now: the spell entitled
-// and prepared, a slot left and the components at hand, above 0 Hit Points.
+// and prepared, a slot left and the components at hand, or a scroll of it, above
+// 0 Hit Points.
 func shieldReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (bool, error) {
-	var stats []byte
-	var level, hp, maxHP, xp int
-	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
+	return reactionSpellReady(ctx, tx, campaignID, actorID, srd521.ShieldSpell, game.ShieldSlot)
+}
+
+// reactionSpellReady reports a player above 0 Hit Points that has a slot for the
+// Reaction spell, as ready says, or a scroll of it that they can read.
+func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, spell string, ready func([]byte, *srd521.CharacterSheet, int) (int, string)) (bool, error) {
+	pc := domain.PlayerCharacter{ID: actorID, CampaignID: campaignID}
+	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&pc.Stats, &pc.Level, &pc.HP, &pc.MaxHP, &pc.Experience); err != nil {
 		return false, err
 	}
-	if hp <= 0 {
+	if pc.HP <= 0 {
 		return false, nil
 	}
-	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return false, nil
 	}
-	slot, _ := game.ShieldSlot(stats, sheet, 0)
-	return slot > 0, nil
+	if slot, _ := ready(pc.Stats, sheet, 0); slot > 0 {
+		return true, nil
+	}
+	return game.HoldsScroll(ctx, tx, pc, spell)
 }
 
 // confirmShield casts Shield as the player's Reaction to the pending hit: the
-// slot through the shared cohort cast, then +5 Armor Class until the start of
+// slot or scroll through the shared cohort cast, then +5 Armor Class until the start of
 // the caster's next turn, including against the waiting hit, which becomes a
-// miss when its total falls below the new Armor Class. It returns the receipt,
-// the narrative and the hit the creature's action resumes from.
-func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, *npcResume, error) {
+// miss when its total falls below the new Armor Class. A scroll that fails its
+// check leaves the hit as it was. It returns the receipt, the narrative and the
+// hit the creature's action resumes from.
+func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, scroll *game.ItemCast, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, *npcResume, error) {
 	if !activeEncounter(encounter) || !encounter.ShieldPending() || sheet == nil {
 		return nil, "", nil, ErrActionRefresh
 	}
-	slot := request.Intent.SlotLevel
-	if _, reason := game.ShieldSlot(pc.Stats, sheet, slot); reason != "" || encounter.SpendShield() != nil {
+	if encounter.SpendShield() != nil {
 		return nil, "", nil, ErrActionRefresh
 	}
 	hit := encounter.Reaction.Pending.Shield
-	build, err := bardBuild(pc)
+	r, with, cast, err := castReaction(ctx, tx, campaignID, pc, sheet, encounter, request, scroll, srd521.ShieldSpell, now, dice)
 	if err != nil {
 		return nil, "", nil, err
 	}
-	r, err := srd521.BeginCohortCast(build, sheet, srd521.ShieldSpell, slot, request.ActionID.String(), now)
-	if err != nil {
-		return nil, "", nil, ErrActionRefresh
-	}
-	if err := srd521.RecallSpellSlot(build, sheet, r, dice); err != nil {
-		return nil, "", nil, err
-	}
-	if err := saveCaster(ctx, tx, campaignID, pc.ID, build, pc.HP); err != nil {
-		return nil, "", nil, err
+	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
+	if !cast {
+		encounter.Reaction.Pending = nil
+		return r, r.Reason + " Your Reaction is spent and the attack still hits.", &npcResume{attack: hit.Attack, index: hit.Index}, nil
 	}
 	encounter.AddShield(pc.ID, request.ActionID.String())
 	shield := srd521.ApplyShield(hit.Attack, hit.ArmorClass)
 	undoProne(encounter, hit.Attack)
 	encounter.Reaction.Pending = nil
 	outcome := fmt.Sprintf("Armor Class %d to %d until the start of your next turn", shield.ArmorClassBefore, shield.ArmorClassAfter)
-	text := fmt.Sprintf("Shield (level %d slot, Reaction): %s.", slot, outcome)
+	text := fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, scrollChecked(r.Scroll), outcome)
 	if shield.OutcomeBefore != shield.OutcomeAfter {
 		text += " The attack misses."
 	} else {
 		text += " The attack still hits."
 	}
-	r.Reason = fmt.Sprintf("Shield (Reaction; one level %d slot).", slot)
+	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, scrollChecked(r.Scroll))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
-	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
 	return r, text, &npcResume{attack: hit.Attack, index: hit.Index}, nil
 }
 

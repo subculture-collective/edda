@@ -116,6 +116,15 @@ species reads any scroll, with Intelligence.
 - **GM rulings.** A spell that needs the GM to describe the scene or a creature,
   such as Detect Thoughts, Major Image or Scrying, needs the same ruling from a
   scroll. Get the ruling while holding the scroll.
+- **Reaction spells.** Shield, Counterspell and Hellish Rebuke answer what waits
+  in an encounter, so the reaction opens for a character who carries a scroll of
+  the spell, even with no spell slot left. A failed reading spends the Reaction
+  and the scroll: the hit lands, or the creature's spell takes effect. Feather
+  Fall answers a declared fall.
+- **True Strike.** It is still the reader's own weapon attack, so it uses their
+  spellcasting ability, their Proficiency Bonus and a weapon they are proficient
+  with, not the scroll's attack bonus. This is an Edda ruling: the spell's text
+  replaces only the ability.
 - **Named components.** A scroll replaces the spell's Material components, even
   where the spell's text names one: Warding Bond needs no ring to be cast, and
   Find Familiar burns no incense. Instant Summons is the exception: it marks its
@@ -124,12 +133,13 @@ species reads any scroll, with Intelligence.
   too. A Light scroll takes one of the seven colors and an object. A Bless scroll
   needs no Holy Symbol.
 
-**Not played from a scroll:** Metamagic; Rituals; the Reaction spells Counterspell,
-Feather Fall, Hellish Rebuke and Shield; and True Strike. The preview gives the
-reason before anything is rolled or spent.
+**Not played from a scroll:** Metamagic and Rituals. A spell that Edda doesn't play
+yet can't be read either. The preview gives the reason before anything is rolled
+or spent.
 
 An `action-preview` request names the spell in `entry_id` and the scroll in
-`item_id`. The inventory response lists each scroll's spell under `spells`, with
+`item_id`. A Reaction spell's request has only the reaction's `kind` and the
+`item_id`, and True Strike's is the weapon attack with the `item_id`. The inventory response lists each scroll's spell under `spells`, with
 its options and level.
 
 A Cleric reader's Potent Spellcasting applies to a Sacred Flame scroll. The
@@ -213,9 +223,18 @@ To use an item, open **Magic items** in the web action menu. In the terminal, us
 A caster's scroll is under **Spells from items** in the web action menu. In the
 terminal, the inventory lists its command: `/spell scroll:<item UUID>` lists the
 targets, and `:<option>` after the UUID names one of the spell's options. Then use
-`/confirm-spell` or `/cancel-spell`. For a Thief who casts no spells, **Magic
-items** offers **Read …**, and `/scroll-light <id> <color>` lists the objects for
-Light; append the object number, then use `/confirm-light` or `/cancel-light`.
+`/confirm-spell` or `/cancel-spell`.
+
+A Reaction spell's scroll appears in the web's reaction choice as
+**Preview Shield from …**. In the terminal, use `/fight shield`,
+`/fight counterspell` or `/fight rebuke` with `scroll:<item UUID>` in place of the
+slot. For True Strike, choose the scroll under **Cast True Strike from** in the
+web's True Strike controls, or add `+scroll:<item UUID>` to the terminal's
+`/weapon-attack WEAPON-ID true-strike-normal`.
+
+For a Thief who casts no spells, **Magic items** offers **Read …**, and
+`/scroll-light <id> <color>` lists the objects for Light; append the object
+number, then use `/confirm-light` or `/cancel-light`.
 See [Light](spell-actions.md) for the active effect controls.
 
 To copy a scroll, choose it under **Copy into your spellbook** in the web action

@@ -58,8 +58,8 @@ func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 }
 
 // counterspellReady reports a player that could cast Counterspell at the
-// active foe now: its Reaction, a qualifying slot and the components, above
-// 0 Hit Points and not Incapacitated, seeing the caster within 60 feet.
+// active foe now: its Reaction, a qualifying slot and the components or a
+// scroll of it, above 0 Hit Points and not Incapacitated, seeing the caster within 60 feet.
 func counterspellReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (bool, error) {
 	var player *combat.EncounterActor
 	for i := range encounter.Actors {
@@ -70,20 +70,7 @@ func counterspellReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	if player == nil || encounter.Reaction == nil || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) || !encounter.PlayerSeesFoe() {
 		return false, nil
 	}
-	var stats []byte
-	var level, hp, maxHP, xp int
-	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats, &level, &hp, &maxHP, &xp); err != nil {
-		return false, err
-	}
-	if hp <= 0 {
-		return false, nil
-	}
-	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
-	if err != nil {
-		return false, nil
-	}
-	slot, _ := game.CounterspellSlot(stats, sheet, 0)
-	return slot > 0, nil
+	return reactionSpellReady(ctx, tx, campaignID, player.ID, srd521.CounterspellSpell, game.CounterspellSlot)
 }
 
 // settleFoeSpell resolves the active foe's spell once, against a Counterspell
@@ -148,40 +135,39 @@ func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 // caster's Constitution save against the player's spell save DC. It returns
 // the receipt, the narrative and the resume that runs the rest of the foe's
 // turn.
-func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, *npcResume, error) {
+func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, scroll *game.ItemCast, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, *npcResume, error) {
 	if !activeEncounter(encounter) || !encounter.FoeSpellPending() || sheet == nil || sheet.Spellcasting == nil {
 		return nil, "", nil, ErrActionRefresh
 	}
-	slot := request.Intent.SlotLevel
-	if _, reason := game.CounterspellSlot(pc.Stats, sheet, slot); reason != "" || !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) || encounter.SpendCounterspell() != nil {
+	if !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) || encounter.SpendCounterspell() != nil {
 		return nil, "", nil, ErrActionRefresh
 	}
-	dc := srd521.SpellSaveDC(sheet)
-	build, err := bardBuild(pc)
+	r, with, cast, err := castReaction(ctx, tx, campaignID, pc, sheet, encounter, request, scroll, srd521.CounterspellSpell, now, dice)
 	if err != nil {
 		return nil, "", nil, err
 	}
-	r, err := srd521.BeginCohortCast(build, sheet, srd521.CounterspellSpell, slot, request.ActionID.String(), now)
-	if err != nil {
-		return nil, "", nil, ErrActionRefresh
+	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
+	// A scroll that failed its check answers with nothing.
+	dc := 0
+	if cast {
+		dc = srd521.SpellSaveDC(sheet)
 	}
-	if err := saveCaster(ctx, tx, campaignID, pc.ID, build, pc.HP); err != nil {
-		return nil, "", nil, err
-	}
-	cast := encounter.Reaction.Pending.FoeSpell.Spell
+	waiting := encounter.Reaction.Pending.FoeSpell.Spell
 	encounter.Reaction.Pending = nil
-	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, cast, dc, dice)
+	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, waiting, dc, dice)
 	if err != nil {
 		return nil, "", nil, err
+	}
+	if !cast {
+		return r, r.Reason + " Your Reaction is spent." + spell.Note(), &npcResume{cast: true}, nil
 	}
 	outcome := "the spell takes effect"
 	if spell.Countered {
 		outcome = "the spell dissipates with no effect"
 	}
-	r.Reason = fmt.Sprintf("Counterspell (Reaction; one level %d slot).", slot)
+	r.Reason = fmt.Sprintf("Counterspell (Reaction; one %s).%s", with, scrollChecked(r.Scroll))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: spell.CasterID, Target: spell.Caster, Outcome: outcome})
-	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
-	text := fmt.Sprintf("Counterspell (level %d slot, Reaction):", slot) + spell.Note()
+	text := fmt.Sprintf("Counterspell (%s, Reaction):%s", with, scrollChecked(r.Scroll)) + spell.Note()
 	return r, text, &npcResume{cast: true}, nil
 }
 

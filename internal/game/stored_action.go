@@ -363,9 +363,23 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			preview.Reason = "True Strike must use the equipped weapon in its own attack."
 			return result, nil
 		}
-		if reason := trueStrikeReason(pc.Stats, sheet, pc.Level, weapon, properties); reason != "" {
+		reason, err := readTrueStrikeScroll(ctx, database, campaign, pc, result, sheet, intent.ItemID, lock)
+		if err != nil {
+			return nil, err
+		}
+		if reason == "" {
+			reason = trueStrikeReason(pc.Stats, sheet, pc.Level, weapon, properties, result.Scroll)
+		}
+		if reason != "" {
 			preview.Reason = reason
 			return result, nil
+		}
+		if result.Scroll != nil {
+			data, err := json.Marshal([]any{preview.ExpectedRevision, result.Scroll})
+			if err != nil {
+				return nil, err
+			}
+			preview.ExpectedRevision = fmt.Sprintf("scroll-v1:%x", sha256.Sum256(data))
 		}
 	} else if srd521.WeaponAttackerClass(sheet) == "" {
 		preview.Reason = "Edda doesn't know this character's weapon training, so it can't roll weapon attacks."
@@ -563,6 +577,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	switch {
 	case options.TrueStrike != "":
 		preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		if result.Scroll != nil {
+			preview.Costs = append(preview.Costs, ActionCost{ResourceID: "item:" + result.Scroll.ID.String(), Amount: 1})
+			preview.Options = append(preview.Options, result.scrollOption(sheet)...)
+		}
 	case options.Nick:
 		preview.Costs = nil
 		preview.Options = append(preview.Options, "Nick: the Light property's extra attack, made as part of the Attack action you took this turn, without the Bonus Action. It needs a different Light weapon from the one that attack used, once per turn, and its damage adds no positive ability modifier.")
@@ -577,7 +595,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
 	if options.TrueStrike != "" {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.SourceID(srd521.TrueStrikeSpell))
-		if n := srd521.TrueStrikeRadiantDice(pc.Level); n > 0 {
+		if result.Scroll != nil {
+			preview.SourceIDs = append(preview.SourceIDs, result.Scroll.Casting.Source)
+		}
+		if n := srd521.TrueStrikeRadiantDice(result.TrueStrikeLevel(pc.Level)); n > 0 {
 			preview.Options = append(preview.Options, fmt.Sprintf("On a hit: +%dd6 Radiant damage regardless of the weapon damage type (twice those dice on a critical hit).", n))
 		}
 

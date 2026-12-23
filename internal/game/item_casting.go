@@ -2,12 +2,14 @@ package game
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"time"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -138,6 +140,12 @@ func CanCast(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharact
 	if srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell) || srd521.ItemCastLives(&envelope.Build, spell) {
 		return true, nil
 	}
+	return HoldsScroll(ctx, database, pc, spell)
+}
+
+// HoldsScroll reports a character that owns a Spell Scroll of the spell and can
+// read it.
+func HoldsScroll(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string) (bool, error) {
 	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`, dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID), srd521.SpellScrollID)
 	if err != nil {
 		return false, err
@@ -200,6 +208,13 @@ func castCommand(intent ActionIntent, spell srd521.CohortSpell, choice string) s
 
 // scrollNote says what reading a scroll costs and rolls.
 func scrollNote(sheet *srd521.CharacterSheet, req srd521.ScrollRequest) string {
+	if req.Spell == srd521.TrueStrikeSpell {
+		note := "Read the Spell Scroll of True Strike: no spell slot, and the scroll is used up when you attack. It is still your own weapon attack, with your spellcasting ability and Proficiency Bonus and a weapon you are proficient with."
+		if req.Scribe != nil {
+			note += fmt.Sprintf(" Its extra Radiant dice are those of its level %d scribe.", req.Scribe.Level)
+		}
+		return note
+	}
 	note := fmt.Sprintf("Read the Spell Scroll of %s (level %d): no slot or Material component, even where the spell's text names one; %s. The scroll is used up when the spell is cast.", req.SpellName(), req.Level, scrollValues(req))
 	switch {
 	case srd521.HasUseMagicDevice(sheet) && srd521.ThiefScrollCheckDC(req.Level) > 0:
@@ -221,11 +236,87 @@ func scrollValues(req srd521.ScrollRequest) string {
 	return values
 }
 
+// reactionSpells are the spells a player casts by answering what waits for the
+// Reaction in an encounter.
+var reactionSpells = map[string]string{
+	combat.EncounterHellishRebuke: srd521.HellishRebukeSpell,
+	combat.EncounterShield:        srd521.ShieldSpell,
+	combat.EncounterCounterspell:  srd521.CounterspellSpell,
+}
+
+// readReactionSpell says why the intent can't cast its Reaction spell now, or
+// "". It reads the scroll the intent names and binds it to the sheet, and
+// checks the spell slot when it names none.
+func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, sheet *srd521.CharacterSheet, intent ActionIntent, lock bool) (string, error) {
+	spell, _ := srd521.CohortSpellByID(reactionSpells[intent.Kind])
+	p := result.Preview
+	if intent.ItemID == uuid.Nil {
+		if intent.SlotLevel < 1 {
+			return "Choose the spell slot for " + spell.Label + ".", nil
+		}
+		_, reason := reactionSpellSlot(pc.Stats, sheet, spell.ID, intent.EntryID, intent.SlotLevel)
+		return reason, nil
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
+		return "", err
+	}
+	if intent.EntryID != "" {
+		return "That casting is your own. Choose the scroll's spell instead.", nil
+	}
+	srd521.BindWizardCasting(&envelope.Build, sheet)
+	item, reason, err := readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, lock)
+	if err != nil || reason != "" {
+		return reason, err
+	}
+	if intent.SlotLevel != 0 && intent.SlotLevel != item.Casting.Level {
+		return "The item casts " + spell.Label + " at its own level.", nil
+	}
+	srd521.BindItemCasting(&envelope.Build, sheet, spell.ID, item.Casting)
+	if reason := srd521.CohortBuildComponents(&envelope.Build, spell); reason != "" {
+		return reason, nil
+	}
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, item})
+	if err != nil {
+		return "", err
+	}
+	p.ExpectedRevision = fmt.Sprintf("scroll-v1:%x", sha256.Sum256(encoded))
+	p.Intent.SlotLevel = item.Casting.Level
+	p.SourceIDs = append(p.SourceIDs, item.Casting.Source)
+	result.Scroll = item
+	return "", nil
+}
+
+// reactionCasting names what a Reaction spell is cast with and what it costs.
+func (s *StoredAction) reactionCasting() (string, []ActionCost) {
+	slot := s.Preview.Intent.SlotLevel
+	if s.Scroll != nil {
+		return fmt.Sprintf("level %d Spell Scroll", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: "item:" + s.Scroll.ID.String(), Amount: 1}}
+	}
+	return fmt.Sprintf("level %d slot", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", slot), Amount: 1}}
+}
+
+// scrollOption is the preview's line about reading the scroll, or nothing.
+func (s *StoredAction) scrollOption(sheet *srd521.CharacterSheet) []string {
+	if s.Scroll == nil {
+		return nil
+	}
+	return []string{scrollNote(sheet, *s.Scroll.Scroll)}
+}
+
+// castsTrueStrike reports a weapon attack made by casting True Strike.
+func castsTrueStrike(intent ActionIntent) bool {
+	_, options, ok := srd521.ParseWeaponEntry(intent.EntryID)
+	return intent.Kind == srd521.MartialAttack && ok && options.TrueStrike != ""
+}
+
 // itemCastRoute says why this action can't come from an item, or "". Only a
 // spell of the cohort path does.
 func itemCastRoute(intent ActionIntent, stats []byte) string {
 	switch {
-	case intent.Kind != srd521.SpellCast:
+	case intent.Kind != srd521.SpellCast && reactionSpells[intent.Kind] == "" && !castsTrueStrike(intent):
 		return "Only a spell is cast from an item."
 	case srd521.IsClassBlessEntry(intent.EntryID):
 		return "That casting spends your own spell slot. Choose the item's spell instead."

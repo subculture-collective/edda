@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -125,6 +126,9 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, factSources...)
+	if options.TrueStrike != "" && prepared.Scroll != nil {
+		attack.TrueStrikeLevel = prepared.TrueStrikeLevel(pc.Level)
+	}
 	if attack.PeerlessAim {
 		encounter.PeerlessSpent = true
 	}
@@ -351,7 +355,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		hitCtx, knockOut = withKnockOut(ctx, target.ID)
 	}
 	if options.TrueStrike != "" {
-		attack.TrueStrike, err = srd521.TrueStrikeRadiant(pc.Level, attack.Outcome, dice)
+		attack.TrueStrike, err = srd521.TrueStrikeRadiant(cmp.Or(attack.TrueStrikeLevel, pc.Level), attack.Outcome, dice)
 		if err != nil {
 			return nil, "", err
 		}

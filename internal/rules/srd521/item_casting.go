@@ -26,9 +26,6 @@ type ItemCasting struct {
 	Level  int
 	SaveDC int
 	Attack int
-	// CasterLevel is the level a cantrip's dice are read at, 0 for the
-	// caster's own.
-	CasterLevel int
 	// Later marks a follow-up of a live spell the item already cast, which
 	// casts nothing again.
 	Later bool
@@ -37,11 +34,7 @@ type ItemCasting struct {
 // ScrollCasting is a Spell Scroll's casting: the printed table's values, or its
 // scribe's saved ones.
 func ScrollCasting(req ScrollRequest) *ItemCasting {
-	c := &ItemCasting{Label: SpellScrollItem, Source: spellScrollSource, Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), Attack: req.AttackBonus()}
-	if req.Scribe != nil {
-		c.CasterLevel = req.Scribe.Level
-	}
-	return c
+	return &ItemCasting{Label: SpellScrollItem, Source: spellScrollSource, Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), Attack: req.AttackBonus()}
 }
 
 // BindItemCasting binds an item's casting to the detached build and the sheet
@@ -308,20 +301,9 @@ func DropEmptyFollowUps(sheet *CharacterSheet) {
 	}
 }
 
-// itemWindowSpells answer a hit, a fall or a spell in a window that offers
-// prepared spells only.
-var itemWindowSpells = []string{FeatherFallSpell, HellishRebukeSpell, ShieldSpell, CounterspellSpell}
-
 // ItemCastGap says why Edda can't cast the spell from an item, or "".
 func ItemCastGap(id string) string {
-	_, played := itemSpellRecord(id)
-	switch {
-	case slices.Contains(itemWindowSpells, id):
-		return "Edda casts that spell in its reaction window, and only for a caster who has it prepared."
-	case id == TrueStrikeSpell:
-		// Its attack reads the caster's own preparation.
-		return "Edda does not cast that spell from an item yet; a caster who has it prepared can."
-	case !played:
+	if _, played := itemSpellRecord(id); !played {
 		return "Edda does not play that spell's effect yet."
 	}
 	return ""

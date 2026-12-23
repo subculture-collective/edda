@@ -35,7 +35,7 @@ func TestItemSpellOffersThePrintedOptions(t *testing.T) {
 			t.Errorf("%s needs a choice and offers none", spell.ID)
 		}
 	}
-	for _, id := range []string{ShieldSpell, TrueStrikeSpell, "wish", "no-such-spell"} {
+	for _, id := range []string{"wish", "no-such-spell"} {
 		if _, ok := ItemSpell(id, 1); ok {
 			t.Errorf("an item casts %s", id)
 		}
@@ -48,7 +48,7 @@ func TestBindItemCastingKeepsTheItemsValues(t *testing.T) {
 	b := &Build{Casting: &CastingBuild{}}
 	sheet := &CharacterSheet{Spellcasting: &Spellcasting{Ability: "wisdom"}}
 	scroll := ScrollCasting(ScrollRequest{Spell: "fireball", Level: 3})
-	if scroll.SaveDC != 15 || scroll.Attack != 7 || scroll.Level != 3 || scroll.CasterLevel != 0 {
+	if scroll.SaveDC != 15 || scroll.Attack != 7 || scroll.Level != 3 {
 		t.Fatalf("a level 3 scroll: %+v", scroll)
 	}
 	BindItemCasting(b, sheet, "fireball", scroll)
@@ -165,9 +165,9 @@ func TestItemSpellRoutes(t *testing.T) {
 	if bless, ok := ItemSpell(BlessSpell, 2); !ok || bless.ChoiceRequired || len(bless.SlotLevels) != 1 || bless.SlotLevels[0] != 2 {
 		t.Errorf("Bless: %+v", bless)
 	}
-	for _, id := range itemWindowSpells {
-		if _, ok := ItemSpell(id, 9); ok || ItemCastGap(id) == "" {
-			t.Errorf("%s is cast from an item", id)
+	for _, id := range []string{ShieldSpell, CounterspellSpell, HellishRebukeSpell, FeatherFallSpell, TrueStrikeSpell} {
+		if _, ok := ItemSpell(id, 3); !ok || ItemCastGap(id) != "" {
+			t.Errorf("%s isn't cast from an item: %s", id, ItemCastGap(id))
 		}
 	}
 	if itemCastChoice(LegendLoreSpell, "subject-x") || !itemCastChoice(LegendLoreSpell, "subject-7d9f0c2e-6b0e-4b7f-9d3a-2f7a5f0f8f11") {

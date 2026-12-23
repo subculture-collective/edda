@@ -136,7 +136,7 @@ func revealsMislead(intent game.ActionIntent, receipt any, standard bool) bool {
 	case *srd521.UnarmedReceipt:
 		return r.Attack != nil
 	case *srd521.CohortCastReceipt:
-		if r.SlowCast != nil && r.SlowCast.Failed {
+		if r.SlowCast != nil && r.SlowCast.Failed || failedScroll(r) {
 			return false
 		}
 		// Preserve Mislead’s existing exhalation behavior independently of

@@ -231,6 +231,10 @@ func TestSpellScrollCastLines(t *testing.T) {
 	item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll of Fireball", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"sacred-flame","level":0}}`)}
 	address := "/spell scroll:" + id.String()
 	for want, cast := range map[string]domain.ItemCastOption{
+		"/fight shield scroll:" + id.String() + " casts Shield at level 1 with no spell slot":                     {ID: "shield", Label: "Shield", Level: 1},
+		"/fight counterspell scroll:" + id.String() + " casts Counterspell at level 4 with no spell slot":         {ID: "counterspell", Label: "Counterspell", Level: 4},
+		"/fight rebuke scroll:" + id.String() + " casts Hellish Rebuke at level 1 with no spell slot":             {ID: "hellish-rebuke", Label: "Hellish Rebuke", Level: 1},
+		"/weapon-attack WEAPON-ID true-strike-normal+scroll:" + id.String() + " casts True Strike":                {ID: "true-strike", Label: "True Strike"},
 		address + " casts Fireball at level 3 with no spell slot.":                                                {Label: "Fireball", Level: 3},
 		address + " casts Sacred Flame with no spell slot.":                                                       {Label: "Sacred Flame"},
 		address + ":<option> casts Blindness/Deafness at level 2 with no spell slot. Options: blinded, deafened.": {Label: "Blindness/Deafness", Level: 2, Options: []string{"blinded", "deafened"}, Required: true},

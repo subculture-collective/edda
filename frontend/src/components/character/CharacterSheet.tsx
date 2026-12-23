@@ -105,8 +105,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
-      {activeCampaignId && character.sheet?.spellcasting?.spells.some(spell => spell.id === 'true-strike' && spell.playable) &&
-        <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {activeCampaignId && character.sheet?.spellcasting &&
+        <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} known={character.sheet.spellcasting.spells.some(spell => spell.id === 'true-strike' && spell.playable)} />}
       {activeCampaignId && character.sheet?.scope.startsWith('paladin-') && character.level >= 2 &&
         <PaladinStyle key={'paladin-style:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {activeCampaignId && character.sheet?.scope.startsWith('paladin-') && character.sheet.capabilities.some(entry => entry.id === 'blessed-warrior') &&

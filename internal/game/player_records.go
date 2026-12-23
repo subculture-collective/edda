@@ -118,7 +118,7 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 			view.CanConsult = BookHint(ctx, database, campaign, pc, item)
 			view.CanChangeArmor = ArmorHint(ctx, database, campaign, pc, item)
 			for _, spell := range ItemSpells(pc, item) {
-				cast := domain.ItemCastOption{Label: spell.Label, Required: spell.ChoiceRequired}
+				cast := domain.ItemCastOption{ID: spell.ID, Label: spell.Label, Required: spell.ChoiceRequired}
 				if len(spell.SlotLevels) > 0 {
 					cast.Level = spell.SlotLevels[0]
 				}

@@ -968,6 +968,18 @@ func TestTUITrueStrikeWeapon(t *testing.T) {
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.records.pack != nil {
 		t.Fatal("True Strike retry changed")
 	}
+	// A scroll goes with True Strike only.
+	scroll := "scroll:" + uuid.NewString()
+	send("/weapon-attack " + item + " " + target.String() + " true-strike-normal+" + scroll)
+	if a.records.pack == nil || !strings.HasSuffix(a.records.pack.Intent.EntryID, "+true-strike-normal+"+scroll) {
+		t.Fatalf("scroll: %+v", a.records.pack)
+	}
+	send("/cancel-weapon-attack")
+	for _, mode := range []string{scroll, "light+" + scroll, "true-strike-normal+scroll:", "true-strike-normal+" + scroll + "+" + scroll} {
+		if send("/weapon-attack " + item + " " + target.String() + " " + mode); a.records.pack != nil {
+			t.Fatalf("%s bound a request", mode)
+		}
+	}
 }
 
 func (m *packMock) PreviewTinderboxFire(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {

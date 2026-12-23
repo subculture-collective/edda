@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 )
 
@@ -187,19 +189,17 @@ func CounterspellSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int
 const CounterspellWindowReason = "Counterspell is a Reaction to a creature you see casting a spell within 60 feet: cast it from the reaction window while the spell waits."
 
 // applyCounterspell previews the caster's decision on a foe's spell waiting
-// for it: cast Counterspell with a slot, or decline. Nothing is rolled or
-// spent by the preview, and the foe's save modifier is not shown.
-func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent) {
+// for it: cast Counterspell with a slot or a scroll, or decline. Nothing is
+// rolled or spent by the preview, and the foe's save modifier is not shown.
+func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent, lock bool) error {
 	p := result.Preview
-	refuse := func(reason string) { p.Available, p.Reason = false, reason }
+	refuse := func(reason string) error { p.Available, p.Reason = false, reason; return nil }
 	trigger := encounter.Reaction.Pending
 	if intent.Kind != combat.EncounterCounterspell && intent.Kind != combat.EncounterDecline {
-		refuse("Choose or decline the pending reaction before continuing.")
-		return
+		return refuse("Choose or decline the pending reaction before continuing.")
 	}
 	if intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
-		refuse("This reaction trigger is unavailable.")
-		return
+		return refuse("This reaction trigger is unavailable.")
 	}
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
@@ -207,8 +207,7 @@ func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounte
 	p.CostStatus = "encounter"
 	spell := trigger.FoeSpell
 	if spell == nil {
-		refuse("This reaction trigger is unavailable.")
-		return
+		return refuse("This reaction trigger is unavailable.")
 	}
 	p.SourceIDs = []string{srd521.SourceID(srd521.CounterspellSpell), srd521.SourceID(spell.Spell), "srd-5.2.1:content/combat/reactions"}
 	waiting := encounter.Active().Name + " is casting Healing Word on itself, which is waiting."
@@ -217,35 +216,30 @@ func applyCounterspell(pc domain.PlayerCharacter, result *StoredAction, encounte
 	}
 	if intent.Kind == combat.EncounterDecline {
 		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; the spell takes effect and the creature's turn goes on."}
-		return
+		return nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil || sheet.Spellcasting == nil {
-		refuse("Action previews are unavailable for this character build.")
-		return
+		return refuse("Action previews are unavailable for this character build.")
 	}
-	if intent.SlotLevel < 1 {
-		refuse("Choose the spell slot for Counterspell.")
-		return
-	}
-	if _, reason := CounterspellSlot(pc.Stats, sheet, intent.SlotLevel); reason != "" {
-		refuse(reason)
-		return
+	if reason, err := readReactionSpell(ctx, database, campaign, pc, result, sheet, intent, lock); err != nil || reason != "" {
+		p.Available, p.Reason = false, reason
+		return err
 	}
 	if !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) {
-		refuse("You must see the caster within 60 feet.")
-		return
+		return refuse("You must see the caster within 60 feet.")
 	}
 	copy := *encounter
 	state := *encounter.Reaction
 	copy.Reaction = &state
 	if err := copy.SpendCounterspell(); err != nil {
-		refuse(err.Error())
-		return
+		return refuse(err.Error())
 	}
 	dc := srd521.SpellSaveDC(sheet)
-	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
-	p.Options = []string{fmt.Sprintf("%s Counterspell (level %d slot, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its Bonus Action is wasted; on a success it takes effect. Your Reaction and slot are spent either way.", waiting, intent.SlotLevel, dc)}
+	casting, costs := result.reactionCasting()
+	p.Costs = costs
+	p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Counterspell (%s, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its Bonus Action is wasted; on a success it takes effect. Your Reaction and %s are spent either way.", waiting, casting, dc, map[bool]string{false: "slot", true: "scroll"}[result.Scroll != nil]))
+	return nil
 }
 
 // RosterBlock is the pinned stat block of a creature whose

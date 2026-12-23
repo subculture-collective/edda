@@ -194,10 +194,9 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err != nil {
 			return refuse("Action previews are unavailable for this character build.")
 		}
-		if intent.SlotLevel < 1 {
-			return refuse("Choose the spell slot for Hellish Rebuke.")
-		}
-		if _, reason := RebukeSlot(pc.Stats, sheet, intent.EntryID, intent.SlotLevel); reason != "" {
+		if reason, err := readReactionSpell(ctx, database, campaign, pc, result, sheet, intent, lock); err != nil {
+			return nil, err
+		} else if reason != "" {
 			return refuse(reason)
 		}
 		if reason, err := RebukeTargetReason(ctx, database, campaign.ID, pc, encounter, attacker.ID, lock); err != nil || reason != "" {
@@ -210,12 +209,11 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err := copy.SpendRebuke(); err != nil {
 			return refuse(err.Error())
 		}
-		spent := fmt.Sprintf("spell-slot-%d", intent.SlotLevel)
+		_, p.Costs = result.reactionCasting()
 		if intent.EntryID != "" {
-			spent, _ = srd521.GrantedFreeCast(srd521.HellishRebukeSpell, intent.EntryID)
+			p.Costs[1].ResourceID, _ = srd521.GrantedFreeCast(srd521.HellishRebukeSpell, intent.EntryID)
 		}
-		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: spent, Amount: 1}}
-		p.Options = []string{fmt.Sprintf("%s Hellish Rebuke: %s makes a Dexterity saving throw, taking %dd10 Fire damage on a failure or half on a success.", hit, attacker.Name, srd521.HellishRebukeDice(intent.SlotLevel))}
+		p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Hellish Rebuke: %s makes a Dexterity saving throw, taking %dd10 Fire damage on a failure or half on a success.", hit, attacker.Name, srd521.HellishRebukeDice(p.Intent.SlotLevel)))
 		return result, nil
 	case combat.EncounterStormsThunder:
 		applyStormsThunder(pc, result, encounter, intent, hit)
