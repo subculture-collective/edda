@@ -532,6 +532,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	}
 	text += offerChampionMove(encounter, sheet, request, criticalTarget, critical, &attack.SourceIDs)
+	text += offerGiantWeaponHit(encounter, pc, prepared, sheet, request.ActionID, target, attack, attack.Damage > 0 || hp < hpBefore)
 	return attack, text, nil
 }
 

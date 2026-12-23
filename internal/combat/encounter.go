@@ -99,6 +99,13 @@ const (
 	// with Sorcery Points take no action; they are an entry of this intent, and
 	// spend EncounterWingsFree, which is never an intent's kind.
 	EncounterDragonWings = "combat-dragon-wings"
+	// EncounterDraconicFlight is a Dragonborn's Draconic Flight, a Bonus
+	// Action. Retracting the wings takes no action: it is the "dismiss" entry
+	// and spends EncounterWingsFree.
+	EncounterDraconicFlight = "combat-draconic-flight"
+	// EncounterBreathWeapon is a Dragonborn's Breath Weapon, which takes the
+	// place of one attack of the Attack action.
+	EncounterBreathWeapon = "combat-breath-weapon"
 	// EncounterNightSpirit is the Boon of the Night Spirit's Merge with
 	// Shadows: a Bonus Action.
 	EncounterNightSpirit = "combat-night-spirit"
@@ -162,7 +169,10 @@ type EncounterActor struct {
 	// InitiativeRoll records the dice when Advantage or Disadvantage touched
 	// the player's roll.
 	InitiativeRoll *srd521.InitiativeRoll `json:"initiative_roll,omitempty"`
-	Speed          int                    `json:"speed,omitempty"`
+	// Lucky says a Halfling's Luck applies to this actor's Initiative roll. It
+	// is read only when the encounter starts and never saved.
+	Lucky bool `json:"-"`
+	Speed int  `json:"speed,omitempty"`
 	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
 	// supplies the turn budget. Zero keeps the legacy walking-only model.
 	WalkBeforeFlight int `json:"walk_before_flight,omitempty"`
@@ -246,6 +256,11 @@ type EncounterActor struct {
 	// MasterySlowedBy is the player whose Slow mastery hit takes
 	// srd521.SlowFeet of the actor's Speed until the start of its next turn.
 	MasterySlowedBy uuid.UUID `json:"mastery_slowed_by,omitempty"`
+	// ChilledBy is the Goliath whose Frost's Chill takes 10 feet of the actor's
+	// Speed until the start of its next turn. LargeForm marks a player in Large
+	// Form (goliath.go).
+	ChilledBy uuid.UUID `json:"chilled_by,omitzero"`
+	LargeForm bool      `json:"large_form,omitempty"`
 	// Hidden is the player's Hide state: the DC to find it (hide.go).
 	Hidden *HideState `json:"hidden,omitempty"`
 	// Studied is the Fighter's open Studied Attacks window (studied_attacks.go).
@@ -302,9 +317,9 @@ func (e *Encounter) Public() *Encounter {
 	copy := *e
 	copy.NPCTactic = ""
 	copy.Space = publicSpace(e.Space)
-	if e.CriticalMove != nil && e.CriticalMove.Withdrawal && e.Reaction != nil {
+	if e.HitPaused() && e.Reaction != nil {
 		// The Reaction is spent. Its trigger only survives to resume the
-		// foe's withdrawal once the Champion has moved or declined.
+		// foe's turn once the player has chosen what follows its hit.
 		reaction := *e.Reaction
 		reaction.Pending = nil
 		copy.Reaction = &reaction
@@ -402,6 +417,9 @@ type TurnBudget struct {
 	// LoadingFired says a Loading weapon already fired its one shot in the
 	// Attack action under way.
 	LoadingFired bool `json:"loading_fired,omitempty"`
+	// BreathUsed says a Breath Weapon already replaced an attack of the Attack
+	// action under way.
+	BreathUsed bool `json:"breath_used,omitempty"`
 	// LightWeapon is the item ID of the Light weapon the Attack action last
 	// attacked with this turn; LightUsed says the Light property's extra
 	// attack was made.
@@ -463,7 +481,10 @@ type TurnBudget struct {
 type Encounter struct {
 	DragonBreath []*srd521.DraconicBreathReceipt `json:"-"`
 	// Actual current location precipitation is re-read from its GM owner.
-	SceneWeather                  string       `json:"-"`
+	SceneWeather string `json:"-"`
+	// Felt are the foes the player can't see but locates by Tremorsense. It is
+	// worked out again for every preview and confirmation.
+	Felt                          []uuid.UUID  `json:"-"`
 	OilSquare                     *OilSquare   `json:"oil_square,omitempty"`
 	Ice                           *SlipperyIce `json:"slippery_ice,omitempty"`
 	iceStep                       string
@@ -477,6 +498,8 @@ type Encounter struct {
 	// normally five feet; Acrobatic Movement uses ten feet to cross a wall or
 	// liquid surface and end on safe ground.
 	ruledStepFeet int
+	// between is the ruling on the creature in the player's way (between.go).
+	between *Between
 	// jumpFeet comes from this action's live spell check. Never save it for reuse.
 	jumpFeet int
 
@@ -559,6 +582,8 @@ type Encounter struct {
 	// CriticalMove is the immediate no-action window a Champion receives after
 	// scoring a Critical Hit with Remarkable Athlete.
 	CriticalMove *ChampionCriticalMoveWindow `json:"champion_critical_move,omitempty"`
+	// GiantHits are the hits a Goliath's benefit can still follow (goliath.go).
+	GiantHits *GiantHitWindow `json:"giant_hits,omitempty"`
 	// Focus is the foe whose facts are Space, Bandit, Beast, Foe and NPCTactic;
 	// Target is the foe the player last aimed at. Both stay empty with one
 	// foe (foes.go).
@@ -592,7 +617,7 @@ func NewEncounter(player, foe EncounterActor, dexterity int, dice srd521.Dice, a
 	if player.IsIncapacitated() {
 		disadvantage = []string{srd521.IncapacitatedDisadvantage}
 	}
-	p, roll, err := srd521.RollInitiativeDie(advantage, disadvantage, dice)
+	p, roll, err := srd521.RollInitiativeDie(advantage, disadvantage, player.Lucky, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -726,9 +751,15 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack:
+	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack, EncounterBreathWeapon:
 		// A further attack of the Attack action already taken costs nothing.
 		if e.Budget.Attacks > 0 {
+			if kind == EncounterBreathWeapon {
+				if e.Budget.BreathUsed {
+					return fmt.Errorf("your Breath Weapon already replaced an attack of this Attack action")
+				}
+				e.Budget.BreathUsed = true
+			}
 			e.Budget.Attacks--
 			break
 		}
@@ -737,7 +768,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if !e.Budget.HasteAction {
 				return err
 			}
-			e.Budget.HasteAction, e.Budget.Attacks, e.Budget.LoadingFired = false, 0, false
+			e.Budget.HasteAction, e.Budget.Attacks, e.Budget.LoadingFired, e.Budget.BreathUsed = false, 0, false, kind == EncounterBreathWeapon
 			break
 		}
 		// A Slowed player makes one attack with the Attack action.
@@ -745,7 +776,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if e.Active().Player && e.Slowed(actor) {
 			perAction = srd521.SlowAttacks(perAction)
 		}
-		e.Budget.Attacks, e.Budget.LoadingFired = perAction-1, false
+		e.Budget.Attacks, e.Budget.LoadingFired, e.Budget.BreathUsed = perAction-1, false, kind == EncounterBreathWeapon
 	case EncounterDetonatePalm:
 		if err := e.spendAction(true); err != nil {
 			return err
@@ -791,7 +822,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -891,6 +922,17 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return fmt.Errorf("%s", reason)
 			}
 		}
+		var passage *Passage
+		feet := e.ruledMovementFeet()
+		if kind == EncounterApproach {
+			var err error
+			if passage, err = e.Passage(); err != nil {
+				return err
+			}
+			if passage != nil {
+				feet = passage.Feet
+			}
+		}
 		cost, err := e.moveCostFor(kind)
 		if err != nil {
 			return err
@@ -916,7 +958,12 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return fmt.Errorf("Clarify spatial facts before moving.")
 			}
 			space := *e.Space
-			if err := space.Move(kind); err != nil {
+			if passage != nil {
+				err = space.pass(passage)
+			} else {
+				err = space.Move(kind)
+			}
+			if err != nil {
 				return err
 			}
 			e.Space = &space
@@ -929,7 +976,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		e.Budget.Movement -= cost
 		// A jump leaves the ground: only the ground's own steps travel over it.
 		if kind != EncounterJump {
-			e.travel(actor, e.ruledMovementFeet())
+			e.travel(actor, feet)
 			if e.dragging() {
 				e.travel(e.other().ID, e.ruledMovementFeet())
 			}
@@ -942,7 +989,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			e.Budget.JumpUsed = true
 			e.jumpFeet = 0
 		} else {
-			e.Budget.Moved += e.ruledMovementFeet()
+			e.Budget.Moved += feet
 		}
 		if e.Active().Player {
 			e.clearEyebiteFlightRoutes()
@@ -955,7 +1002,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterNimbusFree, EncounterPresenceFree:
+	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterLargeFormFree, EncounterNimbusFree, EncounterPresenceFree:
 	case EncounterSacredFree:
 		// Part of taking the Attack action: it needs that action still to be taken
 		// or under way, and takes nothing of its own.
@@ -980,16 +1027,16 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if swap && e.Active().Player {
 		e.Budget.WeaponSwap = true
 	}
-	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
+	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterLargeFormFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterLargeFormFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
-		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == srd521.SpellCast)
+		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == EncounterBreathWeapon || kind == srd521.SpellCast)
 	}
 	if kind == EncounterBlinkSteps {
 		e.Budget.BlinkWindow = false
@@ -1416,6 +1463,10 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 	if err != nil {
 		return srd521.IncomingAttack{}, nil, err
 	}
+	if slices.Contains(e.Felt, e.npc().ID) && !slices.Contains(facts.Disadvantage, srd521.TargetObscured) {
+		facts.Disadvantage = append(facts.Disadvantage, srd521.TremorsenseUnseen)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.TremorsenseSourceID)
+	}
 	exposed := e.AdvantageAgainst(e.npc().ID, e.player().ID)
 	facts.Advantage = append(facts.Advantage, exposed.Labels...)
 	facts.SourceIDs = append(facts.SourceIDs, exposed.Sources...)
@@ -1762,6 +1813,9 @@ func (e *Encounter) MoveCost() int {
 
 func (e *Encounter) moveCost() (int, error) { return e.moveCostFor("") }
 
+// PassageCost is the movement the step through a creature's space takes.
+func (e *Encounter) PassageCost() (int, error) { return e.moveCostFor(EncounterApproach) }
+
 // PrepareJump binds this action's declared distance to the affected
 // creature. Jump moves without changing the declared range to a foe.
 func (e *Encounter) PrepareJump(feet int) {
@@ -1778,7 +1832,16 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		}
 		return srd521.SpellJumpCost(e.jumpFeet, e.Budget.JumpUsed, e.Budget.Movement)
 	}
-	feet := e.ruledMovementFeet()
+	feet, rough := e.ruledMovementFeet(), 0
+	if kind == EncounterApproach {
+		passage, err := e.Passage()
+		if err != nil {
+			return 0, err
+		}
+		if passage != nil {
+			feet, rough = passage.Feet, passage.Rough
+		}
+	}
 	cost := feet + e.ruledStepExtra
 	if e.Active().IsProne() {
 		cost += feet
@@ -1790,7 +1853,7 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	case e.Difficult(e.Active().ID):
 		cost += feet
 	default:
-		cost += e.minorElementalsGroundFeet(kind)
+		cost += rough + e.minorElementalsGroundFeet(kind)
 	}
 	if e.dragging() {
 		drag := srd521.GrappleDragExtra
@@ -1869,6 +1932,9 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	if actor.MasterySlowedBy != uuid.Nil {
 		speed -= srd521.SlowFeet
+	}
+	if actor.ChilledBy != uuid.Nil {
+		speed -= srd521.ChillSpeedFeet
 	}
 	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
 	speed = max(0, speed-actor.SlowedFeet)

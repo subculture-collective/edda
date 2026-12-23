@@ -46,6 +46,11 @@ type Check struct {
 	// ruling, read when a Frightened roller's source of fear may be in sight.
 	Roller string
 	Sees   func(observer, creature string) (seen, known bool)
+	// Against is the condition a saving throw avoids or ends, or "": several
+	// species have Advantage against one.
+	Against string
+	// EndsGrapple marks an ability check that ends the Grappled condition.
+	EndsGrapple bool
 	// Tool names a tool the roller uses for this ability check. A Rogue
 	// proficient with Thieves’ Tools adds its Proficiency Bonus (thief.go).
 	Tool          string
@@ -61,6 +66,9 @@ type Check struct {
 	// throw, and HolyNimbus says the roller's nimbus shines (Holy Ward, #882).
 	ForcedByType string
 	HolyNimbus   bool
+	// LuckUsed says a Halfling's Luck already rerolled a die of this D20 Test,
+	// so a reroll of the whole test can't use it again.
+	LuckUsed bool
 }
 
 // Supported test kinds exclude attacks and death saving throws.
@@ -113,8 +121,10 @@ type CheckReceipt struct {
 	// ReliableTalent records a kept d20 of 9 or lower that the Rogue's
 	// Reliable Talent treated as a 10. Dice keep the rolled value.
 	ReliableTalent *ReplacedDie `json:"reliable_talent,omitempty"`
-	Outcome        string       `json:"outcome"`
-	SourceIDs      []string     `json:"source_ids"`
+	// Luck records the 1 a Halfling's Luck rerolled; Dice hold the new face.
+	Luck      *LuckReroll `json:"luck,omitempty"`
+	Outcome   string      `json:"outcome"`
+	SourceIDs []string    `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -154,6 +164,10 @@ func (r CheckResolution) PlayerReceipt() CheckReceipt {
 	if c.IndomitableMight != nil {
 		might := *c.IndomitableMight
 		c.IndomitableMight = &might
+	}
+	if c.Luck != nil {
+		luck := *c.Luck
+		c.Luck = &luck
 	}
 	return c
 }
@@ -227,6 +241,20 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, eldritchMindSource)
 	}
+	if check.Kind == SavingThrow {
+		if name, source := SpeciesSaveAdvantage(sheet, check.Ability, check.Against); name != "" {
+			check.Advantage = true
+			receipt.AdvantageFrom = append(receipt.AdvantageFrom, name)
+			receipt.SourceIDs = append(receipt.SourceIDs, source)
+		}
+	}
+	if check.Kind == AbilityCheck && check.EndsGrapple {
+		if name, source := EscapeAdvantage(sheet); name != "" {
+			check.Advantage = true
+			receipt.AdvantageFrom = append(receipt.AdvantageFrom, name)
+			receipt.SourceIDs = append(receipt.SourceIDs, source)
+		}
+	}
 	if check.Kind == SavingThrow && HolyWardApplies(check.HolyNimbus, check.Conditions, check.ForcedByType) {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, HolyWardAdvantage)
@@ -246,6 +274,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EnlargeAdvantage)
 		receipt.SourceIDs = append(receipt.SourceIDs, EnlargeSource)
+	}
+	if InLargeForm(sheet) && check.Kind == AbilityCheck && check.Ability == "strength" {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, LargeFormAdvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, sheet.species.source())
 	}
 	if RageCheckApplies(sheet, check) {
 		check.Advantage = true
@@ -325,13 +358,16 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			receipt.Mode = "disadvantage"
 		}
 	}
+	faces, luck, err := rollD20s(count, roller{lucky: HasLuck(sheet) && !check.LuckUsed}, dice)
+	if err != nil {
+		return nil, err
+	}
+	if receipt.Luck = luck; luck != nil {
+		receipt.SourceIDs = append(receipt.SourceIDs, HalflingSource)
+	}
 	kept := 0
-	for i := 0; i < count; i++ {
-		roll := dice.Intn(20)
-		if roll < 0 || roll >= 20 {
-			return nil, fmt.Errorf("dice source returned an invalid d20 value")
-		}
-		receipt.Dice = append(receipt.Dice, CheckDie{Sides: 20, Value: roll + 1})
+	for i, face := range faces {
+		receipt.Dice = append(receipt.Dice, CheckDie{Sides: 20, Value: face})
 		if (receipt.Mode == "advantage" && receipt.Dice[i].Value > receipt.Dice[kept].Value) ||
 			(receipt.Mode == "disadvantage" && receipt.Dice[i].Value < receipt.Dice[kept].Value) {
 			kept = i

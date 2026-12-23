@@ -60,13 +60,16 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
-	Burst                *BurstPlan            `json:"-"`
+	Burst *BurstPlan `json:"-"`
+	// Breath is who stands in the area of a Dragonborn's Breath Weapon.
+	Breath               *CohortArea           `json:"-"`
 	HealersKit           *HealersKitPlan       `json:"-"`
 	TerrainDiscovery     *TerrainDiscoveryPlan `json:"-"`
 	MajorObservation     *MajorObservationPlan `json:"-"`
 	IllusionStudy        *IllusionStudyPlan    `json:"-"`
 	SwimHour             *PreparedSwimHour     `json:"-"`
 	MovementRuling       *MovementRuling       `json:"-"`
+	Passage              *combat.Passage       `json:"-"`
 	SceneWeather         *ScenePrecipitation   `json:"-"`
 	OilMembership        *OilSquareRuling
 	SeemingObservation   *SeemingObservationPlan  `json:"-"`
@@ -89,11 +92,13 @@ type StoredAction struct {
 	HealingTargets []HealingTarget
 	// Inspiration is the recipients a Bardic Inspiration die may go to.
 	Inspiration []InspirationTarget
-	Equipment   *srd521.EquipmentReceipt
-	Build       *srd521.Build
-	Clock       int
-	Preview     *ActionPreview
-	Targets     []MartialTarget
+	// Species is what a species action does.
+	Species   *SpeciesPlan `json:"-"`
+	Equipment *srd521.EquipmentReceipt
+	Build     *srd521.Build
+	Clock     int
+	Preview   *ActionPreview
+	Targets   []MartialTarget
 	// Allies are the legal allies an encounter start brings in with their
 	// group.
 	Dragon        *combat.EncounterActor

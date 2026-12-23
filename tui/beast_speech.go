@@ -74,7 +74,7 @@ func (a *App) updateBeastSpeech(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		g.beastSpeech = nil
 		if m.receipt.Check != nil {
-			a.systemSay(fmt.Sprintf("Influence check: %d.", m.receipt.Check.Total))
+			a.systemSay(strings.TrimSpace(fmt.Sprintf("Influence check: %d. %s", m.receipt.Check.Total, m.receipt.Check.Luck.Note())))
 		}
 		if len(m.receipt.Perceptions) == 0 {
 			a.systemSay("The Beast did not share any observations.")

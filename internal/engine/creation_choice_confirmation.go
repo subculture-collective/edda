@@ -347,6 +347,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			features.GrantBackgroundFeat(record.Class.Background)
 			changes["features"] = features
 		}
+		if casting == nil {
+			casting = srd521.SpeciesCasting(&envelope.Build, receipt.Class)
+		}
 		if casting != nil {
 			changes["casting"] = casting
 		}
@@ -559,7 +562,14 @@ func (e *Engine) openCreationChoices(ctx context.Context, campaignID uuid.UUID, 
 			return nil, err
 		}
 	}
-	return sheet.CreationChoices, nil
+	now, err := game.ReadSpellClock(ctx, e.baseDB, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	if err := game.ApplySpeciesActions(ctx, e.baseDB, campaignID, pc, sheet, now); err != nil {
+		return nil, err
+	}
+	return append(sheet.CreationChoices, sheet.SpeciesActions...), nil
 }
 
 // confirmFeatSelection saves the feat with its grant and the maximum Hit

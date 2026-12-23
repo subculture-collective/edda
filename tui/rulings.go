@@ -97,7 +97,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
+const gmHelp = "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ground stone|other whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -285,6 +285,16 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				text += fmt.Sprintf("%s (%s). ", c.Name, c.ID)
 			}
 		}
+		if g.scene.BetweenRevision != "" {
+			text += "Creature between a Halfling and its foes: /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE], or /gm between none. "
+			for i, c := range g.scene.BetweenCreatures {
+				side := "ally"
+				if c.Foe {
+					side = "foe"
+				}
+				text += fmt.Sprintf("Creature %d: %s (%s, %s). ", i+1, c.Name, side, strings.Join(c.Sizes, " or "))
+			}
+		}
 		if g.scene.SunburstOverlapRevision != "" {
 			text += fmt.Sprintf("Current known Darkness slot %d. /gm sunburst-overlap FEET declares actual center separation. ", g.scene.SunburstDarknessSlot)
 		}
@@ -322,6 +332,10 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if g.scene.WeatherRevision != "" {
 			text += fmt.Sprintf("Whole-scene precipitation %s, rain available: %t. ", g.scene.WeatherMode, g.scene.RainReady)
+		}
+		if g.scene.GroundRevision != "" {
+			ground := map[string]string{"": "no ruling yet", srd521.GroundStone: "stone", srd521.GroundOther: "not stone"}[g.scene.GroundMode]
+			text += "Ground of the whole scene: " + ground + ". "
 		}
 		if air := g.scene.Air; air != nil {
 			text += fmt.Sprintf("Current breathing fact %s: %d seconds remaining of %d. ", air.Mode, air.Remaining, air.BreathSeconds)
@@ -1029,6 +1043,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				r, err := svc.DeclareWeather(ctx, campaign, owner, d)
 				return gmWeatherSavedMsg{r, err}
 			}
+		case fields[1] == "ground" && len(fields) == 4 && fields[3] == "whole-scene" && s.Location != nil && s.GroundRevision != "":
+			svc, ok := a.engine.(interface {
+				DeclareGround(context.Context, uuid.UUID, uuid.UUID, game.GroundDeclaration) (*engine.GroundRulingReceipt, error)
+			})
+			d := game.GroundDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.GroundRevision, Mode: fields[2]}
+			if !ok || d.Refusal() != "" {
+				break
+			}
+			summary = "Rule that the ground of the whole scene is stone"
+			if d.Mode != srd521.GroundStone {
+				summary = "Rule that the ground of the whole scene isn't stone"
+			}
+			g.pending = func() tea.Msg { _, err := svc.DeclareGround(ctx, campaign, owner, d); return gmSavedMsg{err} }
 		case fields[1] == "air" && len(fields) == 3 && s.Location != nil && s.AirRevision != "":
 			mode := fields[2]
 			d := game.AirDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.AirRevision, Mode: mode}
@@ -1267,6 +1294,18 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			summary = fmt.Sprintf("Confirm actual level 5-foot Oil square, %d feet, %s membership of %d known creatures", feet, fields[3], len(members))
 			g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareOilSquare(ctx, campaign, owner, d)} }
+		case fields[1] == "between" && len(fields) >= 3 && len(fields) <= 5 && s.Location != nil && s.BetweenRevision != "":
+			service, ok := service.(interface {
+				DeclareCreatureBetween(context.Context, uuid.UUID, uuid.UUID, game.CreatureBetween) error
+			})
+			if !ok {
+				break
+			}
+			d := game.CreatureBetween{Actor: s.Actor, Location: *s.Location, Revision: s.BetweenRevision}
+			if text, ok := betweenRuling(&d, s.BetweenCreatures, fields[2:]); ok && d.Validate() == nil {
+				summary = text
+				g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareCreatureBetween(ctx, campaign, owner, d)} }
+			}
 		case fields[1] == "dimension-door" && (len(fields) == 6 || len(fields) == 11) && s.Location != nil && s.DimensionDoor != nil && s.DimensionDoor.Revision != "":
 			svc, ok := service.(interface {
 				DeclareDimensionDoor(context.Context, uuid.UUID, uuid.UUID, srd521.DimensionDoorRuling) (uuid.UUID, error)
@@ -1389,6 +1428,41 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				summary += ". The crossing ends on safe ground."
 			}
 			g.pending = func() tea.Msg { return gmSavedMsg{movement.DeclareMovementStep(ctx, campaign, owner, d)} }
+		case (fields[1] == "teleport" && (len(fields) == 3 || len(fields) == 4) || fields[1] == "large-room" && len(fields) == 3 && (fields[2] == "yes" || fields[2] == "no")) && s.Location != nil:
+			space, ok := service.(interface {
+				DeclareSpace(context.Context, uuid.UUID, uuid.UUID, game.SpaceRuling) error
+			})
+			if !ok {
+				break
+			}
+			d := game.SpaceRuling{Actor: s.Actor, Location: *s.Location}
+			if fields[1] == "large-room" {
+				room := fields[2] == "yes"
+				d.Room = &room
+				summary = fmt.Sprintf("Room for %s to become Large where they stand: %s", s.Name, fields[2])
+			} else {
+				feet := make([]int, len(fields)-2)
+				var err error
+				for i := range feet {
+					if feet[i], err = strconv.Atoi(fields[i+2]); err != nil {
+						break
+					}
+				}
+				if err != nil {
+					break
+				}
+				d.Teleport = &game.TeleportDestination{Distance: feet[0]}
+				summary = fmt.Sprintf("A free space %s can see, %d feet away", s.Name, feet[0])
+				if len(feet) == 2 {
+					d.Teleport.Foe = &feet[1]
+					summary += fmt.Sprintf(" and %d feet from the foe", feet[1])
+				}
+			}
+			if _, _, reason := d.Fact(); reason != "" {
+				summary = ""
+				break
+			}
+			g.pending = func() tea.Msg { return gmSavedMsg{space.DeclareSpace(ctx, campaign, owner, d)} }
 		case (fields[1] == "fall" || fields[1] == "fly-height") && len(fields) == 4:
 			feet, err := strconv.Atoi(fields[2])
 			if err != nil {

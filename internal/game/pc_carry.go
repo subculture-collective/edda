@@ -34,22 +34,19 @@ type carriedRow struct {
 
 func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter, at int, lock bool) (*CarriedWeight, string, error) {
 	var env struct {
-		Build    srd521.Build `json:"srd521"`
-		Creation struct {
-			Origin string `json:"origin"`
-		} `json:"srd521_creation"`
+		Build srd521.Build `json:"srd521"`
 	}
 	if json.Unmarshal(pc.Stats, &env) != nil {
 		return nil, "The character's carrying facts are unreadable.", nil
 	}
 	b := env.Build
-	// A Human has no trait that changes carrying capacity. Do not guess species
-	// from a descriptive name.
-	human := env.Creation.Origin == "Human"
+	// A species can change carrying capacity. Do not guess it from a descriptive
+	// name.
+	known := srd521.OriginSpecies(pc.Stats) != ""
 	if b.FeatSelection != nil && b.FeatSelection.Species != "" {
-		human = b.FeatSelection.Resourceful()
+		known = b.FeatSelection.Resourceful()
 	}
-	if !human || b.Multiclass != nil {
+	if !known || b.Multiclass != nil {
 		return nil, "No carrying capacity is recorded for this character.", nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -64,11 +61,12 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 		return nil, "A trusted creature size is required to determine carrying capacity.", nil
 	}
 	ability := sheet.Abilities["strength"]
-	cap, err := srd521.CreatureCarryCapacity(ability.Score, sheet.Size)
+	size := srd521.CarryingSize(sheet)
+	cap, err := srd521.CreatureCarryCapacity(ability.Score, size)
 	if err != nil {
 		return nil, "The character's carrying capacity is unknown.", nil
 	}
-	out := &CarriedWeight{Current: srd521.WholePounds(0), Capacity: cap, Strength: ability.Score, Size: sheet.Size}
+	out := &CarriedWeight{Current: srd521.WholePounds(0), Capacity: cap, Strength: ability.Score, Size: size}
 	suffix := ""
 	if lock {
 		suffix = " FOR UPDATE"

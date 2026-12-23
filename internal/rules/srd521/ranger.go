@@ -141,13 +141,13 @@ func ChooseRangerExpertise(b *Build, level int, skills []string) error {
 	return nil
 }
 
-// rangerSpeed is the walking Speed of a Ranger of level 6 or more: the 30-foot
-// Human fixture Speed and Roving's +10 feet, which applies only while the Ranger
+// rangerSpeed is the walking Speed of a Ranger of level 6 or more: the
+// species' Speed and Roving's +10 feet, which applies only while the Ranger
 // wears no Heavy armor. The isolated fixture allows no armor, so it always
 // applies. A creature at 0 Hit Points is Unconscious and its Speed is 0, which
 // also zeroes the Climb and Swim Speeds that equal it.
-func rangerSpeed(level, hp int) *Value {
-	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
+func rangerSpeed(b *Build, level, hp int) *Value {
+	speed := []Term{speciesSpeedTerm(b)}
 	if level >= rovingLevelMin {
 		speed = append(speed, Term{Label: "Roving (no Heavy armor)", Value: RovingFeet, SourceID: rovingSource})
 	}

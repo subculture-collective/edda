@@ -419,6 +419,9 @@ type AreaSave struct {
 	// Advantage rolls the d20 twice and keeps the higher; Disadvantage keeps
 	// the lower. Both cancel.
 	Advantage, Disadvantage bool
+	// Lucky names the Halfling character that rolls this save, "" for any
+	// other creature: Luck rerolls a 1.
+	Lucky string
 }
 
 // Resolve rolls the save.
@@ -437,6 +440,8 @@ type SaveRoll struct {
 	DC      int   `json:"dc"`
 	Success bool  `json:"success"`
 	Auto    bool  `json:"auto,omitempty"`
+	// Luck records the 1 a Halfling's Luck rerolled; the dice hold the new face.
+	Luck *LuckReroll `json:"luck,omitempty"`
 }
 
 // Roll rolls the save and keeps its dice.
@@ -450,7 +455,7 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	if s.Advantage != s.Disadvantage {
 		count = 2
 	}
-	rolls, _, err := RollCohortDice(count, 20, dice)
+	rolls, luck, err := rollD20s(count, roller{lucky: s.Lucky != "", creature: s.Lucky}, dice)
 	if err != nil {
 		return r, err
 	}
@@ -466,7 +471,7 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	if s.Disadvantage && !s.Advantage {
 		pick = slices.Min(rolls)
 	}
-	r.Dice, r.Die = rolls, pick
+	r.Dice, r.Die, r.Luck = rolls, pick, luck
 	r.Total = pick + s.Modifier + bless.Bonus() - bane.Bonus()
 	r.Success = r.Total >= s.DC
 	return r, nil
@@ -555,6 +560,7 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 	}
 	facts = withInnateAdvantage(sheet, facts)
 	modifier := derived(term(strings.ToUpper(sheet.Spellcasting.Ability[:1])+sheet.Spellcasting.Ability[1:], sheet.Spellcasting.Modifier.Value, "character/ability-modifiers"), term("Spell attack proficiency", sheet.Proficiency.Value, CohortClass(sheet)+"/spellcasting"))
+	facts.lucky = HasLuck(sheet)
 	attack, err := resolveAttackRoll(sheet.RulesVersion, spell.Label, withExhaustion(sheet, modifier), 0, 0, cantrip.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err

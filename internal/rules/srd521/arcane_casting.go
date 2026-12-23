@@ -191,8 +191,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
 	}
-	// Magic Initiate's spells are always prepared, for every class.
-	if initiateHolds(b, id) {
+	// Magic Initiate's and the species' spells are always prepared, for every
+	// class.
+	if initiateHolds(b, level, id) {
 		return true
 	}
 	if isWarlockCaster(b) {
@@ -350,7 +351,7 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if choice == CohortFavoredEnemy {
 		return FavoredEnemyReason(b, level, spell, slot)
 	}
-	if isInitiateChoice(choice) || isInitiateCaster(b) || initiateHolds(b, spell.ID) && !classPrepares(b, level, spell.ID) {
+	if isInitiateChoice(choice) || isInitiateCaster(b) || initiateHolds(b, level, spell.ID) && !classPrepares(b, level, spell.ID) {
 		return initiateAccessReason(b, level, spell, choice, slot)
 	}
 	if isWarlockCaster(b) {

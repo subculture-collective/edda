@@ -87,7 +87,7 @@ func readEmanationCreature(ctx context.Context, tx pgx.Tx, campaignID, creatureI
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: unknown saving throws", ErrActionRefresh, name)
 	}
-	return &emanationCreature{EmanationCreature: srd521.EmanationCreature{ID: creatureID.String(), Name: name, WisdomSave: sheet.Saves["wisdom"].Value}, character: true}, nil
+	return &emanationCreature{EmanationCreature: srd521.EmanationCreature{ID: creatureID.String(), Name: name, WisdomSave: sheet.Saves["wisdom"].Value, Lucky: srd521.HasLuck(sheet)}, character: true}, nil
 }
 
 // ApplyEmanationTrigger is the trusted adapter that resolves one Spirit

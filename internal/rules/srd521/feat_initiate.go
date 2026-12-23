@@ -38,6 +38,71 @@ const (
 	ResourceInitiatePrefix = "magic-initiate-"
 )
 
+// spellGrant is one spell a character always has prepared beside its class's
+// own: a Magic Initiate selection or its species gives it.
+type spellGrant struct {
+	id, name   string
+	spellLevel int
+	// ability is the grant's own spellcasting ability.
+	ability string
+	// choice names the free cast of a leveled spell, resource its uses on the
+	// sheet, and used how many are spent. A Long Rest restores them all.
+	choice, resource string
+	uses, used       int
+	label, source    string
+}
+
+func (g spellGrant) left() int { return g.uses - g.used }
+
+// free is the grant's free-cast choice for the sheet.
+func (g spellGrant) free() *SpellChoice {
+	label := g.label + ": cast once without a slot, regained on a Long Rest"
+	if g.uses > 1 {
+		label = fmt.Sprintf("%s: cast without a slot, %d times until a Long Rest", g.label, g.uses)
+	}
+	if g.left() < 1 {
+		label += " (spent)"
+	}
+	return &SpellChoice{ID: g.choice, Label: label, Slotless: true}
+}
+
+func (g spellGrant) resourceRow() Resource {
+	return Resource{g.resource, g.label + ": free cast of " + g.name, g.left(), g.uses, g.source}
+}
+
+// spellGrants are the grants of a build of this character level. A caller
+// that doesn't know the level passes 0 and gets the level 1 grants.
+func spellGrants(b *Build, level int) []spellGrant {
+	var grants []spellGrant
+	for _, m := range initiateSelections(b) {
+		label := "Magic Initiate (" + titleWord(m.List) + ")"
+		for _, id := range m.Cantrips {
+			grants = append(grants, spellGrant{id: id, name: magicInitiateName(m.List, 0, id), ability: m.Ability, label: label, source: initiateSource})
+		}
+		used := 0
+		if m.Used {
+			used = 1
+		}
+		grants = append(grants, spellGrant{id: m.Spell, name: magicInitiateName(m.List, 1, m.Spell), spellLevel: 1, ability: m.Ability, choice: InitiateChoice(m.List), resource: ResourceInitiatePrefix + m.List, uses: 1, used: used, label: label, source: initiateSource})
+	}
+	if b == nil || b.Species == nil {
+		return grants
+	}
+	species := b.species()
+	for _, s := range species.spells(max(level, 1)) {
+		g := spellGrant{id: s.id, name: s.id, ability: species.Ability, label: species.Label(), source: species.source()}
+		if spell, ok := CohortSpellByID(s.id); ok {
+			g.name, g.spellLevel = spell.Label, spell.Level
+		}
+		if s.uses != nil {
+			g.choice, g.resource = CohortSpecies, ResourceSpeciesSpellPrefix+s.id
+			g.uses, g.used = s.uses(max(level, 1)), species.Used[g.resource]
+		}
+		grants = append(grants, g)
+	}
+	return grants
+}
+
 // InitiateChoice is the cast choice that spends a selection's free use.
 func InitiateChoice(list string) string { return initiateChoicePrefix + list }
 
@@ -47,14 +112,14 @@ func initiateChoiceList(choice string) (string, bool) {
 	return list, ok && slices.Contains(magicInitiateLists, list)
 }
 
-// isInitiateChoice reports a free cast of a Magic Initiate spell.
+// isInitiateChoice reports a free cast of a Magic Initiate or species spell.
 func isInitiateChoice(choice string) bool {
 	_, ok := initiateChoiceList(choice)
-	return ok
+	return ok || choice == CohortSpecies
 }
 
-// isInitiateCaster reports a build that casts only through the feat: a feat
-// selection fixture, or a class record without Spellcasting, with the cast
+// isInitiateCaster reports a build that casts only through the feat or its
+// species: a feat selection fixture, or a class record without Spellcasting, with the cast
 // entitlement.
 func isInitiateCaster(b *Build) bool {
 	return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.FeatSelection != nil ||
@@ -101,15 +166,14 @@ func initiateSelection(b *Build, list string) *MagicInitiateChoice {
 	return nil
 }
 
-// initiateHolds reports a spell some saved selection chose.
-func initiateHolds(b *Build, id string) bool {
-	return slices.ContainsFunc(initiateSelections(b), func(m *MagicInitiateChoice) bool {
-		return m.Spell == id || slices.Contains(m.Cantrips, id)
-	})
+// initiateHolds reports a spell a Magic Initiate selection or the species
+// gives at this character level.
+func initiateHolds(b *Build, level int, id string) bool {
+	return slices.ContainsFunc(spellGrants(b, level), func(g spellGrant) bool { return g.id == id })
 }
 
 // classPrepares reports a spell the class record has prepared from its class
-// rather than from the feat.
+// rather than from the feat or the species.
 func classPrepares(b *Build, level int, id string) bool {
 	if !isClassCaster(b) {
 		return false
@@ -117,7 +181,7 @@ func classPrepares(b *Build, level int, id string) bool {
 	class := *b
 	features := *b.Features
 	features.Feats = nil
-	class.Features = &features
+	class.Features, class.Species = &features, nil
 	if isArcaneCaster(b) {
 		prepared, _ := arcaneAccess(&class, level, id)
 		return prepared
@@ -190,18 +254,18 @@ func projectInitiateOptions(sheet *CharacterSheet, b *Build, level int) {
 				offer := InitiateOptions{List: list}
 				if m := initiateSelection(b, list); m != nil {
 					for _, id := range m.Cantrips {
-						offer.Chosen = append(offer.Chosen, CreationOption{id, magicInitiateName(list, 0, id)})
+						offer.Chosen = append(offer.Chosen, CreationOption{ID: id, Name: magicInitiateName(list, 0, id)})
 					}
-					offer.Chosen = append(offer.Chosen, CreationOption{m.Spell, magicInitiateName(list, 1, m.Spell)})
+					offer.Chosen = append(offer.Chosen, CreationOption{ID: m.Spell, Name: magicInitiateName(list, 1, m.Spell)})
 				}
 				for _, s := range lists[list]["0"] {
 					if initiateUncastable(b, level, s.ID) == "" {
-						offer.Cantrips = append(offer.Cantrips, CreationOption(s))
+						offer.Cantrips = append(offer.Cantrips, CreationOption{ID: s.ID, Name: s.Name})
 					}
 				}
 				for _, s := range lists[list]["1"] {
 					if initiateUncastable(b, level, s.ID) == "" {
-						offer.Spells = append(offer.Spells, CreationOption(s))
+						offer.Spells = append(offer.Spells, CreationOption{ID: s.ID, Name: s.Name})
 					}
 				}
 				g.InitiateSpells = append(g.InitiateSpells, offer)
@@ -235,29 +299,28 @@ func validateInitiateCasting(b *Build, level int) error {
 	return nil
 }
 
-// InitiateAbilityFor is the ability a cast of a spell uses: the one its
-// selection chose. A spell two selections chose uses the higher modifier, and
-// a free cast names its selection.
+// initiateAbilityFor is the ability a cast of a spell uses: its grant's. A
+// spell two grants give uses the higher modifier, and a free cast names its
+// grant.
 func initiateAbilityFor(sheet *CharacterSheet, b *Build, id, choice string) string {
 	best := ""
-	for _, m := range initiateSelections(b) {
-		held := m.Spell == id || slices.Contains(m.Cantrips, id)
-		if list, free := initiateChoiceList(choice); free {
-			held = m.List == list && m.Spell == id
+	for _, g := range spellGrants(b, CasterClassLevel(sheet)) {
+		if g.id != id || isInitiateChoice(choice) && g.choice != choice {
+			continue
 		}
-		if held && (best == "" || sheet.Abilities[m.Ability].Modifier.Value > sheet.Abilities[best].Modifier.Value) {
-			best = m.Ability
+		if best == "" || sheet.Abilities[g.ability].Modifier.Value > sheet.Abilities[best].Modifier.Value {
+			best = g.ability
 		}
 	}
 	return best
 }
 
 // InitiateCastSheet points the sheet's spellcasting ability at the ability
-// the cast's selection chose, for the preview and the confirmation of one
+// the cast's grant uses, for the preview and the confirmation of one
 // cast. It changes nothing for any other sheet or spell, or for a spell the
 // class itself prepared that is cast without the feat's free use.
 func InitiateCastSheet(sheet *CharacterSheet, b *Build, entry string) {
-	if sheet == nil || sheet.Spellcasting == nil || len(initiateSelections(b)) == 0 {
+	if sheet == nil || sheet.Spellcasting == nil {
 		return
 	}
 	spell, choice, ok := ParseCohortEntry(entry)
@@ -270,10 +333,9 @@ func InitiateCastSheet(sheet *CharacterSheet, b *Build, entry string) {
 }
 
 // initiateAccessReason names why a cast is refused, or "": a free cast needs
-// its selection's level 1 spell, its fixed level and an unspent use.
+// its grant, its fixed level and an unspent use.
 func initiateAccessReason(b *Build, level int, spell CohortSpell, choice string, slot int) string {
-	list, free := initiateChoiceList(choice)
-	if !free {
+	if !isInitiateChoice(choice) {
 		if FreeCast(choice) {
 			return spell.Label + " has no free casting for this caster."
 		}
@@ -282,34 +344,36 @@ func initiateAccessReason(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return ""
 	}
-	m := initiateSelection(b, list)
+	grants := spellGrants(b, level)
+	i := slices.IndexFunc(grants, func(g spellGrant) bool { return g.id == spell.ID && g.choice == choice })
 	switch {
-	case m == nil || m.Spell != spell.ID:
+	case i < 0 && choice == CohortSpecies:
+		return "Your species has no free cast of " + spell.Label + "."
+	case i < 0:
 		return spell.Label + " is not the level 1 spell chosen with that Magic Initiate."
+	case slot != spell.Level && choice == CohortSpecies:
+		return fmt.Sprintf("Your species casts %s at level %d without a slot; cast it with a slot to cast it higher.", spell.Label, spell.Level)
 	case slot != spell.Level:
 		return fmt.Sprintf("Magic Initiate casts %s at level %d without a slot; cast it with a slot to cast it higher.", spell.Label, spell.Level)
-	case m.Used:
+	case grants[i].left() < 1 && grants[i].uses > 1:
+		return fmt.Sprintf("You have no cast of %s without a slot left until a Long Rest.", spell.Label)
+	case grants[i].left() < 1:
 		return fmt.Sprintf("You have cast %s without a slot since your last Long Rest.", spell.Label)
 	}
 	return ""
 }
 
-// spendInitiate marks a selection's free use spent.
-func spendInitiate(b *Build, choice string) {
+// spendInitiate marks one free cast of a spell spent.
+func spendInitiate(b *Build, level int, id, choice string) error {
+	if choice == CohortSpecies {
+		return SpendSpecies(b, level, ResourceSpeciesSpellPrefix+id)
+	}
 	if list, ok := initiateChoiceList(choice); ok {
 		if m := initiateSelection(b, list); m != nil {
 			m.Used = true
 		}
 	}
-}
-
-// initiateResource is a selection's free-cast use on the sheet.
-func initiateResource(m *MagicInitiateChoice) Resource {
-	current := 1
-	if m.Used {
-		current = 0
-	}
-	return Resource{ResourceInitiatePrefix + m.List, "Magic Initiate (" + titleWord(m.List) + "): free cast of " + magicInitiateName(m.List, 1, m.Spell), current, 1, initiateSource}
+	return nil
 }
 
 func titleWord(s string) string {
@@ -319,8 +383,8 @@ func titleWord(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// projectInitiateCasting adds the Magic Initiate spells of a build that casts
-// only through the feat: the ability of the first selection as the default,
+// projectInitiateCasting adds the spells of a build that casts only through
+// Magic Initiate or its species: the ability of the first grant as the default,
 // the owned slots as resources, the spells and the saved concentration.
 func projectInitiateCasting(sheet *CharacterSheet, b *Build, level int) error {
 	if err := validateInitiateCasting(b, level); err != nil {
@@ -333,18 +397,18 @@ func projectInitiateCasting(sheet *CharacterSheet, b *Build, level int) error {
 			sheet.Resources = append(sheet.Resources, Resource{fmt.Sprintf("spell-slot-%d", i+1), fmt.Sprintf("Level %d spell slots", i+1), f.Slots[i], maximum, initiateSource})
 		}
 	}
-	selections := initiateSelections(b)
-	if len(selections) == 0 {
+	grants := spellGrants(b, level)
+	if len(grants) == 0 {
 		return nil
 	}
-	sheet.Spellcasting = &Spellcasting{Ability: selections[0].Ability, Modifier: sheet.Abilities[selections[0].Ability].Modifier, Spells: []Spell{}}
+	sheet.Spellcasting = &Spellcasting{Ability: grants[0].ability, Modifier: sheet.Abilities[grants[0].ability].Modifier, Spells: []Spell{}}
 	addInitiateSpells(sheet, b, level)
 	sheet.Concentration = b.Casting.Concentration
 	return nil
 }
 
-// projectClassInitiate adds a class record's Magic Initiate spells to its
-// sheet, after the class's own casting.
+// projectClassInitiate adds a class record's Magic Initiate and species spells
+// to its sheet, after the class's own casting.
 func projectClassInitiate(sheet *CharacterSheet, b *Build, level int) error {
 	if isInitiateCaster(b) {
 		return projectInitiateCasting(sheet, b, level)
@@ -355,9 +419,9 @@ func projectClassInitiate(sheet *CharacterSheet, b *Build, level int) error {
 	return nil
 }
 
-// addInitiateSpells lists each chosen spell with the slot levels the character
-// owns, its choices and the free cast of the level 1 spell, and each free use
-// as a resource. A spell the class already prepared keeps its entry and gains
+// addInitiateSpells lists each granted spell with the slot levels the character
+// owns, its choices and the free cast of a leveled spell, and each free use as
+// a resource. A spell the class already prepared keeps its entry and gains
 // the free cast. A spell Edda does not cast for this build yet is listed but
 // not playable.
 func addInitiateSpells(sheet *CharacterSheet, b *Build, level int) {
@@ -365,16 +429,14 @@ func addInitiateSpells(sheet *CharacterSheet, b *Build, level int) {
 	for i, spell := range sheet.Spellcasting.Spells {
 		index[spell.ID] = i
 	}
-	add := func(m *MagicInitiateChoice, id string, spellLevel int) {
+	add := func(g spellGrant) {
+		id := g.id
 		var free *SpellChoice
 		cohort, playable := CohortSpellByID(id)
 		playable = playable && (b.FeatSelection != nil || CohortEntitledAt(b, level, id))
-		if spellLevel == 1 {
-			label := "Magic Initiate (" + titleWord(m.List) + "): cast once without a slot, regained on a Long Rest"
-			if m.Used {
-				label += " (spent)"
-			}
-			free = &SpellChoice{ID: InitiateChoice(m.List), Label: label, Slotless: true}
+		if g.uses > 0 {
+			free = g.free()
+			sheet.Resources = append(sheet.Resources, g.resourceRow())
 		}
 		i, dup := index[id]
 		if dup && sheet.Spellcasting.Spells[i].Prepared {
@@ -383,7 +445,7 @@ func addInitiateSpells(sheet *CharacterSheet, b *Build, level int) {
 			}
 			return
 		}
-		spell := Spell{ID: id, Label: magicInitiateName(m.List, spellLevel, id), Known: true, Prepared: true, Playable: playable, Components: []string{}, SlotLevels: []int{}, Choices: []SpellChoice{}, SourceID: prefix + "spells/" + id}
+		spell := Spell{ID: id, Label: g.name, Known: true, Prepared: true, Playable: playable, Components: []string{}, SlotLevels: []int{}, Choices: []SpellChoice{}, SourceID: prefix + "spells/" + id}
 		if playable {
 			spell.Label = cohort.Label
 			spell.Components = verbalComponents(cohort)
@@ -418,12 +480,8 @@ func addInitiateSpells(sheet *CharacterSheet, b *Build, level int) {
 		index[id] = len(sheet.Spellcasting.Spells)
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, spell)
 	}
-	for _, m := range initiateSelections(b) {
-		sheet.Resources = append(sheet.Resources, initiateResource(m))
-		for _, id := range m.Cantrips {
-			add(m, id, 0)
-		}
-		add(m, m.Spell, 1)
+	for _, g := range spellGrants(b, level) {
+		add(g)
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == featCapabilityID(magicInitiateFeat) {
@@ -432,9 +490,9 @@ func addInitiateSpells(sheet *CharacterSheet, b *Build, level int) {
 	}
 }
 
-// recoverInitiate makes every selection's free cast usable again after a
-// completed Long Rest. A Short Rest or an interrupted Long Rest gives nothing,
-// and neither do owned slots: the slots return with the Long Rest as well.
+// recoverInitiate makes every free cast and species trait usable again after a
+// completed Long Rest. A Short Rest gives back only the species traits it
+// restores, and an interrupted Long Rest gives nothing.
 func recoverInitiate(b *Build, sheet *CharacterSheet, event *RechargeEvent) []ResourceChange {
 	return initiateRecovery(b, sheet, event, true)
 }
@@ -450,16 +508,21 @@ func PreviewInitiateRecovery(b *Build, sheet *CharacterSheet, long bool) []Resou
 }
 
 func initiateRecovery(b *Build, sheet *CharacterSheet, event *RechargeEvent, apply bool) []ResourceChange {
-	if event == nil || event.Event != LongRestCompleted {
+	if event == nil {
 		return nil
 	}
-	var changes []ResourceChange
-	for _, m := range initiateSelections(b) {
-		if m.Used {
-			if apply {
-				m.Used = false
-			}
-			changes = append(changes, ResourceChange{ID: ResourceInitiatePrefix + m.List, Label: initiateResource(m).Label, Before: 0, After: 1})
+	changes := speciesRecovery(b, sheet, event.Event == LongRestCompleted, apply)
+	if event.Event != LongRestCompleted {
+		return changes
+	}
+	for _, g := range spellGrants(b, hitDiceLevel(sheet)) {
+		if g.used > 0 && g.choice != CohortSpecies {
+			changes = append(changes, ResourceChange{ID: g.resource, Label: g.resourceRow().Label, Before: g.left(), After: g.uses})
+		}
+	}
+	if apply {
+		for _, m := range initiateSelections(b) {
+			m.Used = false
 		}
 	}
 	// A class's own slots and concentration follow the class's rest.
@@ -476,15 +539,22 @@ func initiateRecovery(b *Build, sheet *CharacterSheet, event *RechargeEvent, app
 			}
 		}
 	}
-	// A Long Rest's sleep ends concentration.
-	if apply && b.Casting.Concentration != nil {
+	// A Long Rest's sleep ends concentration. An Elf in a Trance stays awake.
+	if c := b.Casting.Concentration; apply && c != nil && (!HasSpeciesTrait(sheet, TraitTrance) || c.ExpiresAt <= event.CompletedAt) {
 		b.Casting.Concentration = nil
 	}
 	return changes
 }
 
-// InitiateFreeList is the list a free-cast choice names.
-func InitiateFreeList(choice string) (string, bool) { return initiateChoiceList(choice) }
+// GrantedFreeCast reports a free cast of a Magic Initiate or species spell and
+// the resource it spends.
+func GrantedFreeCast(spell, choice string) (resource string, ok bool) {
+	if choice == CohortSpecies {
+		return ResourceSpeciesSpellPrefix + spell, true
+	}
+	list, ok := initiateChoiceList(choice)
+	return ResourceInitiatePrefix + list, ok
+}
 
 // Spell replacement at a new level.
 

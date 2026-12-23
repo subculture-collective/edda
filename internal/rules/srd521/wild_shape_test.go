@@ -256,3 +256,33 @@ func TestWildShapeUsesTheHigherModifierNeverBoth(t *testing.T) {
 		t.Errorf("bear: strength %d perception %d athletics %d", sheet.Abilities["strength"].Score, sheet.Skills["perception"].Value, sheet.Skills["athletics"].Value)
 	}
 }
+
+// A form's statistics replace the Druid's, so the traits of its species wait
+// for the form to end; its Hit Points and class features stay.
+func TestWildShapeSetsTheSpeciesTraitsAside(t *testing.T) {
+	f := druidBuild(t, 5, "wolf")
+	f.build.Species = &SpeciesRecord{ID: "dwarf"}
+	f.hp += 5
+	own := f.sheet()
+	if _, _, _, err := AssumeWildShape(&f.build, own, nil, "wolf", 100); err != nil {
+		t.Fatal(err)
+	}
+	poison := func(s ResistanceSource) bool { return s.DamageType == "poison" }
+	darkvision := func(s SheetSense) bool { return s.ID == "darkvision" }
+	shaped, ended := f.sheet(), f.sheet()
+	ApplyWildShape(&f.build, shaped, 200)
+	ApplyWildShape(&f.build, ended, 100+2*3600)
+	for _, tc := range []struct {
+		name  string
+		sheet *CharacterSheet
+		has   bool
+	}{{"before", own, true}, {"in the form", shaped, false}, {"after", ended, true}} {
+		save, _ := SpeciesSaveAdvantage(tc.sheet, "constitution", ConditionPoisoned)
+		if slices.ContainsFunc(tc.sheet.Resistances, poison) != tc.has || slices.ContainsFunc(tc.sheet.Senses, darkvision) != tc.has || (save != "") != tc.has {
+			t.Errorf("%s: %+v %+v %q", tc.name, tc.sheet.Resistances, tc.sheet.Senses, save)
+		}
+	}
+	if shaped.HP.Value != own.HP.Value || !HasFeature(shaped, FeatureWildShape) {
+		t.Fatalf("shaped: %+v", shaped)
+	}
+}

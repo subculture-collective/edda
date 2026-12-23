@@ -179,7 +179,7 @@ func foeSpecialPreview(foe, target, action, tactic string) string {
 // CounterspellSlot is the lowest slot level at which the caster could cast
 // Counterspell now, or 0 with the reason it can't.
 func CounterspellSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, string) {
-	return reactionSpellSlot(stats, sheet, srd521.CounterspellSpell, slot)
+	return reactionSpellSlot(stats, sheet, srd521.CounterspellSpell, "", slot)
 }
 
 // CounterspellWindowReason refuses Counterspell outside the reaction window a

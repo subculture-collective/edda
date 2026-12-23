@@ -236,6 +236,19 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 				}
 			}()
 		}
+		if reason := srd521.RestCantripReason(sheet, intent.Kind, intent.EntryID); reason != "" {
+			p.Reason = reason
+			return
+		}
+		var cantrip string
+		intent.EntryID, cantrip, _ = srd521.SplitRestCantrip(intent.EntryID)
+		if cantrip != "" {
+			defer func() {
+				if p.Available {
+					p.Options = append(p.Options, "As the rest finishes, your High Elf cantrip becomes "+srd521.LineageCantripName(cantrip)+". You can change it again after another Long Rest.")
+				}
+			}()
+		}
 		if reason := srd521.RestResilienceReason(&b, sheet, intent.EntryID); reason != "" {
 			p.Reason = reason
 			return
@@ -353,18 +366,25 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 		p.Reason = "A Long Rest needs at least 1 Hit Point."
 		return
 	}
+	if reason := srd521.LongRestStopReason(sheet, stopped); reason != "" {
+		p.Reason = reason
+		return
+	}
 	p.Available, p.Reason, p.Modifier = true, "", nil
 	p.Costs = []ActionCost{}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/long-rest"}
 	p.Options = []string{"A Long Rest is at least 8 hours, at least 6 of them asleep and no more than 2 of light activity. Rolling Initiative, casting a spell other than a cantrip, taking damage or an hour of strenuous activity interrupts it, so it cannot start during an encounter."}
+	if srd521.HasSpeciesTrait(sheet, srd521.TraitTrance) {
+		p.Options = []string{"Trance: your Long Rest is 4 hours of meditation, and you stay awake. Rolling Initiative, casting a spell other than a cantrip, taking damage or an hour of strenuous activity interrupts it, so it cannot start during an encounter."}
+	}
 	switch {
 	case stopped > 0:
 		p.Options = append(p.Options, fmt.Sprintf("Stopped after %d hours: you gain a Short Rest's benefits instead, spending no Hit Dice, and the 16-hour wait does not start.", stopped))
 		p.Options = append(p.Options, restRecoveryNotes(sheet, b, false)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/short-rest")
 	default:
-		hours := 8
+		hours := srd521.LongRestHours(sheet)
 		if resumed > 0 {
 			hours += resumed
 			p.Options = append(p.Options, fmt.Sprintf("Interrupted %d times and resumed each time: each interruption adds 1 hour, so the rest takes %d hours.", resumed, hours))

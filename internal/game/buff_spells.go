@@ -171,6 +171,8 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stored); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
+	// Large Form comes before Alter Self, whose Swim Speed copies the Speed.
+	large := srd521.ApplyLargeForm(stored, sheet, now)
 	if active := ActiveAlterSelf(stored, actor, now); active != nil {
 		switch active.Choice {
 		case srd521.AlterSelfAquatic:
@@ -185,6 +187,9 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	}
 	// A live Enlarge increases size by one category.
 	sheet.Size = srd521.CharacterSize(stored)
+	if large {
+		sheet.Size = "large"
+	}
 	enlarged, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnlargeReduceSpell, now)
 	if err != nil {
 		return err

@@ -41,6 +41,28 @@ type areaSaver struct {
 	Defense   *game.SpellDefense
 	// Notes name what gave the save Advantage: Magic Resistance or Holy Ward.
 	Notes []string
+	// sheet and ability are the character's sheet and the save's ability.
+	sheet   *srd521.CharacterSheet
+	ability string
+}
+
+// against gives a character the Advantage its species has on a save to avoid
+// or end a condition.
+func (s *areaSaver) against(condition string) {
+	name, _ := srd521.SpeciesSaveAdvantage(s.sheet, s.ability, condition)
+	if name != "" && !slices.Contains(s.Notes, name) {
+		s.Save.Advantage = true
+		s.Notes = append(s.Notes, name)
+	}
+}
+
+// from names what gave the save Advantage or Disadvantage, as " (Brave)", or
+// is "".
+func (s *areaSaver) from() string {
+	if len(s.Notes) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(s.Notes, "; ") + ")"
 }
 
 // saverFor reads id's saving throw against dc: a creature from its trusted
@@ -118,6 +140,10 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	if err != nil {
 		return nil, err
 	}
+	// A Wild Shape form's statistics replace the Druid's before a bond adds to them.
+	if err := applyWildShape(ctx, tx, campaignID, id, now, sheet); err != nil {
+		return nil, err
+	}
 	if err := game.ApplyWardingBond(ctx, tx, campaignID, id, now, sheet); err != nil {
 		return nil, err
 	}
@@ -134,10 +160,14 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	if !ok {
 		return nil, ErrActionRefresh
 	}
-	s.Character = true
+	s.Character, s.sheet, s.ability = true, sheet, ability
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
+	if srd521.HasLuck(sheet) {
+		s.Save.Lucky = s.Name
+	}
 	// Haste gives Advantage on Dexterity saving throws.
 	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
+	s.against("")
 	if ability == "strength" {
 		effects, err := game.ReadCohortEffects(ctx, tx, campaignID, id, srd521.EnlargeReduceSpell, now)
 		if err != nil {
@@ -862,6 +892,9 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 				outcome += "; it is immune to the Poisoned condition"
 			}
 		}
+	}
+	if attack.Outcome != "miss" && h.Taken > 0 && spared == nil {
+		outcome += offerGiantHit(encounter, pc.Stats, sheet, request.ActionID, t.ID, nil, attack.Outcome == "critical-hit", now)
 	}
 	push, err := repellingBlast(ctx, tx, campaignID, sheet, spell, t.ID, attack.Outcome, encounter)
 	if err != nil {

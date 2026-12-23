@@ -181,12 +181,11 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 	return strings.Join(parts, "+")
 }
 
-// toTwenty takes the character from its level to 20, alternating fixed and
-// rolled Hit Points.
-func (p *playthrough) toTwenty(class string, die int) {
+// toLevel advances the character to a level with the choices its sheet offers.
+func (p *playthrough) toLevel(last int, class string, die int) {
 	p.t.Helper()
 	p.openChoices()
-	for level := p.level() + 1; level <= 20; level++ {
+	for level := p.level() + 1; level <= last; level++ {
 		p.exec(`UPDATE player_characters SET experience=$2 WHERE id=$1`, p.actor, classLevelXP[level])
 		before := p.sheet()
 		method, dice := "fixed", []int{}
@@ -211,6 +210,13 @@ func (p *playthrough) toTwenty(class string, die int) {
 			p.t.Fatalf("%s %d: maximum HP %d after %d", class, level, after.MaxHP.Value, before.MaxHP.Value)
 		}
 	}
+}
+
+// toTwenty takes the character from its level to 20, alternating fixed and
+// rolled Hit Points.
+func (p *playthrough) toTwenty(class string, die int) {
+	p.t.Helper()
+	p.toLevel(20, class, die)
 	final := p.sheet()
 	feats := 0
 	for _, grant := range final.FeatGrants {
@@ -345,13 +351,13 @@ func (p *playthrough) spellAt(f ruledTable, foe uuid.UUID) *game.ActionPreview {
 // a fight and reaches level 20 with only the choices its sheet offers.
 func TestIntegrationClassPlaythroughs(t *testing.T) {
 	for _, class := range []struct {
-		id  string
-		die int
+		id, species, lineage string
+		die                  int
 		// casts says the first spells it prepares include one for a lone foe.
 		casts bool
-	}{{"barbarian", 12, false}, {"bard", 8, true}, {"cleric", 8, true}, {"druid", 8, true}, {"fighter", 10, false}, {"monk", 8, false}, {"paladin", 10, false}, {"ranger", 10, true}, {"rogue", 8, false}, {"sorcerer", 6, true}, {"warlock", 8, true}, {"wizard", 6, true}} {
+	}{{"barbarian", "orc", "", 12, false}, {"bard", "tiefling", "infernal", 8, true}, {"cleric", "dwarf", "", 8, true}, {"druid", "gnome", "forest-gnome", 8, true}, {"fighter", "goliath", "stone", 10, false}, {"monk", "human", "", 8, false}, {"paladin", "dragonborn", "red", 10, false}, {"ranger", "elf", "wood-elf", 10, true}, {"rogue", "halfling", "", 8, false}, {"sorcerer", "tiefling", "abyssal", 6, true}, {"warlock", "elf", "drow", 8, true}, {"wizard", "elf", "high-elf", 6, true}} {
 		t.Run(class.id, func(t *testing.T) {
-			table, _, _ := newCreatedTable(t, class.id)
+			table, _, _ := newSpeciesTable(t, class.id, class.species, class.lineage)
 			p := &playthrough{classTable: table}
 			p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
 			p.openChoices()

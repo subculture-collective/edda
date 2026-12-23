@@ -1,7 +1,8 @@
 # Creating a level 1 character
 
-A player can make a level 1 Human of any of the twelve SRD 5.2.1 classes in the
-web guided setup, in the terminal app or through the API. Each one ends up on
+A player can make a level 1 character of any of the nine
+[species](species.md) and twelve classes of the SRD 5.2.1 in the web guided
+setup, in the terminal app or through the API. Each one ends up on
 the record that levels 1 to 20 are built on: `srd521.monk` for the Monk and
 `srd521.features` (with `srd521.casting` for spellcasters) for the others.
 Rules and page references are from the SRD 5.2.1 PDF, pp. 19–23, 28–82 and
@@ -9,9 +10,10 @@ Rules and page references are from the SRD 5.2.1 PDF, pp. 19–23, 28–82 and
 
 ## Steps
 
-1. The player picks a class, a background, an alignment and what the class
-   chooses at level 1, such as skills, spells, a Divine Order or mastered
-   weapons.
+1. The player picks a species, a class, a background, an alignment, what the
+   species chooses (such as a lineage, a size or a skill) and what the class
+   chooses at level 1 (such as skills, spells, a Divine Order or mastered
+   weapons).
 2. World creation saves the character with those choices and no equipment. The
    class features and spells don't work yet.
 3. The player confirms one starting equipment package on the character sheet.
@@ -30,6 +32,11 @@ opens; `/choices` lists the packages.
 `GET /api/v1/campaigns/start/creation-options` (signed in) returns everything a
 client needs to draw the form:
 
+- `species`: `id`, `name`, a `summary`, `picks` and, for a Dwarf,
+  `hit_points` (what the species adds to the Hit Point maximum at level 1).
+  `spells` lists the cantrips a species or one of its lineages always knows, by
+  lineage; the key `""` applies to every lineage. A class pick may not repeat
+  them.
 - `classes`: `id`, `name`, `hit_die`, the suggested `background`, the
   recommended Standard Array in `abilities`, a `summary` and `picks`.
 - `backgrounds`: Acolyte, Criminal, Sage and Soldier, each with its `skills`,
@@ -40,7 +47,8 @@ A pick names the request field it fills (`field`), how many options to take
 (`count`) and whether the field is a list (`list`). `within` limits the options
 to those already taken in another field; for example, a Wizard prepares spells
 from its spellbook. `extra` adds to the count when a certain option is taken:
-a Thaumaturge or Magician knows one more cantrip.
+a Thaumaturge or Magician knows one more cantrip. An option can have a `summary`
+that says what it gives; the lineages do.
 
 The terminal app reads the same list from `srd521.CreationOptions()`.
 
@@ -54,14 +62,17 @@ The terminal app reads the same list from `srd521.CreationOptions()`.
   "rules_version": "srd-5.2.1",
   "character_profile": {
     "name": "Ada",
-    "concept": "Human Rogue",
+    "concept": "Tiefling Rogue",
     "background": "Criminal",
     "rules_choices": {
-      "origin": "Human",
+      "origin": "Tiefling",
       "class": "Rogue",
       "background": "Criminal",
       "choices": {
         "alignment": "Neutral Good",
+        "species": "tiefling",
+        "lineage": "infernal",
+        "spell_ability": "charisma",
         "size": "medium",
         "class_skills": ["acrobatics", "athletics", "deception", "perception"],
         "expertise": ["stealth", "sleight-of-hand"],
@@ -73,7 +84,9 @@ The terminal app reads the same list from `srd521.CreationOptions()`.
 }
 ```
 
-The other fields of `choices` are `style`, `order`, `instruments`, `tool`,
+`lineage`, `spell_ability` and `species_skill` are for the species that have
+those picks; a request that names no `species` makes a Human. The other fields
+of `choices` are `style`, `order`, `instruments`, `tool`,
 `invocation`, `cantrips`, `book` and `prepared`. A class refuses a field that it
 has no pick for. The server checks every choice before it generates or saves
 anything, so an invalid selection creates nothing.
@@ -88,9 +101,11 @@ with `equipment` or `warlock`.
 
 - The class's recommended Standard Array, with +1 to each of the background's
   three abilities.
-- The background's two skills, the class skills, one more skill from being
-  Human and three from the Skilled feat. The server picks the last four from
-  those the character doesn't have yet.
+- The [traits of the species](species.md).
+- The background's two skills and the class skills. A Human also has one skill
+  from its species and three from the Skilled feat; the server picks those four
+  from the skills the character doesn't have yet. An Elf picks one skill of its
+  own.
 - Common, Dwarvish and Elvish. A Rogue also has Thieves' Cant and picks one more.
 - The class's level 1 features, spells and spell slots.
 
@@ -117,8 +132,8 @@ Some choices are left out because Edda can't play them for these characters:
 
 World creation saves two objects in the character's `stats`:
 
-- `srd521`: abilities, skills, saves and Hit Points, with the class choices in
-  `creation_choices`.
+- `srd521`: abilities, skills, saves and Hit Points, with the species in
+  `species` and the class choices in `creation_choices`.
 - `srd521_creation`: `origin`, `background`, `pending_class`, `ability_scores`
   (`method`, `base`, `increases` and `source`) and, for a Monk, `tool`.
 

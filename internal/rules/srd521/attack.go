@@ -125,6 +125,9 @@ type AttackReceipt struct {
 	Advantage    []string `json:"advantage,omitempty"`
 	Disadvantage []string `json:"disadvantage,omitempty"`
 	D20s         []int    `json:"d20s,omitempty"`
+	// Luck records the 1 a Halfling's Luck rerolled; Die and D20s hold the new
+	// face.
+	Luck *LuckReroll `json:"luck,omitempty"`
 	// Condition records a size-gated condition outcome on a hit: "prone-applied",
 	// "already-prone" or "size-exempt". It is empty when no condition applies.
 	Condition string `json:"condition,omitempty"`
@@ -177,9 +180,11 @@ type IncomingAttack struct {
 	// Only the physical attack entry points set this from the authorized
 	// Champion projection. Spell and opponent rolls leave it unset.
 	championCriticalMinimum int
-	Advantage               []string
-	Disadvantage            []string
-	CriticalOnHit           string
+	// lucky is set the same way for a Halfling's own attack roll (Luck).
+	lucky         bool
+	Advantage     []string
+	Disadvantage  []string
+	CriticalOnHit string
 	// AttackerBless names the live Bless cast on the attacking creature.
 	AttackerBless string
 	// AttackerBane names the live Bane cast on the attacking creature.
@@ -265,25 +270,25 @@ func resolveAttackRoll(version, weapon string, modifier Value, damageModifier, d
 // sides, such as a Greatsword's 2d6. A Critical Hit doubles the count.
 func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, damageCount, damageDie int, damageType string, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	advantage, disadvantage := target.Advantage, target.Disadvantage
-	roll := dice.Intn(20)
-	if roll < 0 || roll >= 20 {
-		return nil, fmt.Errorf("invalid d20")
+	count := 1
+	if (len(advantage) > 0) != (len(disadvantage) > 0) {
+		count = 2
 	}
-	r := &AttackReceipt{RulesVersion: version, Kind: MartialAttack, Weapon: weapon, Die: roll + 1, Modifier: modifier, Outcome: "miss", DamageType: damageType, DamageDice: []int{}, SourceIDs: []string{prefix + "d20-tests/attack-rolls", prefix + "weapons/longsword", prefix + "damage/critical-hits"}}
+	faces, luck, err := rollD20s(count, roller{lucky: target.lucky}, dice)
+	if err != nil {
+		return nil, err
+	}
+	r := &AttackReceipt{RulesVersion: version, Kind: MartialAttack, Weapon: weapon, Die: faces[0], Luck: luck, Modifier: modifier, Outcome: "miss", DamageType: damageType, DamageDice: []int{}, SourceIDs: []string{prefix + "d20-tests/attack-rolls", prefix + "weapons/longsword", prefix + "damage/critical-hits"}}
 	if len(advantage) > 0 {
 		r.Advantage = append([]string(nil), advantage...)
 	}
 	if len(disadvantage) > 0 {
 		r.Disadvantage = append([]string(nil), disadvantage...)
 	}
-	if (len(advantage) > 0) != (len(disadvantage) > 0) {
-		second := dice.Intn(20)
-		if second < 0 || second >= 20 {
-			return nil, fmt.Errorf("invalid d20")
-		}
-		r.D20s, r.Die = []int{roll + 1, second + 1}, max(roll, second)+1
+	if count == 2 {
+		r.D20s, r.Die = faces, slices.Max(faces)
 		if len(disadvantage) > 0 {
-			r.Die = min(roll, second) + 1
+			r.Die = slices.Min(faces)
 		}
 	}
 	if damageDie == 0 {
@@ -331,7 +336,7 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 		r.SourceIDs = append(r.SourceIDs, prowessSource)
 	}
 	r.Outcome = "hit"
-	count := damageCount
+	count = damageCount
 	if naturalCritical || target.CriticalOnHit != "" {
 		count *= 2
 		r.Outcome = "critical-hit"
@@ -372,6 +377,9 @@ func targetSources(r *AttackReceipt, monster string) []string {
 	}
 	if r.Bane != nil {
 		sources = append(sources, BaneSource)
+	}
+	if r.Luck != nil {
+		sources = append(sources, HalflingSource)
 	}
 	if slices.Contains(r.SourceIDs, improvedBrutalStrikeSource) {
 		sources = append(sources, improvedBrutalStrikeSource)

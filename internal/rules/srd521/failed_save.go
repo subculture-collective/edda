@@ -156,7 +156,7 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		}
 		effect := w.effect()
 		effect.Bless = bless
-		reroll, rerolled, err := rerollFailedSave(sheet, effect, conditions, dice)
+		reroll, rerolled, err := rerollFailedSave(sheet, effect, conditions, original.Luck != nil, dice)
 		if err != nil {
 			return nil, err
 		}

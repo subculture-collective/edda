@@ -54,7 +54,7 @@ func TestAdmitMonkNegatives(t *testing.T) {
 		"multiclass entry":       {state: func(s *MonkAdmissionState) { s.Classes = []ClassLevel{{"fighter", 1}} }},
 		"another class":          {origin: func(o *ClassOrigin) { o.Class = "fighter" }},
 		"insufficient XP":        {state: func(s *MonkAdmissionState) { s.XP = -1 }},
-		"unknown species":        {origin: func(o *ClassOrigin) { o.Species = "elf" }},
+		"unknown species":        {origin: func(o *ClassOrigin) { o.Species = "kobold" }},
 		"unknown background":     {origin: func(o *ClassOrigin) { o.Background = "noble" }},
 		"no tool":                {origin: func(o *ClassOrigin) { o.Tool = "" }},
 		"one class skill":        {origin: func(o *ClassOrigin) { o.ClassSkills = o.ClassSkills[:1] }},

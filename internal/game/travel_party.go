@@ -123,7 +123,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		var envelope struct {
 			Build srd521.Build `json:"srd521"`
 		}
-		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.DragonWingsFlyAt(&envelope.Build, sheet, now) > 0 {
+		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.WingsFlyAt(&envelope.Build, sheet, now) > 0 {
 			return nil, reason, nil
 		}
 		normal := 30
@@ -151,7 +151,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			if effect.Live(now) {
 				special.TerrainUntil = effect.ExpiresAt
 			}
-		} else if sheet.Speed == nil || sheet.WalkingSpeed() != 30 {
+		} else if normal = srd521.SpeciesOf(&envelope.Build).Speed(); sheet.Speed == nil || sheet.WalkingSpeed() != normal {
 			return nil, reason, nil
 		}
 		// No live transient Speed increase, flight or combat-only spell crosses this walking contract.

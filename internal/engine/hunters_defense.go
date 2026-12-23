@@ -28,7 +28,7 @@ func confirmHuntersDefense(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		return nil, 0, err
 	}
 	sheet.HP.Value = hp
-	state, r, err := srd521.ApplyHuntersDefense(sheet, pending.Attack, pending.Taken, pending.HPLost, encounter.Round, encounter.Turn)
+	state, r, err := srd521.ApplyHuntersDefense(sheet, pending.Attack, pending.Taken, pending.HPLost, pending.Absorbed, encounter.Round, encounter.Turn)
 	if err != nil || hp <= 0 {
 		return nil, 0, ErrActionRefresh
 	}

@@ -178,7 +178,7 @@ func ResolveSaveDamage(sheet *CharacterSheet, effect SaveDamage, dice Dice) (*Sa
 		r.Check, success = &check, resolution.Success()
 		r.SourceIDs = append(r.SourceIDs, check.SourceIDs...)
 		if !success && effect.Survivor {
-			reroll, rerolled, ok, err := rerollSurvivor(sheet, effect, conditions, dice)
+			reroll, rerolled, ok, err := rerollSurvivor(sheet, effect, conditions, r.Check.Luck != nil, dice)
 			if err != nil {
 				return nil, err
 			}

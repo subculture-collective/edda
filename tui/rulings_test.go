@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -32,7 +33,7 @@ func (m *rulingMock) RulingScene(_ context.Context, _, owner, _ uuid.UUID) (*gam
 		return nil, engine.ErrRulingNotFound
 	}
 	m.reads++
-	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, SunburstOverlapRevision: m.sunburstRevision, SunburstDarknessSlot: 8, MovementRevision: "current-step", BurningRevision: "current-fire", BurningObjects: []game.BurningObjectChoice{{ID: m.to, Name: "Known burning crate"}}, BurningActive: m.burning, BurningGroundAvailable: true, AirRevision: "current-air", AirActiveTurn: true, AirRecoveryAvailable: true, Air: m.air, IceRevision: "current-ice", WeatherRevision: "current-weather", WeatherMode: m.weatherMode, WeatherFlames: []game.FlameChoice{{ID: m.to, Name: "Known burning crate", Mode: m.flameMode}}, RainReady: m.flameMode != "", SwimRevision: "current-swim", AltitudeRevision: "current-altitude", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
+	return &game.RulingScene{Name: "Mira", Actor: m.actor, Location: &m.from, SunburstOverlapRevision: m.sunburstRevision, SunburstDarknessSlot: 8, MovementRevision: "current-step", BurningRevision: "current-fire", BurningObjects: []game.BurningObjectChoice{{ID: m.to, Name: "Known burning crate"}}, BurningActive: m.burning, BurningGroundAvailable: true, AirRevision: "current-air", AirActiveTurn: true, AirRecoveryAvailable: true, Air: m.air, IceRevision: "current-ice", WeatherRevision: "current-weather", GroundRevision: "current-ground", WeatherMode: m.weatherMode, WeatherFlames: []game.FlameChoice{{ID: m.to, Name: "Known burning crate", Mode: m.flameMode}}, RainReady: m.flameMode != "", SwimRevision: "current-swim", AltitudeRevision: "current-altitude", Exits: []game.RulingExit{{ID: m.to, Name: "Wood"}}}, nil
 }
 func (m *rulingMock) DeclareDoor(_ context.Context, _, owner uuid.UUID, d game.DoorDeclaration) (uuid.UUID, error) {
 	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Name == "Oak gate" && *d.Distance == 5 && !*d.Hidden && !*d.Locked {
@@ -81,11 +82,11 @@ func TestTUIOwnerRulings(t *testing.T) {
 	u.a.enableRulings(m.owner)
 	u.send("/gm")
 	u.shows("1. Wood")
-	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm movement swim arbitrary", "/gm swim-hour 101 required-passed", "/gm swim-hour 0 required-passed air", "/gm altitude 10000 guess", "/gm altitude -1 native", "/gm route-altitude 1 5280 forest no-road -1", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak", "/gm burning 1 ground", "/gm burning 2 caught ground", "/gm burning-ground", "/gm air underwater", "/gm air airless-nonwater 30", "/gm air breathing", "/gm weather heavy-rain whole-scene", "/gm weather heavy-snow", "/gm flame 2 open", "/gm flame 1 unknown", "/gm ice stay step", "/gm ice enter unknown"} {
+	for _, bad := range []string{"/gm route 2 1 forest road", "/gm route 1 5280 forest no-road track-known-trail", "/gm route 1 5280 forest no-road search-known-trail 15", "/gm movement swim arbitrary", "/gm swim-hour 101 required-passed", "/gm swim-hour 0 required-passed air", "/gm altitude 10000 guess", "/gm altitude -1 native", "/gm route-altitude 1 5280 forest no-road -1", "/gm fall 5 acid", "/gm door locked 5 Vault", "/gm door closed -1 Oak", "/gm burning 1 ground", "/gm burning 2 caught ground", "/gm burning-ground", "/gm air underwater", "/gm air airless-nonwater 30", "/gm air breathing", "/gm weather heavy-rain whole-scene", "/gm weather heavy-snow", "/gm ground stone", "/gm ground wood whole-scene", "/gm flame 2 open", "/gm flame 1 unknown", "/gm ice stay step", "/gm ice enter unknown"} {
 		u.send(bad)
 		u.send("/confirm-gm")
 	}
-	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm movement acrobatic-wall required-passed", "/gm movement acrobatic-liquid required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground", "/gm air airless-nonwater", "/gm air choking", "/gm air breathing", "/gm flame 1 open", "/gm weather heavy-snow whole-scene", "/gm weather heavy-rain whole-scene", "/gm ice enter step", "/gm fly-height 20 water"} {
+	for i, cmd := range []string{"/gm door closed 5 Oak gate", "/gm route 1 5280 forest no-road", "/gm fall 30 solid", "/gm route 1 5280 forest no-road track-known-trail 13", "/gm movement swim required-passed", "/gm movement acrobatic-wall required-passed", "/gm movement acrobatic-liquid required-passed", "/gm swim-hour 101 required-passed air", "/gm altitude 10000 not-native", "/gm route-altitude 1 5280 forest no-road 10000", "/gm burning 1 caught no-ground", "/gm burning-ground", "/gm air airless-nonwater", "/gm air choking", "/gm air breathing", "/gm flame 1 open", "/gm weather heavy-snow whole-scene", "/gm weather heavy-rain whole-scene", "/gm ice enter step", "/gm fly-height 20 water", "/gm ground stone whole-scene", "/gm ground other whole-scene"} {
 		u.send("/gm")
 		u.send(cmd)
 		u.shows("Tactical Mind")
@@ -116,6 +117,47 @@ func (m *rulingMock) PreviewStep(context.Context, uuid.UUID) (*game.ActionPrevie
 		option = "GM-ruled swim: 5 feet costs 10 movement; matching Speed: false."
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "ruled-step", Intent: game.ActionIntent{Kind: "combat-move"}, Options: []string{option}}, nil
+}
+
+func (m *rulingMock) DeclareSpace(_ context.Context, _, owner uuid.UUID, r game.SpaceRuling) error {
+	if owner == m.owner && r.Actor == m.actor && r.Location == m.from {
+		raw, _ := json.Marshal(r)
+		m.writes = append(m.writes, string(raw))
+	}
+	return nil
+}
+
+func TestTUISpaceRuling(t *testing.T) {
+	m := &rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}
+	u := newExplorationTUI(t, &m.explorationMock)
+	u.a.engine = m
+	u.a.campaign.CreatedBy = db.ToPgUUID(m.owner)
+	u.a.campaign.Status = "active"
+	u.a.campaign.RulesVersion = "srd-5.2.1"
+	u.a.enableRulings(m.owner)
+	for _, bad := range []string{"/gm teleport", "/gm teleport 35", "/gm teleport 12", "/gm teleport far", "/gm teleport 30 near", "/gm large-room", "/gm large-room maybe"} {
+		u.send("/gm")
+		u.send(bad)
+		if u.send("/confirm-gm"); len(m.writes) != 0 {
+			t.Fatalf("%s: %v", bad, m.writes)
+		}
+	}
+	for command, want := range map[string]string{
+		"/gm teleport 30":    `"teleport":{"distance_feet":30,"foe_distance_feet":null}`,
+		"/gm teleport 20 25": `"teleport":{"distance_feet":20,"foe_distance_feet":25}`,
+		"/gm large-room yes": `"large_room":true`,
+		"/gm large-room no":  `"large_room":false`,
+	} {
+		m.writes = nil
+		u.send("/gm")
+		u.send(command)
+		if len(m.writes) != 0 {
+			t.Fatalf("%s wrote before it was confirmed", command)
+		}
+		if u.send("/confirm-gm"); len(m.writes) != 1 || !strings.Contains(m.writes[0], want) {
+			t.Fatalf("%s: %v", command, m.writes)
+		}
+	}
 }
 
 func TestTUIRuledMovementReceipt(t *testing.T) {
@@ -641,4 +683,11 @@ func TestTUIProgrammedDiscoveryAudience(t *testing.T) {
 	if len(m.writes) != 1 || m.writes[0] != "programmed-audience" {
 		t.Fatalf("writes %+v", m.writes)
 	}
+}
+
+func (m *rulingMock) DeclareGround(_ context.Context, _, owner uuid.UUID, d game.GroundDeclaration) (*engine.GroundRulingReceipt, error) {
+	if owner == m.owner && d.Actor == m.actor && d.Location == m.from && d.Revision == "current-ground" && d.Refusal() == "" {
+		m.writes = append(m.writes, "ground "+d.Mode)
+	}
+	return &engine.GroundRulingReceipt{}, nil
 }

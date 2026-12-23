@@ -292,7 +292,7 @@ func TestIntegrationTerminalFightWithARuledFoe(t *testing.T) {
 	foe := f.ruled("bandit", 5, "Thug")[0]
 	preview := func(kind string) *game.ActionPreview {
 		t.Helper()
-		p, err := f.rulings().PreviewFight(ctx, f.campaign, kind, "")
+		p, err := f.rulings().PreviewFight(ctx, f.campaign, game.ActionIntent{Kind: kind})
 		f.must(err)
 		return p
 	}

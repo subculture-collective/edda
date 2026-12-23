@@ -43,7 +43,7 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 	}
 	actor := encounter.Active()
 	conditions := actor.Conditions.Clone()
-	check := srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil}
+	check := srd521.Check{Kind: srd521.AbilityCheck, Ability: ability, Skill: skill, Conditions: &conditions, Roller: actor.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(actor.ID) != nil, EndsGrapple: glossary == "grappled"}
 	if chosen != "" {
 		if check.Ability = chosen; !srd521.PrimalKnowledgeApplies(sheet, check) {
 			return nil, ErrActionRefresh

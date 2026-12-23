@@ -27,6 +27,8 @@ type RulingScene struct {
 	OilSquareID             *uuid.UUID                `json:"oil_square_id,omitempty"`
 	OilSquareLit            bool                      `json:"oil_square_lit,omitempty"`
 	OilSquareChoices        []RulingExit              `json:"oil_square_choices,omitempty"`
+	BetweenRevision         string                    `json:"between_revision,omitempty"`
+	BetweenCreatures        []BetweenChoice           `json:"between_creatures,omitempty"`
 	AltitudeRevision        string                    `json:"altitude_revision,omitempty"`
 	Altitude                *AltitudeResidence        `json:"altitude_residence,omitempty"`
 	AltitudeAcclimated      bool                      `json:"altitude_acclimated,omitempty"`
@@ -53,6 +55,8 @@ type RulingScene struct {
 	WeatherMode             string                    `json:"weather_mode,omitempty"`
 	WeatherFlames           []FlameChoice             `json:"weather_flames,omitempty"`
 	RainReady               bool                      `json:"rain_ready,omitempty"`
+	GroundRevision          string                    `json:"ground_revision,omitempty"`
+	GroundMode              string                    `json:"ground_mode,omitempty"`
 	IceRevision             string                    `json:"ice_revision,omitempty"`
 	IceTracked              bool                      `json:"ice_tracked,omitempty"`
 	IceOccupied             bool                      `json:"ice_occupied,omitempty"`

@@ -1,7 +1,7 @@
 import { type ChangeEvent, type FormEvent, useMemo, useState } from 'react';
 
 import type { CreationCatalogue } from '../../api/types';
-import { classCreation, prunePicks, unfinishedPicks, type CreationPicks as Picks } from '../../lib/creationChoices';
+import { classCreation, prunePicks, speciesCreation, unfinishedPicks, type CreationPicks as Picks } from '../../lib/creationChoices';
 import { CreationPicks } from './CreationPicks';
 
 export interface CharacterGuidedFormData {
@@ -10,7 +10,7 @@ export interface CharacterGuidedFormData {
   readonly class: string;
   readonly background: string;
   readonly alignment: string;
-  // The class's own choices, in Crunch mode.
+  // The species' and the class's own choices, in Crunch mode.
   readonly picks?: Picks;
 }
 
@@ -139,9 +139,9 @@ function validateGuidedCharacter(value: CharacterGuidedFormData, catalogue: Crea
   }
 
   if (catalogue && value.class) {
-    const missing = unfinishedPicks(catalogue, value.class, value.picks ?? {});
+    const missing = unfinishedPicks(catalogue, value, value.picks ?? {});
     if (missing.length > 0) {
-      errors.picks = `Finish your ${value.class} choices: ${missing.map(pick => pick.label).join(', ')}.`;
+      errors.picks = `Finish your ${value.race} ${value.class} choices: ${missing.map(pick => pick.label).join(', ')}.`;
     }
   }
   return errors;
@@ -171,12 +171,17 @@ export function CharacterGuidedForm({
     if (catalogue && key === 'class') {
       // Each class suggests a background, which the player can change.
       const suggested = catalogue.backgrounds.find((entry) => entry.id === classCreation(catalogue, next.class)?.background);
-      next.race = 'Human';
+      next.race = next.race || 'Human';
       next.background = next.background || (suggested?.name ?? '');
     }
-    onChange(catalogue && (key === 'class' || key === 'background')
-      ? { ...next, picks: prunePicks(catalogue, next.class, next.background, key === 'class' ? {} : next.picks ?? {}) }
-      : next);
+    if (catalogue && key !== 'name' && key !== 'alignment') {
+      // Another class starts its own choices over and keeps the species'.
+      const ofSpecies = speciesCreation(catalogue, next.race)?.picks.map((pick) => pick.field) ?? [];
+      const kept = Object.entries(next.picks ?? {}).filter(([field]) => key !== 'class' || ofSpecies.includes(field));
+      onChange({ ...next, picks: prunePicks(catalogue, next, Object.fromEntries(kept)) });
+    } else {
+      onChange(next);
+    }
 
     if (fieldErrors[key] && fieldHasValue(String(nextValue))) {
       setFieldErrors((current) => {
@@ -190,7 +195,7 @@ export function CharacterGuidedForm({
   function optionsFor(field: SelectFieldConfig): readonly string[] {
     if (!catalogue) return field.options;
     switch (field.key) {
-      case 'race': return ['Human'];
+      case 'race': return catalogue.species.map((entry) => entry.name);
       case 'class': return catalogue.classes.map((entry) => entry.name);
       case 'background': return catalogue.backgrounds.map((entry) => entry.name);
       case 'alignment': return catalogue.alignments.map((entry) => entry.name);
@@ -228,7 +233,7 @@ export function CharacterGuidedForm({
         <p className="font-heading text-sm font-semibold uppercase tracking-[0.2em] text-sapphire">Step 5 · Guided character</p>
         <h2 className="font-heading text-2xl font-semibold uppercase tracking-wide text-champagne">Build your adventurer</h2>
         <p className="max-w-2xl text-sm leading-6 text-champagne/70">
-          Choose a name, race, class, background and alignment. You can review everything on the next step.
+          Choose a name, {catalogue ? 'species' : 'race'}, class, background and alignment. You can review everything on the next step.
         </p>
         {catalogue ? (
           <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-gold">
@@ -277,20 +282,22 @@ export function CharacterGuidedForm({
             const errorId = `character-guided-${field.key}-error`;
             const selectedValue = value[field.key];
             const fieldError = fieldErrors[field.key];
+            const species = catalogue && field.key === 'race';
+            const label = species ? 'Species' : field.label;
 
             return (
               <label key={field.key} className="space-y-2">
-                <span className="text-sm font-medium text-champagne/80">{field.label}</span>
+                <span className="text-sm font-medium text-champagne/80">{label}</span>
                 <select
                   value={selectedValue}
-                  aria-label={field.label}
+                  aria-label={label}
                   onChange={handleSelectChange(field.key)}
                   aria-invalid={fieldError ? 'true' : 'false'}
                   aria-describedby={fieldError ? errorId : undefined}
                   className="w-full border-2 border-sapphire/20 bg-obsidian px-4 py-3 text-sm text-champagne transition-all duration-200 focus:border-sapphire focus:outline-none focus:ring-2 focus:ring-sapphire/40"
                 >
                   <option value="" disabled>
-                    {field.placeholder}
+                    {species ? 'Choose a species' : field.placeholder}
                   </option>
                   {optionsFor(field).map((option) => (
                     <option key={option} value={option}>
@@ -308,8 +315,8 @@ export function CharacterGuidedForm({
           })}
         </div>
 
-        {catalogue && value.class ? (
-          <CreationPicks catalogue={catalogue} className={value.class} background={value.background} picks={value.picks ?? {}}
+        {catalogue && (value.race || value.class) ? (
+          <CreationPicks catalogue={catalogue} origin={value} picks={value.picks ?? {}}
             onChange={(picks) => {
               onChange({ ...value, picks });
               setFieldErrors((current) => ({ ...current, picks: undefined }));

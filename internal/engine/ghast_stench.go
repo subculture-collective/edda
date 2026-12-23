@@ -93,7 +93,7 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		if actor.Player {
 			who = "You"
 		}
-		line := fmt.Sprintf("Ghast Stench: %s rolled %d against Constitution save DC %d.", who, roll.Total, roll.DC)
+		line := fmt.Sprintf("Ghast Stench: %s rolled %d against Constitution save DC %d%s.", who, roll.Total, roll.DC, saver.from())
 		if roll.Success {
 			if _, err := r.tx.Exec(ctx, `INSERT INTO srd521_ghast_stench_immunities(campaign_id,source_id,recipient_id,expires_at)
 				VALUES($1,$2,$3,$4) ON CONFLICT (campaign_id,source_id,recipient_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,
@@ -139,7 +139,12 @@ func ghastStenchNear(e *combat.Encounter, actor *combat.EncounterActor, source u
 
 func (r *emanationRun) ghastStenchSaver(ctx context.Context, e *combat.Encounter, source uuid.UUID, actor *combat.EncounterActor) (*areaSaver, error) {
 	if actor.Player {
-		return saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e, nil)
+		saver, err := saverForFacts(ctx, r.tx, r.campaignID, source, actor.ID, "constitution", "none", ghastStenchDC, e, nil)
+		if err != nil {
+			return nil, err
+		}
+		saver.against(srd521.ConditionPoisoned)
+		return saver, nil
 	}
 	// Stench isn't magical. The pinned Constitution save still flows
 	// through the normal save owner for Bless, Bane and condition modifiers.

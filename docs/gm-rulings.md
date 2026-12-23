@@ -13,6 +13,8 @@ No model tool writes them.
 | `POST /campaigns/{id}/rulings/doors` | `actor_id`, `location_id`, `name`, `state`, `distance_feet`, `hidden: false`, `locked: false` | One ordinary scene object and its history link. |
 | `POST /campaigns/{id}/character/book-check` | The public facts below | One pending ruling in `player_characters.stats.srd521_book_check` and a history entry. |
 | `POST /campaigns/{id}/character/geas-violation` | `actor_id`, `cast_id`, `target_id` and `act` ([below](#an-act-against-a-geas)) | One pending act in `player_characters.stats.srd521_geas_violation` and a history entry. |
+| `PUT /campaigns/{id}/rulings/space` | `actor_id`, `location_id` and either `teleport` or `large_room` ([Goliath traits](species-traits-goliath.md#gm-rulings-on-space)) | `player_characters.stats.srd521_teleport` or `srd521_large_form_space`, and a history entry. |
+| `POST /campaigns/{id}/rulings/creature-between` | `actor_id`, `location_id`, `revision`, `creature_id` (null withdraws), `size` when the record allows two, and `foe_ids` | One ruling on [the creature between a Halfling and its foes](species-traits-halfling.md#a-creature-in-the-way) in `player_characters.stats.srd521_creature_between` and a history entry. |
 
 ## Consulting a book
 

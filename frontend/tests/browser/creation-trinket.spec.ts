@@ -11,7 +11,7 @@ async function reachConfirmation(page: import('@playwright/test').Page, rules: R
   await page.getByRole('button', { name: /Guided character build/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Character name').fill('Mira');
-  await page.getByLabel('Race', { exact: true }).selectOption('Human');
+  await page.getByLabel(rules.source.includes('Crunch') ? 'Species' : 'Race', { exact: true }).selectOption('Human');
   await page.getByLabel('Class', { exact: true }).selectOption('Fighter');
   await page.getByLabel('Background', { exact: true }).selectOption('Soldier');
   await page.getByLabel('Alignment', { exact: true }).selectOption('Lawful Good');

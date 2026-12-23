@@ -101,15 +101,6 @@ func wardingBondSaveBonus(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	return []srd521.Term{srd521.WardingBondTerm()}, nil
 }
 
-// bondResistances returns the stored Resistances with the bond's added.
-func bondResistances(stats []byte, bond *game.WardingBond) ([]srd521.ResistanceSource, error) {
-	resistances, err := srd521.CharacterResistances(stats)
-	if err != nil || bond == nil {
-		return resistances, err
-	}
-	return append(resistances, srd521.WardingBondResistances(bond.Link.CastID)...), nil
-}
-
 // applyReducedFall restates a fall receipt with the damage finally taken. A
 // fall that deals no damage leaves no new Prone condition.
 func applyReducedFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r *srd521.FallReceipt, damage *playerDamage, saved game.Conditions) error {

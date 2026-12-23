@@ -1128,7 +1128,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		b.Features.DepthsSpent = 1
 		r.SlotLevel = slot
 	case isInitiateChoice(choice):
-		spendInitiate(b, choice)
+		if err := spendInitiate(b, CasterClassLevel(sheet), spell.ID, choice); err != nil {
+			return nil, err
+		}
 		r.SlotLevel = slot
 	case isWarlockCaster(b):
 		// Every Pact Magic slot has the slot level; CastSlotsLeft checked it.
@@ -1188,6 +1190,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	switch {
 	case dragon.Free:
 		cost += "; Dragon Companion at level 5, no spell slot, once per Long Rest"
+	case choice == CohortSpecies:
+		cost += fmt.Sprintf("; %s at level %d, no spell slot", b.species().Label(), r.SlotLevel)
+		r.SourceIDs = append(r.SourceIDs, b.species().source())
 	case isInitiateChoice(choice):
 		cost += fmt.Sprintf("; Magic Initiate at level %d, no spell slot, until a Long Rest", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, initiateSource)

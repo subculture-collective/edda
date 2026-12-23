@@ -46,7 +46,7 @@ func prepareResourceful(ctx context.Context, db statedb.DBTX, campaign domain.Ca
 		p.Options = nil
 		return result, nil
 	}
-	if !env.Build.FeatSelection.Resourceful() {
+	if !srd521.HasResourceful(pc.Stats) {
 		if alias {
 			return refuse()
 		}
@@ -55,12 +55,12 @@ func prepareResourceful(ctx context.Context, db statedb.DBTX, campaign domain.Ca
 	if pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Quantity != 0 || intent.Coins != nil || intent.Craft != nil || intent.Load != nil {
 		return refuse()
 	}
-	if last := env.Build.FeatSelection.LastLongRest; last != nil {
+	if f := env.Build.FeatSelection; f != nil && f.LastLongRest != nil {
 		now, err := ReadSpellClock(ctx, db, campaign.ID)
 		if err != nil {
 			return nil, err
 		}
-		if reason := srd521.LongRestWait(last, now); reason != "" {
+		if reason := srd521.LongRestWait(f.LastLongRest, now); reason != "" {
 			p.Available = false
 			p.Reason = reason
 			return result, nil

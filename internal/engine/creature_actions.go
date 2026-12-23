@@ -95,6 +95,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	if err != nil {
 		return err
 	}
+	saver.against(srd521.ConditionPoisoned)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -105,7 +106,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	poisoned, unconscious := srd521.StingOutcome(save)
 	if !poisoned {
 		receipt.Outcome = "success"
-		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s stings. Constitution saving throw %d against DC %d succeeds.", foe.Name, save.Total, save.DC))
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s stings. Constitution saving throw %d against DC %d%s succeeds.", foe.Name, save.Total, save.DC, saver.from()))
 		return nil
 	}
 	amount, dice, err := srd521.StingDamage(*e.Foe, r.dice)
@@ -118,7 +119,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	}
 	receipt.Damage, receipt.DamageDice, receipt.Resistance, receipt.ZeroHP = damage.Taken, dice, damage.Resistance, damage.ZeroHP
 	r.concentration = append(r.concentration, damage.Concentration...)
-	note := fmt.Sprintf("%s stings. Constitution saving throw %d against DC %d fails: %d Poison damage.%s", foe.Name, save.Total, save.DC, damage.Taken, srd521.ResistanceNote(damage.Resistance))
+	note := fmt.Sprintf("%s stings. Constitution saving throw %d against DC %d%s fails: %d Poison damage.%s", foe.Name, save.Total, save.DC, saver.from(), damage.Taken, srd521.ResistanceNote(damage.Resistance))
 	for _, effect := range damage.Concentration {
 		note += " " + effect.Reason
 	}
@@ -183,12 +184,13 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 	if err != nil {
 		return err
 	}
+	saver.against(srd521.ConditionFrightened)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
 	}
 	receipt.Save = &save
-	note := fmt.Sprintf("%s uses Scare. Wisdom saving throw %d against DC %d", foe.Name, save.Total, save.DC)
+	note := fmt.Sprintf("%s uses Scare. Wisdom saving throw %d against DC %d%s", foe.Name, save.Total, save.DC, saver.from())
 	if save.Success {
 		receipt.Outcome = "success"
 		r.areaNotes = append(r.areaNotes, note+" succeeds.")

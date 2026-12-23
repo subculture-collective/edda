@@ -8,24 +8,31 @@ import (
 	"sync"
 )
 
-// Guided creation of a level 1 Human of any SRD class (SRD 5.2.1 PDF pp. 19-23
-// and 28-82; adapted, see Attribution). CreationOptions lists every choice a
+// Guided creation of a level 1 character of any SRD class and open species (SRD
+// 5.2.1 PDF pp. 19-23 and 28-86; adapted, see Attribution). CreationOptions lists every choice a
 // client offers, and SupportedBuildForChoices checks the same lists, so a
 // client holds no rules of its own. The build it returns is a pending
 // admission: confirming one starting equipment package on the sheet turns it
 // into the class's level 1 character.
 
-// StartingChoices are the player's choices for one class. A class uses only
-// the fields its CreationOptions entry lists.
+// StartingChoices are the player's choices for one species and class. Each
+// uses only the fields its CreationOptions entry lists.
 type StartingChoices struct {
-	Alignment   string   `json:"alignment"`
-	Size        string   `json:"size"`
-	ClassSkills []string `json:"class_skills"`
-	Style       string   `json:"style,omitempty"`
-	Masteries   []string `json:"masteries,omitempty"`
-	Expertise   []string `json:"expertise,omitempty"`
-	Order       string   `json:"order,omitempty"`
-	Instruments []string `json:"instruments,omitempty"`
+	// Species is a species ID; empty means Human.
+	Species string `json:"species,omitempty"`
+	Lineage string `json:"lineage,omitempty"`
+	// SpeciesSkill is the skill an Elf's Keen Senses gives, and SpellAbility
+	// the spellcasting ability of the species' spells.
+	SpeciesSkill string   `json:"species_skill,omitempty"`
+	SpellAbility string   `json:"spell_ability,omitempty"`
+	Alignment    string   `json:"alignment"`
+	Size         string   `json:"size"`
+	ClassSkills  []string `json:"class_skills"`
+	Style        string   `json:"style,omitempty"`
+	Masteries    []string `json:"masteries,omitempty"`
+	Expertise    []string `json:"expertise,omitempty"`
+	Order        string   `json:"order,omitempty"`
+	Instruments  []string `json:"instruments,omitempty"`
 	// Tool is the Monk's tool proficiency, or the instrument in the Bard's
 	// equipment package A.
 	Tool       string   `json:"tool,omitempty"`
@@ -38,8 +45,9 @@ type StartingChoices struct {
 
 // CreationOption is one thing a player can pick.
 type CreationOption struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Summary string `json:"summary,omitempty"`
 }
 
 // CreationPick is one choice: Count different options, saved in the
@@ -51,7 +59,7 @@ type CreationPick struct {
 	List    bool             `json:"list"`
 	Options []CreationOption `json:"options"`
 	// Within names another list field: only what was picked there can be
-	// picked here. For Expertise the background's and the Human's skills count
+	// picked here. For Expertise the background's and the species' skills count
 	// as picked too.
 	Within string `json:"within,omitempty"`
 	// Extra raises Count when the player chose Extra.Option as their order.
@@ -75,6 +83,19 @@ type ClassCreation struct {
 	Picks      []CreationPick `json:"picks"`
 }
 
+// SpeciesCreation is what creation offers for one species. Its picks come
+// before the class's. Spells are the ones it always has prepared at level 1, by
+// lineage, or under "" for every lineage: the class can't choose them again.
+type SpeciesCreation struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+	// HitPoints is what the species adds to the level 1 Hit Point maximum.
+	HitPoints int                 `json:"hit_points,omitempty"`
+	Picks     []CreationPick      `json:"picks"`
+	Spells    map[string][]string `json:"spells,omitempty"`
+}
+
 // BackgroundCreation is one background: its two skills, the tool it would make
 // a duplicate Monk choice, and the three abilities it raises by 1.
 type BackgroundCreation struct {
@@ -87,6 +108,7 @@ type BackgroundCreation struct {
 
 // CreationCatalogue is everything a client needs to offer guided creation.
 type CreationCatalogue struct {
+	Species     []SpeciesCreation    `json:"species"`
 	Classes     []ClassCreation      `json:"classes"`
 	Backgrounds []BackgroundCreation `json:"backgrounds"`
 	Alignments  []CreationOption     `json:"alignments"`
@@ -128,8 +150,8 @@ var humanSkillOrder = strings.Fields("insight animal-handling medicine survival 
 var startingLanguages = []LanguageStep{{Language: "Dwarvish"}, {Language: "Elvish"}}
 
 var creationNotes = []string{
-	"Your character is a level 1 Human with the class's recommended Standard Array. The background adds 1 to each of its three abilities.",
-	"A Human also gains one skill of its own and three from the Skilled feat. They are picked for you, after your background and class skills.",
+	"Your character is level 1 with the class's recommended Standard Array. The background adds 1 to each of its three abilities.",
+	"A Human gains one skill of its own and three from the Skilled feat. They are picked for you, after your background and class skills.",
 	"You know Common, Dwarvish and Elvish.",
 	"The background gives its feat: Alert for a Criminal and Savage Attacker for a Soldier. An Acolyte or a Sage gets Magic Initiate, and you choose its spells on the character sheet after the starting equipment.",
 	"The background's own tool and equipment are not part of play yet, so your character does not get them.",
@@ -146,8 +168,8 @@ var creationOrders = map[string]string{
 // the Tome is not listed: it needs its own five spell choices, which creation
 // does not ask for.
 var creationInvocations = []CreationOption{
-	{FeatureArmorOfShadows, "Armor of Shadows"}, {FeatureEldritchMind, "Eldritch Mind"},
-	{FeaturePactOfTheBlade, "Pact of the Blade"}, {FeaturePactOfTheChain, "Pact of the Chain"},
+	{ID: FeatureArmorOfShadows, Name: "Armor of Shadows"}, {ID: FeatureEldritchMind, Name: "Eldritch Mind"},
+	{ID: FeaturePactOfTheBlade, Name: "Pact of the Blade"}, {ID: FeaturePactOfTheChain, Name: "Pact of the Chain"},
 }
 
 // CreationOptions returns the shared catalogue; callers must not change it.
@@ -155,8 +177,12 @@ var CreationOptions = sync.OnceValue(func() *CreationCatalogue {
 	c := &CreationCatalogue{HumanSkills: skillOptions(humanSkillOrder), Notes: creationNotes}
 	for _, name := range alignments {
 		if AlignmentAllowed(name, false) {
-			c.Alignments = append(c.Alignments, CreationOption{name, name})
+			c.Alignments = append(c.Alignments, CreationOption{ID: name, Name: name})
 		}
+	}
+	for _, id := range sortedKeys(speciesTable) {
+		entry := speciesTable[id]
+		c.Species = append(c.Species, SpeciesCreation{ID: id, Name: entry.name, Summary: entry.summary, HitPoints: entry.hpPerLevel, Picks: entry.picks(), Spells: entry.startingSpells()})
 	}
 	for _, id := range sortedKeys(originBackgrounds) {
 		bg, raised := originBackgrounds[id], backgroundAbilities[id]
@@ -192,7 +218,7 @@ func (s classStart) assignment(background string) AbilityRecord {
 func skillOptions(ids []string) []CreationOption {
 	out := make([]CreationOption, len(ids))
 	for i, id := range ids {
-		out[i] = CreationOption{id, proficiencyName(id)}
+		out[i] = CreationOption{ID: id, Name: proficiencyName(id)}
 	}
 	return out
 }
@@ -200,7 +226,7 @@ func skillOptions(ids []string) []CreationOption {
 func namedOptions(names []string) []CreationOption {
 	out := make([]CreationOption, len(names))
 	for i, name := range names {
-		out[i] = CreationOption{name, name}
+		out[i] = CreationOption{ID: name, Name: name}
 	}
 	return out
 }
@@ -208,7 +234,7 @@ func namedOptions(names []string) []CreationOption {
 func toolOptions(ids []string) []CreationOption {
 	out := make([]CreationOption, len(ids))
 	for i, id := range ids {
-		out[i] = CreationOption{id, toolName(id)}
+		out[i] = CreationOption{ID: id, Name: toolName(id)}
 	}
 	return out
 }
@@ -272,9 +298,9 @@ func startingSpells(class string) (cantrips, leveled []CreationOption) {
 			continue
 		}
 		if s.Level == 0 {
-			cantrips = append(cantrips, CreationOption{s.ID, s.Name})
+			cantrips = append(cantrips, CreationOption{ID: s.ID, Name: s.Name})
 		} else {
-			leveled = append(leveled, CreationOption{s.ID, s.Name})
+			leveled = append(leveled, CreationOption{ID: s.ID, Name: s.Name})
 		}
 	}
 	return cantrips, leveled
@@ -285,7 +311,6 @@ func startingSpells(class string) (cantrips, leveled []CreationOption) {
 func startingPicks(class string) []CreationPick {
 	traits := classTraitTable[class]
 	picks := []CreationPick{
-		{Field: "size", Label: "size", Count: 1, Options: []CreationOption{{"medium", "Medium"}, {"small", "Small"}}},
 		{Field: "class_skills", Label: "class skills", Count: traits.classSkillCount(), List: true, Options: skillOptions(traits.skills)},
 	}
 	add := func(field, label string, count int, options []CreationOption) *CreationPick {
@@ -315,7 +340,7 @@ func startingPicks(class string) []CreationPick {
 		orders := sortedKeys(traits.orders)
 		options := make([]CreationOption, len(orders))
 		for i, id := range orders {
-			options[i] = CreationOption{id, creationOrders[id]}
+			options[i] = CreationOption{ID: id, Name: creationOrders[id]}
 		}
 		label := "Divine Order"
 		if class == "druid" {
@@ -338,7 +363,7 @@ func startingPicks(class string) []CreationPick {
 		styles := []CreationOption{}
 		for _, f := range feats {
 			if f.category == FeatFightingStyle {
-				styles = append(styles, CreationOption{f.id, f.name})
+				styles = append(styles, CreationOption{ID: f.id, Name: f.name})
 			}
 		}
 		add("style", "Fighting Style", 1, styles)
@@ -394,9 +419,36 @@ func HumanSkillsFor(background string, classSkills []string) []string {
 	return out[:4]
 }
 
+// species is the chosen species' record.
+func (c *StartingChoices) species() SpeciesRecord {
+	id := c.Species
+	if id == "" {
+		id = speciesHuman
+	}
+	return SpeciesRecord{ID: id, Lineage: c.Lineage, Ability: c.SpellAbility}
+}
+
+// speciesSkills are the skills the species gives beside the background's and
+// the chosen class skills.
+func (c *StartingChoices) speciesSkills(background string) []string {
+	switch {
+	case c.species().ID == speciesHuman:
+		return HumanSkillsFor(background, c.ClassSkills)
+	case c.SpeciesSkill != "":
+		return []string{c.SpeciesSkill}
+	}
+	return nil
+}
+
 // single returns the address of a one-name field, or nil.
 func (c *StartingChoices) single(field string) *string {
 	switch field {
+	case "lineage":
+		return &c.Lineage
+	case "species_skill":
+		return &c.SpeciesSkill
+	case "spell_ability":
+		return &c.SpellAbility
 	case "size":
 		return &c.Size
 	case "style":
@@ -434,7 +486,7 @@ func (c *StartingChoices) list(field string) *[]string {
 	return nil
 }
 
-var startingChoiceFields = strings.Fields("size class_skills style masteries expertise order instruments tool language invocation cantrips book prepared")
+var startingChoiceFields = strings.Fields("lineage species_skill spell_ability size class_skills style masteries expertise order instruments tool language invocation cantrips book prepared")
 
 // Picked returns what the choices hold for a pick's field.
 func (c *StartingChoices) Picked(field string) []string {
@@ -467,33 +519,67 @@ func (p CreationPick) Required(c *StartingChoices) int {
 	return p.Count
 }
 
+// Summary describes one option, or is "".
+func (p CreationPick) Summary(id string) string {
+	for _, o := range p.Options {
+		if o.ID == id {
+			return o.Summary
+		}
+	}
+	return ""
+}
+
 // Offered are the options still open beside the background and the choices
 // made so far.
 func (p CreationPick) Offered(background string, c *StartingChoices) []CreationOption {
 	bg := originBackgrounds[background]
 	within := c.Picked(p.Within)
 	if p.Field == "expertise" {
-		within = slices.Concat(within, bg.skills[:], HumanSkillsFor(background, c.ClassSkills))
+		within = slices.Concat(within, bg.skills[:], c.speciesSkills(background))
+	}
+	var known []string
+	if p.Field == "cantrips" || p.Field == "prepared" {
+		for _, s := range c.species().spells(1) {
+			known = append(known, s.id)
+		}
 	}
 	return slices.DeleteFunc(slices.Clone(p.Options), func(o CreationOption) bool {
-		return p.Field == "class_skills" && slices.Contains(bg.skills[:], o.ID) ||
+		return (p.Field == "class_skills" || p.Field == "species_skill") && slices.Contains(bg.skills[:], o.ID) ||
+			p.Field == "class_skills" && c.SpeciesSkill == o.ID ||
+			slices.Contains(known, o.ID) ||
 			p.Field == "tool" && !p.List && o.ID == bg.tool ||
 			p.Within != "" && !slices.Contains(within, o.ID)
 	})
 }
 
-// check refuses a wrong count, a repeated or unlisted option, and a choice the
-// class does not make.
-func (o *ClassCreation) check(background string, c *StartingChoices) error {
+// Picks are a species' choices and then a class's, in the order a form shows
+// them. An empty species is Human.
+func (c *CreationCatalogue) Picks(species, class string) []CreationPick {
+	if species == "" {
+		species = speciesHuman
+	}
+	var picks []CreationPick
+	if i := slices.IndexFunc(c.Species, func(s SpeciesCreation) bool { return s.ID == species }); i >= 0 {
+		picks = append(picks, c.Species[i].Picks...)
+	}
+	if o, ok := c.Class(class); ok {
+		picks = append(picks, o.Picks...)
+	}
+	return picks
+}
+
+// check refuses a wrong count, a repeated or unlisted option, and a choice
+// neither the species nor the class makes. name is both of them.
+func (c *StartingChoices) check(name, background string, picks []CreationPick) error {
 	for _, field := range startingChoiceFields {
-		if len(c.Picked(field)) > 0 && !slices.ContainsFunc(o.Picks, func(p CreationPick) bool { return p.Field == field }) {
-			return fmt.Errorf("a level 1 %s makes no %s choice", o.Name, strings.ReplaceAll(field, "_", " "))
+		if len(c.Picked(field)) > 0 && !slices.ContainsFunc(picks, func(p CreationPick) bool { return p.Field == field }) {
+			return fmt.Errorf("a level 1 %s makes no %s choice", name, strings.ReplaceAll(field, "_", " "))
 		}
 	}
-	for _, p := range o.Picks {
+	for _, p := range picks {
 		picked, count := c.Picked(p.Field), p.Required(c)
 		if len(picked) != count {
-			return fmt.Errorf("choose %d for your %s: %s", count, o.Name, p.Label)
+			return fmt.Errorf("choose %d for your %s: %s", count, name, p.Label)
 		}
 		offered := p.Offered(background, c)
 		for i, id := range picked {
@@ -501,7 +587,7 @@ func (o *ClassCreation) check(background string, c *StartingChoices) error {
 				return fmt.Errorf("choose different options for %s: %q repeats", p.Label, id)
 			}
 			if !slices.ContainsFunc(offered, func(option CreationOption) bool { return option.ID == id }) {
-				return fmt.Errorf("%q is not open to your %s for %s", id, o.Name, p.Label)
+				return fmt.Errorf("%q is not open to your %s for %s", id, name, p.Label)
 			}
 		}
 	}
@@ -512,15 +598,23 @@ func (o *ClassCreation) check(background string, c *StartingChoices) error {
 // for the player: a missing, repeated or unlisted choice is refused.
 func SupportedBuildForChoices(class, background string, c StartingChoices) (*SupportedBuild, error) {
 	class, background = strings.ToLower(strings.TrimSpace(class)), strings.ToLower(strings.TrimSpace(background))
-	options, ok := CreationOptions().Class(class)
+	catalogue := CreationOptions()
+	options, ok := catalogue.Class(class)
 	if !ok {
 		return nil, fmt.Errorf("unknown class %q: choose one of the twelve SRD classes", class)
 	}
 	if _, ok := originBackgrounds[background]; !ok {
 		return nil, fmt.Errorf("unknown background %q: choose Acolyte, Criminal, Sage or Soldier", background)
 	}
-	if err := options.check(background, &c); err != nil {
+	species := c.species()
+	if species.entry().name == "" {
+		return nil, fmt.Errorf("unknown species %q: choose one of the nine SRD species", c.Species)
+	}
+	if err := c.check(species.entry().name+" "+options.Name, background, catalogue.Picks(species.ID, class)); err != nil {
 		return nil, err
+	}
+	if sizes := species.entry().sizes; len(sizes) == 1 {
+		c.Size = sizes[0]
 	}
 	return pendingBuild(class, background, c)
 }
@@ -546,8 +640,11 @@ func pendingBuild(class, background string, c StartingChoices) (*SupportedBuild,
 		return nil, err
 	}
 	c.Alignment = alignment
-	human := HumanSkillsFor(background, c.ClassSkills)
-	origin := ClassOrigin{Class: class, Species: "human", Background: background, SpeciesSkill: human[0], SkilledFeat: human[1:], ClassSkills: c.ClassSkills, Order: c.Order}
+	species, speciesSkills := c.species(), c.speciesSkills(background)
+	origin := ClassOrigin{Class: class, Species: species.ID, Background: background, ClassSkills: c.ClassSkills, Order: c.Order}
+	if len(speciesSkills) > 0 {
+		origin.SpeciesSkill, origin.SkilledFeat = speciesSkills[0], speciesSkills[1:]
+	}
 	if class == "monk" {
 		origin.Tool = c.Tool
 	}
@@ -601,20 +698,24 @@ func pendingBuild(class, background string, c StartingChoices) (*SupportedBuild,
 	case "wizard":
 		f.WizardAdmission = &WizardAdmission{origin, c.Cantrips, c.Book, c.Prepared}
 	}
-	mechanics := &Build{Class: class, Abilities: abilities, Armor: "none", HitDice: 1, CreationChoices: f}
+	mechanics := &Build{Class: class, Abilities: abilities, Armor: "none", HitDice: 1, CreationChoices: f, Species: &species}
 	for _, skill := range p.Skills {
 		mechanics.Skills = append(mechanics.Skills, skill.Skill)
 	}
 	if !f.validAdmission(mechanics, 1) {
 		return nil, fmt.Errorf("these choices do not make a level 1 %s", featureClassLabels[class])
 	}
-	skilled := make([]string, 0, 3)
-	for _, skill := range human[1:] {
-		skilled = append(skilled, proficiencyName(skill))
+	feat := ""
+	if species.ID == speciesHuman {
+		skilled := make([]string, 0, 3)
+		for _, skill := range origin.SkilledFeat {
+			skilled = append(skilled, proficiencyName(skill))
+		}
+		feat = "Skilled (" + strings.Join(skilled, ", ") + ")"
 	}
 	return &SupportedBuild{
-		Origin: "Human", Class: featureClassLabels[class], Background: proficiencyName(background),
-		Abilities: abilities, Proficiencies: mechanics.Skills, SpeciesFeat: "Skilled (" + strings.Join(skilled, ", ") + ")",
+		Origin: species.entry().name, Class: featureClassLabels[class], Background: proficiencyName(background),
+		Abilities: abilities, Proficiencies: mechanics.Skills, SpeciesFeat: feat,
 		pending: mechanics, scores: scores, size: c.Size,
 	}, nil
 }
@@ -624,9 +725,9 @@ func pendingBuild(class, background string, c StartingChoices) (*SupportedBuild,
 func (b *SupportedBuild) Pending() bool { return b != nil && b.pending != nil }
 
 // StartingHP is a pending build's Hit Die maximum plus its Constitution
-// modifier.
+// modifier and what its species adds.
 func (b *SupportedBuild) StartingHP() int {
-	return classTraitTable[b.pending.Class].hitDie + abilityModifier(b.Abilities["constitution"])
+	return classTraitTable[b.pending.Class].hitDie + abilityModifier(b.Abilities["constitution"]) + speciesHP(b.pending, 1)
 }
 
 func (b *SupportedBuild) pendingStats() ([]byte, error) {

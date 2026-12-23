@@ -71,6 +71,8 @@ type FailedRoll struct {
 	Die    int
 	Single bool
 	Total  int
+	// LuckUsed says a Halfling's Luck already rerolled a die of this roll.
+	LuckUsed bool
 }
 
 // RollOptions are the choices a character has on its own failed roll, in a
@@ -120,11 +122,14 @@ type RollChoiceReceipt struct {
 	// GivenBy is the Bard who gave a held Bardic Inspiration die.
 	GivenBy string `json:"given_by,omitempty"`
 	// OriginalDie is the kept d20; NewDie the d20 that replaced it.
-	OriginalDie int  `json:"original_d20"`
-	NewDie      int  `json:"new_d20,omitempty"`
-	Before      int  `json:"total_before"`
-	After       int  `json:"total_after"`
-	Success     bool `json:"success"`
+	OriginalDie int `json:"original_d20"`
+	NewDie      int `json:"new_d20,omitempty"`
+	// Luck records the 1 a Halfling's Luck rerolled when Heroic Inspiration's
+	// new d20 showed it; NewDie is the final face.
+	Luck    *LuckReroll `json:"luck,omitempty"`
+	Before  int         `json:"total_before"`
+	After   int         `json:"total_after"`
+	Success bool        `json:"success"`
 	// Critical says the natural attack roll meets the source threshold.
 	Critical bool `json:"critical,omitempty"`
 	// Spent says the feature's die or use was spent.
@@ -190,14 +195,11 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 		r.After = roll.Total - roll.Die + 20
 		r.SourceIDs = append(r.SourceIDs, strokeOfLuckSource)
 	case RollHeroic:
-		if dice == nil {
-			return nil, fmt.Errorf("dice required")
+		faces, luck, err := rollD20s(1, roller{lucky: HasLuck(sheet) && !roll.LuckUsed}, dice)
+		if err != nil {
+			return nil, err
 		}
-		face := dice.Intn(20)
-		if face < 0 || face >= 20 {
-			return nil, fmt.Errorf("invalid d20")
-		}
-		r.NewDie, r.Spent = face+1, true
+		r.NewDie, r.Luck, r.Spent = faces[0], luck, true
 		r.After = roll.Total - roll.Die + r.NewDie
 		r.SourceIDs = append(r.SourceIDs, heroicInspirationSource)
 	}
@@ -234,6 +236,9 @@ func ApplyRollChoiceToCheck(check CheckReceipt, r *RollChoiceReceipt) CheckRecei
 			}
 		}
 	}
+	if r.Luck != nil {
+		next.Luck = r.Luck
+	}
 	next.Total, next.Outcome = r.After, "failure"
 	if r.Success {
 		next.Outcome = "success"
@@ -253,7 +258,7 @@ func FailedCheckRoll(check CheckReceipt) (FailedRoll, bool) {
 	if check.Kind != AbilityCheck || check.Outcome != "failure" || check.AutomaticFailure != "" || kept != 1 || check.ReliableTalent != nil || check.IndomitableMight != nil {
 		return FailedRoll{}, false
 	}
-	return FailedRoll{Kind: RollCheck, Die: die, Single: len(check.Dice) == 1, Total: check.Total}, true
+	return FailedRoll{Kind: RollCheck, Die: die, Single: len(check.Dice) == 1, Total: check.Total, LuckUsed: check.Luck != nil}, true
 }
 
 // MissedAttackRoll describes a missed attack roll for the window.
@@ -261,7 +266,7 @@ func MissedAttackRoll(attack *AttackReceipt) (FailedRoll, bool) {
 	if attack == nil || attack.Outcome != "miss" || attack.Die < 1 || attack.Die > 20 {
 		return FailedRoll{}, false
 	}
-	return FailedRoll{Kind: RollAttack, Die: attack.Die, Single: len(attack.D20s) == 0, Total: attack.Total}, true
+	return FailedRoll{Kind: RollAttack, Die: attack.Die, Single: len(attack.D20s) == 0, Total: attack.Total, LuckUsed: attack.Luck != nil}, true
 }
 
 // WeaponDamageModifier is what a weapon hit adds to its dice, as
@@ -287,6 +292,9 @@ func HitAfterRollChoice(attack *AttackReceipt, r *RollChoiceReceipt, w Weapon, d
 	}
 	if r.NewDie != 0 {
 		attack.Die = r.NewDie
+	}
+	if r.Luck != nil {
+		attack.Luck = r.Luck
 	}
 	attack.Total = r.After
 	attack.Outcome = "hit"

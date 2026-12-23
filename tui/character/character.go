@@ -192,6 +192,23 @@ func allocationLines(crunch *game.Allocations) []string {
 
 var abilityOrder = []string{"strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"}
 
+// speciesCommands are the terminal commands that use a species trait.
+var speciesCommands = map[string]string{
+	srd521.TraitDragonbornBreath:  "/fight breath cone or /fight breath line",
+	srd521.TraitDraconicFlight:    "/fight wings",
+	srd521.TraitAdrenalineRush:    "/fight rush",
+	srd521.TraitCloudsJaunt:       "/fight jaunt",
+	srd521.TraitFiresBurn:         "/fight boon after a hit",
+	srd521.TraitFrostsChill:       "/fight boon after a hit",
+	srd521.TraitHillsTumble:       "/fight boon after a hit",
+	srd521.TraitStonesEndurance:   "/fight stones-endurance when hit",
+	srd521.TraitStormsThunder:     "/fight storms-thunder when hit",
+	srd521.TraitLargeForm:         "/fight large-form",
+	srd521.TraitNaturallyStealthy: "/fight hide",
+	srd521.TraitStonecunning:      "/choose stonecunning",
+	srd521.TraitClockworkDevice:   "/choices",
+}
+
 // rulesLines shows the server-derived values; it computes none of them.
 func rulesLines(sheet *srd521.CharacterSheet) []string {
 	var lines []string
@@ -360,6 +377,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			add("  Origin: %s", source.Origin)
 		}
 	}
+	if len(sheet.Senses) > 0 {
+		lines = section(lines, "Senses")
+		for _, sense := range sheet.Senses {
+			add("%s: %d feet", sense.Label, sense.Feet)
+		}
+	}
 	if sheet.Prone {
 		lines = section(lines, "Conditions")
 		add("Prone")
@@ -447,6 +470,10 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				support = "supported on a declared save in the web client only"
 			case capability.ID == srd521.FeatureReliableTalent && srd521.IsRogueFixture(sheet):
 				support = "supported on proficient skill checks"
+			case capability.Playable && speciesCommands[capability.ID] != "":
+				support = "use " + speciesCommands[capability.ID]
+			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
+				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":
 				support = "saved failed-check window only"
 			case capability.Playable:

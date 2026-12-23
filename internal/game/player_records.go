@@ -318,6 +318,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if json.Unmarshal(pc.Stats, &envelope) == nil {
 		srd521.ApplyInnateSorcery(envelope.Build, sheet, now)
 		srd521.ApplyDragonWings(envelope.Build, sheet, now)
+		srd521.ApplyDraconicFlight(envelope.Build, sheet, now)
 		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
 	}
 	weather, err := ReadScenePrecipitation(ctx, database, campaignID, actor.CurrentLocationID)
@@ -334,6 +335,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 			sources = append(sources, srd521.PerceptionSource{Label: srd521.EnhanceAdvantage, SourceID: srd521.EnhanceSource, Effect: srd521.PerceptionAdvantage})
 		}
 		sheet.PassivePerception = srd521.ProjectPassivePerception(sheet.Skills["perception"], sources...)
+	}
+	if err := ApplySpeciesActions(ctx, database, campaignID, actor, sheet, now); err != nil {
+		return fmt.Errorf("read species actions: %w", err)
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)

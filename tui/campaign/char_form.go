@@ -20,7 +20,9 @@ const (
 
 	// pickRows is the most rows one list of picks takes; longer lists scroll.
 	pickRows = 14
-	pickHint = "Space picks or drops one, / searches, Enter continues, Shift+Tab goes back."
+	// summaryRows is the most rows the summary of one option takes.
+	summaryRows = 3
+	pickHint    = "Space picks or drops one, / searches, Enter continues, Shift+Tab goes back."
 )
 
 type charFormResult struct {
@@ -30,12 +32,14 @@ type charFormResult struct {
 	Class      string
 	Background string
 	Alignment  string
-	// Picks holds the class's own choices by field, in SRD rules.
+	// Picks holds the species' and the class's own choices by field, in SRD
+	// rules.
 	Picks map[string]*[]string
 }
 
 // CharFormModel builds a character through guided choices: the name and rules,
-// then the character, then, with SRD rules, the class's own choices.
+// then the character, then, with SRD rules, the species' and the class's own
+// choices.
 type CharFormModel struct {
 	form   *huh.Form
 	result *charFormResult // the forms write the choices here
@@ -76,7 +80,7 @@ func NewCharFormModel() CharFormModel {
 				Title("Rules").
 				Options(
 					huh.NewOption("Story only (any character, no rules sheet)", narrativeRules),
-					huh.NewOption("SRD 5.2.1 (a level 1 Human of any class, with a rules sheet)", srdRules),
+					huh.NewOption("SRD 5.2.1 (a level 1 character of any species and class)", srdRules),
 				).
 				Value(&result.Rules),
 		),
@@ -147,14 +151,14 @@ func (m CharFormModel) profile() *world.CharacterProfile {
 	})
 	if r.Rules == srdRules {
 		choices := r.choices()
-		profile.RulesChoices = &world.RulesChoices{Origin: "Human", Class: r.Class, Background: r.Background, Choices: &choices}
+		profile.RulesChoices = &world.RulesChoices{Origin: r.Race, Class: r.Class, Background: r.Background, Choices: &choices}
 	}
 	return profile
 }
 
 // choices are the picks made so far.
 func (r *charFormResult) choices() srd521.StartingChoices {
-	choices := srd521.StartingChoices{Alignment: r.Alignment}
+	choices := srd521.StartingChoices{Species: srd521.SpeciesID(r.Race), Alignment: r.Alignment}
 	for field, ids := range r.Picks {
 		choices.Pick(field, *ids)
 	}
@@ -185,8 +189,11 @@ func (m CharFormModel) characterForm() *huh.Form {
 			huh.NewGroup(question("Alignment", selectOptions(world.D5EAlignments), &r.Alignment)),
 		).WithShowHelp(false)
 	}
-	r.Race = "Human"
 	catalogue := srd521.CreationOptions()
+	species, summaries := make([]string, len(catalogue.Species)), map[string]string{}
+	for i, s := range catalogue.Species {
+		species[i], summaries[s.Name] = s.Name, s.Summary
+	}
 	classes := make([]huh.Option[string], len(catalogue.Classes))
 	for i, class := range catalogue.Classes {
 		suggested := catalogue.Backgrounds[slices.IndexFunc(catalogue.Backgrounds, func(b srd521.BackgroundCreation) bool { return b.ID == class.Background })]
@@ -201,13 +208,15 @@ func (m CharFormModel) characterForm() *huh.Form {
 		alignments[i] = alignment.Name
 	}
 	return huh.NewForm(
+		huh.NewGroup(question("Species", selectOptions(species), &r.Race).DescriptionFunc(func() string { return summaries[r.Race] }, &r.Race)),
 		huh.NewGroup(question("Class", classes, &r.Class)),
 		huh.NewGroup(question("Background", selectOptions(backgrounds), &r.Background)),
 		huh.NewGroup(question("Alignment", selectOptions(alignments), &r.Alignment)),
 	).WithShowHelp(false)
 }
 
-// picksForm asks for the chosen class's own choices, one list a page.
+// picksForm asks for the chosen species' and class's own choices, one list a
+// page.
 func (m CharFormModel) picksForm() *huh.Form {
 	r := m.result
 	catalogue := srd521.CreationOptions()
@@ -215,20 +224,24 @@ func (m CharFormModel) picksForm() *huh.Form {
 	background := strings.ToLower(r.Background)
 	r.Picks = map[string]*[]string{}
 	groups := []*huh.Group{huh.NewGroup(huh.NewNote().
-		Title("Level 1 " + class.Name + ": " + class.Summary).
+		Title("Level 1 " + r.Race + " " + class.Name + ": " + class.Summary).
 		Description(strings.Join(catalogue.Notes, "\n") + "\n\nEnter continues; Shift+Tab goes back."))}
-	for _, pick := range class.Picks {
-		ids := &[]string{}
-		r.Picks[pick.Field] = ids
+	// before holds the choices of the earlier pages, which can close options.
+	var before []*[]string
+	for _, pick := range catalogue.Picks(srd521.SpeciesID(r.Race), class.ID) {
+		ids, earlier := &[]string{}, slices.Clone(before)
+		r.Picks[pick.Field], before = ids, append(before, ids)
 		choices := r.choices()
 		offered := creationOptions(pick.Offered(background, &choices))
 		title := strings.ToUpper(pick.Label[:1]) + pick.Label[1:]
 		if !pick.List {
-			groups = append(groups, huh.NewGroup(huh.NewSelect[string]().
-				Title(title).
-				Options(offered...).
-				Height(min(len(offered)+1, pickRows)).
-				Accessor(onePick{ids})))
+			one := huh.NewSelect[string]().Title(title)
+			rows := len(offered) + 1
+			if slices.ContainsFunc(pick.Options, func(o srd521.CreationOption) bool { return o.Summary != "" }) {
+				rows += summaryRows
+				one.DescriptionFunc(func() string { return pick.Summary(onePick{ids}.Get()) }, ids)
+			}
+			groups = append(groups, huh.NewGroup(one.Options(offered...).Height(min(rows, pickRows)).Accessor(onePick{ids})))
 			continue
 		}
 		list := huh.NewMultiSelect[string]().
@@ -248,14 +261,14 @@ func (m CharFormModel) picksForm() *huh.Form {
 				return fmt.Sprintf("Choose %d. %s", pick.Required(&choices), pickHint)
 			}, r.Picks["order"])
 		}
-		if pick.Within == "" {
+		if len(earlier) == 0 {
 			list.Options(offered...)
 		} else {
-			// The list these come from is chosen on an earlier page.
+			// What an earlier page chose can close or open options here.
 			list.OptionsFunc(func() []huh.Option[string] {
 				choices := r.choices()
 				return creationOptions(pick.Offered(background, &choices))
-			}, r.Picks[pick.Within])
+			}, earlier)
 		}
 		groups = append(groups, huh.NewGroup(list.Height(pickRows)))
 	}

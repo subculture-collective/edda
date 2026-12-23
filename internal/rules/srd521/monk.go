@@ -187,7 +187,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 		ac = []Term{term("Unarmored; Unarmored Defense is withheld with a Shield, which adds nothing without training", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers")}
 	}
 	sheet.Defenses["armor-class"] = derived(ac...)
-	speed := []Term{term("Walking Speed (Human)", humanSpeedFeet, "species/human")}
+	speed := []Term{speciesSpeedTerm(b)}
 	if bonus := UnarmoredMovementFeet(level); bonus > 0 {
 		label := "Unarmored Movement"
 		if !unarmored {

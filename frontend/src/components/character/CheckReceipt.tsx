@@ -1,5 +1,6 @@
 import type { CheckReceipt as Receipt } from '../../api/types';
 import { BlessDie } from './BlessDie';
+import { LuckLine } from './LuckLine';
 import { GuidanceDie } from './GuidanceDie';
 
 // All values, the kept die and the disclosed outcome come from the server.
@@ -15,6 +16,7 @@ export function CheckReceipt({ receipt }: { readonly receipt: Receipt }) {
     <ul aria-label="Individual dice" className="my-3 space-y-2 text-sm">
       {receipt.dice.map((die, index) => <li key={index}>d{die.sides}: {die.value} ({die.kept ? 'kept' : 'discarded'})</li>)}
     </ul>
+    <LuckLine luck={receipt.luck} />
     <BlessDie bless={receipt.bless} />
     <GuidanceDie guidance={receipt.guidance} />
     {!!receipt.burst_of_ingenuity && <p>Burst of Ingenuity: +{receipt.burst_of_ingenuity}</p>}

@@ -113,10 +113,10 @@ var originBackgrounds = map[string]originBackground{
 	"soldier":  {[2]string{"athletics", "intimidation"}, "", "savage-attacker"},
 }
 
-// ClassOrigin is one proposed first-class creation combination. Only the Human
-// species is supported: Skillful gives one skill, and Versatile's origin feat
-// may be Skilled, which here names three skills; its tool options are
-// unsupported (PDF pp. 86-87). Tool is the Monk's chosen tool and Order the
+// ClassOrigin is one proposed first-class creation combination. A Human's
+// Skillful gives one skill, and Versatile's origin feat may be Skilled, which
+// here names three skills; its tool options are unsupported (PDF pp. 86-87). An
+// Elf's Keen Senses gives one of three skills, and other species give none. Tool is the Monk's chosen tool and Order the
 // Cleric's or Druid's chosen order; other classes leave them empty.
 type ClassOrigin struct {
 	Class        string   `json:"class"`
@@ -189,8 +189,12 @@ func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 		return nil, fmt.Errorf("unsupported class: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer or Warlock only")
 	}
 	bg, ok := originBackgrounds[o.Background]
-	if o.Species != "human" || !ok {
-		return nil, fmt.Errorf("unsupported origin: the Human species and an SRD background only")
+	species, known := speciesTable[o.Species]
+	if !known || !ok {
+		return nil, fmt.Errorf("unsupported origin: an SRD species and background only")
+	}
+	if human := o.Species == speciesHuman; !human && (len(o.SkilledFeat) != 0 || (len(species.skills) > 0) != slices.Contains(species.skills, o.SpeciesSkill) || len(species.skills) == 0 && o.SpeciesSkill != "") {
+		return nil, fmt.Errorf("a %s has no such skill", species.name)
 	}
 	if len(o.SkilledFeat) != 0 && len(o.SkilledFeat) != 3 {
 		return nil, fmt.Errorf("the Skilled feat names exactly three skills")
@@ -222,8 +226,10 @@ func PreviewClassOrigin(o ClassOrigin) (*ClassProvenance, error) {
 			return nil, err
 		}
 	}
-	if err := add(o.SpeciesSkill, SkillFromSpecies, "species/human"); err != nil {
-		return nil, err
+	if o.SpeciesSkill != "" || o.Species == speciesHuman {
+		if err := add(o.SpeciesSkill, SkillFromSpecies, "species/"+o.Species); err != nil {
+			return nil, err
+		}
 	}
 	for _, skill := range o.SkilledFeat {
 		if err := add(skill, SkillFromFeat, "feats/skilled"); err != nil {

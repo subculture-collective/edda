@@ -1,5 +1,6 @@
 import type { AcidArrowReceipt as Receipt, DelayedDamage } from '../../api/types';
 import { BlessDie } from './BlessDie';
+import { LuckLine } from './LuckLine';
 import { ResistanceNote } from './ResistanceNote';
 
 export function AcidArrowReceipt({ receipt }: { readonly receipt: Receipt }) {
@@ -7,6 +8,7 @@ export function AcidArrowReceipt({ receipt }: { readonly receipt: Receipt }) {
   return <section aria-label="Saved Acid Arrow receipt" className="space-y-2 border border-jade/20 p-3">
     <p className="text-jade">Acid Arrow against {attack.target}: {attack.outcome} · {attack.damage} {attack.damage_type}</p>
     <p>Attack: d20 {attack.die} + {attack.modifier.value}{attack.bless && ` + Bless ${attack.bless.die}`} = {attack.total}</p>
+    <LuckLine luck={attack.luck} />
     <BlessDie bless={attack.bless} />
     <p>Damage dice: {attack.damage_dice.join(' + ')}{attack.outcome === 'miss' && ' · a miss deals half, rounded down'}</p>
     <ResistanceNote receipt={attack.resistance} />

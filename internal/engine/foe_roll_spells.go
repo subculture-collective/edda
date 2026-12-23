@@ -185,8 +185,8 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		return nil, "", 0, ErrActionRefresh
 	}
 	pending := encounter.Reaction.Pending
-	attacker, slot := pending.TargetID, request.Intent.SlotLevel
-	if _, reason := game.RebukeSlot(pc.Stats, sheet, slot); reason != "" {
+	attacker, choice, slot := pending.TargetID, request.Intent.EntryID, request.Intent.SlotLevel
+	if _, reason := game.RebukeSlot(pc.Stats, sheet, choice, slot); reason != "" {
 		return nil, "", 0, ErrActionRefresh
 	}
 	if reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker, true); err != nil || reason != "" {
@@ -203,7 +203,12 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, "", 0, err
 	}
-	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, srd521.HellishRebukeSpell, slot, request.ActionID.String(), now)
+	entry, spent := srd521.HellishRebukeSpell, fmt.Sprintf("level %d slot", slot)
+	if choice != "" {
+		entry, spent = entry+":"+choice, "no slot"
+	}
+	srd521.InitiateCastSheet(sheet, &envelope.Build, entry)
+	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, entry, slot, request.ActionID.String(), now)
 	if err != nil {
 		return nil, "", 0, ErrActionRefresh
 	}
@@ -240,7 +245,7 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	outcome := fmt.Sprintf("%s: takes %d fire damage", saveWord(ok, "dexterity"), taken) + srd521.ResistanceNote(resisted)
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: attacker.String(), Target: name, Outcome: outcome})
 	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
-	text := fmt.Sprintf("Hellish Rebuke (level %d slot, Reaction): %s %s (%s).", slot, name, outcome, joinFaces(rolls))
+	text := fmt.Sprintf("Hellish Rebuke (%s, Reaction): %s %s (%s).", spent, name, outcome, joinFaces(rolls))
 	return r, text, next, nil
 }
 

@@ -53,8 +53,12 @@ export interface CharacterAbility {
 
 export interface DerivedValue { value: number; derivation: { label: string; value: number; source_id: string }[] }
 export interface BlessRoll { cast_id: string; die: number }
+/** A Halfling's Luck: the d20 that showed a 1 and the roll that replaced it. */
+export interface LuckReroll { rolled: number; new?: number }
+
 export interface CheckReceipt {
   bless?: BlessRoll;
+  luck?: LuckReroll;
   guidance?: BlessRoll;
   burst_of_ingenuity?: number;
   rules_version: string;
@@ -190,6 +194,7 @@ export interface TravelReceipt {
 export interface DeathSaves { successes?: number; failures?: number; stable?: boolean; dead?: boolean }
 export interface ZeroHPReceipt {
   bless?: BlessRoll;
+  luck?: LuckReroll;
  rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'turned-to-dust' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing' | 'death-ward' | 'aura-of-life' | 'hit-point-maximum-0'; reason: string;
  damage?: number; critical?: boolean; remaining?: number; die?: number; outcome?: string; recovery_hours?: number;
  hp_before: number; hp_after: number; max_hp: number; before: DeathSaves; after: DeathSaves;
@@ -256,6 +261,10 @@ export interface CharacterSheetProjection {
   starting_scores?: string;
   origin_results?: string[];
   creation_choices?: { kind: string; entry_id: string; label: string }[];
+  // Actions the character's species gives, and clockwork devices in reach.
+  species_actions?: { kind: string; entry_id: string; label: string }[];
+  // Cantrips a High Elf may take in place of its own on a Long Rest.
+  lineage_cantrips?: { id: string; name: string }[];
   paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
   // The feat selection fixture's grants: the saved feat or why none is open.
   feat_grants?: FeatGrantStatus[];
@@ -268,6 +277,7 @@ export interface CharacterSheetProjection {
   fall?: PendingFall;
   save_damage?: PendingSaveDamage;
   resistances?: ResistanceSource[];
+  senses?: { id: string; label: string; feet: number; source: string }[];
   economy?: SheetEconomy;
   transports?: SheetTransports;
   crafting?: SheetCrafting;
@@ -529,8 +539,13 @@ export interface CampaignProfile {
   political_complexity: string;
 }
 
-// One level 1 character's class choices: option IDs from CreationCatalogue.
+// One level 1 character's species and class choices: option IDs from
+// CreationCatalogue.
 export interface StartingChoices {
+  species?: string;
+  lineage?: string;
+  species_skill?: string;
+  spell_ability?: string;
   alignment: string;
   size: string;
   class_skills: string[];
@@ -550,6 +565,7 @@ export interface StartingChoices {
 export interface CreationOption {
   id: string;
   name: string;
+  summary?: string;
 }
 
 export interface CreationPick {
@@ -562,8 +578,11 @@ export interface CreationPick {
   extra?: { option: string; count: number };
 }
 
-// GET /campaigns/start/creation-options: what each class chooses at level 1.
+// GET /campaigns/start/creation-options: what each species and class chooses at
+// level 1. A species' spells are the ones it always has, by lineage or under ''
+// for every lineage; hit_points is what it adds to the level 1 maximum.
 export interface CreationCatalogue {
+  species: { id: string; name: string; summary: string; hit_points?: number; picks: CreationPick[]; spells?: Record<string, string[]> }[];
   classes: { id: string; name: string; hit_die: number; background: string; abilities: Record<string, number>; summary: string; picks: CreationPick[] }[];
   backgrounds: { id: string; name: string; skills: string[]; tool?: string; abilities: string[] }[];
   alignments: CreationOption[];
@@ -959,6 +978,7 @@ export interface ChapterResponse {
 
 export interface AttackReceipt {
   bless?: BlessRoll;
+  luck?: LuckReroll;
  rules_version: string;
  kind: 'martial-attack';
  weapon: string;
@@ -1085,7 +1105,7 @@ export interface SpeedReceipt {
 // Recorded only when Advantage or Disadvantage touched the player's Initiative roll.
 export interface InitiativeRoll {
  mode: 'ordinary' | 'advantage' | 'disadvantage'; dice: { sides: number; value: number; kept: boolean }[];
- advantage?: string[]; disadvantage?: string[]; source_ids: string[];
+ advantage?: string[]; disadvantage?: string[]; luck?: LuckReroll; source_ids: string[];
 }
 /** The player's open Savage Attacker choice: no damage has applied yet. */
 export interface SavageWindow {
@@ -1110,7 +1130,7 @@ export interface Encounter {
  // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words,
  // or with shield an NPC hit waiting for Shield, or with improve_fate an NPC hit waiting for Boon of Fate's Improve Fate, or with damaged an NPC hit already taken that Hellish Rebuke or Retaliation can answer,
  // or with familiar_ward a hit on the player's familiar waiting for Investment of the Chain Master's Resistance.
- reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; hunters_defense?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; shield?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; improve_fate?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; foe_spell?: { spell: string }; familiar_ward?: { index: number; ally_id: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string; target: string } } } };
+ reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; space_revision: string; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; hunters_defense?: boolean; storms_thunder?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; shield?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; improve_fate?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; foe_spell?: { spell: string }; familiar_ward?: { index: number; ally_id: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string; target: string } } } };
  npc_tactic?: string;
  space?: { distance_feet: number | null; line_of_sight: boolean | null; cover: string; revision: string };
  id: string;

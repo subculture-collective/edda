@@ -41,6 +41,8 @@ const RACE_STRENGTHS: Record<string, readonly string[]> = {
   'Half-Orc': ['Savage endurance', 'Intimidating presence'],
   Tiefling: ['Infernal resilience', 'Force of personality'],
   Dragonborn: ['Draconic breath weapon', 'Commanding presence'],
+  Goliath: ['Giant-kin strength', 'Steady endurance'],
+  Orc: ['Relentless endurance', 'Tireless drive'],
 };
 
 const CLASS_STRENGTHS: Record<string, readonly string[]> = {

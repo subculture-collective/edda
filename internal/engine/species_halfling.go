@@ -1,0 +1,35 @@
+package engine
+
+import (
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+)
+
+// luckDice are one confirmation's dice. They keep every reroll a Halfling's
+// Luck made with them, so each roll the action resolved shows in the result.
+type luckDice struct {
+	srd521.Dice
+	// self is the acting character's name: only its own new roll is shown.
+	self    string
+	rerolls []srd521.LuckReroll
+}
+
+// NoteLuck implements srd521.LuckNoter.
+func (d *luckDice) NoteLuck(r srd521.LuckReroll) {
+	if r.Creature == d.self {
+		r.Creature = ""
+	}
+	if r.Creature != "" {
+		r.New = 0
+	}
+	d.rerolls = append(d.rerolls, r)
+}
+
+func (d *luckDice) note() string {
+	var b strings.Builder
+	for _, r := range d.rerolls {
+		b.WriteString(" " + r.Note())
+	}
+	return b.String()
+}

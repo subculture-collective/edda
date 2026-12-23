@@ -394,7 +394,7 @@ export function CampaignCreatePage() {
     setCharacterGuidedForm(value);
     setCharacterGuidedError(null);
     const profile = buildCharacterProfileFromGuidedAttributes(value);
-    setCharacterProfile(catalogue ? { ...profile, rules_choices: { origin: 'Human', class: value.class, background: value.background, choices: startingChoices(catalogue, value.class, value.alignment, value.picks ?? {}) } } : profile);
+    setCharacterProfile(catalogue ? { ...profile, rules_choices: { origin: value.race, class: value.class, background: value.background, choices: startingChoices(catalogue, value, value.alignment, value.picks ?? {}) } } : profile);
     setWizardStep('confirmation');
   }
 
@@ -574,7 +574,7 @@ export function CampaignCreatePage() {
           <MethodPicker<CharacterCreationMethod>
             title="Choose how to create the hero"
             description={rulesMode === 'crunch'
-              ? 'The guided build makes a level 1 Human of any of the twelve classes. The interview makes one of two ready-made characters: a Human Soldier Fighter or a Human Acolyte Cleric.'
+              ? 'The guided build makes a level 1 character of any of the nine species and twelve classes. The interview makes one of two ready-made characters: a Human Soldier Fighter or a Human Acolyte Cleric.'
               : campaignName
                 ? `Campaign locked: ${campaignName}. Next, either talk through the character in an interview or build them from guided D&D-style attributes.`
                 : 'Choose how to create the hero who will enter the opening scene.'}
@@ -627,7 +627,7 @@ export function CampaignCreatePage() {
             inputPlaceholder="A scarred elven ranger who watches borders, trusts no throne, and still answers the call to defend the innocent…"
             emptyStateTitle="Starting interview"
             emptyStateMessage="The guide is opening the character interview and will ask the first question momentarily."
-            helperText={rulesMode === 'crunch' ? "The interview makes a ready-made Human Soldier Fighter or Human Acolyte Cleric. For another class, go back and choose the guided build. What you say about your character’s strengths gives no extra abilities. Going back keeps this interview." : "Failures keep the transcript and session state in place whenever possible."}
+            helperText={rulesMode === 'crunch' ? "The interview makes a ready-made Human Soldier Fighter or Human Acolyte Cleric. For another species or class, go back and choose the guided build. What you say about your character’s strengths gives no extra abilities. Going back keeps this interview." : "Failures keep the transcript and session state in place whenever possible."}
             errorMessage={characterInterviewError}
             isLoading={isStartingCharacterInterview || isSteppingCharacterInterview}
             autoFocus={characterInterviewTranscript.length > 0}
@@ -679,7 +679,7 @@ export function CampaignCreatePage() {
               ...characterProfile,
               rulesSummary: rulesMode === 'crunch' && supportsSRDBuild(characterProfile)
                 ? catalogue && characterProfile.rules_choices?.choices
-                  ? creationSummary(catalogue, characterProfile.rules_choices.class, characterProfile.background, characterProfile.rules_choices.choices)
+                  ? creationSummary(catalogue, { race: characterProfile.rules_choices.origin, class: characterProfile.rules_choices.class, background: characterProfile.background }, characterProfile.rules_choices.choices)
                   : characterProfile.concept.trim().toLowerCase() === 'human cleric'
  ? `SRD 5.2.1 Human Acolyte Cleric · standard array plus Acolyte +1 INT/WIS/CHA: STR 10, DEX 12, CON 14, INT 9, WIS 16, CHA 14 · AC ${clericEquipment[equipment].armorClass} · 10 HP · Wisdom casting +3 · level 1 slots 2/2 · prepared: Bless, Cure Wounds, Guiding Bolt, Shield of Faith · cantrips: Guidance, Sacred Flame, Thaumaturgy · Divine Order: Protector · Magic Initiate (Cleric; Wisdom): Light, Mending, Detect Magic (1 free use) · Skilled: Athletics, Survival, Nature · other skills: Insight, Religion, Medicine, Persuasion, Perception · Calligrapher’s Supplies, prayer book, Holy Symbol, 10 parchment sheets, robe, ${clericEquipment[equipment].summary}; Cure Wounds and Shield of Faith on self and the Magic Initiate Detect Magic free use are playable; other recorded spells and feat effects await implementation.`
  : 'SRD 5.2.1 Human Soldier Fighter · standard array plus Soldier +1 STR/DEX/CON: STR 16, DEX 15, CON 14, INT 8, WIS 10, CHA 12 · Savage Attacker and Skilled · AC 19 · 12 HP · proficiency +2 · initiative +2 · Second Wind 2/2 · skills: Athletics, Intimidation, Perception, Survival, Insight, History, Medicine, Nature · Dice Set proficiency · Defense style · mastery choices: Longsword, Greatsword, Javelin · chain mail, shield, longsword, greatsword, flail, 8 javelins, Dungeoneer’s Pack, 29 GP · Required choices complete; wider feat and mastery effects remain unavailable.'

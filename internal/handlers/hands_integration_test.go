@@ -152,7 +152,7 @@ func TestIntegrationOpportunityAttackUsesTheWeaponInHand(t *testing.T) {
 	if pending == nil || pending.WeaponID != mace {
 		t.Fatalf("trigger: %+v, want the Mace %s", pending, mace)
 	}
-	p, err := e.engine().PreviewFight(t.Context(), e.campaign, combat.EncounterReact, "")
+	p, err := e.engine().PreviewFight(t.Context(), e.campaign, game.ActionIntent{Kind: combat.EncounterReact})
 	e.must(err)
 	if !p.Available || p.Intent.EntryID != mace.String() || len(p.Targets) != 1 || p.Targets[0].ID != rival {
 		t.Fatalf("terminal reaction: %+v", p)

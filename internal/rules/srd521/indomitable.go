@@ -56,7 +56,7 @@ func IndomitableReason(sheet *CharacterSheet, dcKnown bool) string {
 // rerollFailedSave rolls the failed save again with the Fighter level added.
 // It returns the account, the new resolution and whether the new roll
 // succeeded. The caller saves the spent use.
-func rerollFailedSave(sheet *CharacterSheet, effect SaveDamage, conditions Conditions, dice Dice) (*IndomitableReroll, struct {
+func rerollFailedSave(sheet *CharacterSheet, effect SaveDamage, conditions Conditions, luckUsed bool, dice Dice) (*IndomitableReroll, struct {
 	receipt *CheckReceipt
 	success bool
 }, error) {
@@ -78,7 +78,7 @@ func rerollFailedSave(sheet *CharacterSheet, effect SaveDamage, conditions Condi
 	}
 	save := sheet.Saves[effect.Ability]
 	bonused.Saves[effect.Ability] = derived(append(append([]Term(nil), save.Derivation...), Term{Label: "Indomitable (Fighter level)", Value: level, SourceID: indomitableSource})...)
-	resolution, err := ResolveCheck(&bonused, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
+	resolution, err := ResolveCheck(&bonused, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions, LuckUsed: luckUsed}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, none, err
 	}

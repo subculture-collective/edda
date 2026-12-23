@@ -53,12 +53,13 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 	if err != nil {
 		return err
 	}
+	saver.against(srd521.ConditionFrightened)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
 	}
 	receipt := mummyGlareReceipt{Save: save, Outcome: "immune-to-condition", Source: srd521.MummyGlareSource}
-	note := fmt.Sprintf("Dreadful Glare: Wisdom saving throw %d against DC %d.", save.Total, save.DC)
+	note := fmt.Sprintf("Dreadful Glare: Wisdom saving throw %d against DC %d%s.", save.Total, save.DC, saver.from())
 	if save.Success {
 		if _, err = r.tx.Exec(ctx, `INSERT INTO srd521_mummy_glare_immunities(campaign_id,source_id,recipient_id,expires_at)
 		        VALUES($1,$2,$3,$4) ON CONFLICT(campaign_id,source_id,recipient_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,

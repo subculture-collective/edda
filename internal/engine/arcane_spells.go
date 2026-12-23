@@ -246,6 +246,13 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if err != nil {
 		return err
 	}
+	if actor := encounterActor(encounter, a.TargetID); actor != nil {
+		for _, instance := range actor.Instances {
+			if instance.ID == a.InstanceID {
+				saver.against(instance.Condition)
+			}
+		}
+	}
 	// Damage in a fight means the caster's side is still fighting the target.
 	saver.Save.Advantage = saver.Save.Advantage || damaged
 	save, err := saver.Save.Roll(r.dice)
@@ -274,21 +281,21 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	}
 	if damaged {
 		receipt.Trigger = "damage"
-		word := "fails the repeated %s save; %s holds."
+		word := "fails the repeated %s save%s; %s holds."
 		if ok {
 			encounter.EndAffliction(a.TargetID, a.CastID)
-			word = "succeeds on the repeated %s save: %s ends on it."
+			word = "succeeds on the repeated %s save%s: %s ends on it."
 		}
-		receipt.Reason = fmt.Sprintf("Taking damage, %s saves with Advantage. %s "+word, name, name, abilityLabel(a.Ability), label)
+		receipt.Reason = fmt.Sprintf("Taking damage, %s saves with Advantage. %s "+word, name, name, abilityLabel(a.Ability), saver.from(), label)
 	} else if ok {
 		encounter.EndAffliction(a.TargetID, a.CastID)
-		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save: %s ends on it.", name, abilityLabel(a.Ability), label)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save%s: %s ends on it.", name, abilityLabel(a.Ability), saver.from(), label)
 	} else {
 		held := "the spell"
 		if a.Source == srd521.QuasitScareSource {
 			held = label
 		}
-		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save and %s stays on it.", name, abilityLabel(a.Ability), held)
+		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save%s and %s stays on it.", name, abilityLabel(a.Ability), saver.from(), held)
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil

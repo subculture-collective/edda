@@ -126,7 +126,9 @@ type HeroicReceipt struct {
 // held flag, rolls the one d20 again and keeps the new face. The new total is
 // the old one with the die swapped, so a modifier or Bless d4 already added
 // stays. Declining rolls nothing and spends nothing.
-func ResolveHeroicInspiration(w HeroicWindow, held bool, choice string, dice Dice) (*HeroicReceipt, error) {
+// lucky says the character has a Halfling's Luck, which rerolls a new 1 unless
+// this D20 Test already used it.
+func ResolveHeroicInspiration(w HeroicWindow, held, lucky bool, choice string, dice Dice) (*HeroicReceipt, error) {
 	if !held || !HeroicAdapter(w.Role) || len(w.Receipt.Dice) != 1 {
 		return nil, fmt.Errorf("Heroic Inspiration is not available for this roll")
 	}
@@ -139,14 +141,14 @@ func ResolveHeroicInspiration(w HeroicWindow, held bool, choice string, dice Dic
 	default:
 		return nil, fmt.Errorf("choose to use or decline Heroic Inspiration")
 	}
-	if dice == nil {
-		return nil, fmt.Errorf("dice required")
+	faces, luck, err := rollD20s(1, roller{lucky: lucky && w.Receipt.Luck == nil}, dice)
+	if err != nil {
+		return nil, err
 	}
-	face := dice.Intn(20)
-	if face < 0 || face >= 20 {
-		return nil, fmt.Errorf("invalid d20")
+	if luck != nil {
+		r.Final.Luck = luck
 	}
-	r.HeldAfter, r.ReplacementDie = false, face+1
+	r.HeldAfter, r.ReplacementDie = false, faces[0]
 	r.Final.Dice[0].Value = r.ReplacementDie
 	r.Final.Total = w.Receipt.Total - r.OriginalDie + r.ReplacementDie
 	return r, nil

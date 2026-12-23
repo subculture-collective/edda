@@ -148,7 +148,7 @@ func TestRovingAddsTenFeetAndEqualClimbAndSwimSpeeds(t *testing.T) {
 	}
 	// Heavy armor withholds the bonus. The fixture allows none, so the helper
 	// is the proof, and a fixture in armor stays refused.
-	heavy := rangerSpeed(10, 20)
+	heavy := rangerSpeed(nil, 10, 20)
 	if heavy.Value != 40 {
 		t.Errorf("rangerSpeed %+v", heavy)
 	}

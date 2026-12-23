@@ -230,6 +230,15 @@ func GrapplingHands(encounter *combat.Encounter, player uuid.UUID) []string {
 	return hands
 }
 
+// GrapplerSize is the player's size for a Grapple or Shove: Large in Large
+// Form, or its declared size.
+func GrapplerSize(encounter *combat.Encounter, player uuid.UUID, declared string) string {
+	if slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == player && a.LargeForm }) {
+		return "large"
+	}
+	return declared
+}
+
 // unarmedTargetReason says why the choice can't be made against target.
 func unarmedTargetReason(encounter *combat.Encounter, player uuid.UUID, target MartialTarget, option string) string {
 	if srd521.UnarmedAttackRoll(option) {
@@ -239,6 +248,7 @@ func unarmedTargetReason(encounter *combat.Encounter, player uuid.UUID, target M
 	if err != nil {
 		return err.Error()
 	}
+	actorSize = GrapplerSize(encounter, player, actorSize)
 	if ok, err := srd521.UnarmedSizeAllows(actorSize, targetSize); err != nil {
 		return err.Error()
 	} else if !ok {
@@ -667,6 +677,11 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == srd521.OilDouse {
 		return combat.EncounterForgoAttack
 	}
+	// Dismantling a clockwork device is a Utilize action; the other species
+	// actions a fight allows take a Bonus Action.
+	if verb, _ := srd521.ParseClockworkEntry(intent.EntryID); intent.Kind == srd521.SpeciesAction && verb == "dismantle" {
+		return combat.EncounterUtilize
+	}
 	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); intent.Kind == srd521.MartialAttack && ok && o.TrueStrike != "" {
 		return srd521.SpellCast
 	}
@@ -714,9 +729,13 @@ func SpendKind(intent ActionIntent) string {
 		return combat.EncounterWildShapeAttack
 	}
 	// Dismissing Dragon Wings or restoring their use takes no action;
-	// manifesting them takes a Bonus Action.
-	if intent.Kind == combat.EncounterDragonWings && intent.EntryID != "" {
+	// manifesting them takes a Bonus Action. So with Draconic Flight.
+	if (intent.Kind == combat.EncounterDragonWings || intent.Kind == combat.EncounterDraconicFlight) && intent.EntryID != "" {
 		return combat.EncounterWingsFree
+	}
+	// Ending Large Form takes no action; starting it takes a Bonus Action.
+	if intent.Kind == combat.EncounterLargeForm && intent.EntryID != "" {
+		return combat.EncounterLargeFormFree
 	}
 	// The Light property's extra attack spends the Bonus Action, or with Nick
 	// nothing beyond the Attack action already taken.
@@ -730,7 +749,7 @@ func SpendKind(intent ActionIntent) string {
 	// Disengage or Hide with the Bonus Action.
 	if intent.Kind == combat.EncounterDash {
 		switch intent.EntryID {
-		case srd521.ExpeditiousRetreatEntry:
+		case srd521.ExpeditiousRetreatEntry, srd521.AdrenalineRushEntry:
 			return combat.EncounterBonusDash
 		case srd521.StepOfTheWindEntry:
 			return combat.EncounterStepDash

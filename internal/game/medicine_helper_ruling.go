@@ -67,7 +67,7 @@ func medicinePatient(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc
 		} `json:"srd521_creation"`
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(pc.Stats, &provenance) != nil || provenance.Origin.Origin != "Human" ||
+	if json.Unmarshal(pc.Stats, &provenance) != nil || srd521.SpeciesID(provenance.Origin.Origin) == "" ||
 		!(provenance.Build.Class == "cleric" && provenance.Origin.Background == "Acolyte" || provenance.Build.Class == "fighter" && provenance.Origin.Background == "Soldier") {
 		return false, nil
 	}

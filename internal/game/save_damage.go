@@ -112,6 +112,10 @@ func saveConditionNotes(ability string, conditions srd521.Conditions) (notes, so
 func saveDamageNotes(sheet *srd521.CharacterSheet, effect srd521.SaveDamage, conditions srd521.Conditions) (notes, sources []string) {
 	conditionNotes, conditionSources := saveConditionNotes(effect.Ability, conditions)
 	notes, sources = append(notes, conditionNotes...), append(sources, conditionSources...)
+	if name, source := srd521.SpeciesSaveAdvantage(sheet, effect.Ability, ""); name != "" {
+		notes = append(notes, "Advantage from "+name+": two d20s, keep the higher.")
+		sources = append(sources, source)
+	}
 	if effect.Ability == "dexterity" && srd521.HasFeature(sheet, srd521.FeatureDangerSense) {
 		switch {
 		case conditions.IsIncapacitated():
