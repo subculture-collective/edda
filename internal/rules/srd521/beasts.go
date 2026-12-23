@@ -192,6 +192,8 @@ type BeastAttack struct {
 	AttackerBane  string
 	// Sundering is a Sundering Blow's bonus to the roll.
 	Sundering int
+	// NoCritical names what turns a Critical Hit into a normal hit, or "".
+	NoCritical string
 }
 
 // ResolveBeastAttack rolls one attack of the configured action. A hit against
@@ -213,7 +215,7 @@ func ResolveBeastAttack(p BeastProfile, attack BeastAttack, dice Dice) (*AttackR
 	}
 	source := "animals/" + strings.TrimPrefix(m.ID, prefix+"animals/")
 	w := a.Attack
-	r, err := resolveAttackRoll("srd-5.2.1", a.Name, derived(term(m.Name+" attack", w.Bonus, source)), w.Damage.Modifier, w.Damage.Sides, w.DamageType, attack.ArmorClass, IncomingAttack{Advantage: attack.Advantage, Disadvantage: attack.Disadvantage, CriticalOnHit: attack.CriticalOnHit, AttackerBless: attack.AttackerBless, AttackerBane: attack.AttackerBane, Sundering: attack.Sundering}, dice)
+	r, err := resolveAttackRoll("srd-5.2.1", a.Name, derived(term(m.Name+" attack", w.Bonus, source)), w.Damage.Modifier, w.Damage.Sides, w.DamageType, attack.ArmorClass, IncomingAttack{Advantage: attack.Advantage, Disadvantage: attack.Disadvantage, CriticalOnHit: attack.CriticalOnHit, AttackerBless: attack.AttackerBless, AttackerBane: attack.AttackerBane, Sundering: attack.Sundering, NoCritical: attack.NoCritical}, dice)
 	if err != nil {
 		return nil, err
 	}

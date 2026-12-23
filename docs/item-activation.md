@@ -42,6 +42,24 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Ring of Resistance | no | Resistance to its damage type |
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
+| Ring of Swimming | no | a Swim Speed of 40 feet |
+| Stone of Good Luck (Luckstone) | yes | +1 to ability checks and saving throws |
+| Robe of Stars | yes | +1 to saving throws |
+| Boots of Elvenkind | no | Advantage on Dexterity (Stealth) checks |
+| Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks |
+| Eyes of the Eagle | no | Advantage on Wisdom (Perception) checks that rely on sight |
+| Gloves of Thievery | no | +5 to Dexterity (Sleight of Hand) checks |
+| Goggles of Night | no | Darkvision out to 60 feet, or 60 feet farther |
+| Periapt of Proof against Poison | yes | Immunity to Poison damage and the Poisoned condition |
+| Brooch of Shielding, Boots of the Winterlands | yes | Resistance to Force, or to Cold damage |
+| Ioun Stone of Agility, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
+| Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
+| Ioun Stone of Protection | yes | +1 to Armor Class |
+| Sentinel Shield | no | Advantage on Initiative rolls and Wisdom (Perception) checks |
+| Adamantine armor | no | a Critical Hit against you is a normal hit |
+| Mithral armor | no | no Strength requirement and no Disadvantage on Stealth |
+| Elven Chain | no | +1 to Armor Class, and you count as trained with it |
+| Dwarven Plate, Glamoured Studded Leather | no | +2, or +1, to Armor Class |
 | Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
 | Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-an-item) |
 | Wand of Fireballs, Lightning Bolts, Paralysis or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
@@ -55,7 +73,9 @@ from](hands.md), with the same time and training. A magic weapon or a wand is
 held and put away like any weapon. A ring, cloak, belt or other worn item goes
 on or off outside encounters and takes no time, since the source gives none. You
 can wear one cloak, one pair of gloves or gauntlets, one pair of bracers, one pair
-of lenses and one item of headwear; the source sets no limit for rings and belts.
+of lenses or goggles, one pair of boots and one item of headwear, and have three Ioun
+Stones in orbit; the source sets no limit for rings and belts. A Luckstone is put on
+like a ring, though you only carry it.
 
 An item can come from the story, a [purchase](coin-actions.md#magic-items) or
 [crafting](crafting-actions.md). `ReadMagicItem`
@@ -273,6 +293,14 @@ after any confirmed action. The receipt lists the recharges (`item_recharges` or
   Enchantment.
 - The greater Crystal Balls cast Scrying only. What they add at the spell's sensor
   (Detect Thoughts, telepathy and Suggestion, Truesight) is not played.
+- Some worn items lack a property: Dwarven Plate's Reaction against being moved,
+  Glamoured Studded Leather's appearance, the Cloak of Elvenkind's Disadvantage on
+  checks to notice you, the Boots of the Winterlands' footing on ice, and the Robe of
+  Stars' stars and Astral travel.
+- The Periapt of Proof against Poison keeps a new Poisoned condition away. One you
+  already had when you put it on stays.
+- An Ioun Stone goes up and comes down outside encounters, in no time. One whose
+  attunement ends stays up without effect.
 - The Helm of Telepathy's telepathy is told to the player and the storyteller. No
   action sends a message by it.
 - Metamagic doesn't change a spell cast from an item.

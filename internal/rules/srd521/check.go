@@ -239,6 +239,17 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, labels...)
 		receipt.SourceIDs = append(receipt.SourceIDs, wardSources...)
 	}
+	if check.Kind == AbilityCheck {
+		for _, roll := range []string{check.Skill, AdvantageSight} {
+			item, has := sheet.itemAdvantage[roll]
+			if !has || roll == AdvantageSight && (check.Skill != "perception" || !check.Senses.Sight) {
+				continue
+			}
+			check.Advantage = true
+			receipt.AdvantageFrom = append(receipt.AdvantageFrom, item.Label)
+			receipt.SourceIDs = append(receipt.SourceIDs, item.SourceID)
+		}
+	}
 	if EldritchMindApplies(sheet, check) {
 		check.Advantage = true
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, EldritchMindAdvantage)
@@ -475,6 +486,9 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 		return Value{}, nil, fmt.Errorf("unsupported test kind")
 	}
 	modifier.Derivation = append([]Term(nil), modifier.Derivation...)
+	if check.Kind == AbilityCheck && check.Skill == "" && len(sheet.checkBonus) > 0 {
+		modifier = derived(append(modifier.Derivation, sheet.checkBonus...)...)
+	}
 	if check.Kind == AbilityCheck && check.Skill == "" && (check.trainedTool || !check.catalogueTool && check.Tool == ThievesToolsID && thievesToolsProficient(sheet)) {
 		label := "Thieves’ Tools proficiency"
 		if check.catalogueTool {

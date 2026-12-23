@@ -206,6 +206,15 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if wards.MindBlank != "" && hasType("psychic") {
 		immune = append(immune, srd521.PsychicImmunity(dropType("psychic")))
 	}
+	if hasType("poison") {
+		item, err := wornImmunity(ctx, tx, campaignID, actorID, "poison")
+		if err != nil {
+			return nil, err
+		}
+		if item != "" {
+			immune = append(immune, srd521.ItemImmunity(item, "poison", dropType("poison")))
+		}
+	}
 	if hasType("thunder") {
 		silent, err := game.InSilence(ctx, tx, campaignID, actorID)
 		if err != nil {

@@ -85,11 +85,18 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return refuse("In a Wild Shape form you can't change what you wear: leave the form first.")
 	}
 	if on {
+		stones := 0
 		for _, other := range records {
 			worn, ok := srd521.ReadMagicItem(other.Properties)
+			if ok && other.Equipped && worn.Family == srd521.IounStoneID {
+				stones++
+			}
 			if ok && other.Equipped && worn.WornGear() && item.Slot() != "" && worn.Slot() == item.Slot() {
 				return refuse(fmt.Sprintf("Take off the %s first: you can wear only one %s.", worn.Name, item.Slot()))
 			}
+		}
+		if item.Family == srd521.IounStoneID && stones >= srd521.MaxIounStones {
+			return refuse(fmt.Sprintf("Take one down first: %d Ioun Stones can orbit your head at once.", srd521.MaxIounStones))
 		}
 		reason, err := stowedReason(ctx, database, campaign.ID, pc.ID, id, item.Name, lock)
 		if err != nil {

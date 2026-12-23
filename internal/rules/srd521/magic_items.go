@@ -62,6 +62,24 @@ type wornEffect struct {
 	// ignore Half Cover.
 	spellAttack   int
 	pastHalfCover bool
+
+	// The rest are worn_effects.go's. checks is a bonus to every ability check,
+	// and skillBonus one to checks with skill.
+	checks, skillBonus int
+	skill              string
+	// raise adds to ability, to a maximum of 20.
+	raise int
+	// advantage are the skills it gives Advantage on, Initiative or sight.
+	advantage []string
+	// darkvision adds feet to the wearer's, and swim is a Swim Speed.
+	darkvision, swim int
+	// immune are the damage types and conditions the wearer is immune to.
+	immune []string
+	// light armor asks for no Strength and is quiet, trained armor needs no
+	// training, and noCritical armor turns a Critical Hit into a normal one.
+	light, trained, noCritical bool
+	// gives says what it does, where the rest of this record doesn't.
+	gives string
 }
 
 // text says what a held item gives, or "".
@@ -84,7 +102,7 @@ const (
 	slotGloves   = "pair of gloves or gauntlets"
 	slotBracers  = "pair of bracers"
 	slotHeadwear = "item of headwear"
-	slotLenses   = "pair of lenses"
+	slotLenses   = "pair of lenses or goggles"
 )
 
 // wornEffects are the worn items Edda plays, by family or family/variant.
@@ -169,6 +187,16 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 			m.Bonus = n
 			m.Name = fmt.Sprintf("+%d %s", n, base.Name)
 		}
+		switch {
+		case m.Family == MithralArmorID, m.Family == AdamantineArmorID:
+			m.Name = strings.TrimSuffix(listing.Name, "Armor") + base.Name
+		case m.Family == SentinelShieldID, m.Family == GlamouredLeatherID, m.Family == ElvenChainID && m.Base == "chain-mail", m.Family == DwarvenPlateID && m.Base == "plate-armor":
+			m.Name = listing.Name
+		case m.Family == ElvenChainID:
+			m.Name = "Elven Chain Shirt"
+		case m.Family == DwarvenPlateID:
+			m.Name = "Dwarven Half Plate"
+		}
 		if m.Family == ArmorOfResistanceID && m.Resistance != "" {
 			m.Name = base.Name + " of " + titleWord(m.Resistance) + " Resistance"
 		}
@@ -241,7 +269,7 @@ func (m MagicItem) passive() (wornEffect, bool) {
 	if m.Family == WandOfTheWarMageID {
 		return wornEffect{attune: true, spellAttack: m.Bonus, pastHalfCover: true}, true
 	}
-	if held := spellItems[m.Family].held; held != (wornEffect{}) {
+	if held := spellItems[m.Family].held; held.text() != "" {
 		held.attune = true
 		return held, true
 	}
@@ -328,6 +356,8 @@ func (m MagicItem) Gives() string {
 	}
 	if e, ok := m.worn(); ok {
 		switch {
+		case e.gives != "":
+			text = e.gives
 		case m.Family == magicShieldFamily:
 			text = fmt.Sprintf("+%d to Armor Class beside the Shield's own +2 while you hold it", m.Bonus)
 		case m.Family == magicArmorFamily:
@@ -477,7 +507,7 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 	trained := slices.Contains(ArmorTraining(readBuild(stats)), "shields")
 	seen := map[string]bool{}
 	for _, i := range items {
-		kind := i.Family
+		kind := i.Family + "/" + i.Variant
 		if i.effect.resist {
 			kind += "/" + i.Resistance
 		}
@@ -497,18 +527,23 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 				sheet.Saves[name] = derived(append(slices.Clone(save.Derivation), Term{Label: i.Name, Value: i.effect.saves, SourceID: source})...)
 			}
 		}
-		if own := sheet.Abilities[i.effect.ability]; i.effect.score > own.Score {
+		own, score := sheet.Abilities[i.effect.ability], i.effect.score
+		if i.effect.raise > 0 {
+			score = min(iounHighest, own.Score+i.effect.raise)
+		}
+		if score > own.Score {
 			if sheet.ownScores == nil {
 				sheet.ownScores = map[string]int{}
 			}
 			if _, set := sheet.ownScores[i.effect.ability]; !set {
 				sheet.ownScores[i.effect.ability] = own.Score
 			}
-			shiftAbility(sheet, i.effect.ability, i.effect.score, fmt.Sprintf("%s: %s %d", i.Name, abilityLabels[i.effect.ability], i.effect.score), source)
+			shiftAbility(sheet, i.effect.ability, score, fmt.Sprintf("%s: %s %d", i.Name, abilityLabels[i.effect.ability], score), source)
 		}
+		applyWornBonuses(sheet, i, source)
 		if i.effect.resist || i.effect.damage != "" {
 			ends := "when you take it off or your attunement to it ends"
-			if i.effect.damage != "" {
+			if _, held := i.handItem(); held {
 				ends = "when you put it away or your attunement to it ends"
 			}
 			sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "worn-item:" + i.id, DamageType: cmp.Or(i.effect.damage, i.Resistance), Name: i.Name, Origin: "magic item", Ends: ends})
@@ -538,7 +573,7 @@ func setAsideWornItems(sheet *CharacterSheet) {
 			return false
 		}
 		_, worn := wornEffects[family]
-		return worn || family == GiantStrengthBeltID || family == magicArmorFamily || family == magicShieldFamily
+		return worn || family == GiantStrengthBeltID || family == IounStoneID || family == magicArmorFamily || family == magicShieldFamily
 	}
 	without := func(v Value) Value {
 		if !slices.ContainsFunc(v.Derivation, item) {
@@ -550,6 +585,7 @@ func setAsideWornItems(sheet *CharacterSheet) {
 		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
 	}
 	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
+	sheet.checkBonus, sheet.itemAdvantage, sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = nil, nil, "", false, false
 	for name, v := range sheet.Saves {
 		sheet.Saves[name] = without(v)
 	}

@@ -52,8 +52,8 @@ func armorCastGate(ctx context.Context, database statedb.DBTX, campaign domain.C
 }
 
 // armorCheckNote adds to a preview the Disadvantage the worn armor gives the
-// check, saving throw or Initiative the action rolls. An attack roll's preview
-// names it with the roll's other circumstances.
+// check, saving throw or Initiative the action rolls, and the Advantage a worn
+// item gives it. An attack roll's preview names it with the roll's other circumstances.
 func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) error {
 	ability, skill, roll := intent.Ability, intent.Skill, "this roll"
 	switch intent.Kind {
@@ -83,6 +83,26 @@ func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.
 	if reasons := sheet.ArmorDisadvantage(ability, skill); len(reasons) > 0 {
 		result.Preview.Options = append(result.Preview.Options, "Disadvantage on "+roll+" ("+strings.Join(reasons, "; ")+"): roll two d20s and keep the lower.")
 		result.Preview.SourceIDs = append(result.Preview.SourceIDs, sheet.ArmorSource())
+	}
+	for _, helps := range itemRolls(intent, skill) {
+		if item, has := sheet.ItemAdvantage(helps); has {
+			result.Preview.Options = append(result.Preview.Options, "Advantage on "+roll+" ("+item.Label+"): roll two d20s and keep the higher.")
+			result.Preview.SourceIDs = append(result.Preview.SourceIDs, item.SourceID)
+			break
+		}
+	}
+	return nil
+}
+
+// itemRolls are the rolls of an action a worn item can give Advantage on.
+func itemRolls(intent ActionIntent, skill string) []string {
+	switch _, sight := SightPerceptionTarget(intent.EntryID); {
+	case intent.Kind == combat.EncounterStart:
+		return []string{srd521.AdvantageInitiative}
+	case intent.Kind == srd521.AbilityCheck && sight:
+		return []string{"perception", srd521.AdvantageSight}
+	case intent.Kind == srd521.AbilityCheck || intent.Kind == combat.EncounterHide:
+		return []string{skill}
 	}
 	return nil
 }

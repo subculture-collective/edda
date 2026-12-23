@@ -46,8 +46,8 @@ func applyArmorPenalties(sheet *CharacterSheet, stats []byte) {
 		return
 	}
 	name := armorNames[worn.Armor]
-	sheet.armor = wornArmor{name: name, source: prefix + "armor/" + worn.Armor, loud: armor.StealthDisadvantage, untrained: !slices.Contains(trained, armor.ArmorCategory)}
-	if sheet.Abilities["strength"].Score < armor.StrengthRequirement {
+	sheet.armor = wornArmor{name: name, source: prefix + "armor/" + worn.Armor, loud: armor.StealthDisadvantage && !sheet.lightArmor, untrained: !sheet.trainedArmor && !slices.Contains(trained, armor.ArmorCategory)}
+	if !sheet.lightArmor && sheet.Abilities["strength"].Score < armor.StrengthRequirement {
 		reduceSpeed(sheet, b, Term{Label: fmt.Sprintf("%s (Strength under %d)", name, armor.StrengthRequirement), Value: -armorStrengthFeet, SourceID: sheet.armor.source})
 		sheet.ArmorPenalties = append(sheet.ArmorPenalties, fmt.Sprintf("%s takes %d feet from your Speed: your Strength is under %d.", name, armorStrengthFeet, armor.StrengthRequirement))
 	}

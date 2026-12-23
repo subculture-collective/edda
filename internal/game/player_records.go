@@ -358,6 +358,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		if enhanced != "" {
 			sources = append(sources, srd521.PerceptionSource{Label: srd521.EnhanceAdvantage, SourceID: srd521.EnhanceSource, Effect: srd521.PerceptionAdvantage})
 		}
+		if item, has := sheet.ItemAdvantage("perception"); has {
+			sources = append(sources, srd521.PerceptionSource{Label: item.Label, SourceID: item.SourceID, Effect: srd521.PerceptionAdvantage})
+		}
 		sheet.PassivePerception = srd521.ProjectPassivePerception(sheet.Skills["perception"], sources...)
 	}
 	if err := ApplySpeciesActions(ctx, database, campaignID, actor, sheet, now); err != nil {

@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 136 | 41 | 336 | 513 |
-| Mechanic keys | 174 | 217 | 944 | 1,335 |
+| Variants | 146 | 55 | 312 | 513 |
+| Mechanic keys | 188 | 244 | 903 | 1,335 |
 
 What runs today:
 
@@ -78,8 +78,10 @@ What runs today:
     Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
     Staffs of Fire and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helm of Comprehending
-    Languages, Medallion of Thoughts, Rings of Animal Influence and Water Walking,
-    and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
+    Languages, Medallion of Thoughts, Rings of Animal Influence, Swimming and Water
+    Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
+    Elvenkind, Eyes of the Eagle, Gloves of Thievery, Goggles of Night, the
+    Luckstone and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
     can copy it into a spellbook. A spell Edda doesn't play yet stays with that
     spell's own item;
   - partial, because the damage type must be recorded on the item: Ring of
@@ -87,6 +89,11 @@ What runs today:
   - partial because they cast their spells and lack something else: the Crystal
     Balls of Mind Reading, Telepathy and True Seeing, the Helm of Telepathy, and the
     Staffs of Charming, Frost, Swarming Insects and the Woodlands;
+  - partial because they are worn and lack one of their properties: Dwarven Plate,
+    Glamoured Studded Leather, Cloak of Elvenkind, Boots of the Winterlands, Brooch
+    of Shielding, Periapt of Proof against Poison, Robe of Stars, and the Ioun
+    Stones of Agility, Awareness, Insight, Intellect, Leadership, Protection and
+    Strength;
   - partial for other gaps: Wand of Magic Detection.
 
 - **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).

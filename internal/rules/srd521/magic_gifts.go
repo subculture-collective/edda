@@ -72,6 +72,9 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 		} else if item.Base == "" && item.Resistance == "" {
 			spellings = append(spellings, item.Listing.Name)
 		}
+		if item.Family == LuckstoneID {
+			spellings = append(spellings, "Luckstone", "Stone of Good Luck")
+		}
 		for _, alias := range equipmentAliases[base.Name] {
 			spellings = append(spellings, strings.Replace(item.Name, base.Name, alias, 1))
 		}
@@ -177,4 +180,18 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 
 // PlayedMagicItems names the magic items the storyteller can give, for its
 // tool.
-const PlayedMagicItems = "+1, +2 or +3 and a weapon, a suit of armor or Shield (+1 Longsword); Greater, Superior or Supreme Healing Potion; Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once; Cloak of Protection; Gauntlets of Ogre Power; Headband of Intellect; Ring of Jumping; Wand of Magic Detection; Wand of Magic Missiles; Wand of Binding; Wand of Fear; Wand of Fireballs; Wand of Lightning Bolts; Wand of Paralysis; Wand of Web; Bracers of Defense; Ring of Protection; Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing; Belt of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength"
+func PlayedMagicItems() string {
+	names := []string{
+		"+1, +2 or +3 and a weapon, a suit of armor, a Shield or Wand of the War Mage (+1 Longsword)", "Mithral or Adamantine and a suit of armor (Mithral Chain Mail)", "Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing",
+		"Greater, Superior or Supreme Healing Potion", "Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once", "Belt of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength",
+	}
+	gifts, _ := magicGifts()
+	single := map[string]bool{}
+	for _, gift := range gifts {
+		item := gift.Item
+		if item.Name == item.Listing.Name && gift.Permanent() && item.Family != GiantStrengthBeltID && item.Family != magicWeaponFamily {
+			single[item.Name] = true
+		}
+	}
+	return strings.Join(append(names, slices.Sorted(maps.Keys(single))...), "; ")
+}

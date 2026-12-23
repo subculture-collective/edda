@@ -217,6 +217,16 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 			immunities = []string{instance.Condition}
 		}
 	}
+	// A worn magic item, such as a Periapt of Proof against Poison.
+	if player {
+		item, err := wornImmunity(ctx, tx, campaignID, creatureID, instance.Condition)
+		if err != nil {
+			return nil, err
+		}
+		if item != "" {
+			immunities = append(immunities, instance.Condition)
+		}
+	}
 	// Aura of Courage: a Paladin of level 10 or more that is not Incapacitated
 	// is immune to Frightened. The instance already held stays (suppressed).
 	if player && instance.Condition == srd521.ConditionFrightened && actor != nil && actor.Courage && !before.IsIncapacitated() {

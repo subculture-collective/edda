@@ -104,6 +104,13 @@ type CharacterSheet struct {
 	// pastHalfCover says those rolls ignore Half Cover.
 	spellAttack   []Term
 	pastHalfCover bool
+	// checkBonus are the bonuses worn magic items add to every ability check, which
+	// Skills already hold. itemAdvantage names the item behind each roll with
+	// Advantage. noCritical, lightArmor and trainedArmor are worn_effects.go's.
+	checkBonus               []Term
+	itemAdvantage            map[string]Term
+	noCritical               string
+	lightArmor, trainedArmor bool
 	// armor is what the worn armor costs, and ArmorPenalties says it in words
 	// (armor_penalties.go).
 	armor wornArmor

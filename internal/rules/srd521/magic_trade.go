@@ -108,6 +108,10 @@ func listMagic[D any](index map[string]MagicListing, load func() (ItemSourceBatc
 				if f.Base != nil {
 					listing.baseOptions, listing.excluded = f.Base.Options, f.Base.Excluded
 				}
+				// The source names an Ioun Stone's variant only by what it gives.
+				if listing.family == IounStoneID {
+					listing.Name = "Ioun Stone of " + v.Name
+				}
 				index[v.ID] = listing
 			}
 		}
