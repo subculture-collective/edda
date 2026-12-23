@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -53,8 +54,29 @@ type wornEffect struct {
 	// score is what the item sets ability to, if that is higher.
 	ability string
 	score   int
-	// resist says the record's own damage type is resisted.
+	// resist says the record's own damage type is resisted, and damage is one the
+	// item always resists.
 	resist bool
+	damage string
+	// spellAttack is a bonus to spell attack rolls, and pastHalfCover says they
+	// ignore Half Cover.
+	spellAttack   int
+	pastHalfCover bool
+}
+
+// text says what a held item gives, or "".
+func (e wornEffect) text() string {
+	var gives []string
+	if e.spellAttack > 0 {
+		gives = append(gives, fmt.Sprintf("%+d to spell attack rolls", e.spellAttack))
+	}
+	if e.pastHalfCover {
+		gives = append(gives, "your spell attacks ignore Half Cover")
+	}
+	if e.damage != "" {
+		gives = append(gives, "Resistance to "+titleWord(e.damage)+" damage")
+	}
+	return strings.Join(gives, " and ")
 }
 
 const (
@@ -154,6 +176,10 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 	if record.ID != "" && record.ID != m.Slug() {
 		return MagicItem{}, false
 	}
+	if m.Family == WandOfTheWarMageID {
+		m.Bonus, _ = strconv.Atoi(strings.TrimPrefix(variant, "plus-"))
+		m.Name = fmt.Sprintf("+%d Wand of the War Mage", m.Bonus)
+	}
 	if m.Family == RingOfResistanceID && m.Resistance != "" {
 		m.Name = "Ring of " + titleWord(m.Resistance) + " Resistance"
 	}
@@ -207,6 +233,21 @@ func (m MagicItem) worn() (wornEffect, bool) {
 	return wornEffect{}, false
 }
 
+// passive is what the item gives while it is worn or held.
+func (m MagicItem) passive() (wornEffect, bool) {
+	if e, ok := m.worn(); ok {
+		return e, true
+	}
+	if m.Family == WandOfTheWarMageID {
+		return wornEffect{attune: true, spellAttack: m.Bonus, pastHalfCover: true}, true
+	}
+	if held := spellItems[m.Family].held; held != (wornEffect{}) {
+		held.attune = true
+		return held, true
+	}
+	return wornEffect{}, false
+}
+
 // Armor reports magic armor or a magic Shield Edda plays, which is put on and
 // taken off like the armor it is made from.
 func (m MagicItem) Armor() bool {
@@ -230,20 +271,25 @@ func (m MagicItem) Slot() string {
 // NeedsAttunement reports an item that gives nothing until its wearer is
 // attuned to it.
 func (m MagicItem) NeedsAttunement() bool {
-	e, ok := m.worn()
+	e, ok := m.passive()
 	return ok && e.attune || IsSpellItem(m.Family) && !spellItems[m.Family].open
 }
 
 // handItem is what a magic item is in the hand: a +1, +2 or +3 weapon, or a
-// wand or rod Edda plays, which can also be an Arcane Focus.
+// wand, rod or staff Edda plays, which is also an Arcane Focus. A staff is a
+// Quarterstaff as well.
 func (m MagicItem) handItem() (HandItem, bool) {
 	if m.Family == magicWeaponFamily {
 		weapon, ok := LookupWeapon(m.Base)
 		return HandItem{Slug: m.Base, Name: m.Name, Weapon: weapon.ID, SourceID: m.Listing.Identity}, ok
 	}
 	item, casts := spellItems[m.Family]
-	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID || casts && item.place == placeHeld {
-		return HandItem{Slug: m.Family, Name: m.Name, Focus: FocusArcane, SourceID: m.Listing.Identity}, true
+	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID || m.Family == WandOfTheWarMageID || casts && item.place == placeHeld {
+		hand := HandItem{Slug: m.Family, Name: m.Name, Focus: FocusArcane, SourceID: m.Listing.Identity}
+		if item.staff {
+			hand.Weapon = focusStaff
+		}
+		return hand, true
 	}
 	return HandItem{}, false
 }
@@ -262,10 +308,14 @@ func (m MagicItem) Usable() bool {
 }
 
 // WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
-// any other record.
+// any other record. A staff gives its own only to whoever is attuned to it.
 func WeaponBonus(properties []byte) int {
-	if m, ok := ReadMagicItem(properties); ok && m.Family == magicWeaponFamily {
+	m, ok := ReadMagicItem(properties)
+	switch {
+	case ok && m.Family == magicWeaponFamily:
 		return m.Bonus
+	case ok && m.Attuned:
+		return spellItems[m.Family].weapon
 	}
 	return 0
 }
@@ -299,6 +349,9 @@ func (m MagicItem) Gives() string {
 		return text
 	}
 	switch m.Family {
+	case WandOfTheWarMageID:
+		e, _ := m.passive()
+		return e.text() + " while you hold it; you must be attuned to it"
 	case SpellScrollID:
 		if m.Scroll != nil {
 			cast := "at level " + strconv.Itoa(m.Scroll.Level)
@@ -367,7 +420,7 @@ func readWornItems(stats []byte) ([]wornItem, error) {
 		if !ok {
 			continue
 		}
-		if e, ok := m.worn(); ok {
+		if e, ok := m.passive(); ok {
 			items = append(items, wornItem{m, row.ID, e})
 		}
 	}
@@ -453,9 +506,17 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 			}
 			shiftAbility(sheet, i.effect.ability, i.effect.score, fmt.Sprintf("%s: %s %d", i.Name, abilityLabels[i.effect.ability], i.effect.score), source)
 		}
-		if i.effect.resist {
-			sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "worn-item:" + i.id, DamageType: i.Resistance, Name: i.Name, Origin: "magic item", Ends: "when you take it off or your attunement to it ends"})
+		if i.effect.resist || i.effect.damage != "" {
+			ends := "when you take it off or your attunement to it ends"
+			if i.effect.damage != "" {
+				ends = "when you put it away or your attunement to it ends"
+			}
+			sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "worn-item:" + i.id, DamageType: cmp.Or(i.effect.damage, i.Resistance), Name: i.Name, Origin: "magic item", Ends: ends})
 		}
+		if i.effect.spellAttack > 0 {
+			sheet.spellAttack = append(sheet.spellAttack, Term{Label: i.Name, Value: i.effect.spellAttack, SourceID: source})
+		}
+		sheet.pastHalfCover = sheet.pastHalfCover || i.effect.pastHalfCover
 	}
 	return nil
 }
@@ -488,7 +549,7 @@ func setAsideWornItems(sheet *CharacterSheet) {
 	for name, a := range sheet.Abilities {
 		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
 	}
-	sheet.ownScores = nil
+	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
 	for name, v := range sheet.Saves {
 		sheet.Saves[name] = without(v)
 	}

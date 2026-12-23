@@ -56,6 +56,9 @@ func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if use.Destroyed() {
 		return use, destroyItem(ctx, tx, campaign, pc.ID, item.ID)
 	}
+	if use.Plain {
+		return use, plainStaff(ctx, tx, campaign, pc.ID, item.ID)
+	}
 	keys := map[string]any{}
 	if item.Casting.Charges > 0 {
 		keys[srd521.ItemChargesKey] = use.After
@@ -67,6 +70,16 @@ func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		return use, nil
 	}
 	return use, setItemProperties(ctx, tx, campaign, pc.ID, item.ID, keys)
+}
+
+// plainStaff turns a staff that lost its magic into an ordinary Quarterstaff in
+// the same hand.
+func plainStaff(ctx context.Context, tx pgx.Tx, campaign, actor, item uuid.UUID) error {
+	tag, err := tx.Exec(ctx, `UPDATE items SET name='Quarterstaff',description=NULL,rarity='common',properties='{"srd521_id":"quarterstaff"}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, item, campaign, actor)
+	if err == nil && tag.RowsAffected() != 1 {
+		err = ErrActionRefresh
+	}
+	return err
 }
 
 // castReaction casts a Reaction spell in its window: with the spell slot the

@@ -238,6 +238,7 @@ var attunableItems = sync.OnceValue(func() map[string]bool {
 			families[family] = true
 		}
 	}
+	families[WandOfTheWarMageID] = true
 	for family, item := range spellItems {
 		if !item.open {
 			families[family] = true

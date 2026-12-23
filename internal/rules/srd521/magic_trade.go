@@ -51,6 +51,9 @@ func (l MagicListing) ItemType() string {
 	switch l.Category {
 	case "weapon", "armor":
 		return l.Category
+	case "staff":
+		// A staff is also a Quarterstaff.
+		return "weapon"
 	case "potion":
 		return "consumable"
 	}

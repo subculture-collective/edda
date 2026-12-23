@@ -71,7 +71,7 @@ func resolveSeekingDecision(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	if err != nil {
 		return nil, "", "", "", err
 	}
-	ac, err := spellAttackArmorClass(ctx, tx, campaignID, *t, enc, now)
+	ac, err := spellAttackArmorClass(ctx, tx, campaignID, sheet, *t, enc, now)
 	if err != nil {
 		return nil, "", "", "", err
 	}

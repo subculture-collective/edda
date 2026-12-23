@@ -580,6 +580,9 @@ func ResolveChoiceSpellAttack(sheet *CharacterSheet, spell CohortSpell, level, s
 	}
 	facts = withInnateAdvantage(sheet, facts)
 	modifier := SpellAttackModifier(sheet)
+	if len(sheet.spellAttack) > 0 {
+		modifier = derived(append(slices.Clone(modifier.Derivation), sheet.spellAttack...)...)
+	}
 	facts.lucky = HasLuck(sheet)
 	attack, err := resolveAttackRoll(sheet.RulesVersion, spell.Label, withExhaustion(sheet, modifier), 0, 0, cantrip.Type, armorClass, facts, dice)
 	if err != nil {

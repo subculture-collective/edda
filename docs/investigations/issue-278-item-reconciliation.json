@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 345,
-   "supported": 131,
-   "partial": 37
+   "unavailable": 336,
+   "supported": 136,
+   "partial": 41
   },
   "mechanic_keys": {
-   "unavailable": 967,
-   "partial": 200,
-   "supported": 168
+   "unavailable": 944,
+   "partial": 217,
+   "supported": 174
   }
  },
  "deduplication": {
@@ -555,10 +555,7 @@
     "srd-5.2.1:content/items/wand-of-enemy-detection/variant/standard",
     "srd-5.2.1:content/items/wand-of-magic-detection/variant/standard",
     "srd-5.2.1:content/items/wand-of-secrets/variant/standard",
-    "srd-5.2.1:content/items/wand-of-wonder/variant/standard",
-    "srd-5.2.1:content/items/wand-of-the-war-mage-1-2-or-3/variant/plus-1",
-    "srd-5.2.1:content/items/wand-of-the-war-mage-1-2-or-3/variant/plus-2",
-    "srd-5.2.1:content/items/wand-of-the-war-mage-1-2-or-3/variant/plus-3"
+    "srd-5.2.1:content/items/wand-of-wonder/variant/standard"
    ],
    "pages": [
     250,
@@ -571,9 +568,7 @@
    "scope": "Cast each staff's spell list from its charges through the spell cohort, with dawn recharge and the last-charge roll.",
    "records": [
     "srd-5.2.1:content/items/staff-of-charming/variant/standard",
-    "srd-5.2.1:content/items/staff-of-fire/variant/standard",
     "srd-5.2.1:content/items/staff-of-frost/variant/standard",
-    "srd-5.2.1:content/items/staff-of-healing/variant/standard",
     "srd-5.2.1:content/items/staff-of-swarming-insects/variant/standard",
     "srd-5.2.1:content/items/staff-of-thunder-and-lightning/variant/standard",
     "srd-5.2.1:content/items/staff-of-withering/variant/standard",
@@ -8113,7 +8108,30 @@
     "save.resist-enchantment-once-until-dawn",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo",
+     "internal/rules/srd521/hands.go:ReadHandItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestStaffsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsOfferTheirSpells",
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
+    ]
+   },
+   "gaps": [
+    "Reflect Enchantment and Resist Enchantment are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I25",
@@ -8138,13 +8156,28 @@
     "spell.uses-your-save-dc",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I25",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo",
+     "internal/rules/srd521/hands.go:ReadHandItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestStaffsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffOfFire",
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/staff-of-frost/variant/standard",
@@ -8163,7 +8196,30 @@
     "spell.uses-your-save-dc",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo",
+     "internal/rules/srd521/hands.go:ReadHandItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestStaffsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsOfferTheirSpells",
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
+    ]
+   },
+   "gaps": [
+    "Wall of Ice is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I25",
@@ -8189,13 +8245,28 @@
     "spell.uses-your-spellcasting-modifier",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I25",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo",
+     "internal/rules/srd521/hands.go:ReadHandItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestStaffsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffOfHealing",
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/staff-of-power/variant/standard",
@@ -8268,7 +8339,30 @@
     "spell.uses-your-save-dc-and-attack-modifier",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo",
+     "internal/rules/srd521/hands.go:ReadHandItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestStaffsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsOfferTheirSpells",
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
+    ]
+   },
+   "gaps": [
+    "Giant Insect and the Insect Cloud are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I25",
@@ -8403,7 +8497,30 @@
     "action.magic-tree-form",
     "item.nonmagical-on-1-after-last-charge"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo",
+     "internal/rules/srd521/hands.go:ReadHandItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestStaffsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffOfTheWoodlands",
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
+    ]
+   },
+   "gaps": [
+    "Awaken and Tree Form are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I25",
@@ -9229,13 +9346,22 @@
     "bonus.spell-attack-by-rarity",
     "attack.ignore-half-cover-on-spell-attacks"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I24",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/area_spells.go:ResolveChoiceSpellAttack",
+     "internal/engine/area_spells.go:spellAttackArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationWandOfTheWarMage"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-the-war-mage-1-2-or-3/variant/plus-2",
@@ -9251,13 +9377,22 @@
     "bonus.spell-attack-by-rarity",
     "attack.ignore-half-cover-on-spell-attacks"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I24",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/area_spells.go:ResolveChoiceSpellAttack",
+     "internal/engine/area_spells.go:spellAttackArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationWandOfTheWarMage"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-the-war-mage-1-2-or-3/variant/plus-3",
@@ -9273,13 +9408,22 @@
     "bonus.spell-attack-by-rarity",
     "attack.ignore-half-cover-on-spell-attacks"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I24",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/area_spells.go:ResolveChoiceSpellAttack",
+     "internal/engine/area_spells.go:spellAttackArmorClass"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestHeldItemBonuses"
+    ],
+    "integration": [
+     "internal/handlers/spell_staffs_integration_test.go:TestIntegrationWandOfTheWarMage"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/weapon-of-warning/variant/standard",
@@ -16542,7 +16686,7 @@
    ]
   },
   "action.magic-insect-cloud": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-swarming-insects/variant/standard"
    ],
@@ -16612,7 +16756,7 @@
    ]
   },
   "action.magic-tree-form": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-the-woodlands/variant/standard"
    ],
@@ -16698,7 +16842,7 @@
    ]
   },
   "action.reaction-reflect-enchantment": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-charming/variant/standard"
    ],
@@ -17239,15 +17383,13 @@
    ]
   },
   "attack.ignore-half-cover-on-spell-attacks": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-the-war-mage-1-2-or-3/variant/plus-1",
     "wand-of-the-war-mage-1-2-or-3/variant/plus-2",
     "wand-of-the-war-mage-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I24"
-   ]
+   "owners": []
   },
   "attack.opportunity-attacks-against-wearer-disadvantage": {
    "status": "unavailable",
@@ -17354,7 +17496,7 @@
    ]
   },
   "attunement.by-class": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-charming/variant/standard",
     "staff-of-fire/variant/standard",
@@ -17372,7 +17514,7 @@
    ]
   },
   "attunement.druid": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-the-woodlands/variant/standard"
    ],
@@ -17411,8 +17553,7 @@
     "wand-of-the-war-mage-1-2-or-3/variant/plus-3"
    ],
    "owners": [
-    "I23",
-    "I24"
+    "I23"
    ]
   },
   "attunement.wizard": {
@@ -17485,7 +17626,7 @@
    ]
   },
   "bonus.attack-and-damage-2": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "nine-lives-stealer/variant/standard",
     "quarterstaff-of-the-acrobat/variant/standard",
@@ -17546,7 +17687,7 @@
    ]
   },
   "bonus.spell-attack-2": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-the-magi/variant/standard",
     "staff-of-the-woodlands/variant/standard",
@@ -17560,15 +17701,13 @@
    ]
   },
   "bonus.spell-attack-by-rarity": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-the-war-mage-1-2-or-3/variant/plus-1",
     "wand-of-the-war-mage-1-2-or-3/variant/plus-2",
     "wand-of-the-war-mage-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I24"
-   ]
+   "owners": []
   },
   "bonus.spell-save-dc-and-attack-2": {
    "status": "unavailable",
@@ -20608,7 +20747,7 @@
    ]
   },
   "defense.resistance-cold": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "boots-of-the-winterlands/variant/standard",
     "staff-of-frost/variant/standard"
@@ -20619,7 +20758,7 @@
    ]
   },
   "defense.resistance-fire": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "frost-brand/variant/standard",
     "helm-of-brilliance/variant/standard",
@@ -20627,8 +20766,7 @@
    ],
    "owners": [
     "I20",
-    "I42",
-    "I25"
+    "I42"
    ]
   },
   "defense.resistance-force": {
@@ -21241,7 +21379,7 @@
    ]
   },
   "effect.heavily-obscured": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-swarming-insects/variant/standard"
    ],
@@ -23479,7 +23617,7 @@
    ]
   },
   "item.nonmagical-on-1-after-last-charge": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-striking/variant/standard",
     "staff-of-the-woodlands/variant/standard"
@@ -26284,7 +26422,7 @@
    ]
   },
   "save.resist-enchantment-once-until-dawn": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-charming/variant/standard"
    ],
@@ -26643,7 +26781,7 @@
    ]
   },
   "spell.cast-command": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-charming/variant/standard"
    ],
@@ -26662,13 +26800,11 @@
    ]
   },
   "spell.cast-cure-wounds-per-level": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "staff-of-healing/variant/standard"
    ],
-   "owners": [
-    "I25"
-   ]
+   "owners": []
   },
   "spell.cast-dancing-lights": {
    "status": "unavailable",
@@ -26798,7 +26934,7 @@
    ]
   },
   "spell.cast-giant-insect": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-swarming-insects/variant/standard"
    ],
@@ -26823,7 +26959,7 @@
    "owners": []
   },
   "spell.cast-insect-plague": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-swarming-insects/variant/standard"
    ],
@@ -26846,13 +26982,11 @@
    "owners": []
   },
   "spell.cast-lesser-restoration": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "staff-of-healing/variant/standard"
    ],
-   "owners": [
-    "I25"
-   ]
+   "owners": []
   },
   "spell.cast-levitate-on-self": {
    "status": "unavailable",
@@ -26914,13 +27048,11 @@
    ]
   },
   "spell.cast-mass-cure-wounds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "staff-of-healing/variant/standard"
    ],
-   "owners": [
-    "I25"
-   ]
+   "owners": []
   },
   "spell.cast-plane-shift": {
    "status": "unavailable",
@@ -27509,7 +27641,7 @@
    ]
   },
   "spell.uses-your-save-dc": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-fire/variant/standard",
     "staff-of-frost/variant/standard",
@@ -27532,7 +27664,7 @@
    ]
   },
   "spell.uses-your-save-dc-and-attack-modifier": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "staff-of-swarming-insects/variant/standard"
    ],
@@ -27541,13 +27673,11 @@
    ]
   },
   "spell.uses-your-spellcasting-modifier": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "staff-of-healing/variant/standard"
    ],
-   "owners": [
-    "I25"
-   ]
+   "owners": []
   },
   "spell.web-save-dc-13": {
    "status": "unavailable",

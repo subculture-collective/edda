@@ -35,6 +35,14 @@ const (
 	RingOfWaterWalkingID    = "ring-of-water-walking"
 	RodOfResurrectionID     = "rod-of-resurrection"
 
+	StaffOfCharmingID  = "staff-of-charming"
+	StaffOfFireID      = "staff-of-fire"
+	StaffOfFrostID     = "staff-of-frost"
+	StaffOfHealingID   = "staff-of-healing"
+	StaffOfInsectsID   = "staff-of-swarming-insects"
+	StaffOfWoodlandsID = "staff-of-the-woodlands"
+	WandOfTheWarMageID = "wand-of-the-war-mage-1-2-or-3"
+
 	// SpellsFromItemsSource is the rule for a spell cast from an item.
 	SpellsFromItemsSource = prefix + "magic-items/spells-cast-from-items"
 
@@ -89,13 +97,22 @@ type spellItem struct {
 	// slot is the place only one worn item can take.
 	slot string
 	// open says anyone can use it without attunement; caster that only a
-	// spellcaster can attune to it.
+	// spellcaster can attune to it, and classes that only these classes can.
 	open, caster bool
+	classes      []string
+	// staff says it is also a Quarterstaff in the hand, with this bonus to its
+	// attack and damage rolls.
+	staff  bool
+	weapon int
+	// held is what it gives while it is held.
+	held wornEffect
 	// ends is what a 1 after the last charge does to it. With uses the item has a
 	// number of uses instead of charges: it happens at the last one, with no roll,
 	// and the item stays.
 	ends string
 	uses bool
+	// plain says it then loses its magic and stays as a Quarterstaff.
+	plain bool
 	// also is what else the item gives, which Edda tells and doesn't play.
 	also   string
 	spells []itemSpell
@@ -127,6 +144,17 @@ func castingWand(caster bool, spells ...itemSpell) spellItem {
 	return spellItem{recharge: wandCharges, caster: caster, ends: "crumbles into ashes", spells: spells}
 }
 
+// castingStaff is a staff of 10 charges that casts with its user's own values.
+func castingStaff(ends string, spells ...itemSpell) spellItem {
+	return spellItem{recharge: recharge{max: 10, die: 6, plus: 4}, staff: true, classes: staffClasses, ends: ends, spells: spells}
+}
+
+// resisting is a staff only four classes attune to, which gives a Resistance.
+func (i spellItem) resisting(damage string) spellItem {
+	i.classes, i.held = []string{"druid", "sorcerer", "warlock", "wizard"}, wornEffect{damage: damage}
+	return i
+}
+
 // crystalBall casts Scrying. The rest of the greater ones happens at the spell's
 // sensor.
 func crystalBall(also string) spellItem {
@@ -135,6 +163,8 @@ func crystalBall(also string) spellItem {
 
 var (
 	wandCharges = recharge{max: 7, die: 6, plus: 1}
+	// staffClasses are the full casters, who alone attune to most staffs.
+	staffClasses = []string{"bard", "cleric", "druid", "sorcerer", "warlock", "wizard"}
 	// spellItems are the items Edda plays, by catalogue family.
 	spellItems = map[string]spellItem{
 		WandOfBindingID:        castingWand(false, itemSpell{id: HoldMonsterSpell, cost: 5, dc: 17}, itemSpell{id: HoldPersonSpell, cost: 2, dc: 17}),
@@ -155,6 +185,16 @@ var (
 		RingOfAnimalsID:       {recharge: recharge{max: 3, die: 3}, place: placeWorn, open: true, spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1, dc: 13}, {id: FearSpell, cost: 1, dc: 13, beasts: true, note: "It affects only Beasts."}, {id: SpeakWithAnimalsSpell, cost: 1}}},
 		RingOfWaterWalkingID:  {place: placeWorn, open: true, spells: []itemSpell{{id: WaterWalkSpell, self: true}}},
 		RodOfResurrectionID:   {recharge: recharge{max: 5, plus: 1}, ends: "disappears in a harmless burst of radiance", spells: []itemSpell{{id: HealSpell, cost: 1}, {id: ResurrectionSpell, cost: 5}}},
+
+		StaffOfFireID:  castingStaff("crumbles into cinders and is gone", itemSpell{id: BurningHandsSpell, cost: 1}, itemSpell{id: FireballSpell, cost: 3}, itemSpell{id: WallOfFireSpell, cost: 4}).resisting("fire"),
+		StaffOfFrostID: castingStaff("turns to water and is gone", itemSpell{id: ConeOfColdSpell, cost: 5}, itemSpell{id: FogCloudSpell, cost: 1}, itemSpell{id: IceStormSpell, cost: 4}).resisting("cold"),
+		StaffOfHealingID: {recharge: recharge{max: 10, die: 6, plus: 4}, staff: true, classes: []string{"bard", "cleric", "druid"}, ends: "vanishes in a flash of light, lost forever",
+			spells: []itemSpell{{id: CureWoundsSpell, cost: 1, most: 4}, {id: LesserRestoration, cost: 2}, {id: MassCureWoundsSpell, cost: 5}}},
+		StaffOfInsectsID: castingStaff("is consumed by a swarm of insects, which then disperses", itemSpell{id: InsectPlagueSpell, cost: 5}),
+		StaffOfCharmingID: {recharge: recharge{max: 10, die: 8, plus: 2}, staff: true, classes: staffClasses, ends: "crumbles to dust and is gone",
+			spells: []itemSpell{{id: CharmPersonSpell, cost: 1}, {id: CommandSpell, cost: 1}, {id: ComprehendLanguagesSpell, cost: 1}}},
+		StaffOfWoodlandsID: {recharge: recharge{max: 6, die: 6}, staff: true, weapon: 2, held: wornEffect{spellAttack: 2}, classes: []string{"druid"}, ends: "loses its magic and is an ordinary Quarterstaff", plain: true,
+			spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1}, {id: BarkskinSpell, cost: 2}, {id: LocateAnimalsOrPlants, cost: 2}, {id: PassWithoutTrace, cost: 2}, {id: SpeakWithAnimalsSpell, cost: 1}, {id: SpeakWithPlantsSpell, cost: 3}, {id: WallOfThornsSpell, cost: 6}}},
 
 		CrystalBallID:           crystalBall(""),
 		CrystalBallOfMindsID:    crystalBall("it can cast Detect Thoughts on creatures the spell's sensor sees within 30 feet of it, which Edda doesn't play yet"),
@@ -480,6 +520,15 @@ func (i spellItem) gives() string {
 	if i.also != "" {
 		out += "; " + i.also
 	}
+	if held := i.held.text(); held != "" {
+		out += "; " + held + " while you hold it"
+	}
+	if i.staff {
+		out += "; it is also a Quarterstaff"
+		if i.weapon > 0 {
+			out += fmt.Sprintf(" with %+d to attack and damage rolls", i.weapon)
+		}
+	}
 	if !i.open {
 		out += "; you must be attuned to it"
 	}
@@ -487,10 +536,23 @@ func (i spellItem) gives() string {
 }
 
 // CanAttuneTo says why a character can't attune to the item, or "": some
-// items need a spellcaster, which is someone with a spell of their own.
+// items need a spellcaster, which is someone with a spell of their own, or a
+// class.
 func CanAttuneTo(sheet *CharacterSheet, id string) string {
-	if spellItems[id].caster && !castsOwnSpells(sheet) {
+	item := spellItems[id]
+	switch {
+	case (item.caster || id == WandOfTheWarMageID) && !castsOwnSpells(sheet):
 		return "Only a spellcaster can attune to the " + itemLabel(id) + "."
+	case len(item.classes) > 0 && !slices.Contains(item.classes, scopeClass(sheet)):
+		classes := titleWord(item.classes[0])
+		for i, class := range item.classes[1:] {
+			if i == len(item.classes)-2 {
+				classes += " or " + titleWord(class)
+				break
+			}
+			classes += ", " + titleWord(class)
+		}
+		return "Only a " + classes + " can attune to the " + itemLabel(id) + "."
 	}
 	return ""
 }
@@ -512,14 +574,16 @@ type SpellItemUse struct {
 	Spent []string `json:"spent,omitempty"`
 	// LastRoll is the d20 of the last charge, or 0 when charges remain.
 	LastRoll int `json:"last_roll,omitempty"`
-	// Ends is what became of the item at its last charge, or "".
-	Ends string `json:"ends,omitempty"`
+	// Ends is what became of the item at its last charge, or "", and Plain says it
+	// stays as an ordinary Quarterstaff.
+	Ends  string `json:"ends,omitempty"`
+	Plain bool   `json:"plain,omitempty"`
 
 	hidden, uses bool
 }
 
 // Destroyed reports an item its last charge destroyed.
-func (u SpellItemUse) Destroyed() bool { return u.LastRoll == 1 }
+func (u SpellItemUse) Destroyed() bool { return u.LastRoll == 1 && !u.Plain }
 
 // UseSpellItem takes what the casting costs from the item. A Thief's Use
 // Magic Device can keep the charges; when the last one is spent, 1d20 decides
@@ -550,9 +614,8 @@ func UseSpellItem(sheet *CharacterSheet, item ItemFacts, casting *ItemCasting, d
 		if roll < 0 || roll >= lastChargeDie {
 			return nil, fmt.Errorf("invalid last-charge roll")
 		}
-		use.LastRoll = roll + 1
-		if use.Destroyed() {
-			use.Ends = spec.ends
+		if use.LastRoll = roll + 1; use.LastRoll == 1 {
+			use.Ends, use.Plain = spec.ends, spec.plain
 		}
 	}
 	return use, nil
@@ -579,7 +642,7 @@ func (u *SpellItemUse) Line() string {
 	switch {
 	case u.LastRoll > 0:
 		line += fmt.Sprintf(" It spent its last charge: 1d20 shows %d", u.LastRoll)
-		if u.Destroyed() {
+		if u.Ends != "" {
 			return line + ", and the " + u.Item + " " + u.Ends + "."
 		}
 		line += ", so it survives."
