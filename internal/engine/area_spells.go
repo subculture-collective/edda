@@ -472,6 +472,9 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
 		}
 	}
+	if spell.ID == srd521.DissonantWhispersSpell && !ok && !h.Killed {
+		outcome += whispersFlight(encounter, id)
+	}
 	if spell.ID == srd521.HarmSpell && !ok && h.Taken > 0 && !h.Killed {
 		note, err := reduceCreatureHitPointMaximum(ctx, tx, campaignID, t, encounter, request.ActionID.String(), h.Taken)
 		if err != nil {
@@ -1271,6 +1274,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Moonbeam", Outcome: "a silvery beam of pale light fills the ruled 5-foot-radius Cylinder with Dim Light, Lightly Obscured, for up to 1 minute; a creature that enters first on a turn or ends its turn there saves again once per turn; moving the beam is not played"})
 	case srd521.BlackTentaclesSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Black Tentacles", Outcome: fmt.Sprintf("squirming tentacles fill the ruled %d-foot square, Difficult Terrain, for up to 1 minute; a creature that enters or ends its turn there saves once per turn; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
+	case srd521.CallLightningSpell, srd521.CloudkillSpell, srd521.IncendiaryCloudSpell, srd521.WallOfFireSpell, srd521.BladeBarrierSpell, srd521.WallOfThornsSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: listAreaOutcome(encounter, plan)})
 	case srd521.IceStormSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
 	}
@@ -1295,8 +1300,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		encounter.AddGround(zone)
 	case srd521.ZoneSpell(spell.ID):
-		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
-		if spell.ID == srd521.InsectPlagueSpell || spell.ID == srd521.BlackTentaclesSpell || spell.ID == srd521.MoonbeamSpell {
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, Members: members, Near: ruledNear(encounter, ruled.Ruling), Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
+		if rule := zone.Rule(); (rule.Damage && !rule.Sure) || spell.ID == srd521.BlackTentaclesSpell {
 			// The appearance save counts as these creatures' save for the turn.
 			for _, id := range castSaved {
 				zone.Saved[id.String()] = turnKey(encounter)
@@ -1318,6 +1323,17 @@ func ruledMembers(encounter *combat.Encounter, ruling game.AreaRuling) []uuid.UU
 		}
 	}
 	return members
+}
+
+// ruledNear are the actors of the encounter ruled near a Wall of Fire's hot side.
+func ruledNear(encounter *combat.Encounter, ruling game.AreaRuling) []uuid.UUID {
+	var near []uuid.UUID
+	for _, a := range encounter.Actors {
+		if slices.Contains(ruling.Near, a.ID) {
+			near = append(near, a.ID)
+		}
+	}
+	return near
 }
 
 func turnKey(e *combat.Encounter) string { return e.TurnKey() }

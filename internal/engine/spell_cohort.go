@@ -179,6 +179,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				r.EnthrallSaves = append(r.EnthrallSaves, rec)
 				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 			}
+		case srd521.SpiritGuardiansSpell:
+			if plan.Choice == srd521.GuardiansSpare {
+				for _, t := range targets {
+					fixture.Area.Spared = append(fixture.Area.Spared, t.ID.String())
+				}
+			}
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
@@ -442,6 +448,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.EnlargeReduceSpell && reduceResisted:
 		result(first, "succeeds on the Constitution saving throw; Reduce has no effect.")
+	case srd521.IsListSelfSpell(spell.ID):
+		result(game.CohortTarget{ID: pc.ID, Name: pc.Name}, guardiansOutcome(pc, encounter))
+		if plan.Choice == srd521.GuardiansSpare {
+			for _, t := range targets {
+				result(t, "is spared: the spirits leave it alone")
+			}
+		}
 	case srd521.IsBuffSpell(spell.ID):
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err

@@ -126,6 +126,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 	switch {
 	case s.Choice == srd521.CohortDisperse:
 		return b.wind(), nil
+	case spell.ID == srd521.SpiritualWeaponSpell && s.Choice == srd521.CohortRepeat:
+		return b.weaponReachForm()
 	case spell.ID == srd521.WebSpell && s.Choice == sceneFire:
 		return b.webFire()
 	case spell.ID == srd521.MassCureWoundsSpell:
@@ -1006,13 +1008,17 @@ func (b *sceneBuilder) wind() *SceneForm {
 		return nil
 	}
 	cast := b.build.Casting.Concentration.ID
-	form := &SceneForm{Title: "The wind and your fog", Help: "A strong wind, such as one from Gust of Wind, disperses the fog.",
-		Fields: []SceneField{{ID: "wind", Label: "A strong wind reaches the fog", Kind: SceneOne, Options: yesNo()}}}
-	return b.settle(form, windKey, "The GM ruled that a strong wind reaches the fog.", func(stats []byte) bool {
+	what := "fog"
+	if b.build.Casting.Concentration.Spell != srd521.FogCloudSpell {
+		what = "cloud"
+	}
+	form := &SceneForm{Title: "The wind and your " + what, Help: "A strong wind, such as one from Gust of Wind, disperses the " + what + ".",
+		Fields: []SceneField{{ID: "wind", Label: "A strong wind reaches the " + what, Kind: SceneOne, Options: yesNo()}}}
+	return b.settle(form, windKey, "The GM ruled that a strong wind reaches the "+what+".", func(stats []byte) bool {
 		return !WindReaches(stats, b.pc.CurrentLocationID, cast)
 	}, func(v SceneAnswers) (any, error) {
 		if v.one("wind") != yes {
-			return nil, errors.New("Without a strong wind the fog stays, and there is nothing to record.")
+			return nil, fmt.Errorf("Without a strong wind the %s stays, and there is nothing to record.", what)
 		}
 		return b.fact(windProfile, map[string]any{"cast_id": cast}), nil
 	})

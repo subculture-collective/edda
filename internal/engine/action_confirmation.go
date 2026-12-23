@@ -125,7 +125,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// recipient is validated here, before any write.
 	isBless := request.Intent.Kind == srd521.SpellCast && srd521.IsBlessEntry(request.Intent.EntryID)
 	var recipients []string
-	isGuardians := game.IsSpiritGuardiansCast(request.Intent)
+	// A class caster's Spirit Guardians is a cohort cast; this is the older
+	// isolated Cleric's.
+	isGuardians := game.IsSpiritGuardiansCast(request.Intent) && !prepared.IsCohortCast()
 	var designated []string
 	if len(request.PrayerHitDice) != 0 && (prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.PrayerOfHealingSpell) {
 		return nil, ErrActionRefresh

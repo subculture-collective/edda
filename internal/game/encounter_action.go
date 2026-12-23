@@ -896,7 +896,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	}
-	if IsSpiritGuardiansCast(intent) {
+	if IsSpiritGuardiansCast(intent) && !result.IsCohortCast() {
 		applySpiritGuardiansCast(pc, result, encounter)
 		if !p.Available {
 			return result, nil
@@ -1741,9 +1741,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/gameplay-toolbox/slippery-ice")
 			}
-			if slices.Contains(encounter.Overgrown, pc.ID) {
-				p.Options = append(p.Options, fmt.Sprintf("Overgrown plants: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
-				p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.PlantGrowthSpell))
+			if encounter.Thickets(pc.ID) {
+				label, source := "Overgrown plants", srd521.PlantGrowthSpell
+				if !slices.Contains(encounter.Overgrown, pc.ID) {
+					label, source = "A wall of thorns", srd521.WallOfThornsSpell
+				}
+				p.Options = append(p.Options, fmt.Sprintf("%s: this %d-foot step costs %d feet of movement in total.", label, ruled.StepFeet(), encounter.MoveCost()))
+				p.SourceIDs = append(p.SourceIDs, srd521.SourceID(source))
 			} else if encounter.Difficult(pc.ID) {
 				p.Options = append(p.Options, fmt.Sprintf("Difficult Terrain: this %d-foot step costs %d feet of movement in total.", ruled.StepFeet(), encounter.MoveCost()))
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/difficult-terrain")

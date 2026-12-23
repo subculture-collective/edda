@@ -79,6 +79,50 @@ func (e *Encounter) Provoker() *EncounterActor {
 	return foe
 }
 
+// FleeByReaction makes foe id spend its Reaction, if it has one, to move as far
+// from the player as its Speed and the declared path allow (Dissonant Whispers).
+// It returns the feet moved and whether it had a Reaction to use.
+func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
+	a := e.actor(id)
+	if !e.Living(id) || a.ReactionSpent || a.IsIncapacitated() {
+		return 0, false
+	}
+	a.ReactionSpent = true
+	feet := actorSpeed(*a)
+	if halved, err := e.Halved(id); err == nil && halved {
+		feet = srd521.HalvedSpeed(feet)
+	}
+	// Each foot costs one more for crawling and one more in Difficult Terrain,
+	// or 4 in all through thick plants.
+	cost := 1
+	switch {
+	case e.Thickets(id):
+		cost = srd521.PlantMoveFeet
+	case e.Difficult(id):
+		cost = 2
+	}
+	if a.IsProne() {
+		cost++
+	}
+	declared := e.SpaceOf(id)
+	if declared == nil {
+		return 0, true
+	}
+	space, moved := *declared, 0
+	for ; (moved+5)*cost <= feet; moved += 5 {
+		if space.Move(EncounterRetreat) != nil {
+			break
+		}
+	}
+	if moved > 0 {
+		e.SetFoeSpace(id, space)
+		e.travel(id, moved)
+		e.noteGhastStenchMove(id, true)
+		e.EndGrapples()
+	}
+	return moved, true
+}
+
 // SpendFoeReaction spends the foe's Reaction until the start of its next turn.
 func (e *Encounter) SpendFoeReaction(id uuid.UUID) {
 	if a := e.actor(id); a != nil && !a.Player {

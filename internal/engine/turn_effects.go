@@ -140,6 +140,10 @@ func (r *emanationRun) dominateOrder(encounter *combat.Encounter) {
 		encounter.Budget.Commanded, said = srd521.CommandFlee, "moves away as you commanded"
 	case srd521.DominateHalt:
 		encounter.Budget.Commanded, said = srd521.ConfusionIdle, "stays where it is as you commanded"
+	case srd521.SuggestLeave:
+		encounter.Budget.Commanded, said = srd521.CommandFlee, "goes away as you suggested"
+	case srd521.SuggestWait:
+		encounter.Budget.Commanded, said = srd521.ConfusionIdle, "stands down as you suggested"
 	case srd521.DominateAttack:
 		encounter.Budget.Commanded, encounter.Budget.CommandedAt = order, target
 		said = "attacks " + actorName(encounter, target) + " as you commanded"

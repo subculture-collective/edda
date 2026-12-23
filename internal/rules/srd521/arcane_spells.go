@@ -108,6 +108,9 @@ type Affliction struct {
 	// allies fight the creature, which an active encounter means, though the
 	// caster's damage doesn't end the spell (Dominate Person and Monster).
 	FightAdvantage bool
+	// PlainSave marks a spell the caster's damage ends whose save a fight gives
+	// no Advantage on (Suggestion).
+	PlainSave bool
 }
 
 var afflictions = map[string]Affliction{
@@ -136,6 +139,9 @@ func AfflictionSeconds(spell string, slot int) int {
 	if IsDominateSpell(spell) {
 		return DominateSeconds(spell, slot)
 	}
+	if spell == MassSuggestionSpell {
+		return MassSuggestionSeconds(slot)
+	}
 	a, _ := AfflictionByID(spell)
 	return a.Seconds
 }
@@ -149,6 +155,8 @@ func AfflictionTargets(spell string, slot int) int {
 		return max(1, slot)
 	case CharmMonsterSpell:
 		return max(1, slot-3)
+	case MassSuggestionSpell:
+		return MassSuggestionTargets
 	}
 	return 1
 }
@@ -157,7 +165,7 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell:
 		return ConditionCharmed
 	case PowerWordStunSpell:
 		return ConditionStunned
@@ -199,6 +207,14 @@ func AfflictionLine(spell, choice string) string {
 		return "is Restrained while you concentrate, for up to 1 minute, and saves again at the end of each of its turns: three failures turn it to stone, three successes end the spell"
 	case CharmPersonSpell, CharmMonsterSpell:
 		return "is Charmed by you and regards you as a friendly acquaintance for up to 1 hour; it can't attack you, and your or your allies' damage ends it"
+	case SuggestionSpell, MassSuggestionSpell:
+		line := "is Charmed and follows your suggestion: "
+		if choice == SuggestLeave {
+			line += "it goes away from you on each of its turns"
+		} else {
+			line += "it stays where it is and does nothing on its turns"
+		}
+		return line + "; your or your allies' damage ends it"
 	case DominateBeastSpell:
 		return "is Charmed by you while you concentrate, for the span your slot gives, and saves again each time it takes damage"
 	case DominatePersonSpell, DominateMonsterSpell:

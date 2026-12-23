@@ -315,7 +315,12 @@ func (r *emanationRun) endTurn(ctx context.Context, encounter *combat.Encounter)
 func (r *emanationRun) noteSpeed(encounter *combat.Encounter) {
 	if encounter.Status == "active" {
 		if halved, err := encounter.Halved(encounter.Active().ID); err == nil && halved {
-			r.halved = encounter.Emanation.CastID
+			// An isolated Cleric's Emanation, or a class caster's zone.
+			if encounter.Emanation != nil {
+				r.halved = encounter.Emanation.CastID
+			} else if encounter.Zone != nil {
+				r.halved = encounter.Zone.CastID
+			}
 		}
 	}
 }
@@ -357,7 +362,7 @@ func (r *emanationRun) recordSpeed(encounter *combat.Encounter) {
 	switch {
 	case halved:
 		state = "inside the Emanation"
-	case encounter.Emanation == nil:
+	case encounter.Emanation == nil && (encounter.Zone == nil || !encounter.Zone.Rule().Halves):
 		state = "no longer affected, as Spirit Guardians has ended"
 	}
 	receipt.Reason = fmt.Sprintf("%s is %s; its Speed is %d (base %d): %d feet moved this turn, %d feet of movement left.", creature.Name, state, value.Value, base, receipt.Moved, receipt.Left)

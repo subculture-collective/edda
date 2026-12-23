@@ -1847,8 +1847,8 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		cost += feet
 	}
 	switch {
-	case slices.Contains(e.Overgrown, e.Active().ID):
-		// Overgrown plants cost 4 feet a foot, in place of Difficult Terrain.
+	case e.Thickets(e.Active().ID):
+		// Thick plants cost 4 feet a foot, in place of Difficult Terrain.
 		cost += (srd521.PlantMoveFeet - 1) * feet
 	case e.Difficult(e.Active().ID):
 		cost += feet

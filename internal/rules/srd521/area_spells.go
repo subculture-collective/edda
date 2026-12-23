@@ -280,7 +280,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 
 // IsCircleSpell reports a spell this file owns.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells), func(s CohortSpell) bool { return s.ID == id })
+	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID.
@@ -310,13 +310,27 @@ type ZoneRule struct {
 	// MagicalDarkness marks Darkness: Darkvision can't see through it, and
 	// Devil's Sight can.
 	MagicalDarkness bool
+	// Damage marks a zone whose later saves deal the spell's damage again.
+	Damage bool
+	// LaterType is that damage's type when it differs from the cast's (Wall of
+	// Thorns).
+	LaterType string
+	// Sure marks later damage that allows no saving throw (Wall of Fire).
+	Sure bool
+	// Halves marks a zone that halves the Speed of a creature inside.
+	Halves bool
+	// Thick marks ground where each foot of movement costs 4 feet.
+	Thick bool
+	// Drifts marks a cloud that rolls DriftFeet away from the caster at the
+	// start of each of its turns.
+	Drifts bool
 }
 
 var zoneRules = map[string]ZoneRule{
 	GuardianOfFaithSpell:       {Triggers: []string{ZoneEnters, ZoneTurnStart}},
-	ConjureAnimalsSpell:        {Triggers: []string{ZoneEnters, ZoneTurnEnd}},
-	ConjureWoodlandBeingsSpell: {Triggers: []string{ZoneEnters, ZoneTurnEnd}},
-	InsectPlagueSpell:          {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}},
+	ConjureAnimalsSpell:        {Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true},
+	ConjureWoodlandBeingsSpell: {Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true},
+	InsectPlagueSpell:          {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true},
 	SleetStormSpell:            {Obscurement: ObscurementHeavy, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},
 	FogCloudSpell:              {Obscurement: ObscurementHeavy},
 	StinkingCloudSpell:         {Obscurement: ObscurementHeavy, Triggers: []string{ZoneTurnStart}},
@@ -631,6 +645,8 @@ func SeesThroughBlur(blindsight, truesight, distance int, lineOfSight bool, cove
 type AreaCast struct {
 	CastID    string `json:"cast_id"`
 	SlotLevel int    `json:"slot_level"`
+	// Spared are the foes the caster designated as unaffected (Spirit Guardians).
+	Spared []string `json:"spared,omitempty"`
 }
 
 // AreaSaveReceipt is the public account of one later save a zone or Sleep

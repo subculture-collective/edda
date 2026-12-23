@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 135,
-   "unavailable": 160,
-   "partial": 44
+   "supported": 142,
+   "unavailable": 150,
+   "partial": 47
   },
   "mechanic_keys": {
-   "unavailable": 623,
-   "supported": 324,
-   "partial": 173
+   "unavailable": 590,
+   "supported": 348,
+   "partial": 182
   }
  },
  "deduplication": {
@@ -450,7 +450,6 @@
    "F02",
    "F03",
    "F04",
-   "F05",
    "F06",
    "F07",
    "F08",
@@ -646,17 +645,6 @@
    ]
   },
   {
-   "item": "F05",
-   "title": "Cast Spirit Guardians through the shared spell cohort",
-   "scope": "Spirit Guardians runs only in the projected Cleric fixture. Route every entitled caster through the cohort path with the existing emanation adapter.",
-   "records": [
-    "srd-5.2.1:content/spells/spirit-guardians"
-   ],
-   "pages": [
-    164
-   ]
-  },
-  {
    "item": "F06",
    "title": "Resolve the restoration and revival spells",
    "scope": "Mass Heal, Regenerate, Reincarnate, Resurrection, True Resurrection and Heroes’ Feast need a revival model, regrowth and the feast’s lasting benefits.",
@@ -704,7 +692,6 @@
     "srd-5.2.1:content/spells/conjure-celestial",
     "srd-5.2.1:content/spells/conjure-fey",
     "srd-5.2.1:content/spells/planar-ally",
-    "srd-5.2.1:content/spells/spiritual-weapon",
     "srd-5.2.1:content/spells/giant-insect",
     "srd-5.2.1:content/spells/animal-shapes"
    ],
@@ -712,8 +699,7 @@
     108,
     118,
     135,
-    152,
-    165
+    152
    ]
   },
   {
@@ -721,20 +707,16 @@
    "title": "Resolve the storm and hazard spells",
    "scope": "Blade Barrier, Call Lightning, Storm of Vengeance, Tsunami, Wall of Thorns and Heat Metal need placed hazards with turn-by-turn damage.",
    "records": [
-    "srd-5.2.1:content/spells/blade-barrier",
     "srd-5.2.1:content/spells/call-lightning",
     "srd-5.2.1:content/spells/storm-of-vengeance",
     "srd-5.2.1:content/spells/tsunami",
-    "srd-5.2.1:content/spells/wall-of-thorns",
     "srd-5.2.1:content/spells/heat-metal"
    ],
    "pages": [
-    113,
     114,
     139,
     165,
-    171,
-    173
+    171
    ]
   },
   {
@@ -1671,13 +1653,20 @@
     "save.dexterity-half-once-per-turn",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F09",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:BladeBarrierSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellZones",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationBladeBarrierAndWallOfThorns"
+    ]
+   },
+   "status": "supported",
    "source_page": 113
   },
   {
@@ -1890,7 +1879,23 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:CallLightningSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellRepeats"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationCallLightning"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The extra 1d10 under a storm already in the sky is not played."
+   ],
    "owners": [
     {
      "item": "F09",
@@ -2229,17 +2234,20 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1270,
-     "tracker": 2151
-    },
-    {
-     "issue": 1271,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:CloudkillSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellZones",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationCloudkill"
+    ]
+   },
+   "status": "supported",
    "source_page": 116
   },
   {
@@ -3462,7 +3470,23 @@
     "save.wisdom-half",
     "scaling.per-slot"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:DissonantWhispersSpell",
+     "internal/engine/list_spells.go:whispersFlight"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationDissonantWhispers"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "The caster's Opportunity Attack on the fleeing creature is not offered."
+   ],
    "owners": [
     {
      "item": "F10",
@@ -6027,17 +6051,20 @@
     "ending.incendiary-cloud-strong-wind",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1358,
-     "tracker": 2151
-    },
-    {
-     "issue": 1359,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:IncendiaryCloudSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellZones",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationListSpellsByClass"
+    ]
+   },
+   "status": "supported",
    "source_page": 142
   },
   {
@@ -6850,7 +6877,22 @@
     "scaling.duration-by-slot",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:MassSuggestionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestSuggestionRules"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationSuggestions"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Only two courses of activity are played, leaving and standing down; a suggestion that can be completed, and whether the creature hears and understands the caster, are not."
+   ],
    "owners": [
     {
      "issue": 1372,
@@ -9269,29 +9311,23 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spirit_guardians.go:SpiritGuardiansDamageType",
-     "internal/game/spirit_guardians.go:RefreshEmanation"
+     "internal/rules/srd521/list_spells.go:SpiritGuardiansSpell",
+     "internal/engine/list_spells.go:guardiansOutcome"
     ],
     "tests": [
-     "internal/rules/srd521/spirit_guardians_test.go:TestSpiritGuardiansCastSpendsOneSlotAndKeepsTheDesignation"
+     "internal/rules/srd521/list_spells_test.go:TestListSpellZones",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage",
+     "internal/rules/srd521/list_spells_test.go:TestSpiritGuardianDamageFollowsAlignment"
     ],
     "integration": [
-     "internal/handlers/spirit_guardians_integration_test.go:TestIntegrationSpiritGuardiansCastTriggersAndOncePerTurn"
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationClassSpiritGuardians",
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationSpiritGuardiansSparesAFoe"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Bounded Cleric fixture (#2058, #2059): projected level-five and level-seven casters; other casters of the spell are not resolved."
-   ],
-   "owners": [
-    {
-     "item": "F05",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 164
   },
   {
@@ -9306,13 +9342,21 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F08",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:SpiritualWeaponSpell",
+     "internal/engine/list_spells.go:placeSpiritualWeapon"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellRepeats"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationSpiritualWeapon"
+    ]
+   },
+   "status": "supported",
    "source_page": 165
   },
   {
@@ -9465,7 +9509,22 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:SuggestionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestSuggestionRules"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationSuggestions"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Only two courses of activity are played, leaving and standing down; a suggestion that can be completed, and whether the creature hears and understands the caster, are not."
+   ],
    "owners": [
     {
      "issue": 1407,
@@ -10195,21 +10254,21 @@
     "scaling.per-slot",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1434,
-     "tracker": 2151
-    },
-    {
-     "issue": 1435,
-     "tracker": 2151
-    },
-    {
-     "issue": 1436,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:WallOfFireSpell",
+     "internal/engine/list_spells.go:listAreaOutcome"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellZones",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationWallOfFire"
+    ]
+   },
+   "status": "supported",
    "source_page": 172
   },
   {
@@ -10315,13 +10374,20 @@
     "scaling.per-slot",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F09",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/list_spells.go:WallOfThornsSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/list_spells_test.go:TestListSpellZones",
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationBladeBarrierAndWallOfThorns"
+    ]
+   },
+   "status": "supported",
    "source_page": 173
   },
   {
@@ -10710,7 +10776,7 @@
    "owners": []
   },
   "action.magic-repeat-bolt": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "call-lightning"
    ],
@@ -10849,16 +10915,14 @@
    ]
   },
   "area.blade-barrier": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blade-barrier"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "area.bolt-5-feet-of-point": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "call-lightning"
    ],
@@ -10924,7 +10988,7 @@
    ]
   },
   "area.cylinder-cloud-60-radius-10-tall": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "call-lightning"
    ],
@@ -11042,14 +11106,11 @@
    ]
   },
   "area.heavily-obscured": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloudkill"
    ],
-   "owners": [
-    1270,
-    1271
-   ]
+   "owners": []
   },
   "area.heavily-obscured-fog-sphere-20": {
    "status": "supported",
@@ -11073,14 +11134,11 @@
    "owners": []
   },
   "area.moves-10-feet-from-caster": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloudkill"
    ],
-   "owners": [
-    1270,
-    1271
-   ]
+   "owners": []
   },
   "area.outdoor-3-miles-underground-300-feet": {
    "status": "unavailable",
@@ -11126,8 +11184,6 @@
    ],
    "owners": [
     "F10",
-    1270,
-    1271,
     1283,
     1284,
     1285
@@ -11176,13 +11232,11 @@
    ]
   },
   "area.wall-straight-or-ring": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blade-barrier"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "attack.arcane-hand-clenched-fist": {
    "status": "unavailable",
@@ -12209,13 +12263,11 @@
    ]
   },
   "choice.spirit-guardians-alignment": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spirit-guardians"
    ],
-   "owners": [
-    "F05"
-   ]
+   "owners": []
   },
   "choice.three-area-facts": {
    "status": "unavailable",
@@ -12822,7 +12874,6 @@
     1637,
     1406,
     1084,
-    "F05",
     1976,
     1407,
     1408,
@@ -12859,9 +12910,6 @@
     1430,
     1643,
     1644,
-    1434,
-    1435,
-    1436,
     1992,
     1993,
     1994,
@@ -13139,8 +13187,6 @@
     "F10",
     1268,
     1269,
-    1270,
-    1271,
     1041,
     1042,
     1043,
@@ -13203,8 +13249,6 @@
     1346,
     1061,
     "F01",
-    1358,
-    1359,
     1897,
     1364,
     941,
@@ -13250,7 +13294,6 @@
     "F03",
     1406,
     1084,
-    "F05",
     1407,
     1408,
     1437,
@@ -13270,9 +13313,6 @@
     1640,
     1641,
     1642,
-    1434,
-    1435,
-    1436,
     1992,
     1993,
     1994,
@@ -13659,7 +13699,7 @@
    ]
   },
   "condition.mass-suggestion-charmed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mass-suggestion"
    ],
@@ -13881,7 +13921,7 @@
    ]
   },
   "condition.suggestion-charmed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "suggestion"
    ],
@@ -14235,7 +14275,7 @@
    ]
   },
   "control.suggestion-activity": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "suggestion"
    ],
@@ -14324,13 +14364,11 @@
    "owners": []
   },
   "cover.three-quarters": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blade-barrier"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "craft.fabricate-same-material": {
    "status": "unavailable",
@@ -14601,7 +14639,7 @@
    "owners": []
   },
   "damage.call-lightning": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "call-lightning"
    ],
@@ -14610,7 +14648,7 @@
    ]
   },
   "damage.call-lightning-existing-storm": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "call-lightning"
    ],
@@ -14665,14 +14703,11 @@
    "owners": []
   },
   "damage.cloudkill": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloudkill"
    ],
-   "owners": [
-    1270,
-    1271
-   ]
+   "owners": []
   },
   "damage.cone-of-cold": {
    "status": "supported",
@@ -14833,7 +14868,7 @@
    ]
   },
   "damage.dissonant-whispers": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dissonant-whispers"
    ],
@@ -15176,14 +15211,11 @@
    ]
   },
   "damage.incendiary-cloud": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "incendiary-cloud"
    ],
-   "owners": [
-    1358,
-    1359
-   ]
+   "owners": []
   },
   "damage.inflict-wounds": {
    "status": "supported",
@@ -15561,31 +15593,25 @@
    ]
   },
   "damage.spirit-guardians-necrotic": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spirit-guardians"
    ],
-   "owners": [
-    "F05"
-   ]
+   "owners": []
   },
   "damage.spirit-guardians-radiant": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spirit-guardians"
    ],
-   "owners": [
-    "F05"
-   ]
+   "owners": []
   },
   "damage.spiritual-weapon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spiritual-weapon"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "damage.starry-wisp": {
    "status": "supported",
@@ -15751,26 +15777,18 @@
    ]
   },
   "damage.wall-of-fire-appear": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-fire"
    ],
-   "owners": [
-    1434,
-    1435,
-    1436
-   ]
+   "owners": []
   },
   "damage.wall-of-fire-side": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-fire"
    ],
-   "owners": [
-    1434,
-    1435,
-    1436
-   ]
+   "owners": []
   },
   "damage.wall-of-ice-appear": {
    "status": "unavailable",
@@ -15799,22 +15817,18 @@
    ]
   },
   "damage.wall-of-thorns-appear": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-thorns"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.wall-of-thorns-passage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-thorns"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.warding-bond-shared": {
    "status": "supported",
@@ -16756,14 +16770,11 @@
    ]
   },
   "ending.incendiary-cloud-strong-wind": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "incendiary-cloud"
    ],
-   "owners": [
-    1358,
-    1359
-   ]
+   "owners": []
   },
   "ending.instant-on-unsupported-plane": {
    "status": "unavailable",
@@ -16830,7 +16841,7 @@
    "owners": []
   },
   "ending.mass-suggestion-damage-or-completion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mass-suggestion"
    ],
@@ -16963,7 +16974,7 @@
    "owners": []
   },
   "ending.suggestion-damage-or-completion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "suggestion"
    ],
@@ -17040,7 +17051,7 @@
    ]
   },
   "environment.outdoor-storm-control": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "call-lightning"
    ],
@@ -17049,14 +17060,11 @@
    ]
   },
   "environment.strong-wind-ends": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloudkill"
    ],
-   "owners": [
-    1270,
-    1271
-   ]
+   "owners": []
   },
   "environment.tiny-hut": {
    "status": "unavailable",
@@ -18186,7 +18194,7 @@
    ]
   },
   "movement.dissonant-whispers-reaction-flee": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dissonant-whispers"
    ],
@@ -18252,14 +18260,11 @@
    ]
   },
   "movement.incendiary-cloud-drift": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "incendiary-cloud"
    ],
-   "owners": [
-    1358,
-    1359
-   ]
+   "owners": []
   },
   "movement.irresistible-dance-on-success": {
    "status": "partial",
@@ -18363,22 +18368,18 @@
    ]
   },
   "movement.spirit-guardians-half-speed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spirit-guardians"
    ],
-   "owners": [
-    "F05"
-   ]
+   "owners": []
   },
   "movement.spiritual-weapon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spiritual-weapon"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "movement.swim-speed": {
    "status": "unavailable",
@@ -18417,13 +18418,11 @@
    ]
   },
   "movement.wall-of-thorns": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-thorns"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "movement.water-walk": {
    "status": "supported",
@@ -18556,14 +18555,11 @@
    ]
   },
   "obscurement.incendiary-cloud": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "incendiary-cloud"
    ],
-   "owners": [
-    1358,
-    1359
-   ]
+   "owners": []
   },
   "outline.faerie-fire-objects-and-failed-save-creatures": {
    "status": "supported",
@@ -19505,14 +19501,11 @@
    ]
   },
   "save.constitution-half-once-per-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloudkill"
    ],
-   "owners": [
-    1270,
-    1271
-   ]
+   "owners": []
   },
   "save.constitution-negates": {
    "status": "partial",
@@ -19663,11 +19656,6 @@
     950,
     951,
     "F02",
-    1358,
-    1359,
-    1434,
-    1435,
-    1436,
     1994,
     1995,
     1996,
@@ -19676,13 +19664,11 @@
    ]
   },
   "save.dexterity-half-once-per-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blade-barrier"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "save.dexterity-negates": {
    "status": "partial",
@@ -20205,8 +20191,7 @@
     "weird"
    ],
    "owners": [
-    "F10",
-    "F05"
+    "F10"
    ]
   },
   "save.wisdom-half-once-per-turn": {
@@ -20563,8 +20548,6 @@
    "owners": [
     "F03",
     "F09",
-    1270,
-    1271,
     1041,
     1042,
     1043,
@@ -20591,11 +20574,7 @@
     1880,
     1881,
     "F02",
-    926,
-    "F05",
-    1434,
-    1435,
-    1436
+    926
    ]
   },
   "scaling.per-slot-bolt": {
@@ -21885,8 +21864,7 @@
     "blade-barrier"
    ],
    "owners": [
-    "F02",
-    "F09"
+    "F02"
    ]
   },
   "terrain.difficult-for-enemies": {

@@ -24,6 +24,7 @@ const (
 	fieldAnchor    = "anchor"
 	fieldBehind    = "behind"
 	fieldSleepless = "sleepless"
+	fieldNear      = "near"
 )
 
 // area asks who stands in a spell's area. Where the declared distances rule an
@@ -31,7 +32,16 @@ const (
 func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, error) {
 	area, _ := srd521.AreaSpellByID(spell.ID)
 	size := area.SizeAt(spell.Level, max(slot, spell.Level))
-	known, creatures, feet, err := b.creatures(size + spell.RangeFeet)
+	live, reach := b.liveArea(spell.ID), spell.RangeFeet
+	rule, _ := srd521.ZoneRuleFor(spell.ID)
+	if live && rule.Drifts {
+		reach = packMeasureFeet
+	}
+	wide := 0
+	if spell.ID == srd521.WallOfFireSpell {
+		wide = srd521.WallOfFireReach
+	}
+	known, creatures, feet, err := b.creatures(size + reach + wide)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +50,6 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		creatures = slices.DeleteFunc(creatures, func(o SceneOption) bool { return o.ID == b.pc.ID.String() })
 	}
 
-	live := b.liveArea(spell.ID)
 	ruling, ruled := ReadAreaRuling(b.pc.Stats, b.pc.CurrentLocationID, spell, slot)
 	stands := ruled && ruling.Stands(b.pc.CurrentLocationID, b.enc)
 	if !stands && !live {
@@ -57,6 +66,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	form.Help = spell.Label + " fills " + areaText(spell, area, size) + ". Edda keeps no map, so say who stands in it. A creature behind Total Cover from where the area starts isn't in it."
 	if live && ruled && !stands {
 		form.Help += " Someone has moved since the last answer."
+	}
+	if live && rule.Drifts {
+		form.Help += fmt.Sprintf(" It rolls %d feet away from you at the start of each of your turns.", srd521.DriftFeet)
 	}
 
 	if spell.ID == srd521.AlarmSpell {
@@ -138,6 +150,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		others := slices.DeleteFunc(slices.Clone(creatures), func(o SceneOption) bool { return o.ID == b.pc.ID.String() })
 		form.Fields = append(form.Fields, SceneField{ID: fieldBehind, Label: "Creatures on the far side of the wall from you", Kind: SceneMany, Options: others, Value: idStrings(WindWalled(b.pc.Stats, b.pc.CurrentLocationID))})
 	}
+	if spell.ID == srd521.WallOfFireSpell {
+		form.Needed = form.Needed || ruling.Near == nil
+		form.Fields = append(form.Fields, SceneField{ID: fieldNear, Label: "Creatures within 10 feet of the hot side, outside the wall", Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Near)})
+	}
 	if spell.ID == srd521.SleepSpell {
 		f := SceneField{ID: fieldSleepless, Within: fieldInside, Label: "Creatures that never sleep, such as elves (they succeed automatically)", Kind: SceneMany, Value: idStrings(ruling.Sleepless)}
 		for _, t := range known {
@@ -165,7 +181,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 
 	form.answer = func(v SceneAnswers) (*SceneRuling, error) {
 		inside := v.ids(fieldInside)
-		distance, err := areaDistance(inside, feet, area.FromCaster, size, spell.RangeFeet)
+		distance, err := areaDistance(inside, feet, area.FromCaster, size, reach)
 		if err != nil {
 			return nil, err
 		}
@@ -196,6 +212,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		if spell.ID == srd521.WindWallSpell {
 			r.Grounded = &clear
 		}
+		if spell.ID == srd521.WallOfFireSpell {
+			r.Near = slices.DeleteFunc(v.ids(fieldNear), func(id uuid.UUID) bool { return slices.Contains(inside, id) })
+		}
 		areas, err := withStored(b.pc.Stats, spellAreasKey, spell.ID, r)
 		if err != nil {
 			return nil, err
@@ -203,6 +222,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		out := &SceneRuling{Facts: map[string]any{spellAreasKey: areas}, Text: "The GM ruled that " + areaNames(creatures, inside, "stand") + " in the area of " + spell.Label + "."}
 		if spell.ID == srd521.AlarmSpell {
 			out.Text = fmt.Sprintf("The GM ruled on the area Alarm wards, %d feet on a side.", *r.Size)
+		}
+		if len(r.Near) > 0 {
+			out.Text += " " + capitalized(areaNames(creatures, r.Near, "stand")) + " within 10 feet of its hot side."
 		}
 		if sunlight != nil {
 			overlap := v.one(fieldOverlap) == yes
@@ -245,6 +267,10 @@ func (b *sceneBuilder) feet(t CohortTarget) int {
 // liveArea reports the caster's own lasting area of a spell: its concentration
 // or ground the fight still holds.
 func (b *sceneBuilder) liveArea(spell string) bool {
+	// Each bolt or beam of a spell that repeats has an area of its own.
+	if srd521.IsRepeatSpell(spell) {
+		return false
+	}
 	if c := b.build.Casting; c != nil && c.Concentration != nil && c.SpellCohort != nil && c.SpellCohort.Area != nil {
 		live := c.Concentration
 		if live.Spell == spell && live.StartedAt <= b.now && b.now < live.ExpiresAt && c.SpellCohort.Area.CastID == live.ID {
@@ -339,7 +365,8 @@ func areaText(spell srd521.CohortSpell, area srd521.AreaSpell, size int) string 
 	case "square":
 		return fmt.Sprintf("a %d-foot square on the ground%s", size, away)
 	case "wall":
-		return fmt.Sprintf("a wall up to %d feet long along the ground%s", size, away)
+		ring := map[string]string{srd521.WallOfFireSpell: ", or a ring up to 20 feet across,", srd521.BladeBarrierSpell: ", or a ring up to 60 feet across,", srd521.WallOfThornsSpell: ", or a circle 20 feet across,"}[spell.ID]
+		return fmt.Sprintf("a wall up to %d feet long along the ground%s%s", size, ring, away)
 	}
 	switch {
 	case spell.ID == srd521.FireStormSpell:
@@ -356,6 +383,8 @@ func sizeLabel(spell string) string {
 	switch spell {
 	case srd521.WindWallSpell:
 		return "Length of the wall in feet"
+	case srd521.WallOfFireSpell, srd521.BladeBarrierSpell, srd521.WallOfThornsSpell:
+		return "Length of the wall in feet, or the width of a ring"
 	case srd521.FireStormSpell:
 		return "Length of all the Cubes laid end to end, in feet"
 	}

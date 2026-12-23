@@ -76,7 +76,7 @@ func init() {
 	// 2. The creatures in it save when it appears, when they enter first on a
 	// turn and when they end their turn there; its dim light is Lightly Obscured.
 	areaSpells[MoonbeamSpell] = AreaSpell{Shape: "cylinder", SizeFeet: 5, Ability: "constitution", Damage: []DamageDice{{"radiant", 2, 10}}, HalfOnSave: true}
-	zoneRules[MoonbeamSpell] = ZoneRule{Obscurement: ObscurementLight, Triggers: []string{ZoneEnters, ZoneTurnEnd}}
+	zoneRules[MoonbeamSpell] = ZoneRule{Obscurement: ObscurementLight, Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true}
 	for spell, seconds := range coverageEffectSeconds {
 		rangerEffectRules[spell] = struct{ Potency, Seconds int }{coverageEffectPotency(spell), seconds}
 	}

@@ -263,6 +263,10 @@ func (e *Encounter) TakeOrder(id uuid.UUID) (string, uuid.UUID) {
 	for i := range e.Afflictions {
 		if a := &e.Afflictions[i]; a.TargetID == id && a.Order != "" {
 			order, target := a.Order, a.OrderTarget
+			// A Suggestion is followed on every turn while the spell lasts.
+			if srd521.Suggested(order) {
+				return order, target
+			}
 			a.Order, a.OrderTarget = OrderSelfDefense, uuid.Nil
 			return order, target
 		}

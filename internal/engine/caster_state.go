@@ -113,7 +113,7 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 	// Guardians cast has none and owns its once-per-turn save rows. Shield of
 	// Faith links its one recipient; other concentration stays on the caster's
 	// stats.
-	if c := b.Casting.Concentration; c != nil && (c.Spell == srd521.BlessSpell || c.Spell == srd521.SpiritGuardians) {
+	if c := b.Casting.Concentration; c != nil && (c.Spell == srd521.BlessSpell || c.SpiritGuardians != nil) {
 		if err := saveLinkedConcentration(ctx, tx, campaign, actor, c); err != nil {
 			return err
 		}

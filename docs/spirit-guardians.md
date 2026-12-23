@@ -7,6 +7,10 @@ and the halved Speed. This is an isolated implementation fixture: it adds no
 production eligibility, Cleric casting mode, other spell, start-of-turn
 scheduler, ordering choice or monster spellcasting.
 
+A Cleric of a class build casts the spell through the
+[spell cohort](spell-cohort.md#clouds-walls-lightning-suggestions-and-a-floating-weapon)
+instead. This page is about the fixture.
+
 ## Entry and authority
 
 The character is projected only from a stored test build. No creation,

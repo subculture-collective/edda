@@ -46,7 +46,9 @@ The forms cover:
 
 - area spells, from Burning Hands to Sunburst, and a Dragonborn's Breath
   Weapon: who is in the area, their cover, the objects in it, and what one
-  spell needs besides, such as what holds a Web;
+  spell needs besides, such as what holds a Web or who stands by the hot side
+  of a Wall of Fire;
+- whom a Spiritual Weapon can reach once anyone has moved;
 - the space Misty Step, Blink Steps and Cloud's Jaunt teleport to, with its
   distance from each creature in a fight;
 - who stands near enough for Mass Cure Wounds, Chain Lightning and Chromatic Orb;
