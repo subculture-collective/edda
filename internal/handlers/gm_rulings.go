@@ -11,6 +11,9 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/auth"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/llmaccess"
+	"git.subcult.tv/subculture-collective/edda/internal/logging"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -336,6 +339,42 @@ func (h *ActionHandlers) DeclareScene(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// AskScene has the storyteller answer what one spell asks about the scene. The
+// answers are saved and not returned: an omen shows when the spell is cast.
+func (h *ActionHandlers) AskScene(w http.ResponseWriter, r *http.Request) {
+	campaign, user, gm, ok := h.rulingRequest(w, r)
+	if !ok {
+		return
+	}
+	service, ok := gm.(interface {
+		AskScene(context.Context, uuid.UUID, uuid.UUID, game.SceneAskRequest) error
+	})
+	if !ok {
+		writeError(w, 503, "GM rulings unavailable")
+		return
+	}
+	var d game.SceneAskRequest
+	if !decodeRuling(w, r, &d) {
+		return
+	}
+	// The answers are kept when the client stops waiting for the model.
+	ctx, cancel := h.turnContext(r.Context())
+	defer cancel()
+	err := service.AskScene(ctx, campaign, user, d)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, llm.ErrProviderRequired):
+		llmaccess.WriteProviderRequired(w, err)
+	case errors.Is(err, engine.ErrSceneUnanswered):
+		// The wrapped detail can quote a provider error.
+		h.Logger.Error("ask the storyteller about a scene", "campaign_id", campaign, "error", logging.Redact(err.Error()))
+		writeError(w, http.StatusBadGateway, engine.ErrSceneUnanswered.Error())
+	default:
+		h.writeRulingError(w, err, "scene not found")
+	}
 }
 
 func (h *ActionHandlers) DeclareSunburstOverlap(w http.ResponseWriter, r *http.Request) {

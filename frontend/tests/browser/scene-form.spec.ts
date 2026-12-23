@@ -29,6 +29,7 @@ for (const width of [390, 1440]) {
       available: answers.length > 0, reason: answers.length ? undefined : 'The GM has not said who stands in the area.', targets: [{ id: 'hero', label: 'The area the GM described' }], options: answers.length ? ['Web catches Bones.'] : [], costs: [], cost_status: 'fixture-only', source_ids: [],
       scene_form: web(`form-${answers.length}`, !answers.length, answers.length ? ['bones'] : [], 'Who is in the area of Web'),
     } }));
+    await page.route(root + '/rulings/spell-scene/ask', r => { answers.push(r.request().postDataJSON()); return r.fulfill({ status: 204 }); });
     await page.route(root + '/rulings/spell-scene', r => { answers.push(r.request().postDataJSON()); return r.fulfill({ status: 204 }); });
     await page.route(root + '/action?*', r => r.fulfill({ json: null }));
     await page.route(root + '/action/confirm', r => {
@@ -57,15 +58,21 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
     await expect.poll(() => cast).toBe(true);
 
-    // The webs last, so the owner can say later who is in them.
+    // The webs last, so the owner can say later who is in them, or have the
+    // storyteller say it.
     await page.getByRole('button', { name: 'GM rulings' }).click();
     const rulings = page.getByRole('region', { name: 'GM rulings' });
+    await rulings.getByText('Who is in your Web now').click();
+    await rulings.getByLabel('Tell the storyteller your aim (optional)').fill('Lure Rattle in');
+    await rulings.getByRole('button', { name: 'Ask the storyteller' }).click();
+    await expect.poll(() => answers.at(-1)).toEqual({ actor_id: 'hero', location_id: 'gate', spell: 'web', slot_level: 2, revision: 'live-1', values: {}, note: 'Lure Rattle in' });
+    await expect(rulings.getByLabel('Bones (20 feet from you)')).toBeHidden();
     await rulings.getByText('Who is in your Web now').click();
     await rulings.getByLabel('Bones (20 feet from you)').uncheck();
     await rulings.getByLabel('Rattle (25 feet from you)').check();
     await rulings.getByRole('button', { name: 'Review answers' }).click();
     await rulings.getByRole('button', { name: 'Confirm answers' }).click();
-    await expect.poll(() => answers.at(-1)).toEqual({ actor_id: 'hero', location_id: 'gate', spell: 'web', slot_level: 2, revision: 'live-1', values: { inside: ['rattle'], anchor: ['anchored'] } });
+    await expect.poll(() => answers.at(-1)).toEqual({ actor_id: 'hero', location_id: 'gate', spell: 'web', slot_level: 2, revision: 'live-2', values: { inside: ['rattle'], anchor: ['anchored'] } });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(game.actions).toEqual([]);
   });

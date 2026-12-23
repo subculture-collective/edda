@@ -355,7 +355,7 @@ func optionsOf(labels map[string]string) []SceneOption {
 }
 
 func (b *sceneBuilder) omen() *SceneForm {
-	form := &SceneForm{Title: "What the omen says", Help: "Augury gives an omen about a plan for the next 30 minutes. Answer as the powers would: they don't know what may change the outcome later.",
+	form := &SceneForm{Title: "What the omen says", Asks: "Your plan for the next 30 minutes", Help: "Augury gives an omen about a plan for the next 30 minutes. Answer as the powers would: they don't know what may change the outcome later.",
 		Fields: []SceneField{{ID: "omen", Label: "Omen", Kind: SceneOne, Options: optionsOf(srd521.AuguryOmens)}}}
 	return b.settle(form, omenKey, "The GM ruled on the omen Augury gives.", func(stats []byte) bool {
 		return readOmen(stats, b.pc.CurrentLocationID) == ""
@@ -365,7 +365,7 @@ func (b *sceneBuilder) omen() *SceneForm {
 }
 
 func (b *sceneBuilder) divination() *SceneForm {
-	form := &SceneForm{Title: "The reply to Divination", Help: "Divination asks one question about a goal, event or activity within 7 days. Give a truthful reply: a short phrase, a cryptic rhyme or an omen.",
+	form := &SceneForm{Title: "The reply to Divination", Asks: "Your question", Help: "Divination asks one question about a goal, event or activity within 7 days. Give a truthful reply: a short phrase, a cryptic rhyme or an omen.",
 		Fields: []SceneField{{ID: "answer", Label: "Reply", Kind: SceneText, Max: srd521.DivinationAnswerMax}}}
 	return b.settle(form, divinationKey, "The GM gave the reply for Divination.", func(stats []byte) bool {
 		return readDivinationAnswer(stats, b.pc.CurrentLocationID) == ""
@@ -375,7 +375,7 @@ func (b *sceneBuilder) divination() *SceneForm {
 }
 
 func (b *sceneBuilder) commune() *SceneForm {
-	form := &SceneForm{Title: "The answers to Commune", Help: "Commune asks up to three questions that yes or no can answer. Give each answer in order: yes, no, or a short phrase such as \"unclear\"."}
+	form := &SceneForm{Title: "The answers to Commune", Asks: "Your questions, up to three", Help: "Commune asks up to three questions that yes or no can answer. Give each answer in order: yes, no, or a short phrase such as \"unclear\"."}
 	for i := range srd521.CommuneMaxQuestions {
 		form.Fields = append(form.Fields, SceneField{ID: fmt.Sprintf("answer_%d", i+1), Label: fmt.Sprintf("Answer %d", i+1), Kind: SceneText, Max: srd521.CommuneAnswerMax, Optional: i > 0})
 	}
@@ -481,7 +481,7 @@ func (b *sceneBuilder) daylight(live bool) (*SceneForm, error) {
 		return nil, err
 	}
 	now, ruled := ReadDaylightRuling(b.pc.Stats, b.pc.CurrentLocationID)
-	from := SceneField{ID: "origin", Label: "What the light comes from", Kind: SceneOne, Options: []SceneOption{{ID: point, Label: "A point"}}, Value: []string{point}}
+	from := SceneField{ID: "origin", Player: true, Label: "What the light comes from", Kind: SceneOne, Options: []SceneOption{{ID: point, Label: "A point"}}, Value: []string{point}}
 	if live && shining.ObjectID != "" {
 		from.Options = nil
 	}
@@ -718,7 +718,7 @@ func (b *sceneBuilder) geas() (*SceneForm, error) {
 	if err != nil {
 		return nil, err
 	}
-	target := SceneField{ID: "target", Label: "Creature that hears the command", Kind: SceneOne}
+	target := SceneField{ID: "target", Player: true, Label: "Creature that hears the command", Kind: SceneOne}
 	for _, t := range found {
 		target.Options = append(target.Options, SceneOption{ID: t.ID.String(), Label: t.Name})
 	}
@@ -727,7 +727,7 @@ func (b *sceneBuilder) geas() (*SceneForm, error) {
 	}
 	form := &SceneForm{Title: "The command Geas gives", Help: "Give a verbal command to a creature you can see within 60 feet. A creature that doesn't understand it is unaffected, and a command that would mean certain death ends the spell.", Fields: []SceneField{
 		target,
-		{ID: "command", Label: "Command", Kind: SceneText, Max: srd521.GeasCommandLimit},
+		{ID: "command", Player: true, Label: "Command", Kind: SceneText, Max: srd521.GeasCommandLimit},
 		{ID: "understands", Label: "The creature understands it", Kind: SceneOne, Options: yesNo()},
 		{ID: "suicidal", Label: "Obeying would mean certain death", Kind: SceneOne, Options: yesNo()},
 	}}

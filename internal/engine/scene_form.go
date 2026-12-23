@@ -23,6 +23,23 @@ func (e *Engine) SceneForm(ctx context.Context, campaign, owner uuid.UUID, subje
 // DeclareScene records the owner's answer to a spell's scene form: who stands
 // in an area, what an omen says, where a point is.
 func (e *Engine) DeclareScene(ctx context.Context, campaign, owner uuid.UUID, r game.SceneRulingRequest) error {
+	return e.declareScene(ctx, campaign, owner, r, func(ruled string) string { return ruled })
+}
+
+// sceneOpen refuses a request for a form that asks nothing, or one that the
+// scene has moved on from.
+func sceneOpen(form *game.SceneForm, r game.SceneRulingRequest) error {
+	if form == nil {
+		return RulingRefusal{Reason: "That spell asks nothing about the scene here."}
+	}
+	if form.Location != r.Location || form.Revision != r.Revision {
+		return RulingRefusal{Reason: "The scene changed. Refresh and rule again.", Conflict: true}
+	}
+	return nil
+}
+
+// declareScene records the answers to a form. said words the history entry.
+func (e *Engine) declareScene(ctx context.Context, campaign, owner uuid.UUID, r game.SceneRulingRequest, said func(string) string) error {
 	if owner == uuid.Nil {
 		return ErrRulingNotFound
 	}
@@ -42,11 +59,8 @@ func (e *Engine) DeclareScene(ctx context.Context, campaign, owner uuid.UUID, r 
 	if err != nil {
 		return err
 	}
-	if form == nil {
-		return RulingRefusal{Reason: "That spell asks nothing about the scene here."}
-	}
-	if form.Location != r.Location || form.Revision != r.Revision {
-		return RulingRefusal{Reason: "The scene changed. Refresh and rule again.", Conflict: true}
+	if err := sceneOpen(form, r); err != nil {
+		return err
 	}
 	ruling, err := form.Answer(r.Values)
 	if err != nil {
@@ -70,7 +84,7 @@ func (e *Engine) DeclareScene(ctx context.Context, campaign, owner uuid.UUID, r 
 			return err
 		}
 	}
-	return recordRuling(ctx, tx, campaign, game.SceneRulingTool, r.SceneSubject, ruling.Text)
+	return recordRuling(ctx, tx, campaign, game.SceneRulingTool, r.SceneSubject, said(ruling.Text))
 }
 
 // saveSceneCreature stores what a ruling says about one creature or character on

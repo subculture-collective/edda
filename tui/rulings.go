@@ -352,6 +352,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	case gmSceneFormMsg:
 		a.showSceneForm(m)
 		return nil, true
+	case gmAskedMsg:
+		a.storytellerAnswered(m.err)
+		return nil, true
 	case gmHearingsMsg:
 		a.turnBusy = false
 		if m.err != nil {
@@ -511,6 +514,9 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		if fields[1] == "answer" {
 			a.answerSceneForm(ctx, campaign, owner, m.Input)
 			return nil, true
+		}
+		if fields[1] == "ask" {
+			return a.askStoryteller(ctx, campaign, owner, m.Input), true
 		}
 		if fields[1] == "ink-material" {
 			return a.gmInkMaterial(ctx, campaign, owner, service, fields[2:]), true

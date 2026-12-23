@@ -472,6 +472,34 @@ change.
   intent. A sale also needs the item's ID from `targets` as `target_id`.
 - The charge is gone after the next story turn. The offers stay at the location.
 
+### Questions about the scene
+
+A preview of a spell or power that depends on the scene carries `scene_form`
+([fields and the owner's own answers](gm-rulings.md#what-a-spell-asks-about-the-scene)).
+`POST /campaigns/{id}/rulings/spell-scene/ask` has the storyteller answer it:
+
+```json
+{
+  "actor_id": "<character>",
+  "location_id": "<location>",
+  "spell": "fireball",
+  "slot_level": 3,
+  "revision": "<the form's revision>",
+  "note": "Catch the two by the door"
+}
+```
+
+- `note` is what the player is trying to do, up to 400 characters. When the form
+  has `asks`, it is required, and `asks` is its label.
+- Send `values` for the fields with `player: true`. The storyteller answers the rest.
+- 204 means the answers are saved. Preview the action again. They aren't
+  returned, because some are secrets the spell reveals. The call can take as long
+  as a story turn.
+- 409 means the scene changed: preview again and ask again. 422 means the answers
+  or the note can't be used. 428 means the player has no model connected, as for a
+  story turn. 502 means the model gave no usable answer. In all these cases
+  nothing is saved.
+
 ### Live gameplay WebSocket
 
 `GET /api/v1/campaigns/{id}/ws`

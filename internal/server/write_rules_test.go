@@ -91,6 +91,7 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"POST /rulings/oil-square":                 handlers.AnyRulesWrite,
 	"POST /rulings/creature-between":           handlers.AnyRulesWrite,
 	"POST /rulings/spell-scene":                handlers.AnyRulesWrite,
+	"POST /rulings/spell-scene/ask":            handlers.AnyRulesWrite,
 	"PUT /character/terrain-discovery":         handlers.AnyRulesWrite,
 	"PUT /character/gaze-two-minds":            handlers.AnyRulesWrite,
 	"PUT /character/dispel-depiction":          handlers.AnyRulesWrite,

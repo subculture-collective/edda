@@ -239,7 +239,7 @@ func (b *sceneBuilder) deadAnswers() (*SceneForm, error) {
 		return b.bodies(bodyQuestionsFor(srd521.SpeakDeadSpell))
 	}
 	rulings := ReadDeadRulings(b.pc.Stats)
-	corpse := SceneField{ID: "corpse", Label: "The corpse", Kind: SceneOne}
+	corpse := SceneField{ID: "corpse", Player: true, Label: "The corpse", Kind: SceneOne}
 	var now srd521.DeadRuling
 	deaths := map[uuid.UUID]srd521.DeathRecord{}
 	for _, t := range corpses {
@@ -251,7 +251,7 @@ func (b *sceneBuilder) deadAnswers() (*SceneForm, error) {
 		}
 	}
 	mouth := SceneField{ID: "mouth", Label: "It still has a mouth", Kind: SceneOne, Options: yesNo()}
-	language := SceneField{ID: "language", Label: "The language it knew that the questions are asked in", Kind: SceneText, Max: 40, Value: []string{"Common"}}
+	language := SceneField{ID: "language", Player: true, Label: "The language it knew that the questions are asked in", Kind: SceneText, Max: 40, Value: []string{"Common"}}
 	if now.Mouth != nil {
 		mouth.Value = []string{yesOr(*now.Mouth)}
 	}
@@ -264,8 +264,8 @@ func (b *sceneBuilder) deadAnswers() (*SceneForm, error) {
 	question := func(i int) string { return fmt.Sprintf("question_%d", i+1) }
 	answer := func(i int) string { return fmt.Sprintf("answer_%d", i+1) }
 	for i := range srd521.ContactMaxQuestions {
-		q := SceneField{ID: question(i), Label: fmt.Sprintf("Question %d", i+1), Kind: SceneText, Max: srd521.DivinationAnswerMax, Optional: i > 0}
-		a := SceneField{ID: answer(i), Label: fmt.Sprintf("Answer %d", i+1), Kind: SceneText, Max: srd521.DivinationAnswerMax, Optional: true}
+		q := SceneField{ID: question(i), Player: true, Label: fmt.Sprintf("Question %d", i+1), Kind: SceneText, Max: srd521.DivinationAnswerMax, Optional: i > 0}
+		a := SceneField{ID: answer(i), about: question(i), Label: fmt.Sprintf("Answer %d", i+1), Kind: SceneText, Max: srd521.DivinationAnswerMax, Optional: true}
 		if i < len(now.Questions) {
 			q.Value = []string{now.Questions[i].Question}
 			if now.Questions[i].Answer != "" {

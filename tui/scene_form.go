@@ -2,25 +2,32 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 )
 
-const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary|company|bodies] [slot=LEVEL] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER"
+const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary|company|bodies] [slot=LEVEL] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
 
 const sceneAnswerHelp = "Answer with /gm answer NUMBER=ANSWER; NUMBER=ANSWER, such as /gm answer 1=1,2; 2=15. Several choices take commas, and none chooses nobody or leaves a question blank. A question you leave out keeps its present answer."
 
 type sceneFormEngine interface {
 	SceneForm(context.Context, uuid.UUID, uuid.UUID, game.SceneSubject) (*game.SceneForm, error)
 	DeclareScene(context.Context, uuid.UUID, uuid.UUID, game.SceneRulingRequest) error
+	AskScene(context.Context, uuid.UUID, uuid.UUID, game.SceneAskRequest) error
 }
+
+// gmAskedMsg says how it went when the storyteller was asked to answer a form.
+type gmAskedMsg struct{ err error }
 
 type gmSceneFormMsg struct {
 	form *game.SceneForm
@@ -50,9 +57,65 @@ func (a *App) sceneAsked(p *game.ActionPreview) {
 	if p.SceneForm == nil {
 		return
 	}
-	g.asked = p.SceneForm.SceneSubject
+	g.asked, g.form = p.SceneForm.SceneSubject, p.SceneForm
 	if p.SceneForm.Needed && !p.Available {
-		a.systemSay("As the campaign owner you can answer what this needs to know about the scene: /gm scene.")
+		a.systemSay("As the campaign owner you can answer what this needs to know about the scene: /gm scene. " + askHelp(p.SceneForm))
+	}
+}
+
+func playerDecides(form *game.SceneForm) bool {
+	return slices.ContainsFunc(form.Fields, func(f game.SceneField) bool { return f.Player })
+}
+
+// askHelp says how to have the storyteller answer this form.
+func askHelp(form *game.SceneForm) string {
+	switch {
+	case playerDecides(form):
+		return "Or answer only the questions marked yours, and the storyteller answers the rest: /gm ask NUMBER=ANSWER; NUMBER=ANSWER."
+	case form.Asks != "":
+		return "Or have the storyteller answer: /gm ask, then " + strings.ToLower(form.Asks[:1]) + form.Asks[1:] + "."
+	}
+	return "Or have the storyteller answer: /gm ask, then what you are trying to do if you like."
+}
+
+// askStoryteller reads "/gm ask ..." and has the storyteller answer the form.
+func (a *App) askStoryteller(ctx context.Context, campaign, owner uuid.UUID, input string) tea.Cmd {
+	form := a.records.gm.form
+	service, ok := a.engine.(sceneFormEngine)
+	if !ok || form == nil {
+		a.systemSay("Load the questions first with /gm scene.")
+		return nil
+	}
+	text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(input), "/gm")), "ask"))
+	request := game.SceneAskRequest{SceneRulingRequest: game.SceneRulingRequest{SceneSubject: form.SceneSubject, Actor: form.Actor, Location: form.Location, Revision: form.Revision}}
+	if playerDecides(form) && text != "" {
+		if request.Values, ok = sceneAnswers(form, text); !ok {
+			a.systemSay("Those answers don't fit the questions. " + askHelp(form))
+			return nil
+		}
+	} else {
+		request.Note = text
+	}
+	a.turnBusy = true
+	a.systemSay("The storyteller is deciding…")
+	return func() tea.Msg { return gmAskedMsg{service.AskScene(ctx, campaign, owner, request)} }
+}
+
+func (a *App) storytellerAnswered(err error) {
+	a.turnBusy = false
+	var refusal engine.RulingRefusal
+	switch {
+	case err == nil:
+		a.records.gm.form = nil
+		a.systemSay("The storyteller answered. Preview the action again.")
+	case errors.As(err, &refusal):
+		a.systemSay("Nothing was recorded. " + refusal.Reason)
+	case errors.Is(err, engine.ErrSceneUnanswered):
+		a.systemSay(engine.ErrSceneUnanswered.Error())
+	case errors.Is(err, llm.ErrProviderRequired):
+		a.systemSay(llm.ProviderRequiredMessage(err))
+	default:
+		a.systemSay("The storyteller's answer isn't confirmed. Check history, then load the questions again with /gm scene.")
 	}
 }
 
@@ -100,11 +163,14 @@ func (a *App) showSceneForm(m gmSceneFormMsg) {
 	for i, f := range m.form.Fields {
 		lines = append(lines, fmt.Sprintf("%d. %s", i+1, sceneQuestion(m.form, f)))
 	}
-	a.systemSay(strings.Join(append(lines, sceneAnswerHelp), "\n"))
+	a.systemSay(strings.Join(append(lines, sceneAnswerHelp, askHelp(m.form)), "\n"))
 }
 
 func sceneQuestion(form *game.SceneForm, f game.SceneField) string {
 	text := f.Label
+	if f.Player {
+		text += " (yours)"
+	}
 	switch f.Kind {
 	case game.SceneNumber:
 		text += fmt.Sprintf(" (%d to %d)", f.Min, f.Max)

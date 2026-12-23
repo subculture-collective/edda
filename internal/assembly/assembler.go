@@ -97,9 +97,20 @@ func (a *ContextAssembler) AssembleContext(
 	playerInput string,
 	retrievedMemories ...string,
 ) []llm.Message {
+	return a.assemble(buildSystemContent(state), recentTurns, playerInput, retrievedMemories)
+}
+
+// AssembleScene constructs the messages that ask the storyteller about the
+// scene of a spell: how to answer, the game state, the recent turns and the
+// question.
+func (a *ContextAssembler) AssembleScene(state *game.GameState, recentTurns []domain.SessionLog, question string, retrievedMemories ...string) []llm.Message {
+	return a.assemble(prompt.SceneAnswers+"\n\n## Current Game State\n\n"+serializeState(state), recentTurns, question, retrievedMemories)
+}
+
+func (a *ContextAssembler) assemble(system string, recentTurns []domain.SessionLog, playerInput string, retrievedMemories []string) []llm.Message {
 	baseSystem := llm.Message{
 		Role:    llm.RoleSystem,
-		Content: buildSystemContent(state),
+		Content: system,
 	}
 	playerMessage := llm.Message{
 		Role:    llm.RoleUser,

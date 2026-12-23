@@ -970,8 +970,12 @@ export interface SceneForm {
     min?: number; max?: number; optional?: boolean; value?: string[];
     // The text names one of stat_blocks.
     stat_block?: boolean;
+    // The player decides this, such as what a corpse is asked. The storyteller doesn't answer it.
+    player?: boolean;
   }[];
   stat_blocks?: string[];
+  // What the player has to tell the storyteller before it can answer.
+  asks?: string;
 }
 
 export interface ActionPreview {
