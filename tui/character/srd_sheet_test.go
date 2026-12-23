@@ -134,3 +134,11 @@ func TestSheetShowsExhaustionPenalties(t *testing.T) {
 	record.Sheet.Exhaustion = 2
 	wantInView(t, record, []string{"Exhaustion 2: -4 to D20 Tests, -10 feet Speed"})
 }
+
+// The terminal names what the worn armor costs, as the web sheet does.
+func TestSheetShowsArmorPenalties(t *testing.T) {
+	record := fixtureRecord(t, "fighter1.json", 1, 12, 0)
+	wantInView(t, record, []string{"Chain Mail gives you Disadvantage on Dexterity (Stealth) checks."}, "no training")
+	record.Sheet.ArmorPenalties = nil
+	wantInView(t, record, nil, "Chain Mail gives you")
+}

@@ -216,7 +216,11 @@ func projectBarbarianProgression(sheet *CharacterSheet, b *Build, level, hp, xp 
 	}
 	speed := []Term{speciesSpeedTerm(b)}
 	if level >= fastMovementLevel {
-		speed = append(speed, Term{"Fast Movement", fastMovementFeet, fastMovementSource})
+		label, feet := "Fast Movement", fastMovementFeet
+		if IsHeavyArmor(b.Armor) {
+			label, feet = "Fast Movement withheld while wearing Heavy armor", 0
+		}
+		speed = append(speed, Term{label, feet, fastMovementSource})
 	}
 	if hp == 0 {
 		speed = append(speed, term("Unconscious: Speed is 0", -derived(speed...).Value, "rules-glossary/unconscious"))

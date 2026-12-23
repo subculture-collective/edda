@@ -146,8 +146,7 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 			if r.IceID == nil || *r.IceID == uuid.Nil {
 				return nil, false, errors.New("Ask the GM for an actual ice occupancy ruling.")
 			}
-			sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-			if err != nil || sheet.UntrainedArmorBlocks("dexterity") != "" || e.BaneOn(pc.ID) != "" || e.ArmorPenalty(pc.ID) != 0 {
+			if _, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil || e.BaneOn(pc.ID) != "" || e.ArmorPenalty(pc.ID) != 0 {
 				return nil, false, errors.New("A supported Dexterity saving throw is required for slippery ice.")
 			}
 			if err := e.IceStep(pc.ID, *pc.CurrentLocationID, r.Ice, r.IceStepKind); err != nil {

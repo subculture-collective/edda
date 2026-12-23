@@ -411,6 +411,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if err != nil {
 				return refuse(err.Error())
 			}
+			sheet.ArmorAttack(&facts, ability)
 			if reason := srd521.BrutalStrikeReason(sheet, choice.Brutal, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
 				return refuse(reason)
 			}
@@ -440,8 +441,13 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if facts.CriticalOnHit != "" {
 				p.Options = append(p.Options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")
 			}
-		} else if p.Options, p.SourceIDs, err = withAttackConditions(attacker, p.Options, p.SourceIDs); err != nil {
-			return refuse(err.Error())
+		} else {
+			facts, sources, err := attacker.PlayerAttack()
+			if err != nil {
+				return refuse(err.Error())
+			}
+			sources = append(sources, sheet.ArmorAttack(&facts, ability)...)
+			p.Options, p.SourceIDs = attackFactsNote(facts, sources, p.Options, p.SourceIDs)
 		}
 		if srd521.HasFeature(sheet, srd521.FeatureFrenzy) && raging && attacker.PlayerReckless() && !encounter.Budget.FrenzyDealt && ability == "strength" {
 			p.Options = append(p.Options, fmt.Sprintf("Frenzy: if this is your first hit this turn, it deals an extra %dd6 damage of the same type.", srd521.RageDamage(sheet)))

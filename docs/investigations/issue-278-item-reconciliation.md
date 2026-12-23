@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 79 | 60 | 374 | 513 |
-| Mechanic keys | 109 | 210 | 1,016 | 1,335 |
+| Variants | 104 | 35 | 374 | 513 |
+| Mechanic keys | 140 | 179 | 1,016 | 1,335 |
 
 What runs today:
 
@@ -61,10 +61,9 @@ What runs today:
   printed Pouch ammunition types use their exact piece weights and GM-measured
   occupied volumes within both Pouch limits (6 lb. and 1/5 cubic foot). Other
   Pouch contents and general container support still belong to I13.
-- **Armor** (I06): every class can put on and take off the armor and the Shield it
-  is trained in, with the printed Armor Class and times. All 13 are partial:
-  Stealth Disadvantage isn't applied, and Edda refuses armor the character isn't
-  trained in or lacks the Strength for, instead of applying the printed penalties.
+- **Armor** (I06): all 13 are supported. Every class can put on and take off any
+  armor and the Shield, with the printed Armor Class, times and penalties
+  ([action-previews.md](../action-previews.md#armor-penalties)).
 - **Tools** (I07). All 37 variants use their printed Utilize tasks, ability and
   DC. The 20 with outstanding Craft entries remain partial under #2121.
 - **Gear**: the Signal Whistle and the three Holy Symbol variants (Bless's priced
@@ -73,15 +72,14 @@ What runs today:
   Unconscious or unwilling NPC target, an NPC's own potion or an ally inside an
   encounter, and a bought Superior or Supreme potion can't be drunk.
 - **Magic items** ([item-activation.md](../item-activation.md)):
-  - supported: Weapon +1 to +3, Cloak of Protection, Ring of Protection, Ring of
-    Jumping, Headband of Intellect, Bracers of Defense and the Wand of Magic
+  - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
+    Protection, Ring of Jumping, Headband of Intellect, Gauntlets of Ogre Power,
+    the Belts of Giant Strength, Bracers of Defense and the Wand of Magic
     Missiles;
-  - partial, with the gaps of ordinary armor: Armor and Shield +1 to +3 and Armor
-    of Resistance;
-  - partial, because heavy armor's Strength requirement ignores them: Gauntlets of
-    Ogre Power and the Belts of Giant Strength;
-  - partial for other gaps: Ring of Resistance, Wand of Magic Detection and the
-    level 1 and 2 Spell Scrolls.
+  - partial, because the damage type must be recorded on the item: Ring of
+    Resistance and Armor of Resistance;
+  - partial for other gaps: Wand of Magic Detection and the level 1 and 2 Spell
+    Scrolls.
 
 - **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).
 

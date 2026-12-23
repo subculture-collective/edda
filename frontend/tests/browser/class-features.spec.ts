@@ -6,7 +6,7 @@ const jack = { label: 'Jack of All Trades (half Proficiency Bonus, rounded down)
 const athletics = { value: 1, derivation: [{ label: 'strength', value: 0, source_id: 'ability' }, jack] };
 const passive = { value: 12, derivation: [{ label: 'Passive Perception base', value: 10, source_id: 'srd-5.2.1:content/rules-glossary/passive-perception' }, { label: 'wisdom', value: 1, source_id: 'ability' }, { ...jack }] };
 const speed = (feet: number) => ({ value: feet, derivation: [{ label: 'Walking Speed (Human)', value: 30, source_id: 'srd-5.2.1:content/species/human' }, { label: feet === 40 ? 'Fast Movement (no Heavy armor)' : 'Fast Movement withheld while wearing Heavy armor', value: feet - 30, source_id: 'srd-5.2.1:content/barbarian/fast-movement' }] });
-const untrained = 'Wearing Heavy armor without training: Strength and Dexterity tests, including Initiative, need a GM ruling and are unavailable.';
+const untrained = 'You have no training with Chain Mail: you have Disadvantage on every D20 Test that uses Strength or Dexterity, and you can\'t cast spells.';
 
 for (const width of [1440, 390]) {
   test(`confirms a Jack of All Trades check and reconciles a lost response at ${width}px`, async ({ page, game }) => {
@@ -58,7 +58,7 @@ for (const width of [1440, 390]) {
   test(`takes off chain mail and shows Fast Movement's Speed at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let armored = true, confirmations = 0;
-    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), level: 5, hp: 50, max_hp: 50, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'barbarian-5-fast-movement-isolated-fixture', speed: speed(armored ? 30 : 40), untrained_armor: armored ? untrained : undefined, capabilities: [{ id: 'fast-movement', label: 'Fast Movement', playable: !armored, source_id: 'srd-5.2.1:content/barbarian/fast-movement' }] } } }));
+    await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), level: 5, hp: 50, max_hp: 50, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, scope: 'barbarian-5-fast-movement-isolated-fixture', speed: speed(armored ? 30 : 40), armor_penalties: armored ? [untrained] : undefined, capabilities: [{ id: 'fast-movement', label: 'Fast Movement', playable: !armored, source_id: 'srd-5.2.1:content/barbarian/fast-movement' }] } } }));
     await page.route('**/api/v1/campaigns/alpha/character/inventory', route => route.fulfill({ json: [{ id: 'mail', campaign_id: 'alpha', name: 'Chain Mail', description: '', item_type: 'armor', rarity: 'common', quantity: 1, equipped: armored, properties: { srd521_id: 'chain-mail' } }] }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       const params = new URL(route.request().url()).searchParams;

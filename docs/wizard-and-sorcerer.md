@@ -173,7 +173,7 @@ none of these grants) are refused. It stores nothing.
   benefit is not played.
 - **Draconic Resilience (#1201).** An unarmored Draconic Sorcerer's Armor Class is
   10 plus its Dexterity and Charisma modifiers, replacing the bound or derived
-  value. A Sorcerer has no armor training, so it can't put armor on.
+  value. Worn armor's own Armor Class applies instead.
 - **Elemental Affinity (#1203, #1204).** `elemental_affinity` names one of the five
   types; the sheet gains a Resistance source for it (`draconic-elemental-affinity`).
   Other types, an unchosen affinity, level 5 and other subclasses give none.

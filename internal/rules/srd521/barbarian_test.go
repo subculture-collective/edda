@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,26 +75,27 @@ func TestFastMovementArmorEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The unarmored Armor Class is derived: 10 + Dexterity 2 + Constitution 2.
-	if ac := unarmored.Defenses["armor-class"]; ac.Value != 14 || len(ac.Derivation) != 3 || ac.Derivation[0].SourceID != barbarianUnarmoredDefenseSource || unarmored.UntrainedArmor != "" {
-		t.Fatalf("unarmored: %+v %q", ac, unarmored.UntrainedArmor)
+	if ac := unarmored.Defenses["armor-class"]; ac.Value != 14 || len(ac.Derivation) != 3 || ac.Derivation[0].SourceID != barbarianUnarmoredDefenseSource || len(unarmored.ArmorPenalties) != 0 {
+		t.Fatalf("unarmored: %+v %q", ac, unarmored.ArmorPenalties)
 	}
 	armored, err := barbarianSheet(t, 5, -1, inChainMail)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if armored.Defenses["armor-class"].Value != 16 || armored.UntrainedArmor == "" {
-		t.Fatalf("armored: %+v", armored.Defenses)
+	if armored.Defenses["armor-class"].Value != 16 || len(armored.ArmorPenalties) != 2 {
+		t.Fatalf("armored: %+v %q", armored.Defenses, armored.ArmorPenalties)
 	}
-	// Without Heavy armor training, no Strength or Dexterity test is rolled.
+	// Without Heavy armor training, every Strength or Dexterity test rolls two
+	// d20s and keeps the lower.
 	for _, check := range []Check{
 		{Kind: AbilityCheck, Ability: "strength", Skill: "athletics"}, {Kind: SavingThrow, Ability: "dexterity"}, {Kind: SavingThrow, Ability: "strength"},
 	} {
-		dice := &spellDice{value: 3}
-		if _, err := ResolveCheck(armored, check, Difficulty{}, dice); err == nil || err.Error() != untrainedHeavyArmor || dice.calls != 0 {
-			t.Fatalf("%+v rolled: %v", check, err)
-		}
-		if _, err := ResolveCheck(unarmored, check, Difficulty{}, &spellDice{value: 3}); err != nil {
-			t.Fatalf("%+v unarmored: %v", check, err)
+		for sheet, dice := range map[*CharacterSheet]int{armored: 2, unarmored: 1} {
+			roller := &spellDice{value: 3}
+			result, err := ResolveCheck(sheet, check, Difficulty{}, roller)
+			if err != nil || roller.calls != dice || (dice == 2) != slices.Contains(result.receipt.DisadvantageFrom, "no training with Chain Mail") {
+				t.Fatalf("%+v rolled %d dice: %+v %v", check, roller.calls, result, err)
+			}
 		}
 	}
 	if _, err := ResolveCheck(armored, Check{Kind: SavingThrow, Ability: "constitution"}, Difficulty{}, &spellDice{value: 3}); err != nil {

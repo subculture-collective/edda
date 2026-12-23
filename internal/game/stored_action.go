@@ -586,6 +586,11 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, "Disadvantage: "+heavy+".")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/heavy")
 	}
+	armored := srd521.IncomingAttack{PactWeapon: result.PactWeapon, SpellAbility: result.attackSpell(sheet, intent.EntryID)}
+	if sources := sheet.ArmorWeaponAttack(&armored, weapon); len(sources) > 0 {
+		preview.Options = append(preview.Options, "Disadvantage: "+strings.Join(armored.Disadvantage, "; ")+".")
+		preview.SourceIDs = append(preview.SourceIDs, sources...)
+	}
 	if srd521.HasFeature(sheet, srd521.FeatureSneakAttack) && (weapon.Has("finesse") || weapon.Ranged()) {
 		preview.Options = append(preview.Options, fmt.Sprintf("Sneak Attack: once per turn in an encounter, a hit with Advantage (and no Disadvantage) deals an extra %dd6 %s damage, doubled on a Critical Hit. So does a hit without Disadvantage while an ally of yours that is not Incapacitated is ruled within 5 feet of the target.", srd521.SneakAttackDice(srd521.RogueLevel(sheet)), weapon.Damage.Type))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/rogue/sneak-attack")

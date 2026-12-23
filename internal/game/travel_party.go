@@ -126,7 +126,9 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		if json.Unmarshal(p.Stats, &envelope) != nil || srd521.WingsFlyAt(&envelope.Build, sheet, now) > 0 {
 			return nil, reason, nil
 		}
-		normal := 30
+		// The walking Speed the sheet derives: the species', what class features
+		// add and what worn armor takes.
+		normal := sheet.WalkingSpeed()
 		var special *SpecialMovement
 		if form := srd521.ActiveWildShape(&envelope.Build, now); form != nil {
 			// Sustained, qualified transformation, not a combat step. The
@@ -151,7 +153,7 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			if effect.Live(now) {
 				special.TerrainUntil = effect.ExpiresAt
 			}
-		} else if normal = srd521.SpeciesOf(&envelope.Build).Speed(); sheet.Speed == nil || sheet.WalkingSpeed() != normal {
+		} else if sheet.Speed == nil {
 			return nil, reason, nil
 		}
 		// No live transient Speed increase, flight or combat-only spell crosses this walking contract.

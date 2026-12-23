@@ -239,8 +239,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if n := sheet.Exhaustion; n > 0 {
 		add("Exhaustion %d: -%d to D20 Tests, -%d feet Speed", n, 2*n, srd521.ExhaustionSpeedFeet(n))
 	}
-	if sheet.UntrainedArmor != "" {
-		add("%s", sheet.UntrainedArmor)
+	for _, penalty := range sheet.ArmorPenalties {
+		add("%s", penalty)
 	}
 	if srd521.IsBarbarianFixture(sheet) {
 		add("The terminal has no Barbarian movement or armor commands; use the web app.")

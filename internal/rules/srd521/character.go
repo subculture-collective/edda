@@ -100,6 +100,9 @@ type CharacterSheet struct {
 	// ownScores are the scores that a worn magic item sets, without the item
 	// (magic_items.go).
 	ownScores map[string]int
+	// armor is what the worn armor costs, and ArmorPenalties says it in words
+	// (armor_penalties.go).
+	armor wornArmor
 	// Species is the species with its lineage, for example "Elf (Wood Elf)".
 	Species        string         `json:"species,omitempty"`
 	StartingScores string         `json:"starting_scores,omitempty"`
@@ -168,8 +171,8 @@ type CharacterSheet struct {
 	// QuiveringPalm is the creature the isolated Open Hand Monk's vibrations
 	// are in, from Monk level 17.
 	QuiveringPalm *QuiveringPalm `json:"quivering_palm,omitempty"`
-	// UntrainedArmor says why Strength and Dexterity tests are unavailable.
-	UntrainedArmor        string              `json:"untrained_armor,omitempty"`
+	// ArmorPenalties says what the worn armor and Shield cost the character.
+	ArmorPenalties        []string            `json:"armor_penalties,omitempty"`
 	HP                    Value               `json:"hp"`
 	MaxHP                 Value               `json:"max_hp"`
 	Defenses              map[string]Value    `json:"defenses"`
@@ -412,6 +415,7 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err := applyWornItems(sheet, stats); err != nil {
 		return nil, err
 	}
+	applyArmorPenalties(sheet, stats)
 	exhaustion, err := DecodeExhaustion(stats)
 	if err != nil {
 		return nil, err

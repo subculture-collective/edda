@@ -140,8 +140,9 @@ func TestClassFeatureFixtureNeedsItsExplicitEntitlement(t *testing.T) {
 			"forged rages":    func(f *featureBuild) { f.build.Features.RageSpent = 7 },
 			"negative rages":  func(f *featureBuild) { f.build.Features.RageSpent = -1 },
 		} {
-			// A Barbarian derives its Armor Class and may carry a Shield.
-			if strings.HasPrefix(name, "barbarian") && (reason == "low armor class" || reason == "shield") {
+			// A Barbarian derives its Armor Class, so it may wear armor and
+			// carry a Shield.
+			if strings.HasPrefix(name, "barbarian") && (reason == "low armor class" || reason == "shield" || reason == "armored") {
 				continue
 			}
 			f := newFeatureBuild(t, name)

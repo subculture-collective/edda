@@ -69,9 +69,9 @@ type EquipmentReceipt struct {
 	SourceIDs   []string       `json:"source_ids"`
 }
 
-var armorTrainingNames = map[string]string{"light": "Light armor", "medium": "Medium armor", "heavy": "Heavy armor", "shields": "Shield"}
-
-// ChangeEquipment mutates only a detached supported build. Inventory/hand
+// ChangeEquipment mutates only a detached supported build. Anyone can put on any
+// armor: what it costs a wearer without the training or the Strength is on the
+// sheet (applyArmorPenalties). Inventory/hand
 // validation and atomic persistence belong to the shared game/engine boundary.
 func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*EquipmentReceipt, error) {
 	if b == nil || !IsEquipment(kind) || now < 0 || equipped == (kind == EquipmentEquip) || !IsWearable(item) {
@@ -91,22 +91,11 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 		return nil, playerError("Leave Wild Shape before changing armor or a Shield.")
 	}
 	suit, isSuit := lookupArmor(item)
-	category, seconds := "shields", 6 // One Utilize action, accounted as one six-second fixture interval outside combat.
+	seconds := 6 // One Utilize action, accounted as one six-second fixture interval outside combat.
 	if isSuit {
-		category, seconds = suit.ArmorCategory, suit.DonDoff.DoffMinutes*60
+		seconds = suit.DonDoff.DoffMinutes * 60
 		if kind == EquipmentEquip {
 			seconds = suit.DonDoff.DonMinutes * 60
-		}
-	}
-	// Taking armor off needs no training. The penalties for wearing armor
-	// without training or the required Strength are not modelled, so it can't
-	// be put on.
-	if kind == EquipmentEquip {
-		if !slices.Contains(ArmorTraining(b), category) {
-			return nil, playerError("This character has no " + armorTrainingNames[category] + " training; only trained armor can be put on.")
-		}
-		if isSuit && b.Abilities["strength"] < suit.StrengthRequirement {
-			return nil, playerError(fmt.Sprintf("This armor needs Strength %d; the reduced Speed for less is not supported.", suit.StrengthRequirement))
 		}
 	}
 	if isSuit && equipped && b.Armor != item || isSuit && !equipped && b.Armor != "none" || !isSuit && b.Shield != equipped {

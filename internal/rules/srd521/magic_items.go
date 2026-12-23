@@ -388,6 +388,7 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 		return err
 	}
 	w := readWearing(stats)
+	trained := slices.Contains(ArmorTraining(readBuild(stats)), "shields")
 	seen := map[string]bool{}
 	for _, i := range items {
 		kind := i.Family
@@ -399,7 +400,8 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 		}
 		seen[kind] = true
 		source := itemIdentityPrefix + i.Family
-		if i.effect.armorClass > 0 && (!i.effect.unarmored || (w.Armor == "" && !w.Shield)) {
+		// A Shield's magic adds to a benefit that needs training with Shields.
+		if i.effect.armorClass > 0 && (!i.effect.unarmored || (w.Armor == "" && !w.Shield)) && (i.Base != shieldSlug || trained) {
 			if ac, ok := sheet.Defenses["armor-class"]; ok {
 				sheet.Defenses["armor-class"] = derived(append(slices.Clone(ac.Derivation), Term{Label: i.Name, Value: i.effect.armorClass, SourceID: source})...)
 			}

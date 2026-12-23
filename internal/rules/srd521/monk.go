@@ -139,9 +139,9 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	if isInitiateCaster(b) {
 		other.Casting = nil
 	}
-	// Chain mail needs Strength 13, or it lowers Speed, which is unsupported.
-	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, monkAbilities(b.Abilities, level), level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && (b.Armor != "chain-mail" || b.Abilities["strength"] < 13)) {
-		return nil, fmt.Errorf("supported Monk projection: the entitled isolated fixture, unarmored or in chain mail, only")
+	_, suit := lookupArmor(b.Armor)
+	if b.Class != "monk" || f.Profile != MonkFixtureProfile || !f.Entitled || !validMonkUses(f, monkAbilities(b.Abilities, level), level) || b.Bard != nil || b.Barbarian != nil || b.CreationChoices != nil || martialOrCasterFields(&other) || len(b.Expertise) > 0 || level < 1 || level > 20 || (b.Armor != "none" && !suit) {
+		return nil, fmt.Errorf("supported Monk projection: the entitled fixture, unarmored or in a suit in the Armor table")
 	}
 	if a := b.Advancement; a != nil && (a.Entered != "" || a.Raised != "") {
 		return nil, fmt.Errorf("a single-class Monk cannot have a multiclass advancement")
@@ -173,20 +173,21 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 	}
 	sheet.Scope = fmt.Sprintf("monk-%d%s", level, featureScopeSuffix)
 	sheet.MonkLevel = level
-	heavy := b.Armor == "chain-mail"
-	unarmored := !heavy && !b.Shield
+	unarmored := !suit && !b.Shield
 	// One Armor Class formula applies. A Monk has no Shield training, so a
 	// Shield adds nothing and still ends both Unarmored features.
 	dexterity := sheet.Abilities["dexterity"].Modifier.Value
-	ac := monkUnarmoredDefense(sheet)
+	ac := derived(monkUnarmoredDefense(sheet)...)
 	switch {
-	case heavy:
-		ac = []Term{term("Chain mail", 16, "armor/chain-mail")}
-		sheet.UntrainedArmor = untrainedHeavyArmor
+	case suit:
+		var err error
+		if ac, err = featArmorClass(sheet, &FeatSelectionFixture{Armor: b.Armor}, nil, false); err != nil {
+			return nil, err
+		}
 	case b.Shield:
-		ac = []Term{term("Unarmored; Unarmored Defense is withheld with a Shield, which adds nothing without training", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers")}
+		ac = derived(term("Unarmored; Unarmored Defense is withheld with a Shield, which adds nothing without training", 10, "armor/unarmored"), term("dexterity", dexterity, "character/ability-modifiers"))
 	}
-	sheet.Defenses["armor-class"] = derived(ac...)
+	sheet.Defenses["armor-class"] = ac
 	speed := []Term{speciesSpeedTerm(b)}
 	if bonus := UnarmoredMovementFeet(level); bonus > 0 {
 		label := "Unarmored Movement"

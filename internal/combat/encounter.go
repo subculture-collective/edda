@@ -172,7 +172,11 @@ type EncounterActor struct {
 	// Lucky says a Halfling's Luck applies to this actor's Initiative roll. It
 	// is read only when the encounter starts and never saved.
 	Lucky bool `json:"-"`
-	Speed int  `json:"speed,omitempty"`
+	// InitiativeDisadvantage names what gives this actor's Initiative roll
+	// Disadvantage. Like Lucky, it is never saved.
+	InitiativeDisadvantage []string `json:"-"`
+
+	Speed int `json:"speed,omitempty"`
 	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
 	// supplies the turn budget. Zero keeps the legacy walking-only model.
 	WalkBeforeFlight int `json:"walk_before_flight,omitempty"`
@@ -617,11 +621,12 @@ type Encounter struct {
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.
 // advantage names what gives the player's roll Advantage; an Incapacitated
-// player rolls with Disadvantage, and the two cancel.
+// player, and one with InitiativeDisadvantage, rolls with Disadvantage, and the
+// two cancel.
 func NewEncounter(player, foe EncounterActor, dexterity int, dice srd521.Dice, advantage ...string) (*Encounter, error) {
-	var disadvantage []string
-	if player.IsIncapacitated() {
-		disadvantage = []string{srd521.IncapacitatedDisadvantage}
+	disadvantage := player.InitiativeDisadvantage
+	if player.IsIncapacitated() && !slices.Contains(disadvantage, srd521.IncapacitatedDisadvantage) {
+		disadvantage = append([]string{srd521.IncapacitatedDisadvantage}, disadvantage...)
 	}
 	p, roll, err := srd521.RollInitiativeDie(advantage, disadvantage, player.Lucky, dice)
 	if err != nil {

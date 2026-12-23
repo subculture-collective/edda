@@ -356,21 +356,25 @@ func TestIntegrationFastMovementFollowsHeavyArmor(t *testing.T) {
 	c := newClassTable(t, "barbarian5_fast_movement.json", 5, 50, 6500, func(b map[string]any) { b["armor"] = "chain-mail" })
 	armor := c.item("Chain Mail", "armor", `{"srd521_id":"chain-mail"}`, true)
 	c.foe(20, "none")
-	if sheet := c.sheet(); sheet.Speed == nil || sheet.Speed.Value != 30 || sheet.UntrainedArmor == "" || sheet.Defenses["armor-class"].Value != 16 {
+	if sheet := c.sheet(); sheet.Speed == nil || sheet.Speed.Value != 30 || len(sheet.ArmorPenalties) != 2 || sheet.Defenses["armor-class"].Value != 16 {
 		t.Fatalf("armored sheet: %+v", sheet.Speed)
 	}
-	// Untrained Heavy armor leaves Strength and Dexterity tests unsupported.
-	for name, intent := range map[string]game.ActionIntent{
-		"Athletics":      athletics(),
-		"Dexterity save": {Kind: srd521.SavingThrow, Ability: "dexterity"},
-		"Initiative":     {Kind: combat.EncounterStart},
+	// Untrained Heavy armor gives Strength and Dexterity tests Disadvantage.
+	for name, tc := range map[string]struct {
+		intent game.ActionIntent
+		roll   string
+	}{
+		"Athletics":      {athletics(), "this roll"},
+		"Dexterity save": {game.ActionIntent{Kind: srd521.SavingThrow, Ability: "dexterity"}, "this roll"},
+		"Initiative":     {game.ActionIntent{Kind: combat.EncounterStart}, "your Initiative roll"},
 	} {
-		if preview := c.prepare(intent); preview.Available || !strings.Contains(preview.Reason, "without training") {
+		note := "Disadvantage on " + tc.roll + " (no training with Chain Mail): roll two d20s and keep the lower."
+		if preview := c.prepare(tc.intent); !preview.Available || !slices.Contains(preview.Options, note) {
 			t.Fatalf("%s: %+v", name, preview)
 		}
 	}
-	if preview := c.prepare(game.ActionIntent{Kind: srd521.AbilityCheck, Skill: "perception"}); !preview.Available {
-		t.Fatalf("Wisdom check: %s", preview.Reason)
+	if preview := c.prepare(game.ActionIntent{Kind: srd521.AbilityCheck, Skill: "perception"}); !preview.Available || strings.Contains(strings.Join(preview.Options, " "), "Disadvantage") {
+		t.Fatalf("Wisdom check: %+v", preview)
 	}
 
 	// Taking the chain mail off recomputes Speed on the shared equipment path.
@@ -395,7 +399,7 @@ func TestIntegrationFastMovementFollowsHeavyArmor(t *testing.T) {
 		t.Fatal("replay changed state")
 	}
 	sheet := c.sheet()
-	if sheet.Speed.Value != 40 || len(sheet.Speed.Derivation) != 2 || sheet.UntrainedArmor != "" || sheet.Defenses["armor-class"].Value != 14 {
+	if sheet.Speed.Value != 40 || len(sheet.Speed.Derivation) != 2 || len(sheet.ArmorPenalties) != 0 || sheet.Defenses["armor-class"].Value != 14 {
 		t.Fatalf("unarmored sheet: %+v", sheet.Speed)
 	}
 	var stored int

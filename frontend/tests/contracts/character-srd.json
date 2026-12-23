@@ -90,6 +90,9 @@
         "score": 13
       }
     },
+    "armor_penalties": [
+      "Chain Mail gives you Disadvantage on Dexterity (Stealth) checks."
+    ],
     "capabilities": [
       {
         "id": "attack",

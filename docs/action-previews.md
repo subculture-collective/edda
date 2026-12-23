@@ -64,13 +64,34 @@ clock advances by the printed time (PDF p. 92):
 | Heavy | 10 minutes | 5 minutes |
 | Shield | one Utilize action, counted as 6 seconds outside combat | the same |
 
-Putting something on needs training in it: the class's own, Heavy armor for a
-Protector Cleric and Medium armor for a Warden Druid. Heavy armor with a
-Strength requirement also needs that Strength. Edda does not model the
-penalties for missing either one, so it refuses the change. Taking something off
-needs neither. One suit is worn at a time, a caster keeps a hand free, an item
+Anyone can put on any armor or Shield. What it costs is under "Armor penalties"
+below, and the preview lists what changes. One suit is worn at a time, a caster keeps a hand free, an item
 in cargo or a Backpack must be taken out first, and a Druid in Wild Shape can't
 change armor.
+
+#### Armor penalties
+
+SRD 5.2.1 p. 92. The sheet lists the ones in force in `armor_penalties`, and the
+Character tab and the terminal's character view show them.
+
+| Worn | Costs |
+|---|---|
+| Chain Mail with Strength under 13, Splint or Plate with Strength under 15 | 10 feet of Speed, and of a Climb or Swim Speed equal to it |
+| Armor with "Disadvantage" in the table's Stealth column | Disadvantage on Dexterity (Stealth) checks |
+| Armor without training in its category | Disadvantage on every D20 Test with Strength or Dexterity, and no spellcasting |
+| A Shield without training | It gives no Armor Class |
+
+- Training comes from the class, plus Heavy armor for a Protector Cleric and
+  Medium armor for a Warden Druid.
+- The Strength is the one on the sheet, so a belt of giant strength or gauntlets
+  of ogre power count while attuned.
+- D20 Tests are ability checks, saving throws, Initiative and attack rolls. An
+  attack that uses the spellcasting ability, such as Shillelagh, isn't one with
+  Strength or Dexterity. The preview and the receipt name the armor.
+- No spellcasting covers slots, cantrips, reactions such as Shield and
+  Counterspell, and spells cast from a scroll or wand. A spell already cast goes
+  on.
+- In Wild Shape the armor merges into the form and costs nothing there.
 
 A class feature record with no `armor_class` derives it: the worn armor with the
 Dexterity its row allows, a Shield, and the Paladin's or Ranger's Defense style
@@ -82,10 +103,10 @@ except the Barbarian, the Warlock and the chosen Fighter, who always derive it.
 
 Not supported:
 
-- The Stealth Disadvantage of some armor is not applied to checks.
 - The level 1 Fighter and Cleric records without `features` show only the
   armor their projection already knew: none, chain mail, a Cleric's chain shirt
   and a Shield. Other suits are refused.
 - The isolated Fast Movement Barbarian can only take off its chain mail.
-- Magic armor, attunement and cursed armor.
+- Cursed armor, and magic armor that isn't in [the magic item
+  list](item-activation.md).
 

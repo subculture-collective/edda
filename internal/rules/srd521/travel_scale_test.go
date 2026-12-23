@@ -20,7 +20,8 @@ func TestTravelExactScalesAndIndependentChecks(t *testing.T) {
 				}
 				check := p.TravelRoll()
 				mode := "ordinary"
-				if pace == PaceFast || pace == PaceNormal && skill == "stealth" {
+				// The sheet's Chain Mail gives Stealth Disadvantage at any pace.
+				if pace == PaceFast || skill == "stealth" {
 					mode = "disadvantage"
 				}
 				if pace == PaceSlow && skill != "stealth" {

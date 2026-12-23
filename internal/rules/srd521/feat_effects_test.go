@@ -352,10 +352,10 @@ func TestDefenseAddsToArmorClassOnlyWhileArmored(t *testing.T) {
 			t.Fatal("replay stacked Defense")
 		}
 	}
-	// Armor the class is untrained in does not project.
+	// Armor the class is untrained in still gives its Armor Class.
 	wizard := featBuild(t, "wizard", func(b *Build) { b.FeatSelection.Armor = "chain-mail" })
-	if _, err := featSheet(t, wizard, 4); err == nil {
-		t.Fatal("untrained armor projected")
+	if sheet, err := featSheet(t, wizard, 4); err != nil || sheet.Defenses["armor-class"].Value != 16 || sheet.ArmorCastReason() == "" {
+		t.Fatalf("untrained armor: %v", err)
 	}
 	unknown := featBuild(t, "fighter", func(b *Build) { b.FeatSelection.Armor = "shield" })
 	if _, err := featSheet(t, unknown, 4); err == nil {

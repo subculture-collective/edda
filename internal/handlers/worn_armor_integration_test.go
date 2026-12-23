@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,16 +17,18 @@ import (
 // trained in, and the sheet follows.
 func TestIntegrationWornArmorByClass(t *testing.T) {
 	for _, c := range []struct {
-		class, order, armor    string
-		unarmored, armored     int
-		don, doff              int
-		shield                 bool
-		refused, refusedReason string
+		class, order, armor string
+		unarmored, armored  int
+		don, doff           int
+		shield              bool
+		// untrained is worn too, with its Armor Class and its penalty.
+		untrained, penalty string
+		untrainedAC        int
 	}{
-		{class: "ranger", armor: "half-plate-armor", unarmored: 12, armored: 17, don: 300, doff: 60, shield: true, refused: "chain-mail", refusedReason: "no Heavy armor training"},
+		{class: "ranger", armor: "half-plate-armor", unarmored: 12, armored: 17, don: 300, doff: 60, shield: true, untrained: "chain-mail", penalty: "You have no training with Chain Mail: you have Disadvantage on every D20 Test that uses Strength or Dexterity, and you can't cast spells.", untrainedAC: 16},
 		{class: "paladin", armor: "plate-armor", unarmored: 12, armored: 18, don: 600, doff: 300, shield: true},
 		{class: "cleric", order: "protector", armor: "chain-mail", unarmored: 12, armored: 16, don: 600, doff: 300, shield: true},
-		{class: "rogue", armor: "studded-leather-armor", unarmored: 12, armored: 14, don: 60, doff: 60, refused: "shield", refusedReason: "no Shield training"},
+		{class: "rogue", armor: "studded-leather-armor", unarmored: 12, armored: 14, don: 60, doff: 60, untrained: "shield", penalty: "Your Shield gives no Armor Class: you have no training with Shields.", untrainedAC: 12},
 	} {
 		t.Run(c.class, func(t *testing.T) {
 			ctx := context.Background()
@@ -69,8 +72,17 @@ func TestIntegrationWornArmorByClass(t *testing.T) {
 			if got := ac(); got != c.unarmored {
 				t.Fatalf("unarmored AC %d", got)
 			}
-			if c.refused != "" {
-				f.refused(game.ActionIntent{Kind: srd521.EquipmentEquip, EntryID: item(c.refused).String()}, c.refusedReason)
+			if c.untrained != "" {
+				piece := item(c.untrained)
+				seconds := map[bool][2]int{true: {6, 6}, false: {600, 300}}[c.untrained == "shield"]
+				change(srd521.EquipmentEquip, piece, seconds[0], c.untrainedAC)
+				if got := f.sheet().ArmorPenalties; !slices.Contains(got, c.penalty) {
+					t.Fatalf("penalties %v", got)
+				}
+				change(srd521.EquipmentRemove, piece, seconds[1], c.unarmored)
+				if got := f.sheet().ArmorPenalties; len(got) != 0 {
+					t.Fatalf("penalties after taking it off: %v", got)
+				}
 			}
 			suit := item(c.armor)
 			change(srd521.EquipmentEquip, suit, c.don, c.armored)

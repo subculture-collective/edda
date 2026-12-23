@@ -63,17 +63,19 @@ func HasFeat(sheet *CharacterSheet, id string) bool {
 var (
 	armorOnce  sync.Once
 	armorTable map[string]ItemArmor
+	armorNames map[string]string
 )
 
 // lookupArmor returns the pinned Armor table row of an srd521_id; a Shield is
 // not Armor.
 func lookupArmor(id string) (ItemArmor, bool) {
 	armorOnce.Do(func() {
-		armorTable = map[string]ItemArmor{}
+		armorTable, armorNames = map[string]ItemArmor{}, map[string]string{}
 		add := func(families []ItemSourceFamily[ItemArmor]) {
 			for _, f := range families {
 				if len(f.Variants) == 1 && f.Variants[0].Details != nil {
-					armorTable[strings.TrimPrefix(f.ID, prefix+"items/")] = *f.Variants[0].Details
+					id := strings.TrimPrefix(f.ID, prefix+"items/")
+					armorTable[id], armorNames[id] = *f.Variants[0].Details, f.Name
 				}
 			}
 		}
@@ -104,17 +106,17 @@ func armorFamilies[D any](families []ItemSourceFamily[D], armor func(*D) *ItemAr
 
 // featArmorClass derives the fixture's Armor Class: unarmored 10 plus
 // Dexterity, or the worn armor's base with the Dexterity its row prints, plus
-// a Shield, plus Defense while armor is worn. trained lists the categories the
-// character must be trained in to wear them.
+// a Shield it is trained in, plus Defense while armor is worn. Armor worn
+// without training keeps its Armor Class; armor_penalties.go has what it costs.
 func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, trained []string, defense bool) (Value, error) {
 	dex := sheet.Abilities["dexterity"].Modifier.Value
 	if f.Armor == "" {
 		terms := []Term{term("Unarmored", 10, "armor/unarmored"), term("dexterity", dex, "character/ability-modifiers")}
-		return featShield(f, trained, terms)
+		return featShield(f, trained, terms), nil
 	}
 	armor, ok := lookupArmor(f.Armor)
-	if !ok || !slices.Contains(trained, armor.ArmorCategory) {
-		return Value{}, fmt.Errorf("supported feat selection armor: armor the class is trained in")
+	if !ok {
+		return Value{}, fmt.Errorf("supported feat selection armor: a suit in the Armor table")
 	}
 	terms := []Term{term(f.Armor, armor.ArmorClass.Base, "armor/"+f.Armor)}
 	switch armor.ArmorClass.Dexterity {
@@ -126,23 +128,20 @@ func featArmorClass(sheet *CharacterSheet, f *FeatSelectionFixture, trained []st
 	if defense {
 		terms = append(terms, Term{Label: "Defense", Value: DefenseBonus, SourceID: defenseSource})
 	}
-	return featShield(f, trained, terms)
+	return featShield(f, trained, terms), nil
 }
 
-func featShield(f *FeatSelectionFixture, trained []string, terms []Term) (Value, error) {
-	if f.Shield {
-		if !slices.Contains(trained, "shields") {
-			return Value{}, fmt.Errorf("supported feat selection armor: armor the class is trained in")
-		}
+// featShield adds a held Shield's Armor Class, which needs training with it.
+func featShield(f *FeatSelectionFixture, trained []string, terms []Term) Value {
+	if f.Shield && slices.Contains(trained, "shields") {
 		terms = append(terms, term("Shield", 2, "armor/shield"))
 	}
-	return derived(terms...), nil
+	return derived(terms...)
 }
 
 // featureArmorClass derives the Armor Class of a class feature record with no
-// bound value: the worn armor and Shield it is trained in with the Defense
-// style, or the class's own unarmored formula. Draconic Resilience replaces the
-// result later.
+// bound value: the worn armor and Shield with the Defense style, or the class's
+// own unarmored formula. Draconic Resilience replaces the result later.
 func featureArmorClass(sheet *CharacterSheet, b *Build) (Value, error) {
 	dex := term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers")
 	worn := b.Armor

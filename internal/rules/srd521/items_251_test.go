@@ -153,8 +153,8 @@ func TestItems251JoinRuntimeChainMailAndShield(t *testing.T) {
 		t.Fatal("the Shield row must take the Utilize action")
 	}
 
-	if _, err := ChangeEquipment(build("none", false, mail.StrengthRequirement-1), EquipmentEquip, "chain-mail", false, 0); err == nil {
-		t.Fatal("runtime accepted Strength below the printed requirement")
+	if _, err := ChangeEquipment(build("none", false, mail.StrengthRequirement-1), EquipmentEquip, "chain-mail", false, 0); err != nil {
+		t.Fatalf("Strength below the printed requirement: %v", err)
 	}
 
 	data, err := os.ReadFile("testdata/fighter1.json")

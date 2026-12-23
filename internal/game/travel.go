@@ -539,7 +539,7 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 					return nil, err
 				}
 				modifier, _, err := srd521.CheckModifier(sheet, check)
-				if conditionErr != nil || err != nil || sheet.UntrainedArmorBlocks(check.Ability) != "" {
+				if conditionErr != nil || err != nil {
 					info.reason = "The declared Wisdom check is unavailable."
 				} else {
 					info.roll = &check

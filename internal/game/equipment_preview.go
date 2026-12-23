@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -267,7 +268,12 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 		item, _ := srd521.ReadMagicItem(selected.Properties)
 		p.Options = append(p.Options, item.Name+": "+item.Gives()+".")
 	}
-	if receipt.SpeedAfter != 0 {
+	for _, penalty := range after.ArmorPenalties {
+		if !slices.Contains(before.ArmorPenalties, penalty) {
+			p.Options = append(p.Options, penalty)
+		}
+	}
+	if receipt.SpeedBefore != 0 && receipt.SpeedAfter != 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Speed %d to %d feet.", receipt.SpeedBefore, receipt.SpeedAfter))
 	}
 	p.SourceIDs = receipt.SourceIDs

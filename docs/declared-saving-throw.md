@@ -37,9 +37,8 @@ conditions and a live Bless.
 A saving throw is not an action, so an Incapacitated character can make it. An
 Unconscious, Paralyzed or Stunned character fails a Strength or Dexterity save
 without a d20, and a Restrained one has Disadvantage on a Dexterity save. It is
-unavailable during an encounter and at 0 HP. A Strength or Dexterity save is
-also unavailable in untrained Heavy armor, as on the isolated Fast Movement
-Barbarian.
+unavailable during an encounter and at 0 HP. A Strength or Dexterity save has
+Disadvantage in armor the character isn't trained in.
 
 Confirmation rolls the damage dice, then the save. In one transaction it removes
 the declaration, applies [Evasion and then Resistance](damage-resistance.md),

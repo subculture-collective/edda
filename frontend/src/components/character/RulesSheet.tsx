@@ -60,7 +60,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {levelWaiting && <p className="text-sm">You have the experience for level {level + 1}. Make your open choices in the action menu first.</p>}
     <p className="text-sm text-pewter">Inspect a value to see its calculation and source identifiers.</p>
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
-    {sheet.untrained_armor && <p className="text-sm text-ruby">{sheet.untrained_armor}</p>}
+    {sheet.armor_penalties?.map(line => <p key={line} className="text-sm text-ruby">{line}</p>)}
     {!!sheet.feat_grants?.length && <section aria-label="Feats" className="space-y-1 text-sm">
       <h3 className="font-heading text-gold">Feats</h3>
       <ul>{sheet.feat_grants?.map(grant => <li key={grant.grant} className="wrap-break-word">{grant.label}: {grant.name ? `${grant.name}${grant.increases ? ` (${grant.increases})` : ''}${grant.detail ? ` (${grant.detail})` : ''}` : grant.unavailable ? `unavailable. ${grant.unavailable}` : 'open. Choose it in the action menu below.'}</li>)}</ul>

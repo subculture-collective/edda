@@ -57,7 +57,7 @@ func TestIntegrationWarlockLeather(t *testing.T) {
 				a, b = b, a
 			}
 			sheet := f.sheet()
-			if sheet.Defenses["armor-class"].Value != b || sheet.UntrainedArmorBlocks("strength") != "" || sheet.UntrainedArmorBlocks("dexterity") != "" {
+			if sheet.Defenses["armor-class"].Value != b || len(sheet.ArmorPenalties) != 0 {
 				t.Fatal("reloaded armor")
 			}
 			if r.ACBefore != a || r.ACAfter != b || r.TimeAfter-r.TimeBefore != 60 || r.SpeedBefore != r.SpeedAfter || r.EquippedAfter == remove || len(r.SourceIDs) < 2 {
