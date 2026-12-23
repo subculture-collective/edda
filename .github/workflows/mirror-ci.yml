@@ -169,18 +169,19 @@ jobs:
           test "${#others[@]}" -gt 0
           exec go test -tags integration -run Integration -count=1 -timeout 10m "${others[@]}"
 
-  # A shard must finish well inside go test's 10 minutes on a slow runner.
+  # A slow runner takes more than twice as long as a fast one, so a shard has to
+  # finish well inside go test's 15 minutes on a fast one.
   # Add a shard when one takes more than about 6.
   integration-handlers:
     name: PostgreSQL integration (handlers ${{ matrix.shard }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

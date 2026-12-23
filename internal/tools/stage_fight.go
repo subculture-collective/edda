@@ -1,0 +1,172 @@
+package tools
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"github.com/google/uuid"
+)
+
+// The nearest and farthest a staged fight may start, in feet.
+const (
+	stagedFightNear = 5
+	stagedFightFar  = 80
+)
+
+// FightStatBlock is one stat block a staged creature can fight with.
+type FightStatBlock struct {
+	Slug, Name, ChallengeRating string
+	XP                          int
+}
+
+// FightPlan is what the storyteller puts in front of the character.
+type FightPlan struct {
+	Foes         []PlannedFoe
+	DistanceFeet int
+	Light        string
+}
+
+// PlannedFoe is a creature that is here already, or a new one with a name and
+// a description.
+type PlannedFoe struct {
+	NPCID             uuid.UUID
+	Name, Description string
+	StatBlock         string
+}
+
+// FightStager keeps the fight ready for the player's sheet.
+type FightStager interface {
+	StageFight(ctx context.Context, campaign, actor uuid.UUID, plan FightPlan) (map[string]any, error)
+}
+
+// StageFightTool returns the stage_fight tool definition and JSON schema.
+func StageFightTool(blocks []FightStatBlock, maxFoes int) llm.Tool {
+	slugs := make([]string, len(blocks))
+	listed := make([]string, len(blocks))
+	for i, b := range blocks {
+		slugs[i] = b.Slug
+		listed[i] = fmt.Sprintf("%s (CR %s, %d XP)", b.Slug, b.ChallengeRating, b.XP)
+	}
+	return llm.Tool{
+		Name:        domain.StageFightTool,
+		Description: "Put hostile creatures in front of the character, ready to fight. Nothing starts now: the player starts the fight on their character sheet, or writes something else. It replaces a fight that is already waiting, and it lasts until your next turn unless you call it again. Call it at most once per turn.",
+		Parameters: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"foes": map[string]any{
+					"type":        "array",
+					"minItems":    1,
+					"maxItems":    maxFoes,
+					"description": "The creatures. Give each one either npc_id, for someone who is here already, or name and description, for a new creature.",
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"npc_id":      map[string]any{"type": "string", "description": "UUID of a creature at the character's location."},
+							"name":        map[string]any{"type": "string", "description": "What the player sees it called, in letters, digits, spaces, hyphens and apostrophes. Creatures that share a name are numbered."},
+							"description": map[string]any{"type": "string", "description": "What a new creature looks like and wants."},
+							"stat_block": map[string]any{
+								"type":        "string",
+								"enum":        slugs,
+								"description": "The stat block it fights with. It may look like something else. " + strings.Join(listed, ", ") + ".",
+							},
+						},
+						"required":             []string{"stat_block"},
+						"additionalProperties": false,
+					},
+				},
+				"distance_feet": map[string]any{
+					"type":        "integer",
+					"description": fmt.Sprintf("How far away the creatures are, from %d to %d feet. The character sees them, with nothing in between.", stagedFightNear, stagedFightFar),
+				},
+				"light": map[string]any{
+					"type":        "string",
+					"enum":        []string{"bright", "dim"},
+					"description": "The light there.",
+				},
+			},
+			"required":             []string{"foes", "distance_feet", "light"},
+			"additionalProperties": false,
+		},
+	}
+}
+
+// RegisterStageFight registers the stage_fight tool and handler.
+func RegisterStageFight(reg *Registry, stager FightStager, blocks []FightStatBlock, maxFoes int) error {
+	if stager == nil || len(blocks) == 0 {
+		return errors.New("stage_fight needs a store and stat blocks")
+	}
+	return reg.Register(StageFightTool(blocks, maxFoes), func(ctx context.Context, args map[string]any) (*ToolResult, error) {
+		campaign, actor, err := storyActor(ctx, domain.StageFightTool)
+		if err != nil {
+			return nil, err
+		}
+		plan, err := parseFightPlan(args, blocks, maxFoes)
+		if err != nil {
+			return nil, err
+		}
+		data, err := stager.StageFight(ctx, campaign, actor, plan)
+		if err != nil {
+			return nil, err
+		}
+		data["next"] = "The fight has not started. End your reply with the threat, before the first blow, and leave what the character does open."
+		return &ToolResult{Success: true, Data: data, Narrative: "A fight is ready to start."}, nil
+	})
+}
+
+// storyActor returns the campaign and the acting character of a story tool.
+func storyActor(ctx context.Context, tool string) (campaign, actor uuid.UUID, err error) {
+	campaign, inCampaign := CurrentCampaignIDFromContext(ctx)
+	actor, acting := CurrentPlayerCharacterIDFromContext(ctx)
+	if !inCampaign || !acting {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("%s requires the current campaign and player character in context", tool)
+	}
+	return campaign, actor, nil
+}
+
+func parseFightPlan(args map[string]any, blocks []FightStatBlock, maxFoes int) (FightPlan, error) {
+	var plan FightPlan
+	raw, ok := args["foes"].([]any)
+	if !ok || len(raw) == 0 || len(raw) > maxFoes {
+		return plan, fmt.Errorf("foes must be a list of 1 to %d creatures", maxFoes)
+	}
+	for i, item := range raw {
+		fields, ok := item.(map[string]any)
+		if !ok {
+			return plan, fmt.Errorf("foes[%d] must be an object", i)
+		}
+		foe := PlannedFoe{Name: strings.TrimSpace(optionalText(fields, "name")), Description: strings.TrimSpace(optionalText(fields, "description")), StatBlock: optionalText(fields, "stat_block")}
+		if !slices.ContainsFunc(blocks, func(b FightStatBlock) bool { return b.Slug == foe.StatBlock }) {
+			return plan, fmt.Errorf("foes[%d].stat_block must be one of the listed stat blocks", i)
+		}
+		if id := optionalText(fields, "npc_id"); id != "" {
+			parsed, err := uuid.Parse(id)
+			if err != nil || parsed == uuid.Nil {
+				return plan, fmt.Errorf("foes[%d].npc_id must be a valid UUID", i)
+			}
+			foe.NPCID = parsed
+			if slices.ContainsFunc(plan.Foes, func(other PlannedFoe) bool { return other.NPCID == parsed }) {
+				return plan, fmt.Errorf("foes[%d] names the same creature twice", i)
+			}
+		} else if foe.Name == "" || foe.Description == "" {
+			return plan, fmt.Errorf("foes[%d] needs npc_id, or a name and a description", i)
+		}
+		plan.Foes = append(plan.Foes, foe)
+	}
+	distance, err := parseIntArg(args, "distance_feet")
+	if err != nil {
+		return plan, err
+	}
+	if distance < stagedFightNear || distance > stagedFightFar {
+		return plan, fmt.Errorf("distance_feet must be from %d to %d", stagedFightNear, stagedFightFar)
+	}
+	plan.DistanceFeet, plan.Light = distance, optionalText(args, "light")
+	if plan.Light != "bright" && plan.Light != "dim" {
+		return plan, errors.New("light must be bright or dim")
+	}
+	return plan, nil
+}

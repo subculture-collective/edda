@@ -33,6 +33,8 @@ type GameState struct {
 	ActiveCombatState          json.RawMessage
 	// AskedCheck is the check an SRD 5.2.1 storyteller asked for last turn.
 	AskedCheck *AskedCheck
+	// StagedFight is the fight the storyteller staged and nobody has started.
+	StagedFight *StagedFight
 }
 
 // CreateCampaignParams holds parameters for creating a new campaign.

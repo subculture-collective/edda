@@ -13,7 +13,7 @@ func TestStoryLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := StoryLines(raw, 1, 12, 12, 0)
-	if !slices.Contains(lines, "Class: Fighter") || slices.Contains(lines, "Condition: Prone") {
+	if !slices.Contains(lines, "Class: Fighter") || !slices.Contains(lines, "Fight budget in XP: low 50, moderate 75, high 100") || slices.Contains(lines, "Condition: Prone") {
 		t.Fatalf("lines: %q", lines)
 	}
 	var stats map[string]any
@@ -31,5 +31,16 @@ func TestStoryLines(t *testing.T) {
 	}
 	if lines := StoryLines([]byte(`{"strength":12}`), 1, 12, 12, 0); len(lines) != 0 {
 		t.Fatalf("an unreadable record gave %q", lines)
+	}
+}
+
+func TestLevelReady(t *testing.T) {
+	for _, tc := range []struct {
+		level, xp int
+		ready     bool
+	}{{1, 299, false}, {1, 300, true}, {4, 6499, false}, {4, 6500, true}, {19, 355000, true}, {20, 999999, false}} {
+		if got := LevelReady(tc.level, tc.xp); got != tc.ready {
+			t.Errorf("level %d at %d XP: %v", tc.level, tc.xp, got)
+		}
 	}
 }

@@ -27,6 +27,49 @@ func hasApplied(applied []AppliedToolCall, tool string) bool {
 	return slices.ContainsFunc(applied, func(call AppliedToolCall) bool { return call.Tool == tool })
 }
 
+// awaitsPlayer reports whether the turn left the player a check to roll or a
+// fight to start on the sheet.
+func awaitsPlayer(applied []AppliedToolCall) bool {
+	return hasApplied(applied, domain.RequestCheckTool) || hasApplied(applied, domain.StageFightTool)
+}
+
+// storyToolRefusal refuses a story tool that the turn has no room for after
+// calls.
+func storyToolRefusal(name string, args map[string]any, calls []AppliedToolCall) error {
+	switch name {
+	case domain.RequestCheckTool, domain.StageFightTool:
+		if awaitsPlayer(calls) {
+			return errors.New("the player already has a check to roll or a fight to start this turn; end your reply there")
+		}
+	case domain.AwardExperienceTool, domain.GiveCoinsTool:
+		if hasApplied(calls, name) {
+			return fmt.Errorf("%s was already called this turn", name)
+		}
+		if name == domain.AwardExperienceTool && args["npc_ids"] != nil && hasApplied(calls, domain.StageFightTool) {
+			return errors.New("the fight you staged this turn is still ahead; its creatures give no experience yet")
+		}
+	}
+	return nil
+}
+
+// settleStagedFight ends a staged fight that the turn left behind. Otherwise it
+// adds the waiting creatures to the ones the player has met.
+func settleStagedFight(ctx context.Context, tx pgx.Tx, tc *TurnContext, met []uuid.UUID) ([]uuid.UUID, error) {
+	if !hasApplied(tc.Applied, domain.StageFightTool) {
+		return met, game.ClearStagedFight(ctx, tx, tc.CampaignID)
+	}
+	fight, err := game.ReadStagedFight(ctx, tx, tc.CampaignID, tc.State.Player.ID)
+	if err != nil || fight == nil {
+		return met, err
+	}
+	for _, foe := range fight.Foes {
+		if !slices.Contains(met, foe.ID) {
+			met = append(met, foe.ID)
+		}
+	}
+	return met, nil
+}
+
 // settleStoryTool finishes what one story tool did in the tool's own
 // transaction, where the characters' rules state has to follow.
 func (e *Engine) settleStoryTool(ctx context.Context, tx pgx.Tx, j *turnJournal, call AppliedToolCall) error {
@@ -39,6 +82,9 @@ func (e *Engine) settleStoryTool(ctx context.Context, tx pgx.Tx, j *turnJournal,
 	to := finalLocationIDFromApplied(from, []AppliedToolCall{call})
 	if to == nil || from != nil && *from == *to {
 		return nil
+	}
+	if hasApplied(j.calls, domain.StageFightTool) {
+		return errors.New("the fight you staged is where the character is now; move first and stage the fight there")
 	}
 	return game.SettleStoryMove(ctx, tx, j.tc.CampaignID, j.tc.State.Player.ID, from, *to)
 }

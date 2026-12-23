@@ -2,26 +2,18 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
-	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-const experienceSource = "srd-5.2.1:monsters/experience-points-by-challenge-rating"
-
-// ExperienceAward is the public receipt of the XP an encounter earned. It names
-// no creature, because a foe's identity can be private to the action receipt.
-type ExperienceAward struct {
-	XP       int    `json:"xp"`
-	Before   int    `json:"before"`
-	After    int    `json:"after"`
-	SourceID string `json:"source_id"`
-}
+// ExperienceAward is the public receipt of the XP an encounter earned.
+type ExperienceAward = game.ExperienceAward
 
 // awardExperience gives the player's character the XP of the foes this
 // encounter defeated. It returns nil when nothing was earned.
@@ -50,21 +42,16 @@ func awardExperience(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		return nil, ErrActionRefresh
 	}
 	actorID := encounter.Actors[i].ID
-	var stats []byte
-	var level, hp, maxHP, before int
-	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats, &level, &hp, &maxHP, &before); err != nil {
-		return nil, err
-	}
-	award := &ExperienceAward{XP: earned, Before: before, After: before + earned, SourceID: experienceSource}
+	award, err := game.GrantExperience(ctx, tx, campaignID, actorID, earned, game.CreatureXPSource)
 	// The winning blow must stand even if a build cannot hold the new total.
-	if _, err := srd521.Project(stats, level, hp, maxHP, award.After); err != nil {
+	if errors.Is(err, game.ErrExperienceNotHeld) {
 		slog.WarnContext(ctx, "encounter XP not awarded", "campaign_id", campaignID, "character_id", actorID, "xp", earned, "error", err)
 		return nil, nil
 	}
-	if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+game.ExperienceAwardedKey+`}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=ANY($2) AND campaign_id=$3`, encounter.ID.String(), counted, campaignID); err != nil {
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET experience=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, award.After, actorID, campaignID); err != nil {
+	if err := game.MarkExperienceAwarded(ctx, tx, campaignID, encounter.ID.String(), counted); err != nil {
 		return nil, err
 	}
 	return award, nil

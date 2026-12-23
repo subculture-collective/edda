@@ -24,7 +24,7 @@ import { HudPanel } from '../components/layout/HudPanel';
 import { TabBar } from '../components/layout/TabBar';
 import { LogPanel } from '../components/logs/LogPanel';
 import { ChoiceList } from '../components/narrative/ChoiceList';
-import { AskedCheckCard } from '../components/narrative/AskedCheckCard';
+import { AskedCheckCard, StagedFightCard } from '../components/narrative/AskedCheckCard';
 import { NarrativePanel } from '../components/narrative/NarrativePanel';
 import type { NarrativeEntryItem } from '../components/narrative/NarrativeEntry';
 import { ReturnReminder } from '../components/narrative/ReturnReminder';
@@ -470,6 +470,7 @@ function NarrativeTab({
     return sendAction(input);
   };
   const askedCheck = isSRD ? character.data?.asked_check : undefined;
+  const stagedFight = isSRD && !askedCheck ? character.data?.staged_fight : undefined;
 
   // Issue #410: Only show combat UI in light/crunch rules modes.
   const rulesMode = campaign?.rules_mode ?? 'narrative';
@@ -542,13 +543,25 @@ function NarrativeTab({
           onContinue={() => { void sendText('Continue the story.'); }}
         />
       ) : null}
+      {stagedFight && campaignId ? (
+        <StagedFightCard
+          fight={stagedFight}
+          disabled={isLoading || isPreparing || character.isFetching}
+          onFight={() => {
+            void prepare(async actorId => {
+              const start = await previewCharacterAction(campaignId, { actor_id: actorId, kind: 'combat-start' });
+              return { ...start, targets: start.targets.filter(target => stagedFight.foes.some(foe => foe.id === target.id)) };
+            });
+          }}
+        />
+      ) : null}
 
       <div className="game-composer-feedback" aria-live="polite">
         <ThinkingIndicator status={currentStatus} />
         {error ? <ErrorPanel message={error} /> : null}
         {canRetry ? <button type="button" className="hud-btn hud-btn-secondary mt-3" onClick={retryAction} disabled={isLoading || connectionStatus !== 'open'}>Retry previous action</button> : null}
         {textError ? <ErrorPanel message={textError} /> : null}
-        {isSRD && !askedCheck ? <p className="text-sm text-pewter">Write what your character does. Fights, spells, items and rests are on the character sheet.</p> : null}
+        {isSRD && !askedCheck && !stagedFight ? <p className="text-sm text-pewter">Write what your character does. Fights, spells, items and rests are on the character sheet.</p> : null}
       </div>
 
       <PlayerInput suggestions={assistance.isError ? [] : assistance.data?.candidates} className="game-action-form" onSendAction={sendText} disabled={connectionStatus === 'connecting'} isLoading={isLoading || isPreparing} autoFocus />

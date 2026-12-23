@@ -372,6 +372,55 @@ func askedCheckToAPI(asked *game.AskedCheck) *api.AskedCheck {
 	return out
 }
 
+// stagedFightToAPI leaves out the stat blocks: the player finds out what the
+// foes can do in the fight.
+func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
+	if fight == nil {
+		return nil
+	}
+	out := &api.StagedFight{DistanceFeet: fight.DistanceFeet, Light: fight.Light}
+	for _, foe := range fight.Foes {
+		out.Foes = append(out.Foes, api.StagedFoe{ID: foe.ID.String(), Name: foe.Name})
+	}
+	return out
+}
+
+// storyRewardEvent shows a fight the storyteller staged, or the experience or
+// coins it gave.
+func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
+	var result struct {
+		Foes []struct {
+			Name string `json:"name"`
+		} `json:"foes"`
+		XP         int    `json:"xp"`
+		Quest      string `json:"quest"`
+		LevelReady bool   `json:"level_ready"`
+		Coins      string `json:"coins"`
+		Reason     string `json:"reason"`
+	}
+	if json.Unmarshal(call.Result, &result) != nil {
+		return api.ResolutionEvent{}, false
+	}
+	event := api.ResolutionEvent{Type: call.Tool, Details: map[string]any{}}
+	switch call.Tool {
+	case domain.StageFightTool:
+		names := make([]string, len(result.Foes))
+		for i, foe := range result.Foes {
+			names[i] = foe.Name
+		}
+		event.Label, event.Outcome = "A fight is at hand", strings.Join(names, ", ")
+	case domain.AwardExperienceTool:
+		event.Label, event.Outcome = "Experience", fmt.Sprintf("%d XP", result.XP)
+		event.Details["level_ready"] = result.LevelReady
+		if result.Quest != "" {
+			event.Details["quest"] = result.Quest
+		}
+	case domain.GiveCoinsTool:
+		event.Label, event.Outcome, event.Details["reason"] = "Coins", result.Coins, result.Reason
+	}
+	return event, event.Outcome != ""
+}
+
 // askedCheckEvent shows a check the storyteller asked for, or the outcome the
 // story took up. It never carries the DC.
 func askedCheckEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
@@ -418,6 +467,10 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			}
 		case domain.RequestCheckTool, domain.AskedCheckTool:
 			if event, ok := askedCheckEvent(call); ok {
+				out = append(out, event)
+			}
+		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool:
+			if event, ok := storyRewardEvent(call); ok {
 				out = append(out, event)
 			}
 		case "srd_action_surge":

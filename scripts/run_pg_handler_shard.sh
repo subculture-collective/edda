@@ -9,4 +9,4 @@ rm -rf -- "$scratch"
 trap - EXIT
 
 # Native test output, status, and runner signal handling: no pipe or reporter.
-exec go test -tags integration -run "$selector" -count=1 -timeout 10m ./internal/handlers
+exec go test -tags integration -run "$selector" -count=1 -timeout 15m ./internal/handlers

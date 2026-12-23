@@ -81,6 +81,8 @@ export function NarrativeEntry({ entry, className }: NarrativeEntryProps) {
   const hasText = displayText.trim().length > 0;
   const showStreamingState = entry.isStreaming && !hasText;
   const timestampLabel = formatTimestamp(entry.timestamp);
+  const rewards = entry.resolutionEvents?.filter(isReward) ?? [];
+  const details = entry.resolutionEvents?.filter(event => !isReward(event)) ?? [];
 
   return (
     <article
@@ -107,6 +109,12 @@ export function NarrativeEntry({ entry, className }: NarrativeEntryProps) {
           </div>
         ) : null}
 
+        {!entry.isStreaming && rewards.length > 0 ? (
+          <div className="space-y-2">
+            {rewards.map((event, index) => <ResolutionEventBadge key={`${event.type}-${index}`} event={event} />)}
+          </div>
+        ) : null}
+
         {!entry.isStreaming ? <details className="text-sm text-pewter">
           <summary className="inline-flex min-h-11 cursor-pointer items-center py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">Turn details</summary>
           <time dateTime={entry.timestamp} className="block py-2">{timestampLabel}</time>
@@ -123,9 +131,9 @@ export function NarrativeEntry({ entry, className }: NarrativeEntryProps) {
           </div>
         ) : null}
 
-        {entry.resolutionEvents && entry.resolutionEvents.length > 0 ? (
+        {details.length > 0 ? (
           <div className="space-y-2 border-t border-white/10 pt-3">
-            {entry.resolutionEvents.map((event, index) => (
+            {details.map((event, index) => (
               <ResolutionEventBadge key={`${event.type}-${event.label}-${index}`} event={event} />
             ))}
           </div>
@@ -135,6 +143,10 @@ export function NarrativeEntry({ entry, className }: NarrativeEntryProps) {
     </article>
   );
 }
+
+// What the story gave the character stays in view. Everything else waits in the
+// turn's details.
+const isReward = (event: ResolutionEvent) => event.type === 'award_experience' || event.type === 'give_coins';
 
 // The turn history and the action panel show each saved receipt the same way.
 export function ResolutionEventBadge({ event }: { readonly event: ResolutionEvent }) {
@@ -172,6 +184,11 @@ if (event.type === 'srd_light' && event.details.receipt) return <LightReceipt re
   if (event.type === 'request_check' || event.type === 'asked_check') {
     const detail = event.type === 'request_check' ? stringDetail(event.details.reason) : numberDetail(event.details.total) === undefined ? undefined : `total ${event.details.total}`;
     return <p className="border border-pewter/25 px-3 py-2 text-xs text-champagne/80">{event.type === 'request_check' ? `${event.label} asked for` : `${event.label}: ${event.outcome}`}{detail ? ` · ${detail}` : ''}</p>;
+  }
+
+  if (event.type === 'stage_fight' || event.type === 'award_experience' || event.type === 'give_coins') {
+    const detail = [stringDetail(event.details.quest) ?? stringDetail(event.details.reason), event.details.level_ready === true ? 'enough for the next level' : undefined].filter(Boolean).join(' · ');
+    return <p className="border border-pewter/25 px-3 py-2 text-xs text-champagne/80">{event.label}: {event.outcome}{detail ? ` · ${detail}` : ''}</p>;
   }
 
   return null;

@@ -366,6 +366,14 @@ export interface CharacterResponse {
   needs_name?: boolean;
   /** The check an SRD 5.2.1 storyteller waits for. */
   asked_check?: AskedCheck;
+  /** The fight an SRD 5.2.1 storyteller put in front of the character. It lasts until the next story turn. */
+  staged_fight?: StagedFight;
+}
+
+export interface StagedFight {
+  foes: { id: string; name: string }[];
+  distance_feet: number;
+  light: 'bright' | 'dim';
 }
 
 /** An ability check or saving throw the story asked for and has not taken up yet. The server never sends its DC. */

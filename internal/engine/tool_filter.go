@@ -168,7 +168,9 @@ func (f *PhaseToolFilter) Filter(state *game.GameState, allTools []llm.Tool) []l
 	}
 	// "light" mode keeps the default phase-based behavior.
 
-	delete(allowed, tools.RequestCheckToolName)
+	for _, name := range tools.SRDOnlyTools {
+		delete(allowed, name)
+	}
 
 	filtered := make([]llm.Tool, 0, len(allowed))
 	for _, tool := range allTools {

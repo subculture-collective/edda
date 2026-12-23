@@ -163,9 +163,11 @@ func buildSystemContent(state *game.GameState) string {
 		// The rules engine owns an SRD 5.2.1 character, so the campaign's
 		// rules mode has nothing to say to the storyteller.
 		sb.WriteString(prompt.GameMasterSRD)
-		if asked := askedCheckSection(state.AskedCheck); asked != "" {
-			sb.WriteString("\n\n")
-			sb.WriteString(asked)
+		for _, section := range []string{askedCheckSection(state.AskedCheck), stagedFightSection(state.StagedFight)} {
+			if section != "" {
+				sb.WriteString("\n\n")
+				sb.WriteString(section)
+			}
 		}
 	} else {
 		sb.WriteString(prompt.GameMaster)
@@ -197,6 +199,21 @@ func askedCheckSection(asked *game.AskedCheck) string {
 		return head + fmt.Sprintf("It failed without a roll (%s). Begin with it.", asked.Note)
 	}
 	return head + fmt.Sprintf("The player rolled %d: failure. Begin with it.", asked.Total)
+}
+
+// stagedFightSection tells the storyteller which fight it put in front of the
+// character. The player has not started it.
+func stagedFightSection(fight *game.StagedFight) string {
+	if fight == nil {
+		return ""
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "## Staged Fight\nYou staged this fight, and the player has not started it. The creatures are %d feet away in %s light:\n", fight.DistanceFeet, fight.Light)
+	for _, foe := range fight.Foes {
+		fmt.Fprintf(&sb, "- %s (npc_id %s, stat block %s)\n", foe.Name, foe.ID, foe.StatBlock)
+	}
+	sb.WriteString("Follow what the player writes now. If the creatures still mean harm and can reach the character at the end of your reply, call stage_fight again with these npc_ids and the distance that is left. Otherwise this fight is gone after your reply.")
+	return sb.String()
 }
 
 // rulesModeSectionFor returns the rules-mode guidance block for the system prompt.

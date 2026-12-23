@@ -198,7 +198,10 @@ hidden names. You choose its stat block: the [Bandit](bandit-encounter.md), the
 [Wolf or Brown Bear](beast-encounter.md) or any [roster foe](foe-roster.md).
 Each is listed with its Challenge Rating and XP, next to the
 [XP budget](encounter-budgets.md) of one character of that level and the XP of
-the foes already added. The budget is advice; nothing enforces it.
+the foes already added. The budget is advice; nothing enforces it. In a story
+turn the storyteller can
+[put a fight in front of the character](srd-5.2.1-story-turns.md#fights-the-story-brings)
+the same way, within the high budget.
 
 On the Web, open **Character → GM rulings → Foes for the next fight**.
 

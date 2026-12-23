@@ -115,8 +115,8 @@ func (e *Engine) journalTool(ctx context.Context, name string, args map[string]a
 	if j == nil || name == "search_memory" {
 		return handler(ctx, args)
 	}
-	if name == tools.RequestCheckToolName && hasApplied(j.calls, name) {
-		return nil, errors.New("the player already has a check to roll this turn; end your reply there")
+	if err := storyToolRefusal(name, args, j.calls); err != nil {
+		return nil, err
 	}
 	tx, err := e.turnDB.Begin(ctx)
 	if err != nil {
@@ -273,6 +273,9 @@ func (e *Engine) finalizeAttempt(ctx context.Context, tc *TurnContext, id uuid.U
 			return err
 		}
 		if met, err = peopleInNarrative(ctx, tx, tc, narrative); err != nil {
+			return err
+		}
+		if met, err = settleStagedFight(ctx, tx, tc, met); err != nil {
 			return err
 		}
 	}

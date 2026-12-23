@@ -415,6 +415,39 @@ event (`outcome` is `success`, `failure` or `not rolled`, `details.total`).
 A turn the character can't take returns `409` with `error`, or an `error`
 envelope, that says why.
 
+### Fights and rewards from the story
+
+When the story puts a fight in front of the character,
+`GET /campaigns/{id}/character` returns it as `staged_fight` until the player
+starts it or a later story turn leaves it behind:
+
+```json
+{
+  "staged_fight": {
+    "foes": [{ "id": "<npc>", "name": "Reed Wolf" }],
+    "distance_feet": 30,
+    "light": "dim"
+  }
+}
+```
+
+- `light` is `bright` or `dim`.
+- To start it, prepare a sheet action with `kind` `combat-start`, then confirm the
+  previewed intent with any of the foes as `target_id`. All of them join. A
+  character who needs a weapon gets the first equipped one that can start the
+  fight; the preview's `intent.entry_id` names it.
+- To leave it, send the next action.
+
+A story turn can have these resolution events:
+
+| `type` | `outcome` | `details` |
+|---|---|---|
+| `stage_fight` | the creatures' names | |
+| `award_experience` | `75 XP` | `level_ready` (enough XP for the next level), `quest` (a completed quest's title) |
+| `give_coins` | `5 GP, 3 SP` | `reason` |
+
+A turn that gives coins also has an `inventory_item` state change for the purse.
+
 ### Live gameplay WebSocket
 
 `GET /api/v1/campaigns/{id}/ws`
@@ -562,6 +595,7 @@ Use optional Swift properties for fields marked optional here. `stats`, `propert
 ```ts
 interface CharacterResponse {
   asked_check?: AskedCheck; // see Checks the story asks for
+  staged_fight?: StagedFight; // see Fights and rewards from the story
   id: string;
   campaign_id: string;
   user_id: string;

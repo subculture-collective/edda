@@ -39,29 +39,92 @@ const rollUsage = "When the story asks for a check, use /roll to prepare it; the
 // askedCheckNotice tells the player about the check a story turn asked for. It
 // returns "" when the turn asked for none.
 func askedCheckNotice(applied []engine.AppliedToolCall) string {
-	at := slices.IndexFunc(applied, func(call engine.AppliedToolCall) bool { return call.Tool == domain.RequestCheckTool })
-	if at < 0 {
-		return ""
-	}
 	var asked struct {
 		Kind    string `json:"kind"`
 		Ability string `json:"ability"`
 		Skill   string `json:"skill"`
 		Reason  string `json:"reason"`
 	}
-	if json.Unmarshal(applied[at].Result, &asked) != nil || asked.Kind == "" {
+	if !storyResult(applied, domain.RequestCheckTool, &asked) || asked.Kind == "" {
 		return ""
 	}
 	return fmt.Sprintf("%s: %s. Type /roll to prepare it, or write something else and the story goes on without it.",
 		srd521.CheckLabel(asked.Kind, asked.Ability, asked.Skill), strings.TrimRight(asked.Reason, "."))
 }
 
-// sayAskedCheck shows the waiting notice once the narration is complete.
-func (a *App) sayAskedCheck() {
-	if a.askedNotice != "" {
-		a.systemSay(a.askedNotice)
-		a.askedNotice = ""
+// stagedFightNotice tells the player about the fight a story turn put in front
+// of the character. It returns "" when there is none.
+func stagedFightNotice(applied []engine.AppliedToolCall) string {
+	var staged struct {
+		Foes []struct {
+			ID   string `json:"npc_id"`
+			Name string `json:"name"`
+		} `json:"foes"`
+		DistanceFeet int    `json:"distance_feet"`
+		Light        string `json:"light"`
 	}
+	if !storyResult(applied, domain.StageFightTool, &staged) || len(staged.Foes) == 0 {
+		return ""
+	}
+	names := make([]string, len(staged.Foes))
+	for i, foe := range staged.Foes {
+		names[i] = foe.Name
+	}
+	return fmt.Sprintf("A fight is at hand: %s, %d feet away in %s light. Type /fight %s to prepare Initiative, or write something else: talk, run or hide.",
+		strings.Join(names, ", "), staged.DistanceFeet, staged.Light, staged.Foes[0].ID)
+}
+
+// rewardNotices tells the player what a story turn added to the sheet.
+func rewardNotices(applied []engine.AppliedToolCall) []string {
+	var notices []string
+	var earned struct {
+		XP         int    `json:"xp"`
+		Quest      string `json:"quest"`
+		LevelReady bool   `json:"level_ready"`
+	}
+	if storyResult(applied, domain.AwardExperienceTool, &earned) && earned.XP > 0 {
+		text := fmt.Sprintf("You gain %d XP", earned.XP)
+		if earned.Quest != "" {
+			text += " for " + earned.Quest
+		}
+		if earned.LevelReady {
+			text += ". That is enough for the next level"
+		}
+		notices = append(notices, text+".")
+	}
+	var given struct {
+		Coins  string `json:"coins"`
+		Reason string `json:"reason"`
+	}
+	if storyResult(applied, domain.GiveCoinsTool, &given) && given.Coins != "" {
+		notices = append(notices, fmt.Sprintf("You receive %s: %s.", given.Coins, strings.TrimRight(given.Reason, ".")))
+	}
+	return notices
+}
+
+// storyResult reads the result of the first call of one story tool.
+func storyResult(applied []engine.AppliedToolCall, tool string, result any) bool {
+	at := slices.IndexFunc(applied, func(call engine.AppliedToolCall) bool { return call.Tool == tool })
+	return at >= 0 && json.Unmarshal(applied[at].Result, result) == nil
+}
+
+// storyNotices lists what a story turn did on the sheet and what it waits for.
+func storyNotices(applied []engine.AppliedToolCall) []string {
+	notices := rewardNotices(applied)
+	for _, waiting := range []string{askedCheckNotice(applied), stagedFightNotice(applied)} {
+		if waiting != "" {
+			notices = append(notices, waiting)
+		}
+	}
+	return notices
+}
+
+// sayStoryNotices shows the waiting notices once the narration is complete.
+func (a *App) sayStoryNotices() {
+	for _, notice := range a.storyNotices {
+		a.systemSay(notice)
+	}
+	a.storyNotices = nil
 }
 
 // updateRoll handles the commands that roll the check the story asked for. It

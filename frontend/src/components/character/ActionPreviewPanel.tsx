@@ -137,6 +137,7 @@ const statesOwnCosts = (kind: string) => isCreationChoice(kind) || isCoinAction(
 const craftDayPattern = /^[1-9]\d{0,5}$/;
 // These name a whole number: of purchases, or of Hit Points to repair.
 const quantityPatterns: Record<string, RegExp> = { 'provision-buy': /^([1-9]\d?|100)$/, 'ship-repair': /^([1-9]\d?|[1-4]\d\d|500)$/ };
+const startSelection = (preview: ActionPreview) => ['combat-start', preview.intent.entry_id].filter(Boolean).join(':');
 const isLight = (intent: ActionPreview['intent']) => intent.kind.startsWith('light-') || !!intent.entry_id?.startsWith('light:');
 
 const fightingStyles = [
@@ -154,7 +155,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
 }) {
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
-  const [target, setTarget] = useState('');
+  // Every creature of a staged fight joins it, so any of them can be the first target.
+  const [target, setTarget] = useState(() => initialPreview?.intent.kind === 'combat-start' ? initialPreview.targets.find(option => !option.unavailable_reason)?.id ?? '' : '');
   const [slotLevel, setSlotLevel] = useState('1');
   const [lightColor, setLightColor] = useState('white');
   const [spellChoice, setSpellChoice] = useState('');
@@ -191,7 +193,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const requestRef = useRef(pending);
   const restoredActionId = useRef(pending?.action_id);
   const [completed, setCompleted] = useState<TurnResponse | null>(null);
-  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialPreview?.intent.ability ? `${initialPreview.intent.kind}:${initialPreview.intent.ability}` : initialSelection);
+  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialPreview?.intent.ability ? `${initialPreview.intent.kind}:${initialPreview.intent.ability}` : initialPreview?.intent.kind === 'combat-start' ? startSelection(initialPreview) : initialSelection);
   const [providedPreview, setProvidedPreview] = useState(initialPreview);
   // A preview can be the only source of a reaction entry, and choosing it discards that preview.
   const [chosenReaction, setChosenReaction] = useState<NonNullable<Encounter['reaction']>['pending']>();
@@ -425,7 +427,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action
       <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
-        <option value="">Choose an action</option>
+        <option value="">Choose an action</option>{providedPreview?.intent.kind === 'combat-start' && <option value={startSelection(providedPreview)}>Start the fight from the story</option>}
         {!!sheet.creation_choices?.length && <optgroup label={sheet.creation_choices.some(c => c.kind === 'rest-long') ? 'Feats and Human rest choices' : sheet.creation_choices.every(c => c.kind === 'select-feat') ? 'Feats (each grant taken once)' : sheet.creation_choices[0].kind === 'warlock-choice' ? 'Warlock invocations and spells' : 'Creation choices (taken once)'}>{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
         {!!sheet.species_actions?.length && <optgroup label="Species traits">{sheet.species_actions.map(action => <option key={action.entry_id} value={`${action.kind}:${action.entry_id}`}>{action.label}</option>)}</optgroup>}
         {!!initiateChanges.length && <optgroup label="Magic Initiate"><option value={`select-feat:${initiateReplace}`}>Change one Magic Initiate spell</option></optgroup>}
