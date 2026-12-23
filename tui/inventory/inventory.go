@@ -112,6 +112,23 @@ func (m Model) content() string {
 	return styles.JoinVertical(lines...)
 }
 
+// windowCast is the line of an item's spell that /spell doesn't cast: a
+// Reaction spell of the fight's window, or True Strike's weapon attack.
+func windowCast(item uuid.UUID, cast domain.ItemCastOption) string {
+	scroll := "scroll:" + item.String()
+	switch cast.ID {
+	case srd521.ShieldSpell:
+		return fmt.Sprintf("/fight shield %s casts Shield at level %d with no spell slot, when a creature hits you.", scroll, cast.Level)
+	case srd521.CounterspellSpell:
+		return fmt.Sprintf("/fight counterspell %s casts Counterspell at level %d with no spell slot, when a creature casts a spell.", scroll, cast.Level)
+	case srd521.HellishRebukeSpell:
+		return fmt.Sprintf("/fight rebuke %s casts Hellish Rebuke at level %d with no spell slot, when a creature damages you.", scroll, cast.Level)
+	case srd521.TrueStrikeSpell:
+		return "/weapon-attack WEAPON-ID true-strike-normal+" + scroll + " casts True Strike with a weapon you hold. true-strike-radiant deals Radiant damage."
+	}
+	return ""
+}
+
 func itemLines(item domain.Item) []string {
 	name := "◆ " + item.Name
 	if item.Quantity != 1 {
@@ -141,6 +158,10 @@ func itemLines(item domain.Item) []string {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
 	for _, cast := range item.Casts {
+		if line := windowCast(item.ID, cast); line != "" {
+			lines = append(lines, styles.Body.Render("  "+line))
+			continue
+		}
 		address := "  /spell scroll:" + item.ID.String()
 		if cast.Required {
 			address += ":<option>"

@@ -1261,12 +1261,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		return result, nil
 	}
 	if encounter.ShieldPending() {
-		applyShield(pc, result, encounter, intent)
-		return result, nil
+		return result, applyShield(ctx, database, campaign, pc, result, encounter, intent, lock)
 	}
 	if encounter.FoeSpellPending() {
-		applyCounterspell(pc, result, encounter, intent)
-		return result, nil
+		return result, applyCounterspell(ctx, database, campaign, pc, result, encounter, intent, lock)
 	}
 	if encounter.FamiliarWardPending() {
 		applyFamiliarWard(result, encounter, intent)

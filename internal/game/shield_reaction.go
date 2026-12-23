@@ -1,11 +1,13 @@
 package game
 
 import (
+	"context"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
 // ShieldSlot is the lowest slot level at which the caster could cast Shield
@@ -16,19 +18,18 @@ func ShieldSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, stri
 }
 
 // applyShield previews the caster's decision on a hit waiting for it: cast
-// Shield with a slot, or decline. Nothing is rolled or spent by the preview.
-func applyShield(pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent) {
+// Shield with a slot or a scroll, or decline. Nothing is rolled or spent by the
+// preview.
+func applyShield(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent, lock bool) error {
 	p := result.Preview
-	refuse := func(reason string) { p.Available, p.Reason = false, reason }
+	refuse := func(reason string) error { p.Available, p.Reason = false, reason; return nil }
 	trigger := encounter.Reaction.Pending
 	if intent.Kind != combat.EncounterShield && intent.Kind != combat.EncounterDecline {
-		refuse("Choose or decline the pending reaction before continuing.")
-		return
+		return refuse("Choose or decline the pending reaction before continuing.")
 	}
 	hit := trigger.Shield
 	if hit == nil || hit.Attack == nil || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
-		refuse("This reaction trigger is unavailable.")
-		return
+		return refuse("This reaction trigger is unavailable.")
 	}
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
@@ -39,27 +40,21 @@ func applyShield(pc domain.PlayerCharacter, result *StoredAction, encounter *com
 	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
 		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; you take it and the creature's turn resumes."}
-		return
+		return nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
-		refuse("Action previews are unavailable for this character build.")
-		return
+		return refuse("Action previews are unavailable for this character build.")
 	}
-	if intent.SlotLevel < 1 {
-		refuse("Choose the spell slot for Shield.")
-		return
-	}
-	if _, reason := ShieldSlot(pc.Stats, sheet, intent.SlotLevel); reason != "" {
-		refuse(reason)
-		return
+	if reason, err := readReactionSpell(ctx, database, campaign, pc, result, sheet, intent, lock); err != nil || reason != "" {
+		p.Available, p.Reason = false, reason
+		return err
 	}
 	copy := *encounter
 	state := *encounter.Reaction
 	copy.Reaction = &state
 	if err := copy.SpendShield(); err != nil {
-		refuse(err.Error())
-		return
+		return refuse(err.Error())
 	}
 	trial := *attack
 	srd521.ApplyShield(&trial, hit.ArmorClass)
@@ -67,6 +62,8 @@ func applyShield(pc domain.PlayerCharacter, result *StoredAction, encounter *com
 	if trial.Outcome == "miss" {
 		outcome = "the hit becomes a miss"
 	}
-	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
-	p.Options = []string{fmt.Sprintf("%s Shield (level %d slot, Reaction): +%d Armor Class until the start of your next turn, so %d to %d against this attack; %s.", waiting, intent.SlotLevel, srd521.ShieldArmorBonus, hit.ArmorClass, hit.ArmorClass+srd521.ShieldArmorBonus, outcome)}
+	casting, costs := result.reactionCasting()
+	p.Costs = costs
+	p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Shield (%s, Reaction): +%d Armor Class until the start of your next turn, so %d to %d against this attack; %s.", waiting, casting, srd521.ShieldArmorBonus, hit.ArmorClass, hit.ArmorClass+srd521.ShieldArmorBonus, outcome))
+	return nil
 }

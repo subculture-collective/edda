@@ -4,10 +4,31 @@ import (
 	"context"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+// readTrueStrikeScroll reads the scroll True Strike is cast from and binds its
+// casting to the sheet. A cantrip's scroll needs no check.
+func readTrueStrikeScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, item *game.ItemCast, dice srd521.Dice) (*srd521.ScrollReceipt, error) {
+	build, err := bardBuild(pc)
+	if err != nil {
+		return nil, err
+	}
+	srd521.BindWizardCasting(build, sheet)
+	scroll, err := readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice)
+	if err != nil {
+		return nil, err
+	}
+	if !scroll.Cast {
+		return nil, ErrActionRefresh
+	}
+	srd521.BindItemCasting(build, sheet, srd521.TrueStrikeSpell, item.Casting)
+	return scroll, nil
+}
 
 // damageTrueStrike applies one weapon hit with typed parts. Same-type dice
 // combine before Resistance; dissimilar types use their own mitigation.

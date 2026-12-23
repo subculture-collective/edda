@@ -47,6 +47,7 @@ type Item struct {
 // ItemCastOption is one spell an item casts, with the options it can be cast
 // with. Required says one of them must be named.
 type ItemCastOption struct {
+	ID       string // The spell's.
 	Label    string
 	Level    int
 	Options  []string

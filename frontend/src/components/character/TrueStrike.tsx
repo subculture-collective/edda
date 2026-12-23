@@ -6,10 +6,12 @@ import { APIError } from '../../api/client';
 import type { TurnResponse } from '../../api/types';
 import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 
-export function TrueStrike({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+/** A True Strike attack: the character's own cantrip, or one read from a Spell Scroll. */
+export function TrueStrike({ campaignId, actorId, known }: { campaignId: string; actorId: string; known: boolean }) {
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const weapons = (inventory.data ?? []).filter(item => item.item_type === 'weapon' && item.quantity > 0 && item.equipped);
+  const scrolls = (inventory.data ?? []).filter(item => item.quantity > 0 && item.spells?.some(spell => spell.id === 'true-strike'));
   const key = `edda:true-strike:${campaignId}:${actorId}`;
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try {
@@ -23,10 +25,13 @@ export function TrueStrike({ campaignId, actorId }: { campaignId: string; actorI
   const [damage, setDamage] = useState('normal');
   const [method, setMethod] = useState('');
   const [knockOut, setKnockOut] = useState(false);
+  const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   const selected = weapons.find(item => item.id === id);
+  // A scroll that was used up leaves the choice with the next way to cast it.
+  const scroll = scrolls.find(item => item.id === source) ?? (known ? undefined : scrolls[0]);
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
-    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${method ? method + '+' : ''}true-strike-${damage}${knockOut && method !== 'throw' ? knockOutOption : ''}`,
+    actor_id: actorId, kind: 'martial-attack', entry_id: `${id}+${method ? method + '+' : ''}true-strike-${damage}${knockOut && method !== 'throw' ? knockOutOption : ''}`, ...(scroll ? { item_id: scroll.id } : {}),
   }) });
   function clear() {
     setPending(null); setRestoreId(undefined);
@@ -56,12 +61,16 @@ export function TrueStrike({ campaignId, actorId }: { campaignId: string; actorI
       }
     },
   });
-  if (!weapons.length && !pending && !saved) return null;
+  if ((!weapons.length || !known && !scrolls.length) && !pending && !saved) return null;
   const p = preview.data;
   return <section className="mb-3 space-y-2" aria-label="True Strike">
     {saved && <p aria-label="Saved True Strike receipt">{saved.narrative}</p>}
     {!pending && <fieldset className="space-y-2" disabled={preview.isPending}>
       <legend>True Strike</legend>
+      {scrolls.length > 0 && <label className="block">Cast True Strike from <select className="max-w-full" value={scroll?.id ?? ''} onChange={e => { setSource(e.target.value); setTarget(''); preview.reset(); }}>
+        {known && <option value="">Your own cantrip</option>}
+        {scrolls.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
       <label className="block">True Strike weapon <select className="max-w-full" value={id} onChange={e => {
         setID(e.target.value); setMethod(''); setTarget(''); preview.reset();
       }}>

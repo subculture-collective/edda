@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 104 | 43 | 366 | 513 |
-| Mechanic keys | 140 | 179 | 1,016 | 1,335 |
+| Variants | 114 | 33 | 366 | 513 |
+| Mechanic keys | 146 | 173 | 1,016 | 1,335 |
 
 What runs today:
 
@@ -74,13 +74,13 @@ What runs today:
 - **Magic items** ([item-activation.md](../item-activation.md)):
   - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
     Protection, Ring of Jumping, Headband of Intellect, Gauntlets of Ogre Power,
-    the Belts of Giant Strength, Bracers of Defense and the Wand of Magic
-    Missiles;
+    the Belts of Giant Strength, Bracers of Defense, the Wand of Magic Missiles
+    and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
+    can copy it into a spellbook. A spell Edda doesn't play yet stays with that
+    spell's own item;
   - partial, because the damage type must be recorded on the item: Ring of
     Resistance and Armor of Resistance;
-  - partial for other gaps: Wand of Magic Detection;
-  - partial until every spell Edda plays can be cast from one: all ten Spell
-    Scrolls. A Wizard can copy a scroll into a spellbook.
+  - partial for other gaps: Wand of Magic Detection.
 
 - **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).
 
@@ -120,7 +120,7 @@ existing owners do not cover, are owned by 49 new one-PR items in tracker
 | I28–I30 | Rings |
 | I31–I33 | Potions and oils, including the stronger Potions of Healing |
 | I34–I48 | Wondrous items by mechanic, including Ioun Stones (I48) |
-| I49 | Spell Scrolls of the spells still refused there: the four Reaction spells and True Strike |
+| I49 | Cast spells from Spell Scrolls and copy them into a spellbook |
 
 The item titles, scopes, pages and record lists are in the JSON `followups`
 array and in the tracker.

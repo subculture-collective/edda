@@ -307,7 +307,7 @@ func TestIntegrationSpellScrollRefusals(t *testing.T) {
 		{scrollIntent("lightning-bolt", uuid.New()), "not one of your items"},
 		{scrollIntent("fireball", wand), "no spell from that item"},
 		{scrollIntent("cure-wounds", f.scrollOf("cure-wounds", 1)), "class's spell list"},
-		{scrollIntent("true-strike", f.scrollOf("true-strike", 0)), "from an item yet"},
+		{scrollIntent("true-strike", f.scrollOf("true-strike", 0)), "True Strike weapon"},
 		{scrollIntent("bless", f.scrollOf("bless", 1)), "class's spell list"},
 		{scrollIntent("shield", f.scrollOf("shield", 1)), "reaction window"},
 		{scrollIntent("fireball", f.scrollOf("fireball", 2)), "spell and level are not known"},
@@ -445,7 +445,7 @@ func TestIntegrationSpellScrollClients(t *testing.T) {
 	}
 	records, err := game.LoadPlayerRecords(t.Context(), statedb.New(testPool), testPool, f.campaign)
 	f.must(err)
-	if i := slices.IndexFunc(records.Inventory, func(i domain.Item) bool { return i.ID == scroll }); i < 0 || !reflect.DeepEqual(records.Inventory[i].Casts, []domain.ItemCastOption{{Label: "Vampiric Touch", Level: 3}}) {
+	if i := slices.IndexFunc(records.Inventory, func(i domain.Item) bool { return i.ID == scroll }); i < 0 || !reflect.DeepEqual(records.Inventory[i].Casts, []domain.ItemCastOption{{ID: "vampiric-touch", Label: "Vampiric Touch", Level: 3}}) {
 		t.Errorf("terminal inventory: %+v", records.Inventory)
 	}
 

@@ -925,7 +925,7 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
 		return false, nil
 	}
-	pc := domain.PlayerCharacter{ID: player.ID}
+	pc := domain.PlayerCharacter{ID: player.ID, CampaignID: campaignID}
 	if err := tx.QueryRow(ctx, `SELECT name,stats,level,hp,max_hp,experience,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&pc.Name, &pc.Stats, &pc.Level, &pc.HP, &pc.MaxHP, &pc.Experience, &pc.CurrentLocationID); err != nil {
 		return false, err
 	}
@@ -937,7 +937,13 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		return false, nil
 	}
 	trigger := &combat.DamagedTrigger{Attack: attack, Index: next, Taken: taken}
-	if game.RebukeReady(pc.Stats, sheet) {
+	rebuke := game.RebukeReady(pc.Stats, sheet)
+	if !rebuke {
+		if rebuke, err = game.HoldsScroll(ctx, tx, pc, srd521.HellishRebukeSpell); err != nil {
+			return false, err
+		}
+	}
+	if rebuke {
 		reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker.ID, true)
 		if err != nil {
 			return false, err

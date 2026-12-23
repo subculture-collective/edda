@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "unavailable": 366,
-   "supported": 104,
-   "partial": 43
+   "supported": 114,
+   "partial": 33
   },
   "mechanic_keys": {
    "unavailable": 1016,
-   "partial": 179,
-   "supported": 140
+   "partial": 173,
+   "supported": 146
   }
  },
  "deduplication": {
@@ -85,8 +85,7 @@
    "I45",
    "I46",
    "I47",
-   "I48",
-   "I49"
+   "I48"
   ],
   "blocked_by_tracker": 2357,
   "native_blocked_by": [
@@ -1126,26 +1125,6 @@
    ],
    "pages": [
     227
-   ]
-  },
-  {
-   "item": "I49",
-   "title": "Read Spell Scrolls of other spells",
-   "scope": "Cast from a scroll the spells Edda resolves but still refuses there: Counterspell, Feather Fall, Hellish Rebuke, Shield and True Strike. Casting every other resolved spell and copying a scroll's spell into a spellbook play.",
-   "records": [
-    "srd-5.2.1:content/items/spell-scroll/variant/cantrip",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-1",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-2",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-3",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-4",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-5",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-6",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-7",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-8",
-    "srd-5.2.1:content/items/spell-scroll/variant/level-9"
-   ],
-   "pages": [
-    244
    ]
   }
  ],
@@ -7500,19 +7479,16 @@
     "integration": [
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings"
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-1",
@@ -7547,19 +7523,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-2",
@@ -7594,19 +7567,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-3",
@@ -7641,19 +7611,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-4",
@@ -7688,19 +7655,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-5",
@@ -7735,19 +7699,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-6",
@@ -7782,19 +7743,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-7",
@@ -7829,19 +7787,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-8",
@@ -7876,19 +7831,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spell-scroll/variant/level-9",
@@ -7923,19 +7875,16 @@
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationCounterspellFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationShieldFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationFeatherFallFromAScroll",
+     "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationTrueStrikeFromAScroll",
      "internal/handlers/spellbook_copy_integration_test.go:TestIntegrationCopyScrollIntoSpellbook"
     ]
    },
-   "gaps": [
-    "Spells Edda doesn't play yet, the Reaction spells and True Strike are refused."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I49",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spellguard-shield/variant/standard",
@@ -17605,7 +17554,7 @@
    ]
   },
   "check.spellcasting-ability-dc-10-plus-level": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spell-scroll/variant/cantrip",
     "spell-scroll/variant/level-1",
@@ -17618,9 +17567,7 @@
     "spell-scroll/variant/level-8",
     "spell-scroll/variant/level-9"
    ],
-   "owners": [
-    "I49"
-   ]
+   "owners": []
   },
   "check.stealth-advantage": {
    "status": "unavailable",
@@ -22265,8 +22212,7 @@
     "I39",
     "I31",
     "I33",
-    "I32",
-    "I49"
+    "I32"
    ]
   },
   "item.consumed-in-eldritch-flames": {
@@ -26592,7 +26538,7 @@
    ]
   },
   "spell.cast-from-scroll": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spell-scroll/variant/cantrip",
     "spell-scroll/variant/level-1",
@@ -26605,9 +26551,7 @@
     "spell-scroll/variant/level-8",
     "spell-scroll/variant/level-9"
    ],
-   "owners": [
-    "I49"
-   ]
+   "owners": []
   },
   "spell.cast-gate": {
    "status": "unavailable",
@@ -26956,7 +26900,7 @@
    ]
   },
   "spell.copy-into-spellbook": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spell-scroll/variant/cantrip",
     "spell-scroll/variant/level-1",
@@ -26969,9 +26913,7 @@
     "spell-scroll/variant/level-8",
     "spell-scroll/variant/level-9"
    ],
-   "owners": [
-    "I49"
-   ]
+   "owners": []
   },
   "spell.daylight-fireball-prismatic-spray-wall-of-fire": {
    "status": "unavailable",
@@ -27173,7 +27115,7 @@
    ]
   },
   "spell.must-be-on-your-spell-list": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spell-scroll/variant/cantrip",
     "spell-scroll/variant/level-1",
@@ -27186,9 +27128,7 @@
     "spell-scroll/variant/level-8",
     "spell-scroll/variant/level-9"
    ],
-   "owners": [
-    "I49"
-   ]
+   "owners": []
   },
   "spell.negate-level-7-or-lower-on-successful-save": {
    "status": "unavailable",
@@ -27226,7 +27166,7 @@
    ]
   },
   "spell.no-material-components": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spell-scroll/variant/cantrip",
     "spell-scroll/variant/level-1",
@@ -27239,9 +27179,7 @@
     "spell-scroll/variant/level-8",
     "spell-scroll/variant/level-9"
    ],
-   "owners": [
-    "I49"
-   ]
+   "owners": []
   },
   "spell.save-dc-13": {
    "status": "unavailable",
@@ -27737,7 +27675,7 @@
    ]
   },
   "table.spell-level-rarity-save-dc-attack-bonus": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spell-scroll/variant/cantrip",
     "spell-scroll/variant/level-1",
@@ -27750,9 +27688,7 @@
     "spell-scroll/variant/level-8",
     "spell-scroll/variant/level-9"
    ],
-   "owners": [
-    "I49"
-   ]
+   "owners": []
   },
   "table.sphere-damage": {
    "status": "unavailable",

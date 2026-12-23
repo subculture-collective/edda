@@ -41,9 +41,13 @@ type AttackReceipt struct {
 	Frenzy       *ExtraDamage `json:"frenzy,omitempty"`
 	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
 	// part, not included in Damage.
-	RadiantStrikes *ExtraDamage         `json:"radiant_strikes,omitempty"`
-	TrueStrike     *ExtraDamage         `json:"true_strike,omitempty"`
-	Reduce         *ReduceDamageReceipt `json:"reduce,omitempty"`
+	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
+	TrueStrike     *ExtraDamage `json:"true_strike,omitempty"`
+	// Scroll is the Spell Scroll True Strike was cast from, and TrueStrikeLevel
+	// the level its Radiant dice are read at.
+	Scroll          *ScrollReceipt       `json:"scroll,omitempty"`
+	TrueStrikeLevel int                  `json:"true_strike_level,omitempty"`
+	Reduce          *ReduceDamageReceipt `json:"reduce,omitempty"`
 	// Enlarge is the extra 1d4 an enlarged weapon or Unarmed Strike dealt on a
 	// hit (spell_coverage5.go), in the attack's own damage type.
 	Enlarge *ExtraDamage `json:"enlarge,omitempty"`

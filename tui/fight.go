@@ -16,7 +16,7 @@ import (
 
 const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
 	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn.\n" +
-	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down.\n" +
+	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Then /confirm-fight or /cancel-fight."
 
@@ -46,7 +46,7 @@ var fightMoves = map[string]game.ActionIntent{
 	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
 }
 
-// fightSpells are the reaction spells /fight casts with a slot.
+// fightSpells are the reaction spells /fight casts with a slot or a scroll.
 var fightSpells = map[string]string{"rebuke": combat.EncounterHellishRebuke, "shield": combat.EncounterShield, "counterspell": combat.EncounterCounterspell}
 
 // fightIntent reads the words after /fight. target is the creature to fight or
@@ -69,6 +69,9 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 		last = words[1]
 	}
 	switch kind := fightSpells[words[0]]; {
+	case kind != "" && strings.HasPrefix(last, "scroll:"):
+		scroll, err := uuid.Parse(strings.TrimPrefix(last, "scroll:"))
+		return game.ActionIntent{Kind: kind, ItemID: scroll}, uuid.Nil, err == nil && scroll != uuid.Nil
 	case kind != "":
 		slot, err := strconv.Atoi(last)
 		return game.ActionIntent{Kind: kind, SlotLevel: slot}, uuid.Nil, err == nil && slot >= 1 && slot <= 9

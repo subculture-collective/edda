@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -176,19 +175,16 @@ func (r *emanationRun) laughterDamageSaves(ctx context.Context, encounter *comba
 }
 
 // confirmHellishRebuke casts Hellish Rebuke as the player's Reaction to the
-// pending damaging hit: the slot through the shared cohort cast, then the
+// pending damaging hit: the slot or scroll through the shared cohort cast, then the
 // attacker's Dexterity save against 2d10 Fire (1d10 more for each slot level
 // above 1), half on a success. It returns the receipt, the narrative and the
 // attack the creature's action resumes from.
-func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, int, error) {
+func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, scroll *game.ItemCast, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, int, error) {
 	if !activeEncounter(encounter) || !encounter.DamagedPending() || sheet == nil {
 		return nil, "", 0, ErrActionRefresh
 	}
 	pending := encounter.Reaction.Pending
-	attacker, choice, slot := pending.TargetID, request.Intent.EntryID, request.Intent.SlotLevel
-	if _, reason := game.RebukeSlot(pc.Stats, sheet, choice, slot); reason != "" {
-		return nil, "", 0, ErrActionRefresh
-	}
+	attacker, choice := pending.TargetID, request.Intent.EntryID
 	if reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker, true); err != nil || reason != "" {
 		return nil, "", 0, cmpErr(err)
 	}
@@ -197,26 +193,20 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	}
 	next := pending.Damaged.Index
 	encounter.Reaction.Pending = nil
-	var envelope struct {
-		Build srd521.Build `json:"srd521"`
-	}
-	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
-		return nil, "", 0, err
-	}
-	entry, spent := srd521.HellishRebukeSpell, fmt.Sprintf("level %d slot", slot)
+	entry := srd521.HellishRebukeSpell
 	if choice != "" {
-		entry, spent = entry+":"+choice, "no slot"
+		entry += ":" + choice
 	}
-	srd521.InitiateCastSheet(sheet, &envelope.Build, entry)
-	r, err := srd521.BeginCohortCast(&envelope.Build, sheet, entry, slot, request.ActionID.String(), now)
+	r, with, cast, err := castReaction(ctx, tx, campaignID, pc, sheet, encounter, request, scroll, entry, now, dice)
 	if err != nil {
-		return nil, "", 0, ErrActionRefresh
-	}
-	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
 		return nil, "", 0, err
 	}
-	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
-		return nil, "", 0, err
+	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
+	if !cast {
+		return r, r.Reason + " Your Reaction is spent.", next, nil
+	}
+	if choice != "" {
+		with = "no slot"
 	}
 	dc := srd521.SpellSaveDC(sheet)
 	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, attacker, "dexterity", "none", dc, encounter)
@@ -227,7 +217,7 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err != nil {
 		return nil, "", 0, err
 	}
-	rolls, total, err := srd521.RollHellishRebuke(slot, dice)
+	rolls, total, err := srd521.RollHellishRebuke(request.Intent.SlotLevel, dice)
 	if err != nil {
 		return nil, "", 0, ErrActionRefresh
 	}
@@ -244,8 +234,7 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	name := actorName(encounter, attacker)
 	outcome := fmt.Sprintf("%s: takes %d fire damage", saveWord(ok, "dexterity"), taken) + srd521.ResistanceNote(resisted)
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: attacker.String(), Target: name, Outcome: outcome})
-	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
-	text := fmt.Sprintf("Hellish Rebuke (%s, Reaction): %s %s (%s).", spent, name, outcome, joinFaces(rolls))
+	text := fmt.Sprintf("Hellish Rebuke (%s, Reaction):%s %s %s (%s).", with, scrollChecked(r.Scroll), name, outcome, joinFaces(rolls))
 	return r, text, next, nil
 }
 

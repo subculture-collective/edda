@@ -46,6 +46,43 @@ func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	return scroll, nil
 }
 
+// castReaction casts a Reaction spell in its window: with the spell slot the
+// request names, or from the scroll the preparation read. A scroll whose reading
+// check failed is used up and casts nothing; cast is then false. It returns the
+// save DC of the spell and what it was cast with.
+func castReaction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, item *game.ItemCast, entry string, now int, dice srd521.Dice) (r *srd521.CohortCastReceipt, with string, cast bool, err error) {
+	build, err := bardBuild(pc)
+	if err != nil {
+		return nil, "", false, err
+	}
+	slot := request.Intent.SlotLevel
+	with = fmt.Sprintf("level %d slot", slot)
+	var scroll *srd521.ScrollReceipt
+	if item != nil {
+		srd521.BindWizardCasting(build, sheet)
+		if scroll, err = readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice); err != nil {
+			return nil, "", false, err
+		}
+		with = fmt.Sprintf("level %d %s", slot, srd521.SpellScrollItem)
+		if !scroll.Cast {
+			return srd521.FailedScrollCast(build, sheet, entry, scroll, now), with, false, nil
+		}
+		srd521.BindItemCasting(build, sheet, entry, item.Casting)
+	}
+	srd521.InitiateCastSheet(sheet, build, entry)
+	if r, err = srd521.BeginCohortCast(build, sheet, entry, slot, request.ActionID.String(), now); err != nil {
+		return nil, "", false, ErrActionRefresh
+	}
+	if scroll != nil {
+		r.Scroll = scroll
+		r.SourceIDs = append(r.SourceIDs, scroll.SourceIDs...)
+	}
+	if err := srd521.RecallSpellSlot(build, sheet, r, dice); err != nil {
+		return nil, "", false, err
+	}
+	return r, with, true, saveCaster(ctx, tx, campaign, pc.ID, build, pc.HP)
+}
+
 // scrollChecked is what a receipt says about the check a reading passed, or "".
 func scrollChecked(scroll *srd521.ScrollReceipt) string {
 	if scroll == nil || scroll.Check == nil {

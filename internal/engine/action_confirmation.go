@@ -1343,10 +1343,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 		}
+		var scroll *srd521.ScrollReceipt
+		if prepared.Scroll != nil {
+			if scroll, err = readTrueStrikeScroll(ctx, tx, campaignID, pc, sheet, encounter, prepared.Scroll, dice); err != nil {
+				return nil, err
+			}
+		}
 		attack, text, err := confirmWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, dice)
 		if err != nil {
 			return nil, err
 		}
+		attack.Scroll = scroll
 		receipt = attack
 		tool = "srd_attack"
 		label = srd521.WeaponBaseLabel(attack.Weapon)
@@ -1354,6 +1361,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if _, options, _ := srd521.ParseWeaponEntry(request.Intent.EntryID); options.TrueStrike != "" {
 			label = "True Strike"
 			narrative = text + " True Strike: one Magic action, no Attack action."
+			if scroll != nil {
+				narrative += " Cast from a Spell Scroll, which is used up."
+				attack.SourceIDs = append(attack.SourceIDs, scroll.SourceIDs...)
+			}
 		}
 		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
 			narrative = text
@@ -1401,7 +1412,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = strike, "srd_encounter", "Unarmed Strike"
 		narrative = strike.Effect
 	} else if request.Intent.Kind == combat.EncounterHellishRebuke {
-		rebuke, text, next, err := confirmHellishRebuke(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock, dice)
+		rebuke, text, next, err := confirmHellishRebuke(ctx, tx, campaignID, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1416,14 +1427,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = defense, "srd_encounter", "Superior Hunter's Defense"
 		narrative = fmt.Sprintf("Superior Hunter's Defense: you have Resistance to %s damage until the end of this turn. The %d damage you took is halved to %d and you regain %d Hit Points. One reaction spent; it recovers at the start of your next turn.", defense.DamageType, defense.Taken, defense.After, defense.Restored)
 	} else if request.Intent.Kind == combat.EncounterShield {
-		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock, dice)
+		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock, dice)
 		if err != nil {
 			return nil, err
 		}
 		resume = next
 		receipt, tool, label, narrative = shield, "srd_encounter", "Shield", text
 	} else if request.Intent.Kind == combat.EncounterCounterspell {
-		counter, text, next, err := confirmCounterspell(ctx, tx, campaignID, pc, sheet, encounter, request, prepared.Clock, dice)
+		counter, text, next, err := confirmCounterspell(ctx, tx, campaignID, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock, dice)
 		if err != nil {
 			return nil, err
 		}
