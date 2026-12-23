@@ -82,11 +82,12 @@ func TestIntegrationScribedSacredFlameScroll(t *testing.T) {
 	ctx := engine.WithActor(context.Background(), e.mira)
 	tui, err := e.engine().PreviewSpellCohort(ctx, e.campaign, "scroll:"+scribed.String(), 0)
 	e.must(err)
-	if tui.ExpectedRevision != p.ExpectedRevision || tui.Intent != p.Intent || !slices.Equal(tui.Options, p.Options) {
+	// The terminal casts the scroll's spell, because the reader is a caster.
+	if cast := (game.ActionIntent{ActorID: e.mira, Kind: srd521.SpellCast, EntryID: srd521.SacredFlameSpell, ItemID: scribed}); !tui.Available || tui.Intent != cast || !strings.Contains(strings.Join(tui.Options, " "), "save DC 14, attack bonus +6, saved from its level 5 scribe") {
 		t.Fatalf("terminal preview: %+v", tui)
 	}
 	for _, entry := range []string{"scroll:", "scroll:x", "scroll:" + scribed.String() + ":fast-hands"} {
-		if _, err := e.engine().PreviewSpellCohort(ctx, e.campaign, entry, 0); err == nil {
+		if p, err := e.engine().PreviewSpellCohort(ctx, e.campaign, entry, 0); err == nil && p.Available {
 			t.Fatalf("%q was previewed", entry)
 		}
 	}

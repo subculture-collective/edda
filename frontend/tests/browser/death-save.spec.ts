@@ -89,7 +89,7 @@ for (const width of [1440, 390]) {
 
     await actions.selectOption('ally-aid:potion-1');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
-    await expect(page.getByText('item:potion-1: 1', { exact: false })).toBeVisible();
+    await expect(page.getByText('Potion of Healing: 1', { exact: false })).toBeVisible();
     await actions.selectOption('ally-aid:medicine');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     // The helper must be chosen before confirming; nothing is sent until then.
