@@ -919,6 +919,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}); err != nil {
 			return nil, err
 		}
+	case srd521.IsRestorationSpell(spell.ID):
+		if err := confirmRestoration(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell:
 		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
 			return nil, err

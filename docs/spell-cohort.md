@@ -986,6 +986,23 @@ Two answers of the owner are new, both on the caster:
 
 Tests: `list_spells_test.go` and `list_spells_integration_test.go`.
 
+## Mass Heal, Regenerate and the Resurrections
+
+- **Mass Heal** shares 700 Hit Points in the order the creatures are chosen:
+  each regains what it's missing until the pool is spent. Whoever regains any
+  also loses Blinded, Deafened and Poisoned. In an encounter it reaches only
+  the caster.
+- **Regenerate** gives 4d8 + 15, then 1 Hit Point at the start of each of the
+  target's turns in a fight, or per 6 seconds of campaign time outside one
+  (`db.SettleRegeneration`), for an hour. Edda tracks no severed parts, and
+  Dispel Magic doesn't end it.
+- **Resurrection** and **True Resurrection** use Raise Dead's death record and
+  GM ruling, with limits of 100 and 200 years. Resurrection refuses a death a
+  year or more old, because the strain on the caster isn't played. True
+  Resurrection also takes an Undead or dust death and ends the curses on a
+  character. Both need a body to touch (a dead character or remains); remains
+  need a recorded maximum in their spell target ruling.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI

@@ -129,6 +129,9 @@ func ExpireTimedConditions(ctx context.Context, database DBTX, campaignID uuid.U
 	if _, err := database.Exec(ctx, expireTimedConditionsSQL, ToPgUUID(campaignID)); err != nil {
 		return err
 	}
+	if err := SettleRegeneration(ctx, database, campaignID); err != nil {
+		return err
+	}
 	return SettleKnockOuts(ctx, database, campaignID)
 }
 

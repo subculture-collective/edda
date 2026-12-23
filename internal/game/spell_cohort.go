@@ -1298,7 +1298,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell:
+		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell, srd521.MassHealSpell:
 			return t.ID != pc.ID
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
@@ -1736,6 +1736,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case srd521.IsRestorationSpell(spell.ID):
+		blocked, err = prepareRestoration(ctx, database, campaign, pc, plan, self, characters, rangeFeet, now, lock)
 	case spell.ID == srd521.EnthrallSpell:
 		blocked, err = prepareEnthrall(ctx, database, campaign, pc, plan, lock)
 	case srd521.PlantTerrainChoice(choice):
@@ -2583,7 +2585,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (nonmagical plant)"
 		}
 		label += t.Detail
-		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell) && t.Kind == "character" {
+		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell || srd521.IsRevivalSpell(spell.ID)) && t.Kind == "character" {
 			label = t.Name + " (your character; dead)"
 		}
 		target := ActionTarget{ID: t.ID, Label: label}
@@ -3098,7 +3100,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		slotMissing = reason
 	}
 	switch spell.ID {
-	case srd521.RevivifySpell, srd521.RaiseDeadSpell:
+	case srd521.RevivifySpell, srd521.RaiseDeadSpell, srd521.ResurrectionSpell, srd521.TrueResurrectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
 	case srd521.ProtectionFromEvilAndGoodSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HolyWaterID, Amount: 1})

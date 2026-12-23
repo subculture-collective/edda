@@ -788,6 +788,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 	if err := r.burningTurnStart(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
+	if err := r.regenerationTurn(ctx, encounter); err != nil {
+		return err
+	}
 	if err := r.turnEffects(ctx, encounter, combat.TurnStart); err != nil || !activeEncounter(encounter) {
 		return err
 	}
