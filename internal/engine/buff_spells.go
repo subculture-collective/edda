@@ -270,6 +270,9 @@ func endsInvisibility(intent game.ActionIntent) bool {
 		if ok && spell.ID == srd521.DragonsBreathSpell && choice == srd521.CohortRepeat {
 			return false // the recipient exhales an existing grant; it does not cast
 		}
+		if srd521.IsItemPower(spell.ID) {
+			return false
+		}
 		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack || choice == srd521.ArcaneSwordRepeat
 	}
 	return false

@@ -9,7 +9,8 @@ and 176; see [attribution](srd-5.2.1-conformance.md)).
 - A weapon, ordinary or [magic](item-activation.md#magic-items-you-wear-and-hold).
   A Two-Handed weapon, or a Versatile one used with two hands, needs the other
   hand empty when it attacks.
-- A Wand of Magic Detection or a Wand of Magic Missiles.
+- A Wand of Magic Detection, Magic Missiles, Binding, Fear, Fireballs, Lightning
+  Bolts, Paralysis or Web.
 - A Shield, which is put on and taken off as armor is.
 - A Spellcasting Focus: an Arcane Focus or a Druidic Focus. A focus made as a
   staff is also a Quarterstaff.

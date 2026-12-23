@@ -170,9 +170,10 @@ func (s CohortSpell) CastingFor(choice string) string {
 }
 
 // NeedsComponents reports a choice that casts the spell. Hurling the flame
-// Produce Flame holds, and moving Hunter's Mark, cast nothing again.
+// Produce Flame holds, and moving Hunter's Mark, cast nothing again. Neither
+// does an item's own power.
 func (s CohortSpell) NeedsComponents(choice string) bool {
-	return !(s.ID == ProduceFlameSpell && choice == FlameAttack) && choice != CohortRepeat && !FollowUp(choice)
+	return !IsItemPower(s.ID) && !(s.ID == ProduceFlameSpell && choice == FlameAttack) && choice != CohortRepeat && !FollowUp(choice)
 }
 
 // DruidcraftForecasts are the weather a trusted ruling can forecast, with the

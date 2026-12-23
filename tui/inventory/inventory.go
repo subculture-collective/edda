@@ -154,6 +154,9 @@ func itemLines(item domain.Item) []string {
 	if isMagic {
 		lines = append(lines, styles.Body.Render("  "+magic.Name+": "+magic.Gives()+"."))
 	}
+	if charges, most := srd521.KnownCharges(item.Properties); charges != nil {
+		lines = append(lines, styles.Body.Render(fmt.Sprintf("  %d of %d charges left.", *charges, most)))
+	}
 	if isMagic && magic.Family == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
@@ -163,12 +166,21 @@ func itemLines(item domain.Item) []string {
 			continue
 		}
 		address := "  /spell scroll:" + item.ID.String()
+		if isMagic && srd521.IsChargedItem(magic.Family) {
+			address = "  /spell item:" + item.ID.String() + ":" + cast.ID
+		}
 		if cast.Required {
 			address += ":<option>"
 		}
 		line := address + " casts " + cast.Label + " with no spell slot."
 		if cast.Level > 0 {
 			line = fmt.Sprintf("%s casts %s at level %d with no spell slot.", address, cast.Label, cast.Level)
+		}
+		if srd521.IsItemPower(cast.ID) {
+			line = address + " uses its " + cast.Label + "."
+		}
+		if len(cast.Levels) > 1 {
+			line += fmt.Sprintf(" Add slot=%d to slot=%d for a higher level: one more charge each.", cast.Levels[1], cast.Levels[len(cast.Levels)-1])
 		}
 		if len(cast.Options) > 0 {
 			line += " Options: " + strings.Join(cast.Options, ", ") + "."

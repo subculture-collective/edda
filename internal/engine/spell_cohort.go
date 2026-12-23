@@ -29,10 +29,18 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, err
 	}
 	srd521.BindWizardCasting(&envelope.Build, sheet)
-	// A scroll is read first: a failed check uses it up and casts nothing.
+	// A scroll is read first: a failed check uses it up and casts nothing. A
+	// charged item pays its charges.
 	var scroll *srd521.ScrollReceipt
+	var charges *srd521.ChargeUse
 	var item *srd521.ItemCasting
-	if plan.Item != nil {
+	if plan.Item.Charged() {
+		var err error
+		if charges, err = spendItemCharges(ctx, tx, campaignID, pc, sheet, plan.Item, dice); err != nil {
+			return nil, err
+		}
+		item = plan.Item.Casting
+	} else if plan.Item != nil {
 		var err error
 		if scroll, err = readCastScroll(ctx, tx, campaignID, pc, sheet, encounter, plan.Item, dice); err != nil {
 			return nil, err
@@ -87,6 +95,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if scroll != nil {
 		r.Scroll = scroll
 		r.SourceIDs = append(r.SourceIDs, scroll.SourceIDs...)
+	}
+	if charges != nil {
+		r.Charges = charges
+		r.SourceIDs = append(r.SourceIDs, item.Source, srd521.SpellsFromItemsSource)
 	}
 	if plan.FamiliarTouch != nil {
 		if encounter == nil || encounter.Status != "active" {
@@ -1520,6 +1532,19 @@ func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, e
 			return nil, ErrActionRefresh
 		}
 		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll})
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
+	if item, ok := strings.CutPrefix(entry, "item:"); ok {
+		// A charged item casts one of its spells: item:<id>:<spell>[:option].
+		item, spell, found := strings.Cut(item, ":")
+		id, err := uuid.Parse(item)
+		if err != nil || !found || spell == "" {
+			return nil, ErrActionRefresh
+		}
+		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: spell, ItemID: id, SlotLevel: slot})
 		if err != nil {
 			return nil, err
 		}

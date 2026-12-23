@@ -317,7 +317,8 @@ func magicItemToResponse(properties []byte) *api.MagicItemResponse {
 		return nil
 	}
 	_, held := srd521.ReadHandItem(properties)
-	return &api.MagicItemResponse{ID: item.Family, Gives: item.Gives(), Worn: item.WornGear() || item.Armor(), Held: held,
+	charges, most := srd521.KnownCharges(properties)
+	return &api.MagicItemResponse{ID: item.Family, Charges: charges, MaxCharges: most, Gives: item.Gives(), Worn: item.WornGear() || item.Armor(), Held: held,
 		NeedsAttunement: item.NeedsAttunement(), Attuned: item.Attuned, Usable: item.Usable()}
 }
 

@@ -268,6 +268,16 @@ func consumeItem(ctx context.Context, tx pgx.Tx, campaignID, actorID, itemID uui
 	return nil
 }
 
+// destroyItem removes a single item of the actor's: nothing of it is left to
+// hold or to be attuned to.
+func destroyItem(ctx context.Context, tx pgx.Tx, campaignID, actorID, itemID uuid.UUID) error {
+	tag, err := tx.Exec(ctx, `DELETE FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, itemID, campaignID, actorID)
+	if err == nil && tag.RowsAffected() != 1 {
+		err = ErrActionRefresh
+	}
+	return err
+}
+
 // setItemProperties merges keys into one of the actor's item rows.
 func setItemProperties(ctx context.Context, tx pgx.Tx, campaignID, actorID, itemID uuid.UUID, keys map[string]any) error {
 	encoded, err := json.Marshal(keys)

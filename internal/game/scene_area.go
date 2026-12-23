@@ -30,7 +30,7 @@ const (
 // area asks who stands in a spell's area. Where the declared distances rule an
 // answer out, the answer is refused.
 func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, error) {
-	area, _ := srd521.AreaSpellByID(spell.ID)
+	area, _ := spell.Area()
 	size := area.SizeAt(spell.Level, max(slot, spell.Level))
 	live, reach := b.liveArea(spell.ID), spell.RangeFeet
 	rule, _ := srd521.ZoneRuleFor(spell.ID)

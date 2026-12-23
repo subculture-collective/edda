@@ -28,6 +28,9 @@ type SceneSubject struct {
 	Spell     string `json:"spell"`
 	Choice    string `json:"choice,omitempty"`
 	SlotLevel int    `json:"slot_level,omitempty"`
+	// Item is the item the spell is cast from, when that changes the size of the
+	// spell's area.
+	Item uuid.UUID `json:"item_id,omitzero"`
 }
 
 // SceneForm is what the campaign owner answers about the scene so that a spell
@@ -398,7 +401,14 @@ func newSceneBuilder(ctx context.Context, database statedb.DBTX, campaign domain
 
 // finished is a subject's form with its scene and fingerprint.
 func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
-	form, err := b.form(s)
+	feet, err := b.itemArea(s)
+	if err != nil {
+		return nil, err
+	}
+	if feet == 0 {
+		s.Item = uuid.Nil
+	}
+	form, err := b.form(s, feet)
 	if err != nil || form == nil {
 		return nil, err
 	}
@@ -411,7 +421,9 @@ func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
 	return form, nil
 }
 
-func (b *sceneBuilder) form(s SceneSubject) (*SceneForm, error) {
+// form is the subject's form. feet is the size the caster's item gives the
+// spell's area, or 0 for its own.
+func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	if len(s.Choice) > 200 {
 		return nil, nil
 	}
@@ -448,6 +460,7 @@ func (b *sceneBuilder) form(s SceneSubject) (*SceneForm, error) {
 	if spell.ID == srd521.MistyStepSpell {
 		return b.teleport(), nil
 	}
+	spell.AreaFeet = feet
 	area, isArea := srd521.AreaSpellByID(spell.ID)
 	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation"
 	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) {
@@ -477,6 +490,24 @@ func (b *sceneBuilder) form(s SceneSubject) (*SceneForm, error) {
 	return b.company()
 }
 
+// itemArea is the size the item the subject names gives the spell's area, or 0
+// when it changes nothing.
+func (b *sceneBuilder) itemArea(s SceneSubject) (int, error) {
+	spell, ok := srd521.CohortSpellByID(s.Spell)
+	if s.Item == uuid.Nil || !ok {
+		return 0, nil
+	}
+	item, err := readOwnItem(b.ctx, b.db, b.campaign.ID, b.pc.ID, s.Item, b.lock)
+	if err != nil || item == nil {
+		return 0, err
+	}
+	casting, _ := srd521.ChargedCasting(item.Record.ItemFacts, spell, s.SlotLevel)
+	if casting == nil {
+		return 0, nil
+	}
+	return casting.AreaFeet, nil
+}
+
 // companySpells ask a question of their own about the creatures here.
 var companySpells = []string{srd521.MassCureWoundsSpell, srd521.ChainLightningSpell, srd521.ChromaticOrbSpell, srd521.GeasSpell}
 
@@ -497,7 +528,7 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 			if srd521.FreeCast(choice) {
 				choice = ""
 			}
-			return SceneSubject{Spell: spell.ID, Choice: choice, SlotLevel: intent.SlotLevel}
+			return SceneSubject{Spell: spell.ID, Choice: choice, SlotLevel: intent.SlotLevel, Item: intent.ItemID}
 		}
 	}
 	return SceneSubject{}

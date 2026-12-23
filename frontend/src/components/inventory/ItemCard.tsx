@@ -46,7 +46,7 @@ export function ItemCard({ item, className }: ItemCardProps) {
       </div>
 
       <p className="mt-4 text-sm leading-6 text-champagne/70">{item.description || 'No description provided.'}</p>
-      {item.magic_item && <p className="mt-2 text-sm leading-6 text-champagne">Magic: {item.magic_item.gives}.{item.magic_item.needs_attunement && (item.magic_item.attuned ? ' You are attuned to it.' : ' You aren’t attuned to it yet.')}</p>}
+      {item.magic_item && <p className="mt-2 text-sm leading-6 text-champagne">Magic: {item.magic_item.gives}.{item.magic_item.needs_attunement && (item.magic_item.attuned ? ' You are attuned to it.' : ' You aren’t attuned to it yet.')}{item.magic_item.charges !== undefined && ` ${item.magic_item.charges} of ${item.magic_item.max_charges} charges left.`}</p>}
       {item.clothing_traits?.map(trait => <p key={trait}>{trait.replaceAll("-", " ")}</p>)}
 
       <div className="mt-5 space-y-3">

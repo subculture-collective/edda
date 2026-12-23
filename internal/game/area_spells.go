@@ -182,7 +182,7 @@ func (r AreaRuling) Cover(id uuid.UUID) string {
 // starts at the caster has none) and the size the slot gives it.
 func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell, slot int) (AreaRuling, bool) {
 	var r AreaRuling
-	area, ok := srd521.AreaSpellByID(spell.ID)
+	area, ok := spell.Area()
 	var stored, areas map[string]json.RawMessage
 	if !ok || location == nil || json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[spellAreasKey], &areas) != nil {
 		return r, false

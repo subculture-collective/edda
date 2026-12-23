@@ -246,6 +246,36 @@ func TestSpellScrollCastLines(t *testing.T) {
 	}
 }
 
+// #2357 I23: a charged wand names its charges to whoever is attuned to it, a
+// command for each of its spells, and the levels more charges buy.
+func TestChargedWandLines(t *testing.T) {
+	id := uuid.New()
+	item := domain.Item{ID: id, Quantity: 1, Equipped: true, Name: "Wand", Casts: []domain.ItemCastOption{
+		{ID: "fireball", Label: "Fireball", Level: 3, Levels: []int{3, 4, 5}},
+		{ID: "command", Label: "Command", Level: 1, Options: []string{"flee", "grovel"}, Required: true},
+		{ID: "wand-of-paralysis", Label: "Paralyzing Ray"},
+	}}
+	lines := func(properties string) string {
+		item.Properties = []byte(properties)
+		return strings.Join(itemLines(item), "\n")
+	}
+	address := "/spell item:" + id.String()
+	attuned := lines(`{"srd521_id":"wand-of-fireballs","srd521_attuned":true,"srd521_charges":4}`)
+	for _, want := range []string{
+		"4 of 7 charges left.",
+		address + ":fireball casts Fireball at level 3 with no spell slot. Add slot=4 to slot=5 for a higher level: one more charge each.",
+		address + ":command:<option> casts Command at level 1 with no spell slot. Options: flee, grovel.",
+		address + ":wand-of-paralysis uses its Paralyzing Ray.",
+	} {
+		if !strings.Contains(attuned, want) {
+			t.Errorf("missing %q:\n%s", want, attuned)
+		}
+	}
+	if found := lines(`{"srd521_id":"wand-of-fireballs","srd521_charges":4}`); strings.Contains(found, "charges left") {
+		t.Errorf("an unattuned wand told its charges:\n%s", found)
+	}
+}
+
 // A scroll a Wizard can copy names the command and what it takes.
 func TestSpellbookCopyLine(t *testing.T) {
 	id := uuid.New()

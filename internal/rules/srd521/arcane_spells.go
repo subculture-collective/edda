@@ -173,6 +173,8 @@ func AfflictionCondition(spell, choice string) string {
 		return ConditionIncapacitated
 	case ContagionSpell:
 		return ConditionPoisoned
+	case WandOfParalysisID:
+		return ConditionParalyzed
 	case PowerWordStunSpell:
 		return ConditionStunned
 	case FleshToStoneSpell:
@@ -209,6 +211,8 @@ func AfflictionLine(spell, choice string) string {
 		return fmt.Sprintf("is %s for up to 1 minute and saves again at the end of each of its turns", choice)
 	case PowerWordStunSpell:
 		return "is Stunned and saves again at the end of each of its turns"
+	case WandOfParalysisID:
+		return "is Paralyzed for up to 1 minute and saves again at the end of each of its turns"
 	case FleshToStoneSpell:
 		return "is Restrained while you concentrate, for up to 1 minute, and saves again at the end of each of its turns: three failures turn it to stone, three successes end the spell"
 	case CharmPersonSpell, CharmMonsterSpell:

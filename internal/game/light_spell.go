@@ -216,7 +216,7 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if fromItem {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
 		var reason string
-		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, srd521.CohortSpell{ID: srd521.LightSpell, Label: "Light"}, intent.ItemID, lock); err != nil {
+		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, srd521.CohortSpell{ID: srd521.LightSpell, Label: "Light"}, intent.ItemID, 0, lock); err != nil {
 			return nil, err
 		}
 		if reason != "" {

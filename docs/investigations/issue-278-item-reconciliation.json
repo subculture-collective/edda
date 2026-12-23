@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 366,
-   "supported": 114,
-   "partial": 33
+   "unavailable": 360,
+   "supported": 118,
+   "partial": 35
   },
   "mechanic_keys": {
-   "unavailable": 1016,
-   "partial": 173,
-   "supported": 146
+   "unavailable": 1002,
+   "partial": 183,
+   "supported": 150
   }
  },
  "deduplication": {
@@ -544,11 +544,7 @@
    "records": [
     "srd-5.2.1:content/items/wand-of-binding/variant/standard",
     "srd-5.2.1:content/items/wand-of-fear/variant/standard",
-    "srd-5.2.1:content/items/wand-of-fireballs/variant/standard",
-    "srd-5.2.1:content/items/wand-of-lightning-bolts/variant/standard",
-    "srd-5.2.1:content/items/wand-of-paralysis/variant/standard",
-    "srd-5.2.1:content/items/wand-of-polymorph/variant/standard",
-    "srd-5.2.1:content/items/wand-of-web/variant/standard"
+    "srd-5.2.1:content/items/wand-of-polymorph/variant/standard"
    ],
    "pages": [
     250,
@@ -8657,7 +8653,30 @@
     "spell.save-dc-17",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/charged_items.go:ChargedCasting",
+     "internal/rules/srd521/charged_items.go:SpendItemCharges",
+     "internal/rules/srd521/charged_items.go:Recharge",
+     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
+     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
+     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfBinding",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "gaps": [
+    "A character who casts no spells of their own, such as a Fighter or a Rogue without a feat or species spell, can attune to the wand and can't cast from it yet."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I23",
@@ -8704,7 +8723,31 @@
     "spell.save-dc-15",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/charged_items.go:ChargedCasting",
+     "internal/rules/srd521/charged_items.go:SpendItemCharges",
+     "internal/rules/srd521/charged_items.go:Recharge",
+     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
+     "internal/rules/srd521/charged_items_test.go:TestChargedSpells",
+     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
+     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfFear",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "gaps": [
+    "A character who casts no spells of their own, such as a Fighter or a Rogue without a feat or species spell, can attune to the wand and can't cast from it yet."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I23",
@@ -8729,13 +8772,31 @@
     "spell.level-3-plus-1-per-extra-charge",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/charged_items.go:ChargedCasting",
+     "internal/rules/srd521/charged_items.go:SpendItemCharges",
+     "internal/rules/srd521/charged_items.go:Recharge",
+     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
+     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
+     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfFireballs",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandClients",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandAndUseMagicDevice",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandNeedsASpellcaster",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-lightning-bolts/variant/standard",
@@ -8754,13 +8815,29 @@
     "spell.level-3-plus-1-per-extra-charge",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/charged_items.go:ChargedCasting",
+     "internal/rules/srd521/charged_items.go:SpendItemCharges",
+     "internal/rules/srd521/charged_items.go:Recharge",
+     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/charged_items_test.go:TestChargedCasting",
+     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
+     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfLightningBolts",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandNeedsASpellcaster",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-magic-detection/variant/standard",
@@ -8853,13 +8930,28 @@
     "save.repeat-at-turn-end",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/charged_items.go:ChargedCasting",
+     "internal/rules/srd521/charged_items.go:SpendItemCharges",
+     "internal/rules/srd521/charged_items.go:Recharge",
+     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/charged_items_test.go:TestItemPower",
+     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
+     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfParalysis",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-polymorph/variant/standard",
@@ -8922,13 +9014,28 @@
     "spell.save-dc-13",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/charged_items.go:ChargedCasting",
+     "internal/rules/srd521/charged_items.go:SpendItemCharges",
+     "internal/rules/srd521/charged_items.go:Recharge",
+     "internal/rules/srd521/charged_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/charged_items_test.go:TestChargedSpells",
+     "internal/rules/srd521/charged_items_test.go:TestSpendItemCharges",
+     "internal/rules/srd521/charged_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/charged_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandLastCharge",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-wonder/variant/standard",
@@ -16327,13 +16434,11 @@
    ]
   },
   "action.magic-ray": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-paralysis/variant/standard"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "action.magic-shooting-stars": {
    "status": "unavailable",
@@ -17143,7 +17248,7 @@
    ]
   },
   "attunement.spellcaster": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wand-of-fireballs/variant/standard",
     "wand-of-lightning-bolts/variant/standard",
@@ -17839,14 +17944,13 @@
    ]
   },
   "condition.paralyzed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rod-of-lordly-might/variant/standard",
     "wand-of-paralysis/variant/standard"
    ],
    "owners": [
-    "I26",
-    "I23"
+    "I26"
    ]
   },
   "condition.poisoned": {
@@ -20563,7 +20667,7 @@
    ]
   },
   "duration.1-minute": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mace-of-terror/variant/standard",
     "pipes-of-haunting/variant/standard",
@@ -20578,8 +20682,7 @@
     "I42",
     "I31",
     "I29",
-    "I24",
-    "I23"
+    "I24"
    ]
   },
   "duration.10-minutes": {
@@ -25863,7 +25966,7 @@
    ]
   },
   "save.constitution-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dagger-of-venom/variant/standard",
     "dust-of-sneezing-and-choking/variant/standard",
@@ -25880,8 +25983,7 @@
     "I38",
     "I42",
     "I29",
-    "I25",
-    "I23"
+    "I25"
    ]
   },
   "save.constitution-dc-17": {
@@ -26023,14 +26125,13 @@
    ]
   },
   "save.repeat-at-turn-end": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "sword-of-wounding/variant/standard",
     "wand-of-paralysis/variant/standard"
    ],
    "owners": [
-    "I21",
-    "I23"
+    "I21"
    ]
   },
   "save.repeat-end-of-turn": {
@@ -26520,13 +26621,11 @@
    ]
   },
   "spell.cast-fireball": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-fireballs/variant/standard"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "spell.cast-from-bead": {
    "status": "unavailable",
@@ -26651,16 +26750,14 @@
    ]
   },
   "spell.cast-lightning-bolt": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-lightning-bolts/variant/standard"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "spell.cast-listed-spells": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rod-of-alertness/variant/standard",
     "staff-of-fire/variant/standard",
@@ -26835,14 +26932,13 @@
    ]
   },
   "spell.cast-web": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cloak-of-arachnida/variant/standard",
     "wand-of-web/variant/standard"
    ],
    "owners": [
-    "I37",
-    "I23"
+    "I37"
    ]
   },
   "spell.cast-wish": {
@@ -27078,14 +27174,12 @@
    "owners": []
   },
   "spell.level-3-plus-1-per-extra-charge": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-fireballs/variant/standard",
     "wand-of-lightning-bolts/variant/standard"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "spell.level-3-version": {
    "status": "unavailable",
@@ -27182,7 +27276,7 @@
    "owners": []
   },
   "spell.save-dc-13": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-animal-friendship/variant/standard",
     "ring-of-animal-influence/variant/standard",
@@ -27192,12 +27286,11 @@
    "owners": [
     "I33",
     "I29",
-    "I23",
     "I42"
    ]
   },
   "spell.save-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "trident-of-fish-command/variant/standard",
     "wand-of-fear/variant/standard",
@@ -27213,7 +27306,7 @@
    ]
   },
   "spell.save-dc-17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wand-of-binding/variant/standard"
    ],

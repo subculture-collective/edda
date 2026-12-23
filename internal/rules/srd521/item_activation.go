@@ -74,8 +74,8 @@ type ItemRecord struct {
 
 // DecodeItemRecord reads the item's facts from its properties. owned says the
 // row belongs to the actor in the actor's campaign; equipped is the row's
-// equipped flag, which is how a ring or cloak is worn and a wand held. A
-// Wand of Magic Detection with no saved charges has its full 3. It reports
+// equipped flag, which is how a ring or cloak is worn and a wand held. An
+// item with charges and none saved is full. It reports
 // false for properties it cannot read.
 func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) (ItemRecord, bool) {
 	var p struct {
@@ -116,12 +116,11 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		_, r.Held = magic.handItem()
 		_, r.Worn = magic.worn()
 	}
-	if r.ID == MissileWandID && r.Charges == nil {
+	if full := MaxCharges(r.ID); full > 0 && r.Charges == nil {
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(properties, &fields) != nil || fields[ItemChargesKey] != nil {
 			return ItemRecord{}, false
 		}
-		full := MissileWandMax
 		r.Charges = &full
 	}
 	if r.ID == WandOfMagicDetectionID && r.Charges == nil {

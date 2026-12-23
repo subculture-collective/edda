@@ -227,18 +227,18 @@ func (m MagicItem) Slot() string {
 // attuned to it.
 func (m MagicItem) NeedsAttunement() bool {
 	e, ok := m.worn()
-	return ok && e.attune
+	return ok && e.attune || IsChargedItem(m.Family)
 }
 
 // handItem is what a magic item is in the hand: a +1, +2 or +3 weapon or a
-// wand Edda plays.
+// wand Edda plays. A wand can also be an Arcane Focus.
 func (m MagicItem) handItem() (HandItem, bool) {
 	if m.Family == magicWeaponFamily {
 		weapon, ok := LookupWeapon(m.Base)
 		return HandItem{Slug: m.Base, Name: m.Name, Weapon: weapon.ID, SourceID: m.Listing.Identity}, ok
 	}
-	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID {
-		return HandItem{Slug: m.Family, Name: m.Name, SourceID: m.Listing.Identity}, true
+	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID || IsChargedItem(m.Family) {
+		return HandItem{Slug: m.Family, Name: m.Name, Focus: FocusArcane, SourceID: m.Listing.Identity}, true
 	}
 	return HandItem{}, false
 }
@@ -289,6 +289,9 @@ func (m MagicItem) Gives() string {
 			text += "; you must be attuned to it"
 		}
 		return text
+	}
+	if item, ok := chargedItems[m.Family]; ok {
+		return item.gives()
 	}
 	switch m.Family {
 	case SpellScrollID:

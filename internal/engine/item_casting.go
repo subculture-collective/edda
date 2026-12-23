@@ -46,6 +46,19 @@ func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	return scroll, nil
 }
 
+// spendItemCharges takes a casting's charges from its item, which its last
+// charge can destroy.
+func spendItemCharges(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, item *game.ItemCast, dice srd521.Dice) (*srd521.ChargeUse, error) {
+	use, err := srd521.SpendItemCharges(sheet, item.Record.ItemFacts, item.Casting, dice)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	if use.Destroyed() {
+		return use, destroyItem(ctx, tx, campaign, pc.ID, item.ID)
+	}
+	return use, setItemProperties(ctx, tx, campaign, pc.ID, item.ID, map[string]any{srd521.ItemChargesKey: use.After})
+}
+
 // castReaction casts a Reaction spell in its window: with the spell slot the
 // request names, or from the scroll the preparation read. A scroll whose reading
 // check failed is used up and casts nothing; cast is then false. It returns the
@@ -102,13 +115,17 @@ func failedScroll(receipt any) bool {
 // component.
 var componentConsumed = regexp.MustCompile(`\. (?:(?:One diamond|One flask of Holy Water|Diamond dust|Ruby dust|Mushroom powder|2 Copper Pieces) consumed|(?:Ink|Jade dust) is consumed|(?:The focus|The valued jade dust) is retained)`)
 
-// noteItemCast tells the receipt how a scroll's reading went, and drops the
+// noteItemCast tells the receipt how a scroll's reading went or what the item's
+// charges did, and drops the
 // component the item's casting did not need.
 func noteItemCast(plan *game.CohortPlan, r *srd521.CohortCastReceipt) {
 	if plan.Item == nil {
 		return
 	}
 	r.Reason += scrollChecked(r.Scroll)
+	if r.Charges != nil {
+		r.Reason += r.Charges.Line()
+	}
 	for i := range r.Results {
 		r.Results[i].Outcome = componentConsumed.ReplaceAllString(r.Results[i].Outcome, "")
 	}

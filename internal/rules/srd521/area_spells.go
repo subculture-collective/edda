@@ -278,13 +278,19 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 	return a.SizeFeet + a.SizePerSlot*max(0, slot-spellLevel)
 }
 
-// IsCircleSpell reports a spell this file owns.
+// IsCircleSpell reports a spell this file owns, or an item power, which works
+// like one.
 func IsCircleSpell(id string) bool {
-	return !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, saveSpells), func(s CohortSpell) bool { return s.ID == id })
+	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, saveSpells), func(s CohortSpell) bool { return s.ID == id })
 }
 
-// SourceID is a spell's source ID.
-func SourceID(spell string) string { return prefix + "spells/" + spell }
+// SourceID is a spell's source ID, or that of the item whose power it is.
+func SourceID(spell string) string {
+	if IsItemPower(spell) {
+		return itemSource(spell)
+	}
+	return prefix + "spells/" + spell
+}
 
 // ZoneSpell reports a concentration area the encounter holds as a zone: it
 // records who is inside, which sight and movement read, and for most of them
@@ -748,12 +754,23 @@ func (f *FreedomOfMovementEffect) Live(now int) bool {
 
 // MagicalSource reports an effect that is a spell. Freedom of Movement reads
 // only these: a nonmagical effect that restrains or slows is not blanketed.
-func MagicalSource(source string) bool { return strings.HasPrefix(source, prefix+"spells/") }
+func MagicalSource(source string) bool {
+	return strings.HasPrefix(source, prefix+"spells/") || strings.HasPrefix(source, prefix+"magic-items/")
+}
 
 // FreedomBlocks reports a condition a magical effect can't give a creature
 // under Freedom of Movement.
 func FreedomBlocks(condition string) bool {
 	return condition == ConditionParalyzed || condition == ConditionRestrained
+}
+
+// Area is the spell's area, at the size the item it is cast from gives it.
+func (s CohortSpell) Area() (AreaSpell, bool) {
+	area, ok := AreaSpellByID(s.ID)
+	if ok && s.AreaFeet > 0 {
+		area.SizeFeet = s.AreaFeet
+	}
+	return area, ok
 }
 
 // AllowsSize reports a ruled size the spell takes: exactly the size its slot

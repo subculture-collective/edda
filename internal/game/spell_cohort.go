@@ -459,6 +459,11 @@ func IsCohortBuild(stats []byte) bool {
 // IsCohortCast reports a spell cast the spell cohort path prepared.
 func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil }
 
+// usesItemPower reports a use of an item's own power, which casts no spell.
+func (s *StoredAction) usesItemPower() bool {
+	return s.IsCohortCast() && srd521.IsItemPower(s.Cohort.Spell.ID)
+}
+
 // LeveledCastAttempt uses the prepared source, never the requested slot.
 // Legacy encounter spells all go through SpendSpell. Follow-ups reuse a cast.
 func (s *StoredAction) LeveledCastAttempt(intent ActionIntent) bool {
@@ -491,7 +496,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		}
 		return nil // Dismissal ends the caster's existing script; it is not a cast.
 	}
-	if reason := encounter.RageCastReason(); reason != "" {
+	if reason := encounter.RageCastReason(); reason != "" && !s.usesItemPower() {
 		return errors.New(reason)
 	}
 	if IsLightIntent(intent) {
@@ -1585,7 +1590,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		srd521.BindWizardCasting(&envelope.Build, sheet)
 		if intent.ItemID != uuid.Nil {
 			var reason string
-			if item, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, lock); err != nil {
+			if item, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, intent.SlotLevel, lock); err != nil {
 				return nil, err
 			}
 			if reason == "" && len(srd521.MetamagicPicks(intent.EntryID)) > 0 {
@@ -1595,13 +1600,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				preview.Reason = reason
 				return result, nil
 			}
-			// The item has one level, so the player need not name it.
+			// A scroll has one level and a charged item a lowest one, so the player
+			// need not name it.
 			if intent.SlotLevel == 0 {
 				intent.SlotLevel = item.Casting.Level
 				preview.Intent = intent
 			}
-			// It supplies the spell without a Material component.
-			spell.MaterialText, spell.Costly = "", false
+			// It supplies the spell without the components it waives.
+			spell = item.Casting.Supplied(spell)
 		}
 		srd521.BindItemCasting(&envelope.Build, sheet, intent.EntryID, item.casting())
 	}
@@ -1764,7 +1770,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	// A cantrip works at its caster's level: a scribed scroll keeps its scribe's.
 	level := pc.Level
-	if item != nil && spell.Level == 0 {
+	if item != nil && item.Scroll != nil && spell.Level == 0 {
 		level = item.Scroll.CantripLevel(pc.Level)
 	}
 	rangeFeet := srd521.CohortRange(spell, level)
@@ -2835,7 +2841,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	preview.ExpectedRevision = fmt.Sprintf("spell-cohort-v1:%x", sha256.Sum256(encoded))
 	preview.CostStatus = "fixture-only"
-	preview.SourceIDs = []string{"srd-5.2.1:content/spells/" + spell.ID}
+	preview.SourceIDs = []string{srd521.SourceID(spell.ID)}
 	if spell.ID == srd521.SpeakWithAnimalsSpell && srd521.DruidLevel(sheet) > 0 {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.DruidicSource)
 	}
@@ -3123,9 +3129,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	slotMissing := ""
 	switch {
 	case item != nil:
-		// The item pays with itself: no slot and no feature.
-		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "item:" + item.ID.String(), Amount: 1})
-		preview.Options = append([]string{scrollNote(sheet, *item.Scroll)}, preview.Options...)
+		// The item pays, with itself or its charges: no slot and no feature.
+		preview.Costs = append(preview.Costs, item.cost())
+		preview.Options = append([]string{item.itemNote(sheet, spell)}, preview.Options...)
 		preview.SourceIDs = append(preview.SourceIDs, item.Casting.Source)
 	case spell.Level == 0 || srd521.IsRitualChoice(choice) || choice == srd521.CohortRepeat:
 		if intent.SlotLevel != 0 {

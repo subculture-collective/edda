@@ -17,7 +17,7 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 | `srd521_base` | the identity of the weapon, armor or Shield a magic item is made from |
 | `srd521_resistance` | the damage type of a Ring or Armor of Resistance |
 | `srd521_attuned` | the owner is attuned to the item |
-| `srd521_charges` | a wand's charges. Missing means full (3), so wands saved earlier load unchanged |
+| `srd521_charges` | a wand's charges. Missing means full, so wands saved earlier load unchanged |
 | `srd521_recharged` | the last 8 dawn events that recharged the wand |
 | `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
@@ -42,6 +42,8 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
 | Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
+| Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-a-charged-wand) |
+| Wand of Fireballs, Lightning Bolts, Paralysis or Web | yes, by a spellcaster | [spells from charges](#casting-from-a-charged-wand) |
 
 Magic armor and Shields go on and off [like the ones they are made
 from](hands.md), with the same time and training. A magic weapon or a wand is
@@ -145,6 +147,48 @@ its options and level.
 A Cleric reader's Potent Spellcasting applies to a Sacred Flame scroll. The
 Improved Blessed Strikes Temporary Hit Points aren't offered.
 
+### Casting from a charged wand
+
+These wands cast from their own charges while their owner holds them and is
+attuned to them (SRD 5.2.1 pp. 205–206 and 250–251). The rules are the table
+`chargedItems` in `internal/rules/srd521/charged_items.go`.
+
+| Wand | Casts | Save DC |
+|---|---|---:|
+| Binding | Hold Monster for 5 charges, Hold Person for 2 | 17 |
+| Fear | Command (Flee or Grovel only) for 1 charge, Fear in a 60-foot Cone for 3 | 15 |
+| Fireballs | Fireball at level 3 for 1 charge, one level higher for each extra charge, up to 3 | 15 |
+| Lightning Bolts | Lightning Bolt, the same way | 15 |
+| Paralysis | its own ray for 1 charge, below | 15 |
+| Web | Web for 1 charge | 13 |
+
+- **Cost.** The spell's own casting time and the charges. A cast spends no spell
+  slot and needs no component, so Silence doesn't stop it. Armor without training
+  still does. A Thief's Use Magic Device keeps the charges on a 6 on 1d6.
+- **Values.** The spell is cast at its lowest level, or a higher one the charges
+  pay for, with the wand's save DC. A spell that lasts keeps that save DC and
+  needs Concentration as usual. The caster needs no such spell on their class
+  list.
+- **Charges.** Each wand holds 7. It regains 1d6 + 1 at each dawn that a
+  confirmed action takes the campaign clock past. Spending the last charge rolls 1d20: on
+  a 1 the wand crumbles into ashes and is gone.
+- **Who knows the charges.** The owner once attuned, in the inventory
+  (`magic_item.charges` and `max_charges`), and whoever casts Identify on it.
+- **Attunement by a spellcaster.** Someone who can cast at least one spell with
+  their own traits or features. A Fighter with Magic Initiate counts; one without
+  any spell doesn't.
+- **Paralyzing ray.** It isn't a spell: nothing is cast, and it needs no
+  Concentration. The target makes a Constitution
+  save or is Paralyzed for 1 minute, and saves again at the end of each of its
+  turns.
+- **GM rulings.** A wand that changes the size of a spell's area needs a ruling of
+  its own. The Wand of Fear's Cone is twice as long as the spell's, so its form
+  carries the wand in `item_id`.
+
+An `action-preview` request names the spell in `entry_id`, the wand in `item_id`
+and the level in `slot_level`. The inventory response lists the spells the charges
+left can cast under `spells`, with their levels in `slot_levels`.
+
 ### Scribed Spell Scrolls
 
 A found scroll uses the printed save DC and attack bonus for its spell level, and
@@ -189,12 +233,20 @@ response lists what a copy takes under `spellbook_copy`.
 
 Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
 passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
-event. The receipt lists the recharges (`item_recharges` or `recharges`).
+event. The other wands [regain theirs](#casting-from-a-charged-wand)
+after any confirmed action. The receipt lists the recharges (`item_recharges` or `recharges`).
 
 ## Limits
 
+- A character who casts no spells of their own, such as a Fighter or a Rogue
+  without a feat or species spell, can attune to a Wand of Binding or Fear and
+  can't cast from it yet.
+- The Wand of Polymorph has no effect until Edda plays Polymorph.
+- The paralyzing ray reaches creatures in the active encounter only.
+- Metamagic doesn't change a spell cast from an item.
 - An item's Detect Magic holds no concentration and offers no follow-up study.
-- Clock changes from travel, crafting and other actions don't recharge wands.
+- Clock changes from travel, crafting and other actions don't recharge the Wand of
+  Magic Detection. A ship's repair recharges no wand.
 - Signal Whistle range isn't checked against a listener's position.
 - A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
@@ -224,6 +276,11 @@ A caster's scroll is under **Spells from items** in the web action menu. In the
 terminal, the inventory lists its command: `/spell scroll:<item UUID>` lists the
 targets, and `:<option>` after the UUID names one of the spell's options. Then use
 `/confirm-spell` or `/cancel-spell`.
+
+A charged wand's spells are in the same place. **Spell level** sets how many
+charges it spends. In the terminal, the inventory lists
+`/spell item:<item UUID>:<spell>[:<option>]`, with `slot=<level>` for a higher
+level, and `/gm scene <spell> item=<item UUID>` opens the questions about its area.
 
 A Reaction spell's scroll appears in the web's reaction choice as
 **Preview Shield from …**. In the terminal, use `/fight shield`,

@@ -237,6 +237,10 @@ type MagicItemResponse struct {
 	// NeedsAttunement says it gives nothing until its owner is attuned to it.
 	NeedsAttunement bool `json:"needs_attunement,omitempty"`
 	Attuned         bool `json:"attuned,omitempty"`
+	// Charges is what the item has left, and MaxCharges what it holds. Only
+	// whoever is attuned to it knows them.
+	Charges    *int `json:"charges,omitempty"`
+	MaxCharges int  `json:"max_charges,omitempty"`
 	// Usable says it has a use of its own: an item-use action.
 	Usable bool `json:"usable,omitempty"`
 }

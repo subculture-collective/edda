@@ -56,6 +56,15 @@ it('asks about cover only for creatures in the area, and sends what the owner co
   expect(sent).toEqual([{ actor_id: 'a', location_id: 'hall', spell: 'fireball', slot_level: 3, revision: 'r1', values: { inside: ['bones'], half_cover: ['bones'] } }]);
 });
 
+it('sends the item that sets the size of the area back with the answers', async () => {
+  const sent = server();
+  show(<SceneFormControl campaignId="c" form={{ ...fireball, spell: 'fear', item_id: 'wand' }} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ spell: 'fear', slot_level: 3, item_id: 'wand' });
+});
+
 it('drops the cover of a creature that is no longer in the area, and shows why the server refused', async () => {
   const sent = server(Response.json({ error: 'The scene changed. Preview it again.' }, { status: 409 }));
   const saved = vi.fn();

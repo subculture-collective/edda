@@ -37,6 +37,9 @@ func (c *ItemCast) LaterDC() int {
 	return c.Casting.LaterDC()
 }
 
+// Charged reports an item that casts from its charges and stays.
+func (c *ItemCast) Charged() bool { return c != nil && c.Scroll == nil }
+
 // casting is the item's casting, or nil without an item.
 func (c *ItemCast) casting() *srd521.ItemCasting {
 	if c == nil {
@@ -54,8 +57,9 @@ func (p *CohortPlan) costly(ctx context.Context, database statedb.DBTX, campaign
 }
 
 // readItemCast reads the owned item a spell is to be cast from and says why it
-// can't be, or "".
-func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, spell srd521.CohortSpell, itemID uuid.UUID, lock bool) (*ItemCast, string, error) {
+// can't be, or "". level is the level a charged item is to cast it at, or 0 for
+// its lowest.
+func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, spell srd521.CohortSpell, itemID uuid.UUID, level int, lock bool) (*ItemCast, string, error) {
 	c, err := readOwnItem(ctx, database, campaign.ID, pc.ID, itemID, lock)
 	if err != nil {
 		return nil, "", err
@@ -64,7 +68,15 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return nil, "That is not one of your items.", nil
 	}
 	if c.Record.ID != srd521.SpellScrollID {
-		return nil, "Edda casts no spell from that item.", nil
+		casting, reason := srd521.ChargedCasting(c.Record.ItemFacts, spell, level)
+		if reason == "" && c.Quantity != 1 {
+			reason = "Edda can't tell which " + casting.Label + " of the stack you hold."
+		}
+		if reason != "" {
+			return nil, reason, nil
+		}
+		c.Casting = casting
+		return c, "", nil
 	}
 	if c.Record.Scroll == nil || c.Record.Scroll.Spell != spell.ID {
 		return nil, "That scroll does not hold " + spell.Label + ".", nil
@@ -109,21 +121,22 @@ func ItemSpells(pc statedb.PlayerCharacter, item statedb.Item) []srd521.Spell {
 	if item.PlayerCharacterID != pc.ID || item.Quantity < 1 {
 		return nil
 	}
-	return itemSpells(playerCharacterToDomain(pc), dbutil.FromPgtype(item.ID), item.Properties)
+	return itemSpells(playerCharacterToDomain(pc), dbutil.FromPgtype(item.ID), item.Properties, item.Equipped)
 }
 
 // ReadItemSpells are the spells the character can cast from their item with
 // this ID.
 func ReadItemSpells(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, itemID uuid.UUID) ([]srd521.Spell, error) {
 	var properties []byte
-	err := database.QueryRow(ctx, `SELECT properties FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity>0`, dbutil.ToPgtype(itemID), dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID)).Scan(&properties)
+	var equipped bool
+	err := database.QueryRow(ctx, `SELECT properties,equipped FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity>0`, dbutil.ToPgtype(itemID), dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID)).Scan(&properties, &equipped)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return itemSpells(pc, itemID, properties), nil
+	return itemSpells(pc, itemID, properties, equipped), nil
 }
 
 // CanCast reports a character with a way to cast the spell: their own, an item
@@ -140,13 +153,19 @@ func CanCast(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharact
 	if srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), spell) || srd521.ItemCastLives(&envelope.Build, spell) {
 		return true, nil
 	}
-	return HoldsScroll(ctx, database, pc, spell)
+	return ownsItemSpell(ctx, database, pc, spell, append(srd521.ChargedItems(), srd521.SpellScrollID))
 }
 
 // HoldsScroll reports a character that owns a Spell Scroll of the spell and can
 // read it.
 func HoldsScroll(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string) (bool, error) {
-	rows, err := database.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`, dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID), srd521.SpellScrollID)
+	return ownsItemSpell(ctx, database, pc, spell, []string{srd521.SpellScrollID})
+}
+
+// ownsItemSpell reports a character that can cast the spell now from an item
+// with one of these ids.
+func ownsItemSpell(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string, ids []string) (bool, error) {
+	rows, err := database.Query(ctx, `SELECT id,properties,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=ANY($3) ORDER BY id`, dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID), ids)
 	if err != nil {
 		return false, err
 	}
@@ -155,16 +174,20 @@ func HoldsScroll(ctx context.Context, database statedb.DBTX, pc domain.PlayerCha
 	for rows.Next() {
 		var id uuid.UUID
 		var properties []byte
-		if err := rows.Scan(&id, &properties); err != nil {
+		var equipped bool
+		if err := rows.Scan(&id, &properties, &equipped); err != nil {
 			return false, err
 		}
-		held = held || slices.ContainsFunc(itemSpells(pc, id, properties), func(s srd521.Spell) bool { return s.ID == spell })
+		held = held || slices.ContainsFunc(itemSpells(pc, id, properties, equipped), func(s srd521.Spell) bool { return s.ID == spell })
 	}
 	return held, rows.Err()
 }
 
-func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte) []srd521.Spell {
-	record, ok := srd521.DecodeItemRecord(itemID.String(), properties, true, false)
+func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte, equipped bool) []srd521.Spell {
+	record, ok := srd521.DecodeItemRecord(itemID.String(), properties, true, equipped)
+	if ok && srd521.IsChargedItem(record.ID) && IsCohortBuild(pc.Stats) {
+		return srd521.ChargedSpells(record.ItemFacts)
+	}
 	if !ok || record.ID != srd521.SpellScrollID || record.Scroll == nil || !IsCohortBuild(pc.Stats) {
 		return nil
 	}
@@ -198,12 +221,18 @@ func scrollRequest(item srd521.ItemRecord, build *srd521.Build, sheet *srd521.Ch
 }
 
 // castCommand is the terminal's command for a casting with this option: from the
-// item the intent names, or from the caster's own slot of the spell's level.
+// scroll the intent names, or from the caster's own slot of the spell's level. No
+// charged item casts a spell that asks for it.
 func castCommand(intent ActionIntent, spell srd521.CohortSpell, choice string) string {
 	if intent.ItemID != uuid.Nil {
 		return "/spell scroll:" + intent.ItemID.String() + ":" + choice
 	}
 	return fmt.Sprintf("/spell %s:%s slot=%d", spell.ID, choice, spell.Level)
+}
+
+func init() {
+	cohortRules[srd521.WandOfParalysisID] = "A thin blue ray streaks toward a creature you can see within 60 feet. It makes a Constitution saving throw or is Paralyzed for 1 minute, and saves again at the end of each of its turns. It is the wand's own power: no spell is cast. Edda's limit: a creature in the active encounter."
+	cohortEncounterSpells = append(cohortEncounterSpells, srd521.WandOfParalysisID)
 }
 
 // scrollNote says what reading a scroll costs and rolls.
@@ -225,6 +254,22 @@ func scrollNote(sheet *srd521.CharacterSheet, req srd521.ScrollRequest) string {
 		note += fmt.Sprintf(" It is above the level you can cast: %s check, DC %d; on a failure the spell vanishes from the scroll.", srd521.AbilityLabel(req.Ability), 10+req.Level)
 	}
 	return note
+}
+
+// itemNote says what casting from the item costs and rolls.
+func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpell) string {
+	if !c.Charged() {
+		return scrollNote(sheet, *c.Scroll)
+	}
+	return c.Casting.ChargeNote(c.Record.ItemFacts, spell)
+}
+
+// cost is what casting from the item takes: a scroll itself, or the charges.
+func (c *ItemCast) cost() ActionCost {
+	if c.Charged() {
+		return ActionCost{ResourceID: "item-charge:" + c.ID.String(), Amount: c.Casting.Charges}
+	}
+	return ActionCost{ResourceID: "item:" + c.ID.String(), Amount: 1}
 }
 
 // scrollValues names a scroll's save DC and attack bonus.
@@ -267,7 +312,7 @@ func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign doma
 		return "That casting is your own. Choose the scroll's spell instead.", nil
 	}
 	srd521.BindWizardCasting(&envelope.Build, sheet)
-	item, reason, err := readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, lock)
+	item, reason, err := readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, 0, lock)
 	if err != nil || reason != "" {
 		return reason, err
 	}

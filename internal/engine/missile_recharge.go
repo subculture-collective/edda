@@ -3,8 +3,6 @@ package engine
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -57,7 +55,8 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 	if len(events) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id,player_character_id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity=1 AND (properties->>'srd521_id'=$2 OR properties->>'srd521_item'=$3) ORDER BY id FOR UPDATE`, campaign, srd521.MissileWandID, srd521.EquipmentIdentityForSlug(srd521.MissileWandID))
+	ids, identities := game.RechargingItems()
+	rows, err := tx.Query(ctx, `SELECT id,player_character_id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity=1 AND (properties->>'srd521_id'=ANY($2) OR properties->>'srd521_item'=ANY($3)) ORDER BY id FOR UPDATE`, campaign, ids, identities)
 	if err != nil {
 		return nil, err
 	}
@@ -72,29 +71,17 @@ func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c 
 	var receipts []srd521.ItemRecharge
 	for _, w := range items {
 		item, ok := srd521.DecodeItemRecord(w.ID.String(), w.Props, true, false)
-		if !ok || item.Charges == nil || *item.Charges < 0 || *item.Charges > srd521.MissileWandMax {
+		if !ok {
 			continue
 		}
-		prior := len(receipts)
-		for _, event := range events {
-			if slices.Contains(item.Recharged, event.ID) {
-				continue
-			}
-			before := *item.Charges
-			die := 0
-			if before < srd521.MissileWandMax {
-				die = dice.Intn(6) + 1
-				if die < 1 || die > 6 {
-					return nil, fmt.Errorf("invalid wand recharge die")
-				}
-				*item.Charges = min(srd521.MissileWandMax, before+die+1)
-			}
-			item.Recharged = srd521.RecordRecharge(item.Recharged, event.ID)
-			receipts = append(receipts, srd521.ItemRecharge{ItemID: w.ID.String(), WandRecharge: srd521.WandRecharge{EventID: event.ID, Die: die, Before: before, After: *item.Charges, SourceIDs: []string{srd521.MissileWandSource}}})
+		regained, err := srd521.Recharge(&item.ItemFacts, events, dice)
+		if err != nil {
+			return nil, err
 		}
-		if len(receipts) == prior {
+		if len(regained) == 0 {
 			continue
 		}
+		receipts = append(receipts, regained...)
 		if err := setItemProperties(ctx, tx, campaign, w.Owner, w.ID, map[string]any{srd521.ItemChargesKey: *item.Charges, srd521.ItemRechargedKey: item.Recharged}); err != nil {
 			return nil, err
 		}
