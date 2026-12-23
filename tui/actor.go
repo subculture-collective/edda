@@ -32,7 +32,7 @@ type actorFoundMsg struct {
 const actorUsage = "Action commands act as your current (newest) character. Put /as and a name or ID in front of one to act as another, such as /as Mira /fall. Confirm and cancel commands keep the previewed character, and /faith and /end-concentration name their own caster, so they take no /as."
 
 // actorCommands are the commands that act as a chosen character. Those mapped
-// to true take no arguments: with any, the text would reach the model as a turn.
+// to true take no arguments: with any, the text is no longer the command.
 var actorCommands = map[string]bool{
 	"/swim-hour":          true,
 	"/extinguish-burning": true,

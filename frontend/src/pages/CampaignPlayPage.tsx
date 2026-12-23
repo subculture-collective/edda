@@ -24,6 +24,7 @@ import { HudPanel } from '../components/layout/HudPanel';
 import { TabBar } from '../components/layout/TabBar';
 import { LogPanel } from '../components/logs/LogPanel';
 import { ChoiceList } from '../components/narrative/ChoiceList';
+import { AskedCheckCard } from '../components/narrative/AskedCheckCard';
 import { NarrativePanel } from '../components/narrative/NarrativePanel';
 import type { NarrativeEntryItem } from '../components/narrative/NarrativeEntry';
 import { ReturnReminder } from '../components/narrative/ReturnReminder';
@@ -115,6 +116,9 @@ export function CampaignPlayPage() {
     />
   );
 }
+
+// The server prepares this exact text and refuses any other wording.
+const preparedAthleticsText = 'Make an Athletics check';
 
 interface CampaignPlayWorkspaceProps {
   readonly campaignId: string;
@@ -428,8 +432,8 @@ function NarrativeTab({
   const [isPreparing, setIsPreparing] = useState(false);
   const textRequest = useRef(0);
   useEffect(() => () => { textRequest.current++; }, [campaignId]);
-  const prepareText = async (input: string): Promise<boolean> => {
-    if (!isSRD) return sendAction(input);
+  // A prepared action opens in Character, where the player confirms it.
+  const prepare = async (request: (actorId: string) => Promise<ActionPreview>): Promise<boolean> => {
     if (!campaignId || !character.data) return false;
     try {
       if (sessionStorage.getItem(`edda:prepared-action:${campaignId}:${character.data.id}`)) {
@@ -440,12 +444,12 @@ function NarrativeTab({
       setTextError('This browser cannot retain a prepared action. Use Character to continue.');
       return false;
     }
-    const request = ++textRequest.current;
+    const sequence = ++textRequest.current;
     setTextError(null);
     setIsPreparing(true);
     try {
-      const preview = await previewCharacterTextAction(campaignId, character.data.id, input);
-      if (request !== textRequest.current) return false;
+      const preview = await request(character.data.id);
+      if (sequence !== textRequest.current) return false;
       if (!preview.available) {
         setTextError(preview.reason ?? 'This action is unavailable. Choose a supported action in Character.');
         return false;
@@ -453,12 +457,19 @@ function NarrativeTab({
       onTextPreview(preview);
       return true;
     } catch (error) {
-      if (request === textRequest.current) setTextError(error instanceof Error ? error.message : 'Could not prepare this action. Your draft is retained.');
+      if (sequence === textRequest.current) setTextError(error instanceof Error ? error.message : 'Could not prepare this action. Your draft is retained.');
       return false;
     } finally {
-      if (request === textRequest.current) setIsPreparing(false);
+      if (sequence === textRequest.current) setIsPreparing(false);
     }
   };
+  // In an SRD campaign one exact phrase prepares a roll. Everything else is a story turn.
+  const sendText = (input: string): boolean | Promise<boolean> => {
+    if (isSRD && campaignId && input === preparedAthleticsText) return prepare(actorId => previewCharacterTextAction(campaignId, actorId, input));
+    setTextError(null);
+    return sendAction(input);
+  };
+  const askedCheck = isSRD ? character.data?.asked_check : undefined;
 
   // Issue #410: Only show combat UI in light/crunch rules modes.
   const rulesMode = campaign?.rules_mode ?? 'narrative';
@@ -518,20 +529,29 @@ function NarrativeTab({
         className="game-choices-region"
         choices={[...suggestedChoices]}
         onSelectChoice={(choiceText) => {
-          void prepareText(choiceText);
+          void sendText(choiceText);
         }}
-        disabled={isSRD ? isPreparing : isLoading}
+        disabled={isLoading || isPreparing}
       />
+
+      {askedCheck && campaignId ? (
+        <AskedCheckCard
+          asked={askedCheck}
+          disabled={isLoading || isPreparing || character.isFetching}
+          onRoll={() => { void prepare(actorId => previewCharacterAction(campaignId, { actor_id: actorId, kind: askedCheck.kind, ability: askedCheck.ability, skill: askedCheck.skill })); }}
+          onContinue={() => { void sendText('Continue the story.'); }}
+        />
+      ) : null}
 
       <div className="game-composer-feedback" aria-live="polite">
         <ThinkingIndicator status={currentStatus} />
         {error ? <ErrorPanel message={error} /> : null}
         {canRetry ? <button type="button" className="hud-btn hud-btn-secondary mt-3" onClick={retryAction} disabled={isLoading || connectionStatus !== 'open'}>Retry previous action</button> : null}
         {textError ? <ErrorPanel message={textError} /> : null}
-        {isSRD ? <p className="text-sm text-pewter">Supported text: Make an Athletics check. Prepare it here, then confirm in Character. Other actions are available from the sheet.</p> : null}
+        {isSRD && !askedCheck ? <p className="text-sm text-pewter">Write what your character does. Fights, spells, items and rests are on the character sheet.</p> : null}
       </div>
 
-      <PlayerInput suggestions={assistance.isError ? [] : assistance.data?.candidates} className="game-action-form" onSendAction={prepareText} preparesAction={isSRD} disabled={isSRD ? !character.data : connectionStatus === 'connecting'} isLoading={isSRD ? isPreparing : isLoading} autoFocus />
+      <PlayerInput suggestions={assistance.isError ? [] : assistance.data?.candidates} className="game-action-form" onSendAction={sendText} disabled={connectionStatus === 'connecting'} isLoading={isLoading || isPreparing} autoFocus />
 
     </div>
   );

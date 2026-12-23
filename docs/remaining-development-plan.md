@@ -67,8 +67,9 @@ still says to keep it draft; neither the flag nor a merge establishes human
 approval. Check its current head, checks and evidence before continuing.
 [Issue #342](https://github.com/subculture-collective/edda/issues/342) is closed
 through merged [PR #344](https://github.com/subculture-collective/edda/pull/344).
-The exact supported Athletics text request prepares a preview; general SRD
-free-text adjudication remains unavailable. Qualify that declared boundary.
+The exact supported Athletics text request prepares a preview. Other text is a
+[story turn](srd-5.2.1-story-turns.md) since 2026-12-23. Qualify that declared
+boundary.
 
 Run the default viewport matrix at 1366×768, 1440×900, 1920×1080, 768×1024,
 360×800 and 390×844. Cover long narrative/choices, details, pending/error states,

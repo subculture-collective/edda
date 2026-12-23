@@ -21,6 +21,8 @@ func TestActionFailuresAreLogged(t *testing.T) {
 		{fallConfirmedMsg{err: err}, "fall confirmation failed"},
 		{deathSavePreparedMsg{err: err}, "Death Saving Throw preview failed"},
 		{deathSaveConfirmedMsg{err: err}, "Death Saving Throw confirmation failed"},
+		{rollPreparedMsg{err: err}, "Asked check preview failed"},
+		{rollConfirmedMsg{err: err}, "Asked check confirmation failed"},
 		{surgePreparedMsg{err: err}, "Action Surge preview failed"},
 		{surgeConfirmedMsg{err: err}, "Action Surge confirmation failed"},
 		{tacticalPreparedMsg{err: err}, "Tactical Mind preview failed"},

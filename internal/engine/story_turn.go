@@ -136,3 +136,25 @@ func containsWord(text, word string) bool {
 func wordRune(r rune) bool {
 	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }
+
+// PreviewAskedCheck prepares the roll the storyteller waits for, as the
+// character it was asked of. An unavailable preview says why.
+func (e *Engine) PreviewAskedCheck(ctx context.Context, campaignID uuid.UUID) (*game.ActionPreview, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	asked, err := game.ReadAskedCheck(ctx, e.baseDB, campaignID)
+	switch {
+	case err != nil:
+		return nil, err
+	case asked == nil:
+		return &game.ActionPreview{Reason: "The story isn't waiting for a roll."}, nil
+	case asked.Rolled:
+		return &game.ActionPreview{Reason: "You already rolled the " + asked.Label() + ". Write what you do next to continue the story."}, nil
+	}
+	prepared, err := e.previewActorAction(WithActor(ctx, asked.ActorID), campaignID, game.ActionIntent{Kind: asked.Kind, Ability: asked.Ability, Skill: asked.Skill})
+	if err != nil {
+		return nil, err
+	}
+	return prepared.Preview, nil
+}

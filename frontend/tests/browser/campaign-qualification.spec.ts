@@ -5,8 +5,8 @@ import type { WebSocketRoute } from '@playwright/test';
 
 // This joins the declared partial SRD boundary with the retained legacy
 // play/reconnect path. It intentionally uses the fixture server, so it cannot
-// prove database state or a physical phone session. SRD text prepares an HTTP
-// preview; only legacy narrative actions use WebSocket error/retry recovery.
+// prove database state or a physical phone session. In the SRD campaign one
+// exact phrase prepares an HTTP preview; other text is a story turn.
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`qualified partial slice and legacy reconnect remain distinct at ${viewport.width}px`, async ({ page, game }) => {
     void game;
@@ -39,11 +39,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     });
     await page.route('**/api/v1/campaigns/alpha/character/action-preview', route => {
       expect(route.request().method()).toBe('POST');
-      const request = route.request().postDataJSON();
-      if (request.input !== 'Make an Athletics check') {
-        return route.fulfill({ status: 400, json: { error: 'Use the exact supported text: Make an Athletics check.' } });
-      }
-      expect(request).toEqual({ actor_id: 'hero', input: 'Make an Athletics check' });
+      expect(route.request().postDataJSON()).toEqual({ actor_id: 'hero', input: 'Make an Athletics check' });
       return route.fulfill({ headers: { 'Cache-Control': 'no-store' }, json: {
         intent: { actor_id: 'hero', kind: 'ability-check', skill: 'athletics', ability: 'strength' },
         rules_version: 'srd-5.2.1', expected_revision: 'athletics-v1', available: true,
@@ -62,6 +58,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       socket.onMessage(raw => {
         const action = JSON.parse(String(raw)).payload;
         srdActions.push(action);
+        socket.send(JSON.stringify({ type: 'result', timestamp, payload: { ...result, action_id: action.action_id, turn_number: 4 } }));
       });
     });
     await page.routeWebSocket(/\/api\/v1\/campaigns\/beta\/ws(\?|$)/, socket => {
@@ -89,14 +86,14 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.getByRole('tab', { name: 'Play', exact: true }).click();
     const srdInput = page.getByLabel('Your move');
     await srdInput.fill('Inspect the SRD gate'); await srdInput.press('Enter');
-    await expect(page.getByText('Use the exact supported text: Make an Athletics check.', { exact: true })).toBeVisible();
-    await expect(srdInput).toHaveValue('Inspect the SRD gate');
-    expect(srdActions).toEqual([]);
+    await expect(page.getByText(result.narrative, { exact: true })).toBeVisible();
+    await expect(srdInput).toHaveValue('');
+    expect(srdActions.map(action => action.input)).toEqual(['Inspect the SRD gate']);
     expect(confirms).toBe(1);
     await srdInput.fill('Make an Athletics check'); await srdInput.press('Enter');
     await expect(page.getByRole('tab', { name: 'Character', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Preview ready. No action has been performed.')).toBeVisible();
-    expect(srdActions).toEqual([]);
+    expect(srdActions).toHaveLength(1);
     expect(confirms).toBe(1);
     await page.goto('/play/beta');
     await expect.poll(() => legacyConnections).toBe(1);

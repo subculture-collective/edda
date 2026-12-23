@@ -378,6 +378,43 @@ Response:
 }
 ```
 
+### Checks the story asks for
+
+Both ways of submitting an action work in an SRD 5.2.1 campaign, where the
+character sheet owns every number and roll
+([story turns](srd-5.2.1-story-turns.md)). When the story needs a check,
+`GET /campaigns/{id}/character` returns it as `asked_check` until a later story
+turn takes it up:
+
+```json
+{
+  "asked_check": {
+    "kind": "ability-check",
+    "ability": "dexterity",
+    "skill": "stealth",
+    "label": "Dexterity (Stealth) check",
+    "reason": "Slip past the guard unseen",
+    "status": "waiting"
+  }
+}
+```
+
+- `kind` is `ability-check` or `saving-throw`. `skill` is absent for a saving
+  throw or a plain ability check.
+- To roll it, prepare and confirm a sheet action with the same `kind`,
+  `ability` and `skill`. Confirm a saving throw with `target_id` set to the
+  character's own ID.
+- `status` then becomes `success` or `failure`, with `total` unless a condition
+  failed the check without a roll. Send the next action to continue the story.
+- The DC is never sent.
+
+The turn that asks has a `request_check` resolution event (`outcome` is
+`waiting`, `details.reason`). The turn that takes it up has an `asked_check`
+event (`outcome` is `success`, `failure` or `not rolled`, `details.total`).
+
+A turn the character can't take returns `409` with `error`, or an `error`
+envelope, that says why.
+
 ### Live gameplay WebSocket
 
 `GET /api/v1/campaigns/{id}/ws`
@@ -524,6 +561,7 @@ Use optional Swift properties for fields marked optional here. `stats`, `propert
 
 ```ts
 interface CharacterResponse {
+  asked_check?: AskedCheck; // see Checks the story asks for
   id: string;
   campaign_id: string;
   user_id: string;

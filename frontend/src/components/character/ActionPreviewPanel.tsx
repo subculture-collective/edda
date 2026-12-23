@@ -191,7 +191,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const requestRef = useRef(pending);
   const restoredActionId = useRef(pending?.action_id);
   const [completed, setCompleted] = useState<TurnResponse | null>(null);
-  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialSelection);
+  const [selection, setSelection] = useState(initialPreview?.intent.skill ? `skill:${initialPreview.intent.skill}` : initialPreview?.intent.ability ? `${initialPreview.intent.kind}:${initialPreview.intent.ability}` : initialSelection);
   const [providedPreview, setProvidedPreview] = useState(initialPreview);
   // A preview can be the only source of a reaction entry, and choosing it discards that preview.
   const [chosenReaction, setChosenReaction] = useState<NonNullable<Encounter['reaction']>['pending']>();

@@ -187,6 +187,17 @@ func TestIntegrationStoryTurnAsksForACheck(t *testing.T) {
 		t.Fatalf("shown: %+v", shown)
 	}
 
+	// The TUI prepares the same roll.
+	ready := func(want string) {
+		t.Helper()
+		p, err := f.storyEngine().PreviewAskedCheck(t.Context(), f.campaign)
+		f.must(err)
+		if want == "" && (!p.Available || p.Intent.ActorID != f.actor || p.Intent.Skill != "stealth") || want != "" && (p.Available || !strings.Contains(p.Reason, want)) {
+			t.Fatalf("prepared roll: %+v", p)
+		}
+	}
+	ready("")
+
 	// Another roll doesn't answer it. The asked one does, and the first counts.
 	if other := f.roll(srd521.AbilityCheck, "", "athletics", 20); strings.Contains(other.Narrative, "the story asked for") || f.asked().Rolled {
 		t.Fatalf("an Athletics roll answered the Stealth check: %s", other.Narrative)
@@ -206,6 +217,8 @@ func TestIntegrationStoryTurnAsksForACheck(t *testing.T) {
 		t.Fatalf("a second roll replaced the first: %+v", f.asked())
 	}
 
+	ready("You already rolled the Dexterity (Stealth) check")
+
 	next := f.say("I go on.", tells("The practice foe never turns its head."))
 	if system := f.model.systems[0]; !strings.Contains(system, "You asked for a Dexterity (Stealth) check, DC 14: Slip past the foe unseen") || !strings.Contains(system, fmt.Sprintf("The player rolled %d: success.", a.Total)) {
 		t.Fatalf("the storyteller wasn't told the outcome: %s", system)
@@ -216,6 +229,7 @@ func TestIntegrationStoryTurnAsksForACheck(t *testing.T) {
 	if shown := f.shown(t); shown != nil {
 		t.Fatalf("a settled check is still shown: %+v", shown)
 	}
+	ready("isn't waiting for a roll")
 	record := next.AppliedToolCalls[slices.Index(applied(next), "asked_check")].Result
 	if strings.Contains(string(record), "dc") || !strings.Contains(string(record), `"success":true`) {
 		t.Fatalf("asked check record: %s", record)

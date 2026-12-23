@@ -5,11 +5,10 @@ The request opens a prepared Athletics preview in Character. Inspect its
 modifier and source, then explicitly confirm. Preparing does not roll dice,
 spend resources, advance campaign time, add history or request model inference.
 
-Only that exact literal is supported in this slice. Other wording, capitalization
-or whitespace receives a clarification and remains editable in the composer.
-Choose other supported actions directly from Character. This is a bounded
-entry point, rather than general free-text SRD adjudication. Legacy campaign
-text continues through its existing narrative WebSocket path.
+Only that exact literal prepares a roll. In the web app any other text is a
+[story turn](srd-5.2.1-story-turns.md), and the endpoint below refuses it.
+Choose other sheet actions directly from Character. Legacy campaign text
+continues through its existing narrative WebSocket path.
 
 ## Shared authoritative contract
 
@@ -40,7 +39,6 @@ negative cases. Frontend fixtures verify preparation, draft retention and
 explicit confirmation at desktop and phone sizes. Those browser responses are
 client contract evidence; they are not substitutes for real database proof.
 
-No legacy gameplay guard or WebSocket protocol is loosened. No broader build,
-action, spell, target, skill parser, model account or deployment is added.
+No WebSocket protocol is loosened. No broader build, action, spell, target, skill parser, model account or deployment is added.
 #89 still requires its separate phone-keyboard and final human experience
 checkpoint, and Full Rules remains gated by #54 and the complete register.

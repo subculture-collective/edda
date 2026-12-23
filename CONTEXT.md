@@ -7,6 +7,8 @@
 - **World creation** — the Module that turns setup inputs into a persisted playable world.
 - **Campaign play** — the play session view for an active Campaign.
 - **Narrative turn** — one player action through streamed GM response to final choices/status.
+- **Story turn** — a narrative turn in an SRD 5.2.1 campaign: the model tells the story, the rules engine owns the character.
+- **Asked check** — the ability check or saving throw a story turn asked for and no later one has taken up.
 - **Quest** — a tracked goal in the Campaign.
 - **Objective** — a quest step or subgoal.
 - **World fact** — persisted lore or state fact about the world.
