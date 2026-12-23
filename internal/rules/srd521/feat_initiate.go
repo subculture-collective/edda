@@ -279,8 +279,7 @@ func projectInitiateOptions(sheet *CharacterSheet, b *Build, level int) {
 func validateInitiateCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	if f.Profile != InitiateCastProfile || !f.Entitled || len(f.Spells) != 0 || f.Bond != nil || other != (CastingBuild{}) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) {
 		return fmt.Errorf("invalid Magic Initiate cast entitlement")
 	}

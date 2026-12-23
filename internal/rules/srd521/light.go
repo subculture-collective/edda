@@ -72,6 +72,17 @@ func LightComponentsAvailable(c *CastingBuild) bool {
 	return c != nil && c.Verbal && c.Focus
 }
 
+// otherCasting is what a class caster's record holds beside its cohort,
+// Concentration, components and live Light: nothing, on a valid record.
+func otherCasting(c *CastingBuild) CastingBuild {
+	other := *c
+	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	if other.Light.Validate() == nil {
+		other.Light = nil
+	}
+	return other
+}
+
 func lightSpell(c *CastingBuild) Spell {
 	return Spell{ID: LightSpell, Label: "Light", Playable: true, Known: true, Prepared: true, Components: []string{"verbal", "material (Holy Symbol focus)"}, ComponentsAvailable: LightComponentsAvailable(c), SlotLevels: []int{}, SourceID: prefix + "spells/light"}
 }
@@ -79,28 +90,51 @@ func lightSpell(c *CastingBuild) Spell {
 // CastLight replaces the caster's previous Light, if any, with a new cast on
 // one eligible object. It leaves concentration, slots and Hit Dice unchanged.
 func CastLight(b *Build, sheet *CharacterSheet, itemID, item, color, actionID string, now int) (*LightReceipt, error) {
-	if b == nil || b.Casting == nil || sheet == nil || sheet.HP.Value <= 0 || !knowsLight(b) {
+	if b == nil || b.Casting == nil || sheet == nil || sheet.HP.Value <= 0 || LightSource(b, CasterClassLevel(sheet)) == "" {
 		return nil, fmt.Errorf("conscious caster who knows Light required")
 	}
 	if !LightComponentsAvailable(b.Casting) || itemID == "" || actionID == "" || now < 0 || !slices.Contains(LightColors, color) {
 		return nil, fmt.Errorf("Light components, object, color or clock unavailable")
 	}
-	source := prefix + "feats/magic-initiate"
-	if b.Class == "paladin" {
-		source = prefix + "mechanic/paladin/fighting-style/blessed-warrior"
-	}
-	r := castLight(b.Casting.Light, itemID, item, color, actionID, now, []string{prefix + "spells/light", source})
+	r := castLight(b.Casting.Light, itemID, item, color, actionID, now, []string{prefix + "spells/light", LightSource(b, CasterClassLevel(sheet))})
 	b.Casting.Light = r.After
 	return r, nil
 }
 
-// knowsLight: a Magic Initiate Cleric, or a Paladin whose Blessed Warrior
-// cantrips include Light.
-func knowsLight(b *Build) bool {
-	if b.Class == "cleric" {
-		return b.Casting.Choices != nil && slices.Contains(b.Casting.Choices.FeatCantrips, "Light")
+// LightSource is the source a caster of this class level knows Light from, or
+// "": a Magic Initiate, a Paladin whose Blessed Warrior cantrips include it, or
+// a Bard, Cleric, Sorcerer or Wizard who chose it as a class cantrip.
+func LightSource(b *Build, level int) string {
+	switch {
+	case b == nil || b.Casting == nil:
+	case b.Class == "cleric" && b.Casting.Choices != nil:
+		if slices.Contains(b.Casting.Choices.FeatCantrips, "Light") {
+			return magicInitiateSource
+		}
+	case isPaladinCaster(b) && slices.Contains(b.Features.BlessedCantrips, LightSpell):
+		return blessedWarriorSource
+	case initiateHolds(b, level, LightSpell):
+		return magicInitiateSource
+	case CohortEntitledAt(b, level, LightSpell):
+		return prefix + b.Class + "/spellcasting"
 	}
-	return isPaladinCaster(b) && slices.Contains(b.Features.BlessedCantrips, LightSpell)
+	return ""
+}
+
+const (
+	magicInitiateSource  = prefix + "feats/magic-initiate"
+	blessedWarriorSource = prefix + "mechanic/paladin/fighting-style/blessed-warrior"
+)
+
+// LightFrom names what a Light source grants.
+func LightFrom(source string) string {
+	switch source {
+	case magicInitiateSource:
+		return "Magic Initiate"
+	case blessedWarriorSource:
+		return "Blessed Warrior"
+	}
+	return "class"
 }
 
 // CastScrollLight resolves a successful Use Magic Device reading against

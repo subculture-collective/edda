@@ -103,8 +103,7 @@ func classListSpell(class, id string) (WizardSpell, bool) {
 func validateArcaneCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	if !isArcaneCaster(b) || f.Profile != ArcaneCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid arcane cast entitlement")
 	}

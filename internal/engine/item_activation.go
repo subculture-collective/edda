@@ -217,7 +217,7 @@ func readScroll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.
 			if err != nil {
 				return ErrActionRefresh
 			}
-			if err := saveLight(ctx, tx, campaignID, pc.ID, light.After, true); err != nil {
+			if err := saveLight(ctx, tx, campaignID, pc.ID, light.After, !game.HasCasting(pc.Stats)); err != nil {
 				return err
 			}
 			r.Light = light

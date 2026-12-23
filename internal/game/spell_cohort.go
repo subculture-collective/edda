@@ -448,11 +448,14 @@ func (s *StoredAction) IsCohortCast() bool { return s != nil && s.Cohort != nil 
 
 // LeveledCastAttempt uses the prepared source, never the requested slot.
 // Legacy encounter spells all go through SpendSpell. Follow-ups reuse a cast.
-func (s *StoredAction) LeveledCastAttempt(kind string) bool {
-	if kind == srd521.SpellCast {
-		return s.Cohort == nil || (s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice))
+func (s *StoredAction) LeveledCastAttempt(intent ActionIntent) bool {
+	if intent.Kind == srd521.SpellCast {
+		if s.Cohort == nil {
+			return !IsLightIntent(intent)
+		}
+		return s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice)
 	}
-	if kind != srd521.ItemUse || s.Item == nil {
+	if intent.Kind != srd521.ItemUse || s.Item == nil {
 		return false
 	}
 	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID || (s.Item.Scroll != nil && s.Item.Scroll.Level > 0)
@@ -477,6 +480,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	if reason := encounter.RageCastReason(); reason != "" {
 		return errors.New(reason)
+	}
+	if IsLightIntent(intent) {
+		return encounter.Spend(actor, intent.Kind)
 	}
 	if !s.IsCohortCast() {
 		return encounter.SpendSpell(actor, intent.EntryID == "shield-of-faith")

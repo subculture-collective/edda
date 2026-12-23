@@ -420,13 +420,15 @@ func TestIntegrationLightOnCarriedObject(t *testing.T) {
 		}
 	}
 
-	// Casting remains outside encounters only.
+	// In an encounter it takes the caster's action on its turn.
 	facts(5)
 	_, err = testPool.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,light}','"bright"') WHERE id=$1`, target)
 	must(err)
 	_, _, err = confirm(prepare(game.ActionIntent{Kind: combat.EncounterStart}), target)
 	must(err)
-	unavailable(cast("blue"), "outside encounters")
+	if p := cast("blue"); p.Available && p.CostStatus != "encounter" {
+		t.Fatalf("encounter Light: %+v", p)
+	}
 	// Dismissal is a no-action ending, so it remains available off turn while
 	// an encounter is active. The common condition gate still rejects an
 	// Incapacitated caster before this path runs.

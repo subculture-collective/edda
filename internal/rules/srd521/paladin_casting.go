@@ -48,12 +48,7 @@ func PaladinPreparedCount(level int) int {
 func validatePaladinCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
-	// Blessed Warrior may know Light, whose live effect sits on the caster.
-	if b.Features != nil && slices.Contains(b.Features.BlessedCantrips, LightSpell) && other.Light.Validate() == nil {
-		other.Light = nil
-	}
+	other := otherCasting(c)
 	if !isPaladinCaster(b) || f.Profile != PaladinCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid Paladin cast entitlement")
 	}

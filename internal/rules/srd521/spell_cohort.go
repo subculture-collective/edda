@@ -193,7 +193,7 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, listSelfSpells, findSteedSpells, guardianSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, listSelfSpells, list2Spells, findSteedSpells, guardianSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.
@@ -502,8 +502,7 @@ func IsSpellCohortFixture(sheet *CharacterSheet) bool {
 func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	class, ok := cohortClassOf(b)
 	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (len(f.Alarms) > 0 && !slices.Contains(f.Spells, AlarmSpell)) || (f.Flame != nil && (!f.Flame.valid() || !slices.Contains(f.Spells, ProduceFlameSpell))) || (f.Daylight != nil && (!f.Daylight.valid() || !slices.Contains(f.Spells, DaylightSpell))) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric or Ranger fixture of total level 1 to 20 only")

@@ -492,8 +492,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, b *Build, level int, f *Featu
 func validateWarlockCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	if !isWarlockCaster(b) || f.Profile != WarlockCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid Warlock cast entitlement")
 	}

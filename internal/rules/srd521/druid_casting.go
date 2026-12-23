@@ -202,8 +202,7 @@ func druidPreparedGrants(b *Build, level int) []string {
 func validateDruidCasting(b *Build, level int) error {
 	c := b.Casting
 	f := c.SpellCohort
-	other := *c
-	other.SpellCohort, other.Concentration, other.Verbal, other.Somatic, other.Focus = nil, nil, false, false, false
+	other := otherCasting(c)
 	if !isDruidCaster(b) || f.Profile != DruidCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid Druid cast entitlement")
 	}

@@ -186,6 +186,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if intent.Kind == srd521.HeroicInspiration {
 		return prepareHeroicInspiration(ctx, database, campaign, pc, intent)
 	}
+	if IsLightIntent(intent) {
+		return prepareLight(ctx, database, campaign, pc, intent, lock)
+	}
 	if srd521.IsEquipment(intent.Kind) {
 		return prepareEquipment(ctx, database, campaign, pc, intent, lock)
 	}

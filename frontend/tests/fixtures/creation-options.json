@@ -741,6 +741,10 @@
        "name": "Dancing Lights"
       },
       {
+       "id": "light",
+       "name": "Light"
+      },
+      {
        "id": "mage-hand",
        "name": "Mage Hand"
       },
@@ -940,6 +944,10 @@
       {
        "id": "guidance",
        "name": "Guidance"
+      },
+      {
+       "id": "light",
+       "name": "Light"
       },
       {
        "id": "mending",
@@ -2554,6 +2562,10 @@
        "name": "Fire Bolt"
       },
       {
+       "id": "light",
+       "name": "Light"
+      },
+      {
        "id": "mage-hand",
        "name": "Mage Hand"
       },
@@ -2930,6 +2942,10 @@
       {
        "id": "fire-bolt",
        "name": "Fire Bolt"
+      },
+      {
+       "id": "light",
+       "name": "Light"
       },
       {
        "id": "mage-hand",

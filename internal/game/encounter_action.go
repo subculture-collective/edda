@@ -480,7 +480,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == DismissJump {
 		return prepareJumpDismissal(ctx, database, campaign, pc, intent, lock)
 	}
-	if IsLightIntent(intent) {
+	if IsLightIntent(intent) && intent.Kind != srd521.SpellCast {
 		return prepareLight(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.FallResolve {
@@ -733,7 +733,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if active && (intent.Kind == srd521.DetectMagicStudy || (!result.IsCohortCast() && intent.Kind == srd521.SpellCast && intent.EntryID == srd521.DetectMagicID)) {
 		return unavailable("Detect Magic is available outside encounters only.")
 	}
-	if active && p.Available && encounter.Active().ID == pc.ID && encounter.Budget.Quickened && result.LeveledCastAttempt(intent.Kind) {
+	if active && p.Available && encounter.Active().ID == pc.ID && encounter.Budget.Quickened && result.LeveledCastAttempt(intent) {
 		return unavailable("You used Quickened Spell this turn: you can't cast a level 1 or higher spell.")
 	}
 	if active && p.Available && srd521.IsItemActivation(intent.Kind) && (result.Item == nil || !result.Item.Encounter) {
