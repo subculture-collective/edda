@@ -261,6 +261,10 @@ export interface CharacterSheetProjection {
   starting_scores?: string;
   origin_results?: string[];
   creation_choices?: { kind: string; entry_id: string; label: string }[];
+  // Actions the character's species gives, and clockwork devices in reach.
+  species_actions?: { kind: string; entry_id: string; label: string }[];
+  // Cantrips a High Elf may take in place of its own on a Long Rest.
+  lineage_cantrips?: { id: string; name: string }[];
   paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
   // The feat selection fixture's grants: the saved feat or why none is open.
   feat_grants?: FeatGrantStatus[];
@@ -273,6 +277,7 @@ export interface CharacterSheetProjection {
   fall?: PendingFall;
   save_damage?: PendingSaveDamage;
   resistances?: ResistanceSource[];
+  senses?: { id: string; label: string; feet: number; source: string }[];
   economy?: SheetEconomy;
   transports?: SheetTransports;
   crafting?: SheetCrafting;

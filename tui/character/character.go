@@ -194,16 +194,19 @@ var abilityOrder = []string{"strength", "dexterity", "constitution", "intelligen
 
 // speciesCommands are the terminal commands that use a species trait.
 var speciesCommands = map[string]string{
-	srd521.TraitDragonbornBreath: "/fight breath cone or /fight breath line",
-	srd521.TraitDraconicFlight:   "/fight wings",
-	srd521.TraitAdrenalineRush:   "/fight rush",
-	srd521.TraitCloudsJaunt:      "/fight jaunt",
-	srd521.TraitFiresBurn:        "/fight boon after a hit",
-	srd521.TraitFrostsChill:      "/fight boon after a hit",
-	srd521.TraitHillsTumble:      "/fight boon after a hit",
-	srd521.TraitStonesEndurance:  "/fight stones-endurance when hit",
-	srd521.TraitStormsThunder:    "/fight storms-thunder when hit",
-	srd521.TraitLargeForm:        "/fight large-form",
+	srd521.TraitDragonbornBreath:  "/fight breath cone or /fight breath line",
+	srd521.TraitDraconicFlight:    "/fight wings",
+	srd521.TraitAdrenalineRush:    "/fight rush",
+	srd521.TraitCloudsJaunt:       "/fight jaunt",
+	srd521.TraitFiresBurn:         "/fight boon after a hit",
+	srd521.TraitFrostsChill:       "/fight boon after a hit",
+	srd521.TraitHillsTumble:       "/fight boon after a hit",
+	srd521.TraitStonesEndurance:   "/fight stones-endurance when hit",
+	srd521.TraitStormsThunder:     "/fight storms-thunder when hit",
+	srd521.TraitLargeForm:         "/fight large-form",
+	srd521.TraitNaturallyStealthy: "/fight hide",
+	srd521.TraitStonecunning:      "/choose stonecunning",
+	srd521.TraitClockworkDevice:   "/choices",
 }
 
 // rulesLines shows the server-derived values; it computes none of them.
@@ -372,6 +375,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		for _, source := range sheet.Resistances {
 			add("%s: %s (ends: %s)", words(source.DamageType), source.Name, source.Ends)
 			add("  Origin: %s", source.Origin)
+		}
+	}
+	if len(sheet.Senses) > 0 {
+		lines = section(lines, "Senses")
+		for _, sense := range sheet.Senses {
+			add("%s: %d feet", sense.Label, sense.Feet)
 		}
 	}
 	if sheet.Prone {

@@ -116,7 +116,7 @@ func (e *Engine) PreviewRest(ctx context.Context, campaign uuid.UUID, kind strin
 		return p.Preview, nil
 	}
 
-	if (kind != srd521.ShortRest && kind != srd521.LongRest) || (entry != "" && !strings.HasPrefix(entry, "book=") && !strings.HasPrefix(entry, "hunter=") && !strings.HasPrefix(entry, "weapon-mastery=") && !(kind == srd521.ShortRest && strings.HasPrefix(entry, "arcane-recovery="))) {
+	if (kind != srd521.ShortRest && kind != srd521.LongRest) || (entry != "" && !strings.HasPrefix(entry, "book=") && !strings.HasPrefix(entry, "hunter=") && !strings.HasPrefix(entry, "weapon-mastery=") && (kind != srd521.LongRest || !strings.HasPrefix(entry, "lineage-cantrip=")) && (kind != srd521.ShortRest || !strings.HasPrefix(entry, "arcane-recovery="))) {
 		return nil, ErrActionRefresh
 	}
 	if entry != "" {

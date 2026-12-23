@@ -97,7 +97,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
+const gmHelp = "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ground stone|other whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm flaming-sphere FEET [contact=NUMBER] [light=NUMBER:FEET] · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -332,6 +332,10 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if g.scene.WeatherRevision != "" {
 			text += fmt.Sprintf("Whole-scene precipitation %s, rain available: %t. ", g.scene.WeatherMode, g.scene.RainReady)
+		}
+		if g.scene.GroundRevision != "" {
+			ground := map[string]string{"": "no ruling yet", srd521.GroundStone: "stone", srd521.GroundOther: "not stone"}[g.scene.GroundMode]
+			text += "Ground of the whole scene: " + ground + ". "
 		}
 		if air := g.scene.Air; air != nil {
 			text += fmt.Sprintf("Current breathing fact %s: %d seconds remaining of %d. ", air.Mode, air.Remaining, air.BreathSeconds)
@@ -1039,6 +1043,19 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 				r, err := svc.DeclareWeather(ctx, campaign, owner, d)
 				return gmWeatherSavedMsg{r, err}
 			}
+		case fields[1] == "ground" && len(fields) == 4 && fields[3] == "whole-scene" && s.Location != nil && s.GroundRevision != "":
+			svc, ok := a.engine.(interface {
+				DeclareGround(context.Context, uuid.UUID, uuid.UUID, game.GroundDeclaration) (*engine.GroundRulingReceipt, error)
+			})
+			d := game.GroundDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.GroundRevision, Mode: fields[2]}
+			if !ok || d.Refusal() != "" {
+				break
+			}
+			summary = "Rule that the ground of the whole scene is stone"
+			if d.Mode != srd521.GroundStone {
+				summary = "Rule that the ground of the whole scene isn't stone"
+			}
+			g.pending = func() tea.Msg { _, err := svc.DeclareGround(ctx, campaign, owner, d); return gmSavedMsg{err} }
 		case fields[1] == "air" && len(fields) == 3 && s.Location != nil && s.AirRevision != "":
 			mode := fields[2]
 			d := game.AirDeclaration{Actor: s.Actor, Location: *s.Location, Revision: s.AirRevision, Mode: mode}

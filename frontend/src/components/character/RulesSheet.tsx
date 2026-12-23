@@ -79,6 +79,10 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {sheet.resistances.map(source => <p key={source.id}>{capitalized(source.damage_type)}: {source.name} (ends: {source.ends})<small className="block break-all text-pewter">{source.origin}</small></p>)}
       <p className="text-sm text-pewter">The server halves damage of a resisted type once, rounded down, however many sources you have.</p>
     </section>}
+    {!!sheet.senses?.length && <section aria-label="Senses">
+      <h3 className="font-heading text-gold">Senses</h3>
+      {sheet.senses.map(sense => <p key={sense.id} className="wrap-break-word">{sense.label}: {sense.feet} feet</p>)}
+    </section>}
     {hasClassFeatures && <p className="text-sm text-pewter">Your class uses and spell slots are listed under Resources, and Capabilities shows which features Edda can play. Use a playable one from the action menu. A Short Rest can spend Hit Dice and restores the uses its rules allow; a Long Rest restores Hit Points, uses and spell slots.</p>}
     {sheet.prone && <section aria-label="Conditions">
       <h3 className="font-heading text-gold">Conditions</h3>
@@ -115,7 +119,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {sheet.spellcasting && <section aria-label="Concentration and recovery">
       <h3 className="font-heading text-gold">Concentration and recovery</h3>
       <p>{sheet.concentration ? `${concentrationName(sheet.concentration)}${concentrationEffects[sheet.concentration.spell] ?? ''}. Started ${formatCampaignSeconds(sheet.concentration.started_at)}; expires ${formatCampaignSeconds(sheet.concentration.expires_at)}.` : 'No concentration effect active.'}</p>
-      <p className="text-sm text-pewter">Confirm quiet downtime or an uninterrupted rest from the action menu. One hour permits spending Hit Dice; an eight-hour Long Rest restores spell slots.</p>
+      <p className="text-sm text-pewter">Confirm quiet downtime or an uninterrupted rest from the action menu. One hour permits spending Hit Dice; a Long Rest of {sheet.capabilities.some(c => c.id === 'trance' && c.playable) ? 'four' : 'eight'} hours restores spell slots.</p>
     </section>}
     <h3 className="font-heading text-gold">Skills</h3>
     <dl className="grid gap-3 sm:grid-cols-2">{Object.entries(sheet.skills).map(([name,value]) => <RuleValue key={name} label={name} value={value} />)}</dl>

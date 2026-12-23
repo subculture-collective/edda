@@ -131,12 +131,14 @@ type CohortPlan struct {
 	HurlTargets []MartialTarget `json:"-"`
 	// KnockOut is the choice to knock the target of a melee spell attack out,
 	// and KnockOutTargets are the stat blocks it reads outside an encounter.
-	KnockOut         bool            `json:"-"`
-	KnockOutTargets  []MartialTarget `json:"-"`
-	FamiliarTouch    *FamiliarTouchPlan
-	MajorImage       *srd521.MajorImageRuling
-	Illusion         *srd521.MinorIllusionRuling
-	Focus            HeldFocus
+	KnockOut        bool            `json:"-"`
+	KnockOutTargets []MartialTarget `json:"-"`
+	FamiliarTouch   *FamiliarTouchPlan
+	MajorImage      *srd521.MajorImageRuling
+	Illusion        *srd521.MinorIllusionRuling
+	Focus           HeldFocus
+	// SpeciesMaterial supplies this cast's unpriced Material component.
+	SpeciesMaterial  bool
 	SurfaceThought   *SurfaceThought
 	Spell            srd521.CohortSpell
 	Choice           string
@@ -1713,6 +1715,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			return nil, err
 		}
 		casting.Focus = plan.Focus.ID != uuid.Nil
+	}
+	if !casting.Focus && srd521.SpeciesMaterial(&envelope.Build, pc.Level, spell.ID) {
+		casting.Focus, plan.SpeciesMaterial = true, true
 	}
 
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}

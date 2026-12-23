@@ -1156,6 +1156,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = given, "srd_encounter", "Bardic Inspiration"
 		narrative = fmt.Sprintf("Bardic Inspiration with a Bonus Action: %s holds a d%d for one hour, until campaign second %d. %d Bardic Inspiration uses remain.", given.Target, given.Die, given.ExpiresAt, given.UsesAfter)
+	} else if request.Intent.Kind == srd521.SpeciesAction {
+		done, err := confirmSpeciesAction(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = done, "srd_encounter", "Species trait", done.Reason
 	} else if request.Intent.Kind == srd521.TirelessKind {
 		tireless, err := confirmTireless(ctx, tx, campaignID, pc, sheet, prepared.Clock, dice)
 		if err != nil {

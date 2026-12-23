@@ -155,6 +155,13 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	}
 	if !sight.Seen {
 		p.Reason = cannotSee
+		feet, err := feltThroughStone(ctx, database, campaign.ID, pc, encounter, clock)
+		if err != nil {
+			return nil, err
+		}
+		if target.felt(feet) {
+			p.Reason += fmt.Sprintf(" You do feel it through the stone, %d feet away: Tremorsense isn't sight.", *target.Space.DistanceFeet)
+		}
 		return result, nil
 	}
 	mode := "one ordinary d20"

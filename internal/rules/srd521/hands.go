@@ -157,6 +157,13 @@ func FocusServes(b *Build, spell string) bool {
 	return focusListSpell(b.Class, spell) || !initiateHolds(b, 20, spell)
 }
 
+// SpeciesMaterial reports a spell the character's species gives. Its unpriced
+// Material component counts as at hand without a held Spellcasting Focus, as
+// every spell's does for a class that casts without one.
+func SpeciesMaterial(b *Build, level int, spell string) bool {
+	return b.Species != nil && slices.ContainsFunc(b.species().spells(max(level, 1)), func(s speciesSpell) bool { return s.id == spell })
+}
+
 func focusListSpell(class, spell string) bool {
 	var listed bool
 	switch class {

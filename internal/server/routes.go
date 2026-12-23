@@ -315,6 +315,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/summons-handoff", handlers.AnyRulesWrite, actionH.DeclareSummonsHandoff)
 						campaign.Post("/rulings/air", handlers.AnyRulesWrite, actionH.DeclareAir)
 						campaign.Post("/rulings/weather", handlers.AnyRulesWrite, actionH.DeclareWeather)
+						campaign.Post("/rulings/ground", handlers.AnyRulesWrite, actionH.DeclareGround)
 						campaign.Put("/locations/{lid}/routes/{to}", handlers.AnyRulesWrite, actionH.DeclareRoute)
 						campaign.Get("/npcs/encountered", worldH.ListEncounteredNPCs)
 						campaign.Get("/npcs", worldH.ListNPCs)

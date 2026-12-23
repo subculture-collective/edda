@@ -677,6 +677,11 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == srd521.OilDouse {
 		return combat.EncounterForgoAttack
 	}
+	// Dismantling a clockwork device is a Utilize action; the other species
+	// actions a fight allows take a Bonus Action.
+	if verb, _ := srd521.ParseClockworkEntry(intent.EntryID); intent.Kind == srd521.SpeciesAction && verb == "dismantle" {
+		return combat.EncounterUtilize
+	}
 	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); intent.Kind == srd521.MartialAttack && ok && o.TrueStrike != "" {
 		return srd521.SpellCast
 	}

@@ -376,6 +376,21 @@ func TestTUIBookRest(t *testing.T) {
 	}
 }
 
+func TestTUIHighElfCantripRest(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	u.send("/rest short lineage-cantrip=mage-hand")
+	u.send("/confirm-rest")
+	if len(m.requests) != 0 {
+		t.Fatal("changed the cantrip on a Short Rest")
+	}
+	u.send("/rest long lineage-cantrip=mage-hand")
+	u.send("/confirm-rest")
+	if len(m.requests) != 1 || m.requests[0].Intent.Kind != srd521.LongRest || m.requests[0].Intent.EntryID != "+lineage-cantrip=mage-hand" {
+		t.Fatalf("requests: %+v", m.requests)
+	}
+}
+
 func TestTUIStepAndCrawlRequireMatchingConfirmation(t *testing.T) {
 	for _, pair := range [][2]string{{"crawl", "step"}, {"step", "crawl"}} {
 		m := &explorationMock{prone: pair[0] == "crawl"}

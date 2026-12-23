@@ -36,8 +36,9 @@ before species were open has no such record and is a Human.
 - In a [Wild Shape form](class-resources.md) a Druid keeps none of the species'
   Resistances, save Advantages or active traits, because the Beast's statistics
   replace them. They return when the form ends. The added Hit Points and the
-  species spells are not taken away. Edda still lets the Druid see with the
-  species' Darkvision, not with the Beast's.
+  species spells are not taken away, and an Elf's Long Rest still takes 4 hours,
+  because the Druid can leave the form before it rests. Edda still lets the Druid
+  see with the species' Darkvision, not with the Beast's.
 
 ## Species spells
 
@@ -54,5 +55,9 @@ damages them. In the terminal app that is `/fight rebuke`.
 
 - [Dragonborn and Orc](species-traits-dragonborn-orc.md): Breath Weapon,
   Draconic Flight, Adrenaline Rush and Relentless Endurance.
+- [Dwarf, Elf and Gnome](species-traits-dwarf-elf-gnome.md): Stonecunning,
+  Trance, the High Elf's changing cantrip and the Rock Gnome's clockwork devices.
 - [Goliath](species-traits-goliath.md): the six Giant Ancestry benefits and Large
   Form.
+- [Halfling](species-traits-halfling.md): Luck, Naturally Stealthy and Halfling
+  Nimbleness.

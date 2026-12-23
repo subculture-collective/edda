@@ -55,6 +55,8 @@ type RulingScene struct {
 	WeatherMode             string                    `json:"weather_mode,omitempty"`
 	WeatherFlames           []FlameChoice             `json:"weather_flames,omitempty"`
 	RainReady               bool                      `json:"rain_ready,omitempty"`
+	GroundRevision          string                    `json:"ground_revision,omitempty"`
+	GroundMode              string                    `json:"ground_mode,omitempty"`
 	IceRevision             string                    `json:"ice_revision,omitempty"`
 	IceTracked              bool                      `json:"ice_tracked,omitempty"`
 	IceOccupied             bool                      `json:"ice_occupied,omitempty"`

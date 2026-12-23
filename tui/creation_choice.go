@@ -40,7 +40,7 @@ type creationChoiceConfirmedMsg struct {
 }
 
 const (
-	creationChoiceUsage = "Starting equipment, subclass, feats and Warlock choices: /choices lists the open options; /choose NAME previews one; then /confirm-choice or /cancel-choice. Each is chosen once. Gift of the Protectors uses /choose protectors/write/CHARACTER_ID or /choose protectors/erase/CHARACTER_ID."
+	creationChoiceUsage = "Starting equipment, subclass, feats, Warlock choices and species trait actions: /choices lists the open options; /choose NAME previews one; then /confirm-choice or /cancel-choice. Each is chosen once, except species trait actions. Gift of the Protectors uses /choose protectors/write/CHARACTER_ID or /choose protectors/erase/CHARACTER_ID."
 	noCreationChoices   = "No starting equipment, subclass, spell or feat choice is open for this character. New ones open when it gains a level."
 	// equipmentWaiting leads a new character to its one unfinished choice.
 	equipmentWaiting = "Choose your starting equipment to finish your character. /choices lists the packages, /choose NAME previews one and /confirm-choice takes it. Until then the character has no Armor Class, attacks, spells or class features."
@@ -68,6 +68,14 @@ func (a *App) updateCreationChoice(msg tea.Msg) (tea.Cmd, bool) {
 				if choice.Kind == srd521.LongRest {
 					footer = "Origin choices are made once. Preview a Long Rest to check its availability."
 					break
+				}
+			}
+			// A species trait's action is no one-time choice.
+			species := func(c srd521.CreationChoice) bool { return c.Kind == srd521.SpeciesAction }
+			if slices.ContainsFunc(msg.choices, species) {
+				const again = "You can take a species trait's action again."
+				if footer += " " + again; !slices.ContainsFunc(msg.choices, func(c srd521.CreationChoice) bool { return !species(c) }) {
+					footer = again
 				}
 			}
 			a.systemSay(strings.Join(lines, "\n") + "\n" + footer)

@@ -177,7 +177,9 @@ func TestHalflingTraitsWaitOutWildShape(t *testing.T) {
 	if name, _ := SpeciesSaveAdvantage(sheet, "wisdom", ConditionFrightened); HasLuck(sheet) || name != "" {
 		t.Fatal("species traits work in a Beast form")
 	}
-	if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == TraitHalflingLuck && strings.Contains(c.Label, "not in a Wild Shape form") }) {
+	if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+		return c.ID == TraitHalflingLuck && strings.Contains(c.Label, "not in a Wild Shape form")
+	}) {
 		t.Fatalf("no reason shown: %+v", sheet.Capabilities)
 	}
 }

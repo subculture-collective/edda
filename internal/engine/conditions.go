@@ -203,6 +203,19 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 		if free {
 			immunities = []string{instance.Condition}
 		}
+	} else if srd521.MagicSleep(instance) {
+		// Trance: magic can't put an Elf to sleep.
+		var stats []byte
+		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, creatureID, campaignID).Scan(&stats); err != nil {
+			return nil, err
+		}
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		if srd521.MagicCantSleep(stats, now) {
+			immunities = []string{instance.Condition}
+		}
 	}
 	// Aura of Courage: a Paladin of level 10 or more that is not Incapacitated
 	// is immune to Frightened. The instance already held stays (suppressed).
