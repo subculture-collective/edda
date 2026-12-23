@@ -57,16 +57,14 @@ func TestWizardIncompleteOrForeignChoices(t *testing.T) {
 func TestWizardLevelGainsAndSources(t *testing.T) {
 	catalogue := wizardCatalogue(t)
 	for level := 1; level <= 20; level++ {
-		if level <= 5 {
-			id := fmt.Sprintf("%slevel/wizard/%d", subclassCatalogue, level)
-			index := slices.IndexFunc(catalogue.Records, func(r CharacterRecord) bool { return r.ID == id })
-			if index < 0 {
-				t.Fatal(id)
-			}
-			row := catalogue.Records[index]
-			if row.Progression.ProficiencyBonus != ProficiencyBonus(level) || !slices.Equal(row.Progression.FeatureRefs, wizardRowFeaturesSources(level)) {
-				t.Fatalf("Wizard %d sources differ from catalogue", level)
-			}
+		id := fmt.Sprintf("%slevel/wizard/%d", subclassCatalogue, level)
+		index := slices.IndexFunc(catalogue.Records, func(r CharacterRecord) bool { return r.ID == id })
+		if index < 0 {
+			t.Fatal(id)
+		}
+		row := catalogue.Records[index]
+		if row.Progression.ProficiencyBonus != ProficiencyBonus(level) || !slices.Equal(row.Progression.FeatureRefs, wizardRowFeaturesSources(level)) {
+			t.Fatalf("Wizard %d sources differ from catalogue", level)
 		}
 		if level == 1 {
 			continue

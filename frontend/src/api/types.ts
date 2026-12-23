@@ -955,6 +955,8 @@ export interface ActionPreview {
   scene_form?: SceneForm;
   heightened_recipients?: { limit: number; targets: { id: string; label: string }[] };
   careful_recipients?: { limit: number; targets: { id: string; label: string }[] };
+  // What an Evoker may still add to this cast.
+  evoker?: { sculpt?: { limit: number; targets: { id: string; label: string }[] }; overchannel?: string };
   encounter?: Encounter;
   intent: ActionIntent;
   rules_version: string;

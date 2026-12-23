@@ -92,7 +92,7 @@ func resolveEmpoweredDecision(ctx context.Context, tx pgx.Tx, campaignID uuid.UU
 		if err != nil {
 			return fail()
 		}
-		attack.DamageDice, attack.Damage = e.After, e.Total
+		attack.DamageDice, attack.Damage = e.After, e.Total+attack.SpellBonus
 		receipt.Reroll = e
 		receipt.PointsBefore, receipt.PointsAfter = m.PointsBefore, m.PointsAfter
 		tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,sorcery_points_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,sorcery_points_spent}')::int,0)+1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID)

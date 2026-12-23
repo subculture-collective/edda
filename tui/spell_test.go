@@ -22,6 +22,7 @@ type spellMock struct {
 	entry   string
 	slot    int
 	careful *game.CarefulRecipients
+	evoker  *game.EvokerChoices
 }
 
 func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
@@ -46,7 +47,10 @@ func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry str
 		p.Available, p.ExpectedRevision, p.Targets = true, "scroll", m.targets
 		return p, nil
 	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}}, nil
+	if strings.HasSuffix(entry, "+"+srd521.SculptOption) {
+		return &game.ActionPreview{Reason: "Choose the creatures Sculpt Spells protects.", Intent: game.ActionIntent{EntryID: entry}, Evoker: m.evoker}, nil
+	}
+	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Evoker: m.evoker, Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}}, nil
 }
 
 func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
@@ -362,6 +366,55 @@ func TestTUICarefulSpellUsesVisibleRosterAndRetries(t *testing.T) {
 	send("/confirm-spell")
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || a.spellRequest != nil {
 		t.Fatalf("retry: %+v", m.requests)
+	}
+}
+
+func TestTUIEvokerSculptsAndOverchannels(t *testing.T) {
+	ash, bram, area := uuid.New(), uuid.New(), uuid.New()
+	m := &spellMock{targets: []game.ActionTarget{{ID: area, Label: "Ruled area"}}, evoker: &game.EvokerChoices{
+		Sculpt:      &game.CarefulRecipients{Limit: 4, Targets: []game.CarefulRecipient{{ID: ash, Label: "Ash"}, {ID: bram, Label: "Bram"}}},
+		Overchannel: "Overchannel: every damage die on this turn shows its highest face.",
+	}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/spell fireball slot=3")
+	for _, want := range []string{"protect up to 4 of these with sculpt=1,2", "2. Bram", "Add overchannel to use it."} {
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Errorf("the options lack %q: %s", want, a.narrativeView().View())
+		}
+	}
+	send("/spell fireball slot=3 sculpt=3 1")
+	if a.spellRequest != nil || !strings.Contains(a.narrativeView().View(), "Choose the creatures Sculpt Spells protects.") {
+		t.Fatalf("an unlisted number: %+v", a.spellRequest)
+	}
+	for _, bad := range []string{"sculpt=1,1", "sculpt=", "sculpt=0", "overchannel overchannel"} {
+		if send("/spell fireball slot=3 " + bad + " 1"); a.spellRequest != nil {
+			t.Fatalf("%s was prepared", bad)
+		}
+	}
+	for args, entry := range map[string]string{
+		"overchannel":            "fireball+overchannel",
+		"sculpt=2":               "fireball+sculpt-spells=" + bram.String(),
+		"overchannel sculpt=2,1": "fireball+sculpt-spells=" + bram.String() + "," + ash.String() + "+overchannel",
+	} {
+		send("/spell fireball slot=3 " + args + " 1")
+		if a.spellRequest == nil || a.spellRequest.TargetID != area || a.spellRequest.Intent.EntryID != entry || a.spellRequest.Intent.SlotLevel != 3 {
+			t.Fatalf("%s: %+v", args, a.spellRequest)
+		}
+		send("/cancel-spell")
+	}
+	if len(m.requests) != 0 {
+		t.Fatal("a preview committed")
 	}
 }
 

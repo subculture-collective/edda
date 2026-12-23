@@ -384,7 +384,7 @@ func RollAreaDamage(spell CohortSpell, level, slot int, dice Dice) ([]DamageRoll
 		} else if (i == 0 || area.SlotAll) && !area.Fixed {
 			count += (slot - spell.Level) * max(1, area.SlotDice)
 		}
-		rolls, total, err := RollCohortDice(count, d.Sides, dice)
+		rolls, total, _, err := RollSpellDamage(count, d.Sides, d.Type, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -593,7 +593,7 @@ func finishSpellAttackDamage(sheet *CharacterSheet, spell CohortSpell, cantrip A
 			return attack, nil
 		}
 		// The arrow splashes: half of the initial damage, never doubled.
-		attack.DamageDice, attack.Damage, err = RollCohortDice(cantrip.Dice+slot-spell.Level, cantrip.Sides, dice)
+		attack.DamageDice, attack.Damage, attack.SpellBonus, err = RollSpellDamage(cantrip.Dice+slot-spell.Level, cantrip.Sides, cantrip.Type, dice)
 		attack.Damage /= 2
 		return attack, err
 	}
@@ -606,9 +606,22 @@ func finishSpellAttackDamage(sheet *CharacterSheet, spell CohortSpell, cantrip A
 	if attack.Outcome == "critical-hit" {
 		count *= 2
 	}
-	attack.DamageDice, attack.Damage, err = RollCohortDice(count, cantrip.Sides, dice)
+	// A Chromatic Orb leaps on the dice it rolls, which Overchannel leaves
+	// alone, so they are rolled apart from the maximum they deal.
+	if spell.ID == ChromaticOrbSpell && Overchannels(dice) {
+		if attack.LeapDice, _, err = RollCohortDice(count, cantrip.Sides, dice); err != nil {
+			return nil, err
+		}
+	}
+	attack.DamageDice, attack.Damage, err = RollCohortDice(count, cantrip.Sides, damageDice(dice))
 	if err == nil && spell.ID == SorcerousBurstSpell {
 		attack.DamageDice, attack.Damage, err = ExplodingBurst(attack.DamageDice, sheet.Spellcasting.Modifier.Value, dice)
+	}
+	// Empowered Evocation or Elemental Affinity adds a modifier to one damage
+	// roll of the cast, which a Critical Hit doesn't double.
+	if err == nil {
+		attack.SpellBonus = TakeDamageBonus(dice, cantrip.Type)
+		attack.Damage += attack.SpellBonus
 	}
 	// Potent Spellcasting adds the Wisdom modifier once to a Druid cantrip's
 	// damage, and a Critical Hit doesn't double it.
@@ -647,6 +660,8 @@ type AreaCast struct {
 	SlotLevel int    `json:"slot_level"`
 	// Spared are the foes the caster designated as unaffected (Spirit Guardians).
 	Spared []string `json:"spared,omitempty"`
+	// Sculpted are the creatures Sculpt Spells protects from the spell (Sunbeam).
+	Sculpted []string `json:"sculpted,omitempty"`
 }
 
 // AreaSaveReceipt is the public account of one later save a zone or Sleep

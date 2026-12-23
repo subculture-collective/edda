@@ -39,7 +39,13 @@ type sceneTable struct {
 // fight rules them known targets of spells.
 func newSceneTable(t *testing.T, class string, die int, fight bool, feet map[string]int) sceneTable {
 	t.Helper()
-	table, _, _ := newSpeciesTable(t, class, "goliath", "cloud")
+	return newSceneTableOf(t, "goliath", "cloud", class, die, fight, feet)
+}
+
+// newSceneTableOf is newSceneTable for a character of another species.
+func newSceneTableOf(t *testing.T, species, lineage, class string, die int, fight bool, feet map[string]int) sceneTable {
+	t.Helper()
+	table, _, _ := newSpeciesTable(t, class, species, lineage)
 	p := &playthrough{classTable: table}
 	p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
 	p.openChoices()

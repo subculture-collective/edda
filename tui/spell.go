@@ -42,7 +42,7 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -160,7 +160,21 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	bareOptions := strings.ReplaceAll(entry, "+free-", "+")
 	pair := strings.HasSuffix(bareOptions, "+careful-spell+heightened-spell")
 	heightened := 0
+	var sculpt []int
+	overchannel := false
 	for _, arg := range args[1:] {
+		if arg == srd521.OverchannelOption && !overchannel {
+			overchannel = true
+			continue
+		}
+		if value, choosing := strings.CutPrefix(arg, "sculpt="); choosing && sculpt == nil {
+			var ok bool
+			if sculpt, ok = numbered(value); !ok {
+				a.systemSay(spellUsage)
+				return nil
+			}
+			continue
+		}
 		if value, choosing := strings.CutPrefix(arg, "heighten="); choosing {
 			n, err := strconv.Atoi(value)
 			if !strings.HasSuffix(bareOptions, "+heightened-spell") || heighten != 0 || heightened != 0 || err != nil || n < 1 {
@@ -179,13 +193,10 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 				a.systemSay(spellUsage)
 				return nil
 			}
-			for _, raw := range strings.Split(value, ",") {
-				n, err := strconv.Atoi(raw)
-				if err != nil || n < 1 || slices.Contains(protected, n) {
-					a.systemSay(spellUsage)
-					return nil
-				}
-				protected = append(protected, n)
+			var ok bool
+			if protected, ok = numbered(value); !ok {
+				a.systemSay(spellUsage)
+				return nil
 			}
 			continue
 		}
@@ -222,6 +233,9 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	a.turnBusy = true
 	return func() tea.Msg {
 		preview, err := se.PreviewSpellCohort(ctx, campaign, entry, slot)
+		if err == nil && preview != nil && (overchannel || sculpt != nil) {
+			preview, err = se.PreviewSpellCohort(ctx, campaign, evokerEntry(entry, preview, sculpt, overchannel), slot)
+		}
 		if err == nil && preview != nil && len(protected) > 0 {
 			choices := preview.CarefulRecipients
 			if choices == nil || len(protected) > choices.Limit || (pair && (heighten < 1 || heighten > len(choices.Targets))) {
@@ -254,6 +268,60 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 		}
 		return spellPreparedMsg{preview: preview, picks: picks, prayerDice: prayerDice, err: err}
 	}
+}
+
+// numbered reads a list of different line numbers such as "1,2".
+func numbered(value string) (out []int, ok bool) {
+	for _, raw := range strings.Split(value, ",") {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || slices.Contains(out, n) {
+			return nil, false
+		}
+		out = append(out, n)
+	}
+	return out, true
+}
+
+// evokerEntry adds the Evoker's options to a cast entry. A number the preview
+// didn't list leaves Sculpt Spells without creatures, and the server says what
+// it needs.
+func evokerEntry(entry string, preview *game.ActionPreview, sculpt []int, overchannel bool) string {
+	if sculpt != nil {
+		entry += "+" + srd521.SculptOption
+		var ids []string
+		if preview.Evoker != nil && preview.Evoker.Sculpt != nil {
+			for _, n := range sculpt {
+				if targets := preview.Evoker.Sculpt.Targets; n <= len(targets) {
+					ids = append(ids, targets[n-1].ID.String())
+				}
+			}
+		}
+		if len(ids) == len(sculpt) {
+			entry += "=" + strings.Join(ids, ",")
+		}
+	}
+	if overchannel {
+		entry += "+" + srd521.OverchannelOption
+	}
+	return entry
+}
+
+// evokerLines say what an Evoker can still add to a previewed cast.
+func evokerLines(preview *game.ActionPreview) []string {
+	if preview.Evoker == nil {
+		return nil
+	}
+	var lines []string
+	if roster := preview.Evoker.Sculpt; roster != nil {
+		lines = append(lines, fmt.Sprintf("Sculpt Spells: protect up to %d of these with sculpt=1,2:", roster.Limit))
+		for i, target := range roster.Targets {
+			lines = append(lines, fmt.Sprintf("  %d. %s", i+1, target.Label))
+		}
+	}
+	if preview.Evoker.Overchannel != "" {
+		lines = append(lines, "Add overchannel to use it. "+preview.Evoker.Overchannel)
+	}
+	return lines
 }
 
 func (a *App) spellPrepared(msg spellPreparedMsg) {
@@ -296,7 +364,11 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 			a.systemSay(preview.Reason + "\n" + strings.Join(preview.Options, " "))
 			return
 		}
-		a.systemSay(preview.Reason)
+		lines := []string{preview.Reason}
+		if srd521.EvokerEntry(preview.Intent.EntryID).Sculpting {
+			lines = append(lines, evokerLines(preview)...)
+		}
+		a.systemSay(strings.Join(lines, "\n"))
 		return
 	}
 	if preview.Intent.Kind == combat.EncounterRollChoice && len(preview.Targets) == 0 {
@@ -317,6 +389,7 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 			}
 			lines = append(lines, fmt.Sprintf("%d. %s", i+1, label))
 		}
+		lines = append(lines, evokerLines(preview)...)
 		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent. " + spellUsage)
 		return
 	}

@@ -248,6 +248,8 @@ type CohortPlan struct {
 	BreathType string
 	// Metamagic is a Sorcerer's Metamagic on this cast, or nil.
 	Metamagic *CohortMetamagic
+	// Power is what the Evoker's features do to this cast, or nil.
+	Power *CohortPower
 }
 
 // CohortMetamagic is the Metamagic a Sorcerer's cast carries: the priced plan
@@ -3165,6 +3167,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 
 		preview.SourceIDs = append(preview.SourceIDs, metamagic.Plan.SourceIDs...)
+	}
+	if evokerBlocked, err := prepareEvoker(ctx, database, campaign, pc, plan, &envelope.Build, sheet, intent, preview, lock); err != nil {
+		return nil, err
+	} else if blocked == "" {
+		blocked = evokerBlocked
 	}
 	switch {
 	case spell.NeedsComponents(choice) && srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks) != "":

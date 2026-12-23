@@ -56,6 +56,7 @@ func SplitMetamagicEntry(entry string) (string, []MetamagicPick, bool) {
 	parts := strings.Split(entry, "+")
 	picks := []MetamagicPick{}
 	hurled, spared := false, false
+	var evoker EvokerPick
 	for _, part := range parts[1:] {
 		// Hurl Through Hell is not Metamagic; HurlEntry reads it.
 		if part == HurlOption || part == HurlSlotOption {
@@ -71,6 +72,13 @@ func SplitMetamagicEntry(entry string) (string, []MetamagicPick, bool) {
 				return "", nil, false
 			}
 			spared = true
+			continue
+		}
+		// Nor are the Evoker's features; EvokerEntry reads them.
+		if mine, valid := evoker.evokerPart(part); mine {
+			if !valid {
+				return "", nil, false
+			}
 			continue
 		}
 		option, ids, named := strings.Cut(part, "=")

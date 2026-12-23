@@ -106,6 +106,11 @@ type AttackReceipt struct {
 	// AgonizingBlast is the Charisma modifier Agonizing Blast added to the
 	// chosen Warlock cantrip's damage, included in Damage.
 	AgonizingBlast int `json:"agonizing_blast,omitempty"`
+	// SpellBonus is what Empowered Evocation or Elemental Affinity added to the
+	// damage of this spell attack. LeapDice are the d8s an Overchanneled
+	// Chromatic Orb leaps on; its damage dice all show an 8.
+	SpellBonus int   `json:"spell_bonus,omitempty"`
+	LeapDice   []int `json:"leap_dice,omitempty"`
 	// UncannyDodge records the Rogue's Reaction that halved this hit.
 	UncannyDodge *HalvedDamage `json:"uncanny_dodge,omitempty"`
 	// HuntersMark is the extra Force damage of a hit on the marked creature. It

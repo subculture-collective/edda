@@ -331,6 +331,9 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			}
 		}
 	}
+	if srd521.IgnoresResistance(source) {
+		resistances = nil
+	}
 	damage, resisted, err := srd521.ApplyResistance(resistances, append([]srd521.DamagePart{part}, extra...)...)
 	if err != nil {
 		return nil, err
