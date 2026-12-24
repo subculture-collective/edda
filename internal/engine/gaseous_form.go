@@ -14,11 +14,19 @@ import (
 // enterMist ends what a cloud of mist can't be: Prone. Everything else is read
 // from the live Gaseous Form.
 func enterMist(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter) error {
-	if activeEncounter(encounter) && encounterActor(encounter, actorID) == nil {
-		encounter = nil // a bystander's conditions are its own
+	if actor := encounterActor(encounter, actorID); actor != nil {
+		actor.EndProne()
 	}
-	_, err := EndConditionsByEffect(ctx, tx, campaignID, actorID, encounter, srd521.ConditionEndEvent{Source: srd521.SourceID(srd521.GaseousFormSpell), Conditions: []string{srd521.ConditionProne}})
-	return err
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return err
+	}
+	conditions := game.ReadConditions(stats)
+	if !conditions.IsProne() {
+		return nil
+	}
+	conditions.EndProne()
+	return saveConditions(ctx, tx, campaignID, actorID, conditions)
 }
 
 // endMist ends every Gaseous Form on a character, and a height it was ruled to

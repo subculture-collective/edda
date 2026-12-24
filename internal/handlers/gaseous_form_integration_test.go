@@ -3,6 +3,8 @@
 package handlers_test
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +15,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"git.subcult.tv/subculture-collective/edda/internal/tools"
 )
 
 // #2151 #1340–#1342: a level 4 slot turns two creatures to mist. One leaves it
@@ -21,10 +24,10 @@ import (
 func TestIntegrationGaseousForm(t *testing.T) {
 	ctx := t.Context()
 	e := newCircleEnv(t, "Gaseous Form")
-	e.entitle(srd521.GaseousFormSpell, srd521.BlurSpell)
+	e.entitle(srd521.GaseousFormSpell)
 	e.setClock(1000)
 	f := &featureTable{spatialFixture: &spatialFixture{t: t, campaign: e.campaign, actor: e.bram}, faces: &fallFaces{}}
-	speed := e.sheetOf(e.bram).Speed.Value
+	speed := e.sheetOf(e.bram).SpeedFeet()
 	if p := e.prepare(e.spell(srd521.GaseousFormSpell, 3)); !p.Available || p.MaxTargets > 1 {
 		t.Fatalf("a level 3 slot: %+v", p)
 	}
@@ -92,8 +95,8 @@ func TestIntegrationGaseousForm(t *testing.T) {
 	if r := receiptAs[srd521.GaseousFormReceipt](t, result); r.Potion || !strings.Contains(r.Reason, "takes its own shape again") {
 		t.Fatalf("left: %+v", r)
 	}
-	if s := e.sheetOf(e.bram); !falling() || s.FlySpeed != 0 || s.Speed.Value != speed || hasCapability(s, srd521.GaseousFormSpell) {
-		t.Fatalf("Bram: falling %v, Fly Speed %d, Speed %d", falling(), s.FlySpeed, s.Speed.Value)
+	if s := e.sheetOf(e.bram); !falling() || s.FlySpeed != 0 || s.SpeedFeet() != speed || hasCapability(s, srd521.GaseousFormSpell) {
+		t.Fatalf("Bram: falling %v, Fly Speed %d, Speed %d", falling(), s.FlySpeed, s.SpeedFeet())
 	}
 	if e.sheetOf(e.mira).FlySpeed != 10 || e.concentrating() != srd521.GaseousFormSpell {
 		t.Fatal("Bram's choice ended Mira's mist")
@@ -128,13 +131,14 @@ func TestIntegrationGaseousFormInAFight(t *testing.T) {
 	}
 	f.exec(`UPDATE player_characters SET hp=20 WHERE id=$1`, f.actor)
 	f.refused(game.ActionIntent{Kind: combat.EncounterUnarmed}, "cloud of mist")
-	// d6 6 + 2 = 8 Piercing, halved.
-	bite := endTurn(19, 6)
+	// d6 6 + 2 = 8 Piercing, halved, and the save for Concentration has Advantage.
+	// No window opens for Shield, which the mist can't cast.
+	bite := endTurn(19, 6, 1, 15)
 	if len(bite.NPC) != 1 || bite.NPC[0].Outcome != "hit" || f.hp() != 16 {
 		t.Fatalf("the bite: %+v, hp %d", bite.NPC, f.hp())
 	}
-	if prone := f.number(`SELECT COALESCE((stats#>>'{srd521_conditions,prone}')::boolean,false)::int FROM player_characters WHERE id=$1`, f.actor); prone != 0 {
-		t.Fatal("the bite knocked a cloud of mist Prone")
+	if player := f.playerActor(); player.IsProne() || bite.NPC[0].Condition != "prone-immune" {
+		t.Fatalf("the bite knocked a cloud of mist Prone: %q", bite.NPC[0].Condition)
 	}
 	f.refused(castIntent("fire-bolt", 0), "cloud of mist")
 	f.act(srd521.EndGaseousForm, "", uuid.Nil)
@@ -146,7 +150,8 @@ func TestIntegrationGaseousFormInAFight(t *testing.T) {
 	// At 0 Hit Points the spell ends on its target, also on its caster.
 	becomeMist()
 	f.exec(`UPDATE player_characters SET hp=1 WHERE id=$1`, f.actor)
-	endTurn(19, 6)
+	// The last die is the Death Saving Throw that starts the next turn.
+	endTurn(19, 6, 10)
 	if s := f.sheet(); f.hp() != 0 || s.FlySpeed != 0 || hasCapability(s, srd521.GaseousFormSpell) || concentrating() {
 		t.Fatalf("at 0 Hit Points: hp %d, Fly Speed %d, concentrating %v", f.hp(), s.FlySpeed, concentrating())
 	}
@@ -193,5 +198,30 @@ func TestIntegrationPotionOfGaseousForm(t *testing.T) {
 	}
 	if f.advance(0, 1); falling() != 1 || f.sheet().FlySpeed != 0 {
 		t.Fatalf("the potion's end: falling %d, Fly Speed %d", falling(), f.sheet().FlySpeed)
+	}
+}
+
+// The storyteller reads that the character is a cloud of mist, and a check that
+// asks it to use its gear is turned down.
+func TestIntegrationStoryKnowsTheMist(t *testing.T) {
+	f := newStoryFixture(t)
+	f.carries("Rope", "rope")
+	f.say("I look around.")
+	if strings.Contains(f.model.systems[0], "- Magic: the character") {
+		t.Fatalf("magic on a character without any:\n%s", f.model.systems[0])
+	}
+	now, err := game.ReadSpellClock(t.Context(), testPool, f.campaign)
+	f.must(err)
+	potion := srd521.PotionEffect{ID: uuid.NewString(), Potion: srd521.PotionOfGaseousFormID, Spell: srd521.GaseousFormSpell, StartedAt: now, ExpiresAt: now + 3600}
+	raw, err := json.Marshal([]srd521.PotionEffect{potion})
+	f.must(err)
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_potions}',$2::jsonb) WHERE id=$1`, f.actor, raw)
+	f.say("I drift to the door.")
+	if !strings.Contains(f.model.systems[0], "- Magic: the character is a cloud of mist (Gaseous Form)") {
+		t.Fatalf("the storyteller read:\n%s", f.model.systems[0])
+	}
+	f.refused(uses(tools.RequestCheckToolName, map[string]any{"kind": "ability-check", "ability": "strength", "gear": "Rope", "dc": 12, "reason": "Haul it up"}))
+	if !slices.ContainsFunc(f.model.heard, func(said string) bool { return strings.Contains(said, "cloud of mist and can't use Rope") }) {
+		t.Errorf("the storyteller heard %q", f.model.heard)
 	}
 }

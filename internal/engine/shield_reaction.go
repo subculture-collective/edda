@@ -29,6 +29,13 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if pc.HP <= 0 {
 		return false, nil
 	}
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return false, err
+	}
+	if mist, err := game.GaseousFormOn(ctx, tx, campaignID, actorID, now); err != nil || mist != nil {
+		return false, err // a cloud of mist can't cast
+	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return false, nil

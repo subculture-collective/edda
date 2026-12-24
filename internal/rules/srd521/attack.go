@@ -143,7 +143,7 @@ type AttackReceipt struct {
 	// face.
 	Luck *LuckReroll `json:"luck,omitempty"`
 	// Condition records a size-gated condition outcome on a hit: "prone-applied",
-	// "already-prone" or "size-exempt". It is empty when no condition applies.
+	// "already-prone", "size-exempt" or "prone-immune". It is empty when no condition applies.
 	Condition string `json:"condition,omitempty"`
 	// AutoCritical names the target fact that made this hit a Critical Hit,
 	// such as an Unconscious target within 5 feet.

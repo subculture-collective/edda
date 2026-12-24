@@ -427,8 +427,11 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	switch {
 	case zone.Spell == srd521.SleetStormSpell:
 		if !ok {
-			actor.Prone = true
-			receipt.Reason += " It has the Prone condition."
+			if actor.FallProne() {
+				receipt.Reason += " It has the Prone condition."
+			} else {
+				receipt.Reason += " It is immune to Prone."
+			}
 			if actor.Player {
 				effects, err := applyConcentrationEvents(ctx, r.tx, r.campaignID, id, caster.hpNow(ctx, r.tx, r.campaignID), []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationSleetStorm}}, encounter, r.dice)
 				if err != nil {
@@ -445,8 +448,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		case ok:
 		case actor.IsProne():
 			receipt.Reason += " It is already Prone."
+		case !actor.FallProne():
+			receipt.Reason += " It is immune to Prone."
 		default:
-			actor.Prone = true
 			receipt.Reason += " It falls Prone."
 		}
 	case zone.Spell == srd521.ZoneOfTruthSpell:

@@ -33,7 +33,7 @@ var gaseousFormSaves = []string{"strength", "dexterity", "constitution"}
 func GaseousFormResistances(cast string) []ResistanceSource {
 	out := make([]ResistanceSource, 0, 3)
 	for _, kind := range []string{"bludgeoning", "piercing", "slashing"} {
-		out = append(out, ResistanceSource{ID: "gaseous-form:" + cast, DamageType: kind, Name: "Gaseous Form", Origin: SourceID(GaseousFormSpell), Ends: "when Gaseous Form ends"})
+		out = append(out, ResistanceSource{ID: "gaseous-form:" + cast + ":" + kind, DamageType: kind, Name: "Gaseous Form", Origin: SourceID(GaseousFormSpell), Ends: "when Gaseous Form ends"})
 	}
 	return out
 }

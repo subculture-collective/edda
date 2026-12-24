@@ -273,8 +273,8 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 		attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
 	}
 	attack.TargetID, attack.Target = target.String(), t.Name
-	if attack.Condition == "prone-applied" {
-		t.Prone = true
+	if attack.Condition == "prone-applied" && !t.FallProne() {
+		attack.Condition = "prone-immune"
 	}
 	return attack, nil
 }

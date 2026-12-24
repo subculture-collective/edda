@@ -163,8 +163,9 @@ func applyGrease(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			outcome += ": it keeps its footing"
 		case a == nil:
 			outcome += ": it falls Prone (no turn order is tracked for it here)"
+		case !a.FallProne():
+			outcome += ": it is immune to Prone"
 		default:
-			a.Prone = true
 			outcome += ": it falls Prone"
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})

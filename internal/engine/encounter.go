@@ -473,7 +473,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 				if err != nil {
 					return nil, nil, err
 				}
-				if srd521.CanDeflect(sheet, attack) {
+				// A cloud of mist has no hands to deflect with and no voice.
+				mist := player.Wards.Mist != ""
+				if !mist && srd521.CanDeflect(sheet, attack) {
 					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i}}
 					emanation.recordSpeed(encounter)
 					return receipts, effects, nil
@@ -485,7 +487,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					return receipts, effects, nil
 				}
 				// The Bard must see the attacker within 60 feet.
-				if srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
+				if !mist && srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
 					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, CuttingWords: &combat.CuttingWordsTrigger{Attack: attack, Index: i, ArmorClass: ac}}
 					emanation.recordSpeed(encounter)
 					return receipts, effects, nil
@@ -617,6 +619,8 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + attack.Target + " is already Prone."
 		case "size-exempt":
 			narrative += " " + attack.Target + " is too large to be knocked Prone."
+		case "prone-immune":
+			narrative += " " + attack.Target + " is immune to Prone."
 		case srd521.QuasitRendPoisoned:
 			narrative += " " + attack.Target + " is Poisoned until the start of the Quasit's next turn."
 		case srd521.QuasitRendImmune:
@@ -800,8 +804,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err := mirrorImageHit(ctx, tx, campaignID, encounter, dice, npc, player, attack); err != nil {
 		return nil, 0, err
 	}
-	if attack.Condition == "prone-applied" && !attackRedirected(attack) {
-		player.Prone = true
+	if attack.Condition == "prone-applied" && !attackRedirected(attack) && !player.FallProne() {
+		attack.Condition = "prone-immune"
 	}
 	return attack, ac, nil
 }
@@ -975,6 +979,10 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	}
 	if trigger.Retaliate, err = game.RetaliationReady(ctx, tx, campaignID, sheet, pc.ID, encounter, attacker.ID); err != nil {
 		return false, err
+	}
+	// A cloud of mist neither casts nor attacks.
+	if player.Wards.Mist != "" {
+		trigger.Rebuke, trigger.Retaliate = false, false
 	}
 	// Superior Hunter's Defense answers any single-type hit that damaged a
 	// Hunter of Ranger level 15 or more.

@@ -626,7 +626,9 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		if sheet != nil {
 			sheet.BeaconOfHope, sheet.Wards = beacon != "", wards
 		}
-		r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...)
+		if r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...); err != nil {
+			return nil, err
+		}
 	}
 	if err != nil {
 		return nil, err
