@@ -591,6 +591,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmEyebite(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.DreamSpell && !srd521.StoryUse(plan.Choice):
+		if err := confirmDream(ctx, tx, campaignID, pc, plan, encounter, request.ActionID, r, srd521.SpellSaveDC(sheet), dice); err != nil {
+			return nil, err
+		}
 	case plan.Story != nil:
 		if err := confirmStory(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dice); err != nil {
 			return nil, err

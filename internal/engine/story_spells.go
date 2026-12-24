@@ -180,7 +180,26 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		if err := game.RecordCharmOver(ctx, tx, campaign, pc.ID, *m, m.Held, 0); err != nil {
 			return err
 		}
+		if err := game.EndTrance(ctx, tx, campaign, *m); err != nil {
+			return err
+		}
 		live = slices.Delete(live, i, i+1)
+	case srd521.StoryEnterDream:
+		if plan.Story.Dream == nil {
+			return ErrActionRefresh
+		}
+		m.Dream = plan.Story.Dream
+		over, err := enterDream(ctx, tx, campaign, pc.ID, *m, r, dice)
+		if err != nil {
+			return err
+		}
+		if over {
+			if err := game.EndTrance(ctx, tx, campaign, *m); err != nil {
+				return err
+			}
+			live = slices.Delete(live, i, i+1)
+		}
+		return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
 	case srd521.StoryBlinkBack:
 		feet := plan.Story.Landing.FeetFrom(encounter)
 		if feet == nil || encounter.TeleportTo(feet) != nil {

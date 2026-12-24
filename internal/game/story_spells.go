@@ -91,6 +91,8 @@ type StoryMagic struct {
 	Held  []HeldOne `json:"held,omitempty"`
 	DC    int       `json:"dc,omitempty"`
 	Order string    `json:"order,omitempty"`
+	// Dream is whose dreams a Dream enters.
+	Dream *DreamRecord `json:"dream,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -138,7 +140,14 @@ func (m StoryMagic) label(now int) string {
 	if with := m.company(); with != "" {
 		out += ", with " + with
 	}
-	return out
+	return out + m.dreamLabel(now)
+}
+
+// uses are what the caster can do with the spell while it lasts.
+func (m StoryMagic) uses(now int) []srd521.SpellChoice {
+	return slices.DeleteFunc(m.Contract().Uses(m.Hidden), func(c srd521.SpellChoice) bool {
+		return c.ID == srd521.StoryEnterDream && (m.Dream == nil || m.Dream.Asleep(now))
+	})
 }
 
 // company names whom Etherealness holds besides its caster, or "".
@@ -406,6 +415,10 @@ type StoryPlan struct {
 	Landing *Teleport
 	// Return is where a caster who ends Etherealness comes back.
 	Return *etherealReturn
+	// Dream is whose dreams a casting of Dream enters, or a live one enters now,
+	// and Said what the messenger says there.
+	Dream *DreamRecord
+	Said  string
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -433,6 +446,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 			out += " You said: “" + p.Ruling.What + "”."
 		}
 		return out
+	case srd521.StoryEnterDream:
+		return "The messenger enters the dreams of the creature they wait for. It takes no action."
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -449,7 +464,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.journey()
+	return out + p.journey() + p.dreamRules()
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -490,12 +505,12 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err != nil {
 			return "", err
 		}
-		if conditions.IsIncapacitated() {
+		if conditions.IsIncapacitated() && spell.ID != srd521.DreamSpell {
 			return "You can't do that while Incapacitated.", nil
 		}
 		waits := 0
 		for _, m := range story.Live {
-			if m.Spell != spell.ID || !slices.ContainsFunc(spell.Uses(m.Hidden), func(c srd521.SpellChoice) bool { return c.ID == plan.Choice }) {
+			if m.Spell != spell.ID || !slices.ContainsFunc(m.uses(now), func(c srd521.SpellChoice) bool { return c.ID == plan.Choice }) {
 				continue
 			}
 			if srd521.StoryAgain(plan.Choice) && now < m.Ready {
@@ -532,6 +547,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			}
 		}
 		return blocked, err
+	}
+	if spell.ID == srd521.DreamSpell {
+		return prepareDream(ctx, database, campaign, pc, plan, now, lock)
 	}
 	if !spell.StoryAsks(plan.Choice) {
 		return "", nil
@@ -630,17 +648,21 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 		if !here && m.Contract().Dispelled && len(m.Held) == 0 {
 			continue
 		}
-		out = append(out, m.line(now, here))
+		out = append(out, m.line(now, here)+m.dreamLine(now, actor))
 	}
 	if sanctuary := readSanctuary(stats); sanctuary != nil {
 		out = append(out, "has a sanctuary for Word of Recall at "+sanctuary.Name)
 	}
 	bound, err := boundLines(ctx, database, campaign, actor, now)
-	return append(out, bound...), err
+	if err != nil {
+		return nil, err
+	}
+	nightmares, err := nightmareLines(ctx, database, campaign, actor, now)
+	return slices.Concat(out, bound, nightmares), err
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -652,7 +674,7 @@ func projectStoryMagic(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, 
 		if _, seen := uses[spell.ID]; !seen {
 			order = append(order, spell.ID)
 		}
-		for _, use := range spell.Uses(m.Hidden) {
+		for _, use := range m.uses(now) {
 			if !slices.Contains(uses[spell.ID], use) {
 				uses[spell.ID] = append(uses[spell.ID], use)
 			}
@@ -717,6 +739,9 @@ func endStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor u
 		return err
 	}
 	if err := LoseChest(ctx, database, campaign, actor, ended); err != nil {
+		return err
+	}
+	if err := EndTrance(ctx, database, campaign, ended); err != nil {
 		return err
 	}
 	return SaveStoryMagic(ctx, database, campaign, actor, slices.Delete(live, i, i+1))

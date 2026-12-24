@@ -535,6 +535,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := materializeHeld(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
 		}
+		if err := wakeSleepers(ctx, tx, campaignID, encounter); err != nil {
+			return nil, err
+		}
 		if !conditions.IsZero() {
 			if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
 				return nil, err

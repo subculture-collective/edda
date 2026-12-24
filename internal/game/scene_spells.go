@@ -74,6 +74,8 @@ func SpentScene(spell, choice string) string {
 			return returnKey
 		case choice == srd521.StoryBlinkBack:
 			return blinkKey
+		case spell == srd521.DreamSpell && choice != srd521.StoryEnd:
+			return dreamRulingKey
 		}
 		if story.StoryAsks(choice) {
 			return storyRulingKey
