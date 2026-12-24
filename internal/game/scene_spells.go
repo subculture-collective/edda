@@ -61,6 +61,10 @@ func SpentScene(spell, choice string) string {
 		}
 	case srd521.FindSteedSpell:
 		return srd521.SteedSceneKey
+	case srd521.DelayedBlastSpell:
+		if choice == srd521.BeadTouch {
+			return beadTouchKey
+		}
 	}
 	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject {
 		return storyRulingKey
@@ -154,6 +158,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.weaponReachForm()
 	case spell.ID == srd521.WebSpell && s.Choice == sceneFire:
 		return b.webFire()
+	case s.Choice == srd521.BeadTouch:
+		return b.beadTouch(spell, b.liveAreas()[spell.ID])
 	case spell.ID == srd521.MassCureWoundsSpell:
 		return b.healingPoint(spell)
 	case spell.ID == srd521.ChainLightningSpell || spell.ID == srd521.ChromaticOrbSpell:

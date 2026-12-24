@@ -46,6 +46,11 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	// Ending this Concentration makes its bead explode, which needs its own rolls.
+	if c := envelope.Build.Casting; intent.Kind == srd521.EndConcentration && c != nil && c.Concentration != nil && liveBead(c, c.Concentration.StartedAt) != nil {
+		p.Reason = beadFirst
+		return r, nil
+	}
 	if srd521.IsWeaponMasteryChoice(intent.Kind) {
 		choices, err := srd521.MasteryChoices(pc.Stats)
 		if err != nil {

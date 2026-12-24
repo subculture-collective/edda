@@ -15,7 +15,7 @@ const cursedAttunements = `properties->'` + srd521.ItemAttunedKey + `'='true'::j
 
 // CreatureCurses are the curses on one creature, each read from the effect that
 // placed it: its live Geas, the live Hexes on it and, in an encounter, each
-// Bestow Curse.
+// Bestow Curse and the curse of a Mummy's Rotting Fist.
 type CreatureCurses struct {
 	Geas   string
 	Hexes  []CohortEffect
@@ -45,7 +45,7 @@ func readCreatureCurses(ctx context.Context, database statedb.DBTX, campaignID, 
 	}
 	if encounter != nil && encounter.Status == "active" {
 		for _, t := range encounter.TurnEffectsOn(id) {
-			if t.Kind == combat.TurnEffectBestowCurse {
+			if t.Kind == combat.TurnEffectBestowCurse || t.Kind == combat.TurnEffectRottingFist {
 				c.Bestow = append(c.Bestow, t)
 			}
 		}

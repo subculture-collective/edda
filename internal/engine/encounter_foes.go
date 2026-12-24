@@ -99,8 +99,9 @@ func turnOrderNote(encounter *combat.Encounter) string {
 func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, emanation *emanationRun, resume *npcResume) ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, []int, string, string, error) {
 	receipts, effects, after := []*srd521.AttackReceipt{}, []*srd521.EffectReceipt{}, []int{}
 	narrative, moved := "", ""
-	// No turn starts while Alert's Initiative Swap waits.
-	if encounter.AlertSwap {
+	// No turn starts while Alert's Initiative Swap waits, or once the encounter is
+	// over: an action after a fight still reads the encounter that ended.
+	if encounter.AlertSwap || encounter.Status != "active" {
 		return receipts, effects, after, narrative, moved, nil
 	}
 	multi := encounter.Multi()

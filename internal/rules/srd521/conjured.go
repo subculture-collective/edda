@@ -17,7 +17,7 @@ const (
 
 // ConjuredSpell reports a spell whose area the caster may withhold.
 func ConjuredSpell(id string) bool {
-	return id == ConjureAnimalsSpell || id == ConjureWoodlandBeingsSpell
+	return id == ConjureAnimalsSpell || id == ConjureWoodlandBeingsSpell || id == ConjureElementalSpell
 }
 
 // ConjuredChoice reports a follow-up of a live conjured area.

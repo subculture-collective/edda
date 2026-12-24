@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 241,
-   "unavailable": 34,
+   "supported": 244,
+   "unavailable": 31,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 172,
-   "supported": 711,
+   "unavailable": 158,
+   "supported": 725,
    "partial": 237
   }
  },
@@ -2664,21 +2664,24 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1850,
-     "tracker": 2153
-    },
-    {
-     "issue": 1851,
-     "tracker": 2153
-    },
-    {
-     "issue": 1852,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/waiting_spells.go:ConjureElementalSpell",
+     "internal/rules/srd521/waiting_spells.go:ElementalDice",
+     "internal/combat/spell_effects.go:SpellZone.Grip",
+     "internal/game/waiting_spells.go:sceneBuilder.spiritArea",
+     "internal/engine/waiting_spells.go:emanationRun.spiritStrike"
+    ],
+    "tests": [
+     "internal/rules/srd521/waiting_spells_test.go:TestElementalSpirit",
+     "internal/combat/waiting_spells_test.go:TestSpiritHoldsOneCreature"
+    ],
+    "integration": [
+     "internal/handlers/waiting_spells_integration_test.go:TestIntegrationConjureElementalSeizes"
+    ]
+   },
+   "status": "supported",
    "source_page": 118
   },
   {
@@ -3058,25 +3061,31 @@
     "components.material",
     "cast.one-minute"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1586,
-     "tracker": 2154
-    },
-    {
-     "issue": 1587,
-     "tracker": 2154
-    },
-    {
-     "issue": 1588,
-     "tracker": 2154
-    },
-    {
-     "issue": 1589,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/create_undead.go:CreateUndeadSpell",
+     "internal/rules/srd521/create_undead.go:NewCreateUndeadSummon",
+     "internal/rules/srd521/create_undead.go:CreateUndeadReasserts",
+     "internal/rules/srd521/create_undead.go:Night",
+     "internal/game/summons.go:prepareRaising",
+     "internal/game/summons.go:prepareSummonCommand",
+     "internal/engine/summons.go:confirmRaising"
+    ],
+    "tests": [
+     "internal/rules/srd521/create_undead_test.go:TestCreateUndeadSummons",
+     "internal/rules/srd521/create_undead_test.go:TestCreateUndeadReassertion",
+     "internal/rules/srd521/create_undead_test.go:TestNight",
+     "internal/rules/srd521/create_undead_test.go:TestUndeadCommand",
+     "internal/combat/mummy_test.go:TestCurseRottingStopsHealing"
+    ],
+    "integration": [
+     "internal/handlers/create_undead_integration_test.go:TestIntegrationCreateUndeadRaisesGhouls",
+     "internal/handlers/create_undead_integration_test.go:TestIntegrationCreateUndeadGhastsObeyInAFight",
+     "internal/handlers/create_undead_integration_test.go:TestIntegrationCreateUndeadMummiesObeyInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 121
   },
   {
@@ -3333,21 +3342,27 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1283,
-     "tracker": 2151
-    },
-    {
-     "issue": 1284,
-     "tracker": 2151
-    },
-    {
-     "issue": 1285,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/waiting_spells.go:DelayedBlastSpell",
+     "internal/rules/srd521/waiting_spells.go:BeadDice",
+     "internal/game/waiting_spells.go:prepareBead",
+     "internal/game/waiting_spells.go:sceneBuilder.beadTouch",
+     "internal/engine/waiting_spells.go:confirmBead",
+     "internal/engine/waiting_spells.go:emanationRun.explodeBead"
+    ],
+    "tests": [
+     "internal/rules/srd521/waiting_spells_test.go:TestDelayedBlastBead"
+    ],
+    "integration": [
+     "internal/handlers/waiting_spells_integration_test.go:TestIntegrationDelayedBlastFireballInAFight",
+     "internal/handlers/waiting_spells_integration_test.go:TestIntegrationDelayedBlastFireballRunsOut",
+     "internal/handlers/waiting_spells_integration_test.go:TestIntegrationDelayedBlastFireballIsLost",
+     "internal/handlers/waiting_spells_integration_test.go:TestIntegrationDelayedBlastFireballIsTouched"
+    ]
+   },
+   "status": "supported",
    "source_page": 122
   },
   {
@@ -11862,10 +11877,7 @@
     "fireball"
    ],
    "owners": [
-    "F10",
-    1283,
-    1284,
-    1285
+    "F10"
    ]
   },
   "area.sphere-5": {
@@ -12268,10 +12280,6 @@
     "wind-walk"
    ],
    "owners": [
-    1586,
-    1587,
-    1588,
-    1589,
     945,
     946,
     1614,
@@ -12647,15 +12655,11 @@
    "owners": []
   },
   "choice.element-damage-type": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-elemental"
    ],
-   "owners": [
-    1850,
-    1851,
-    1852
-   ]
+   "owners": []
   },
   "choice.false-aura-appearance": {
    "status": "supported",
@@ -12769,16 +12773,11 @@
    "owners": []
   },
   "command.create-undead-mental-bonus-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-undead"
    ],
-   "owners": [
-    1586,
-    1587,
-    1588,
-    1589
-   ]
+   "owners": []
   },
   "command.dominate-person-telepathic-link": {
    "status": "supported",
@@ -13093,13 +13092,6 @@
     1856,
     1857,
     1858,
-    1586,
-    1587,
-    1588,
-    1589,
-    1283,
-    1284,
-    1285,
     944,
     1304,
     1305,
@@ -13222,10 +13214,6 @@
     1856,
     1857,
     1858,
-    1586,
-    1587,
-    1588,
-    1589,
     "F07",
     1343,
     1344
@@ -13407,13 +13395,7 @@
     "F09",
     "F10",
     "F08",
-    1850,
-    1851,
-    1852,
     "F03",
-    1283,
-    1284,
-    1285,
     944,
     1304,
     1305,
@@ -13570,15 +13552,11 @@
    "owners": []
   },
   "condition.conjure-elemental-restrained": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-elemental"
    ],
-   "owners": [
-    1850,
-    1851,
-    1852
-   ]
+   "owners": []
   },
   "condition.conjure-fey-frightened": {
    "status": "unavailable",
@@ -14165,16 +14143,11 @@
    ]
   },
   "control.create-undead-24-hours-reassert": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-undead"
    ],
-   "owners": [
-    1586,
-    1587,
-    1588,
-    1589
-   ]
+   "owners": []
   },
   "control.giant-insect-verbal-commands": {
    "status": "unavailable",
@@ -14653,26 +14626,18 @@
    ]
   },
   "damage.conjure-elemental-initial": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-elemental"
    ],
-   "owners": [
-    1850,
-    1851,
-    1852
-   ]
+   "owners": []
   },
   "damage.conjure-elemental-repeat": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-elemental"
    ],
-   "owners": [
-    1850,
-    1851,
-    1852
-   ]
+   "owners": []
   },
   "damage.conjure-fey-psychic": {
    "status": "unavailable",
@@ -14730,26 +14695,18 @@
    "owners": []
   },
   "damage.delayed-blast-fireball": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "delayed-blast-fireball"
    ],
-   "owners": [
-    1283,
-    1284,
-    1285
-   ]
+   "owners": []
   },
   "damage.delayed-blast-fireball-growth": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "delayed-blast-fireball"
    ],
-   "owners": [
-    1283,
-    1284,
-    1285
-   ]
+   "owners": []
   },
   "damage.dimension-door-collision": {
    "status": "supported",
@@ -16942,9 +16899,6 @@
     "flaming-sphere"
    ],
    "owners": [
-    1283,
-    1284,
-    1285,
     1330
    ]
   },
@@ -17184,15 +17138,11 @@
    ]
   },
   "interaction.delayed-blast-bead-touch": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "delayed-blast-fireball"
    ],
-   "owners": [
-    1283,
-    1284,
-    1285
-   ]
+   "owners": []
   },
   "interaction.ethereal-only": {
    "status": "supported",
@@ -18434,16 +18384,11 @@
    ]
   },
   "restriction.night-only": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-undead"
    ],
-   "owners": [
-    1586,
-    1587,
-    1588,
-    1589
-   ]
+   "owners": []
   },
   "restriction.no-bonus-actions-or-reactions": {
    "status": "supported",
@@ -18882,9 +18827,6 @@
     "F09",
     "F03",
     "F08",
-    1283,
-    1284,
-    1285,
     1330,
     "F02"
    ]
@@ -18907,9 +18849,6 @@
     "web"
    ],
    "owners": [
-    1850,
-    1851,
-    1852,
     "F02"
    ]
   },
@@ -19198,15 +19137,11 @@
    "owners": []
   },
   "save.repeat-start-of-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-elemental"
    ],
-   "owners": [
-    1850,
-    1851,
-    1852
-   ]
+   "owners": []
   },
   "save.slow-repeat": {
    "status": "supported",
@@ -19481,16 +19416,11 @@
    ]
   },
   "scaling.creature-count-by-slot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-undead"
    ],
-   "owners": [
-    1586,
-    1587,
-    1588,
-    1589
-   ]
+   "owners": []
   },
   "scaling.creatures-per-slot": {
    "status": "supported",
@@ -19634,12 +19564,6 @@
     "F03",
     "F09",
     "F08",
-    1850,
-    1851,
-    1852,
-    1283,
-    1284,
-    1285,
     "F10",
     1330,
     1880,
@@ -20188,15 +20112,11 @@
    ]
   },
   "summon.elemental-spirit-large": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-elemental"
    ],
-   "owners": [
-    1850,
-    1851,
-    1852
-   ]
+   "owners": []
   },
   "summon.elemental-spirits": {
    "status": "partial",
@@ -21137,16 +21057,11 @@
    ]
   },
   "undead.create-undead-ghoul": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-undead"
    ],
-   "owners": [
-    1586,
-    1587,
-    1588,
-    1589
-   ]
+   "owners": []
   },
   "unlock.knock": {
    "status": "supported",

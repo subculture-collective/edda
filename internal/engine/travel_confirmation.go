@@ -337,7 +337,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		receipt.Reason += " Other enrolled travellers' individual save receipts are private."
 	}
 	if receipt.Expired != nil {
-		receipt.Reason += " " + srd521.ConcentrationLabel(receipt.Expired.Spell) + " expired."
+		receipt.Reason += " " + receipt.Expired.ExpiryNote()
 	}
 	if forageReceipt != nil {
 		if forageReceipt.RationsGranted > 0 {

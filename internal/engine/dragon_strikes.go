@@ -47,7 +47,7 @@ func resolveDragonStrikes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		if !encounter.Living(order.Target) {
 			break
 		}
-		conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: spirit.ID.String(), Conditions: spirit.Conditions, Blindsight: order.RendFeet <= srd521.DraconicSpiritBlindsight}, srd521.Combatant{ID: target.ID.String(), Conditions: target.Conditions}, order.RendFeet <= 5, nil)
+		conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: spirit.ID.String(), Conditions: spirit.Conditions, Blindsight: order.RendFeet <= srd521.DraconicSpiritBlindsight}, srd521.Combatant{ID: target.ID.String(), Conditions: target.Conditions}, order.RendFeet <= 5, encounter.Sees)
 		if err != nil {
 			return nil, nil, "", ErrActionRefresh
 		}

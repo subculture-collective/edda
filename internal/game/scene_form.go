@@ -58,6 +58,8 @@ type SceneForm struct {
 	// company marks the form that asks who is here, whatever spell it is for, and
 	// party one that offers the owner's other characters.
 	company, party bool
+	// first marks a company form that a spell's own question waits for.
+	first bool
 	// own checks the player's answers beyond what their fields say.
 	own    func(SceneAnswers) error
 	answer func(SceneAnswers) (*SceneRuling, error)
@@ -374,8 +376,9 @@ func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err != nil {
 			return nil, err
 		}
-		// Who is here matters only to a spell that looks for someone.
-		if form != nil && (!form.company || looked.creatures || looked.party && form.party) {
+		// Who is here matters only to a spell that looks for someone, or whose own
+		// question waits for the answer.
+		if form != nil && (!form.company || looked.creatures || looked.party && form.party || form.first && !prepared.Preview.Available) {
 			form.Needed = form.Needed && (!form.company || !prepared.Preview.Available)
 			prepared.Preview.SceneForm = form
 		}

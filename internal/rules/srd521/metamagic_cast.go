@@ -131,7 +131,7 @@ func HasMetamagic(picks []MetamagicPick, option string) bool {
 
 // metamagicAreaSpells are the area spells whose saves and damage the shared
 // area resolver rolls, where Careful, Heightened and Empowered Spell apply.
-var metamagicAreaSpells = []string{"acid-splash", BurningHandsSpell, "circle-of-death", ConeOfColdSpell, FireballSpell, "fire-storm", FreezingSphereSpell, "ice-storm", "insect-plague", "lightning-bolt", "meteor-swarm", ShatterSpell, "sunbeam", SunburstSpell, ThunderwaveSpell, VitriolicSphereSpell}
+var metamagicAreaSpells = []string{"acid-splash", BurningHandsSpell, "circle-of-death", ConeOfColdSpell, DelayedBlastSpell, FireballSpell, "fire-storm", FreezingSphereSpell, "ice-storm", "insect-plague", "lightning-bolt", "meteor-swarm", ShatterSpell, "sunbeam", SunburstSpell, ThunderwaveSpell, VitriolicSphereSpell}
 
 // metamagicAttackSpells are the spell attacks the shared attack resolver
 // rolls, where Seeking and Empowered Spell apply.

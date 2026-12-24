@@ -127,6 +127,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 		return nil, err
 	}
 	location := *pc.CurrentLocationID
+	if err := releaseUndead(ctx, s.db, campaign, location); err != nil {
+		return nil, err
+	}
 	foes := make([]map[string]any, len(plan.Foes))
 	for i, foe := range plan.Foes {
 		id, name, err := s.stageCreature(ctx, campaign, location, foe, blocks[i], used)

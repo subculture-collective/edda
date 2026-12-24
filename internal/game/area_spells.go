@@ -158,7 +158,8 @@ type AreaRuling struct {
 	// owner's scene ruling states it; nil leaves the question open.
 	Sleepless []uuid.UUID `json:"sleepless_ids,omitzero"`
 	// Near names the creatures within 10 feet of a Wall of Fire's hot side but
-	// not in the wall. Only an owner's scene ruling states it; nil leaves the
+	// not in the wall, or within 5 feet of a conjured elemental spirit but not in
+	// its space. Only an owner's scene ruling states it; nil leaves the
 	// question open.
 	Near []uuid.UUID `json:"near_ids,omitzero"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
@@ -204,6 +205,10 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	}
 	// The spectral pack moves; the casting range doesn't hold it.
 	if spell.ID == srd521.ConjureAnimalsSpell {
+		reach = packMeasureFeet
+	}
+	// Nor a spirit or a bead whose caster has walked away from it.
+	if srd521.WaitingArea(spell.ID) {
 		reach = packMeasureFeet
 	}
 	// Neither does it hold a cloud that has rolled away.
@@ -633,6 +638,15 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	if spell.ID == srd521.WallOfFireSpell && ruling.Near == nil {
 		return nil, "The GM has to say who stands within 10 feet of the wall's hot side.", nil
 	}
+	if spell.ID == srd521.ConjureElementalSpell && ruling.Near == nil {
+		return nil, "The GM has to say who stands within 5 feet of the spirit.", nil
+	}
+	return resolveArea(ctx, database, campaign, pc, spell, ruling, enc, needDefense, lock)
+}
+
+// resolveArea is the ruling with its creatures and objects as they are now (see
+// readCohortArea).
+func resolveArea(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, ruling AreaRuling, enc *combat.Encounter, needDefense, lock bool) (*CohortArea, string, error) {
 	known, err := areaCreatures(ctx, database, campaign, pc, lock)
 	if err != nil {
 		return nil, "", err
@@ -792,6 +806,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 	}
 	switch {
+	case srd521.BeadChoice(choice):
+		return prepareBead(ctx, database, campaign, pc, plan, casting, now, lock)
 	case spell.ID == srd521.DragonsBreathSpell && choice != srd521.CohortRepeat:
 		// The recipient must be a willing character the caster can touch. It
 		// uses its own later Magic action while the caster concentrates.

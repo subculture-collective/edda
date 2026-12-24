@@ -74,7 +74,7 @@ func TestDustDeath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, speaks := SpeakDeadDeath(stats, 110); Revivable(stats, 110) != revivable || speaks != revivable {
+		if _, speaks := SpeakDeadDeath(stats, 110); Revivable(stats, 110) != revivable || speaks != revivable || LeftNoBody(stats) == revivable {
 			t.Fatalf("%s: revivable %t, speaks %t", cause, Revivable(stats, 110), speaks)
 		}
 	}

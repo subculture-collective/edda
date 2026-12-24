@@ -288,7 +288,7 @@ func wallBlows(encounter *combat.Encounter) []string {
 
 // strikeWall rolls one attack of the active creature against a wall.
 func strikeWall(encounter *combat.Encounter, npc *combat.EncounterActor, id string, ac int, dice srd521.Dice) (*srd521.AttackReceipt, error) {
-	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: npc.ID.String(), Conditions: npc.Conditions}, srd521.Combatant{ID: "wall"}, true, nil)
+	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: npc.ID.String(), Conditions: npc.Conditions}, srd521.Combatant{ID: "wall"}, true, encounter.Sees)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -433,7 +433,7 @@ func disintegrateMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, on []
 	return nil
 }
 
-// dustCreature records that a creature that Disintegrate killed left no body, so only
+// dustCreature records that a creature that Disintegrate or a Rotting Fist killed left no body, so only
 // True Resurrection brings it back.
 func dustCreature(ctx context.Context, tx pgx.Tx, campaign, creature uuid.UUID) error {
 	_, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.DeathRecordKey+`,cause}',to_jsonb($3::text)),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND properties ? '`+srd521.DeathRecordKey+`'`,

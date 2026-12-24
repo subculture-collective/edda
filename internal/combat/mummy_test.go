@@ -82,7 +82,20 @@ func TestMummyApproachesAndUsesItsFists(t *testing.T) {
 		}
 	}
 	p := &srd521.FoeStatBlock{Slug: srd521.FoeMummy, Version: v, Size: "medium"}
-	if MeleeAttack(p) != srd521.MummyRottingFist || MeleeAttackOn(p, "humanoid", srd521.Conditions{}) != "" {
-		t.Fatal("a Mummy strikes a character, not another creature")
+	if MeleeAttack(p) != srd521.MummyRottingFist || MeleeAttackOn(p, "humanoid", srd521.Conditions{}) != srd521.MummyRottingFist {
+		t.Fatal("a Mummy strikes with its Rotting Fist")
+	}
+}
+
+// A Mummy's curse on a creature other than a character stops its healing until
+// something ends it, and a second Rotting Fist adds nothing.
+func TestCurseRottingStopsHealing(t *testing.T) {
+	e, player, foe := meleeEncounter(t, 30)
+	mummy := uuid.New()
+	if !e.CurseRotting(foe, mummy) || e.CurseRotting(foe, mummy) {
+		t.Fatal("one curse")
+	}
+	if !e.HealingBlocked(foe) || e.HealingBlocked(player) {
+		t.Fatal("healing")
 	}
 }

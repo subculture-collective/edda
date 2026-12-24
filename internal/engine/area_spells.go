@@ -56,6 +56,15 @@ func (s *areaSaver) against(condition string) {
 	}
 }
 
+// hindered gives the save the Disadvantage a condition brings: a Restrained
+// creature's Dexterity saving throw has it.
+func (s *areaSaver) hindered(c srd521.Conditions, ability string) {
+	if name := c.SaveDisadvantage(ability); name != "" {
+		s.Save.Disadvantage = true
+		s.Notes = append(s.Notes, name+" gives Disadvantage")
+	}
+}
+
 // from names what gave the save Advantage or Disadvantage, as " (Brave)", or
 // is "".
 func (s *areaSaver) from() string {
@@ -108,7 +117,8 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			// spent by it, whatever the spell is: every creature save of a
 			// spell, a zone or a turn effect is built here.
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
-			s.Save.Disadvantage = actor.TakeStaggered() || (ability == "dexterity" && actor.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)))
+			s.Save.Disadvantage = actor.TakeStaggered()
+			s.hindered(actor.Conditions, ability)
 			// Bane takes its d4 off the save; Ray of Enfeeblement gives a
 			// Strength save Disadvantage.
 			s.Save.Bane = encounter.BaneOn(id)
@@ -167,6 +177,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	}
 	// Haste gives Advantage on Dexterity saving throws.
 	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
+	s.hindered(conditions, ability)
 	s.against("")
 	for _, reason := range sheet.ArmorDisadvantage(ability, "") {
 		s.Save.Disadvantage = true
@@ -1005,6 +1016,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if ruled == nil {
 		return ErrActionRefresh
 	}
+	// An area that waits hurts nobody and lights nothing as it appears.
+	if area.Waits {
+		area.Damage, area.Ignites = nil, false
+	}
 	if spell.ID == srd521.SunburstSpell {
 		if err := endSunburstDarkness(ctx, tx, campaignID, pc, plan, encounter, r); err != nil {
 			return err
@@ -1315,6 +1330,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Black Tentacles", Outcome: fmt.Sprintf("squirming tentacles fill the ruled %d-foot square, Difficult Terrain, for up to 1 minute; a creature that enters or ends its turn there saves once per turn; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.CallLightningSpell, srd521.CloudkillSpell, srd521.IncendiaryCloudSpell, srd521.WallOfFireSpell, srd521.BladeBarrierSpell, srd521.WallOfThornsSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: listAreaOutcome(encounter, plan)})
+	case srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: waitingOutcome(plan, r.SlotLevel)})
 	case srd521.IceStormSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
 	}
@@ -1456,6 +1473,14 @@ func endZone(e *combat.Encounter) {
 	// So do Black Tentacles' tentacles.
 	if e.Zone != nil && e.Zone.Spell == srd521.BlackTentaclesSpell {
 		e.EndSource(srd521.BlackTentaclesSource)
+	}
+	// Whoever the conjured spirit holds is free when it vanishes, and the bead
+	// explodes when its spell ends (explodeBead).
+	if e.Zone != nil && e.Zone.Spell == srd521.ConjureElementalSpell {
+		e.EndSource(srd521.ElementalSource)
+	}
+	if e.Zone != nil && e.Zone.Spell == srd521.DelayedBlastSpell {
+		e.Bead = e.Zone
 	}
 	e.Zone = nil
 }

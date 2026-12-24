@@ -17,6 +17,8 @@ const (
 	// did: it placed its curse, or found it already there.
 	RottingFistCursed = "rotting-fist-cursed"
 	RottingFistHeld   = "rotting-fist-already-cursed"
+	// RottingFistDust is a creature it killed.
+	RottingFistDust = "rotting-fist-dust"
 )
 
 // mummyShape checks the independent p. 309 statistics, Multiattack, Rotting

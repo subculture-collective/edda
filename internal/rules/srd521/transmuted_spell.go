@@ -29,7 +29,7 @@ func transmutedReason(cast MetamagicCast) string {
 	}
 	var types []string
 	switch cast.Spell.ID {
-	case AcidSplashSpell, BurningHandsSpell, FireballSpell, LightningBoltSpell, IceStormSpell, ThunderwaveSpell, ShatterSpell:
+	case AcidSplashSpell, BurningHandsSpell, DelayedBlastSpell, FireballSpell, LightningBoltSpell, IceStormSpell, ThunderwaveSpell, ShatterSpell:
 		area, ok := AreaSpellByID(cast.Spell.ID)
 		if ok {
 			for _, d := range area.Damage {

@@ -198,6 +198,9 @@ type AreaSpell struct {
 	// EffectExposed (Faerie Fire), EffectHypnotic (Hypnotic Pattern) and
 	// EffectFear (Fear).
 	Effect string
+	// Waits marks an area that forces no save as it appears: its damage comes
+	// later, or when the spell ends.
+	Waits bool
 }
 
 // Area effects (see AreaSpell.Effect).
@@ -281,7 +284,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 // IsCircleSpell reports a spell this file owns, or an item power, which works
 // like one.
 func IsCircleSpell(id string) bool {
-	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
+	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID, or that of the item whose power it is.
@@ -671,6 +674,10 @@ type AreaCast struct {
 	Spared []string `json:"spared,omitempty"`
 	// Sculpted are the creatures Sculpt Spells protects from the spell (Sunbeam).
 	Sculpted []string `json:"sculpted,omitempty"`
+	// Careful and Type are what Careful Spell and Transmuted Spell do to a bead
+	// that explodes later: whom it spares, and its damage type.
+	Careful []string `json:"careful,omitempty"`
+	Type    string   `json:"type,omitempty"`
 }
 
 // AreaSaveReceipt is the public account of one later save a zone or Sleep
@@ -682,7 +689,8 @@ type AreaSaveReceipt struct {
 	CreatureID   string `json:"creature_id"`
 	Creature     string `json:"creature"`
 	// Trigger is "enters", "turn-start", "turn-end" or "repeat", or "moves"
-	// for damage taken by traveling, which has no save.
+	// for damage taken by traveling, which has no save. A bead of Delayed Blast
+	// Fireball adds BeadExplodes and BeadIgnites.
 	Trigger   string   `json:"trigger"`
 	Success   bool     `json:"success"`
 	Feet      int      `json:"feet,omitempty"`

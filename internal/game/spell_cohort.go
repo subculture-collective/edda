@@ -77,6 +77,8 @@ type CohortTarget struct {
 	// Instance is the condition instance a Lesser Restoration target names, or
 	// the ability whose reductions a Greater Restoration target ends.
 	Instance string
+	// Summon is the kind of undead a cast that reasserts control would keep.
+	Summon string
 }
 
 // CohortFinding is one sensed or located fact, disclosed only on confirmation.
@@ -139,11 +141,14 @@ type CohortPlan struct {
 	Illusion        *srd521.MinorIllusionRuling
 	Focus           HeldFocus
 	// SpeciesMaterial supplies this cast's unpriced Material component.
-	SpeciesMaterial  bool
-	SurfaceThought   *SurfaceThought
-	Spell            srd521.CohortSpell
-	Choice           string
-	Level            int
+	SpeciesMaterial bool
+	SurfaceThought  *SurfaceThought
+	Spell           srd521.CohortSpell
+	Choice          string
+	Level           int
+	// Slot is the slot level of a Create Undead cast, which sets how many
+	// creatures it keeps.
+	Slot             int
 	MaxTargets       int
 	Targets          []CohortTarget
 	Findings         []CohortFinding
@@ -151,6 +156,7 @@ type CohortPlan struct {
 	Holding          *CoinHolding
 	Message          *MessageState
 	WordsPair        *WordsPair
+	Bead             *BeadPlan
 	MagicAura        *MagicAuraPlan
 	Sending          *SendingState
 	Script           *ScriptPlan
@@ -274,6 +280,18 @@ type CohortMetamagic struct {
 	// Caster is the caster's sheet during the confirmation, for the options
 	// that read its Charisma.
 	Caster *srd521.CharacterSheet `json:"-"`
+}
+
+// Targets are the creatures the option names.
+func (m *CohortMetamagic) Targets(option string) []string {
+	if m != nil {
+		for _, p := range m.Picks {
+			if p.Option == option {
+				return p.Targets
+			}
+		}
+	}
+	return nil
 }
 
 // Has reports a chosen option.
@@ -567,6 +585,14 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		}
 		return nil
 	}
+	// Making the bead explode ends your own spell, on your turn. Whoever touches
+	// it does so with its own movement or turn.
+	if s.Cohort.Choice == srd521.BeadExplode {
+		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+			return errors.New("command refused: you end the spell on your turn, while you are not Incapacitated")
+		}
+		return nil
+	}
 	// Leaving stone is 5 feet of movement; being thrown out of it costs nothing.
 	if s.Cohort.Choice == srd521.MeldLeave {
 		if encounter.Active().ID != actor || encounter.Budget.Movement < srd521.MeldExitFeet {
@@ -579,7 +605,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		return nil
 	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
-	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
+	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.BeadTouch || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
 	}
 	// Letting go of a Flame Blade takes no action.
@@ -639,6 +665,15 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	if p.Metamagic.Has("heightened-spell") && srd521.IsHoldSpell(p.Spell.ID) &&
 		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
 		return nil, false
+	}
+	if p.Spell.ID == srd521.CreateUndeadSpell && p.Choice == srd521.CohortReassert {
+		kinds := make([]string, len(out))
+		for i, t := range out {
+			kinds[i] = t.Summon
+		}
+		if !srd521.CreateUndeadReasserts(kinds, p.Slot) {
+			return nil, false
+		}
 	}
 	if p.Spell.ID == srd521.DispelMagicLow && p.dispelRefused(out[0].ID) != "" {
 		return nil, false
@@ -928,31 +963,31 @@ func MagicWeaponBonus(properties []byte, now int) int {
 	return stored.Effect.Bonus
 }
 
-// platinumRings counts the platinum rings a character has that are worth 50 GP or
-// more. Edda has no slot for an ordinary ring, so whoever has one wears it for a
-// Warding Bond. A name or a focus is not a price.
-func platinumRings(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (int, error) {
+// ownedComponents counts the priced components a character has that are worth minGP
+// or more, such as the platinum rings of a Warding Bond: Edda has no slot for an
+// ordinary ring, so whoever has one wears it. A name or a focus is not a price.
+func ownedComponents(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, id string, minGP int, lock bool) (int, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT quantity,properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.PlatinumRingID)
+	rows, err := database.Query(ctx, `SELECT quantity,properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, id)
 	if err != nil {
 		return 0, err
 	}
 	defer rows.Close()
-	rings := 0
+	owned := 0
 	for rows.Next() {
 		var quantity, value int
 		var raw []byte
 		if err := rows.Scan(&quantity, &raw); err != nil {
 			return 0, err
 		}
-		if json.Unmarshal(raw, &value) == nil && value >= srd521.PlatinumRingMinGP {
-			rings += quantity
+		if json.Unmarshal(raw, &value) == nil && value >= minGP {
+			owned += quantity
 		}
 	}
-	return rings, rows.Err()
+	return owned, rows.Err()
 }
 
 var compassDirections = []string{"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down"}
@@ -1317,11 +1352,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
-		if srd521.IsCircleSpell(plan.Spell.ID) {
-			return circleExcluded(plan, encounter, pc, t, other)
-		}
 		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell {
 			return false // These targets are spaces, or were read from the encounter.
+		}
+		if srd521.IsCircleSpell(plan.Spell.ID) {
+			return circleExcluded(plan, encounter, pc, t, other)
 		}
 		switch plan.Spell.ID {
 		case srd521.MeldStoneSpell:
@@ -1476,6 +1511,7 @@ var cohortRules = map[string]string{
 	srd521.FindSteedSpell:                 "A Large Otherworldly Steed (Celestial, Fey or Fiend) appears in an unoccupied space within 30 feet that the GM has ruled. It fights as your ally, takes its turn right after yours and can be ridden. It has AC 10 + the slot level and 5 + 10 per slot level Hit Points, flies from a level 4 slot, and heals with you when a level 1+ spell heals you within 5 feet of it. Casting again replaces it.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",
 	srd521.AnimateDeadSpell:               "Casting takes 1 minute. Choose a pile of bones or a corpse of a Medium or Small Humanoid within 10 feet: it becomes a Skeleton (bones) or a Zombie (corpse) under your control for 24 hours, and joins your encounters on your side. On your turn, a Bonus Action commands every one of them within 60 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast on up to four of your creatures before your control ends to keep it another 24 hours. Each slot level above 3 adds two creatures. Remains under Gentle Repose can't become Undead.",
+	srd521.CreateUndeadSpell:              "Casting takes 1 minute, and works only at night (18:00 to 06:00). Choose corpses of Medium or Small Humanoids within 10 feet, with a black onyx stone worth 150+ GP for each one, which isn't used up: each becomes a Ghoul under your control for 24 hours, and joins your encounters on your side. A level 6 slot raises up to three Ghouls, level 7 four, level 8 five and level 9 six. A level 8 slot can raise two Ghasts or two Wights instead, and a level 9 slot three of either or two Mummies. On your turn, a Bonus Action commands every one of them within 120 feet: attack, or dodge; with no command each takes the Dodge action. Reassert: cast before your control ends on up to three of your creatures, or on as many Ghouls as the slot would raise, to keep it another 24 hours. Remains under Gentle Repose can't become Undead.",
 	srd521.GeasSpell:                      "Casting takes 1 minute. A creature you see within 60 feet that understands your spoken command makes a Wisdom saving throw or is Charmed by you: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, until ended with level 9. A creature that can't understand you succeeds, and a command that would mean certain death ends the spell. Outside encounters only. When the GM declares that it acted directly against the command, it takes 5d10 Psychic damage, at most once each day.",
 	srd521.DaylightSpell:                  "Sunlight fills a 60-foot-radius Sphere of Bright Light at a ruled point within 60 feet, with Dim Light 60 feet beyond, for 1 hour; or a 60-foot Emanation from a ruled object nobody wears or carries, which an opaque cover blocks. It dispels your Darkness of level 3 or lower that it overlaps.",
 	srd521.BeaconOfHopeSpell:              "Any number of creatures within 30 feet, Concentration up to 1 minute: each has Advantage on Wisdom saving throws and Death Saving Throws and regains the most Hit Points possible from any healing. In an encounter you choose yourself and the allies on your side.",
@@ -2243,8 +2279,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.RevivifyDiamondID, srd521.RaiseDeadDiamondMinGP, lock); err == nil && plan.Material == nil {
 			blocked = "Raise Dead consumes a diamond you own recorded at 500 GP or more."
 		}
-	case spell.ID == srd521.AnimateDeadSpell:
-		err = prepareAnimateDead(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
+	case spell.ID == srd521.AnimateDeadSpell || spell.ID == srd521.CreateUndeadSpell:
+		blocked, err = prepareRaising(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.FindFamiliarSpell:
 		blocked, err = prepareFamiliar(ctx, database, campaign, pc, plan, lock)
 	case spell.ID == srd521.GuardianOfFaithSpell:
@@ -2438,7 +2474,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		// The rings are its Material component, which an item's casting waives.
 		var own int
 		if item == nil {
-			if own, err = platinumRings(ctx, database, campaign.ID, pc.ID, lock); err != nil {
+			if own, err = ownedComponents(ctx, database, campaign.ID, pc.ID, srd521.PlatinumRingID, srd521.PlatinumRingMinGP, lock); err != nil {
 				break
 			}
 			if own == 0 {
@@ -2450,7 +2486,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			ringed := item != nil || own > 1
 			if !ringed {
 				var theirs int
-				if theirs, err = platinumRings(ctx, database, campaign.ID, t.ID, lock); err != nil {
+				if theirs, err = ownedComponents(ctx, database, campaign.ID, t.ID, srd521.PlatinumRingID, srd521.PlatinumRingMinGP, lock); err != nil {
 					break
 				}
 				ringed = theirs > 0
@@ -2528,6 +2564,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if err != nil {
 		return nil, err
+	}
+	if endsBead(casting, spell, choice, intent.SlotLevel, now) {
+		blocked = beadFirst
 	}
 	if blocked == "" && spell.ID == srd521.DarknessSpell {
 		blocked = prepareDarknessInDaylight(pc, plan, intent.SlotLevel, now)
@@ -2635,8 +2674,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 				blocked = "Rain requires a known physical flame exposure ruling before igniting this object."
 			}
 		}
-		if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Ignites && plan.Area != nil {
-			for _, t := range plan.Area.Objects {
+		if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Ignites && plan.Area != nil && (!area.Waits || plan.Bead != nil) {
+			objects := plan.Area.Objects
+			if plan.Bead != nil && plan.Bead.Landing != nil {
+				objects = slices.Concat(objects, plan.Bead.Landing.Objects)
+			}
+			for _, t := range objects {
 				if t.Burning {
 					continue
 				}
@@ -2716,7 +2759,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			label += " (known creature)"
 		case "remains":
 			label += " (remains; touch)"
-			if spell.ID == srd521.AnimateDeadSpell || spell.ID == srd521.SpeakDeadSpell {
+			if spell.ID == srd521.AnimateDeadSpell || spell.ID == srd521.CreateUndeadSpell || spell.ID == srd521.SpeakDeadSpell {
 				label = t.Name + " (remains)"
 			}
 		case "summon":
@@ -2893,6 +2936,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.WordsPair != nil {
 		revision = append(revision, *plan.WordsPair)
+	}
+	if plan.Bead != nil {
+		revision = append(revision, *plan.Bead)
 	}
 	if magicRevision != "" {
 		revision = append(revision, magicRevision)
@@ -3127,6 +3173,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = []string{"Change your active Alter Self form as a Magic action. The concentration deadline stays the same."}
 		}
 		switch choice {
+		case srd521.BeadExplode, srd521.BeadTouch:
+			preview.Options = plan.beadOptions(sheet)
 		case srd521.MeldLeave:
 			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.MeldExitFeet}}
 		case srd521.StoryStep:

@@ -47,7 +47,6 @@ func confirmOilDouse(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 			return nil, ErrActionRefresh
 		}
 		saver.Save.Advantage = enc.DodgingOnDexSave(target.ID) || enc.Hasted(target.ID)
-		saver.Save.Disadvantage = saver.Save.Disadvantage || actor.Conditions.SaveDisadvantage("dexterity") != ""
 		if term, ok := srd521.ExhaustionTerm(actor.Exhaustion); ok {
 			saver.Save.Modifier += term.Value
 		}

@@ -142,7 +142,7 @@ func CastDealsDamage(id string) bool {
 	}
 	if area, ok := AreaSpellByID(id); ok && len(area.Damage) > 0 {
 		// These roll their damage on later turns or for another creature.
-		return id != FlamingSphereSpell && id != DragonsBreathSpell
+		return id != FlamingSphereSpell && id != DragonsBreathSpell && !area.Waits
 	}
 	return slices.Contains(otherDamageSpells, id)
 }

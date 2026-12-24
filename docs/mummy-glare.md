@@ -25,8 +25,10 @@ Edda plays the Mummy's actions against one character alone.
   Multiattack, so there is no Glare.
 - A Dazed Mummy out of reach uses the Glare and does not move.
 - An Opportunity Attack is one Fist.
-- Among several creatures the Mummy takes no action on its turn, because the
+- Among several creatures a hostile Mummy takes no action on its turn, because the
   Glare's target is not supported there. It never strikes another creature.
+- A Mummy that a character raised with [Create Undead](summons.md#create-undead-1586-1589)
+  takes its Multiattack against a foe ruled within 5 feet of it, on its master's command.
 
 ## Rotting Fist
 
@@ -42,6 +44,8 @@ Necrotic damage. Both damage types are one hit.
   don't help it. Death Ward does: the character has 1 Hit Point, and the curse.
   The death's recorded cause is `dust`. Revivify, Raise Dead and Speak with Dead
   refuse it, because no body is left.
+- **Foes.** A raised Mummy's Fist turns a foe it kills to dust. One that lives can't regain
+  Hit Points until the fight ends; its curse isn't saved.
 - A Fist that hits a character already at 0 Hit Points did not reduce it to 0. It
   causes failed Death Saving Throws as usual.
 
@@ -57,7 +61,8 @@ senses are checked, and range alone is not enough.
 The target makes a Wisdom saving throw against DC 11. On a failure the Frightened
 condition lasts until the end of **this Mummy's next turn**, not the target's. On a
 success the saved campaign clock starts 24 hours of immunity to this Mummy's Glare.
-Another Mummy is another source, and other characters don't share the immunity.
+Another Mummy is another source, and other characters don't share the immunity. A foe
+that a raised Mummy glares at saves and gains the immunity in the same way.
 
 The web and terminal results show the rolls and outcomes, not the private immunity
 records.

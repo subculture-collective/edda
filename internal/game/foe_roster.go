@@ -243,8 +243,8 @@ func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign doma
 }
 
 // RosterBlock is the pinned stat block of a creature whose
-// npcs.properties.srd521_target names a roster foe, or nil for any other
-// creature. A roster ruling whose record no longer matches is an error.
+// npcs.properties.srd521_target names a roster foe, a summoned one included, or
+// nil for any other creature. A roster ruling whose record no longer matches is an error.
 func RosterBlock(target []byte) (*srd521.Monster, error) {
 	_, m, err := RosterFoe(target)
 	return m, err
@@ -256,7 +256,7 @@ func RosterFoe(target []byte) (*srd521.FoeStatBlock, *srd521.Monster, error) {
 		Profile string               `json:"profile"`
 		Foe     *srd521.FoeStatBlock `json:"foe"`
 	}
-	if len(target) == 0 || json.Unmarshal(target, &ruling) != nil || ruling.Profile != srd521.FoeProfile {
+	if len(target) == 0 || json.Unmarshal(target, &ruling) != nil || ruling.Profile != srd521.FoeProfile && (ruling.Profile != summonTargetProfile || ruling.Foe == nil) {
 		return nil, nil, nil
 	}
 	if ruling.Foe == nil {

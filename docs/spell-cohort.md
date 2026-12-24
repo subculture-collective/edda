@@ -1014,6 +1014,42 @@ Two answers of the owner are new, both on the caster:
 
 Tests: `list_spells_test.go` and `list_spells_integration_test.go`.
 
+## A spirit that seizes and a bead that waits
+
+Two areas that force no save when they appear. Source: SRD 5.2.1 PDF pp. 118-119 and 122,
+CC-BY-4.0; the facts and restrictions are Edda adaptations. Items: #1850-#1852 and
+#1283-#1285. Code: `waiting_spells.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `spell_effects.go` in `internal/combat`.
+
+| Spell | Resolves as |
+|---|---|
+| Conjure Elemental (5, Druid, Wizard) | Concentration up to 10 minutes. The choice is the element: `elemental-air` (Lightning), `elemental-earth` (Thunder), `elemental-fire` (Fire) or `elemental-water` (Cold). The spirit doesn't move. While it holds nobody, a creature that the caster can see makes a Dexterity save when it enters the spirit's space or starts its turn within 5 feet of it. On a failure it takes 8d8 damage and is Restrained. It saves again at the start of each of its turns: 4d8 damage on a failure, and free on a success. Both gain 1d8 for each slot level above 5. |
+| Delayed Blast Fireball (7, Sorcerer, Wizard) | Concentration up to 1 minute. The bead explodes when the spell ends: 12d6 Fire damage within 20 feet, or half on a Dexterity save. It gains 1d6 each time the caster's turn ends, and 1d6 for each slot level above 7. Flammable objects that nobody wears or carries start burning. |
+
+- **The spirit** spares the caster and their allies. `conjure-elemental:spare-creature` also
+  spares creatures that the caster names.
+- **The bead** has two later uses, both without an action or a slot. `detonate` ends the spell.
+  `touch-bead` asks who touches it and what they do with it: on a failed Dexterity save it
+  explodes, and on a success the creature leaves it or throws it up to 40 feet.
+- **In a fight** the bead also explodes when its caster loses Concentration or its minute runs
+  out. Outside a fight it grows by 1d6 every 6 seconds.
+- **Features.** Careful Spell, Sculpt Spells and Transmuted Spell are chosen at the cast and
+  apply when the bead explodes. Empowered Spell and Heightened Spell are refused, since the
+  cast rolls no damage and no save. Empowered Evocation adds to the explosion.
+- While a bead glows, its caster can't start another Concentration spell, a Ritual or a long
+  casting. They make the bead explode first.
+
+Limits:
+
+- Outside a fight a bead whose spell runs out or is broken explodes only in the story.
+- An explosion uses the last ruling of who stands around the bead. In a fight it hurts only
+  creatures of that fight, and it doesn't happen when the same action ends the fight.
+- A thrown bead's landing asks nobody for cover.
+- The spirit's hold has no Escape action, as in the SRD.
+
+Tests: `waiting_spells_test.go` in `internal/rules/srd521` and `internal/combat`, and
+`waiting_spells_integration_test.go`.
+
 ## Mass Heal, Regenerate and the Resurrections
 
 - **Mass Heal** shares 700 Hit Points in the order the creatures are chosen:

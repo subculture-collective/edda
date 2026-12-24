@@ -604,6 +604,9 @@ type Encounter struct {
 	// Timed are condition instances a spell ends on its own schedule.
 	Zone *SpellZone `json:"zone,omitempty"`
 	Hail *SpellHail `json:"hail,omitempty"`
+	// Bead is a Delayed Blast Fireball whose spell has ended and that is about to
+	// explode.
+	Bead *SpellZone `json:"bead,omitempty"`
 	// Ground lists the zones no Concentration owns, which end after a span of
 	// rounds: Grease and Zone of Truth. They are read beside Zone and never
 	// replace it; a new cast of the same spell replaces its earlier one.
@@ -1629,13 +1632,18 @@ func (a EncounterActor) CanApproach(creature string) string {
 }
 
 // Sees is the declared scene ruling on whether observer has line of sight to
-// creature, ignoring conditions. In this two-actor fixture sight is
-// symmetric; a creature outside the encounter or an unresolved ruling is
-// unknown.
+// creature, ignoring conditions. Sight is symmetric; a creature outside the
+// encounter or an unresolved ruling is unknown. Edda keeps no ruling between two
+// creatures other than the player: they see each other unless something parts them.
 func (e *Encounter) Sees(observer, creature string) (bool, bool) {
 	known := false
 	for _, a := range e.Actors {
 		known = known || a.ID.String() == creature
+	}
+	if player := e.player().ID.String(); known && observer != creature && observer != player && creature != player {
+		from, err := uuid.Parse(observer)
+		to, toErr := uuid.Parse(creature)
+		return err == nil && toErr == nil && !e.Parted(from, to), err == nil && toErr == nil
 	}
 	space := e.spaceBetween(observer, creature)
 	if !known || observer == creature || space == nil || space.LineOfSight == nil {

@@ -241,6 +241,11 @@ func confirmRemoveCurse(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pl
 				return err
 			}
 		}
+		if curse.Kind == combat.TurnEffectRottingFist {
+			names = append(names, "Rotting Fist")
+			r.SourceIDs = append(r.SourceIDs, srd521.RottingFistSource)
+			continue
+		}
 		ended(srd521.BestowCurseSpell, "Bestow Curse")
 	}
 	freed := "is freed from every curse on it: " + strings.Join(names, ", ")

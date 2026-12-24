@@ -24,6 +24,10 @@ func prepareConjured(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if plan.Choice != srd521.ConjurePackMove {
 		plan.Targets = nil
 		for _, a := range enc.Actors {
+			// An elemental spirit leaves your allies alone by itself.
+			if a.Ally && plan.Spell.ID == srd521.ConjureElementalSpell {
+				continue
+			}
 			if a.ID != pc.ID && slices.Contains(enc.Zone.Spared, a.ID) == (plan.Choice == srd521.ConjuredForce) {
 				plan.Targets = append(plan.Targets, CohortTarget{ID: a.ID, Kind: "creature", Name: a.Name})
 			}

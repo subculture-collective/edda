@@ -7,6 +7,10 @@ import (
 	"github.com/google/uuid"
 )
 
+// rottingFistRounds outlasts any fight: only something that ends curses ends this
+// one.
+const rottingFistRounds = 24 * 60 * 10
+
 // MummyGlareTarget is the creature the active Mummy can use Dreadful Glare on
 // as its Action, or uuid.Nil.
 func (e *Encounter) MummyGlareTarget() uuid.UUID {
@@ -46,4 +50,14 @@ func (e *Encounter) SpendMummyGlare(target uuid.UUID) error {
 	}
 	e.Budget.Acted = true
 	return nil
+}
+
+// CurseRotting puts a Rotting Fist's curse on a creature other than the player and
+// reports whether it is new.
+func (e *Encounter) CurseRotting(target, mummy uuid.UUID) bool {
+	if e.turnEffectOn(target, TurnEffectRottingFist) != nil {
+		return false
+	}
+	e.AddTurnEffect(TurnEffect{ID: uuid.NewString(), Kind: TurnEffectRottingFist, Spell: srd521.MummyRottingFist, CasterID: mummy, TargetID: target}, rottingFistRounds)
+	return true
 }

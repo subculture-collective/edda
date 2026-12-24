@@ -2,23 +2,30 @@
 
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
-the spell names. Animate Dead, Find Familiar and Find Steed make them. SRD 5.2.1 PDF
-pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
+the spell names. Animate Dead, Create Undead, Find Familiar and Find Steed make them.
+SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
+345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
 ## Data model
 
 - The creature is an ordinary NPC row. Its `srd521_summon` property
-  (`srd521.Summon`, profile `summon-v1`) names the kind (`skeleton` or
-  `zombie`), the pinned record revision, the source spell, the caster, the
+  (`srd521.Summon`, profile `summon-v1`) names the kind (`skeleton`, `zombie`,
+  `ghoul` and so on), the pinned record revision, the source spell, the caster, the
   cast and `controlled_until`, the campaign second the caster's control ends.
   It is read strictly: an unknown field, another source or a stale revision
   fails closed.
 - Its `srd521_target` ruling has profile `summon-v1`, `side: "ally"`, the
   caster as `actor_id`, and a distance, line of sight and cover. The GM may add
-  `within_5_feet` as for any ally.
+  `within_5_feet` as for any ally. A creature that Create Undead made also has a
+  `foe` block, because its statistics are those of the [foe roster](foe-roster.md).
 - Outside an encounter only the row exists. A creature whose control has ended
   is neither an ally nor a target.
+- The character sheet lists raised undead that obey the character
+  (`undead:animate-dead` and `undead:create-undead`), with the time left.
+- **When control ends** the creature stays. It loses its bond the next time the
+  storyteller starts a fight or moves the character away, and can then be a foe. The
+  storyteller is told which undead still obey the character and which don't.
 
 ## Encounters
 
@@ -28,8 +35,8 @@ pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
 - It uses the ally route of [multi-creature encounters](multi-creature-encounters.md):
   never a target or the focus, and it attacks only a foe ruled within 5 feet of
   it. It attacks with its own melee attack: the Skeleton's Shortsword, the
-  Zombie's Slam or an [invested familiar's](#investment-of-the-chain-master-1546-1548-1550)
-  attack.
+  Zombie's Slam, an [invested familiar's](#investment-of-the-chain-master-1546-1548-1550)
+  attack, or the attacks of an undead that [Create Undead](#create-undead-1586-1589) made.
 - With no command it takes the Dodge action. Attacks against a Dodging ally
   have Disadvantage while it is not Incapacitated, its Speed is not 0 and its
   conditions let it see the attacker. Edda keeps no sight ruling between two
@@ -63,6 +70,49 @@ pp. 108, 130, 300, 316, 325-326, 343-344 and 345-364, adapted; see the
   player's Animate Dead creatures in the encounter ruled within 60 feet. The
   command lasts until the encounter ends. General commands outside an
   encounter, such as guarding a corridor, are not modelled.
+
+## Create Undead (#1586-#1589)
+
+- Cohort spell `create-undead`: level 6, for the Cleric, the Warlock and the Wizard.
+  1 minute, 10 feet, V, S, M: one black onyx stone worth 150+ GP for each corpse. The
+  stones aren't used up. A scroll needs none.
+- **Night.** It can be cast only from 18:00 to 06:00 on the campaign clock.
+- **Creation.** Its targets are corpses of Medium or Small Humanoids within 10 feet, with
+  the same questions about the remains as Animate Dead. Bones, dust and remains under a
+  live Gentle Repose are not offered. Each corpse becomes a creature with the Hit Points
+  and stat block of the foe roster.
+
+  | Slot | Ghouls | Ghasts (`raise-ghasts`) | Wights (`raise-wights`) | Mummies (`raise-mummies`) |
+  |---|---|---|---|---|
+  | 6 | 3 | – | – | – |
+  | 7 | 4 | – | – | – |
+  | 8 | 5 | 2 | 2 | – |
+  | 9 | 6 | 3 | 3 | 2 |
+
+- **Control renewal.** `reassert` targets the caster's own Create Undead creatures within
+  10 feet: up to three of any kind, or as many Ghouls as the slot raises. Each gets
+  another 24 hours from the end of the casting. A creature whose control ends during that
+  minute can still be chosen, because control counts from when the casting begins. The
+  same goes for Animate Dead.
+- **Command.** `combat-command-undead` with entry `create-undead:attack` or
+  `create-undead:dodge` is a Bonus Action for every Create Undead creature within 120
+  feet. Animate Dead's creatures take a command of their own.
+- **What they do in a fight:**
+  - A Ghoul or a Ghast makes one Claw attack, which paralyzes a foe that fails its save.
+    It bites a foe that is Paralyzed or Undead: a Ghoul twice, a Ghast once.
+  - A Wight makes two Necrotic Sword attacks.
+  - A Mummy uses two Rotting Fists and its Dreadful Glare on a foe beside it. A foe that a
+    Fist kills turns to dust, and one that lives can't regain Hit Points until the fight
+    ends.
+  - A Ghast's [Stench](ghast-stench.md) reaches everyone who starts a turn beside it, its
+    own master included.
+
+Limits: an ally attacks only within 5 feet. A Wight makes no Life Drain or Longbow attack.
+Rotting Fist doesn't lower a foe's Hit Point maximum. A general command, such as guarding a
+corridor, isn't modelled.
+
+Tests: `create_undead_test.go` in `internal/rules/srd521`, `mummy_test.go` in
+`internal/combat` and `create_undead_integration_test.go`.
 
 ## Small creatures (#1648-#1673, #1675-#1677)
 
@@ -219,9 +269,9 @@ uses it: no offered form forces a saving throw.
 - Concentration-bound summons: no supported spell makes one yet.
 - The Skeleton's Shortbow is a rule function only: Edda has no ruled distance
   between two NPCs, so an ally attacks only within 5 feet.
-- The TUI has no command entry for the Bonus Action commands; the web offers
-  Animate Dead's to a caster with the spell and the familiar's to a Warlock
-  with the invocation.
+- The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
+  the invocation. Both command raised undead: the web's action list, and
+  `/fight animate-dead attack|dodge` and `/fight create-undead attack|dodge`.
 
 ## Offline spell-created creature catalogue (#184)
 

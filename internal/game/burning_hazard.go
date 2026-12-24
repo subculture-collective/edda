@@ -171,6 +171,15 @@ func ValidIgnitionSource(ctx context.Context, db statedb.DBTX, campaign, object,
 		var payload struct {
 			Receipt *srd521.CohortCastReceipt `json:"receipt"`
 		}
+		// A bead that exploded as its spell ended has no cast of its own.
+		var areas struct {
+			Saves []srd521.AreaSaveReceipt `json:"spell_area_saves"`
+		}
+		if json.Unmarshal(call.Result, &areas) == nil && slices.ContainsFunc(areas.Saves, func(s srd521.AreaSaveReceipt) bool {
+			return s.RulesVersion == "srd-5.2.1" && s.Trigger == srd521.BeadIgnites && s.CreatureID == object.String() && slices.Contains(s.SourceIDs, srd521.SourceID(srd521.DelayedBlastSpell))
+		}) {
+			committed = true
+		}
 		if json.Unmarshal(call.Result, &payload) != nil || payload.Receipt == nil {
 			continue
 		}
