@@ -115,12 +115,13 @@ tasks:
   test:
     desc: Run all tests
     cmds:
-      - go test ./...
+      # srd521 alone takes 6 to 10 minutes on the home CI runners, and Go stops a package after 10 by default.
+      - go test -timeout 20m ./...
 
   verify:
     desc: Run backend tests and production frontend build
     cmds:
-      - go test ./...
+      - go test -timeout 20m ./...
       - pnpm --dir frontend build
 
   test:unit:
