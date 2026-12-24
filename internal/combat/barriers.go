@@ -9,7 +9,8 @@ import (
 )
 
 // Barrier is a spell of the player that stops some creatures, or some spells, 10
-// feet around its middle: Magic Circle, Antilife Shell and Globe of Invulnerability.
+// feet around its middle: Magic Circle, Antilife Shell and Globe of Invulnerability. A
+// Faithful Hound is one too (hound.go), which reaches less far and stops nobody.
 // The caster's record of the spell says what it is and who was inside at first. While
 // the fight lasts, the fight says who is.
 type Barrier struct {
@@ -17,6 +18,8 @@ type Barrier struct {
 	Spell  string    `json:"spell"`
 	Label  string    `json:"label"`
 	Slot   int       `json:"slot,omitempty"`
+	// Reach is how far it reaches from its middle, or 0 for the 10 feet of the others.
+	Reach int `json:"reach,omitempty"`
 	// Keeps marks a Magic Circle cast in reverse, which keeps creatures in.
 	Keeps bool `json:"keeps,omitempty"`
 	// Stops are the creatures of the fight that it stops, and Inside those inside it.
@@ -48,7 +51,13 @@ func (b *Barrier) put(id uuid.UUID, inside bool) {
 }
 
 // reaches reports a point inside it that is feet from its middle.
-func reaches(feet int) bool { return max(feet, -feet) <= srd521.BarrierFeet }
+func (b Barrier) reaches(feet int) bool {
+	reach := srd521.BarrierFeet
+	if b.Reach > 0 {
+		reach = b.Reach
+	}
+	return max(feet, -feet) <= reach
+}
 
 // SetBarriers puts the barriers that stand now around the creatures of the fight. One
 // that the fight already knows keeps its middle and who is inside.
@@ -95,13 +104,17 @@ func centre(player bool, in, out, radius int) *int {
 }
 
 // place works out where the middle of a barrier is from who is inside it, or who is
-// inside one with its caster in the middle.
+// inside one with its caster in the middle. A hound is beside its caster until the
+// player sends it elsewhere.
 func (e *Encounter) place(b *Barrier) {
 	player := e.player().ID
+	if b.Spell == srd521.FaithfulHoundSpell {
+		b.put(player, true)
+	}
 	if b.Spell != srd521.MagicCircleSpell && b.has(player) {
 		for _, foe := range e.Foes() {
 			if d := e.DistanceTo(foe.ID); d >= 0 {
-				b.put(foe.ID, reaches(d))
+				b.put(foe.ID, b.reaches(d))
 			}
 		}
 		b.Middle = new(int)
@@ -129,7 +142,7 @@ func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int,
 		middle, stops := *b.Middle, slices.Contains(b.Stops, foe)
 		switch {
 		case mover != player || b.follows():
-			was, is := reaches(from-middle), reaches(to-middle)
+			was, is := b.reaches(from-middle), b.reaches(to-middle)
 			switch {
 			case was == is:
 				continue
@@ -142,7 +155,7 @@ func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int,
 		default:
 			middle += to - from
 			b.Middle = &middle
-			b.put(player, reaches(middle))
+			b.put(player, b.reaches(middle))
 		}
 	}
 	return out, nil

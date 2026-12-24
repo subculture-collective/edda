@@ -874,7 +874,7 @@ func (r *emanationRun) zoneTurnStart(ctx context.Context, encounter *combat.Enco
 			return err
 		}
 	}
-	return nil
+	return r.directedTurn(ctx, encounter)
 }
 
 // areaNarrative words the saves a zone or Sleep forced, and notes the cast that

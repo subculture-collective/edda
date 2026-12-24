@@ -179,6 +179,8 @@ func placeWardEffect(id, choice string, slot int) string {
 			out += " One that fails is Frightened with antipathy, or Charmed with sympathy."
 		}
 		return out + " It saves again when it ends its turn more than 120 feet away. A success frees it, and it can't be affected again for 1 minute."
+	case ControlWaterSpell, FaithfulHoundSpell, ProjectImageSpell:
+		return directedEffect(id, choice)
 	case PrivateSanctumSpell:
 		return fmt.Sprintf("A Cube of 5 to %d feet on each side is magically secure, in the ways the caster chose when casting.", sanctumSide(slot))
 	}
@@ -220,6 +222,14 @@ type WardStrike struct {
 	// Misleads marks the corridors of Guards and Wards, which roll a chance
 	// instead of a save.
 	Misleads bool
+	// Check is the skill that a creature rolls with Ability instead of a save, or "".
+	// Does is then what a success gives it.
+	Check string
+	// Vehicles marks the wave of Control Water, which strikes vehicles, not creatures.
+	Vehicles bool
+	// Told marks what only the storyteller sets off: in a fight Edda does it by itself,
+	// or it can't come up.
+	Told bool
 	// One says it affects only the creature that set it off, or that is in the
 	// place it guards.
 	One bool
@@ -278,7 +288,8 @@ func GlyphStores(id string) bool {
 }
 
 // Sets reports what a ward can do when something sets it off: which of its effects
-// Guards and Wards names, or "" for the others.
+// Guards and Wards names, whether a creature swims away from a whirlpool, or "" for
+// the others.
 func (s StorySpell) Sets(choice string) []string {
 	switch s.ID {
 	case GlyphSpell, SymbolSpell, AntipathySympathySpell:
@@ -289,12 +300,11 @@ func (s StorySpell) Sets(choice string) []string {
 		}
 		return []string{WardCorridors, WardStairs, WardOther}
 	}
-	return nil
+	return directedSets(s.ID, choice)
 }
 
 // Strike is what the ward does when a creature sets it off. stored is the spell in
-// a spell glyph with the slot it was cast at, and part an effect of Guards and
-// Wards.
+// a spell glyph with the slot it was cast at, and part one of those that Sets names.
 func (s StorySpell) Strike(choice string, slot int, stored string, storedSlot int, part string) (WardStrike, bool) {
 	switch s.ID {
 	case GlyphSpell:
@@ -339,7 +349,7 @@ func (s StorySpell) Strike(choice string, slot int, stored string, storedSlot in
 			}
 		}
 	}
-	return WardStrike{}, false
+	return directedStrike(s.ID, choice, part)
 }
 
 func storedStrike(id string, slot int) (WardStrike, bool) {

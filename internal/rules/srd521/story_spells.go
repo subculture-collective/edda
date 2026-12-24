@@ -101,9 +101,9 @@ type StorySpell struct {
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
-// take the caster out of the world, Dream, the wards on places, the walls and the
-// barriers.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells)
+// take the caster out of the world, Dream, the wards on places, the walls, the barriers
+// and the spells that the caster directs.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -232,7 +232,7 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id))
+	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id))
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
@@ -267,13 +267,15 @@ func (s StorySpell) Scales() bool {
 	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell || s.ID == WallOfIceSpell
 }
 
-// CheckFor is the question that decides a casting at slot.
-func (s StorySpell) CheckFor(slot int) string {
+// CheckFor is the question that decides a casting with choice at slot.
+func (s StorySpell) CheckFor(choice string, slot int) string {
 	switch s.ID {
 	case CreationSpell:
 		return fmt.Sprintf(s.Check, creationCube(slot))
 	case PrivateSanctumSpell:
 		return fmt.Sprintf(s.Check, sanctumSide(slot))
+	case ControlWaterSpell:
+		return waterCheck(choice)
 	}
 	return s.Check
 }
@@ -355,6 +357,13 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryEnterDream, "Enter the dream, if the creature sleeps now (no action)")
 	case ResilientSphereSpell:
 		use(StoryRoll, "Roll the sphere you are in (action)")
+	case ControlWaterSpell:
+		out = append(out, waterUses()...)
+		use(StorySpring, "Creatures are in your whirlpool (no action)")
+	case FaithfulHoundSpell:
+		use(StoryHound, "Move your hound up to 30 feet (Magic action)")
+	case ProjectImageSpell:
+		use(StoryImage, "Direct your image (Magic action)")
 	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
 		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
 	}
@@ -369,14 +378,16 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage:
 		return true
 	}
-	return false
+	return WaterAgain(choice) != ""
 }
 
 // StoryAgain reports a use that changes what a live concentration spell does.
-func StoryAgain(choice string) bool { return choice == StoryWeather || choice == StoryArea }
+func StoryAgain(choice string) bool {
+	return choice == StoryWeather || choice == StoryArea || WaterAgain(choice) != ""
+}
 
 // storyUseOf reports a later use this spell has.
 func storyUseOf(id, choice string) bool {

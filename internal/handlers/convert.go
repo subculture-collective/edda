@@ -481,7 +481,7 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	case domain.EndMagicTool:
 		event.Label, event.Outcome, event.Details["reason"] = "Spell ended", result.Name, result.Reason
 	case domain.SpringWardTool:
-		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Ward set off", result.Name, result.Reason, result.Results
+		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Spell took effect", result.Name, result.Reason, result.Results
 	case domain.HarmWallTool:
 		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Your wall", result.Name, result.Reason, result.Results
 	}

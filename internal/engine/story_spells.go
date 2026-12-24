@@ -100,6 +100,10 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 		cast.DC = dc
 	}
+	posted, err := postHound(plan, cast, encounter)
+	if err != nil {
+		return err
+	}
 	var raised []srd521.CohortResult
 	if spell.Wall {
 		var err error
@@ -131,7 +135,7 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		outcome += " It lasts " + srd521.TimeLeft(span) + "."
 	}
 	if spell.Ward {
-		outcome += cast.CastNotes()
+		outcome += cast.CastNotes() + posted
 	}
 	r.Results = append(append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: outcome}), raised...)
 	if !spell.Lasts() {
@@ -169,8 +173,14 @@ func storyDelay(spell string, dice srd521.Dice) (int, error) {
 
 // useStory ends, commands or changes the live story spell the target names.
 func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	live := slices.Clone(plan.Story.Live)
-	i := slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == target.ID && m.Spell == plan.Spell.ID })
+	live, cast := slices.Clone(plan.Story.Live), target.ID
+	if post, ok := houndPost(plan, target.ID); ok {
+		if err := encounter.PostHound(post.Cast, post.Beside); err != nil {
+			return ErrActionRefresh
+		}
+		cast = post.Cast
+	}
+	i := slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == cast && m.Spell == plan.Spell.ID })
 	if i < 0 {
 		return ErrActionRefresh
 	}
@@ -263,8 +273,15 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		if outcome, live, err = moveChest(ctx, tx, campaign, pc.ID, live, i, plan.Choice == srd521.StoryRecall, r.TimeAfter); err != nil {
 			return err
 		}
+	case srd521.StoryHound, srd521.StoryImage:
+		outcome = directs(plan, target, encounter)
 	default:
-		return ErrActionRefresh
+		effect := srd521.WaterAgain(plan.Choice)
+		if effect == "" {
+			return ErrActionRefresh
+		}
+		m.Choice, m.What = effect, plan.Story.Ruling.What
+		outcome = storySaid(*m) + m.Contract().EffectFor(effect, m.Slot)
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: plan.Spell.Label, Outcome: strings.TrimSuffix(outcome, ".")})
 	return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)

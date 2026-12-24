@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 238,
-   "unavailable": 37,
+   "supported": 241,
+   "unavailable": 34,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 189,
-   "supported": 694,
+   "unavailable": 172,
+   "supported": 711,
    "partial": 237
   }
  },
@@ -2922,29 +2922,28 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1860,
-     "tracker": 2153
-    },
-    {
-     "issue": 1861,
-     "tracker": 2153
-    },
-    {
-     "issue": 1862,
-     "tracker": 2153
-    },
-    {
-     "issue": 1863,
-     "tracker": 2153
-    },
-    {
-     "issue": 1864,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/directed_spells.go:ControlWaterSpell",
+     "internal/rules/srd521/directed_spells.go:WaterAgain",
+     "internal/rules/srd521/directed_spells.go:directedStrike",
+     "internal/game/directed_spells.go:StoryMagic.directedLine",
+     "internal/engine/story_spells.go:useStory",
+     "internal/engine/directed_spells.go:emanationRun.directedTurn",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/directed_spells_test.go:TestControlWaterEffects",
+     "internal/rules/srd521/directed_spells_test.go:TestDirectedStrikes",
+     "internal/tools/spring_ward_test.go:TestParseWardSpring"
+    ],
+    "integration": [
+     "internal/handlers/directed_spells_integration_test.go:TestIntegrationControlWater",
+     "internal/handlers/directed_spells_integration_test.go:TestIntegrationControlWaterInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 119
   },
   {
@@ -4443,25 +4442,30 @@
     "save.dexterity",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1873,
-     "tracker": 2153
-    },
-    {
-     "issue": 1874,
-     "tracker": 2153
-    },
-    {
-     "issue": 1875,
-     "tracker": 2153
-    },
-    {
-     "issue": 1876,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/directed_spells.go:FaithfulHoundSpell",
+     "internal/rules/srd521/directed_spells.go:directedStrike",
+     "internal/combat/hound.go:Encounter.PostHound",
+     "internal/combat/hound.go:Encounter.HoundBites",
+     "internal/game/directed_spells.go:prepareHound",
+     "internal/engine/directed_spells.go:emanationRun.directedTurn",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/directed_spells_test.go:TestDirectedStrikes",
+     "internal/rules/srd521/directed_spells_test.go:TestDirectedUses",
+     "internal/combat/hound_test.go:TestHoundPosts",
+     "internal/combat/hound_test.go:TestHoundBites",
+     "internal/combat/hound_test.go:TestHoundStaysWhereItIs"
+    ],
+    "integration": [
+     "internal/handlers/directed_spells_integration_test.go:TestIntegrationFaithfulHound",
+     "internal/handlers/directed_spells_integration_test.go:TestIntegrationFaithfulHoundInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 129
   },
   {
@@ -8443,21 +8447,26 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1950,
-     "tracker": 2153
-    },
-    {
-     "issue": 1951,
-     "tracker": 2153
-    },
-    {
-     "issue": 1952,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/directed_spells.go:ProjectImageSpell",
+     "internal/rules/srd521/directed_spells.go:directedStrike",
+     "internal/game/directed_spells.go:StoryMagic.directedLine",
+     "internal/engine/story_spells.go:useStory",
+     "internal/engine/place_wards.go:wardSpring.check",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/directed_spells_test.go:TestDirectedStrikes",
+     "internal/rules/srd521/directed_spells_test.go:TestDirectedUses",
+     "internal/tools/spring_ward_test.go:TestParseWardSpring"
+    ],
+    "integration": [
+     "internal/handlers/directed_spells_integration_test.go:TestIntegrationProjectImage"
+    ]
+   },
+   "status": "supported",
    "source_page": 156
   },
   {
@@ -11514,17 +11523,11 @@
    ]
   },
   "action.magic-repeat-or-change-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "action.magic-replace-option": {
    "status": "supported",
@@ -11585,16 +11588,11 @@
    "owners": []
   },
   "alarm.faithful-hound-bark": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "faithful-hound"
    ],
-   "owners": [
-    1873,
-    1874,
-    1875,
-    1876
-   ]
+   "owners": []
   },
   "appearance.change": {
    "status": "supported",
@@ -11671,17 +11669,11 @@
    "owners": []
   },
   "area.cube-100": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "area.cube-30": {
    "status": "supported",
@@ -12534,15 +12526,11 @@
    ]
   },
   "check.project-image-investigation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "project-image"
    ],
-   "owners": [
-    1950,
-    1951,
-    1952
-   ]
+   "owners": []
   },
   "check.silent-image-investigation": {
    "status": "partial",
@@ -12563,17 +12551,11 @@
    ]
   },
   "check.strength-athletics-escape": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "check.study-investigation-spell-dc": {
    "status": "partial",
@@ -13111,11 +13093,6 @@
     1856,
     1857,
     1858,
-    1860,
-    1861,
-    1862,
-    1863,
-    1864,
     1586,
     1587,
     1588,
@@ -13128,10 +13105,6 @@
     1305,
     1306,
     1309,
-    1873,
-    1874,
-    1875,
-    1876,
     1330,
     "F07",
     1343,
@@ -13166,9 +13139,6 @@
     1947,
     1948,
     1949,
-    1950,
-    1951,
-    1952,
     "F06",
     1391,
     1392,
@@ -13441,11 +13411,6 @@
     1851,
     1852,
     "F03",
-    1860,
-    1861,
-    1862,
-    1863,
-    1864,
     1283,
     1284,
     1285,
@@ -13468,9 +13433,6 @@
     698,
     725,
     724,
-    1950,
-    1951,
-    1952,
     1391,
     1392,
     1393,
@@ -14259,15 +14221,11 @@
    "owners": []
   },
   "control.project-image-magic-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "project-image"
    ],
-   "owners": [
-    1950,
-    1951,
-    1952
-   ]
+   "owners": []
   },
   "control.silent-image-magic-action": {
    "status": "partial",
@@ -14758,17 +14716,11 @@
    ]
   },
   "damage.control-water-whirlpool": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "damage.curse-chosen-necrotic": {
    "status": "supported",
@@ -14894,16 +14846,11 @@
    "owners": []
   },
   "damage.faithful-hound-bite": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "faithful-hound"
    ],
-   "owners": [
-    1873,
-    1874,
-    1875,
-    1876
-   ]
+   "owners": []
   },
   "damage.finger-of-death": {
    "status": "partial",
@@ -16579,15 +16526,11 @@
    "owners": []
   },
   "ending.project-image-damaged": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "project-image"
    ],
-   "owners": [
-    1950,
-    1951,
-    1952
-   ]
+   "owners": []
   },
   "ending.protection-from-poison-poisoned": {
    "status": "supported",
@@ -17132,15 +17075,11 @@
    ]
   },
   "illusion.project-image": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "project-image"
    ],
-   "owners": [
-    1950,
-    1951,
-    1952
-   ]
+   "owners": []
   },
   "illusion.seeming-appearance": {
    "status": "partial",
@@ -17679,16 +17618,11 @@
    ]
   },
   "movement.faithful-hound-magic-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "faithful-hound"
    ],
-   "owners": [
-    1873,
-    1874,
-    1875,
-    1876
-   ]
+   "owners": []
   },
   "movement.flaming-sphere-bonus-action": {
    "status": "partial",
@@ -18917,11 +18851,7 @@
     1251,
     1252,
     1253,
-    1254,
-    1873,
-    1874,
-    1875,
-    1876
+    1254
    ]
   },
   "save.dexterity-half": {
@@ -19307,11 +19237,6 @@
     "wind-wall"
    ],
    "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864,
     "F09"
    ]
   },
@@ -19946,15 +19871,11 @@
    "owners": []
   },
   "sense.project-image-through-illusion": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "project-image"
    ],
-   "owners": [
-    1950,
-    1951,
-    1952
-   ]
+   "owners": []
   },
   "sense.thoughts": {
    "status": "supported",
@@ -20287,16 +20208,11 @@
    ]
   },
   "summon.faithful-hound": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "faithful-hound"
    ],
-   "owners": [
-    1873,
-    1874,
-    1875,
-    1876
-   ]
+   "owners": []
   },
   "summon.fey-spirit-medium": {
    "status": "unavailable",
@@ -21395,56 +21311,32 @@
    "owners": []
   },
   "water.control-water-flood": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "water.control-water-part": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "water.control-water-redirect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "water.control-water-whirlpool": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-water"
    ],
-   "owners": [
-    1860,
-    1861,
-    1862,
-    1863,
-    1864
-   ]
+   "owners": []
   },
   "water.create-or-destroy-water-create": {
    "status": "supported",

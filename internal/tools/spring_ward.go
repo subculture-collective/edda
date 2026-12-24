@@ -13,16 +13,20 @@ import (
 	"github.com/google/uuid"
 )
 
-// maxWardedCreatures is how many creatures one ward takes in at once.
+// maxWardedCreatures is how many creatures one ward takes in at once, and how many
+// vehicles one wave strikes.
 const maxWardedCreatures = 10
 
-// WardSpring is a ward of the character that something in the story sets off.
-// Which tells two of the same spell apart, and Effect names one effect of Guards
-// and Wards. Character says that the ward takes in the character too.
+// WardSpring is a ward of the character, or another spell that waits for creatures,
+// that something in the story sets off. Which tells two of the same spell apart, and
+// Effect names one effect of Guards and Wards, or the attempt to swim out of a
+// whirlpool. Character says that the ward takes in the character too, and Vehicles how
+// many vehicles the wave of Control Water strikes.
 type WardSpring struct {
 	Spell, Which, Effect string
 	Creatures            []WardedCreature
 	Character            bool
+	Vehicles             int
 	Reason               string
 }
 
@@ -38,22 +42,24 @@ type WardSetter interface {
 	SpringWard(ctx context.Context, campaign, actor uuid.UUID, plan WardSpring) (map[string]any, error)
 }
 
-// wardEffects are the effects of Guards and Wards that a creature can set off.
-var wardEffects = []string{srd521.WardCorridors, srd521.WardStairs, srd521.WardOther}
+// wardEffects are the effects of Guards and Wards that a creature can set off, and the
+// attempt to swim out of Control Water's whirlpool.
+var wardEffects = []string{srd521.WardCorridors, srd521.WardStairs, srd521.WardOther, srd521.WhirlpoolSwim}
 
 // SpringWardTool returns the spring_ward tool definition and JSON schema.
 func SpringWardTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.SpringWardTool,
-		Description: "Set off a ward that the Magic lines of the Player Character section say the character has cast, such as Glyph of Warding, Symbol, Guards and Wards or Antipathy/Sympathy, when a creature in the story does what triggers it. Edda rolls the saving throws, deals the damage and keeps the conditions. Tell the result it returns. Call it only for what the player said sets the ward off, and never for a creature that the player spared. In a fight the player sets off wards on the character sheet.",
+		Description: "Set off a ward that the Magic lines of the Player Character section say the character has cast, such as Glyph of Warding, Symbol, Guards and Wards or Antipathy/Sympathy, when a creature in the story does what triggers it. Call it also when a creature is in the whirlpool of Control Water, gets close to a Faithful Hound or examines a Project Image, as that spell's Magic line says. Edda rolls the saving throws and checks, deals the damage and keeps the conditions. Tell the result it returns. Call it only for what the player said sets the ward off, and never for a creature that the player spared. In a fight the player sets off wards on the character sheet.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"spell":     map[string]any{"type": "string", "description": "The spell's name, such as Glyph of Warding."},
 				"which":     map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once."},
-				"effect":    map[string]any{"type": "string", "enum": wardEffects, "description": "Only for Guards and Wards: the corridors when a creature chooses a way there, the stairs when it is in their webs, or the other effect."},
+				"effect":    map[string]any{"type": "string", "enum": wardEffects, "description": "Only for Guards and Wards and the whirlpool of Control Water. For Guards and Wards: the corridors when a creature chooses a way there, the stairs when it is in their webs, or the other effect. For the whirlpool: swim-away when a creature takes an action to swim out of it."},
 				"creatures": storyCreatures("The creatures it takes in, the one that set it off first.", "UUID of a creature where the ward is."),
 				"character": map[string]any{"type": "boolean", "description": "Whether it takes in the player's character too."},
+				"vehicles":  map[string]any{"type": "integer", "minimum": 0, "maximum": maxWardedCreatures, "description": "Only for the wave of Control Water: how many vehicles it strikes. Leave creatures empty then."},
 				"reason":    map[string]any{"type": "string", "description": "What set it off, in a few words. The player sees it."},
 			},
 			"required":             []string{"spell", "creatures", "reason"},
@@ -80,7 +86,7 @@ func RegisterSpringWard(reg *Registry, setter WardSetter) error {
 		if err != nil {
 			return nil, err
 		}
-		return &ToolResult{Success: true, Data: data, Narrative: "A ward goes off."}, nil
+		return &ToolResult{Success: true, Data: data, Narrative: "A spell takes effect."}, nil
 	})
 }
 
@@ -102,7 +108,15 @@ func parseWardSpring(args map[string]any) (WardSpring, error) {
 	if plan.Creatures, err = parseStoryCreatures(args); err != nil {
 		return plan, err
 	}
-	if len(plan.Creatures) == 0 && !plan.Character {
+	if args["vehicles"] != nil {
+		if plan.Vehicles, err = parseIntArg(args, "vehicles"); err != nil {
+			return plan, err
+		}
+	}
+	if plan.Vehicles < 0 || plan.Vehicles > maxWardedCreatures {
+		return plan, fmt.Errorf("vehicles must be a number from 0 to %d", maxWardedCreatures)
+	}
+	if len(plan.Creatures) == 0 && !plan.Character && plan.Vehicles == 0 {
 		return plan, errors.New("say in creatures who set the ward off, or set character")
 	}
 	return plan, nil

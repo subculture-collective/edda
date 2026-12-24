@@ -24,7 +24,8 @@ import (
 const wardDayRounds = 24 * 600
 
 // wardCreature is one creature that a ward takes in. Block is its stat block, for
-// one that is neither a character nor in a fight, and that no ruling is about.
+// one that is neither a character nor in a fight, and that no ruling is about. A
+// vehicle that a wave strikes has only a name.
 type wardCreature struct {
 	ID        uuid.UUID
 	Name      string
@@ -50,6 +51,8 @@ type wardSpring struct {
 	held   []game.HeldOne
 	safe   []game.WardSafe
 	freed  []uuid.UUID
+	// saw names who saw through an illusion.
+	saw []string
 	// note is what the damage did besides to the creature it was dealt to last, and
 	// last that creature's saving throw.
 	note string
@@ -118,6 +121,17 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 			return fmt.Sprintf("rolls %d on the d100 (1 to 50): it believes it goes the opposite way from the one it chose", roll), nil
 		}
 		return fmt.Sprintf("rolls %d on the d100 (1 to 50): the fog doesn't mislead it", roll), nil
+	case s.Vehicles:
+		_, roll, err := srd521.RollCohortDice(1, 100, w.dice)
+		if err != nil {
+			return "", err
+		}
+		if roll <= srd521.WaveCapsizes {
+			return fmt.Sprintf("rolls %d on the d100 (1 to %d): it capsizes, and the wave carries it along", roll, srd521.WaveCapsizes), nil
+		}
+		return fmt.Sprintf("rolls %d on the d100 (1 to %d): it stays upright, and the wave carries it along", roll, srd521.WaveCapsizes), nil
+	case s.Check != "":
+		return w.check(c)
 	case s.Only != "" && w.kind(c) != s.Only:
 		return "is no " + capitalWord(s.Only) + ", so " + s.Name + " can't affect it", nil
 	}
@@ -177,6 +191,34 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 		return outcome + ": it is still " + capitalWord(s.Condition), nil
 	}
 	return w.hold(c, outcome)
+}
+
+// check has a creature outside a fight roll the skill of the strike against the DC of
+// the spell.
+func (w *wardSpring) check(c wardCreature) (string, error) {
+	s := w.strike
+	if c.Block == nil {
+		return "", ErrActionRefresh
+	}
+	if slices.Contains(w.ward.Ward.Saw, c.Name) {
+		return "saw through it already", nil
+	}
+	bonus, trained := c.Block.Skills[s.Check]
+	if !trained {
+		bonus = c.Block.Abilities[s.Ability[:3]].Modifier
+	}
+	_, die, err := srd521.RollCohortDice(1, 20, w.dice)
+	if err != nil {
+		return "", err
+	}
+	said := fmt.Sprintf("the %s (%s) check (%d against DC %d)", capitalWord(s.Ability), capitalWord(s.Check), die+bonus, w.ward.DC)
+	if die+bonus < w.ward.DC {
+		return "fails " + said, nil
+	}
+	if w.ward.Spell == srd521.ProjectImageSpell {
+		w.saw = append(w.saw, c.Name)
+	}
+	return "succeeds on " + said + ". " + strings.TrimSuffix(s.Does, "."), nil
 }
 
 // kind is the creature type of a creature. Every character is a Humanoid.
@@ -382,9 +424,12 @@ func (w *wardSpring) release(c wardCreature) error {
 	return game.EndWardHolds(w.ctx, w.tx, w.campaign, w.ward.Cast, []game.HeldOne{{ID: c.ID, Character: c.Character, Part: w.part}})
 }
 
-// keep records with the caster what the ward did. The damage may have changed the
-// caster's record of other holds, so it is read again.
+// keep records with the caster what the ward did, if that changed it. The damage may
+// have changed the caster's record of other holds, so it is read again.
 func (w *wardSpring) keep() error {
+	if !w.ward.Contract().Dispelled && len(w.held)+len(w.safe)+len(w.freed)+len(w.saw) == 0 {
+		return nil
+	}
 	h, _, _, err := game.ReadCasterMagic(w.ctx, w.tx, w.campaign, w.caster)
 	if err != nil {
 		return err
@@ -395,6 +440,7 @@ func (w *wardSpring) keep() error {
 	}
 	m := &h.Magic[i]
 	m.Spring(w.now, w.held, w.safe, func(one game.HeldOne) bool { return one.Part == w.part && slices.Contains(w.freed, one.ID) })
+	m.Ward.Saw = append(slices.Clone(m.Ward.Saw), w.saw...)
 	if m.Over(w.now) {
 		h.Magic = slices.Delete(h.Magic, i, i+1)
 	}
@@ -427,7 +473,7 @@ func springInFight(ctx context.Context, tx pgx.Tx, campaign, caster, location uu
 	if err != nil {
 		return err
 	}
-	r.Results = append(append(r.Results, srd521.CohortResult{Target: m.Contract().Label, Outcome: "goes off: “" + spring.What + "”"}), results...)
+	r.Results = append(append(r.Results, srd521.CohortResult{Target: m.Contract().Label, Outcome: m.GoesOff(spring.What)}), results...)
 	return nil
 }
 
@@ -582,6 +628,9 @@ func SpringWard(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan 
 	creatures := []wardCreature{}
 	for _, c := range ward.Creatures {
 		creatures = append(creatures, wardCreature{ID: c.ID, Name: c.Name, Character: c.Block == nil, Block: c.Block})
+	}
+	for i := range ward.Vehicles {
+		creatures = append(creatures, wardCreature{Name: fmt.Sprintf("Vehicle %d", i+1)})
 	}
 	results, err := w.on(creatures)
 	if err != nil {

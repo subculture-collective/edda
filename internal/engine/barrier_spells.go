@@ -20,7 +20,7 @@ import (
 // that the caster broke, and records who is inside now.
 func (r *emanationRun) syncBarriers(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, now int) error {
 	live := game.StoryMagicOn(caster.Stats, caster.Location, now)
-	barriers := game.Barriers(live, caster.Location)
+	barriers := append(game.Barriers(live, caster.Location), game.Hounds(live, caster.Location)...)
 	if len(barriers) == 0 && len(encounter.Barriers) == 0 {
 		return nil
 	}
@@ -29,6 +29,9 @@ func (r *emanationRun) syncBarriers(ctx context.Context, encounter *combat.Encou
 	}
 	for i := range barriers {
 		m := of(barriers[i].CastID)
+		if m.Barrier == nil {
+			continue
+		}
 		for _, a := range encounter.Actors {
 			kind, err := game.MagicCreatureType(ctx, r.tx, r.campaignID, a.ID, game.ChannelCreatureType(encounter, a.ID))
 			if err != nil {
@@ -42,6 +45,9 @@ func (r *emanationRun) syncBarriers(ctx context.Context, encounter *combat.Encou
 	encounter.SetBarriers(barriers)
 	for _, b := range slices.Clone(encounter.Barriers) {
 		m := of(b.CastID)
+		if m.Barrier == nil {
+			continue
+		}
 		if b.Broken {
 			over := game.OngoingSpell{Caster: caster.ID, Cast: b.CastID.String(), Spell: b.Spell}
 			if _, err := game.DispelStoryMagic(ctx, r.tx, r.campaignID, over, uuid.Nil, now); err != nil {
