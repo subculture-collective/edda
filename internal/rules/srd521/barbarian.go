@@ -107,6 +107,15 @@ func (s *CharacterSheet) WalkingSpeed() int {
 	return s.Speed.Value
 }
 
+// SpeedFeet is the character's Speed in feet: the 30-foot default when the sheet
+// derives none.
+func (s *CharacterSheet) SpeedFeet() int {
+	if s.Speed == nil {
+		return 30
+	}
+	return s.Speed.Value
+}
+
 func projectBarbarianFixture(sheet *CharacterSheet, b *Build, conditions Conditions, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	f := b.Barbarian
 	// Only the level 5 the fixture advanced to may carry a saved advancement.

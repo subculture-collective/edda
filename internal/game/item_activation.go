@@ -424,6 +424,19 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/" + srd521.FlameTongueID}
 		cost("bonus")
+	case srd521.PeriaptOfHealthID, srd521.PearlOfPowerID:
+		if reason := srd521.WornUseReason(sheet, pc.Stats, item, result.Clock); reason != "" {
+			return reason
+		}
+		plan.Encounter = true
+		does := "regain 2d4 + 2 Hit Points"
+		if item.ID == srd521.PearlOfPowerID {
+			does = fmt.Sprintf("regain an expended level %d spell slot, the highest it can give back", srd521.PearlSlot(sheet))
+		}
+		p.Options = []string{fmt.Sprintf("%s: %s. It can't be used again until the next dawn.", item.Name, does)}
+		p.Costs = []ActionCost{{ResourceID: "item-charge:" + plan.ItemID.String(), Amount: 1}}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/" + item.ID}
+		cost(srd521.ActionMagic)
 	case srd521.SpellScrollID:
 		return scrollUseReason(pc, sheet, item, p)
 	default:

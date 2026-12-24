@@ -240,8 +240,9 @@ func ApplyRangerEffects(sheet *CharacterSheet, effects []RangerEffect, recipient
 			speed = *sheet.Speed
 		}
 		speed.Derivation = append(slices.Clone(speed.Derivation), term("Longstrider", e.Potency, "spells/longstrider"))
+		before := speed.Value
 		speed.Value += e.Potency
-		sheet.Speed = &speed
+		sheet.changeSpeed(before, speed)
 	}
 	if e, ok := governingRangerEffect(effects, DarkvisionSpell, recipient, now); ok {
 		sheet.Senses = slices.DeleteFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == "darkvision" })

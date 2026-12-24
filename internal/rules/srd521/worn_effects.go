@@ -15,26 +15,34 @@ const (
 	AdamantineArmorID    = "adamantine-armor"
 	BootsOfElvenkindID   = "boots-of-elvenkind"
 	BootsOfWinterlandsID = "boots-of-the-winterlands"
+	BootsOfStridingID    = "boots-of-striding-and-springing"
+	BracersOfArcheryID   = "bracers-of-archery"
 	BroochOfShieldingID  = "brooch-of-shielding"
 	CloakOfElvenkindID   = "cloak-of-elvenkind"
 	DwarvenPlateID       = "dwarven-plate"
 	ElvenChainID         = "elven-chain"
 	EyesOfTheEagleID     = "eyes-of-the-eagle"
 	GlamouredLeatherID   = "glamoured-studded-leather"
+	GlovesOfSwimmingID   = "gloves-of-swimming-and-climbing"
 	GlovesOfThieveryID   = "gloves-of-thievery"
 	GogglesOfNightID     = "goggles-of-night"
 	IounStoneID          = "ioun-stone"
 	LuckstoneID          = "stone-of-good-luck-luckstone"
 	MithralArmorID       = "mithral-armor"
+	PearlOfPowerID       = "pearl-of-power"
 	PeriaptAgainstPoison = "periapt-of-proof-against-poison"
+	PeriaptOfHealthID    = "periapt-of-health"
+	PeriaptOfWoundsID    = "periapt-of-wound-closure"
 	RingOfEvasionID      = "ring-of-evasion"
 	RingOfFeatherFallID  = "ring-of-feather-falling"
 	RingOfFreeActionID   = "ring-of-free-action"
 	RingOfRegenerationID = "ring-of-regeneration"
 	RingOfSwimmingID     = "ring-of-swimming"
 	RingOfWarmthID       = "ring-of-warmth"
+	RobeOfEyesID         = "robe-of-eyes"
 	RobeOfStarsID        = "robe-of-stars"
 	SentinelShieldID     = "sentinel-shield"
+	SpiderSlippersID     = "slippers-of-spider-climbing"
 
 	// An Ioun Stone raises a score by iounRaise, to iounHighest at most, and
 	// MaxIounStones orbit a head at once.
@@ -62,6 +70,15 @@ func init() {
 		BroochOfShieldingID:  {attune: true, damage: "force", gives: "Resistance to Force damage while you wear it"},
 		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", gives: "Resistance to Cold damage while you wear them; walking on ice and bearing extreme cold are not played yet"},
 		RobeOfStarsID:        {attune: true, saves: 1, gives: "+1 to saving throws while you wear it; its stars and its way to the Astral Plane are not played yet"},
+
+		BootsOfStridingID:  {slot: slotFeet, attune: true, striding: true, gives: "no armor reduces your Speed while you wear them, and once on each of your turns you can jump up to 30 feet for 10 feet of movement"},
+		SpiderSlippersID:   {slot: slotFeet, attune: true, climbs: true, gives: "a Climb Speed equal to your Speed while you wear them; you move on walls and ceilings with your hands free, but not on a slippery surface, such as one covered by ice or oil"},
+		GlovesOfSwimmingID: {slot: slotGloves, attune: true, climbs: true, swims: true, gives: "a Climb Speed and a Swim Speed equal to your Speed while you wear them; the +5 to Strength (Athletics) checks made to climb or swim is not played yet"},
+		BracersOfArcheryID: {slot: slotBracers, attune: true, bows: 2, gives: "proficiency with the Longbow and Shortbow and +2 to damage rolls made with them while you wear them"},
+		RobeOfEyesID:       {attune: true, advantage: []string{AdvantageSight}, sight: 120, truesight: 120, gives: "Advantage on Wisdom (Perception) checks that rely on sight, and Darkvision and Truesight out to 120 feet, while you wear it; how a Light or a Daylight spell blinds its wearer is not played yet"},
+		PeriaptOfWoundsID:  {attune: true, mending: true, gives: "a 9 or lower on your Death Saving Throw counts as a 10 while you wear it, and each Hit Point Die you spend gives back twice as many Hit Points"},
+		PeriaptOfHealthID:  {attune: true, acts: true, charges: recharge{max: 1, full: true}, saveAgainst: ConditionPoisoned, gives: "you can take a Magic action to regain 2d4 + 2 Hit Points while you wear it, once until the next dawn, and you have Advantage on saving throws to avoid or end the Poisoned condition"},
+		PearlOfPowerID:     {attune: true, caster: true, acts: true, charges: recharge{max: 1, full: true}, gives: "you can take a Magic action to regain an expended spell slot of level 3 or lower while you carry it, once until the next dawn"},
 
 		RingOfEvasionID:      {attune: true, charges: recharge{max: 3, die: 3}, gives: "when you fail a Dexterity saving throw while you wear it, you can take a Reaction and spend 1 of its 3 charges to succeed instead; it regains 1d3 each dawn"},
 		RingOfFeatherFallID:  {attune: true, gives: "you take no damage from falling while you wear it: you descend 60 feet each round"},
@@ -132,13 +149,40 @@ func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
 			sheet.Senses = append(slices.DeleteFunc(slices.Clone(sheet.Senses), func(s SheetSense) bool { return s.ID == "darkvision" }), SheetSense{ID: "darkvision", Label: "Darkvision", Feet: feet, Source: source})
 		}
 	}
+	if e.truesight > 0 {
+		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (" + i.Name + ")", Feet: e.truesight, Source: source})
+	}
 	if e.saveAgainst != "" {
-		sheet.itemSave = map[string]Term{e.saveAgainst: {Label: i.Name, SourceID: source}}
+		if sheet.itemSave == nil {
+			sheet.itemSave = map[string]Term{}
+		}
+		if _, has := sheet.itemSave[e.saveAgainst]; !has {
+			sheet.itemSave[e.saveAgainst] = Term{Label: i.Name, SourceID: source}
+		}
 	}
 	if e.language != "" {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"item-language:" + strings.ToLower(e.language), "You know " + e.language + " (" + i.Name + ")", source, false})
 	}
 	sheet.SwimSpeed = max(sheet.SwimSpeed, e.swim)
+	if e.climbs {
+		sheet.ClimbSpeed = max(sheet.ClimbSpeed, sheet.SpeedFeet())
+	}
+	if e.swims {
+		sheet.SwimSpeed = max(sheet.SwimSpeed, sheet.SpeedFeet())
+	}
+	if i.Family == SpiderSlippersID {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"item:" + i.Family, i.Name + ": move on walls and ceilings with your hands free, but not on ice, oil or another slippery surface", source, false})
+	}
+	if e.striding {
+		sheet.striding = true
+		sheet.Capabilities = append(sheet.Capabilities, Capability{JumpSpell, i.Name + ": jump up to 30 feet once on each of your turns for 10 feet of movement", source, false})
+	}
+	if e.mending {
+		sheet.mending = source
+	}
+	if e.bows > 0 {
+		sheet.bows = Term{Label: i.Name, Value: e.bows, SourceID: source}
+	}
 	if e.noCritical {
 		sheet.noCritical = i.Name
 	}
@@ -185,6 +229,40 @@ func WornImmunity(stats []byte, to string, now int) string {
 func WornRing(stats []byte, family string, now int) (id, name string) {
 	item, _ := wornNow(stats, now, func(i wornItem) bool { return i.Family == family })
 	return item.id, item.Name
+}
+
+// SpringingBoots reports a character who can jump up to 30 feet for 10 feet of
+// movement at campaign second now, because of the boots they wear.
+func SpringingBoots(stats []byte, now int) bool {
+	_, on := wornNow(stats, now, func(i wornItem) bool { return i.effect.striding })
+	return on
+}
+
+// BowItem is what the worn items add to damage rolls with w, which they also give
+// proficiency with. Its Value is 0 for none.
+func (s *CharacterSheet) BowItem(w Weapon) Term {
+	if w.ID != "longbow" && w.ID != "shortbow" {
+		return Term{}
+	}
+	return s.bows
+}
+
+// Mending is the source of the worn item that turns a Death Saving Throw's 9 or
+// lower into a 10 and doubles what a Hit Point Die gives back, or "".
+func (s *CharacterSheet) Mending() string {
+	if s == nil {
+		return ""
+	}
+	return s.mending
+}
+
+// HitDieHeals is what a spent Hit Point Die that would restore amount gives back:
+// twice as much with a Periapt of Wound Closure.
+func (s *CharacterSheet) HitDieHeals(amount int) int {
+	if s.Mending() != "" {
+		return 2 * amount
+	}
+	return amount
 }
 
 // Unhindered reports a character whom Difficult Terrain doesn't slow, whose

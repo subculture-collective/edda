@@ -57,10 +57,18 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Robe of Stars | yes | +1 to saving throws |
 | Boots of Elvenkind | no | Advantage on Dexterity (Stealth) checks |
 | Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks |
+| Boots of Striding and Springing | yes | no armor reduces your Speed, and one jump each turn ([below](#items-that-move-you)) |
+| Slippers of Spider Climbing | yes | a Climb Speed equal to your Speed, also on walls and ceilings |
+| Gloves of Swimming and Climbing | yes | a Climb Speed and a Swim Speed equal to your Speed |
+| Bracers of Archery | yes | proficiency with the Longbow and Shortbow, and +2 to damage rolls made with them |
+| Robe of Eyes | yes | Darkvision and Truesight out to 120 feet, and Advantage on Wisdom (Perception) checks that rely on sight |
 | Eyes of the Eagle | no | Advantage on Wisdom (Perception) checks that rely on sight |
 | Gloves of Thievery | no | +5 to Dexterity (Sleight of Hand) checks |
 | Goggles of Night | no | Darkvision out to 60 feet, or 60 feet farther |
 | Periapt of Proof against Poison | yes | Immunity to Poison damage and the Poisoned condition |
+| Periapt of Health | yes | 2d4 + 2 Hit Points [once a day](#actions), and Advantage on saves to avoid or end the Poisoned condition |
+| Periapt of Wound Closure | yes | a 9 or lower on your Death Saving Throw counts as a 10, and a Hit Point Die gives back twice as much |
+| Pearl of Power | yes, by a spellcaster | a spell slot of level 3 or lower [once a day](#actions) |
 | Brooch of Shielding, Boots of the Winterlands | yes | Resistance to Force, or to Cold damage |
 | Ioun Stone of Agility, Fortitude, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
 | Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
@@ -228,14 +236,20 @@ of Resistance can name its damage type, such as "Potion of Fire Resistance".
   prevents another cast and leaves the current effect in place.
 - **Flame Tongue**: the Bonus Action, held and attuned. It lights the flames, or
   puts out the ones that burn. They also go out when the weapon leaves your hand.
+- **Periapt of Health**: the Magic action, worn and attuned, when you are hurt. It
+  gives back 2d4 + 2 Hit Points and can't be used again until the next dawn.
+- **Pearl of Power**: the Magic action, attuned; you only have to carry it. It gives
+  back one expended spell slot, the highest of level 3 or lower, and can't be used
+  again until the next dawn. A Warlock's Pact Magic slot counts at its own level, so
+  from level 7 on the pearl gives a Warlock nothing.
 - **Spell Scroll**: a scroll is no item action. Its spell is cast from it, as the
   [next section](#casting-from-a-spell-scroll) says. Using the scroll itself shows
   its save DC and attack bonus, and why the character can't cast it.
-- **Fast Hands** (`:fast-hands`): a Thief uses the whistle or the wand with the
-  Bonus Action instead.
+- **Fast Hands** (`:fast-hands`): a Thief uses the whistle, the wand, the periapt or
+  the pearl with the Bonus Action instead.
 
-In an encounter, `item-use` spends from the turn budget. The whistle spends the
-action, and Fast Hands or the ring spends the Bonus Action.
+In an encounter, `item-use` spends from the turn budget. The whistle, the periapt
+and the pearl spend the action, and Fast Hands or the ring spends the Bonus Action.
 
 ### Casting from a Spell Scroll
 
@@ -409,7 +423,7 @@ response lists what a copy takes under `spellbook_copy`.
 Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
 passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
 event. The other wands [regain theirs](#casting-from-an-item)
-after any confirmed action. The receipt lists the recharges (`item_recharges` or `recharges`).
+after any confirmed action, and so do the periapt and the pearl. The receipt lists the recharges (`item_recharges` or `recharges`).
 
 ## Rings that act by themselves
 
@@ -433,8 +447,23 @@ merged into a Wild Shape form.
 - **Warmth** rolls 2d8 for each instance of Cold damage and takes it before any
   Resistance halves the rest.
 
+## Items that move you
+
+- **Boots of Striding and Springing** stop Heavy Armor from reducing the Speed of a
+  character whose Strength is too low for it. They also open `combat-jump` once on
+  each turn, for a jump of up to 30 feet that costs 10 feet of movement. A wearer
+  under a live Jump spell still has one such jump a turn, not two.
+- A **Climb or Swim Speed equal to your Speed**, as the slippers and the gloves give,
+  follows the Speed: Longstrider, Large Form and an armor's penalty change them
+  together.
+- The slippers' walls and ceilings are told on the sheet. Edda has no heights in a
+  room, so nothing checks them.
+
 ## Limits
 
+- The Gloves of Swimming and Climbing's +5 to Strength (Athletics) checks isn't
+  played, because Edda has no check for climbing or swimming. A Light or a Daylight
+  spell doesn't blind the wearer of a Robe of Eyes.
 - The Ring of Evasion isn't offered on saves in an encounter, on saves whose DC you
   don't know, or on a condition's automatic failure.
 - The Ring of Free Action doesn't change overland travel. The Ring of Regeneration

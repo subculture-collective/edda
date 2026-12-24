@@ -6,7 +6,7 @@ import "strings"
 // ordinary weapon actions for a character that only casts.
 func TrueStrikeTraining(sheet *CharacterSheet, w Weapon) bool {
 	return sheet != nil && IsSpellCohortFixture(sheet) && sheet.Spellcasting != nil &&
-		WeaponProficient(scopeClass(sheet), w.ItemWeapon)
+		(WeaponProficient(scopeClass(sheet), w.ItemWeapon) || sheet.BowItem(w).Value > 0)
 }
 
 func scopeClass(sheet *CharacterSheet) string {

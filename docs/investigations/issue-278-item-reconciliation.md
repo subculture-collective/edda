@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 178 | 73 | 262 | 513 |
-| Mechanic keys | 246 | 315 | 774 | 1,335 |
+| Variants | 183 | 76 | 254 | 513 |
+| Mechanic keys | 256 | 324 | 755 | 1,335 |
 
 What runs today:
 
@@ -88,7 +88,8 @@ What runs today:
     Languages, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
     Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
     Elvenkind, Eyes of the Eagle, Gloves of Thievery, Goggles of Night, the
-    Luckstone, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
+    Luckstone, the Boots of Striding and Springing, Bracers of Archery, Pearl of
+    Power, the Periapts of Health and Wound Closure, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
     Nine Lives Stealer, Scimitar of Speed, the Swords of Life Stealing and Wounding,
     and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
     can copy it into a spellbook. A spell Edda doesn't play yet stays with that
@@ -100,7 +101,8 @@ What runs today:
     Staffs of Charming, Frost, Swarming Insects and the Woodlands;
   - partial because they are worn and lack one of their properties: Dwarven Plate,
     Glamoured Studded Leather, Cloak of Elvenkind, Boots of the Winterlands, Brooch
-    of Shielding, Periapt of Proof against Poison, Robe of Stars, and the Ioun
+    of Shielding, Periapt of Proof against Poison, Robe of Eyes, Robe of Stars, the
+    Slippers of Spider Climbing, the Gloves of Swimming and Climbing, and the Ioun
     Stones of Agility, Awareness, Fortitude, Insight, Intellect, Leadership,
     Protection, Regeneration and Strength;
   - partial: the Belt of Dwarvenkind, without its Advantage on Persuasion checks with

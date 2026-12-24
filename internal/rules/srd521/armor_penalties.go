@@ -47,7 +47,7 @@ func applyArmorPenalties(sheet *CharacterSheet, stats []byte) {
 	}
 	name := armorNames[worn.Armor]
 	sheet.armor = wornArmor{name: name, source: prefix + "armor/" + worn.Armor, loud: armor.StealthDisadvantage && !sheet.lightArmor, untrained: !sheet.trainedArmor && !slices.Contains(trained, armor.ArmorCategory)}
-	if !sheet.lightArmor && sheet.Abilities["strength"].Score < armor.StrengthRequirement {
+	if !sheet.lightArmor && !sheet.striding && sheet.Abilities["strength"].Score < armor.StrengthRequirement {
 		reduceSpeed(sheet, b, Term{Label: fmt.Sprintf("%s (Strength under %d)", name, armor.StrengthRequirement), Value: -armorStrengthFeet, SourceID: sheet.armor.source})
 		sheet.ArmorPenalties = append(sheet.ArmorPenalties, fmt.Sprintf("%s takes %d feet from your Speed: your Strength is under %d.", name, armorStrengthFeet, armor.StrengthRequirement))
 	}
@@ -71,12 +71,18 @@ func reduceSpeed(sheet *CharacterSheet, b *Build, less Term) {
 	}
 	less.Value = max(less.Value, -before.Value)
 	after := derived(append(slices.Clone(before.Derivation), less)...)
-	for _, other := range []*int{&sheet.ClimbSpeed, &sheet.SwimSpeed} {
-		if *other == before.Value {
+	sheet.changeSpeed(before.Value, after)
+}
+
+// changeSpeed sets the walking Speed that was before, and the Climb and Swim
+// Speeds that are equal to it with it.
+func (s *CharacterSheet) changeSpeed(before int, after Value) {
+	for _, other := range []*int{&s.ClimbSpeed, &s.SwimSpeed} {
+		if before > 0 && *other == before {
 			*other = after.Value
 		}
 	}
-	sheet.Speed = &after
+	s.Speed = &after
 }
 
 // setAsideArmor ends the armor's penalties: what merges into a Wild Shape form

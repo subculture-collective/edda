@@ -92,7 +92,9 @@ type ZeroHPReceipt struct {
 	DisadvantageFrom []string   `json:"disadvantage_from,omitempty"`
 	// Luck records the 1 a Halfling's Luck rerolled on the Death Saving Throw;
 	// Die holds the new face.
-	Luck          *LuckReroll       `json:"luck,omitempty"`
+	Luck *LuckReroll `json:"luck,omitempty"`
+	// Raised is the 10 that a Periapt of Wound Closure makes of a lower Die.
+	Raised        int               `json:"raised,omitempty"`
 	Outcome       string            `json:"outcome,omitempty"`
 	HPBefore      int               `json:"hp_before"`
 	HPAfter       int               `json:"hp_after"`
@@ -224,21 +226,24 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 // and a natural 20 keep their effects.
 // bonus is any fixed saving throw bonus, such as Warding Bond's.
 func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
-	return resolveDeathSave(saves, maxHP, bless, dice, false, false, false, Wards{}, nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, false, false, false, Wards{}, "", nil, bonus...)
 }
 
 // ResolveChampionDeathSave consumes only the sheet's qualified Defy Death
-// capability, its live Beacon of Hope and its live wards. A die role without a Heroic
+// capability, its live Beacon of Hope, its live wards and a worn Periapt of Wound
+// Closure. A die role without a Heroic
 // Inspiration adapter stays that way.
 func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
 	var wards Wards
 	if sheet != nil {
 		wards = sheet.Wards
 	}
-	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), wards, nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), wards, sheet.Mending(), nil, bonus...)
 }
 
-func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy, beacon, lucky bool, wards Wards, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
+// resolveDeathSave rolls the save. mending is the source of the worn item that
+// makes a 9 or lower a 10, or "".
+func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy, beacon, lucky bool, wards Wards, mending string, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -276,7 +281,12 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 	if r.Bless, err = rollBless(bless, dice); err != nil {
 		return nil, err
 	}
-	total := r.Die + r.Bless.Bonus()
+	die, rolled := r.Die, fmt.Sprintf("d20 %d", r.Die)
+	if mending != "" && die < 10 {
+		die, r.Raised, r.SourceIDs = 10, 10, append(r.SourceIDs, mending)
+		rolled += " counts as 10 with the Periapt of Wound Closure"
+	}
+	total := die + r.Bless.Bonus()
 	if r.Bless != nil {
 		r.SourceIDs = append(r.SourceIDs, blessSource)
 	}
@@ -295,7 +305,7 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 			r.Reason = fmt.Sprintf("Defy Death: kept natural %d on the Death Saving Throw. Regains 1 HP; Unconscious ends and Prone remains.", r.Die) + deathSaveDiceNote(r)
 		}
 		return r, nil
-	case r.Die == 1:
+	case die == 1:
 		r.Outcome = "two-failures"
 		r.After.Failures += 2
 	case total < 10:
@@ -305,9 +315,8 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 		r.Outcome = "success"
 		r.After.Successes++
 	}
-	rolled := fmt.Sprintf("d20 %d", r.Die)
 	if r.Bless != nil {
-		rolled = fmt.Sprintf("d20 %d + Bless %d = %d", r.Die, r.Bless.Die, total)
+		rolled += fmt.Sprintf(" + Bless %d = %d", r.Bless.Die, total)
 	}
 	r.Reason = fmt.Sprintf("Death Saving Throw: %s, %s", rolled, map[string]string{"two-failures": "a 1 counts as two failures", "failure": "failure", "success": "success"}[r.Outcome])
 	switch {

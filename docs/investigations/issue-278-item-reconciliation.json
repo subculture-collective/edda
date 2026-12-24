@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 262,
-   "supported": 178,
-   "partial": 73
+   "unavailable": 254,
+   "supported": 183,
+   "partial": 76
   },
   "mechanic_keys": {
-   "unavailable": 774,
-   "partial": 315,
-   "supported": 246
+   "unavailable": 755,
+   "partial": 324,
+   "supported": 256
   }
  },
  "deduplication": {
@@ -690,7 +690,6 @@
    "records": [
     "srd-5.2.1:content/items/boots-of-levitation/variant/standard",
     "srd-5.2.1:content/items/boots-of-speed/variant/standard",
-    "srd-5.2.1:content/items/boots-of-striding-and-springing/variant/standard",
     "srd-5.2.1:content/items/boots-of-the-winterlands/variant/standard",
     "srd-5.2.1:content/items/gloves-of-swimming-and-climbing/variant/standard",
     "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard",
@@ -756,15 +755,12 @@
    "scope": "Brooch of Shielding, the three periapts, Scarab of Protection, Mantle of Spell Resistance, Amulet of Proof against Detection and Location, Cloak of Displacement, Cloak of Arachnida, Gloves of Missile Snaring, Bracers of Archery and the Luckstone.",
    "records": [
     "srd-5.2.1:content/items/amulet-of-proof-against-detection-and-location/variant/standard",
-    "srd-5.2.1:content/items/bracers-of-archery/variant/standard",
     "srd-5.2.1:content/items/brooch-of-shielding/variant/standard",
     "srd-5.2.1:content/items/cloak-of-arachnida/variant/standard",
     "srd-5.2.1:content/items/cloak-of-displacement/variant/standard",
     "srd-5.2.1:content/items/gloves-of-missile-snaring/variant/standard",
     "srd-5.2.1:content/items/mantle-of-spell-resistance/variant/standard",
-    "srd-5.2.1:content/items/periapt-of-health/variant/standard",
     "srd-5.2.1:content/items/periapt-of-proof-against-poison/variant/standard",
-    "srd-5.2.1:content/items/periapt-of-wound-closure/variant/standard",
     "srd-5.2.1:content/items/scarab-of-protection/variant/standard"
    ],
    "pages": [
@@ -936,7 +932,6 @@
    "records": [
     "srd-5.2.1:content/items/hat-of-many-spells/variant/standard",
     "srd-5.2.1:content/items/necklace-of-prayer-beads/variant/standard",
-    "srd-5.2.1:content/items/pearl-of-power/variant/standard",
     "srd-5.2.1:content/items/robe-of-stars/variant/standard",
     "srd-5.2.1:content/items/robe-of-the-archmagi/variant/standard",
     "srd-5.2.1:content/items/talisman-of-pure-good/variant/standard",
@@ -945,7 +940,6 @@
    "pages": [
     224,
     233,
-    234,
     240,
     248,
     249
@@ -1986,13 +1980,26 @@
     "speed.ignores-carrying-and-heavy-armor-reduction",
     "movement.jump-30-feet-for-10-feet-once-per-turn"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_effects.go:SpringingBoots",
+     "internal/rules/srd521/armor_penalties.go:applyArmorPenalties"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationStridingBootsJump"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/boots-of-the-winterlands/variant/standard",
@@ -2069,13 +2076,26 @@
     "proficiency.longbow-and-shortbow",
     "damage.longbow-and-shortbow-bonus-2"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/weapon_attack.go:bowTraining",
+     "internal/rules/srd521/roll_window.go:WeaponDamageModifier"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationBracersOfArchery"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bracers-of-defense/variant/standard",
@@ -4346,7 +4366,26 @@
     "movement.swim-speed-equals-speed",
     "check.athletics-bonus-5-climb-or-swim"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses"
+    ]
+   },
+   "gaps": [
+    "The +5 bonus to Strength (Athletics) checks made to climb or swim is not played: Edda has no such check."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I34",
@@ -6213,13 +6252,26 @@
     "spell-slot.regain-one-level-3-or-lower",
     "item.once-until-next-dawn"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I44",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_uses.go:RegainSlot",
+     "internal/engine/worn_uses.go:useWornItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornUses",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationPearlOfPower"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/periapt-of-health/variant/standard",
@@ -6236,13 +6288,26 @@
     "item.once-until-next-dawn",
     "save.advantage-avoid-or-end-poisoned"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_uses.go:RollPeriaptHealing",
+     "internal/engine/worn_uses.go:useWornItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornUses",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationPeriaptOfHealth"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/periapt-of-proof-against-poison/variant/standard",
@@ -6298,13 +6363,25 @@
     "death-save.change-9-or-lower-to-10",
     "healing.double-hit-point-die"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/death_saves.go:resolveDeathSave"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestPeriaptOfWoundClosure",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationPeriaptOfWoundClosure"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/philter-of-love/variant/standard",
@@ -7887,7 +7964,26 @@
     "effect.blinded-by-light-or-daylight",
     "save.constitution-end-blinded"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses"
+    ]
+   },
+   "gaps": [
+    "The Blinded condition a Light spell on the robe or a nearby Daylight spell gives its wearer is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I36",
@@ -8480,7 +8576,26 @@
     "movement.climb-speed-equals-speed",
     "movement.not-on-slippery-surfaces"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses"
+    ]
+   },
+   "gaps": [
+    "Edda has no heights in a room, so walking on walls and ceilings and slipping on ice or oil are told and not checked."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I34",
@@ -17664,8 +17779,6 @@
     "I48",
     "I21",
     "I33",
-    "I44",
-    "I37",
     "I30",
     "I29",
     "I27",
@@ -18821,7 +18934,7 @@
    "owners": []
   },
   "check.athletics-bonus-5-climb-or-swim": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "gloves-of-swimming-and-climbing/variant/standard"
    ],
@@ -21268,13 +21381,11 @@
    ]
   },
   "damage.longbow-and-shortbow-bonus-2": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bracers-of-archery/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "damage.maximize-weapon-dice-against-objects": {
    "status": "partial",
@@ -21496,13 +21607,11 @@
    ]
   },
   "death-save.change-9-or-lower-to-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "periapt-of-wound-closure/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "defense.armor-class-20": {
    "status": "unavailable",
@@ -22104,7 +22213,7 @@
    ]
   },
   "effect.blinded-by-light-or-daylight": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "robe-of-eyes/variant/standard"
    ],
@@ -22672,13 +22781,11 @@
    ]
   },
   "healing.double-hit-point-die": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "periapt-of-wound-closure/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "healing.hit-point-die-per-hour": {
    "status": "unavailable",
@@ -22690,13 +22797,11 @@
    ]
   },
   "healing.hit-points-2d4-plus-2": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "periapt-of-health/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "healing.regrow-body-part": {
    "status": "partial",
@@ -23313,7 +23418,6 @@
     "trident-of-fish-command/variant/standard"
    ],
    "owners": [
-    "I44",
     "I42",
     "I37",
     "I22"
@@ -24660,8 +24764,7 @@
     "I37",
     "I35",
     "I45",
-    "I21",
-    "I44"
+    "I21"
    ]
   },
   "item.orbits-head": {
@@ -26370,7 +26473,7 @@
    ]
   },
   "movement.climb-speed-equals-speed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cloak-of-arachnida/variant/standard",
     "gloves-of-swimming-and-climbing/variant/standard",
@@ -26493,13 +26596,11 @@
    ]
   },
   "movement.jump-30-feet-for-10-feet-once-per-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-striding-and-springing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.leaves-no-tracks": {
    "status": "unavailable",
@@ -26511,7 +26612,7 @@
    ]
   },
   "movement.not-on-slippery-surfaces": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "slippers-of-spider-climbing/variant/standard"
    ],
@@ -26597,7 +26698,7 @@
    ]
   },
   "movement.swim-speed-equals-speed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "gloves-of-swimming-and-climbing/variant/standard"
    ],
@@ -26615,7 +26716,7 @@
    ]
   },
   "movement.walk-walls-and-ceilings-hands-free": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "slippers-of-spider-climbing/variant/standard"
    ],
@@ -26678,13 +26779,11 @@
    ]
   },
   "proficiency.longbow-and-shortbow": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bracers-of-archery/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "property.ammunition": {
    "status": "supported",
@@ -27087,13 +27186,11 @@
    ]
   },
   "save.advantage-avoid-or-end-poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "periapt-of-health/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "save.advantage-poisoned": {
    "status": "unavailable",
@@ -27207,7 +27304,7 @@
    ]
   },
   "save.constitution-end-blinded": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "robe-of-eyes/variant/standard"
    ],
@@ -27523,7 +27620,7 @@
    ]
   },
   "senses.darkvision-120-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "robe-of-eyes/variant/standard"
    ],
@@ -27541,7 +27638,7 @@
    ]
   },
   "senses.truesight-120-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "gem-of-seeing/variant/standard",
     "robe-of-eyes/variant/standard"
@@ -27587,13 +27684,11 @@
    ]
   },
   "speed.becomes-30-feet-unless-higher": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-striding-and-springing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "speed.bonus-30-feet-with-all-four": {
    "status": "unavailable",
@@ -27630,22 +27725,18 @@
    "owners": []
   },
   "speed.ignores-carrying-and-heavy-armor-reduction": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-striding-and-springing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "spell-slot.regain-one-level-3-or-lower": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "pearl-of-power/variant/standard"
    ],
-   "owners": [
-    "I44"
-   ]
+   "owners": []
   },
   "spell.added-somatic-component": {
    "status": "unavailable",

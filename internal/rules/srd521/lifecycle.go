@@ -215,7 +215,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 			}
 			r.HealingDie = v + 1
 			b.HitDice--
-			r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+max(0, v+1+sheet.Abilities["constitution"].Modifier.Value))
+			r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+sheet.HitDieHeals(max(0, v+1+sheet.Abilities["constitution"].Modifier.Value)))
 		}
 	case LongRest:
 		if entry != "" || (c.LastLongRest != nil && now-*c.LastLongRest < 16*3600) {
