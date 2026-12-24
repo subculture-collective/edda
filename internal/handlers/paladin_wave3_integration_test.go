@@ -373,6 +373,12 @@ func TestIntegrationEvilWards(t *testing.T) {
 	if cast.After == nil || cast.After.Spell != "protection-from-evil-and-good" || len(cast.After.RecipientIDs) != 1 || cast.After.RecipientIDs[0] != e.bram.String() || cast.After.ExpiresAt-cast.After.StartedAt != 600 || e.scalar(`SELECT quantity::text FROM items WHERE id=$1`, flask) != "0" {
 		t.Fatalf("Protection: %+v", cast)
 	}
+	// Holy Water from the equipment list has its listed price, 25 GP.
+	e.give(e.mira, "Bought Holy Water", 1, `{"srd521_item":"srd-5.2.1:content/items/holy-water/variant/standard","srd521_acquisition":{"kind":"purchase"}}`)
+	e.cast("protection-from-evil-and-good", 1, e.bram)
+	if left := e.quantity("Bought Holy Water"); left != "0" {
+		t.Fatalf("bought Holy Water left: %s", left)
+	}
 	// Dispel Evil and Good is the caster's own, for a minute, with no priced
 	// component; it replaces the earlier concentration.
 	e.unavailable("dispel-evil-and-good", 4, "level 5")
@@ -382,10 +388,25 @@ func TestIntegrationEvilWards(t *testing.T) {
 	}
 }
 
-// ring gives owner an equipped platinum ring of gp worth.
+// ring gives owner a platinum ring of gp worth.
 func (e *circleEnv) ring(owner uuid.UUID, gp int) {
 	e.t.Helper()
-	e.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,equipped,properties) VALUES($1,$2,'Platinum ring','misc','common',1,true,$3::jsonb)`, e.campaign, owner, `{"srd521_id":"platinum-ring","value_gp":`+strconv.Itoa(gp)+`}`)
+	e.give(owner, "Platinum ring", 1, `{"srd521_id":"platinum-ring","value_gp":`+strconv.Itoa(gp)+`}`)
+}
+
+// The caster of a Warding Bond can put the second ring of a pair on the target.
+func TestIntegrationWardingBondFromAPair(t *testing.T) {
+	e := newCircleEnv(t, "Warding Bond pair")
+	e.unavailable("warding-bond", 2, "platinum ring")
+	e.ring(e.mira, 50)
+	if p := e.prepare(e.spell("warding-bond", 2)); len(p.Targets) != 0 {
+		t.Fatalf("one ring for two: %+v", p.Targets)
+	}
+	e.exec(`UPDATE items SET quantity=2 WHERE player_character_id=$1 AND name='Platinum ring'`, e.mira)
+	e.cast("warding-bond", 2, e.bram)
+	if !slices.ContainsFunc(e.sheetOf(e.bram).Resistances, func(s srd521.ResistanceSource) bool { return s.Name == "Warding Bond" }) {
+		t.Fatal("no bond")
+	}
 }
 
 // fall makes actor fall feet and returns its receipt.

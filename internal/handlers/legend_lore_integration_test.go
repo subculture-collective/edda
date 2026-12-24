@@ -91,13 +91,11 @@ func TestIntegrationLegendLore(t *testing.T) {
 	item("incense", 249, 1)
 	f.refused(intent(id, 5), "250 GP")
 	incense := item("incense", 250, 2)
-	// Four strips valued at 50 GP total are not four separate 50 GP components.
-	item("ivory-strip", 50, 4)
-	item("ivory-strip", 49, 1)
-	for i := 0; i < 3; i++ {
-		item("ivory-strip", 50, 1)
-	}
-	f.refused(intent(id, 5), "four individually")
+	// A record's worth is that of each strip in it.
+	item("ivory-strip", 49, 4)
+	item("ivory-strip", 50, 2)
+	item("ivory-strip", 50, 1)
+	f.refused(intent(id, 5), "four ivory strips")
 	fourth := item("ivory-strip", 50, 1)
 	for _, component := range []string{"verbal", "somatic"} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2], 'false') WHERE id=$1`, f.actor, component)
@@ -142,7 +140,7 @@ func TestIntegrationLegendLore(t *testing.T) {
 	if cast.TimeAfter-cast.TimeBefore != 600 || cast.SlotsAfter != cast.SlotsBefore-1 || len(cast.Results) != 1 || cast.Results[0].Outcome != "PRIVATE revised crown origin" {
 		t.Fatalf("cast: %+v", cast)
 	}
-	if f.number(`SELECT quantity FROM items WHERE id=$1`, incense) != 1 || f.number(`SELECT COUNT(*) FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'='ivory-strip' AND quantity=1 AND (properties->>'value_gp')::int>=50`, f.actor) != 4 {
+	if f.number(`SELECT quantity FROM items WHERE id=$1`, incense) != 1 || f.number(`SELECT SUM(quantity) FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'='ivory-strip' AND (properties->>'value_gp')::int>=50`, f.actor) != 4 {
 		t.Fatal("material ledger")
 	}
 	if rec := call(owner, "GET", "/action?action_id="+req.ActionID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "PRIVATE revised crown origin") {

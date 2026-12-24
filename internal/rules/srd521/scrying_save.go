@@ -43,8 +43,15 @@ func (r ScryingRuling) Validate(location uuid.UUID) error {
 	}
 	return nil
 }
+
+// ScryingFocusID is a mirror, font or other object made for Scrying.
+const (
+	ScryingFocusID = "scrying-focus"
+	ScryingFocusGP = 1000
+)
+
 func ScryingFocusIdentity(id string) bool {
-	return slices.Contains([]string{"scrying-focus", "crystal-ball", "mirror", "water-filled-font"}, id)
+	return slices.Contains([]string{ScryingFocusID, "crystal-ball", "mirror", "water-filled-font"}, id)
 }
 
 type ScryingAttempt struct {

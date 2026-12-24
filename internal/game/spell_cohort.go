@@ -398,13 +398,18 @@ func (m *CohortMaterial) Worth(minGP int) bool {
 }
 
 // readCostlyItem returns the caster's least valuable item recorded as the
-// component and worth at least minGP, or nil. A name is not a price.
+// component and worth at least minGP, or nil. An item on the equipment list, as
+// Holy Water is, is worth its listed price; no other name is a price.
 func readCostlyItem(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, id string, minGP int, lock bool) (*CohortMaterial, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,quantity,properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, id)
+	identity, listed := srd521.EquipmentIdentityForSlug(id), 0
+	if listing, err := srd521.EquipmentListingFor(identity); err == nil {
+		listed = int(listing.PriceCP / srd521.GoldValueCP)
+	}
+	rows, err := database.Query(ctx, `SELECT id,quantity,COALESCE(properties->'value_gp',to_jsonb($5::int)) FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id'=$3 OR properties->>'srd521_item'=$4) ORDER BY id`+locking, campaign, actor, id, identity, listed)
 	if err != nil {
 		return nil, err
 	}
@@ -914,30 +919,31 @@ func MagicWeaponBonus(properties []byte, now int) int {
 	return stored.Effect.Bonus
 }
 
-// wearsPlatinumRing reports an equipped platinum ring recorded at 50 GP or
-// more. A name or a focus is not a price.
-func wearsPlatinumRing(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (bool, error) {
+// platinumRings counts the platinum rings a character has that are worth 50 GP or
+// more. Edda has no slot for an ordinary ring, so whoever has one wears it for a
+// Warding Bond. A name or a focus is not a price.
+func platinumRings(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (int, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND equipped AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.PlatinumRingID)
+	rows, err := database.Query(ctx, `SELECT quantity,properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.PlatinumRingID)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	defer rows.Close()
-	found := false
+	rings := 0
 	for rows.Next() {
+		var quantity, value int
 		var raw []byte
-		if err := rows.Scan(&raw); err != nil {
-			return false, err
+		if err := rows.Scan(&quantity, &raw); err != nil {
+			return 0, err
 		}
-		var value int
 		if json.Unmarshal(raw, &value) == nil && value >= srd521.PlatinumRingMinGP {
-			found = true
+			rings += quantity
 		}
 	}
-	return found, rows.Err()
+	return rings, rows.Err()
 }
 
 var compassDirections = []string{"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest", "up", "down"}
@@ -2393,21 +2399,24 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			break
 		}
 		// The rings are its Material component, which an item's casting waives.
-		worn := item != nil
-		if !worn {
-			if worn, err = wearsPlatinumRing(ctx, database, campaign.ID, pc.ID, lock); err != nil {
+		var own int
+		if item == nil {
+			if own, err = platinumRings(ctx, database, campaign.ID, pc.ID, lock); err != nil {
 				break
 			}
-		}
-		if !worn {
-			blocked = "Warding Bond requires you to wear a platinum ring recorded at 50 GP or more."
+			if own == 0 {
+				blocked = "Warding Bond needs a platinum ring worth 50 GP or more on you and another on the target."
+			}
 		}
 		for _, t := range found {
-			ringed := item != nil
+			// The caster can put the second ring of a pair on the target.
+			ringed := item != nil || own > 1
 			if !ringed {
-				if ringed, err = wearsPlatinumRing(ctx, database, campaign.ID, t.ID, lock); err != nil {
+				var theirs int
+				if theirs, err = platinumRings(ctx, database, campaign.ID, t.ID, lock); err != nil {
 					break
 				}
+				ringed = theirs > 0
 			}
 			if ringed && t.HP > 0 {
 				plan.Targets = append(plan.Targets, t)

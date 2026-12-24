@@ -82,6 +82,11 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			"srd521_item":        plan.Grant.Identity,
 			"srd521_acquisition": map[string]any{"kind": "purchase", "receipt": request.ActionID, "price_cp": plan.PriceCP},
 		}
+		if plan.Grant.Component != "" {
+			// A spell looks for its component by these two.
+			delete(members, "srd521_item")
+			members["srd521_id"], members["value_gp"] = plan.Grant.Component, plan.Grant.WorthGP
+		}
 		if plan.Grant.AmmunitionPieces > 0 {
 			members[game.AmmunitionUnitKey] = "piece"
 			operands["ammunition_pieces"] = plan.Grant.AmmunitionPieces

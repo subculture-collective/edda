@@ -16,6 +16,7 @@ const SummonDragonSeconds = 3600
 const DraconicSpiritBlindsight = 30
 const DraconicSpiritDarkvision = 60
 const SummonDragonComponentID = "dragon-engraved-object"
+const SummonDragonComponentGP = 500
 
 var DraconicSpiritDamageTypes = []string{"acid", "cold", "fire", "lightning", "poison"}
 

@@ -154,8 +154,9 @@ would buy from you, up to 20 things each.
 2. Select **Buy** or **Sell** next to a line (TUI: `/coins`, then `/buy N` or
    `/sell N`) and confirm.
 
-The names come from the SRD equipment list. The price is the listed one, or half
-of it for what you sell; the storyteller can't set it. The list stays at that
+The names come from the SRD equipment list and the
+[spell components](#spell-components-with-a-price). The price is the listed one,
+or half of it for what you sell; the storyteller can't set it. The list stays at that
 place when you leave and come back, until the storyteller changes it. Magic items
 can't be on it.
 
@@ -172,6 +173,8 @@ it:
   it on, hold it, attune to it, drink it or
   [cast from it](item-activation.md#casting-from-a-spell-scroll) on the sheet. The
   storyteller is told when your character can't cast a scroll's spell.
+- A [spell component](#spell-components-with-a-price), within the same limit of
+  worth.
 - An object that matters only to the story, such as a letter or a key. It has a
   name and a description you can read, weighs nothing and has no effect in the
   rules.
@@ -196,6 +199,28 @@ loaded on an animal, coins, and anything else the rules engine keeps track of. Y
 part with those on the sheet first.
 
 Each gift and loss has a private receipt. The code is `internal/game/story_goods.go`.
+
+### Spell components with a price
+
+A spell that names a component with a price, such as Revivify's diamond worth
+300+ GP, needs that object; a Component Pouch or Focus can't replace it. The SRD
+equipment list has none of them, so Edda sells and gives them under a name with
+their worth: Diamond (300 GP). The price is the worth, and it can be any whole
+number of GP from what the cheapest spell asks up to 25,000 GP.
+
+The storyteller is told which ones your character's spells need. It can put them
+in a shop with `offer_goods` or hand them over with `give_item`. Ask for one in
+the story when you need it.
+
+- The least valuable one that is good enough is used. A spell that consumes it
+  takes one away.
+- A gem, gem dust or art object sells for its full value (SRD p. 89). Incense,
+  divinatory tokens, mushroom powder and rare inks sell for half.
+- They weigh nothing, because the SRD gives them no weight.
+- Holy Water (Protection from Evil and Good) and ink (Illusory Script) are on the
+  equipment list and count at their listed price.
+
+The table is in `internal/rules/srd521/spell_components.go`.
 
 ## Questions about the scene
 

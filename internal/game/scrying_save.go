@@ -140,7 +140,7 @@ func (p *CohortPlan) scryingFocus(gear []gearRecord) *CohortMaterial {
 		}
 		var identity string
 		var value int
-		if json.Unmarshal(fields["srd521_id"], &identity) != nil || !srd521.ScryingFocusIdentity(identity) || json.Unmarshal(fields["value_gp"], &value) != nil || value < 1000 {
+		if json.Unmarshal(fields["srd521_id"], &identity) != nil || !srd521.ScryingFocusIdentity(identity) || json.Unmarshal(fields["value_gp"], &value) != nil || value < srd521.ScryingFocusGP {
 			continue
 		}
 		if focus == nil || value < focus.ValueGP {

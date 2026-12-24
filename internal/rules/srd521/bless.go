@@ -19,6 +19,8 @@ const (
 	// A Spellcasting Focus ruling cannot replace a priced component.
 	HolySymbolID    = "holy-symbol"
 	HolySymbolMinGP = 5
+	// HolySymbolForms begins the identity of every bought Holy Symbol.
+	HolySymbolForms = itemIdentityPrefix + "holy-symbol/variant/"
 
 	// PaladinBlessEntry and ClericBlessEntry name Bless cast from a class
 	// record, with the class's own spell slots.

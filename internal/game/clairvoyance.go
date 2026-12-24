@@ -147,7 +147,7 @@ func prepareClairvoyance(ctx context.Context, db statedb.DBTX, campaign domain.C
 		}
 		var key string
 		var value int
-		if json.Unmarshal(raw["srd521_id"], &key) != nil || key != identity || json.Unmarshal(raw["value_gp"], &value) != nil || value < 100 {
+		if json.Unmarshal(raw["srd521_id"], &key) != nil || key != identity || json.Unmarshal(raw["value_gp"], &value) != nil || value < srd521.ClairvoyanceFocusGP {
 			continue
 		}
 		if p.Focus == nil || value < p.Focus.ValueGP {

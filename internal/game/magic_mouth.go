@@ -46,7 +46,7 @@ func prepareMagicMouth(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 				return reason, nil
 			}
 		}
-		material, e := plan.costly(ctx, db, campaign.ID, pc.ID, srd521.MagicMouthJadeID, 10, lock)
+		material, e := plan.costly(ctx, db, campaign.ID, pc.ID, srd521.MagicMouthJadeID, srd521.MagicMouthJadeGP, lock)
 		if e != nil {
 			return "", e
 		}

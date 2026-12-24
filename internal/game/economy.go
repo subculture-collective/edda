@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -66,6 +67,10 @@ type ItemGrant struct {
 	Name             string
 	ItemType         string
 	Rarity           string
+	// Component and WorthGP are set for a priced spell component: the ID its
+	// spells look for, and its worth.
+	Component string
+	WorthGP   int
 }
 
 // RepairPlan is the vessel, as prepared, and its state after one repair.
@@ -558,7 +563,11 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 		grant = ItemGrant{Identity: listing.Identity, Name: listing.Name, ItemType: listing.ItemType(), Rarity: "common"}
 		price = listing.PriceCP
 		_, grant.AmmunitionPieces = srd521.AmmunitionBundle(listing.Identity)
-		if grant.AmmunitionPieces > 0 {
+		component, worth, isComponent := listing.Component()
+		if isComponent {
+			grant.Component, grant.WorthGP = component.ID, worth
+			e.say("Buy %s for %s, what it is worth. It is a component for spells.", grant.Name, srd521.FormatCoinValue(price))
+		} else if grant.AmmunitionPieces > 0 {
 			e.say("Buy one listed bundle of %s (%d pieces) for %s.", grant.Name, grant.AmmunitionPieces, srd521.FormatCoinValue(price))
 		} else {
 			e.say("Buy %s at its listed price of %s. Buying it enables no property, mastery or effect.", grant.Name, srd521.FormatCoinValue(price))
@@ -567,7 +576,9 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	if ok, err := e.pay(ctx, price); err != nil || !ok {
 		return err
 	}
-	e.preview.SourceIDs = append(e.preview.SourceIDs, grant.Identity)
+	if grant.Component == "" {
+		e.preview.SourceIDs = append(e.preview.SourceIDs, grant.Identity)
+	}
 	e.plan.Grant = &grant
 	e.plan.Records = records
 	if !facts.Story {
@@ -575,6 +586,12 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	}
 	e.plan.Receipt.Item, e.plan.Receipt.Quantity = grant.Name, max(1, grant.AmmunitionPieces)
 	e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID, grant.Identity}
+	if grant.Component != "" {
+		e.plan.Receipt.SourceIDs = []string{srd521.CoinSourceID}
+		e.plan.Receipt.Reason = "Bought for what it is worth."
+		e.plan.Narrative = fmt.Sprintf("%s bought %s.", e.pc.Name, grant.Name)
+		return nil
+	}
 	if magic != nil {
 		// The public history never states a GM-set price.
 		e.plan.Receipt.Reason = "Bought at a price the GM set."
@@ -589,8 +606,8 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 	return nil
 }
 
-// sale sells one owned item: Equipment for half its listed cost, a
-// GM-recorded valuable for its full recorded value, or a magic item for
+// sale sells one owned item: Equipment for half its listed cost, a gem, an art
+// object or a GM-recorded valuable for its full value, or a magic item for
 // exactly the GM's price.
 func (e *economyPreparation) sale(ctx context.Context) error {
 	e.preview.SourceIDs = []string{srd521.SellingSourceID, srd521.CoinSourceID}
@@ -612,6 +629,7 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	var price int64
 	var valuable *ValuableFacts
 	var identityID, name string
+	share := "half its listed price"
 	if id, ok := ValuableRecordID(facts.Identity); ok {
 		valuables, err := openRecords(ctx, e.database, e.campaign.ID, RecordValuable, e.lock)
 		if err != nil {
@@ -644,6 +662,9 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			return e.refuse("Cannot sell: " + err.Error() + ".")
 		}
 		identityID, name = listing.Identity, listing.Name
+		if listing.KeepsValue() {
+			share = "its full value"
+		}
 	}
 	items, err := e.ownedItems(ctx)
 	if err != nil {
@@ -708,7 +729,7 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	case magic != nil:
 		e.say("Sell one %s at the GM's price of %s.", name, srd521.FormatCoinValue(price))
 	default:
-		e.say("Sell one %s for half its listed price: %s.", name, srd521.FormatCoinValue(price))
+		e.say("Sell one %s for %s: %s.", name, share, srd521.FormatCoinValue(price))
 	}
 	if sellable == 0 {
 		reason := "You own nothing this offer buys."
@@ -737,7 +758,10 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 	}
 	e.plan.Receipt.Reason = "Sold for half the listed price."
 	e.plan.Receipt.SourceIDs = []string{srd521.SellingSourceID, identityID}
-	e.plan.Narrative = fmt.Sprintf("%s sold %s for half its listed price.", e.pc.Name, name)
+	if listing, err := srd521.EquipmentListingFor(identityID); err == nil && listing.Category == srd521.ComponentCategory {
+		e.plan.Receipt.Reason, e.plan.Receipt.SourceIDs = "Sold for "+share+".", []string{srd521.SellingSourceID}
+	}
+	e.plan.Narrative = fmt.Sprintf("%s sold %s for %s.", e.pc.Name, name, share)
 	return nil
 }
 
@@ -764,7 +788,8 @@ type ItemIdentity struct {
 	// AmmunitionPieces marks a purchased bundle converted into individual pieces.
 	AmmunitionPieces bool
 	// Identity is the catalogue variant ID of a bought item, or of an item a
-	// creation build saved under its SRD slug.
+	// creation build saved under its SRD slug. A spell component with a recorded
+	// worth has the identity of its own listing.
 	Identity string
 	// Equipment reports that the record names any SRD item identity.
 	Equipment bool
@@ -800,7 +825,9 @@ func readItemIdentity(properties []byte) ItemIdentity {
 	case bought:
 		out.Identity = identity
 	case built:
-		out.Identity = srd521.EquipmentIdentityForSlug(slug)
+		var worth int
+		_ = json.Unmarshal(members["value_gp"], &worth)
+		out.Identity = cmp.Or(srd521.ComponentIdentity(slug, worth), srd521.EquipmentIdentityForSlug(slug))
 	}
 	if raw, ok := members["srd521_acquisition"]; ok {
 		var acquisition map[string]json.RawMessage

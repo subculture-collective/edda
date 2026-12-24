@@ -11,6 +11,7 @@ const MagicMouthSpell = "magic-mouth"
 const MagicMouthRulingKey = "srd521_magic_mouth_declaration"
 const MagicMouthItemKey = "srd521_magic_mouth_messages"
 const MagicMouthJadeID = "jade-dust"
+const MagicMouthJadeGP = 10
 const MagicMouthObserveKey = "srd521_magic_mouth_observation"
 const MagicMouthEventsKey = "srd521_magic_mouth_events"
 const MagicMouthTrigger = "observe-trigger"

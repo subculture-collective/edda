@@ -298,7 +298,7 @@ func TestIntegrationSpellCohort(t *testing.T) {
 		t.Fatalf("Sacred Flame: %+v", burned)
 	}
 
-	// Warding Bond needs both worn 50 GP rings and another willing creature.
+	// Warding Bond needs two 50 GP rings and another willing creature.
 	if p := prepare(spell("warding-bond", 2)); p.Available || !strings.Contains(p.Reason, "platinum ring") {
 		t.Fatalf("bond without rings: %+v", p)
 	}
