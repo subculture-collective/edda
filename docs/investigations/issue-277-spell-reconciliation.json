@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 245,
-   "unavailable": 30,
+   "supported": 246,
+   "unavailable": 29,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 151,
-   "supported": 731,
-   "partial": 238
+   "unavailable": 139,
+   "supported": 745,
+   "partial": 236
   }
  },
  "deduplication": {
@@ -1236,33 +1236,49 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1249,
-     "tracker": 2151
-    },
-    {
-     "issue": 1250,
-     "tracker": 2151
-    },
-    {
-     "issue": 1251,
-     "tracker": 2151
-    },
-    {
-     "issue": 1252,
-     "tracker": 2151
-    },
-    {
-     "issue": 1253,
-     "tracker": 2151
-    },
-    {
-     "issue": 1254,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/arcane_hand.go:HandChoice",
+     "internal/rules/srd521/arcane_hand.go:HandPushFeet",
+     "internal/rules/srd521/arcane_hand.go:HandFistDice",
+     "internal/rules/srd521/arcane_hand.go:HandCrushDice",
+     "internal/rules/srd521/arcane_hand.go:HandGrapple",
+     "internal/game/arcane_hand.go:prepareArcaneHand",
+     "internal/game/arcane_hand.go:StoryMagic.StrikeHand",
+     "internal/game/arcane_hand.go:EscapeCheck",
+     "internal/engine/arcane_hand.go:confirmArcaneHand",
+     "internal/engine/arcane_hand.go:handTakesHold",
+     "internal/engine/arcane_hand.go:crushWithHand",
+     "internal/engine/arcane_hand.go:emanationRun.heldByHand",
+     "internal/combat/hand.go:Encounter.MoveHand",
+     "internal/combat/hand.go:Encounter.HandPushes",
+     "internal/combat/hand.go:Encounter.CoverFrom",
+     "internal/combat/hand.go:Encounter.handGround"
+    ],
+    "tests": [
+     "internal/rules/srd521/arcane_hand_test.go:TestArcaneHandChoices",
+     "internal/rules/srd521/arcane_hand_test.go:TestArcaneHandNumbers",
+     "internal/rules/srd521/arcane_hand_test.go:TestClenchedFistRollsMoreDiceWithAHigherSlot",
+     "internal/rules/srd521/arcane_hand_test.go:TestArcaneHandCantHoldAGargantuanCreature",
+     "internal/combat/hand_test.go:TestHandGoesWhereItCan",
+     "internal/combat/hand_test.go:TestInterposingHandCoversOneLine",
+     "internal/combat/hand_test.go:TestInterposingHandIsDifficultTerrainForAFoe",
+     "internal/combat/hand_test.go:TestHandStaysWhereItIsWhenThePlayerMoves",
+     "internal/combat/hand_test.go:TestHandHoldsAndLetsGo",
+     "internal/combat/hand_test.go:TestHandPushesAndGoesAlong",
+     "internal/combat/hand_test.go:TestHandStopsOnlyAFoeWithNobodyInReach",
+     "internal/game/arcane_hand_test.go:TestTheHandTakesDamageUntilItIsGone"
+    ],
+    "integration": [
+     "internal/handlers/arcane_hand_integration_test.go:TestIntegrationArcaneHandStrikes",
+     "internal/handlers/arcane_hand_integration_test.go:TestIntegrationArcaneHandPushes",
+     "internal/handlers/arcane_hand_integration_test.go:TestIntegrationArcaneHandGrapples",
+     "internal/handlers/arcane_hand_integration_test.go:TestIntegrationArcaneHandInterposes",
+     "internal/handlers/arcane_hand_integration_test.go:TestIntegrationArcaneHandIsHarmed"
+    ]
+   },
+   "status": "supported",
    "source_page": 110
   },
   {
@@ -11940,18 +11956,11 @@
    "owners": []
   },
   "attack.arcane-hand-clenched-fist": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "attack.arcane-sword": {
    "status": "supported",
@@ -11994,12 +12003,6 @@
     "vampiric-touch"
    ],
    "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254,
     "F02",
     "F08"
    ]
@@ -12679,18 +12682,11 @@
    "owners": []
   },
   "choice.four-hand-effects": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "choice.imprisonment-effect": {
    "status": "supported",
@@ -13085,12 +13081,6 @@
     1825,
     1826,
     1827,
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254,
     1578,
     1579,
     1580,
@@ -13390,12 +13380,6 @@
     1825,
     1826,
     1827,
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254,
     949,
     "F02",
     "F09",
@@ -13456,18 +13440,11 @@
    "owners": []
   },
   "condition.arcane-hand-grapple": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "condition.awaken-charmed": {
    "status": "supported",
@@ -13671,18 +13648,11 @@
    ]
   },
   "condition.grappled-spell-save-dc": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "condition.greater-invisibility-invisible": {
    "status": "supported",
@@ -14260,32 +14230,18 @@
    ]
   },
   "cover.arcane-hand-interposing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "cover.half": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "cover.sacred-flame-ignored": {
    "status": "supported",
@@ -14486,18 +14442,11 @@
    "owners": []
   },
   "damage.arcane-hand-crush": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "damage.befuddlement": {
    "status": "partial",
@@ -17487,18 +17436,11 @@
    "owners": []
   },
   "movement.arcane-hand-push": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "movement.bonus-action-30-feet": {
    "status": "supported",
@@ -17509,18 +17451,11 @@
    "owners": []
   },
   "movement.bonus-action-60-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "movement.conjure-animals-pack": {
    "status": "supported",
@@ -17771,18 +17706,11 @@
    ]
   },
   "object.arcane-hand-ac-20-caster-hit-point-maximum": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "object.arcane-lock": {
    "status": "supported",
@@ -18765,21 +18693,14 @@
    ]
   },
   "save.dexterity": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "arcane-hand",
     "disintegrate",
     "faerie-fire",
     "faithful-hound"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "save.dexterity-half": {
    "status": "partial",
@@ -19133,18 +19054,11 @@
    "owners": []
   },
   "save.strength": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "save.strength-half": {
    "status": "partial",
@@ -19562,19 +19476,12 @@
    ]
   },
   "scaling.per-slot-by-effect": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "arcane-hand",
     "wall-of-ice"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "scaling.per-slot-by-size": {
    "status": "supported",
@@ -20619,18 +20526,11 @@
    ]
   },
   "terrain.difficult-for-enemies": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-hand"
    ],
-   "owners": [
-    1249,
-    1250,
-    1251,
-    1252,
-    1253,
-    1254
-   ]
+   "owners": []
   },
   "terrain.grease-difficult": {
    "status": "supported",

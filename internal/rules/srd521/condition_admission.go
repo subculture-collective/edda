@@ -29,8 +29,9 @@ type ConditionInstanceReceipt struct {
 
 // ResolveInstanceApply adds one trusted instance, unless the creature is
 // immune to its condition, which is read again at every application. A creature
-// that becomes Incapacitated raises the Concentration event. Grapples are
-// applied by the encounter, which checks the hand and reach.
+// that becomes Incapacitated raises the Concentration event. A creature's grapples
+// are applied by the encounter, which checks the hand and reach. The hand of an
+// Arcane Hand is no creature, and its grapple comes from here.
 func ResolveInstanceApply(before Conditions, instance ConditionInstance, immunities []string) (*ConditionInstanceReceipt, []ConcentrationEvent, error) {
 	if err := before.Validate(); err != nil {
 		return nil, nil, err
@@ -38,7 +39,7 @@ func ResolveInstanceApply(before Conditions, instance ConditionInstance, immunit
 	if err := instance.Validate(); err != nil {
 		return nil, nil, err
 	}
-	if instance.Condition == ConditionGrappled {
+	if instance.Condition == ConditionGrappled && instance.Source != SourceID(ArcaneHandSpell) {
 		return nil, nil, fmt.Errorf("a grapple is applied by the encounter")
 	}
 	r := &ConditionInstanceReceipt{RulesVersion: "srd-5.2.1", Applied: true, Instance: instance, Before: before.Clone(), After: before.Clone(), SourceIDs: []string{instance.Source, prefix + "rules-glossary/" + instance.Condition}}

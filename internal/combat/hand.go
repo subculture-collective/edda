@@ -49,7 +49,7 @@ func (e *Encounter) SetHand(cast uuid.UUID) {
 // releaseHand ends the grapple of the hand and no other.
 func (e *Encounter) releaseHand() {
 	for i := range e.Actors {
-		e.Actors[i].Conditions, _ = e.Actors[i].Without(func(c srd521.ConditionInstance) bool {
+		e.loosens(&e.Actors[i], func(c srd521.ConditionInstance) bool {
 			return c.Condition == srd521.ConditionGrappled && c.Creator == e.Hand.CastID.String()
 		})
 	}

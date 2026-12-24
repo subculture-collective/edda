@@ -73,6 +73,12 @@ func arcaneHandChoices(id string) []SpellChoice {
 	return append(out, SpellChoice{ID: HandCrush, Label: "Crush the creature the hand holds (Bonus Action; no slot)", Slotless: true})
 }
 
+// HandTooBig reports a creature of size that the hand can't push or grapple. It can
+// strike a creature of any size, and shield the caster from it.
+func HandTooBig(does, size string) bool {
+	return (does == HandForce || does == HandGrasp) && size == "gargantuan"
+}
+
 // HandPushFeet is how far the Forceful Hand can push a creature: 5 feet, and 5
 // more for each point of the caster's spellcasting ability modifier.
 func HandPushFeet(modifier int) int { return max(0, 5+5*modifier) }

@@ -1196,6 +1196,25 @@ it('adds the knock-out choice to melee attacks and offers first aid', async () =
   expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
 });
 
+// The hand of an Arcane Hand attacks only with its fist.
+it('offers the knock-out choice for the Clenched Fist of Arcane Hand', async () => {
+  const choices = [{ id: 'clenched-fist', label: 'Clenched Fist: strike a creature' }, { id: 'grasping-hand', label: 'Grasping Hand: grapple a creature' }, { id: 'hand-again-clenched-fist', label: 'Move the hand', slotless: true }];
+  const hand = { id: 'arcane-hand', label: 'Arcane Hand', playable: true, known: false, prepared: true, components: [], components_available: true, slot_levels: [5], source_id: 'spell', choices, choice_required: true };
+  const caster = { ...sheet, spellcasting: { ability: 'intelligence', modifier: sheet.skills.athletics, spells: [hand] } } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="hand" actorId="hero" sheet={caster} /></QueryClientProvider>);
+  const box = () => screen.queryByLabelText('Knock the creature out instead of killing it (melee only)');
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'spell-cast:arcane-hand');
+  expect(box()).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Spell option'), 'grasping-hand');
+  expect(box()).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Spell option'), 'hand-again-clenched-fist');
+  expect(screen.queryByLabelText('Spell slot level')).toBeNull();
+  await userEvent.click(box()!);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, available: false, reason: 'You have no hand here.' });
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('hand', { actor_id: 'hero', kind: 'spell-cast', entry_id: 'arcane-hand:hand-again-clenched-fist+knock-out' });
+});
+
 // A Thief's Supreme Sneak adds the Stealth Attack choice; a Rogue without it has none.
 it('offers Stealth Attack to a Thief with Supreme Sneak only', async () => {
   const thief = {

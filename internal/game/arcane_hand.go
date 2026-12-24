@@ -187,7 +187,7 @@ func handFits(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 				reason = "Edda doesn't know the size of " + t.Name + "."
 				continue
 			}
-			if size == objectGargantuan {
+			if srd521.HandTooBig(does, size) {
 				reason = t.Name + " is Gargantuan, too big for the hand."
 				continue
 			}

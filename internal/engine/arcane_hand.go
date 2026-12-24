@@ -197,7 +197,7 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 	}
 	if blows := wallBlows(encounter); len(blows) > 0 && !encounter.NPCCharmed() && (hand.Hand.HP <= handWorn || modifier+20 < grapple.EscapeDC) {
 		attacks, err := r.strikeHand(ctx, encounter, caster.ID, hand, blows, now)
-		return attacks, false, err
+		return attacks, encounter.Hand == nil, err
 	}
 	encounter.Budget.Action = false
 	hexed, err := hexedAbility(ctx, r.tx, r.campaignID, encounter, foe.ID, ability)

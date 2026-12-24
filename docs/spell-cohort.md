@@ -1653,6 +1653,52 @@ Tests: `prismatic_wall_test.go` in `internal/rules/srd521`, `layers_test.go` in
 `internal/combat`, `harm_wall_test.go` in `internal/tools` and
 `prismatic_wall_integration_test.go`.
 
+### Arcane Hand
+
+Arcane Hand (level 5, Sorcerer and Wizard) makes a Large hand of force that acts for its
+caster for up to 1 minute of Concentration. Source: SRD 5.2.1 PDF pp. 110–111. Items:
+#1249–#1254. Code: `arcane_hand.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `internal/combat/hand.go`.
+
+The caster picks what the hand does with the cast. On later turns `hand-again-<choice>`
+moves it up to 60 feet and has it act again, as a Bonus Action without a slot.
+
+| Choice | Does |
+|---|---|
+| `clenched-fist` | A melee spell attack for 5d8 Force damage, and 2d8 more for each slot level above 5. It can knock a creature out. |
+| `forceful-hand` | Strength save, or the creature is pushed up to 5 feet plus 5 times the caster's spellcasting ability modifier. The hand goes with it. |
+| `grasping-hand` | Dexterity save, or the creature is Grappled. The escape DC is the spell save DC. |
+| `interposing-hand` | Half Cover against that creature, and the hand's space is Difficult Terrain for it. |
+| `hand-crush` | A Bonus Action while the hand holds a creature: 4d6 Bludgeoning damage plus the modifier, and 2d6 more for each slot level above 5. No save. |
+
+- **The hand** has AC 20 and as many Hit Points as the caster's maximum, whatever the
+  caster has left. Poison and Psychic damage do nothing to it. The live casting's `hand`
+  record counts its Hit Points, and at 0 the spell ends.
+- **Its place** is on the line from the caster to the creature it last went to. It fills no
+  space, and it does its work from beside that creature, so the caster's own distance and
+  cover don't count.
+- **A creature it holds** can still attack whoever is in reach, with Disadvantage. When it
+  can attack nobody it uses its action to escape, with the better of Strength (Athletics)
+  and Dexterity (Acrobatics), and then moves. It strikes the hand instead when the hand has
+  10 Hit Points or fewer, or when no roll could reach the DC.
+- **The end** of the spell takes away the hand's own cover, terrain and grapple, and no
+  other Grappled condition.
+- **Disintegrate** can target the hand and destroys it. Outside a fight the storyteller
+  calls `harm_wall` when something damages it.
+
+Limits:
+
+- The hand acts only in a fight, on a foe that the caster can see. It can't be cast
+  without one.
+- It does one thing at a time. Another gesture lets go of a held creature and ends the
+  cover.
+- An Interposing Hand counts against one foe. Edda has no other lines of attack to measure.
+- It pushes a creature straight away from the caster.
+- Foes strike the hand only when it holds them. The caster's area spells don't harm it.
+
+Tests: `arcane_hand_test.go` in `internal/rules/srd521` and `internal/game`, `hand_test.go`
+in `internal/combat` and `arcane_hand_integration_test.go`.
+
 ### Dispel Magic on lasting spells
 
 Outside a fight Dispel Magic lists the lasting spells of the owner's characters that

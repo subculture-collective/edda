@@ -1802,9 +1802,19 @@ func (e *Encounter) escapable() *srd521.ConditionInstance {
 }
 
 // Escape ends the active actor's grapple with the given ID after a successful
-// escape check.
+// escape check. An actor whose Speed is no longer 0 can move with it this turn.
 func (e *Encounter) Escape(id string) {
-	e.Active().Conditions, _ = e.Active().Without(func(i srd521.ConditionInstance) bool { return i.ID == id })
+	e.loosens(e.Active(), func(i srd521.ConditionInstance) bool { return i.ID == id })
+}
+
+// loosens takes away the conditions that kept an actor in its place. On its own turn
+// it can then use the Speed it has again.
+func (e *Encounter) loosens(a *EncounterActor, held func(srd521.ConditionInstance) bool) {
+	stopped := actorSpeed(*a) == 0
+	a.Conditions, _ = a.Without(held)
+	if stopped && e.Status == "active" && a.ID == e.Active().ID && !e.Budget.SpeedZero {
+		e.Budget.Movement = max(e.Budget.Movement, actorSpeed(*a)-e.Budget.Moved)
+	}
 }
 
 // dragging reports whether the active actor grapples the other actor, so

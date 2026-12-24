@@ -75,3 +75,14 @@ func TestClenchedFistRollsMoreDiceWithAHigherSlot(t *testing.T) {
 		}
 	}
 }
+
+func TestArcaneHandCantHoldAGargantuanCreature(t *testing.T) {
+	for _, does := range []string{HandFist, HandForce, HandGrasp, HandInterpose} {
+		if HandTooBig(does, "huge") {
+			t.Errorf("a Huge creature is too big for the %s", does)
+		}
+		if got, want := HandTooBig(does, "gargantuan"), does == HandForce || does == HandGrasp; got != want {
+			t.Errorf("a Gargantuan creature is too big for the %s: %v", does, got)
+		}
+	}
+}

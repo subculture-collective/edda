@@ -291,8 +291,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if err != nil {
 			return nil, nil, err
 		}
+		receipts = append(receipts, attacks...)
 		if !free || encounter.Budget.Dazed {
-			return append(receipts, attacks...), effects, emanation.endTurn(ctx, encounter)
+			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 		freed = true
 	}
