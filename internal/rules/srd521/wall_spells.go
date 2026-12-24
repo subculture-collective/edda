@@ -8,7 +8,7 @@ import (
 
 // The wall spells shut creatures in or off: Wall of Force, Forcecage, Wall of
 // Stone, Wall of Ice and Resilient Sphere (SRD 5.2.1 PDF pp. 134, 158, 172 and 173;
-// adapted, see Attribution). The caster says whom the wall keeps apart from
+// adapted, see Attribution). Prismatic Wall is in prismatic_wall.go. The caster says whom the wall keeps apart from
 // everybody else, and the storyteller whether it can.
 const (
 	WallOfForceSpell = "wall-of-force"
@@ -41,6 +41,8 @@ var wallSpells = []StorySpell{
 		Asks: "Where the wall stands, its shape, and the stone it joins"},
 	{CohortSpell: CohortSpell{ID: WallOfIceSpell, Label: "Wall of Ice", Level: 6, Casting: CastingAction, Concentration: 600, RangeFeet: 120, Somatic: true, MaterialText: "a piece of quartz"}, Wall: true,
 		Asks: "Where the wall stands and how it runs"},
+	{CohortSpell: CohortSpell{ID: PrismaticWallSpell, Label: "Prismatic Wall", Level: 9, Casting: CastingAction, RangeFeet: 60, Somatic: true}, Seconds: 600, Wall: true,
+		Asks: "Where the wall stands and how it runs"},
 }
 
 const sphereEffect = "A shimmering sphere encloses one creature or object. Nothing passes through it, in or out: no object, no energy and no other spell's effect, though a creature inside can breathe. Nothing outside can damage what is inside, and a creature inside can't damage anything outside. The sphere weighs nothing. The creature inside can take an action to roll it at up to half its Speed, and others can pick it up and carry it. Disintegrate destroys it and harms nothing inside."
@@ -61,6 +63,8 @@ func wallChoices(id string) []SpellChoice {
 		return []SpellChoice{{ID: CageBars, Label: "A cage of bars, up to 20 feet on a side"}, {ID: CageBox, Label: "A solid box, up to 10 feet on a side"}}
 	case WallOfStoneSpell:
 		return []SpellChoice{{ID: StoneThick, Label: "Ten panels of 10 by 10 feet, 6 inches thick"}, {ID: StoneThin, Label: "Ten panels of 10 by 20 feet, 3 inches thick"}}
+	case PrismaticWallSpell:
+		return []SpellChoice{{ID: WallFlat, Label: "A flat wall, up to 90 feet long and 30 feet high"}, {ID: WallGlobe, Label: "A globe, up to 30 feet across"}}
 	}
 	return nil
 }
@@ -89,6 +93,8 @@ type WallFacts struct {
 	Force, Lasts bool
 	// Huge says that Disintegrate destroys only a 10-foot Cube of it.
 	Huge bool
+	// Layered marks a Prismatic Wall. A creature can go through it, and pays for it.
+	Layered bool
 	// Stays leaves the wall standing for good once its caster has concentrated on it
 	// for the whole duration.
 	Stays bool
@@ -114,6 +120,8 @@ func WallByID(spell, choice string) (WallFacts, bool) {
 		}
 	case WallOfIceSpell:
 		w = WallFacts{Around: choice == WallDome, Opaque: true, Room: 20, AC: 12, HP: 30, Immune: []string{"cold", "poison", "psychic"}, Vulnerable: "fire"}
+	case PrismaticWallSpell:
+		w = WallFacts{Around: choice == WallGlobe, Opaque: true, Layered: true, Room: 30, AC: 10}
 	}
 	return w, slices.ContainsFunc(wallChoices(spell), func(c SpellChoice) bool { return c.ID == choice })
 }
@@ -145,6 +153,12 @@ func (s StorySpell) WallCheck(choice string) string {
 		return "Is that place within 100 feet, and does a cage of at most 20 feet on a side hold each of those creatures completely? A creature that is only partly inside or too large is pushed out of it instead."
 	case WallOfStoneSpell:
 		return "Is that place within 120 feet, and does the wall join existing stone that holds it up? Do ten panels, each touching another, reach so far that the creatures named have no other way around them? A span of more than 20 feet needs supports, which halve the size of each panel."
+	case PrismaticWallSpell:
+		where := "Is the middle of the wall within 60 feet, and is the wall in no creature's space? If it is, the spell ends at once without effect."
+		if choice == WallGlobe {
+			return where + " Does a globe of up to 30 feet across hold the creatures named, and nobody else?"
+		}
+		return where + " Does a flat wall of up to 90 feet leave the creatures named no way around it?"
 	}
 	where := "Is that place within 120 feet?"
 	if s.ID == WallOfIceSpell {
@@ -182,6 +196,8 @@ func wallEffect(id, choice string, slot int) string {
 			shape = "An immobile, Invisible box of magical force springs up, up to 10 feet on a side. No matter passes through it, and no spell can be cast into or out of it."
 		}
 		return shape + " Any creature completely inside is trapped and can't leave by nonmagical means. One that is only partly inside, or too large, is pushed out. A creature that uses teleportation or interplanar travel to leave makes a Charisma saving throw first. On a failure it stays, and the spell or effect is wasted. The prison reaches into the Ethereal Plane too, and Dispel Magic can't end it."
+	case PrismaticWallSpell:
+		return prismaticEffect(choice)
 	case WallOfStoneSpell:
 		panel := "ten panels of 10 by 10 feet and 6 inches, or of 10 by 20 feet and 3 inches"
 		if w, ok := WallByID(id, choice); ok {

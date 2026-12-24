@@ -26,8 +26,8 @@ func creatureKind(encounter *combat.Encounter, t game.CohortTarget) string {
 	return game.ChannelCreatureType(encounter, t.ID)
 }
 
-// exile sends a creature to its own plane: it leaves the encounter and the
-// location alive. Nobody defeated it, so nobody earns experience for it.
+// exile sends a creature to another plane: it leaves the location, and the encounter
+// if there is one, alive. Nobody defeated it, so nobody earns experience for it.
 func exile(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, encounter *combat.Encounter) error {
 	tag, err := tx.Exec(ctx, `UPDATE npcs SET location_id=NULL,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive`, id, campaignID)
 	if err != nil {
@@ -36,7 +36,9 @@ func exile(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, encounter *
 	if tag.RowsAffected() != 1 {
 		return ErrActionRefresh
 	}
-	encounter.DepartPlane(id)
+	if encounter != nil {
+		encounter.DepartPlane(id)
+	}
 	return nil
 }
 

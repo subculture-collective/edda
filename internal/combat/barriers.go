@@ -64,39 +64,53 @@ func (e *Encounter) SetBarriers(barriers []Barrier) {
 	e.Barriers = barriers
 }
 
+// nearest is the distance of the nearest foe still in the fight that is one of those
+// that is reports, or -1 when there is none.
+func (e *Encounter) nearest(is func(uuid.UUID) bool) int {
+	least := -1
+	for _, foe := range e.Foes() {
+		if d := e.DistanceTo(foe.ID); d >= 0 && e.Living(foe.ID) && is(foe.ID) && (least < 0 || d < least) {
+			least = d
+		}
+	}
+	return least
+}
+
+// centre works out how far the middle of a circle is from the player: from whether the
+// player is inside it, and from the distance of the nearest creature inside and of the
+// nearest outside, where -1 is none. It is nil when nobody can tell.
+func centre(player bool, in, out, radius int) *int {
+	middle := 0
+	switch {
+	case !player && in < 0:
+		return nil
+	case !player:
+		middle = max(radius+5, in)
+	case in >= 0:
+		middle = min(max(0, in-radius), radius)
+	case out >= 0:
+		middle = max(min(0, out-radius-5), -radius)
+	}
+	return &middle
+}
+
 // place works out where the middle of a barrier is from who is inside it, or who is
 // inside one with its caster in the middle.
 func (e *Encounter) place(b *Barrier) {
-	player, middle := e.player().ID, 0
-	centered := b.Spell != srd521.MagicCircleSpell && b.has(player)
-	near := func(inside bool) (int, bool) {
-		least, found := 0, false
-		for _, foe := range e.Foes() {
-			if d := e.DistanceTo(foe.ID); d >= 0 && slices.Contains(b.Stops, foe.ID) && b.has(foe.ID) == inside && (!found || d < least) {
-				least, found = d, true
-			}
-		}
-		return least, found
-	}
-	switch in, stopped := near(true); {
-	case centered:
+	player := e.player().ID
+	if b.Spell != srd521.MagicCircleSpell && b.has(player) {
 		for _, foe := range e.Foes() {
 			if d := e.DistanceTo(foe.ID); d >= 0 {
 				b.put(foe.ID, reaches(d))
 			}
 		}
-	case !b.has(player) && !stopped:
+		b.Middle = new(int)
 		return
-	case !b.has(player):
-		middle = max(srd521.BarrierFeet+5, in)
-	case stopped:
-		middle = min(max(0, in-srd521.BarrierFeet), srd521.BarrierFeet)
-	default:
-		if out, any := near(false); any {
-			middle = max(min(0, out-srd521.BarrierFeet-5), -srd521.BarrierFeet)
-		}
 	}
-	b.Middle = &middle
+	stopped := func(inside bool) int {
+		return e.nearest(func(id uuid.UUID) bool { return slices.Contains(b.Stops, id) && b.has(id) == inside })
+	}
+	b.Middle = centre(b.has(player), stopped(true), stopped(false), srd521.BarrierFeet)
 }
 
 // pass follows one step of creature mover through barriers. The step takes the player
@@ -134,16 +148,23 @@ func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int,
 	return out, nil
 }
 
-// step has creature mover go one step through the barriers, or says which stops it.
-func (e *Encounter) step(mover, foe uuid.UUID, from, to *int, forced bool) error {
-	if from == nil || to == nil {
+// step has creature mover go one step through the barriers and the layers of light, or
+// says what stops it. The step takes the player and foe from one distance to the one in
+// space, which then has the walls that stand between them.
+func (e *Encounter) step(mover, foe uuid.UUID, from *int, space *Space, forced bool) error {
+	if from == nil || space.DistanceFeet == nil {
 		return nil
 	}
-	after, err := e.pass(e.Barriers, mover, foe, *from, *to, forced)
+	after, err := e.pass(e.Barriers, mover, foe, *from, *space.DistanceFeet, forced)
 	if err != nil {
 		return err
 	}
-	e.Barriers = after
+	if err := e.passLayers(mover, foe, *from, *space.DistanceFeet, forced); err != nil {
+		return err
+	}
+	if e.Barriers = after; len(e.Walls) > 0 {
+		*space = e.walled(foe, *space)
+	}
 	return nil
 }
 
@@ -169,6 +190,7 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 		}
 		e.Barriers = slices.Concat(e.Barriers[:i:i], b, e.Barriers[i+1:])
 	}
+	e.shiftLayers(way)
 }
 
 // CircleAgainst reports a Magic Circle that gives attacker Disadvantage on its attack

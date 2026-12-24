@@ -12,6 +12,10 @@ import (
 // identifiers on both locations determine whether it is a different plane.
 const VioletDestinationKey = "srd521_prismatic_destination"
 
+// PrismaticKey holds what Prismatic Spray or Prismatic Wall left on a creature until it
+// next enters a fight.
+const PrismaticKey = "srd521_prismatic_indigo"
+
 func VioletDestination(ctx context.Context, db statedb.DBTX, campaign, origin, dest uuid.UUID, lock bool) (bool, error) {
 	if origin == uuid.Nil || dest == uuid.Nil || dest == origin {
 		return false, nil

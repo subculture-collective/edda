@@ -25,6 +25,12 @@ type Wall struct {
 	Open bool `json:"open,omitempty"`
 	DC   int  `json:"dc,omitempty"`
 	Slot int  `json:"slot,omitempty"`
+	// Free are the creatures that a Prismatic Wall never harms. Middle says where it
+	// stands, on the line from the player to the creatures that the player fights: where
+	// its far side begins, or where the middle of a globe is. It is nil when nobody can
+	// tell, and then nobody in the fight goes through.
+	Free   []uuid.UUID `json:"free,omitempty"`
+	Middle *int        `json:"middle,omitempty"`
 }
 
 // Facts are what the wall is.
@@ -33,9 +39,10 @@ func (w Wall) Facts() srd521.WallFacts {
 	return facts
 }
 
-// Holds reports a creature inside a wall that closes around it and is whole.
+// Holds reports a creature inside a wall that closes around it and is whole. A
+// Prismatic Wall holds nobody.
 func (w Wall) Holds(id uuid.UUID) bool {
-	return w.Around && !w.Open && slices.Contains(w.Shut, id)
+	return w.Around && !w.Open && !w.Facts().Layered && slices.Contains(w.Shut, id)
 }
 
 // sides reports that a and b are on different sides of it.
@@ -49,6 +56,8 @@ type Behind struct {
 	Label string `json:"label"`
 	// Bars let attacks at range and spells through.
 	Bars bool `json:"bars,omitempty"`
+	// Layers mark a Prismatic Wall, which a creature can walk through.
+	Layers bool `json:"layers,omitempty"`
 	// Near is how close a creature outside can come to one inside, in feet, or 0
 	// for a wall that stops it where it is.
 	Near int `json:"near,omitempty"`
@@ -76,6 +85,9 @@ func (s Space) sighted() Space {
 
 // SetWalls puts the walls that stand now between the creatures of the fight.
 func (e *Encounter) SetWalls(walls []Wall) {
+	for i := range walls {
+		e.findLayers(&walls[i])
+	}
 	e.Walls = walls
 	for i := range e.Actors {
 		a := &e.Actors[i]
@@ -109,9 +121,9 @@ func (e *Encounter) walled(id uuid.UUID, space Space) Space {
 			continue
 		}
 		facts := w.Facts()
-		if behind == nil || behind.Bars && !facts.Bars {
-			behind = &Behind{Label: w.Label, Bars: facts.Bars, Cover: space.Cover, LineOfSight: space.LineOfSight}
-			if w.Around {
+		if behind == nil || behind.Bars && !facts.Bars || behind.Layers && !facts.Layered {
+			behind = &Behind{Label: w.Label, Bars: facts.Bars, Layers: facts.Layered, Cover: space.Cover, LineOfSight: space.LineOfSight}
+			if w.Around && !facts.Layered {
 				behind.Near = max(5, facts.Room/2)
 			}
 		}
@@ -216,6 +228,22 @@ func (e *Encounter) breached(id, other uuid.UUID) *Wall {
 	return nil
 }
 
+// changeSide moves creature id to the other side of a wall.
+func (e *Encounter) changeSide(cast, id uuid.UUID) {
+	e.Walls = slices.Clone(e.Walls)
+	for i := range e.Walls {
+		w := &e.Walls[i]
+		if w.CastID != cast {
+			continue
+		}
+		if w.Shut = slices.Clone(w.Shut); slices.Contains(w.Shut, id) {
+			w.Shut = slices.DeleteFunc(w.Shut, func(one uuid.UUID) bool { return one == id })
+		} else {
+			w.Shut = append(w.Shut, id)
+		}
+	}
+}
+
 // cross notes that creature id goes through the place where a wall between it and
 // other is broken.
 func (e *Encounter) cross(id, other uuid.UUID) {
@@ -223,29 +251,20 @@ func (e *Encounter) cross(id, other uuid.UUID) {
 	if w == nil {
 		return
 	}
-	shut := slices.Clone(w.Shut)
-	if i := slices.Index(shut, id); i >= 0 {
-		shut = slices.Delete(shut, i, i+1)
-	} else {
-		shut = append(shut, id)
-	}
-	walls := slices.Clone(e.Walls)
-	for i := range walls {
-		if walls[i].CastID == w.CastID {
-			walls[i].Shut = shut
-		}
-	}
-	e.Walls = walls
-	e.crossings = append(e.crossings, Crossing{Creature: id, Wall: w.CastID})
+	cast := w.CastID
+	e.changeSide(cast, id)
+	e.crossings = append(e.crossings, Crossing{Creature: id, Wall: cast})
 }
 
-// Crossing is a creature that goes through the place where a wall is broken.
+// Crossing is a creature that goes through the place where a wall is broken, or through
+// a Prismatic Wall. Near marks one that only comes near a Prismatic Wall.
 type Crossing struct {
 	Creature uuid.UUID
 	Wall     uuid.UUID
+	Near     bool
 }
 
-// TakeCrossings returns who went through a broken wall and has not been dealt with
+// TakeCrossings returns who went through a wall or came near one and has not been dealt with
 // yet, once.
 func (e *Encounter) TakeCrossings() []Crossing {
 	out := e.crossings

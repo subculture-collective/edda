@@ -15,14 +15,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const prismaticIndigoKey = "srd521_prismatic_indigo"
-
 // prismaticIndigoPending is kept on a ruled NPC until it next enters an
-// encounter. NPC condition state otherwise exists only on an encounter actor.
+// encounter. NPC condition state otherwise exists only on an encounter actor. One
+// with Until is the light of a Prismatic Wall, which blinds the creature until that
+// campaign second.
 type prismaticIndigoPending struct {
 	RayID    string    `json:"ray_id"`
 	CasterID uuid.UUID `json:"caster_id"`
 	DC       int       `json:"dc"`
+	Until    int       `json:"until,omitempty"`
 }
 
 // confirmPrismaticIndigo applies Indigo's source-bound Restrained instance
@@ -38,8 +39,14 @@ func confirmPrismaticIndigo(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		}
 		return "is Restrained when it next enters an encounter and then repeats a Constitution save at the end of each turn", nil
 	}
-	instance := prismaticIndigoInstance(rayID, srd521.ConditionRestrained)
-	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
+	return startIndigo(ctx, tx, campaignID, encounter, srd521.PrismaticSpraySpell, prismaticIndigoPending{RayID: rayID, CasterID: caster.ID, DC: dc}, target.ID, dice)
+}
+
+// startIndigo gives a creature in the encounter the Restrained condition of the
+// indigo ray, or of the indigo layer of a Prismatic Wall, and starts its saves.
+func startIndigo(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, spell string, ray prismaticIndigoPending, target uuid.UUID, dice srd521.Dice) (string, error) {
+	instance := prismaticIndigoInstance(spell, ray.RayID, srd521.ConditionRestrained)
+	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target, encounter, instance, dice)
 	if err != nil {
 		return "", err
 	}
@@ -47,14 +54,14 @@ func confirmPrismaticIndigo(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		return "is immune to the Restrained condition", nil
 	}
 	encounter.StartAffliction(combat.Affliction{
-		CastID:     rayID,
-		Spell:      srd521.PrismaticSpraySpell,
-		CasterID:   caster.ID,
-		TargetID:   target.ID,
+		CastID:     ray.RayID,
+		Spell:      spell,
+		CasterID:   ray.CasterID,
+		TargetID:   target,
 		InstanceID: instance.ID,
 		Source:     instance.Source,
 		Ability:    "constitution",
-		DC:         dc,
+		DC:         ray.DC,
 		Persistent: true,
 	}, 0)
 	return "is Restrained and repeats a Constitution save at the end of each turn", nil
@@ -68,7 +75,7 @@ func storePrismaticIndigo(ctx context.Context, tx pgx.Tx, campaignID, target uui
 		}
 		var raw []byte
 		query := fmt.Sprintf(`SELECT %s->$3::text FROM %s WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, column, table)
-		err := tx.QueryRow(ctx, query, target, campaignID, prismaticIndigoKey).Scan(&raw)
+		err := tx.QueryRow(ctx, query, target, campaignID, game.PrismaticKey).Scan(&raw)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}
@@ -82,13 +89,14 @@ func storePrismaticIndigo(ctx context.Context, tx pgx.Tx, campaignID, target uui
 		if slices.ContainsFunc(records, func(r prismaticIndigoPending) bool { return r.RayID == record.RayID }) {
 			return ErrActionRefresh
 		}
-		records = append(records, record)
+		// The newest glare of a Prismatic Wall lasts longest, so it replaces the others.
+		records = append(slices.DeleteFunc(records, func(r prismaticIndigoPending) bool { return record.Until > 0 && r.Until > 0 }), record)
 		encoded, err := json.Marshal(records)
 		if err != nil {
 			return err
 		}
 		update := fmt.Sprintf(`UPDATE %s SET %s=jsonb_set(COALESCE(%s,'{}'::jsonb),ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, table, column, column)
-		tag, err := tx.Exec(ctx, update, target, campaignID, prismaticIndigoKey, encoded)
+		tag, err := tx.Exec(ctx, update, target, campaignID, game.PrismaticKey, encoded)
 		if err != nil || tag.RowsAffected() != 1 {
 			return ErrActionRefresh
 		}
@@ -122,7 +130,7 @@ func materializePrismaticIndigoActor(ctx context.Context, tx pgx.Tx, campaignID 
 	}
 	var raw, saved []byte
 	query := fmt.Sprintf(`SELECT %[1]s->$3::text,%[1]s FROM %[2]s WHERE id=$1 AND campaign_id=$2 AND (%[1]s ? $3 OR %[1]s ? 'srd521_conditions') FOR UPDATE`, column, table)
-	err := tx.QueryRow(ctx, query, actor.ID, campaignID, prismaticIndigoKey).Scan(&raw, &saved)
+	err := tx.QueryRow(ctx, query, actor.ID, campaignID, game.PrismaticKey).Scan(&raw, &saved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -135,7 +143,7 @@ func materializePrismaticIndigoActor(ctx context.Context, tx pgx.Tx, campaignID 
 			return err
 		}
 		for _, instance := range conditions.Instances {
-			if instance.Condition != srd521.ConditionPetrified || instance.Source != srd521.PrismaticSpraySource || slices.Contains(actor.Instances, instance) {
+			if instance.Condition != srd521.ConditionPetrified || !isPrismatic(instance.Source) || slices.Contains(actor.Instances, instance) {
 				continue
 			}
 			if _, err := ApplyConditionInstance(ctx, tx, campaignID, actor.ID, encounter, instance, dice); err != nil {
@@ -150,21 +158,26 @@ func materializePrismaticIndigoActor(ctx context.Context, tx pgx.Tx, campaignID 
 	if json.Unmarshal(raw, &records) != nil || len(records) == 0 {
 		return ErrActionRefresh
 	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return err
+	}
 	for _, pending := range records {
 		if pending.RayID == "" || pending.CasterID == uuid.Nil || pending.DC < 1 {
 			return ErrActionRefresh
 		}
-		instance := prismaticIndigoInstance(pending.RayID, srd521.ConditionRestrained)
-		applied, err := ApplyConditionInstance(ctx, tx, campaignID, actor.ID, encounter, instance, dice)
-		if err != nil {
-			return err
+		if pending.Until > 0 {
+			if _, err := startGlare(ctx, tx, campaignID, encounter, pending, actor.ID, now, dice); err != nil {
+				return err
+			}
+			continue
 		}
-		if applied.Applied {
-			encounter.StartAffliction(combat.Affliction{CastID: pending.RayID, Spell: srd521.PrismaticSpraySpell, CasterID: pending.CasterID, TargetID: actor.ID, InstanceID: instance.ID, Source: instance.Source, Ability: "constitution", DC: pending.DC, Persistent: true}, 0)
+		if _, err := startIndigo(ctx, tx, campaignID, encounter, srd521.PrismaticSpraySpell, pending, actor.ID, dice); err != nil {
+			return err
 		}
 	}
 	update := fmt.Sprintf(`UPDATE %s SET %s=%s-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, table, column, column)
-	tag, err := tx.Exec(ctx, update, actor.ID, campaignID, prismaticIndigoKey)
+	tag, err := tx.Exec(ctx, update, actor.ID, campaignID, game.PrismaticKey)
 	if err != nil || tag.RowsAffected() != 1 {
 		return ErrActionRefresh
 	}
@@ -240,12 +253,18 @@ func endIndigoPetrification(ctx context.Context, tx pgx.Tx, campaignID, id uuid.
 	return receipt, saveIndigoConditions(ctx, tx, campaignID, id, receipt.After)
 }
 
-func prismaticIndigoInstance(rayID, condition string) srd521.ConditionInstance {
+func prismaticIndigoInstance(spell, rayID, condition string) srd521.ConditionInstance {
 	return srd521.ConditionInstance{
-		ID:        srd521.PrismaticSpraySpell + ":indigo:" + rayID + ":" + condition,
+		ID:        spell + ":indigo:" + rayID + ":" + condition,
 		Condition: condition,
-		Source:    srd521.PrismaticSpraySource,
+		Source:    srd521.SourceID(spell),
 	}
+}
+
+// isPrismatic reports the source of Prismatic Spray or of Prismatic Wall, whose
+// indigo and violet do the same.
+func isPrismatic(source string) bool {
+	return source == srd521.PrismaticSpraySource || source == srd521.SourceID(srd521.PrismaticWallSpell)
 }
 
 // prismaticIndigoRepeat resolves the independent save track of one Indigo ray.
@@ -265,7 +284,7 @@ func (r *emanationRun) prismaticIndigoRepeat(ctx context.Context, encounter *com
 		encounter.EndAffliction(a.TargetID, a.CastID)
 		receipt.Reason += " Indigo ends on it."
 	case srd521.StonePetrifies:
-		instance := prismaticIndigoInstance(a.CastID, srd521.ConditionPetrified)
+		instance := prismaticIndigoInstance(a.Spell, a.CastID, srd521.ConditionPetrified)
 		applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, a.TargetID, encounter, instance, r.dice)
 		if err != nil {
 			return err

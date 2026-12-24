@@ -17,16 +17,25 @@ func confirmPrismaticViolet(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, 
 	if caster.CurrentLocationID == nil || destination == uuid.Nil {
 		return "", ErrActionRefresh
 	}
-	instance := srd521.ConditionInstance{ID: "prismatic-spray:violet:" + rayID, Condition: srd521.ConditionBlinded, Source: srd521.PrismaticSpraySource}
+	return startViolet(ctx, tx, campaign, e, combat.VioletRay{Instance: violetInstance(srd521.PrismaticSpraySpell, rayID), Caster: caster.ID, Target: target.ID, DC: dc, Origin: *caster.CurrentLocationID, Destination: destination}, target.Kind == "character", dice)
+}
+
+func violetInstance(spell, rayID string) srd521.ConditionInstance {
+	return srd521.ConditionInstance{ID: spell + ":violet:" + rayID, Condition: srd521.ConditionBlinded, Source: srd521.SourceID(spell)}
+}
+
+// startViolet blinds a creature until its Wisdom save at the start of the caster's
+// next turn.
+func startViolet(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, ray combat.VioletRay, character bool, dice srd521.Dice) (string, error) {
 	// A bystander outside initiative has no actor. Its pending instance is
 	// held in the encounter until the caster's very next turn.
-	actor := encounterActor(e, target.ID)
-	if actor != nil || target.Kind == "character" {
+	actor := encounterActor(e, ray.Target)
+	if actor != nil || character {
 		enc := e
 		if actor == nil {
 			enc = nil
 		}
-		applied, err := ApplyConditionInstance(ctx, tx, campaign, target.ID, enc, instance, dice)
+		applied, err := ApplyConditionInstance(ctx, tx, campaign, ray.Target, enc, ray.Instance, dice)
 		if err != nil {
 			return "", err
 		}
@@ -34,7 +43,7 @@ func confirmPrismaticViolet(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, 
 			return "is immune to Blinded", nil
 		}
 	}
-	e.Violet = append(e.Violet, combat.VioletRay{Instance: instance, Caster: caster.ID, Target: target.ID, DC: dc, Origin: *caster.CurrentLocationID, Destination: destination})
+	e.Violet = append(e.Violet, ray)
 	return "is Blinded until a Wisdom save at the start of your next turn", nil
 }
 
@@ -46,7 +55,7 @@ func (r *emanationRun) violetTurn(ctx context.Context, e *combat.Encounter) erro
 	}
 	var moves []combat.VioletRay
 	for _, v := range e.Violet {
-		if v.Caster != e.Active().ID || v.Instance.Source != srd521.PrismaticSpraySource || v.Instance.Condition != srd521.ConditionBlinded {
+		if v.Caster != e.Active().ID || !isPrismatic(v.Instance.Source) || v.Instance.Condition != srd521.ConditionBlinded {
 			return ErrActionRefresh
 		}
 		var alive, character bool
@@ -84,19 +93,31 @@ func (r *emanationRun) violetTurn(ctx context.Context, e *combat.Encounter) erro
 		if err != nil {
 			return err
 		}
-		note := fmt.Sprintf("Violet: %s %s (%v). This ray's Blinded condition ends.", actorName(e, v.Target), saveWord(roll.Success, "wisdom"), roll.Dice)
+		spell, what := srd521.PrismaticSpraySpell, "ray"
+		if v.Instance.Source != srd521.PrismaticSpraySource {
+			spell, what = srd521.PrismaticWallSpell, "layer"
+		}
+		note := fmt.Sprintf("Violet: %s %s (%v). This %s's Blinded condition ends.", actorName(e, v.Target), saveWord(roll.Success, "wisdom"), roll.Dice, what)
 		if !roll.Success && !slices.ContainsFunc(moves, func(m combat.VioletRay) bool { return m.Target == v.Target }) {
 			moves = append(moves, v)
 			note += " The creature is transported to another plane."
 		}
 		r.areaSaves = append(r.areaSaves, &srd521.AreaSaveReceipt{
-			RulesVersion: "srd-5.2.1", CastID: v.Instance.ID, Spell: srd521.PrismaticSpraySpell,
+			RulesVersion: "srd-5.2.1", CastID: v.Instance.ID, Spell: spell,
 			CreatureID: v.Target.String(), Creature: actorName(e, v.Target), Trigger: "turn-start",
 			Success: roll.Success, Dice: roll.Dice, Reason: note, SourceIDs: []string{v.Instance.Source},
 		})
 	}
 	e.Violet = nil
 	for _, v := range moves {
+		// The violet layer of a Prismatic Wall names no destination: which plane it is,
+		// the GM says when it matters.
+		if v.Destination == uuid.Nil {
+			if err := exile(ctx, r.tx, r.campaignID, v.Target, e); err != nil {
+				return err
+			}
+			continue
+		}
 		ok, err := game.VioletDestination(ctx, r.tx, r.campaignID, v.Origin, v.Destination, true)
 		if err != nil {
 			return err

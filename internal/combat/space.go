@@ -140,7 +140,7 @@ func (s *Space) Move(kind string) error {
 	distance := *s.DistanceFeet
 	switch kind {
 	case EncounterApproach:
-		if s.Behind != nil && (s.Behind.Near == 0 || distance <= s.Behind.Near) {
+		if s.Behind != nil && !s.Behind.Layers && (s.Behind.Near == 0 || distance <= s.Behind.Near) {
 			return fmt.Errorf("The %s stands in the way.", s.Behind.Label)
 		}
 		if distance <= 5 {
