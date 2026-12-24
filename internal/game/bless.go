@@ -136,7 +136,7 @@ func readHolySymbol(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=ANY($3::text[]) ORDER BY id`+locking, campaign, actor, []string{srd521.HolySymbolID, srd521.EquipmentIdentityForSlug(srd521.HolySymbolID)})
+	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id'=ANY($3::text[]) OR starts_with(properties->>'srd521_item',$4)) ORDER BY id`+locking, campaign, actor, []string{srd521.HolySymbolID, srd521.EquipmentIdentityForSlug(srd521.HolySymbolID)}, srd521.HolySymbolForms)
 	if err != nil {
 		return nil, err
 	}

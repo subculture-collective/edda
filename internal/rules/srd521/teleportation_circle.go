@@ -10,6 +10,7 @@ const TeleportCircleSpell = "teleportation-circle"
 const TeleportCircleStudy = "study-sigils"
 const TeleportCircleKey = "srd521_teleport_circle"
 const TeleportCircleInk = "rare-inks"
+const TeleportCircleInkGP = 50
 const TeleportCircleSeconds = 60
 
 type CircleSigil struct {

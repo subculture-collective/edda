@@ -327,6 +327,9 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		}
 		name, itemType, description = listed.Name, listed.ItemType, nil
 		properties = map[string]any{"srd521_id": listed.ID}
+		if listed.ComponentGP > 0 {
+			properties["value_gp"] = listed.ComponentGP
+		}
 		// The day's food and water ask where they came from.
 		if listed.ID == "rations" || listed.ID == "waterskin" {
 			properties["srd521_acquisition"] = map[string]any{"kind": givenItemKind, "receipt": receipt}
@@ -451,11 +454,11 @@ func (s *StoryService) carriedItems(ctx context.Context, campaign, actor uuid.UU
 }
 
 // storyItemKeys are the properties of an item that the storyteller can take
-// away: ordinary equipment, a Potion of Healing or a story object. Any other
+// away: ordinary equipment, a spell component, a Potion of Healing or a story object. Any other
 // rules property belongs to something the sheet keeps track of. magicItemKeys
 // are the further ones of a magic item Edda plays.
 var (
-	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", AmmunitionUnitKey, StoryItemKey}
+	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", "value_gp", AmmunitionUnitKey, StoryItemKey}
 	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemSpentKey, srd521.ItemDawnsKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey}
 )
 

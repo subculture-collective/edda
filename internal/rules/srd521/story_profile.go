@@ -41,6 +41,7 @@ func StoryLines(stats []byte, level, hp, maxHP, xp int) []string {
 	if c := sheet.Concentration; c != nil {
 		add("Concentrating on", ConcentrationLabel(c.Spell))
 	}
+	add("Components their spells need, by the names offer_goods and give_item know", componentLine(sheet.Spellcasting))
 	conditions, err := DecodeConditions(stats)
 	if err != nil {
 		return lines

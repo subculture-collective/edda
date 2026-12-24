@@ -30,12 +30,20 @@ func (r ClairvoyanceRuling) Valid(location uuid.UUID) bool {
 	return r.Profile == "clairvoyance-location-v1" && location != uuid.Nil && r.CasterLocation == location && r.Destination != uuid.Nil && r.DistanceFeet != nil && *r.DistanceFeet >= 0 && *r.DistanceFeet <= ClairvoyanceRangeFeet &&
 		((r.Familiarity == "seen" || r.Familiarity == "visited") && r.Door == uuid.Nil || r.Familiarity == "obvious-behind-door" && r.Door != uuid.Nil && r.Destination != r.CasterLocation)
 }
+
+// The retained foci: a glass eye to see and a jeweled horn to hear.
+const (
+	ClairvoyanceEyeID   = "glass-eye"
+	ClairvoyanceHornID  = "jeweled-horn"
+	ClairvoyanceFocusGP = 100
+)
+
 func ClairvoyanceFocus(mode string) string {
 	switch mode {
 	case ClairvoyanceSeeing:
-		return "glass-eye"
+		return ClairvoyanceEyeID
 	case ClairvoyanceHearing:
-		return "jeweled-horn"
+		return ClairvoyanceHornID
 	}
 	return ""
 }

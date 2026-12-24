@@ -42,6 +42,9 @@ type EquipmentListing struct {
 	armor       string
 	proficiency string
 	attack      string
+	// component is set for a priced spell component, and componentGP its worth.
+	component   *SpellComponent
+	componentGP int
 }
 
 // ItemType is the inventory type a granted copy is stored with.
@@ -103,8 +106,12 @@ func listEquipment[D any](index map[string]EquipmentListing, load func() (ItemSo
 // ErrNoEquipmentListing reports an identity that is no listed Equipment.
 var ErrNoEquipmentListing = fmt.Errorf("only nonmagical Equipment with a listed cost, or a catalogued magic item at a GM price, can be bought or sold")
 
-// EquipmentListingFor returns the listing of a catalogue variant ID.
+// EquipmentListingFor returns the listing of a catalogue variant ID or of a
+// priced spell component.
 func EquipmentListingFor(identity string) (EquipmentListing, error) {
+	if component, ok := componentListing(identity); ok {
+		return component, nil
+	}
 	index, err := equipmentListings()
 	if err != nil {
 		return EquipmentListing{}, err
@@ -130,9 +137,13 @@ func EquipmentIdentityForSlug(slug string) string {
 	return "srd-5.2.1:content/items/" + slug + "/variant/" + variant
 }
 
-// SalePriceCP is half the listed cost. The source gives no rounding rule, so an
-// odd number of Copper Pieces has no sale price.
+// SalePriceCP is half the listed cost, or all of it for a gem or art object. The
+// source gives no rounding rule, so an odd number of Copper Pieces has no sale
+// price.
 func (l EquipmentListing) SalePriceCP() (int64, error) {
+	if l.KeepsValue() {
+		return l.PriceCP, nil
+	}
 	if l.PriceCP%2 != 0 {
 		return 0, fmt.Errorf("half of %s is not a whole number of Copper Pieces and the source gives no rounding rule", FormatCoinValue(l.PriceCP))
 	}

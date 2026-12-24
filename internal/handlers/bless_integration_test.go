@@ -207,6 +207,10 @@ func TestIntegrationBlessRecipients(t *testing.T) {
 	if p := prepare(blessIntent(mira)); !p.Available {
 		t.Fatalf("listed price refused: %+v", p)
 	}
+	exec(`UPDATE items SET properties='{"srd521_item":"srd-5.2.1:content/items/holy-symbol/variant/amulet"}' WHERE id=$1`, symbol)
+	if p := prepare(blessIntent(mira)); !p.Available {
+		t.Fatalf("a bought Holy Symbol refused: %+v", p)
+	}
 	exec(`UPDATE items SET properties='{"srd521_id":"holy-symbol","value_gp":5}' WHERE id=$1`, symbol)
 
 	// Only known, visible, in-range creatures are listed; no private statistics.

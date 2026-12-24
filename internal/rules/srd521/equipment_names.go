@@ -77,8 +77,8 @@ var equipmentNames = sync.OnceValues(func() (map[string]EquipmentListing, error)
 	return names, nil
 })
 
-// EquipmentNamed finds the listed Equipment that name means. When there is
-// none, its error names the closest ones.
+// EquipmentNamed finds the listed Equipment or priced spell component that name
+// means. When there is none, its error names the closest listed Equipment.
 func EquipmentNamed(name string) (EquipmentListing, error) {
 	names, err := equipmentNames()
 	if err != nil {
@@ -87,6 +87,9 @@ func EquipmentNamed(name string) (EquipmentListing, error) {
 	key := EquipmentNameKey(name)
 	if listing, ok := names[key]; ok {
 		return listing, nil
+	}
+	if component, found, err := componentNamed(name); found {
+		return component, err
 	}
 	words := strings.Fields(key)
 	shared := map[string]int{}
@@ -121,6 +124,9 @@ func EquipmentNamed(name string) (EquipmentListing, error) {
 // CreationID is the short ID a character's starting equipment is saved under,
 // which every action on an item reads.
 func (l EquipmentListing) CreationID() string {
+	if c, _, ok := l.Component(); ok {
+		return c.ID
+	}
 	family, variant, _ := strings.Cut(strings.TrimPrefix(l.Identity, itemIdentityPrefix), "/variant/")
 	switch family {
 	case "ammunition", "musical-instrument":
@@ -156,10 +162,12 @@ type StoryGift struct {
 	Pieces  int
 	// Single is set for an item whose record can't stand for several.
 	Single bool
+	// ComponentGP is what a priced spell component is worth, or 0.
+	ComponentGP int
 }
 
-// StoryGiftNamed finds the listed Equipment, or the Potion of Healing, that name
-// means.
+// StoryGiftNamed finds the listed Equipment, priced spell component or Potion of
+// Healing that name means.
 func StoryGiftNamed(name string) (StoryGift, error) {
 	if slices.Contains([]string{EquipmentNameKey("Potion of Healing"), EquipmentNameKey("Healing Potion")}, EquipmentNameKey(name)) {
 		return StoryGift{ID: healingPotionSlug, Name: "Potion of Healing", ItemType: "consumable", PriceCP: HealingPotionPriceCP, Pieces: 1}, nil
@@ -175,7 +183,9 @@ func StoryGiftNamed(name string) (StoryGift, error) {
 	case "arcane-focus", "druidic-focus":
 		gift.Name = equipmentFamilies[family] + " (" + listing.Name + ")"
 	}
-	gift.Single = gift.ItemType == "armor" || gift.ID == "waterskin"
+	component, gp, _ := listing.Component()
+	gift.Single = gift.ItemType == "armor" || gift.ID == "waterskin" || component.Single
+	gift.ComponentGP = gp
 	if _, pieces := AmmunitionBundle(listing.Identity); pieces > 0 {
 		gift.Pieces = pieces
 	}

@@ -141,7 +141,7 @@ func ReadPCCarry(ctx context.Context, db statedb.DBTX, pc domain.PlayerCharacter
 			// Restrict weight authority to canonical mundane rows with no unknown
 			// modifiers or untracked contents; never use display names.
 			for key := range keys {
-				if !slices.Contains([]string{"srd521_id", "srd521_item", "srd521_acquisition"}, key) {
+				if !slices.Contains([]string{"srd521_id", "srd521_item", "srd521_acquisition", "value_gp"}, key) {
 					return nil, "A carried item includes unqualified weight or contents.", nil
 				}
 			}

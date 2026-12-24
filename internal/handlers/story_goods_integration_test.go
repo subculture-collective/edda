@@ -228,6 +228,48 @@ func TestIntegrationStoryOpensAShop(t *testing.T) {
 	}
 }
 
+// Priced spell components are goods with their worth in their name.
+func TestIntegrationStoryTradesSpellComponents(t *testing.T) {
+	f := newPurseFixture(t)
+	f.exec(`UPDATE items SET properties='{"srd521_gold":500}' WHERE player_character_id=$1 AND properties ? 'srd521_gold'`, f.actor)
+	turn := f.say("What does the apothecary have?", tells("Smoke and spice.", offers([]any{"a pearl worth 100 GP", "Incense", "Pearl (5 GP)"}, []any{"Pearl (100 GP)", "Incense"})))
+	data := resultOf(t, turn, domain.OfferGoodsTool)
+	if sells := data["sells"].([]any); len(sells) != 2 || sells[0].(map[string]any)["name"] != "Pearl (100 GP)" || sells[1].(map[string]any)["price"] != "10 GP" || len(data["left_out"].([]any)) != 1 {
+		t.Fatalf("offered: %v", data)
+	}
+	pearl := f.offered("sells", "Pearl (100 GP)")
+	if p := f.planned(srd521.TradeBuy, pearl.ID); !p.Available || !strings.Contains(p.Options[0], "component for spells") || slices.ContainsFunc(p.SourceIDs, func(id string) bool { return !strings.HasPrefix(id, "srd-5.2.1:") }) {
+		t.Fatalf("preview: %+v", p)
+	}
+	if bought := f.trade(srd521.TradeBuy, pearl.ID, uuid.Nil); bought.Narrative != "Mira bought Pearl (100 GP)." {
+		t.Fatal(bought.Narrative)
+	}
+	f.trade(srd521.TradeBuy, f.offered("sells", "Incense (10 GP)").ID, uuid.Nil)
+	got := f.has("Pearl (100 GP)")
+	if len(got) != 1 || !strings.Contains(got[0].properties, `"srd521_id": "pearl"`) || !strings.Contains(got[0].properties, `"value_gp": 100`) || strings.Contains(got[0].properties, "srd521_item") || f.coins() != (srd521.Coins{GP: 390}) {
+		t.Fatalf("bought: %+v, holding %v", got, f.coins())
+	}
+	// A gem keeps its full value; incense fetches half.
+	if sold := f.trade(srd521.TradeSell, f.offered("buys", "Pearl (100 GP)").ID, got[0].id); sold.Narrative != "Mira sold Pearl (100 GP) for its full value." {
+		t.Fatal(sold.Narrative)
+	}
+	if sold := f.trade(srd521.TradeSell, f.offered("buys", "Incense (10 GP)").ID, f.has("Incense (10 GP)")[0].id); sold.Narrative != "Mira sold Incense (10 GP) for half its listed price." || f.coins() != (srd521.Coins{GP: 495}) {
+		t.Fatalf("%s holding %v", sold.Narrative, f.coins())
+	}
+
+	// A gift is the same goods, within the worth a gift can have.
+	f.say("I take the sticks.", tells("She hands them over.", gives("Divinatory tokens", 1)))
+	if tokens := f.has("Divinatory tokens (25 GP)"); len(tokens) != 1 || !strings.Contains(tokens[0].properties, `"value_gp": 25`) {
+		t.Fatalf("given: %+v", tokens)
+	}
+	f.refused(gives("Diamond (25,000 GP)", 1))
+	f.refused(gives("Sapphire", 2))
+	f.say("I leave them.", tells("They stay on the table.", takes("Divinatory tokens (25 GP)", 1)))
+	if len(f.has("Divinatory tokens (25 GP)")) != 0 {
+		t.Fatal("the tokens are still there")
+	}
+}
+
 func (f *storyFixture) here() *uuid.UUID {
 	f.t.Helper()
 	_, pc, err := game.ReadActionSnapshot(f.t.Context(), testPool, f.campaign, f.actor, testUserID, false)

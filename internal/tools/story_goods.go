@@ -75,11 +75,11 @@ func OfferGoodsTool() llm.Tool {
 	}
 	return llm.Tool{
 		Name:        domain.OfferGoodsTool,
-		Description: "Set what the people at the character's location sell and buy. The player buys and sells on their character sheet, at the price in the equipment list, or half of it for what the character sells. The offer stays at this location until you change it: each call replaces the whole list, and two empty lists close the shop. Magic items can't be offered.",
+		Description: "Set what the people at the character's location sell and buy. The player buys and sells on their character sheet, at the price in the equipment list, or half of it for what the character sells. A spell component with a price can be sold too, named with its worth, such as Diamond (300 GP): a gem or art object keeps its full value. The offer stays at this location until you change it: each call replaces the whole list, and two empty lists close the shop. Magic items can't be offered.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"sells": names("What the character can buy here, by its name in the SRD equipment list, such as Longsword, Torch, Rope, Rations, Arrows or Thieves' Tools."),
+				"sells": names("What the character can buy here, by its name in the SRD equipment list, such as Longsword, Torch, Rope, Rations, Arrows or Thieves' Tools, or a spell component, such as Incense (10 GP)."),
 				"buys":  names("What someone here would buy from the character, by the name in the character's inventory or in the equipment list."),
 			},
 			"required":             []string{"sells", "buys"},
@@ -92,11 +92,11 @@ func OfferGoodsTool() llm.Tool {
 func GiveItemTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.GiveItemTool,
-		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level.",
+		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"equipment":   map[string]any{"type": "string", "description": "The item's name in the SRD equipment list, such as Dagger, Torch, Arrows or Healer's Kit, or a magic item: " + srd521.PlayedMagicItems() + "."},
+				"equipment":   map[string]any{"type": "string", "description": "The item's name in the SRD equipment list, such as Dagger, Torch, Arrows or Healer's Kit, a spell component, such as Pearl (100 GP), or a magic item: " + srd521.PlayedMagicItems() + "."},
 				"name":        map[string]any{"type": "string", "maxLength": goodsNameLimit, "description": "What a story object is called."},
 				"description": map[string]any{"type": "string", "maxLength": goodsDescriptionLimit, "description": "What a story object looks like and says. The player can read it."},
 				"quantity":    map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("How many, 1 by default: at most %d, or %d pieces of ammunition.", MaxGivenItems, MaxGivenPieces)},

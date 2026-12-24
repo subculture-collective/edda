@@ -230,7 +230,7 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 			return "", err
 		}
 		if len(strips) != srd521.IvoryStripCount {
-			return "Legend Lore needs four individually recorded ivory strips, each worth 50 GP or more.", nil
+			return "Legend Lore needs four ivory strips, each worth 50 GP or more.", nil
 		}
 		plan.IvoryStrips = strips
 		return "", nil

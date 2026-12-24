@@ -42,15 +42,14 @@ func projectLoreChoices(sheet *srd521.CharacterSheet, stats []byte, location *uu
 	}
 }
 
-// readIvoryStrips chooses four individually valued rows the caster owns.
-// In this bounded fixture each row is one identifiable strip: a bundle
-// priced as a whole is not four independently priced components.
+// readIvoryStrips chooses four strips the caster owns. A record's worth is that
+// of each strip in it.
 func readIvoryStrips(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]CohortMaterial, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,quantity,properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity=1 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.IvoryStripID)
+	rows, err := database.Query(ctx, `SELECT id,quantity,properties->'value_gp' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+locking, campaign, actor, srd521.IvoryStripID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +61,10 @@ func readIvoryStrips(ctx context.Context, database statedb.DBTX, campaign, actor
 		if err := rows.Scan(&m.ID, &m.Quantity, &raw); err != nil {
 			return nil, err
 		}
-		if json.Unmarshal(raw, &m.ValueGP) == nil && m.ValueGP >= srd521.IvoryStripGP && len(out) < srd521.IvoryStripCount {
+		if json.Unmarshal(raw, &m.ValueGP) != nil || m.ValueGP < srd521.IvoryStripGP {
+			continue
+		}
+		for n := 0; n < m.Quantity && len(out) < srd521.IvoryStripCount; n++ {
 			out = append(out, m)
 		}
 	}

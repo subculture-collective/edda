@@ -132,7 +132,7 @@ of a character and the `srd521_remains` of a creature, by answering
 | Item | `srd521_id: black-pearl-powder`, `value_gp` | At least 500, carried by the caster; Circle of Death needs one and keeps it |
 | Item | `srd521_magical: false` | Required for Magic Weapon; an unstated weapon is not offered |
 | Item | `srd521_damage` | `profile` (`mending-v1`), `damage` (`break` or `tear`), `count` (1), `dimensions_inches` (three, each at most 12) |
-| Item | `srd521_id: platinum-ring`, `value_gp` | At least 50, equipped, on both Warding Bond creatures |
+| Item | `srd521_id: platinum-ring`, `value_gp` | At least 50: one on each Warding Bond creature, or two with the caster, who puts the second on the target |
 | Item | `srd521_id: diamond`, `value_gp` | At least 300, carried by the caster; Revivify consumes one. Chromatic Orb needs one worth at least 50 and keeps it |
 | Item | `srd521_id: diamond-dust`, `value_gp` | At least 100, carried by the caster; Greater Restoration consumes one |
 | The caster | `srd521_omen` | `profile` (`omen-v1`), `location_id`, `omen` (`weal`, `woe`, `weal-and-woe` or `indifference`): the GM's omen for Augury, shown only when the cast is confirmed |
