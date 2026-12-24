@@ -3000,6 +3000,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 	}
+	maximums, err := settleItemMaximums(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	if len(maximums) > 0 {
+		payload["item_maximums"] = maximums
+		for _, m := range maximums {
+			narrative += m.Note()
+		}
+	}
 	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell {
 		r, ok := receipt.(*srd521.CohortCastReceipt)
 		if !ok {

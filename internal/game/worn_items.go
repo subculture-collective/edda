@@ -121,6 +121,9 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	p.CostStatus, p.Costs = "fixture-only", []ActionCost{}
 	p.SourceIDs = r.Equipment.SourceIDs
 	p.Options = []string{fmt.Sprintf("%s the %s. AC %d to %d. It takes no time.", wearVerb(on), item.Name, before, after)}
+	if stats, err := srd521.WithWorn(pc.Stats, id.String(), selected.Properties, on); err == nil {
+		p.Options = append(p.Options, maximumNote(pc, stats, now)...)
+	}
 	if on {
 		p.Options = append(p.Options, item.Name+": "+item.Gives()+".")
 		if item.NeedsAttunement() && !item.Attuned {

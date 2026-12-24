@@ -72,8 +72,12 @@ type wornEffect struct {
 	raise int
 	// advantage are the skills it gives Advantage on, Initiative or sight.
 	advantage []string
-	// darkvision adds feet to the wearer's, and swim is a Swim Speed.
-	darkvision, swim int
+	// darkvision adds feet to the wearer's, sight is a Darkvision of its own, and
+	// swim is a Swim Speed.
+	darkvision, sight, swim int
+	// saveAgainst is the condition whose saves it gives Advantage on, and language
+	// one its wearer knows.
+	saveAgainst, language string
 	// immune are the damage types and conditions the wearer is immune to.
 	immune []string
 	// light armor asks for no Strength and is quiet, trained armor needs no
@@ -335,15 +339,15 @@ func (m MagicItem) Playable() bool {
 	_, worn := m.worn()
 	_, held := m.handItem()
 	_, potion := m.potion()
-	return worn || held || potion || IsSpellItem(m.Family) || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
+	return worn || held || potion || abilityBooks[m.Family] != "" || IsSpellItem(m.Family) || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
 }
 
-// Usable reports an item with an action of its own: a potion or an oil, the
-// Ring of Jumping's spell, the Wand of Magic Detection's and a Flame Tongue's
-// flames.
+// Usable reports an item with an action of its own: a potion or an oil, a manual
+// or tome to study, the Ring of Jumping's spell, the Wand of Magic Detection's and
+// a Flame Tongue's flames.
 func (m MagicItem) Usable() bool {
 	_, potion := m.potion()
-	return potion || m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
+	return potion || abilityBooks[m.Family] != "" || m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
 }
 
 // WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
@@ -374,6 +378,9 @@ func (m MagicItem) Gives() string {
 	}
 	if w, ok := weaponItems[m.Family]; ok {
 		return w.text(m)
+	}
+	if ability := abilityBooks[m.Family]; ability != "" {
+		return bookGives(ability)
 	}
 	if p, ok := m.potion(); ok {
 		if p.Apply > 0 {
@@ -478,9 +485,18 @@ func readWornItems(stats []byte) ([]wornItem, error) {
 			continue
 		}
 		if e, ok := m.passive(); ok {
+			if m.Family == BeltOfDwarvenkindID && SpeciesNamed(stats) != "dwarf" {
+				e.sight, e.damage, e.saveAgainst = 60, "poison", ConditionPoisoned
+			}
 			items = append(items, wornItem{m, row.ID, e})
 		}
 	}
+	// An item that raises a score comes before one that sets it, and one with a
+	// Darkvision of its own before one that adds to it, so the order of the
+	// records changes nothing.
+	slices.SortStableFunc(items, func(a, b wornItem) int {
+		return cmp.Or(cmp.Compare(b.effect.raise, a.effect.raise), cmp.Compare(b.effect.sight, a.effect.sight))
+	})
 	return items, nil
 }
 
@@ -607,7 +623,8 @@ func setAsideWornItems(sheet *CharacterSheet) {
 		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
 	}
 	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
-	sheet.checkBonus, sheet.itemAdvantage, sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = nil, nil, "", false, false
+	sheet.checkBonus, sheet.itemAdvantage, sheet.itemSave, sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = nil, nil, nil, "", false, false
+	sheet.Capabilities = slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return strings.HasPrefix(c.ID, "item-language:") })
 	for name, v := range sheet.Saves {
 		sheet.Saves[name] = without(v)
 	}
@@ -657,4 +674,29 @@ func WithWorn(stats []byte, id string, properties []byte, worn bool) ([]byte, er
 		return nil, err
 	}
 	return json.Marshal(envelope)
+}
+
+// WithAttuned returns the stats as they will be once the character attunes to an
+// item it wears, or ends the Attunement, for a preview. An item it doesn't wear
+// changes nothing.
+func WithAttuned(stats []byte, id string, attuned bool) ([]byte, error) {
+	var envelope struct {
+		Worn []map[string]json.RawMessage `json:"srd521_worn"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return nil, fmt.Errorf("invalid worn magic items")
+	}
+	for _, item := range envelope.Worn {
+		var worn string
+		if json.Unmarshal(item["id"], &worn) != nil || worn != id {
+			continue
+		}
+		item[ItemAttunedKey] = json.RawMessage(strconv.FormatBool(attuned))
+		properties, err := json.Marshal(item)
+		if err != nil {
+			return nil, err
+		}
+		return WithWorn(stats, id, properties, true)
+	}
+	return stats, nil
 }

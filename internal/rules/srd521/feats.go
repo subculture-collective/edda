@@ -698,6 +698,11 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	if err != nil {
 		return nil, nil, err
 	}
+	for a, n := range chosen.Increases {
+		if studied := sheet.studied[a]; studied > 0 && state.scores[a]+studied+n > f.cap {
+			return nil, nil, fmt.Errorf("the magic book you studied has your %s at %d already, and %s raises a score to %d at most", abilityLabels[a], state.scores[a]+studied, f.name, f.cap)
+		}
+	}
 	if list := fixture.fixedInitiateList(grant.ID); list != "" && (chosen.Spells == nil || chosen.Spells.List != list) {
 		return nil, nil, fmt.Errorf("this background requires the %s spell list", list)
 	}
@@ -723,14 +728,14 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 		// Every level's Hit Points take the new modifier, without healing. A
 		// maximum that Aid or a reduction adjusts is refused.
 		before, err := featHitPoints(b, level, state.scores["constitution"])
-		if err != nil || before != sheet.MaxHP.Value {
+		if err != nil || before+sheet.itemHitPoints != sheet.MaxHP.Value {
 			return nil, nil, fmt.Errorf("an adjusted Hit Point maximum")
 		}
 		after, err := featHitPoints(b, level, state.scores["constitution"]+n)
 		if err != nil {
 			return nil, nil, err
 		}
-		selection.MaxHPAfter = after
+		selection.MaxHPAfter = after + sheet.itemHitPoints
 	}
 	label := featClasses(b.Class).label
 	reason := fmt.Sprintf("%s for %s.", f.name, grant.Label)

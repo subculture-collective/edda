@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 272,
-   "supported": 171,
-   "partial": 70
+   "unavailable": 262,
+   "supported": 178,
+   "partial": 73
   },
   "mechanic_keys": {
-   "unavailable": 798,
-   "partial": 307,
-   "supported": 230
+   "unavailable": 774,
+   "partial": 315,
+   "supported": 246
   }
  },
  "deduplication": {
@@ -363,22 +363,10 @@
    "title": "Ability-score items",
    "scope": "Set or raise ability scores from worn items (Amulet of Health, Belts of Giant Strength, Headband of Intellect), the Belt of Dwarvenkind's traits, and the manuals and tomes after their study time.",
    "records": [
-    "srd-5.2.1:content/items/amulet-of-health/variant/standard",
-    "srd-5.2.1:content/items/belt-of-dwarvenkind/variant/standard",
-    "srd-5.2.1:content/items/manual-of-bodily-health/variant/standard",
-    "srd-5.2.1:content/items/manual-of-gainful-exercise/variant/standard",
-    "srd-5.2.1:content/items/manual-of-quickness-of-action/variant/standard",
-    "srd-5.2.1:content/items/tome-of-clear-thought/variant/standard",
-    "srd-5.2.1:content/items/tome-of-leadership-and-influence/variant/standard",
-    "srd-5.2.1:content/items/tome-of-understanding/variant/standard"
+    "srd-5.2.1:content/items/belt-of-dwarvenkind/variant/standard"
    ],
    "pages": [
-    209,
-    213,
-    229,
-    230,
-    249,
-    250
+    213
    ]
   },
   {
@@ -1031,17 +1019,17 @@
     "srd-5.2.1:content/items/ioun-stone/variant/absorption",
     "srd-5.2.1:content/items/ioun-stone/variant/agility",
     "srd-5.2.1:content/items/ioun-stone/variant/awareness",
-    "srd-5.2.1:content/items/ioun-stone/variant/fortitude",
     "srd-5.2.1:content/items/ioun-stone/variant/greater-absorption",
     "srd-5.2.1:content/items/ioun-stone/variant/insight",
     "srd-5.2.1:content/items/ioun-stone/variant/intellect",
     "srd-5.2.1:content/items/ioun-stone/variant/leadership",
     "srd-5.2.1:content/items/ioun-stone/variant/mastery",
     "srd-5.2.1:content/items/ioun-stone/variant/protection",
-    "srd-5.2.1:content/items/ioun-stone/variant/regeneration",
     "srd-5.2.1:content/items/ioun-stone/variant/reserve",
     "srd-5.2.1:content/items/ioun-stone/variant/strength",
-    "srd-5.2.1:content/items/ioun-stone/variant/sustenance"
+    "srd-5.2.1:content/items/ioun-stone/variant/sustenance",
+    "srd-5.2.1:content/items/ioun-stone/variant/fortitude",
+    "srd-5.2.1:content/items/ioun-stone/variant/regeneration"
    ],
    "pages": [
     227
@@ -1174,13 +1162,26 @@
     "item.wear",
     "ability.constitution-score-19"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/ability_items.go:SettleItemMaximum",
+     "internal/engine/ability_items.go:settleItemMaximums"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestItemHitPoints",
+     "internal/rules/srd521/ability_items_test.go:TestLevelUnderAmuletOfHealth",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAmuletOfHealth"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/amulet-of-proof-against-detection-and-location/variant/standard",
@@ -1687,7 +1688,28 @@
     "defense.resistance-poison",
     "save.advantage-against-poisoned"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/magic_items.go:readWornItems",
+     "internal/rules/srd521/ability_items.go:SettleItemMaximum",
+     "internal/engine/ability_items.go:settleItemMaximums"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestBeltOfDwarvenkind",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAmuletOfHealth"
+    ]
+   },
+   "gaps": [
+    "Its Advantage on Charisma (Persuasion) checks with dwarves and duergar is not played, and neither is the beard it can grow."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I16",
@@ -5051,7 +5073,27 @@
     "item.type-determines-rarity-and-effects",
     "item.attunement-end-drops-stone"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/ability_items.go:SettleItemMaximum",
+     "internal/engine/ability_items.go:settleItemMaximums"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestItemHitPoints",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAmuletOfHealth"
+    ]
+   },
+   "gaps": [
+    "It goes up and comes down only outside encounters, in no time, and one whose attunement ends stays up without effect instead of falling."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I48",
@@ -5302,7 +5344,27 @@
     "item.type-determines-rarity-and-effects",
     "item.attunement-end-drops-stone"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/regeneration.go:Regenerators",
+     "internal/engine/regeneration.go:regenerate"
+    ],
+    "tests": [
+     "internal/rules/srd521/rings_test.go:TestRegenerators",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationIounRegeneration"
+    ]
+   },
+   "gaps": [
+    "It goes up and comes down only outside encounters, in no time, and one whose attunement ends stays up without effect instead of falling."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I48",
@@ -5656,13 +5718,25 @@
     "ability.constitution-plus-2-maximum-30",
     "item.loses-magic-regains-in-century"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ability_items.go:ReadAbilityBook",
+     "internal/rules/srd521/ability_items.go:applyStudied",
+     "internal/game/ability_items.go:prepareStudy",
+     "internal/engine/ability_items.go:confirmStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBooks",
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBookAndPrimalChampion",
+     "internal/rules/srd521/ability_items_test.go:TestFeatAfterAbilityBook"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAbilityBook"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/manual-of-gainful-exercise/variant/standard",
@@ -5676,13 +5750,25 @@
     "ability.strength-plus-2-maximum-30",
     "item.loses-magic-regains-in-century"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ability_items.go:ReadAbilityBook",
+     "internal/rules/srd521/ability_items.go:applyStudied",
+     "internal/game/ability_items.go:prepareStudy",
+     "internal/engine/ability_items.go:confirmStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBooks",
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBookAndPrimalChampion",
+     "internal/rules/srd521/ability_items_test.go:TestFeatAfterAbilityBook"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAbilityBook"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/manual-of-golems/variant/standard",
@@ -5721,13 +5807,25 @@
     "item.loses-magic-after-use",
     "item.regains-magic-after-a-century"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ability_items.go:ReadAbilityBook",
+     "internal/rules/srd521/ability_items.go:applyStudied",
+     "internal/game/ability_items.go:prepareStudy",
+     "internal/engine/ability_items.go:confirmStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBooks",
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBookAndPrimalChampion",
+     "internal/rules/srd521/ability_items_test.go:TestFeatAfterAbilityBook"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAbilityBook"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/marvelous-pigments/variant/standard",
@@ -7454,11 +7552,11 @@
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:WornRing",
-     "internal/rules/srd521/regeneration.go:Regenerate",
+     "internal/rules/srd521/regeneration.go:Regenerators",
      "internal/engine/regeneration.go:regenerate"
     ],
     "tests": [
-     "internal/rules/srd521/rings_test.go:TestRegenerate",
+     "internal/rules/srd521/rings_test.go:TestRegenerators",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
      "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
     ],
@@ -9649,13 +9747,25 @@
     "ability.maximum-30",
     "item.loses-magic-for-a-century"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ability_items.go:ReadAbilityBook",
+     "internal/rules/srd521/ability_items.go:applyStudied",
+     "internal/game/ability_items.go:prepareStudy",
+     "internal/engine/ability_items.go:confirmStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBooks",
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBookAndPrimalChampion",
+     "internal/rules/srd521/ability_items_test.go:TestFeatAfterAbilityBook"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAbilityBook"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/tome-of-leadership-and-influence/variant/standard",
@@ -9670,13 +9780,25 @@
     "ability.maximum-30",
     "item.loses-magic-for-a-century"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ability_items.go:ReadAbilityBook",
+     "internal/rules/srd521/ability_items.go:applyStudied",
+     "internal/game/ability_items.go:prepareStudy",
+     "internal/engine/ability_items.go:confirmStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBooks",
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBookAndPrimalChampion",
+     "internal/rules/srd521/ability_items_test.go:TestFeatAfterAbilityBook"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAbilityBook"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/tome-of-understanding/variant/standard",
@@ -9691,13 +9813,25 @@
     "ability.maximum-30",
     "item.loses-magic-for-a-century"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ability_items.go:ReadAbilityBook",
+     "internal/rules/srd521/ability_items.go:applyStudied",
+     "internal/game/ability_items.go:prepareStudy",
+     "internal/engine/ability_items.go:confirmStudy"
+    ],
+    "tests": [
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBooks",
+     "internal/rules/srd521/ability_items_test.go:TestAbilityBookAndPrimalChampion",
+     "internal/rules/srd521/ability_items_test.go:TestFeatAfterAbilityBook"
+    ],
+    "integration": [
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAbilityBook"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/trident-of-fish-command/variant/standard",
@@ -17021,7 +17155,7 @@
    ]
   },
   "ability.constitution-plus-2-maximum-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -17030,22 +17164,18 @@
    ]
   },
   "ability.constitution-plus-2-maximum-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-bodily-health/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.constitution-score-19": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "amulet-of-health/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.dexterity": {
    "status": "partial",
@@ -17064,49 +17194,39 @@
    ]
   },
   "ability.dexterity-increase-2": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-quickness-of-action/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.dexterity-maximum-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-quickness-of-action/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.increase-charisma-by-2": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tome-of-leadership-and-influence/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.increase-intelligence-by-2": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tome-of-clear-thought/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.increase-wisdom-by-2": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tome-of-understanding/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.intelligence": {
    "status": "partial",
@@ -17131,15 +17251,13 @@
    "owners": []
   },
   "ability.maximum-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tome-of-clear-thought/variant/standard",
     "tome-of-leadership-and-influence/variant/standard",
     "tome-of-understanding/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.no-effect-if-strength-not-lower": {
    "status": "supported",
@@ -17173,13 +17291,11 @@
    ]
   },
   "ability.strength-plus-2-maximum-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-gainful-exercise/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.strength-score-19": {
    "status": "supported",
@@ -18655,7 +18771,7 @@
    ]
   },
   "chance.daily-beard-50-percent": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -18689,7 +18805,7 @@
    "owners": []
   },
   "check.advantage-persuasion-with-dwarves-and-duergar": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -21664,7 +21780,7 @@
    ]
   },
   "defense.resistance-poison": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard",
     "cloak-of-arachnida/variant/standard"
@@ -24259,34 +24375,28 @@
    "owners": []
   },
   "item.loses-magic-after-use": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-quickness-of-action/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "item.loses-magic-for-a-century": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tome-of-clear-thought/variant/standard",
     "tome-of-leadership-and-influence/variant/standard",
     "tome-of-understanding/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "item.loses-magic-regains-in-century": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-bodily-health/variant/standard",
     "manual-of-gainful-exercise/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "item.loses-magic-without-gems": {
    "status": "unavailable",
@@ -24676,13 +24786,11 @@
    ]
   },
   "item.regains-magic-after-a-century": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-quickness-of-action/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "item.removable-stars": {
    "status": "partial",
@@ -24837,25 +24945,21 @@
    ]
   },
   "item.study-48-hours-in-6-days": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-bodily-health/variant/standard",
     "manual-of-gainful-exercise/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "item.study-48-hours-within-6-days": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tome-of-clear-thought/variant/standard",
     "tome-of-leadership-and-influence/variant/standard",
     "tome-of-understanding/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "item.ten-minutes-total-until-long-rest": {
    "status": "unavailable",
@@ -25250,7 +25354,7 @@
    ]
   },
   "language.dwarvish": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -26960,7 +27064,7 @@
    ]
   },
   "save.advantage-against-poisoned": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -27428,7 +27532,7 @@
    ]
   },
   "senses.darkvision-60-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -27474,7 +27578,7 @@
    ]
   },
   "species.not-dwarf-or-duergar": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
@@ -28614,13 +28718,11 @@
    "owners": []
   },
   "study.48-hours-within-6-days": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manual-of-quickness-of-action/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "summon.acts-after-summoner-initiative": {
    "status": "unavailable",

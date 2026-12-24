@@ -460,9 +460,9 @@ var conditionTraits = map[string]struct{ trait, name string }{
 	ConditionFrightened: {TraitBrave, "Brave"},
 }
 
-// SpeciesSaveAdvantage names the species trait that gives a saving throw with
-// this ability Advantage, and its source, or "". against is the condition the
-// save avoids or ends, or "".
+// SpeciesSaveAdvantage names the species trait or the worn item that gives a
+// saving throw with this ability Advantage, and its source, or "". against is the
+// condition the save avoids or ends, or "".
 func SpeciesSaveAdvantage(sheet *CharacterSheet, ability, against string) (name, source string) {
 	if slices.Contains(speciesAbilities, ability) && HasSpeciesTrait(sheet, TraitGnomishCunning) {
 		return "Gnomish Cunning", sheet.species.source()
@@ -470,7 +470,8 @@ func SpeciesSaveAdvantage(sheet *CharacterSheet, ability, against string) (name,
 	if t, ok := conditionTraits[against]; ok && HasSpeciesTrait(sheet, t.trait) {
 		return t.name, sheet.species.source()
 	}
-	return "", ""
+	item := sheet.itemSave[against]
+	return item.Label, item.SourceID
 }
 
 // EscapeAdvantage names the species trait that gives an ability check to end

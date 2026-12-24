@@ -102,15 +102,20 @@ type CharacterSheet struct {
 	// ownScores are the scores that a worn magic item or a potion sets, without it
 	// (magic_items.go).
 	ownScores map[string]int
+	// buildConstitution is the Constitution the build's levels have, itemHitPoints
+	// the part of the saved Hit Point maximum above it, and studied what manuals
+	// and tomes added to each score (ability_items.go).
+	buildConstitution, itemHitPoints int
+	studied                          map[string]int
 	// spellAttack are the bonuses held magic items add to spell attack rolls, and
 	// pastHalfCover says those rolls ignore Half Cover.
 	spellAttack   []Term
 	pastHalfCover bool
 	// checkBonus are the bonuses worn magic items add to every ability check, which
 	// Skills already hold. itemAdvantage names the item behind each roll with
-	// Advantage. noCritical, lightArmor and trainedArmor are worn_effects.go's.
+	// Advantage, and itemSave behind each save to avoid or end a condition. noCritical, lightArmor and trainedArmor are worn_effects.go's.
 	checkBonus               []Term
-	itemAdvantage            map[string]Term
+	itemAdvantage, itemSave  map[string]Term
 	noCritical               string
 	lightArmor, trainedArmor bool
 	// armor is what the worn armor costs, and ArmorPenalties says it in words
@@ -363,15 +368,23 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The saved Hit Point maximum includes a live Aid, a live Heroes' Feast and
-	// every reduction, so the build is checked without them and their source
-	// terms are added back.
-	bonus, lowered := 0, totalReduction(reductions)
+	studied, err := DecodeStudied(stats)
+	if err != nil {
+		return nil, err
+	}
+	itemHP, err := DecodeItemHitPoints(stats)
+	if err != nil {
+		return nil, err
+	}
+	// The saved Hit Point maximum includes a live Aid, a live Heroes' Feast, what
+	// magic items give and every reduction, so the build is checked without them
+	// and their source terms are added back.
+	bonus, lowered := itemHP, totalReduction(reductions)
 	for _, r := range weakened {
 		lowered += r.HPMaximum
 	}
 	if aid != nil {
-		bonus = aid.Bonus
+		bonus += aid.Bonus
 	}
 	if feast != nil {
 		bonus += feast.Bonus
@@ -411,6 +424,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		if feast != nil {
 			terms = append(terms, term("Heroes' Feast", feast.Bonus, "spells/heroes-feast"))
 		}
+		if itemHP > 0 {
+			terms = append(terms, term("Constitution from magic items", itemHP, "magic-items/wearing-and-wielding-items"))
+		}
 		for _, r := range reductions {
 			terms = append(terms, Term{Label: "Hit Point maximum reduction", Value: -r.Amount, SourceID: r.Source})
 		}
@@ -423,6 +439,8 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
 	applyAbilityReductions(sheet, weakened)
+	sheet.buildConstitution, sheet.itemHitPoints = sheet.Abilities["constitution"].Score, itemHP
+	applyStudied(sheet, studied)
 	derivedResistances := sheet.Resistances
 	if sheet.Resistances, err = CharacterResistances(stats); err != nil {
 		return nil, err

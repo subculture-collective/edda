@@ -29,20 +29,23 @@ func SightPerceptionTarget(entryID string) (uuid.UUID, bool) {
 }
 
 // ReadSenses returns the actor's senses: the server-owned declaration in
-// stats.srd521_senses, the Darkvision of the character's species and what a worn
-// item adds to it. An actor with none is unresolved (nil); it never defaults to "no Darkvision".
+// stats.srd521_senses, the Darkvision of the character's species and what worn
+// items do to it. An actor with none is unresolved (nil); it never defaults to "no Darkvision".
 func ReadSenses(stats []byte) *combat.Senses {
 	senses := declaredSenses(stats)
-	feet, known := srd521.SpeciesDarkvision(stats)
-	worn := srd521.WornDarkvision(stats)
-	if !known && worn == 0 {
+	own, known := srd521.SpeciesDarkvision(stats)
+	if senses != nil {
+		own = max(own, senses.DarkvisionFeet)
+	}
+	feet := srd521.WornDarkvision(stats, own)
+	if !known && feet == own {
 		return senses
 	}
 	if senses == nil {
-		return &combat.Senses{DarkvisionFeet: feet + worn}
+		return &combat.Senses{DarkvisionFeet: feet}
 	}
 	merged := *senses
-	merged.DarkvisionFeet = max(merged.DarkvisionFeet, feet) + worn
+	merged.DarkvisionFeet = feet
 	return &merged
 }
 

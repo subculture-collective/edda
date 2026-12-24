@@ -81,6 +81,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		return r, confirmPotion(ctx, tx, campaignID, pc, sheet, prepared, request, r, dice)
 	}
+	if plan.Study != nil {
+		return r, confirmStudy(ctx, tx, campaignID, pc, plan, r, dice)
+	}
 	actionID := request.ActionID.String()
 	switch request.Intent.Kind {
 	case srd521.ItemAttune, srd521.ItemUnattune:
