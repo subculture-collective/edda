@@ -131,7 +131,7 @@ func TestIntegrationDominatePersonCharmsAHumanoid(t *testing.T) {
 	f.rollsBack(request, []int{3, 3}, actionStages...)
 	request, result := f.races(request, 3, 3)
 	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
-	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "fails the Wisdom save") || !strings.Contains(receipt.Results[0].Outcome, "Charmed by you while you concentrate") || !strings.Contains(receipt.Results[0].Outcome, "not played yet") || receipt.SlotLevel != 7 {
+	if len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "fails the Wisdom save") || !strings.Contains(receipt.Results[0].Outcome, "Charmed by you while you concentrate") || !strings.Contains(receipt.Results[0].Outcome, "saves again each time it takes damage") || receipt.SlotLevel != 7 {
 		t.Fatalf("receipt: %+v", receipt)
 	}
 	f.replays(request, result)
@@ -215,6 +215,51 @@ func TestIntegrationDominateMonsterCharmsAnyCreature(t *testing.T) {
 	f.roll(f.request(f.previewIntent(dominate(9)), f.target), 3, 3)
 	if c := f.concentrationOf(); c == nil || c.ExpiresAt-c.StartedAt != 28800 || f.slotSpent(9) != 1 {
 		t.Fatalf("slot 9: %+v", c)
+	}
+}
+
+// #1300, #1301, #1297 and #1298: the caster of Dominate Person or Dominate
+// Monster commands the creature as Dominate Beast's does, and the creature saves
+// again each time it takes damage.
+func TestIntegrationDominatedCreaturesObeyAndSaveAfterDamage(t *testing.T) {
+	for spell, slot := range map[string]int{srd521.DominatePersonSpell: 5, srd521.DominateMonsterSpell: 8} {
+		t.Run(spell, func(t *testing.T) {
+			f := newCoverage7Table(t, spell, srd521.MagicMissileSpell)
+			halt := castIntent(spell+":"+srd521.DominateHalt, 0)
+			f.act(combat.EncounterStart, "", f.target, 18, 1)
+			f.humanoid(true)
+			f.refused(halt, "no creature to command")
+			f.roll(f.request(f.previewIntent(castIntent(spell, slot)), f.target), 3, 3)
+			f.endTurnAnyway()
+
+			p := f.previewIntent(halt)
+			if !p.Available || len(p.Costs) != 0 || len(p.Targets) != 1 {
+				t.Fatalf("command: %+v", p)
+			}
+			r := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.target)))
+			if len(r.Results) != 1 || !strings.Contains(r.Results[0].Outcome, "will stay where it is on its turn") || f.encounter().Afflictions[0].Order != srd521.DominateHalt || f.slotSpent(slot) != 1 {
+				t.Fatalf("command: %+v %+v", r.Results, f.encounter().Afflictions)
+			}
+			missiles := func(faces ...int) []srd521.AreaSaveReceipt {
+				t.Helper()
+				request := f.request(f.previewIntent(castIntent(srd521.MagicMissileSpell, 1)), uuid.Nil)
+				request.TargetIDs = []uuid.UUID{f.target, f.target, f.target}
+				return payloadOf(t, f.roll(request, faces...)).Saves
+			}
+			saves := missiles(1, 1, 1, 3, 3)
+			if len(saves) != 1 || saves[0].Trigger != "damage" || saves[0].Success || len(f.encounter().Afflictions) != 1 {
+				t.Fatalf("a failed save: %+v", saves)
+			}
+			f.endTurnAnyway()
+			if order := f.encounter().Afflictions[0].Order; order != combat.OrderSelfDefense {
+				t.Fatalf("after the command: %q", order)
+			}
+			saves = missiles(1, 1, 1, 20, 3)
+			if len(saves) != 1 || !saves[0].Success || len(f.encounter().Afflictions) != 0 || f.foe().HasFromSource(srd521.ConditionCharmed, srd521.SourceID(spell)) {
+				t.Fatalf("a passed save: %+v", saves)
+			}
+			f.refused(halt, "no creature to command")
+		})
 	}
 }
 

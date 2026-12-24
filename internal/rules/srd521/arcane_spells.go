@@ -225,10 +225,8 @@ func AfflictionLine(spell, choice string) string {
 			line += "it stays where it is and does nothing on its turns"
 		}
 		return line + "; your or your allies' damage ends it"
-	case DominateBeastSpell:
+	case DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell:
 		return "is Charmed by you while you concentrate, for the span your slot gives, and saves again each time it takes damage"
-	case DominatePersonSpell, DominateMonsterSpell:
-		return "is Charmed by you while you concentrate, for the span your slot gives; your telepathic commands, the Reaction you may command and its save when it takes damage are not played yet"
 	}
 	return saveLine(spell, choice)
 }

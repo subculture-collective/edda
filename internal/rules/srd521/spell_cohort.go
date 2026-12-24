@@ -1053,7 +1053,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if (choice == CohortRelease || choice == CohortReinvoke) && (spell.ID != FlameBladeSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
-		if DominateOrder(choice) && (spell.ID != DominateBeastSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
+		if DominateOrder(choice) && (!IsDominateSpell(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)
 		}
 		if Compels(choice) && (spell.ID != CompulsionSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {

@@ -414,7 +414,7 @@ func (r *emanationRun) afflictionDamageSaves(ctx context.Context, encounter *com
 }
 
 // confirmDominateOrder records the command the caster gives the creature its
-// Dominate Beast charmed, or has it strike at once with both Reactions (#1048).
+// Dominate spell charmed, or has it strike at once with both Reactions (#1048).
 func confirmDominateOrder(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, caster uuid.UUID, choice string, targets []game.CohortTarget, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if !activeEncounter(encounter) || r.After == nil || len(targets) != 1 {
 		return ErrActionRefresh

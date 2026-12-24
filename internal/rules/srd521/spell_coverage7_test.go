@@ -15,7 +15,7 @@ func TestDominatePersonContract(t *testing.T) {
 		t.Fatalf("record: %+v", spell)
 	}
 	a, ok := AfflictionByID(DominatePersonSpell)
-	if !ok || a.Ability != "wisdom" || !a.Humanoid || !a.Creator || !a.Concentration || !a.FightAdvantage || a.DamageEnds || a.Repeat {
+	if !ok || a.Ability != "wisdom" || !a.Humanoid || !a.Creator || !a.Concentration || !a.FightAdvantage || !a.DamageSave || a.DamageEnds || a.Repeat {
 		t.Fatalf("affliction: %+v", a)
 	}
 	// Slot 5 is 1 minute, 6 is 10 minutes, 7 is 1 hour and 8 or more is 8 hours;
@@ -59,7 +59,7 @@ func TestDominateMonsterContract(t *testing.T) {
 		t.Fatalf("record: %+v", spell)
 	}
 	a, ok := AfflictionByID(DominateMonsterSpell)
-	if !ok || a.Humanoid || !a.Creator || !a.Concentration || !a.FightAdvantage || a.Ability != "wisdom" {
+	if !ok || a.Humanoid || !a.Creator || !a.Concentration || !a.FightAdvantage || !a.DamageSave || a.Ability != "wisdom" {
 		t.Fatalf("affliction: %+v", a)
 	}
 	for slot, want := range map[int]int{8: 3600, 9: 8 * 3600, 7: 0} {
