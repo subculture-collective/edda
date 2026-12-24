@@ -80,7 +80,7 @@ func TestHoundStaysWhereItIs(t *testing.T) {
 		{"the foe follows", n, 20, 0},
 		{"the foe goes back to it", n, 35, 1},
 	} {
-		if err := e.step(step.mover, n, ptr(*e.Space.DistanceFeet), gap(step.to), false); err != nil {
+		if err := e.step(step.mover, n, *e.Space.DistanceFeet, gap(step.to), false); err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}
 		at(e, step.to)

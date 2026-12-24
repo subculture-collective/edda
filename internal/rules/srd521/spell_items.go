@@ -19,6 +19,7 @@ const (
 	WandOfParalysisID      = "wand-of-paralysis"
 	WandOfWebID            = "wand-of-web"
 
+	BootsOfLevitationID     = "boots-of-levitation"
 	CapeOfTheMountebankID   = "cape-of-the-mountebank"
 	ChimeOfOpeningID        = "chime-of-opening"
 	CircletOfBlastingID     = "circlet-of-blasting"
@@ -33,6 +34,7 @@ const (
 	HelmOfTeleportationID   = "helm-of-teleportation"
 	MedallionOfThoughtsID   = "medallion-of-thoughts"
 	RingOfAnimalsID         = "ring-of-animal-influence"
+	RingOfTelekinesisID     = "ring-of-telekinesis"
 	RingOfWaterWalkingID    = "ring-of-water-walking"
 	RodOfResurrectionID     = "rod-of-resurrection"
 
@@ -175,6 +177,7 @@ var (
 		WandOfParalysisID:      castingWand(true, itemSpell{id: WandOfParalysisID, cost: 1, dc: 15}),
 		WandOfWebID:            castingWand(true, itemSpell{id: WebSpell, cost: 1, dc: 13}),
 
+		BootsOfLevitationID:   {place: placeWorn, slot: slotFeet, spells: []itemSpell{{id: LevitateSpell, choices: []string{FloatSelf}}}},
 		CapeOfTheMountebankID: {place: placeWorn, slot: slotCloak, open: true, spells: []itemSpell{{id: DimensionDoorSpell, daily: true, note: "You leave a cloud of smoke: the space you left is Lightly Obscured until the end of your next turn."}}},
 		ChimeOfOpeningID:      {recharge: recharge{max: 10}, place: placeTouched, open: true, uses: true, ends: "cracks and is useless", spells: []itemSpell{{id: KnockSpell, cost: 1, note: "The chime's clear tone, audible out to 300 feet, replaces the spell's knock."}}},
 		CircletOfBlastingID:   {place: placeWorn, slot: slotHeadwear, open: true, spells: []itemSpell{{id: ScorchingRaySpell, daily: true, attack: 5}}},
@@ -185,6 +188,7 @@ var (
 		HelmOfTeleportationID: {recharge: recharge{max: 3, die: 3}, place: placeWorn, slot: slotHeadwear, spells: []itemSpell{{id: TeleportSpell, cost: 1}}},
 		MedallionOfThoughtsID: {recharge: recharge{max: 5, die: 4}, place: placeWorn, spells: []itemSpell{{id: DetectThoughtsSpell, cost: 1, dc: 13}}},
 		RingOfAnimalsID:       {recharge: recharge{max: 3, die: 3}, place: placeWorn, open: true, spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1, dc: 13}, {id: FearSpell, cost: 1, dc: 13, beasts: true, note: "It affects only Beasts."}, {id: SpeakWithAnimalsSpell, cost: 1}}},
+		RingOfTelekinesisID:   {place: placeWorn, spells: []itemSpell{{id: TelekinesisSpell}}},
 		RingOfWaterWalkingID:  {place: placeWorn, open: true, spells: []itemSpell{{id: WaterWalkSpell, self: true}}},
 		RodOfResurrectionID:   {recharge: recharge{max: 5, plus: 1}, ends: "disappears in a harmless burst of radiance", spells: []itemSpell{{id: HealSpell, cost: 1}, {id: ResurrectionSpell, cost: 5}}},
 

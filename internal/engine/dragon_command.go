@@ -83,8 +83,7 @@ func resolveDragonTurn(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *co
 	}
 	var scene game.DragonScene
 	if json.Unmarshal(raw, &scene) == nil && scene.Actor == m.Caster && scene.Spirit == a.ID && scene.Encounter == e.ID && scene.Round == e.Round && scene.Clear && scene.AvoidFeet > 0 && scene.AvoidFeet <= e.Budget.Movement && a.Foe.Space != nil && a.Foe.Space.DistanceFeet != nil {
-		d := *a.Foe.Space.DistanceFeet + scene.AvoidFeet
-		a.Foe.Space.DistanceFeet = &d
+		e.Place(a.ID, e.GroundTo(a.ID)+scene.AvoidFeet)
 		a.Foe.Space.Near, a.Foe.Space.Within30 = nil, nil
 		e.Budget.Movement -= scene.AvoidFeet
 		note += " It moves away from danger along the clear route."

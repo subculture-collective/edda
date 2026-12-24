@@ -1263,7 +1263,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if plan.Spell.ID == srd521.ArcaneSwordSpell || plan.ArcaneHand != nil {
+	if plan.Spell.ID == srd521.ArcaneSwordSpell || plan.ArcaneHand != nil || plan.Story != nil && plan.Story.Lift != nil {
 		return
 	}
 	if plan.FamiliarTouch != nil {
@@ -3176,6 +3176,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.ArcaneHand != nil {
 		preview.Options = append(preview.Options, plan.ArcaneHand.options...)
 	}
+	if plan.Story != nil && plan.Story.Lift != nil {
+		preview.Options = append(preview.Options, plan.Story.Lift.options...)
+	}
 	if srd521.FollowUp(choice) {
 		if intent.SlotLevel != 0 {
 			preview.Reason = "This option spends no slot."
@@ -3187,6 +3190,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if _, changing := srd521.AlterSelfChange(choice); changing {
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 			preview.Options = []string{"Change your active Alter Self form as a Magic action. The concentration deadline stays the same."}
+		}
+		if _, _, lifts := srd521.LiftChoice(choice); lifts && choice != srd521.FloatRise || srd521.WaterAgain(choice) != "" {
+			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		}
 		switch choice {
 		case srd521.BeadExplode, srd521.BeadTouch:
@@ -3211,8 +3217,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
 				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
 			}
-		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.StoryRecall, srd521.StoryHide:
+		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		case srd521.StoryRoll:
+			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		case srd521.CohortShake:
 			if spell.ID == srd521.EyebiteSpell {
 				preview.Options = []string{"Use your action to shake the selected creature awake. Eyebite continues on other targets."}

@@ -78,7 +78,7 @@ func (e *Encounter) SetBarriers(barriers []Barrier) {
 func (e *Encounter) nearest(is func(uuid.UUID) bool) int {
 	least := -1
 	for _, foe := range e.Foes() {
-		if d := e.DistanceTo(foe.ID); d >= 0 && e.Living(foe.ID) && is(foe.ID) && (least < 0 || d < least) {
+		if d := e.GroundTo(foe.ID); d >= 0 && e.Living(foe.ID) && is(foe.ID) && (least < 0 || d < least) {
 			least = d
 		}
 	}
@@ -113,7 +113,7 @@ func (e *Encounter) place(b *Barrier) {
 	}
 	if b.Spell != srd521.MagicCircleSpell && b.has(player) {
 		for _, foe := range e.Foes() {
-			if d := e.DistanceTo(foe.ID); d >= 0 {
+			if d := e.GroundTo(foe.ID); d >= 0 {
 				b.put(foe.ID, b.reaches(d))
 			}
 		}
@@ -162,21 +162,22 @@ func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int,
 }
 
 // step has creature mover go one step through the barriers and the layers of light, or
-// says what stops it. The step takes the player and foe from one distance to the one in
-// space, which then has the walls that stand between them.
-func (e *Encounter) step(mover, foe uuid.UUID, from *int, space *Space, forced bool) error {
-	if from == nil || space.DistanceFeet == nil {
+// says what stops it. The step takes the player and foe from one distance along the ground
+// to the one in space, which then has the walls that stand between them.
+func (e *Encounter) step(mover, foe uuid.UUID, from int, space *Space, forced bool) error {
+	to := space.along()
+	if from < 0 || to < 0 {
 		return nil
 	}
-	after, err := e.pass(e.Barriers, mover, foe, *from, *space.DistanceFeet, forced)
+	after, err := e.pass(e.Barriers, mover, foe, from, to, forced)
 	if err != nil {
 		return err
 	}
-	if err := e.passLayers(mover, foe, *from, *space.DistanceFeet, forced); err != nil {
+	if err := e.passLayers(mover, foe, from, to, forced); err != nil {
 		return err
 	}
 	if mover == e.player().ID {
-		e.followHand(foe, *space.DistanceFeet-*from)
+		e.followHand(foe, to-from)
 	}
 	if e.Barriers = after; len(e.Walls) > 0 {
 		*space = e.walled(foe, *space)
@@ -191,10 +192,10 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 	for _, foe := range e.Foes() {
 		to, ok := feet[foe.ID]
 		if ok {
-			e.follow(foe.ID, to-e.DistanceTo(foe.ID))
-			e.followHand(foe.ID, to-e.DistanceTo(foe.ID))
+			e.follow(foe.ID, to-e.GroundTo(foe.ID))
+			e.followHand(foe.ID, to-e.GroundTo(foe.ID))
 		}
-		if by := to - e.DistanceTo(foe.ID); ok && (far == uuid.Nil || max(by, -by) > max(way, -way)) {
+		if by := to - e.GroundTo(foe.ID); ok && (far == uuid.Nil || max(by, -by) > max(way, -way)) {
 			far, way = foe.ID, by
 		}
 	}
@@ -204,7 +205,7 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 			if !b[0].follows() && id != far {
 				continue
 			}
-			if after, err := e.pass(b, e.player().ID, id, e.DistanceTo(id), to, false); err == nil {
+			if after, err := e.pass(b, e.player().ID, id, e.GroundTo(id), to, false); err == nil {
 				b = after
 			}
 		}

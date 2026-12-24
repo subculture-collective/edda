@@ -20,29 +20,7 @@ type VexState struct {
 // MasteryPush moves the other actor up to feet straight away from the active
 // player in 5-foot steps, stopping where the declared path is blocked. It
 // returns the feet moved.
-func (e *Encounter) MasteryPush(feet int) int {
-	if e.Space == nil {
-		return 0
-	}
-	space := *e.Space
-	moved := 0
-	for ; moved < feet; moved += 5 {
-		from := space.DistanceFeet
-		if e.penned(e.other().ID, e.Active().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
-			break
-		}
-		if e.step(e.other().ID, e.npc().ID, from, &space, true) != nil {
-			space.DistanceFeet = from
-			break
-		}
-	}
-	e.Space = &space
-	if moved > 0 {
-		e.noteGhastStenchMove(e.other().ID, true)
-	}
-	e.EndGrapples()
-	return moved
-}
+func (e *Encounter) MasteryPush(feet int) int { return e.Shove(EncounterRetreat, feet) }
 
 // MasterySlow takes srd521.SlowFeet of target's Speed until the start of by's
 // next turn. A second Slow replaces the first, so the reduction never exceeds

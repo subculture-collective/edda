@@ -80,10 +80,10 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
 		// What a ward does depends on what it holds, a wall and its question on its
-		// shape, what Control Water needs on its effect, and two of the barriers on how
-		// they are cast.
+		// shape, what Control Water needs on its effect, and two of the barriers and the
+		// lift spells on how they are cast.
 		asks := s.Asks != ""
-		if (s.Effect == "") != (s.Ward || s.Wall || s.Barrier && s.ID != AntilifeShellSpell) || asks != (s.Check != "" || s.Wall || s.ID == ControlWaterSpell) {
+		if (s.Effect == "") != (s.Ward || s.Wall || s.Lift || s.Barrier && s.ID != AntilifeShellSpell) || asks != (s.Check != "" || s.Wall || s.Lift || s.ID == ControlWaterSpell) {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}

@@ -9,9 +9,13 @@ import (
 // Space records the declared, symmetric spatial facts for the two-actor fixture.
 // Nil/empty facts mean unresolved, never a guessed distance or clear sight line.
 type Space struct {
-	DistanceFeet *int   `json:"distance_feet"`
-	LineOfSight  *bool  `json:"line_of_sight"`
-	Cover        string `json:"cover"`
+	DistanceFeet *int `json:"distance_feet"`
+	// Ground is how far the creature is along the ground, and Rise how much higher or
+	// lower than the player, while one of the two is up in the air (aloft.go).
+	Ground      *int   `json:"ground_feet,omitempty"`
+	Rise        int    `json:"rise_feet,omitempty"`
+	LineOfSight *bool  `json:"line_of_sight"`
+	Cover       string `json:"cover"`
 	// Behind is the wall of a spell between the player and this creature (walls.go).
 	Behind *Behind `json:"behind,omitempty"`
 	// GroundPath is an explicit ruling that the caster and moving foe share
@@ -130,7 +134,22 @@ func (s Space) CoverBonus() int {
 	return 0
 }
 
-// Move changes an exact distance by five feet without inventing a grid position.
+// open is why nobody gets nearer to the creature from where it is, or nil.
+func (s *Space) open() error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	if clear := s.clear(); !*clear.LineOfSight || clear.Cover != "none" {
+		return fmt.Errorf("Clarify an unobstructed path before moving.")
+	}
+	if s.Behind != nil && !s.Behind.Layers && (s.Behind.Near == 0 || s.along() <= s.Behind.Near) {
+		return fmt.Errorf("The %s stands in the way.", s.Behind.Label)
+	}
+	return nil
+}
+
+// Move changes an exact distance along the ground by five feet without inventing a grid
+// position.
 func (s *Space) Move(kind string) error {
 	if err := s.Validate(); err != nil {
 		return err
@@ -138,11 +157,14 @@ func (s *Space) Move(kind string) error {
 	if clear := s.clear(); !*clear.LineOfSight || clear.Cover != "none" {
 		return fmt.Errorf("Clarify an unobstructed path before moving.")
 	}
-	distance := *s.DistanceFeet
+	distance := s.along()
 	switch kind {
 	case EncounterApproach:
-		if s.Behind != nil && !s.Behind.Layers && (s.Behind.Near == 0 || distance <= s.Behind.Near) {
-			return fmt.Errorf("The %s stands in the way.", s.Behind.Label)
+		if err := s.open(); err != nil {
+			return err
+		}
+		if distance <= 5 && s.Rise > 5 {
+			return fmt.Errorf("Out of reach: the difference in height is %d feet.", s.Rise)
 		}
 		if distance <= 5 {
 			return fmt.Errorf("Already within 5 feet; cannot approach further.")
@@ -153,7 +175,7 @@ func (s *Space) Move(kind string) error {
 	default:
 		return fmt.Errorf("Unsupported spatial movement.")
 	}
-	s.DistanceFeet = &distance
+	s.put(distance, s.Rise)
 	s.EyebiteFlight = nil
 	return nil
 }

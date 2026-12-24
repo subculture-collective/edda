@@ -108,6 +108,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 		item.place, item.open = places[equip], !attuned
 		want[strings.TrimPrefix(id, itemIdentityPrefix)] = item
 	}
+	b226, e0 := LoadItems226()
 	b227, e1 := LoadItems227()
 	b228, e2 := LoadItems228()
 	b229, e3 := LoadItems229()
@@ -116,11 +117,22 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 	b233, e6 := LoadItems233()
 	b235, e7 := LoadItems235()
 	b238, e8 := LoadItems238()
+	b239, e11 := LoadItems239()
 	b240, e9 := LoadItems240()
 	b241, e10 := LoadItems241()
-	for _, err := range []error{e1, e2, e3, e4, e5, e6, e7, e8, e9, e10} {
+	for _, err := range []error{e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11} {
 		if err != nil {
 			t.Fatal(err)
+		}
+	}
+	for _, f := range b226.Families {
+		if v := f.Variants[0]; v.Details.Levitation != nil && v.Details.Levitation.Target == "self" {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: v.Details.Levitation.Spell})})
+		}
+	}
+	for _, f := range b239.Families {
+		if v := f.Variants[0]; v.Details.Telekinesis != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: v.Details.Telekinesis.Spell})})
 		}
 	}
 	for _, f := range b227.Families {
@@ -664,6 +676,9 @@ func TestSpellItemUses(t *testing.T) {
 		"a helm without attunement":        {worn(HelmOfTelepathyID), DetectThoughtsSpell, 0, "You must be attuned to the Helm of Telepathy."},
 		"a helm with a charge":             {worn(HelmOfTeleportationID, attuned, with(1)), TeleportSpell, 0, ""},
 		"a helm with no charge":            {worn(HelmOfTeleportationID, attuned, with(0)), TeleportSpell, 0, "The Helm of Teleportation has 0 charges left, and this takes 1."},
+		"boots without attunement":         {worn(BootsOfLevitationID), LevitateSpell, 0, "You must be attuned to the Boots of Levitation."},
+		"boots at will":                    {worn(BootsOfLevitationID, attuned), LevitateSpell, 0, ""},
+		"a ring at will":                   {worn(RingOfTelekinesisID, attuned), TelekinesisSpell, 0, ""},
 		"lenses for three charges":         {worn(EyesOfCharmingID, attuned, with(3)), CharmPersonSpell, 3, ""},
 		"a ring nobody knows the state of": {worn(RingOfAnimalsID, with(0)), FearSpell, 0, "The Ring of Animal Influence has too few charges left for this."},
 		"a chime in the pack":              {func() ItemFacts { c := ownedItem(ChimeOfOpeningID); c.Charges = intp(1); return c }(), KnockSpell, 0, ""},

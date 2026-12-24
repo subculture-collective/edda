@@ -71,7 +71,7 @@ func (s *Space) nextEyebiteFlightStep() (Space, bool) {
 	if route == nil || !route.Safest || !route.Shortest || len(route.Steps) == 0 {
 		return Space{}, false
 	}
-	distance := *s.DistanceFeet
+	distance := s.along()
 	for _, step := range route.Steps {
 		at := Space{DistanceFeet: &step.DistanceFeet, LineOfSight: step.LineOfSight, Cover: step.Cover}
 		if step.DistanceFeet <= distance || step.DistanceFeet-distance != 5 || at.Validate() != nil {
@@ -81,7 +81,8 @@ func (s *Space) nextEyebiteFlightStep() (Space, bool) {
 	}
 	step := route.Steps[0]
 	next := *s
-	next.DistanceFeet, next.LineOfSight, next.Cover = &step.DistanceFeet, step.LineOfSight, step.Cover
+	next.put(step.DistanceFeet, next.Rise)
+	next.LineOfSight, next.Cover = step.LineOfSight, step.Cover
 	next.GroundPath, next.PackAlly, next.Near, next.Within30, next.Behind = nil, nil, nil, nil, nil
 	rest := *route
 	rest.Steps = route.Steps[1:]
@@ -92,7 +93,7 @@ func (s *Space) nextEyebiteFlightStep() (Space, bool) {
 // EyebiteFlightReady checks the route and the ordinary movement budget before
 // offering a Reaction against a step that might not actually happen.
 func (e *Encounter) EyebiteFlightReady() bool {
-	if _, ok := e.EyebitePanicked(); !ok || e.IceTracked() || e.dragging() || e.Active().WalkBeforeFlight > 0 || e.Enclosing(e.Active().ID) != nil {
+	if _, ok := e.EyebitePanicked(); !ok || e.IceTracked() || e.dragging() || e.Active().WalkBeforeFlight > 0 || e.Active().Height > 0 || e.Enclosing(e.Active().ID) != nil {
 		return false
 	}
 	if _, ok := e.Space.nextEyebiteFlightStep(); !ok {

@@ -346,6 +346,8 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Circlet of Blasting | no | Scorching Ray, +5 to hit, once until the next dawn | |
 | Helm of Telepathy | yes | Detect Thoughts and Suggestion, each once until the next dawn | 13 for Suggestion |
 | Helm of Teleportation | yes | [Teleport](spell-cohort.md#travel-spells) for 1 charge | |
+| Boots of Levitation | yes | [Levitate](spell-cohort.md#telekinesis-and-levitate) at will, on yourself | |
+| Ring of Telekinesis | yes | [Telekinesis](spell-cohort.md#telekinesis-and-levitate) at will | |
 | Crystal Balls | yes | Scrying at will | 17 |
 | Hat of Disguise | yes | Disguise Self at will, until the hat comes off | |
 | Helm of Comprehending Languages | no | Comprehend Languages at will | |

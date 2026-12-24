@@ -10,8 +10,8 @@ import (
 // 154-155; adapted, see Attribution): the Sorcerer spell items of tracker #2151
 // whose bounded parts the existing models carry. Dominate Person and Dominate
 // Monster are Concentration afflictions, Prismatic Spray an area spell whose
-// rays are rolled for each creature, Dragon's Breath a grant the caster gives
-// itself, and Levitate a set of rule functions with no caller.
+// rays are rolled for each creature, and Dragon's Breath a grant the caster gives
+// itself. lift_spells.go casts Levitate by the rule functions here.
 const (
 	// EyebiteSpell is a level 6 Action, Self, V/S, Concentration spell. A
 	// choice names the one source effect applied after a failed Wisdom save.
@@ -76,9 +76,7 @@ const (
 	DragonsBreathDie    = 6
 
 	// LevitateSpell is a level 2 Action, Concentration up to 10 minutes, range
-	// 60 feet (#1364). Nothing casts it: Edda keeps no altitude, no movement and
-	// no object weights, so ResolveLevitate and LevitateEnds decide from facts
-	// a caller states.
+	// 60 feet (#1364).
 	LevitateSpell      = "levitate"
 	LevitateRiseFeet   = 20
 	LevitateMaxPounds  = 500

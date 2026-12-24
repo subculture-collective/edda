@@ -230,6 +230,9 @@ func (e *Encounter) DistanceTo(id uuid.UUID) int {
 
 // SetFoeSpace replaces foe id's declared space after a new ruling.
 func (e *Encounter) SetFoeSpace(id uuid.UUID, space Space) {
+	if feet := space.along(); feet >= 0 {
+		space.put(feet, e.rise(id, e.player().ID))
+	}
 	space = e.walled(id, space)
 	if a := e.actor(id); a != nil && !a.Player && a.Foe != nil {
 		a.Foe.Space = &space

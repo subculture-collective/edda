@@ -101,6 +101,8 @@ type StoryMagic struct {
 	Barrier *BarrierRecord `json:"barrier,omitempty"`
 	// Hand is what an Arcane Hand has left.
 	Hand *HandRecord `json:"hand,omitempty"`
+	// Lift is what Levitate holds up in the air.
+	Lift *LiftRecord `json:"lift,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -133,7 +135,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes())
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes())
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -165,7 +167,7 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 		case srd521.StoryRoll:
 			return !m.rolls()
 		}
-		return false
+		return !m.lifts(c.ID)
 	})
 }
 
@@ -219,7 +221,7 @@ func (m StoryMagic) line(now int, here bool) string {
 	case m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
-	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine()
+	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine() + m.liftLine()
 	return strings.TrimSuffix(out, ".")
 }
 
@@ -249,7 +251,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 			continue
 		}
 		switch {
-		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1):
+		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1), m.Spell == srd521.LevitateSpell && m.Lift == nil:
 			continue
 		case m.permanent():
 		case spell.Concentration > 0:
@@ -298,6 +300,8 @@ type storyRuling struct {
 	Wall *wallRuling `json:"wall,omitempty"`
 	// Barrier is whom a Magic Circle stops and who is inside.
 	Barrier *barrierRuling `json:"barrier,omitempty"`
+	// Lift is what a lift spell moves.
+	Lift *liftRuling `json:"lift,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -331,6 +335,9 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Barrier {
 		fields = append(fields, "barrier")
 	}
+	if spell.Lift {
+		fields = append(fields, "lift")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
@@ -358,7 +365,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	if !ok || !spell.StoryAsks(choice) || spell.ChoiceRequired() && choice == "" {
 		return nil, nil
 	}
-	if spell.Wall || spell.Barrier {
+	if spell.Wall || spell.Barrier || spell.Lift && !(spell.ID == srd521.LevitateSpell && srd521.StoryAgain(choice)) {
 		if company, err := b.companyFirst(); company != nil || err != nil {
 			return company, err
 		}
@@ -366,7 +373,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	slot := storySlot(spell, s.SlotLevel)
 	read := func(stats []byte) *storyRuling {
 		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
-		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc)) {
+		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || spell.Lift && !r.Lift.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc)) {
 			return nil
 		}
 		return r
@@ -376,7 +383,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	if spell.Ward {
 		what.Max = wardTextMax
 	}
-	if srd521.WaterAgain(choice) != "" {
+	if srd521.WaterAgain(choice) != "" || spell.ID == srd521.LevitateSpell && srd521.StoryAgain(choice) {
 		what.Value = b.saidOf(spell.ID)
 	}
 	possible := SceneField{ID: "possible", about: "what", Label: spell.CheckFor(choice, max(spell.Level, s.SlotLevel)), Kind: SceneOne, Options: []SceneOption{{ID: yes, Label: "Yes"}, {ID: no, Label: "No"}}}
@@ -439,6 +446,16 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		}
 		form.Fields = slices.Insert(form.Fields, 1, own...)
 	}
+	if spell.Lift {
+		own, err := b.liftFields(spell, choice, now)
+		if err != nil {
+			return nil, err
+		}
+		form.Fields = slices.Insert(form.Fields, 1, own...)
+		if b.fighting() {
+			form.Help += " To move a creature in this fight, choose one of the other options."
+		}
+	}
 	b.settle(form, storyRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		earlier, _ := strconv.Atoi(v.one("room"))
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: slot, Room: earlier,
@@ -455,6 +472,12 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		}
 		if spell.Barrier {
 			r.Barrier = b.barrierAnswers(v)
+		}
+		if spell.Lift {
+			var err error
+			if r.Lift, err = b.liftAnswers(spell, v); err != nil {
+				return nil, err
+			}
 		}
 		return r, nil
 	})
@@ -530,10 +553,15 @@ type StoryPlan struct {
 	Barrier *BarrierRecord
 	// Posts are where the player can send a Faithful Hound in a fight.
 	Posts []HoundPost
+	// Lift is what a use of a lift spell does.
+	Lift *LiftPlan
 }
 
 // rules says what a casting or a later use does, for its preview.
 func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) string {
+	if p.Lift != nil {
+		return p.liftRules(metamagic != nil && metamagic.Plan.ExtendsSpell(p.Spell.ID))
+	}
 	switch choice {
 	case srd521.StoryEnd:
 		return "End it now. It takes no action." + p.Return.rules()
@@ -624,6 +652,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	plan.Story = story
 	if err := database.QueryRow(ctx, `SELECT name,COALESCE(properties->>'`+srd521.PlaneKey+`','') FROM locations WHERE id=$1 AND campaign_id=$2`, *pc.CurrentLocationID, campaign.ID).Scan(&story.Place, &story.Plane); err != nil {
 		return "", fmt.Errorf("read the location: %w", err)
+	}
+	if spell.Lift {
+		return prepareLift(ctx, database, campaign, pc, plan, self, slot, now, lock)
 	}
 	if srd521.StoryUse(plan.Choice) {
 		conditions, err := casterConditions(ctx, database, campaign, pc)
@@ -779,7 +810,7 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 	case srd521.StoryRoll:
 		return encounter.RollSphere(actor)
 	}
-	if srd521.WaterAgain(choice) != "" {
+	if _, _, lifts := srd521.LiftChoice(choice); srd521.WaterAgain(choice) != "" || lifts && choice != srd521.FloatRise {
 		return encounter.Spend(actor, srd521.SpellCast)
 	}
 	if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
@@ -811,7 +842,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	for _, m := range live {
 		// The disk, the servant, the steed, the chest and the sense of the way go
 		// where the character goes.
-		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell && m.Ward == nil || slices.Contains(storyFollows, m.Spell)
+		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell && m.Ward == nil || slices.Contains(storyFollows, m.Spell) || m.Lift != nil && m.Lift.Self
 		// What ends an Imprisonment can happen anywhere.
 		if !here && (m.Contract().Dispelled || m.permanent()) && len(m.Held) == 0 {
 			continue
@@ -830,7 +861,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -855,6 +886,13 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 				if fighting, err := fight(); err != nil {
 					return err
 				} else if !fighting {
+					continue
+				}
+			}
+			if spell.Lift {
+				if fighting, err := fight(); err != nil {
+					return err
+				} else if !m.liftPlays(use.ID, fighting) {
 					continue
 				}
 			}

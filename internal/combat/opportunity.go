@@ -58,7 +58,7 @@ func (e *Encounter) Provoker() *EncounterActor {
 	if e.Status != "active" || !e.Active().Player || e.TimeStopped() || e.Budget.Disengaged || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
 		return nil
 	}
-	if d := *e.Space.DistanceFeet; d > opportunityReach || d+5 <= opportunityReach {
+	if *e.Space.DistanceFeet > opportunityReach || max(e.Space.along()+5, e.Space.Rise) <= opportunityReach {
 		return nil
 	}
 	player, foe := e.player(), e.npc()
@@ -69,7 +69,7 @@ func (e *Encounter) Provoker() *EncounterActor {
 		return nil
 	}
 	// A roster foe with no melee attack it plays makes no Opportunity Attack.
-	if e.Foe != nil && MeleeAttack(e.Foe) == "" {
+	if e.Foe != nil && MeleeAttack(e.Foe) == "" || e.Disarmed(foe.ID) {
 		return nil
 	}
 	seen, known := e.Sees(foe.ID.String(), player.ID.String())
@@ -89,6 +89,9 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 	}
 	a.ReactionSpent = true
 	feet := actorSpeed(*a)
+	if e.adrift(a) != "" {
+		feet = 0
+	}
 	if halved, err := e.Halved(id); err == nil && halved {
 		feet = srd521.HalvedSpeed(feet)
 	}
@@ -113,17 +116,17 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 	space, moved := *declared, 0
 	for ; ; moved += 5 {
 		if feet -= 5 * cost; open {
-			feet -= e.handGround(a, e.DistanceTo(id)+moved+5)
+			feet -= e.handGround(a, e.GroundTo(id)+moved+5)
 		}
 		if feet < 0 {
 			break
 		}
-		from := space.DistanceFeet
+		before := space
 		if e.penned(id, e.player().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
 			break
 		}
-		if e.step(id, id, from, &space, false) != nil {
-			space.DistanceFeet = from
+		if e.step(id, id, before.along(), &space, false) != nil {
+			space = before
 			break
 		}
 	}

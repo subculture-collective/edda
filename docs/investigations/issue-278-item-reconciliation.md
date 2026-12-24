@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 200 | 76 | 237 | 513 |
-| Mechanic keys | 294 | 330 | 711 | 1,335 |
+| Variants | 202 | 76 | 235 | 513 |
+| Mechanic keys | 296 | 330 | 709 | 1,335 |
 
 What runs today:
 
@@ -91,8 +91,8 @@ What runs today:
     Staffs of Fire, Frost and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helms of Comprehending
     Languages and Teleportation, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
-    Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
-    Elvenkind, Eyes of the Eagle, Eyes of Minute Seeing, Gloves of Swimming and Climbing,
+    Swimming, Telekinesis and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
+    Elvenkind and of Levitation, Eyes of the Eagle, Eyes of Minute Seeing, Gloves of Swimming and Climbing,
     Gloves of Thievery, Goggles of Night, the
     Luckstone, the Boots of Striding and Springing, Bracers of Archery, Pearl of
     Power, the Periapts of Health and Wound Closure, Winged Boots, Wings of Flying,

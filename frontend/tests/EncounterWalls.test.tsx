@@ -18,3 +18,11 @@ it('says whom each wall keeps apart', () => {
   expect(screen.getByText('Wall of Ice: on its far side: Bram. The part that is being broken has 7 Hit Points left.')).toBeVisible();
   expect(screen.getByText('Wall of Stone: a part is broken, so creatures can go through.')).toBeVisible();
 });
+
+it('says who is up in the air and whose weapon lies on the ground', () => {
+  const [pip, bram] = encounter.actors;
+  render(<EncounterSummary encounter={{ ...encounter, actors: [{ ...pip, height_feet: 20 }, { ...bram, wrested: { label: 'Shortsword', feet: 30 } }] }} />);
+  expect(screen.getByText('Pip: 20 feet up in the air')).toBeVisible();
+  expect(screen.getByText('Bram: its Shortsword lies 30 feet beyond it')).toBeVisible();
+  expect(screen.queryByText(/Bram: .* up in the air/)).toBeNull();
+});

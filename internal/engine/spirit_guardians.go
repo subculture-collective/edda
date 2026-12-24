@@ -395,6 +395,14 @@ func (r *emanationRun) finishWithdrawal(ctx context.Context, encounter *combat.E
 		}
 		return r.endTurn(ctx, encounter)
 	}
+	if flee && encounter.Budget.Commanded == weaponFetch {
+		// Its turn goes on when it could go after the weapon.
+		encounter.Budget.Commanded = ""
+		if moved, err := r.fetchOn(ctx, encounter); err != nil || moved {
+			return err
+		}
+		return r.endTurn(ctx, encounter)
+	}
 	r.noteSpeed(encounter)
 	// Retaining position is safe when the step is refused.
 	for first := true; first || flee; first = false {

@@ -125,6 +125,12 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return err
 	}
 	r.syncHand(encounter, caster, now)
+	if fell, err := r.syncLift(ctx, encounter, caster, now); err != nil || !activeEncounter(encounter) {
+		return err
+	} else if fell {
+		// A fall can end more than the hold, so everything is read again.
+		return r.syncAreas(ctx, encounter)
+	}
 	// A caster merged with stone can't be found by the creatures outside it.
 	encounter.Merged = uuid.Nil
 	if srd521.DecodeMelded(caster.Stats, now) != nil {
@@ -674,6 +680,11 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 	}
 	if err := r.suffocationTurnEnd(ctx, encounter); err != nil {
 		return err
+	}
+	if activeEncounter(encounter) {
+		if err := r.liftTurnEnd(ctx, encounter); err != nil {
+			return err
+		}
 	}
 	if activeEncounter(encounter) {
 		for _, i := range encounter.EndTimed() {
