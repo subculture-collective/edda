@@ -89,7 +89,11 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 		if err != nil {
 			return nil, err
 		}
-		options := srd521.FailedSaveOptions(sheet, held, now)
+		ring, err := game.EvasionRing(ctx, tx, campaignID, actorID, stats, effect.Ability, now)
+		if err != nil {
+			return nil, err
+		}
+		options := srd521.FailedSaveOptions(sheet, held, now, ring)
 		if w, ok := srd521.OpenFailedSave(r, actionID.String(), declared.ID, options); ok {
 			encoded, err := json.Marshal(w)
 			if err != nil {
@@ -147,9 +151,22 @@ func resolveFailedSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	if err != nil {
 		return nil, err
 	}
-	r, err := srd521.ResolveFailedSave(sheet, *w, choice, conditions, bless, held, prepared.Clock, dice)
+	ring, err := game.EvasionRing(ctx, tx, campaignID, actorID, stats, w.Receipt.Ability, prepared.Clock)
+	if err != nil {
+		return nil, err
+	}
+	r, err := srd521.ResolveFailedSave(sheet, *w, choice, conditions, bless, held, prepared.Clock, ring, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
+	}
+	if r.Ring != nil {
+		item, err := uuid.Parse(ring.ItemID)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if err := setItemProperties(ctx, tx, campaignID, actorID, item, map[string]any{srd521.ItemChargesKey: r.Ring.After}); err != nil {
+			return nil, err
+		}
 	}
 	if r.Indomitable != nil {
 		// The spent count is the maximum less what remains after this use.
@@ -201,8 +218,8 @@ func (e *Engine) PreviewSaveDamage(ctx context.Context, campaignID uuid.UUID) (*
 }
 
 // PreviewFailedSave prepares one choice on the acting character's failed
-// declared saving throw for the TUI: indomitable, bardic-inspiration or
-// accept.
+// declared saving throw for the TUI: indomitable, bardic-inspiration,
+// ring-of-evasion or accept.
 func (e *Engine) PreviewFailedSave(ctx context.Context, campaignID uuid.UUID, choice string) (*game.ActionPreview, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh

@@ -128,4 +128,10 @@ func TestTUIFailedSaveChoice(t *testing.T) {
 	if len(m.requests) != 2 || m.requests[1].Intent.EntryID != srd521.FailedSaveFate {
 		t.Fatalf("improve fate: %+v", m.requests)
 	}
+	// So is a Ring of Evasion.
+	send("/saving-throw ring-of-evasion")
+	send("/confirm-saving-throw")
+	if len(m.requests) != 3 || m.requests[2].Intent.EntryID != srd521.FailedSaveRing {
+		t.Fatalf("ring of evasion: %+v", m.requests)
+	}
 }

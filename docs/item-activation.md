@@ -46,6 +46,11 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
 | Ring of Swimming | no | a Swim Speed of 40 feet |
+| Ring of Evasion | yes | success on a failed Dexterity save, for a Reaction and one of 3 charges ([below](#rings-that-act-by-themselves)) |
+| Ring of Feather Falling | yes | no damage from a fall ([below](#rings-that-act-by-themselves)) |
+| Ring of Free Action | yes | no extra cost in Difficult Terrain, and no Speed reduction, Paralyzed or Restrained condition from magic ([below](#rings-that-act-by-themselves)) |
+| Ring of Regeneration | yes | 1d6 Hit Points every 10 minutes ([below](#rings-that-act-by-themselves)) |
+| Ring of Warmth | yes | 2d8 less Cold damage ([below](#rings-that-act-by-themselves)) |
 | Stone of Good Luck (Luckstone) | yes | +1 to ability checks and saving throws |
 | Robe of Stars | yes | +1 to saving throws |
 | Boots of Elvenkind | no | Advantage on Dexterity (Stealth) checks |
@@ -364,8 +369,34 @@ passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, o
 event. The other wands [regain theirs](#casting-from-an-item)
 after any confirmed action. The receipt lists the recharges (`item_recharges` or `recharges`).
 
+## Rings that act by themselves
+
+Each works only while it is worn by whoever is attuned to it, and not while it is
+merged into a Wild Shape form.
+
+- **Evasion** joins the [failed save window](failed-save-window.md) of a declared
+  Dexterity save with a known DC, as `ring-of-evasion`. It regains 1d3 charges each
+  dawn. A Thief's Use Magic Device can keep the charge.
+- **Feather Falling** resolves a declared fall from any height with no dice, no
+  damage and no Prone condition. A live Feather Fall isn't used up.
+- **Free Action** gives what Freedom of Movement gives except its Swim Speed and its
+  escape from a nonmagical restraint for 5 feet of movement.
+- **Regeneration** is paid with the next confirmed action, one 1d6 for each full 10
+  minutes since the last payment, whether the action or the storyteller passed the
+  time. It stops at the Hit Point maximum. Time at 0 Hit Points, or while the wearer
+  can't regain any, gives nothing. The ring's row keeps the campaign second it has
+  paid up to (`srd521_regenerated_at`) while it is worn, so time it is off is never
+  paid.
+- **Warmth** rolls 2d8 for each instance of Cold damage and takes it before any
+  Resistance halves the rest.
+
 ## Limits
 
+- The Ring of Evasion isn't offered on saves in an encounter, on saves whose DC you
+  don't know, or on a condition's automatic failure.
+- The Ring of Free Action doesn't change overland travel. The Ring of Regeneration
+  regrows no lost body part, and the Ring of Warmth's comfort in extreme cold has no
+  effect, because Edda plays neither.
 - The Wand of Polymorph has no effect until Edda plays Polymorph.
 - The paralyzing ray reaches creatures in the active encounter only.
 - Some staffs lack a property: the Staff of Frost's Wall of Ice, the Staff of

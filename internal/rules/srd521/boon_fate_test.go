@@ -64,7 +64,7 @@ func TestBoonOfFateImproveFate(t *testing.T) {
 
 	// The use is spent: no second use, on an attack or a failed save.
 	spent := mustFeatSheet(t, b, 19)
-	if current, _ := FateUses(spent); current != 0 || CanFateAttack(spent, fateHit(15), feet(5)) || !strings.Contains(FateReason(spent), "spent until you roll Initiative") || slices.Contains(FailedSaveOptions(spent, nil, 0), FailedSaveFate) {
+	if current, _ := FateUses(spent); current != 0 || CanFateAttack(spent, fateHit(15), feet(5)) || !strings.Contains(FateReason(spent), "spent until you roll Initiative") || slices.Contains(FailedSaveOptions(spent, nil, 0, nil), FailedSaveFate) {
 		t.Fatalf("second use: %d %q", current, FateReason(spent))
 	}
 	if _, err := ResolveFateAttack(b, spent, fateHit(15), 11, feet(5), &zeroFaces{1, 1}); err == nil {
@@ -113,7 +113,7 @@ func TestBoonOfFateOnAFailedSave(t *testing.T) {
 	// Constitution 16 (+3) with Fighter proficiency (+6): +9. DC 20; the d20
 	// 6 gives 15, a failure.
 	effect := SaveDamage{Ability: "constitution", DC: 20, DCKnown: true, DamageType: "fire", DiceCount: 2, DieSides: 6}
-	options := FailedSaveOptions(sheet, nil, 0)
+	options := FailedSaveOptions(sheet, nil, 0, nil)
 	if !slices.Equal(options, []string{FailedSaveFate, FailedSaveAccept}) || FailedSaveLabel(FailedSaveFate) != "Improve Fate" {
 		t.Fatalf("options %v", options)
 	}
@@ -126,7 +126,7 @@ func TestBoonOfFateOnAFailedSave(t *testing.T) {
 		t.Fatal("no window")
 	}
 	// 2d4 (4, 1) = 5: 20 meets the DC.
-	got, err := ResolveFailedSave(sheet, *w, FailedSaveFate, Conditions{}, "", nil, 0, &zeroFaces{4, 1})
+	got, err := ResolveFailedSave(sheet, *w, FailedSaveFate, Conditions{}, "", nil, 0, nil, &zeroFaces{4, 1})
 	if err != nil || got.Outcome != "success" || got.Check.Total != 20 || got.Fate == nil || got.Fate.Apply != FateBonus || got.Fate.Before != 15 || got.Fate.OutcomeAfter != "success" || got.SaveDamage != 5 {
 		t.Fatalf("success: %+v %v", got, err)
 	}
@@ -134,7 +134,7 @@ func TestBoonOfFateOnAFailedSave(t *testing.T) {
 		t.Errorf("narrative: %s", got.Narrative("Mira"))
 	}
 	// 2d4 (1, 1) leaves it at 17: still a failure, full damage.
-	if got, err = ResolveFailedSave(sheet, *w, FailedSaveFate, Conditions{}, "", nil, 0, &zeroFaces{1, 1}); err != nil || got.Outcome != "failure" || got.Check.Total != 17 || got.SaveDamage != 11 {
+	if got, err = ResolveFailedSave(sheet, *w, FailedSaveFate, Conditions{}, "", nil, 0, nil, &zeroFaces{1, 1}); err != nil || got.Outcome != "failure" || got.Check.Total != 17 || got.SaveDamage != 11 {
 		t.Fatalf("short: %+v %v", got, err)
 	}
 }

@@ -396,6 +396,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	// one shows nothing, and the choice action refuses it.
 	if w, err := DecodeFailedSave(stats); err == nil && w != nil {
 		sheet.FailedSave = &WaitingFailedSave{Ability: w.Receipt.Ability, Total: w.Receipt.Check.Total, DC: *w.Receipt.DC}
+		if w.Receipt.Ability == "dexterity" {
+			_, sheet.FailedSave.Ring = WornRing(stats, RingOfEvasionID, 0)
+		}
 	}
 	if adjusted {
 		if hp > maxHP {

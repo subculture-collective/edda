@@ -17,6 +17,7 @@ export function SaveDamageReceipt({ receipt }: { readonly receipt: Receipt }) {
     {receipt.indomitable && <p>Indomitable: the failed save (total {receipt.indomitable.original.total}) was rerolled with +{receipt.indomitable.bonus}; the new roll above stands. Uses {receipt.indomitable.uses_before} → {receipt.indomitable.uses_after}.</p>}
     {receipt.stroke_of_luck && <p>Stroke of Luck: the failed save (total {receipt.stroke_of_luck.original.total}) counts its d20 as 20; the total above stands.</p>}
     {receipt.bardic_inspiration && <p>Bardic Inspiration: the d{receipt.bardic_inspiration.die} rolled {receipt.bardic_inspiration.roll} and is expended; the failed save (total {receipt.bardic_inspiration.original}) became {receipt.bardic_inspiration.total}.</p>}
+    {receipt.ring && <p>Reaction: the {receipt.ring.item} turned the failed save into a success. Charges {receipt.ring.before} → {receipt.ring.after}.</p>}
     {receipt.survivor && <p>Disciplined Survivor: the failed save (total {receipt.survivor.original.total}) was rerolled and the new roll above stands. Focus Points {receipt.survivor.focus_before} → {receipt.survivor.focus_after}.</p>}
     {receipt.waiting?.length ? <p>{receipt.dice.length}d{receipt.die_sides} {receipt.damage_type}: {receipt.dice.join(', ')} = {receipt.rolled}. No damage yet: choose what to do about the failed save in the action menu.</p> : <>
       <p>{receipt.dice.length}d{receipt.die_sides} {receipt.damage_type}: {receipt.dice.join(', ')} = {receipt.rolled}. {saveText(receipt)}</p>

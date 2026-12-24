@@ -278,9 +278,12 @@ type EncounterActor struct {
 	// Reckless is set by a Reckless Attack until the start of the actor's
 	// next turn.
 	Reckless bool `json:"reckless,omitempty"`
-	// FreeMovement is a live Freedom of Movement on the actor, read from its
-	// saved state whenever an action is confirmed.
+	// FreeMovement is a live Freedom of Movement on the actor or a worn Ring of
+	// Free Action, read from its saved state whenever an action is confirmed.
+	// RingFree says only the ring gives it: no Swim Speed, and no escape from a
+	// nonmagical restraint.
 	FreeMovement bool `json:"free_movement,omitempty"`
+	RingFree     bool `json:"ring_free,omitempty"`
 	// Foe holds this foe's own facts while another foe is the encounter's
 	// focus (foes.go). An ally's facts always stay here.
 	Foe *FoeFacts `json:"foe,omitempty"`
@@ -1955,7 +1958,7 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
 	speed = max(0, speed-actor.SlowedFeet)
-	if actor.SlowSpell {
+	if actor.SlowSpell && !actor.FreeMovement {
 		speed = srd521.HalvedSpeed(speed)
 	}
 	if actor.HasteSpell {

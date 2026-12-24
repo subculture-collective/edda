@@ -25,6 +25,8 @@ import (
 //   - boon-of-fate: Boon of Fate's Improve Fate rolls 2d4 and adds the total
 //     to the failed save, which may turn it into a success. It spends the
 //     one use (boon_fate.go).
+//   - ring-of-evasion: a worn Ring of Evasion turns a failed Dexterity save
+//     into a success. It takes a Reaction and spends one of its charges.
 //   - accept: the failure stands. Nothing is rolled or spent.
 //
 // A save that succeeds, one with a hidden DC, and one that failed without a
@@ -39,6 +41,7 @@ const (
 	FailedSaveInspiration = "bardic-inspiration"
 	FailedSaveOwnLuck     = "dark-ones-own-luck"
 	FailedSaveFate        = FeatBoonOfFate
+	FailedSaveRing        = RingOfEvasionID
 	FailedSaveAccept      = "accept"
 
 	// FailedSaveKey holds the open window in the character's stats.
@@ -86,13 +89,42 @@ type WaitingFailedSave struct {
 	Ability string `json:"ability"`
 	Total   int    `json:"total"`
 	DC      int    `json:"dc"`
+	// Ring names a worn Ring of Evasion that could answer the failure.
+	Ring string `json:"ring,omitempty"`
+}
+
+// EvasionRing is a worn Ring of Evasion with a charge left, and its item record.
+type EvasionRing struct {
+	ItemID  string
+	Name    string
+	Charges int
+}
+
+// RingSave is a failed save a Ring of Evasion turned into a success.
+type RingSave struct {
+	Item   string      `json:"item"`
+	Charge ChargeSpend `json:"charge"`
+	Before int         `json:"before"`
+	After  int         `json:"after"`
+}
+
+// Note says what the ring did and what it has left.
+func (r *RingSave) Note(total int) string {
+	if r == nil {
+		return ""
+	}
+	spent := "spends 1 charge"
+	if r.Charge.Conserved {
+		spent = fmt.Sprintf("spends no charge (Use Magic Device: a %d on the d6)", r.Charge.Roll)
+	}
+	return fmt.Sprintf(" Reaction: the %s turns the failed save (total %d) into a success, %s and has %d left.", r.Item, total, spent, r.After)
 }
 
 // FailedSaveOptions are the choices a character has on a known failed save:
 // Indomitable with a use left, a live Bardic Inspiration die it holds at
-// campaign second now, and always accepting the failure. It returns nil when
-// no feature applies, so no window opens.
-func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int) []string {
+// campaign second now, a Ring of Evasion that can answer this save, and always
+// accepting the failure. It returns nil when nothing applies, so no window opens.
+func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int, ring *EvasionRing) []string {
 	var options []string
 	if IndomitableReason(sheet, true) == "" {
 		options = append(options, FailedSaveIndomitable)
@@ -105,6 +137,9 @@ func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int) []
 	}
 	if FateReason(sheet) == "" {
 		options = append(options, FailedSaveFate)
+	}
+	if ring != nil && ring.Charges > 0 {
+		options = append(options, FailedSaveRing)
 	}
 	if len(options) == 0 {
 		return nil
@@ -140,9 +175,10 @@ type InspirationSpend struct {
 // declared save's receipt: the final check, outcome and the damage after the
 // save and Evasion, before Resistance. The caller saves the spent use or die
 // and applies the damage. bless is the live Bless cast that a reroll keeps;
-// held is the die the character holds at campaign second now.
-func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, conditions Conditions, bless string, held *HeldInspiration, now int, dice Dice) (*SaveDamageReceipt, error) {
-	if !w.valid() || (choice != FailedSaveAccept && !slices.Contains(FailedSaveOptions(sheet, held, now), choice)) {
+// held is the die the character holds at campaign second now, and ring the Ring
+// of Evasion that can answer this save.
+func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, conditions Conditions, bless string, held *HeldInspiration, now int, ring *EvasionRing, dice Dice) (*SaveDamageReceipt, error) {
+	if !w.valid() || (choice != FailedSaveAccept && !slices.Contains(FailedSaveOptions(sheet, held, now, ring), choice)) {
 		return nil, fmt.Errorf("that choice is not available for this failed saving throw")
 	}
 	r := w.Receipt
@@ -207,6 +243,18 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		fate.OutcomeBefore, fate.OutcomeAfter = "failure", check.Outcome
 		r.Fate, r.Check = fate, &check
 		r.SourceIDs = append(r.SourceIDs, fateSource)
+	case FailedSaveRing:
+		if r.Ability != "dexterity" {
+			return nil, fmt.Errorf("a Ring of Evasion answers only a Dexterity saving throw")
+		}
+		spend, err := SpendCharges(sheet, 1, dice)
+		if err != nil {
+			return nil, err
+		}
+		check := original
+		check.Outcome, success = "success", true
+		r.Ring, r.Check = &RingSave{Item: ring.Name, Charge: spend, Before: ring.Charges, After: ring.Charges - spend.Spent}, &check
+		r.SourceIDs = append(append(r.SourceIDs, itemIdentityPrefix+RingOfEvasionID), spend.SourceIDs...)
 	}
 	r.Outcome = "failure"
 	if success {
@@ -228,6 +276,8 @@ func FailedSaveLabel(choice string) string {
 		return "Dark One’s Own Luck"
 	case FailedSaveFate:
 		return "Improve Fate"
+	case FailedSaveRing:
+		return "the Ring of Evasion"
 	}
 	return "accept the failure"
 }

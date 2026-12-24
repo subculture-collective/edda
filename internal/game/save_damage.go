@@ -269,7 +269,11 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		if err != nil {
 			return nil, err
 		}
-		if options := srd521.FailedSaveOptions(sheet, held, now); options != nil {
+		ring, err := EvasionRing(ctx, database, campaign.ID, pc.ID, pc.Stats, effect.Ability, now)
+		if err != nil {
+			return nil, err
+		}
+		if options := srd521.FailedSaveOptions(sheet, held, now, ring); options != nil {
 			labels := []string{}
 			for _, o := range options[:len(options)-1] {
 				labels = append(labels, srd521.FailedSaveLabel(o))

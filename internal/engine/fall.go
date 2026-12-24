@@ -151,16 +151,18 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 		receipt := check.PlayerReceipt()
 		water = &receipt
 	}
-	// A live Feather Fall lands the faller before its minute ends.
+	// A worn Ring of Feather Falling lands the faller, or a live Feather Fall
+	// before its minute ends. The ring comes first and leaves the spell running.
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	_, ring := srd521.WornRing(stats, srd521.RingOfFeatherFallID, now)
 	feather, extended := false, false
-	if effect, err := srd521.DecodeFeatherFall(stats); err == nil && effect != nil {
-		now, err := game.ReadSpellClock(ctx, tx, campaignID)
-		if err != nil {
-			return nil, err
-		}
+	if effect, err := srd521.DecodeFeatherFall(stats); err == nil && effect != nil && ring == "" {
 		feather, extended = effect.Covers(*fall.HeightFeet, now), effect.Extended
 	}
-	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.IsProne(), Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather, ExtendedFeatherFall: extended}, dice)
+	r, err := srd521.ResolveFall(srd521.Fall{HeightFeet: *fall.HeightFeet, Landing: fall.Landing, Halved: halved, HP: hp, ProneBefore: conditions.IsProne(), Resistances: sheet.Resistances, SlowFall: reduction, FeatherFall: feather, ExtendedFeatherFall: extended, Ring: ring}, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -215,6 +217,10 @@ func resolveDeclaredFall(ctx context.Context, tx pgx.Tx, campaignID, actorID uui
 func fallNarrative(name string, r *srd521.FallReceipt) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s falls %d feet into %s.", name, r.HeightFeet, map[string]string{srd521.FallSolid: "solid ground", srd521.FallWater: "water"}[r.Landing])
+	if r.Ring != "" {
+		fmt.Fprintf(&b, " %s: %s descends %d feet each round and lands without damage.", r.Ring, name, srd521.FeatherFallDescentFeet)
+		return b.String()
+	}
 	if r.FeatherFall {
 		fmt.Fprintf(&b, " Feather Fall: %s descends %d feet each round and lands without damage; the spell ends for it.", name, srd521.FeatherFallDescentFeet)
 		return b.String()

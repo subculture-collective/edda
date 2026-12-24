@@ -388,7 +388,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 				return ErrActionRefresh
 			}
 			if a := encounterActor(encounter, t.ID); a != nil {
-				a.FreeMovement, a.SlowedFeet, a.SlowedBy = true, 0, uuid.Nil
+				a.FreeMovement, a.RingFree, a.SlowedFeet, a.SlowedBy = true, false, 0, uuid.Nil
 			}
 			result(t, "is freed for 1 hour: Difficult Terrain doesn't slow it, spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition, it has a Swim Speed equal to its Speed, and it can spend 5 feet of movement to escape a nonmagical restraint")
 		}

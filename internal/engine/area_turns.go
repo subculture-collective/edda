@@ -122,14 +122,13 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	} else {
 		encounter.SetMinorElementalsGround(nil)
 	}
-	// Freedom of Movement is saved on the character, so it is read again here.
-	if free, err := srd521.DecodeFreedomOfMovement(caster.Stats); err == nil {
-		for i := range encounter.Actors {
-			if a := &encounter.Actors[i]; a.Player && a.ID == caster.ID {
-				a.FreeMovement = free.Live(now)
-				if a.FreeMovement {
-					a.SlowedFeet, a.SlowedBy = 0, uuid.Nil
-				}
+	// Freedom of Movement and a worn ring are saved on the character, so they are
+	// read again here.
+	for i := range encounter.Actors {
+		if a := &encounter.Actors[i]; a.Player && a.ID == caster.ID {
+			a.FreeMovement, a.RingFree = srd521.Unhindered(caster.Stats, now)
+			if a.FreeMovement {
+				a.SlowedFeet, a.SlowedBy = 0, uuid.Nil
 			}
 		}
 	}

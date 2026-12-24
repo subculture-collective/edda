@@ -150,13 +150,14 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		p.Reason = err.Error()
 		return result, nil
 	}
-	// A live Feather Fall lands the faller softly, so no Reaction is needed.
-	feather, err := liveFeatherFall(ctx, database, campaign, pc, fall)
+	// A worn Ring of Feather Falling or a live Feather Fall lands the faller
+	// softly, so no Reaction is needed. The ring comes first and keeps the spell.
+	soft, softSource, err := softLanding(ctx, database, campaign, pc, fall)
 	if err != nil {
 		return nil, err
 	}
-	if feather && intent.Skill != "" {
-		p.Reason = "Feather Fall lands you without damage; no Reaction is needed."
+	if soft != "" && intent.Skill != "" {
+		p.Reason = soft + " lands you without damage; no Reaction is needed."
 		return result, nil
 	}
 	if _, ok := fallSkill(fall.Landing, intent.Skill); !ok || intent.Ability != "" || intent.SlotLevel != 0 {
@@ -187,7 +188,7 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 	}
 	conditions := ReadConditions(pc.Stats)
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, fall, conditions, intent, feather})
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, fall, conditions, intent, soft})
 	if err != nil {
 		return nil, err
 	}
@@ -195,19 +196,19 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	height := *fall.HeightFeet
 	count := srd521.FallDice(height)
 	prone := conditions.IsProne()
-	p.Options = []string{fallLandingPreview(height, fall.Landing, pc.HP, prone, feather)}
+	p.Options = []string{fallLandingPreview(height, fall.Landing, pc.HP, prone, soft)}
 	p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/falling"}
-	if prone || count > 0 && !feather {
+	if prone || count > 0 && soft == "" {
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone")
 	}
-	if feather {
-		p.SourceIDs = append(p.SourceIDs, srd521.SourceID(srd521.FeatherFallSpell))
+	if soft != "" {
+		p.SourceIDs = append(p.SourceIDs, softSource)
 	}
 	if reduction > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Reaction: Slow Fall reduces the falling damage by %d (5 × Monk level), before any Resistance; with no damage you don't fall Prone.", reduction))
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/slow-fall", "srd-5.2.1:content/combat/reactions")
-	} else if !feather && fall.Landing == srd521.FallWater {
+	} else if soft == "" && fall.Landing == srd521.FallWater {
 		if intent.Skill == "" {
 			p.Options = append(p.Options, fmt.Sprintf("No Reaction used. You could instead use your Reaction for a DC %d Strength (Athletics) or Dexterity (Acrobatics) check to halve the damage.", srd521.FallWaterDC))
 		} else {
@@ -223,12 +224,15 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 }
 
 // fallLandingPreview distinguishes retaining Prone from acquiring it on landing.
-func fallLandingPreview(height int, landing string, hp int, prone, feather bool) string {
+func fallLandingPreview(height int, landing string, hp int, prone bool, soft string) string {
 	count := srd521.FallDice(height)
 	damage := "no damage (under 10 feet)"
 	switch {
-	case feather:
-		damage = fmt.Sprintf("Feather Fall: descend %d feet each round, land without falling damage, and end the spell for you", srd521.FeatherFallDescentFeet)
+	case soft != "":
+		damage = fmt.Sprintf("%s: descend %d feet each round and land without falling damage", soft, srd521.FeatherFallDescentFeet)
+		if soft == featherFallName {
+			damage += "; the spell ends for you"
+		}
 	case count > 0:
 		damage = fmt.Sprintf("%dd6 Bludgeoning damage", count)
 		if height >= 10*(srd521.FallMaxDice+1) {
@@ -238,7 +242,7 @@ func fallLandingPreview(height int, landing string, hp int, prone, feather bool)
 	switch {
 	case prone:
 		damage += "; you remain Prone"
-	case feather || count == 0:
+	case soft != "" || count == 0:
 		damage += "; you do not fall Prone"
 	default:
 		damage += "; you fall Prone unless you take no damage"
@@ -286,6 +290,24 @@ func prepareProneStand(ctx context.Context, campaign domain.Campaign, pc domain.
 func HasDeclaredFall(stats []byte) bool {
 	_, declared, _ := readDeclaredFall(stats)
 	return declared
+}
+
+const featherFallName = "Feather Fall"
+
+// softLanding names what lands the faller without damage, and its source: the
+// worn Ring of Feather Falling, or a live Feather Fall.
+func softLanding(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, fall *DeclaredFall) (name, source string, err error) {
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return "", "", err
+	}
+	if _, ring := srd521.WornRing(pc.Stats, srd521.RingOfFeatherFallID, now); ring != "" {
+		return ring, srd521.EquipmentIdentityForSlug(srd521.RingOfFeatherFallID), nil
+	}
+	if live, err := liveFeatherFall(ctx, database, campaign, pc, fall); err != nil || !live {
+		return "", "", err
+	}
+	return featherFallName, srd521.SourceID(srd521.FeatherFallSpell), nil
 }
 
 // liveFeatherFall reports a Feather Fall on the faller whose minute has not

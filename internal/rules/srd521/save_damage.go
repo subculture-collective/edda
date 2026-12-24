@@ -124,6 +124,8 @@ type SaveDamageReceipt struct {
 	OwnLuck *InspirationSpend `json:"dark_ones_own_luck,omitempty"`
 	// Fate records Boon of Fate's 2d4 added to the failed save.
 	Fate *FateReceipt `json:"improve_fate,omitempty"`
+	// Ring records a failed save a Ring of Evasion turned into a success.
+	Ring *RingSave `json:"ring,omitempty"`
 	// Waiting lists the choices of a failed save whose damage waits for the
 	// character (failed_save.go). Damage and HP are unchanged while it waits.
 	Waiting []string `json:"waiting,omitempty"`
@@ -265,6 +267,7 @@ func (r *SaveDamageReceipt) Narrative(name string) string {
 			fmt.Fprintf(&b, " Dark One's Own Luck: the d10 rolls %d; the failed save (total %d) becomes %d.", l.Roll, l.Original, l.Total)
 		}
 		b.WriteString(r.Fate.Note())
+		b.WriteString(r.Ring.Note(r.Check.Total))
 		if l := r.StrokeOfLuck; l != nil {
 			fmt.Fprintf(&b, " Stroke of Luck: the failed save (total %d) counts its d20 as 20, for a total of %d.", l.Original.Total, r.Check.Total)
 		}

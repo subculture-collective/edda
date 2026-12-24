@@ -39,12 +39,13 @@ Action `failed-save-choice` with `entry_id`:
 | `bardic-inspiration` | Rolls the held die and adds it to the failed total; the save succeeds if the new total meets the DC. The die is removed from the character when rolled, whatever the outcome. |
 | `dark-ones-own-luck` | A Fiend Patron Warlock of level 6 or more rolls 1d10 and adds it; the save succeeds if the new total meets the DC. Spends one use ([Warlock](warlock-features.md#fiend-patron-dark-ones-own-luck-1499)). |
 | `boon-of-fate` | Boon of Fate's Improve Fate rolls 2d4 and adds it; the save succeeds if the new total meets the DC. Spends its one use until Initiative or a finished rest ([Epic Boons](feat-selection.md#epic-boons-395-396-397-398-399-400)). |
+| `ring-of-evasion` | For a failed Dexterity save: a worn, attuned [Ring of Evasion](item-activation.md#rings-that-act-by-themselves) turns it into a success. Takes a Reaction and spends one charge. |
 | `accept` | The failure stands. Nothing is rolled or spent. Always available, even after the die expired. |
 
 One choice closes the window: a die that still leaves the save failed does
 not then offer Indomitable. The receipt is the declared save's own
 (`srd_save_damage`), with `indomitable`, `bardic_inspiration` or
-`dark_ones_own_luck` recording the change. The spent use or die, the closed window and the damage save in one
+`dark_ones_own_luck`, `improve_fate` or `ring` recording the change. The spent use or die, the closed window and the damage save in one
 transaction, and a retry with the same action ID returns the saved receipt.
 
 ## Controls
@@ -52,7 +53,8 @@ transaction, and a retry with the same action ID returns the saved receipt.
 - **Web.** While a failed save waits, the action menu shows a group with the
   choices the character has; the preview says which are unavailable.
 - **TUI.** `/saving-throw indomitable`, `/saving-throw bardic-inspiration`,
-  `/saving-throw dark-ones-own-luck`, `/saving-throw boon-of-fate` or `/saving-throw accept` previews a choice; `/confirm-saving-throw` commits it.
+  `/saving-throw dark-ones-own-luck`, `/saving-throw boon-of-fate`,
+  `/saving-throw ring-of-evasion` or `/saving-throw accept` previews a choice; `/confirm-saving-throw` commits it.
 
 ## Not covered
 
