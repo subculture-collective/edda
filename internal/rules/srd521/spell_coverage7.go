@@ -25,8 +25,8 @@ const (
 	// DominatePersonSpell is a level 5 Action, Concentration, range 60 feet: a
 	// Humanoid the caster sees makes a Wisdom saving throw, with Advantage while
 	// the caster or its allies fight it. A failure leaves it Charmed by the
-	// caster for the spell's duration (#1299). The telepathic command, the
-	// Reaction and the save after damage are separate items (#1300, #1301).
+	// caster for the spell's duration (#1299). Each time it takes damage it
+	// repeats the save (#1301).
 	DominatePersonSpell  = "dominate-person"
 	DominatePersonSource = prefix + "spells/dominate-person"
 
@@ -35,8 +35,8 @@ const (
 	DominateBeastSpell  = "dominate-beast"
 	DominateBeastSource = prefix + "spells/dominate-beast"
 
-	// The commands the caster may give a creature its Dominate Beast charmed
-	// (#1048): words for the creature's next turn, and a blow it strikes at once
+	// The commands the caster may give a creature a Dominate spell charmed
+	// (#1048, #1297, #1300): words for the creature's next turn, and a blow it strikes at once
 	// with its Reaction and the caster's.
 	DominateApproach = "command-approach"
 	DominateAway     = "command-away"
@@ -45,7 +45,7 @@ const (
 	DominateReaction = "command-reaction"
 
 	// DominateMonsterSpell is the same spell for any creature, at level 8
-	// (#1296); its commands and repeated saves are #1297 and #1298.
+	// (#1296, #1298).
 	DominateMonsterSpell  = "dominate-monster"
 	DominateMonsterSource = prefix + "spells/dominate-monster"
 
@@ -115,8 +115,8 @@ func init() {
 	// placeholder the engine replaces.
 	areaSpells[DragonsBreathSpell] = AreaSpell{Shape: "cone", SizeFeet: DragonsBreathCone, FromCaster: true, Ability: "dexterity", Damage: []DamageDice{{"fire", DragonsBreathDice, DragonsBreathDie}}, HalfOnSave: true}
 	afflictions[DominateBeastSpell] = Affliction{Source: DominateBeastSource, Ability: "wisdom", Seconds: 60, Beast: true, Creator: true, Concentration: true, FightAdvantage: true, DamageSave: true}
-	afflictions[DominatePersonSpell] = Affliction{Source: DominatePersonSource, Ability: "wisdom", Seconds: 60, Humanoid: true, Creator: true, Concentration: true, FightAdvantage: true}
-	afflictions[DominateMonsterSpell] = Affliction{Source: DominateMonsterSource, Ability: "wisdom", Seconds: 3600, Creator: true, Concentration: true, FightAdvantage: true}
+	afflictions[DominatePersonSpell] = Affliction{Source: DominatePersonSource, Ability: "wisdom", Seconds: 60, Humanoid: true, Creator: true, Concentration: true, FightAdvantage: true, DamageSave: true}
+	afflictions[DominateMonsterSpell] = Affliction{Source: DominateMonsterSource, Ability: "wisdom", Seconds: 3600, Creator: true, Concentration: true, FightAdvantage: true, DamageSave: true}
 }
 
 // DominateOrder reports a command to a charmed creature.
@@ -125,7 +125,7 @@ func DominateOrder(choice string) bool {
 }
 
 func coverage7Choices(id string) []SpellChoice {
-	if id == DominateBeastSpell {
+	if IsDominateSpell(id) {
 		return []SpellChoice{
 			{ID: DominateApproach, Label: "Command: come to you on its turn (no action)", Slotless: true},
 			{ID: DominateAway, Label: "Command: move away from you on its turn (no action)", Slotless: true},

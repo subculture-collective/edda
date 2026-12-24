@@ -155,6 +155,7 @@ type CohortPlan struct {
 	Sending          *SendingState
 	Script           *ScriptPlan
 	DispelLinks      map[uuid.UUID][]DispelLink
+	Ongoing          map[uuid.UUID][]OngoingSpell
 	ThoughtAttention *ThoughtAttention
 	EvokerPotentSave bool
 	MajorImageMove   *MajorImageMovePlan
@@ -255,6 +256,12 @@ type CohortPlan struct {
 	Item *ItemCast
 	// Story is a story spell's casting or later use, or nil.
 	Story *StoryPlan
+	// Held is what the player suggests, or does to a memory, with the
+	// storyteller's answer.
+	Held *heldRuling
+	// HoldsNobody is set by a confirmation outside a fight whose spell took hold
+	// of nobody, so there is nothing to concentrate on.
+	HoldsNobody bool
 }
 
 // CohortMetamagic is the Metamagic a Sorcerer's cast carries: the priced plan
@@ -634,7 +641,7 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
 		return nil, false
 	}
-	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID]) {
+	if p.Spell.ID == srd521.DispelMagicLow && p.dispelRefused(out[0].ID) != "" {
 		return nil, false
 	}
 	// Improved Blessed Strikes for another creature: the cantrip's target,
@@ -1498,8 +1505,8 @@ var cohortRules = map[string]string{
 	srd521.AcidArrowSpell:                 "A ranged spell attack within 90 feet: 4d4 Acid damage now and 2d4 Acid damage at the end of the target's next turn; +1d4 to each for every slot level above 2. A miss splashes for half the initial damage only. Encounter only, since the later damage needs the target's turn.",
 	srd521.ChillTouchSpell:                "A melee spell attack against a creature you touch: 1d10 Necrotic damage, one more die at total levels 5, 11 and 17, and it can't regain Hit Points until the end of your next turn.",
 	srd521.ChromaticOrbSpell:              "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature a ruled 30 feet or less from the one it hit, with a new attack and damage roll; each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
-	srd521.CharmPersonSpell:               "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Encounter only.",
-	srd521.CharmMonsterSpell:              "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Encounter only.",
+	srd521.CharmPersonSpell:               "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Outside a fight, say in the story what you ask of it.",
+	srd521.CharmMonsterSpell:              "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Outside a fight, say in the story what you ask of it.",
 	srd521.ColorSpraySpell:                "Each creature in a 15-foot Cone from you makes a Constitution saving throw or is Blinded until the end of your next turn.",
 	srd521.BlindnessDeafnessSpell:         "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2. Encounter only.",
 	srd521.ChainLightningSpell:            "A creature or object you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success; an object has no Dexterity score and takes the whole roll. +1 other target for each slot level above 6. Each target is hit once.",
@@ -1522,8 +1529,8 @@ var cohortRules = map[string]string{
 	srd521.ResilientSphereSpell:           "Enclose one Large or smaller creature or object within 30 feet. A willing creature or object is enclosed without a roll; an unwilling creature makes a Dexterity save. Concentration up to one minute. Barrier and movement effects are not played.",
 	srd521.PrayerOfHealingSpell:           "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. Eligible recipients gain the Short Rest benefit and may choose to spend their Hit Dice afterward. Outside encounters only.",
 	srd521.RaiseDeadSpell:                 "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
-	srd521.RemoveCurseSpell:               "A creature you touch is freed from every curse on it: a curse one of your characters carries, a creature's Geas, Bestow Curse or Hex. Or touch a cursed magic item its owner is attuned to: the Attunement ends, so the item can be taken off or discarded, and the item keeps its curse. Only a curse with a recorded source counts; no other spell is a curse.",
-	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect: the Charmed or Petrified condition from every source, one Exhaustion level, one curse, its Attunement to one cursed magic item, every reduction to one ability score, or one reduction to its Hit Point maximum, which heals nothing. A cursed item keeps its curse. Edda’s limit: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.RemoveCurseSpell:               "A creature you touch is freed from every curse on it: a curse one of your characters carries, a creature's Geas, Bestow Curse or Hex. Or touch a cursed magic item its owner is attuned to: the Attunement ends, so the item can be taken off or discarded, and the item keeps its curse. Only a curse with a recorded source counts; no other spell is a curse. It also restores what Modify Memory changed.",
+	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect: the Charmed or Petrified condition from every source, one Exhaustion level, one curse, its Attunement to one cursed magic item, every reduction to one ability score, or one reduction to its Hit Point maximum, which heals nothing. A cursed item keeps its curse. Outside a fight it also frees a creature from a Geas, or restores what Modify Memory changed. Edda’s limit otherwise: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.
@@ -1839,6 +1846,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
 	switch {
+	case srd521.StoryUse(choice):
+		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
 	case srd521.IsRestorationSpell(spell.ID):
 		blocked, err = prepareRestoration(ctx, database, campaign, pc, plan, self, characters, rangeFeet, now, lock)
 	case spell.ID == srd521.EnthrallSpell:
@@ -1863,7 +1872,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.DispelMagicLow:
 		preview.Options = append(preview.Options, "Spells cast at or below your slot's level end. Each higher spell needs its own "+srd521.AbilityLabel(sheet.Spellcasting.Ability)+" check.")
-		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
+		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, intent.SlotLevel, lock)
 	case srd521.FamiliarTouchEntry(intent.EntryID):
 		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) > 0 {
 			blocked = "Only a Wizard can deliver this spell through a familiar, without Metamagic."
@@ -2248,9 +2257,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		for _, t := range append([]CohortTarget{self}, found...) {
 			plan.Targets = append(plan.Targets, restorable(t, choice)...)
 		}
-		if choice == srd521.ConditionCharmed {
+		if choice == srd521.ConditionCharmed || choice == srd521.GreaterRestorationMemory {
 			var held []CohortTarget
-			if held, err = geasCreatures(ctx, database, campaign, pc, rangeFeet, now, lock); err != nil {
+			if held, err = restorableCreatures(ctx, database, campaign, pc, choice, rangeFeet, now, lock); err != nil {
 				break
 			}
 			plan.Targets = append(plan.Targets, held...)
@@ -2733,8 +2742,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if spell.ID == srd521.PrayerOfHealingSpell {
 			target.PrayerHitDice = srd521.PrayerHitDiceAvailable(t.Raw)
 		}
-		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID]) {
-			target.UnavailableReason = "Dispel Magic can't end every spell on that target yet."
+		if plan.Spell.ID == srd521.DispelMagicLow {
+			target.UnavailableReason = plan.dispelRefused(t.ID)
 		}
 		if charmed.PlayerCharmedBy(t.ID) {
 			target.UnavailableReason = "You are Charmed by this creature and can't attack it."
@@ -2770,6 +2779,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Story != nil {
 		revision = append(revision, plan.Story)
+	}
+	if plan.Held != nil {
+		revision = append(revision, plan.Held)
 	}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
@@ -2889,7 +2901,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, *plan.MagicAura)
 	}
 	if plan.DispelLinks != nil {
-		revision = append(revision, plan.DispelLinks)
+		revision = append(revision, plan.DispelLinks, plan.Ongoing)
 	}
 	if plan.Focus.ID != uuid.Nil {
 		revision = append(revision, plan.Focus.ID, plan.Focus.Source)
@@ -2928,6 +2940,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		rules = plan.Story.rules(choice, intent.SlotLevel, metamagic)
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
+	if said := plan.Held.said(); said != "" {
+		preview.Options = append(preview.Options, said)
+	}
 	if plan.KnockOut {
 		preview.Options = append(preview.Options, srd521.KnockOutPreview())
 		preview.SourceIDs = append(preview.SourceIDs, srd521.KnockOutSource)

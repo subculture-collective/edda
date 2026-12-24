@@ -114,6 +114,7 @@ func listChoices(id string) []SpellChoice {
 		return []SpellChoice{{CohortDisperse, "A strong wind disperses your cloud (no cost)", true}}
 	case SuggestionSpell, MassSuggestionSpell:
 		return []SpellChoice{
+			{ID: SuggestWords, Label: "Suggest something in your own words"},
 			{ID: SuggestLeave, Label: "Suggest leaving: it goes away from you on its turns"},
 			{ID: SuggestWait, Label: "Suggest standing down: it stays put and does nothing on its turns"},
 		}

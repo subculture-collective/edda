@@ -13,16 +13,17 @@ type FoeExperience struct {
 
 // DefeatedExperience lists the defeated foes of a completed encounter with the
 // Experience Points their pinned stat blocks print (SRD 5.2.1 PDF p. 255). An
-// encounter that ended with a foe standing defeated nobody. An ally, and a
-// creature without a pinned stat block, is worth nothing here.
+// encounter that ended with a foe standing defeated nobody, unless that foe had
+// stopped fighting. An ally, and a creature without a pinned stat block, is
+// worth nothing here.
 func (e *Encounter) DefeatedExperience() ([]FoeExperience, error) {
-	if e.Status != "completed" || !e.Defeated() {
+	if e.Status != "completed" || !e.Defeated() && !e.StoodDown {
 		return nil, nil
 	}
 	var foes []FoeExperience
 	for _, a := range e.Actors {
 		facts, ok := e.FactsOf(a.ID)
-		if !ok || a.Ally {
+		if !ok || a.Ally || a.Standing() {
 			continue
 		}
 		var record srd521.Monster

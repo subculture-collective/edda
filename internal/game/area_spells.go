@@ -849,8 +849,17 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
 			break
 		}
-		if encounter == nil || encounter.Status != "active" {
+		fight := encounter != nil && encounter.Status == "active"
+		if !fight && !srd521.IsHeldSpell(spell.ID) {
 			return spell.Label + " needs an active encounter: an affected creature's turns are tracked only there.", nil
+		}
+		if blocked := prepareHeld(pc, plan, slot, fight); blocked != "" {
+			return blocked, nil
+		}
+		if spell.ID == srd521.ImprisonmentSpell {
+			if blocked, err := prepareImprisonment(ctx, database, campaign, pc, plan, now, lock); blocked != "" || err != nil {
+				return blocked, err
+			}
 		}
 		// Divine Word reaches a creature its caster can't see.
 		ranged.visible = spell.ID != srd521.DivineWordSpell
@@ -873,6 +882,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		constructs, beasts := false, false
 		if a, ok := srd521.AfflictionByID(spell.ID); ok {
 			constructs, beasts = a.ConstructSucceeds, a.Beast
+		}
+		if plan.Held != nil {
+			found = slices.DeleteFunc(found, func(t CohortTarget) bool { return !slices.Contains(plan.Held.Who, t.ID) })
 		}
 		// These need the creature's ruled Charisma save.
 		charisma := spell.ID == srd521.BaneSpell || spell.ID == srd521.BanishmentSpell || spell.ID == srd521.DivineWordSpell

@@ -532,6 +532,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := materializeKnockOuts(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
 		}
+		if err := materializeHeld(ctx, tx, campaignID, encounter, dice); err != nil {
+			return nil, err
+		}
 		if !conditions.IsZero() {
 			if err := saveConditions(ctx, tx, campaignID, pc.ID, game.Conditions{}); err != nil {
 				return nil, err
@@ -1012,6 +1015,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = superior, "srd_encounter", "Superior Defense"
 		narrative = fmt.Sprintf("Superior Defense: you spend 3 Focus Points (%d to %d) and have Resistance to every damage type except Force for 1 minute, until round %d, or until you are Incapacitated.", superior.FocusBefore, superior.FocusAfter, superior.EndsRound)
+	} else if request.Intent.Kind == combat.EncounterStandDown {
+		if !encounter.AtPeace() {
+			return nil, ErrActionRefresh
+		}
+		encounter.StandDown()
+		tool, label, narrative = "srd_encounter", "End the fight", "Nobody left standing fights you. The fight is over."
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
 		var ended *srd521.PalmReceipt
 		var err error
@@ -2750,6 +2759,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		stung := 0
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
+			if err := carryHeld(ctx, tx, campaignID, encounter); err != nil {
+				return nil, err
+			}
 			encounter.EndSpellConditions()
 			closeGhastStench(encounter)
 			var woken bool
@@ -2984,6 +2996,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	for _, name := range woken {
 		narrative += " " + name + " is no longer Unconscious and stays Prone."
 	}
+	// So may the damage of this action have ended a charm outside the fight.
+	freed, err := settleHeld(ctx, tx, campaignID, encounter, func(id uuid.UUID) bool {
+		return prepared.Cohort != nil && prepared.Cohort.Spell.ID != srd521.ModifyMemorySpell && (request.TargetID == id || slices.Contains(request.TargetIDs, id))
+	}, dice)
+	if err != nil {
+		return nil, err
+	}
+	narrative += freed
 	// A different authoritative encounter ends the previous opportunity to
 	// search, even on rows its participants never spend again.
 	if encounter != nil && encounter.ID != uuid.Nil {

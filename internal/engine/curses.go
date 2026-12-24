@@ -243,7 +243,19 @@ func confirmRemoveCurse(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pl
 		}
 		ended(srd521.BestowCurseSpell, "Bestow Curse")
 	}
-	result("is freed from every curse on it: " + strings.Join(names, ", "))
+	freed := "is freed from every curse on it: " + strings.Join(names, ", ")
+	if curses.Memory {
+		if err := restoreMemory(ctx, tx, campaignID, target.ID); err != nil {
+			return err
+		}
+		restored := "remembers what truly happened: what Modify Memory did is undone"
+		if len(names) == 0 {
+			freed = restored
+		} else {
+			freed += ". It also " + restored
+		}
+	}
+	result(freed)
 	return nil
 }
 

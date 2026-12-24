@@ -430,7 +430,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if first.DispelDepiction != nil {
 			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, sheet, r, dice)
 		} else {
-			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], sheet, r, dice)
+			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.Ongoing[first.ID], encounter, sheet, r, dice)
 		}
 		if dispelErr != nil {
 			return nil, dispelErr
@@ -602,6 +602,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case srd521.IsCircleSpell(spell.ID):
 		if err := confirmCircle(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
+		}
+		if plan.HoldsNobody && spell.Concentration > 0 {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
 		}
 	case spell.ID == srd521.DetectMagicID:
 		outcome := "no magic the GM has recorded is sensed within 30 feet; this does not establish that none is present"
@@ -1131,6 +1137,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, ErrActionRefresh
 			}
 			outcome = "is no longer Charmed; other conditions remain"
+		case srd521.GreaterRestorationMemory:
+			if err := restoreMemory(ctx, tx, campaignID, first.ID); err != nil {
+				return nil, err
+			}
+			outcome = "remembers what truly happened: what Modify Memory did is undone"
 		case srd521.ConditionPetrified:
 			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, enc, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionPetrified}})
 			if err != nil {
@@ -1291,6 +1302,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		result(first, "has its one break or tear repaired; no magic is restored")
 	default:
 		return nil, ErrActionRefresh
+	}
+	if activeEncounter(encounter) {
+		encounter.CastAt(request.ActionID.String(), r.SlotLevel)
 	}
 	// Aid raises Hit Points without restoring any.
 	if spell.Level > 0 && spell.ID != srd521.AidSpell && !follow {

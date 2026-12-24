@@ -283,7 +283,7 @@ through this path. The Cleric fixture can be entitled to them too.
 | Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. With a `srd521_spell_chain` ruling the cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be in the prior creature's links, with a new attack and damage roll. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
 | Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. A target can also be a known object (`srd521_object`) the caster sees within 150 feet, or one in the first target's links: it has no Dexterity score, so it fails the save without a roll and takes the whole roll, as receipt text like Shatter's objects. |
 | Blindness/Deafness (2) | Encounter only. A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
-| Charm Person (1), Charm Monster (4) | Encounter only. A Humanoid (Charm Person: the defense ruling must say `humanoid`, as for Hold Person) or any creature (Charm Monster) the caster sees within 30 feet makes a Wisdom save, with Advantage because the caster is fighting it, or has a Charmed instance tied to the caster for 1 hour. It can't attack the caster. Damage to it ends the spell, and only then does the creature know who charmed it: `srd521_charm_aware` on its row, never in a receipt. Charm Person charms L creatures with a level L slot; Charm Monster one, plus one for each level above 4. |
+| Charm Person (1), Charm Monster (4) | In a fight, and [outside one](#held-spells). A Humanoid (Charm Person: the defense ruling must say `humanoid`, as for Hold Person) or any creature (Charm Monster) the caster sees within 30 feet makes a Wisdom save, with Advantage because the caster is fighting it, or has a Charmed instance tied to the caster for 1 hour. It can't attack the caster. Damage to it ends the spell. Once the spell is over the creature knows who charmed it: `srd521_charm_aware` on its row, never in a receipt. The storyteller is told. Charm Person charms L creatures with a level L slot; Charm Monster one, plus one for each level above 4. |
 
 **Not modelled.** Blindness/Deafness's and the charms' conditions exist only
 while an encounter tracks turns, so none is cast outside one and none outlives
@@ -769,7 +769,9 @@ Nothing here grants production casting.
 Every class that has Dispel Magic casts it with a level 3 or higher slot. A spell above the slot's
 level needs a check with the caster's own spellcasting ability (DC 10 plus the spell's level).
 
-**Not done.** Dispel Magic's remaining parts wait for open blockers (#355, #359).
+It also ends [lasting spells and a spell's hold on a creature](#dispel-magic-on-lasting-spells).
+
+**Not done.** Dispel Magic can't end an area such as a Wall of Fire in a fight.
 Enlarge/Reduce's Enlarge option is in the [fifth wave](#fifth-wave-sorcerer-spell-items-2151) and its Reduce option under [Bounded Reduce](#bounded-reduce); Counterspell's player trigger
 (#1277, #1278) is its own window.
 
@@ -926,9 +928,9 @@ production casting, and no player can reach the isolated fixtures.
 
 | Spell | Resolves as |
 |---|---|
-| Dominate Beast (4, Druid, Ranger, Sorcerer), charm (#1047) | Action, V and S, 60 feet, **encounter only**. One Beast the caster sees (a creature with no `beast` statement is not offered; one ruled not a Beast looks like a success, rolls nothing and the slot is spent) makes a Wisdom saving throw with **Advantage**. A failure gives a Charmed instance tied to the caster and the Concentration: 1 minute (level 4), 10 minutes (5), 1 hour (6), 8 hours (7 or higher). Each confirmed action that damages the Beast makes it repeat the save, once, with Advantage; a success ends the charm. It makes no save at the end of its turns. **Commands (#1048),** on your turn with no action: `command-approach` (come within 5 feet of you), `command-away`, `command-halt` and `command-attack` (a chosen creature ruled within 5 feet of the Beast). The Beast follows the command on its next turn. After that it takes the Dodge action until you command it again. `command-reaction` spends your Reaction and the Beast's for one immediate attack on such a creature. These are the only commands. The Game Master infers no other orders. |
-| Dominate Person (5, Bard, Sorcerer, Wizard), charm (#1299) | Action, V and S, 60 feet, **encounter only**. One Humanoid the caster sees (a type left unstated is not offered; a ruled non-Humanoid looks like a success, rolls nothing and the slot is spent) makes a Wisdom saving throw, with **Advantage** while the caster or its allies fight it, which an active encounter means (two d20). A failure gives a Charmed instance bound to the cast and to the caster (`Source` Dominate Person, `Creator` the caster), tied to the Concentration. The Concentration and the charm last the span the slot gives: 1 minute (level 5), 10 minutes (6), 1 hour (7), 8 hours (8 or 9). The charm ends with the Concentration, and the Charmed foe takes its turn without attacking its charmer. **Not played:** the telepathic command and the Reaction it may command (#1300) and the save it repeats whenever it takes damage (#1301), so the receipt says so and damage does not end the charm. |
-| Dominate Monster (8, Bard, Sorcerer, Warlock, Wizard), charm (#1296) | The same for any creature, at level 8: no type is needed. 1 hour with a level 8 slot and 8 hours with a level 9 slot; never the 1 minute of Dominate Person. Commands and the save after damage are #1297 and #1298 and are not played. |
+| Dominate Beast (4, Druid, Ranger, Sorcerer), charm (#1047) | Action, V and S, 60 feet, in a fight and [outside one](#held-spells). One Beast the caster sees (a creature with no `beast` statement is not offered; one ruled not a Beast looks like a success, rolls nothing and the slot is spent) makes a Wisdom saving throw with **Advantage**. A failure gives a Charmed instance tied to the caster and the Concentration: 1 minute (level 4), 10 minutes (5), 1 hour (6), 8 hours (7 or higher). Each confirmed action that damages the Beast makes it repeat the save, once, with Advantage; a success ends the charm. It makes no save at the end of its turns. **Commands (#1048),** on your turn with no action: `command-approach` (come within 5 feet of you), `command-away`, `command-halt` and `command-attack` (a chosen creature ruled within 5 feet of the Beast). The Beast follows the command on its next turn. After that it takes the Dodge action until you command it again. `command-reaction` spends your Reaction and the Beast's for one immediate attack on such a creature. These are the only commands in a fight. Outside one the player gives any order in the story. |
+| Dominate Person (5, Bard, Sorcerer, Wizard), charm (#1299) | Action, V and S, 60 feet, in a fight and [outside one](#held-spells). One Humanoid the caster sees (a type left unstated is not offered; a ruled non-Humanoid looks like a success, rolls nothing and the slot is spent) makes a Wisdom saving throw, with **Advantage** while the caster or its allies fight it, which an active encounter means (two d20). A failure gives a Charmed instance bound to the cast and to the caster (`Source` Dominate Person, `Creator` the caster), tied to the Concentration. The Concentration and the charm last the span the slot gives: 1 minute (level 5), 10 minutes (6), 1 hour (7), 8 hours (8 or 9). The charm ends with the Concentration, and the Charmed foe takes its turn without attacking its charmer. Its commands (#1300) and the save it repeats whenever it takes damage (#1301) are those of Dominate Beast. |
+| Dominate Monster (8, Bard, Sorcerer, Warlock, Wizard), charm (#1296) | The same for any creature, at level 8: no type is needed. 1 hour with a level 8 slot and 8 hours with a level 9 slot; never the 1 minute of Dominate Person. Its commands (#1297) and the save after damage (#1298) are those of Dominate Beast. |
 | Prismatic Spray (7, Bard, Sorcerer, Wizard), #1387–#1390 | Action, V and S, Self. Each creature in the ruled 60-foot Cone rolls a d8 and makes one Dexterity save. An 8 selects two rays. See [ruling and resolving Prismatic Spray](operations/prismatic-spray.md). |
 | Dragon's Breath (2, Sorcerer, Wizard), grant and breath (#1302, #1303) | Bonus Action, V, S and a hot pepper, Touch, Concentration up to 1 minute. The cast **requires a type**: `dragons-breath:acid`, `:cold`, `:fire`, `:lightning` or `:poison` (Thunder is refused). Choose yourself or a willing owned character in touch range. The recipient uses its own action and the caster's save DC. The type and the recipient are saved in the Concentration (`choice`, `recipient_ids`), so a forged or changed record reads as no breath. `dragons-breath:repeat` is the exhalation: a Magic action, no slot, a ruled 15-foot Cone (`srd521_spell_areas` for `dragons-breath`, distance 0). Each creature the ruling names, a character or not and friend or foe, makes a Dexterity saving throw and takes 3d6 of the chosen type on a failure and half on a success, 1d6 more for each slot level above 2 (the slot of the cast). The type is fixed at the cast; the breath is not free and needs the live Concentration. The Draconic Sorcerer's always-prepared Dragon's Breath casts the same way. |
 
@@ -994,7 +996,7 @@ Code: `list_spells.go` in `internal/rules/srd521`, `internal/game` and `internal
 | Blade Barrier (6, Cleric) | Difficult Terrain. A creature saves as it appears, when it enters and when it ends its turn there, once per turn. A higher slot adds nothing. |
 | Wall of Thorns (6, Druid) | As Blade Barrier, but each foot through it costs 4 feet of movement, the first damage is Piercing and later damage is Slashing. |
 | Dissonant Whispers (1, Bard) | On a failed save the creature also spends its Reaction to move away from the caster, up to its Speed. |
-| Suggestion (2, Bard, Sorcerer, Warlock, Wizard), Mass Suggestion (6, Bard, Sorcerer, Wizard) | **Encounter only.** The cast requires `:suggest-leave` (the creature goes away on each of its turns) or `:suggest-wait` (it stays put and does nothing). Damage from the caster ends it on that creature, with no new save. A fight gives no Advantage on the save. |
+| Suggestion (2, Bard, Sorcerer, Warlock, Wizard), Mass Suggestion (6, Bard, Sorcerer, Wizard) | In a fight the cast takes `:suggest-leave` (the creature goes away on each of its turns), `:suggest-wait` (it stays put and does nothing) or `:suggest-words`, a suggestion in the player's own words. [Outside a fight](#held-spells) it takes only the last. Damage from the caster ends it on that creature, with no new save. A fight gives no Advantage on the save. |
 | Spiritual Weapon (2, Cleric) | A Bonus Action. The weapon attacks a creature up to 65 feet from the caster, and cover from the caster doesn't count. `spiritual-weapon:repeat` moves it and attacks again with a Bonus Action and no slot. While nobody has moved it can attack the same creature. After that the owner says whom it can reach. |
 
 Two answers of the owner are new, both on the caster:
@@ -1108,6 +1110,7 @@ contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, 
 sheet and the storyteller share, how long the spell lasts, what it asks and its
 later uses. Five more also [move the caster](#travel-spells), and
 [three](#etherealness-blink-and-time-stop) take the caster out of reach or out of time.
+[Held spells](#held-spells) use the same record for the creatures they hold.
 
 | Spell | Asks | Lasts | Later uses |
 |---|---|---|---|
@@ -1150,7 +1153,6 @@ How it works:
 
 Limits:
 
-- Dispel Magic on the sheet can't target these spells.
 - Nobody can ride the Phantom Steed in a fight.
 - Secret Chest's contents stay in the inventory while the chest is away. If the chest
   is lost, only the chest leaves the inventory; the storyteller takes the rest with
@@ -1258,6 +1260,74 @@ Limits:
 
 Tests: `ethereal_spells_test.go`, `internal/combat/ethereal_test.go` and
 `ethereal_integration_test.go`.
+
+### Held spells
+
+Charm Person, Charm Monster, the Dominate spells, Suggestion, Mass Suggestion, Modify
+Memory and Imprisonment hold a creature for longer than most fights last
+([for players](srd-5.2.1-story-turns.md#spells-that-hold-a-creature)). Source: SRD
+5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166. Code: `held_spells.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`internal/game/imprisonment.go`.
+
+- **Where the hold is kept.** In a fight the encounter keeps an affliction. Outside one
+  the caster's `stats.srd521_story_magic` lists the creatures under `held`, each with its
+  Wisdom save. A creature is in one place at a time: Initiative moves it into the
+  encounter (`materializeHeld`), and the end of the fight moves it back (`carryHeld`).
+- **Outside a fight** the spells reach the creatures of the
+  [company ruling](gm-rulings.md), with their stat blocks. The save has no Advantage
+  there. The storyteller reads whom each spell holds, how such a creature behaves and
+  what the player said.
+- **Damage** outside a fight is noted on the hold (`HurtHeld`) and answered in the same
+  action: a Dominate spell gives the save again, the others end.
+- **Own words.** `stats.srd521_held_ruling` holds who, what (up to 25 words for a
+  suggestion), whether it can work and what the creature does in a fight: go or stay. It
+  counts for one spell, option and location, and for one slot level with Modify Memory.
+  A casting uses it up.
+- **When a suggestion is carried out**, or the story breaks a hold, the storyteller ends
+  it with `end_magic`. `which` can name one of several creatures.
+- **A charm that is over** leaves `srd521_charm_aware` on the creature, with the campaign
+  second from which it knows. A live Geas and a changed memory reach the storyteller the
+  same way.
+- **Ending a fight.** `combat-stand-down` ends a fight in which everyone left standing
+  is held by one of the player's charms, Dominate spells, suggestions or prisons other
+  than the chains. Nobody counts as defeated.
+
+| Spell | Resolves as |
+|---|---|
+| Modify Memory (5, Bard, Wizard) | A Wisdom save, or the creature forgets an event, recalls it clearly, remembers it differently or remembers one that never happened. The slot sets how old the event can be: 24 hours, then 7 days, 30 days, 365 days, and any time with level 9. Outside a fight the memory takes hold at once. In a fight the creature is Charmed and Incapacitated until the caster ends the concentration on a later turn. Damage to it or another spell cast on it ends the spell and changes nothing. The memory is `srd521_memory` on the creature. Remove Curse and Greater Restoration restore the true one. |
+| Imprisonment (9, Warlock, Wizard) | One minute, outside a fight, with a statuette worth 5,000+ GP that the spell doesn't use up. A Wisdom save, or one of five prisons until dispelled or until what the player named happens. A success keeps the spell away for 24 hours (`srd521_imprisonment_immune`). In chains the creature is Restrained and can still fight. In the slumber it is Unconscious. In the other three nobody meets it: no action can target it, and no fight can include it. Scrying, Locate Creature and Detect Thoughts never find it. |
+
+Limits:
+
+- In a fight the three Dominate spells know five orders: approach, go away, halt,
+  attack, and attack with the Reaction.
+- Remove Curse and Greater Restoration restore every changed memory of a creature. In a
+  fight Greater Restoration reaches only the caster.
+- Animal Friendship and Banishment don't count for ending a fight.
+- In a fight, damage that ends a Suggestion leaves the caster's concentration running.
+
+Tests: `held_spells_test.go`, `internal/combat/depart_test.go`,
+`held_spells_integration_test.go` and `imprisonment_integration_test.go`.
+
+### Dispel Magic on lasting spells
+
+Outside a fight Dispel Magic lists the lasting spells of the owner's characters that
+work where the caster is, as targets of the kind `magic-effect`. It also ends what holds
+a creature it targets: a held spell outside a fight, and in a fight any spell that gave
+the creature a condition. A spell cast with a higher slot than Dispel Magic's needs the
+ability check, DC 10 plus its level. Code: `dispel_spells.go` in `internal/game` and
+`dispel_low.go` in `internal/engine`.
+
+- **Imprisonment** ends only with a level 9 slot, cast on the chains or, while the
+  caster of the Imprisonment is here with it, on the statuette.
+- **Out of reach** are Etherealness, Blink and Secret Chest, which are on another plane,
+  and Awaken, which is over at once.
+- **In a fight** it doesn't end Power Word Stun, Divine Word, Prismatic Spray or
+  Imprisonment, and offers no lasting spells as targets.
+- **Geas** isn't ended this way.
+
+Tests: `dispel_spells_integration_test.go`.
 
 ## Clients and tests
 

@@ -265,6 +265,9 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 	if err == nil {
 		err = recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))
 	}
+	if err == nil {
+		err = game.HurtHeld(ctx, tx, campaignID, creatureID)
+	}
 	return hp, damage, err
 }
 

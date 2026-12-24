@@ -150,5 +150,8 @@ func killCreatureOutright(ctx context.Context, tx pgx.Tx, campaignID, creatureID
 	encounter.WakeOnDamage(creatureID)
 	encounter.EndFriendshipOnDamage(creatureID)
 	encounter.EndKnockOutOnDamage(creatureID)
+	if err := game.HurtHeld(ctx, tx, campaignID, creatureID); err != nil {
+		return err
+	}
 	return recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))
 }

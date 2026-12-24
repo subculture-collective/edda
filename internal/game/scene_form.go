@@ -342,6 +342,8 @@ type sceneBuilder struct {
 	lock     bool
 	// ethereal are the creatures on the Ethereal Plane.
 	ethereal map[uuid.UUID]bool
+	// imprisoned are the creatures under Imprisonment, each with its prison.
+	imprisoned map[uuid.UUID]string
 }
 
 func (b *sceneBuilder) fighting() bool { return b.enc != nil && b.enc.Status == "active" }
@@ -433,13 +435,18 @@ func newSceneBuilder(ctx context.Context, database statedb.DBTX, campaign domain
 	if b.ethereal, err = etherealCreatures(ctx, database, campaign.ID); err != nil {
 		return nil, err
 	}
+	if b.imprisoned, err = imprisonedCreatures(ctx, database, campaign.ID); err != nil {
+		return nil, err
+	}
 	b.now, err = ReadSpellClock(ctx, database, campaign.ID)
 	return b, err
 }
 
-// apart reports a creature that the border of the Ethereal Plane keeps from the
-// caster.
-func (b *sceneBuilder) apart(id uuid.UUID) bool { return b.ethereal[id] != b.ethereal[b.pc.ID] }
+// apart reports a creature that the border of the Ethereal Plane or a prison keeps
+// from the caster.
+func (b *sceneBuilder) apart(id uuid.UUID) bool {
+	return b.ethereal[id] != b.ethereal[b.pc.ID] || srd521.PrisonHides(b.imprisoned[id])
+}
 
 // finished is a subject's form with its scene and fingerprint.
 func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
@@ -519,7 +526,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	spell.AreaFeet = feet
 	area, isArea := srd521.AreaSpellByID(spell.ID)
 	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation"
-	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) {
+	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) || srd521.HeldAsks(spell.ID, s.Choice) {
 		if form, err := b.companyFirst(); form != nil || err != nil {
 			return form, err
 		}

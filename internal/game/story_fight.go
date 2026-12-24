@@ -91,9 +91,22 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	if ethereal[actor] {
 		return nil, errors.New("the character is on the Ethereal Plane, where no creature here can fight them")
 	}
+	imprisoned, err := imprisonedCreatures(ctx, s.db, campaign)
+	if err != nil {
+		return nil, err
+	}
 	blocks := make([]ruledFoe, len(plan.Foes))
+	var used []uuid.UUID
+	for id, prison := range imprisoned {
+		if srd521.PrisonHides(prison) {
+			used = append(used, id)
+		}
+	}
 	var xp int64
 	for i, foe := range plan.Foes {
+		if slices.Contains(used, foe.NPCID) {
+			return nil, fmt.Errorf("the creature with the npc_id %s is imprisoned by Imprisonment and can't fight", foe.NPCID)
+		}
 		if blocks[i], err = readRuledFoe(foe.StatBlock, ""); err != nil {
 			return nil, err
 		}
@@ -114,7 +127,6 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 		return nil, err
 	}
 	location := *pc.CurrentLocationID
-	var used []uuid.UUID
 	foes := make([]map[string]any, len(plan.Foes))
 	for i, foe := range plan.Foes {
 		id, name, err := s.stageCreature(ctx, campaign, location, foe, blocks[i], used)

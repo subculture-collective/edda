@@ -68,6 +68,7 @@ var spellComponents = []SpellComponent{
 	{ID: RareChestID, Name: "Rare chest", MinGP: SecretChestMinGP, Valuable: true, Single: true, aliases: []string{"Exquisite chest", "Chest of rare materials"}},
 	{ID: ChestReplicaID, Name: "Miniature chest", MinGP: SecretChestReplicaGP, Valuable: true, Single: true, aliases: []string{"Replica chest", "Chest replica", "Tiny replica chest"}},
 	{ID: ForkedRodID, Name: "Forked metal rod", MinGP: ForkedRodMinGP, Valuable: true, Single: true, aliases: []string{"Forked rod", "Tuning fork", "Planar tuning fork", "Planar fork"}},
+	{ID: StatuetteID, Name: "Statuette", MinGP: StatuetteMinGP, Valuable: true, aliases: []string{"Statuette of the target", "Carved statuette"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
 
@@ -117,6 +118,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	AwakenSpell:             {{AgateID, AwakenAgateMinGP, 1}},
 	FindThePathSpell:        {{DivinationToolsID, FindPathToolsMinGP, 1}},
 	PlaneShiftSpell:         {{ForkedRodID, ForkedRodMinGP, 1}},
+	ImprisonmentSpell:       {{StatuetteID, StatuetteMinGP, 1}},
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 

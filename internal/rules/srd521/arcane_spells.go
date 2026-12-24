@@ -167,7 +167,7 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell, ModifyMemorySpell:
 		return ConditionCharmed
 	case BanishmentSpell:
 		return ConditionIncapacitated
@@ -182,6 +182,13 @@ func AfflictionCondition(spell, choice string) string {
 	case BlindnessDeafnessSpell:
 		if choice == ConditionBlinded || choice == ConditionDeafened {
 			return choice
+		}
+	case ImprisonmentSpell:
+		switch choice {
+		case PrisonChains:
+			return ConditionRestrained
+		case PrisonSlumber:
+			return ConditionUnconscious
 		}
 	}
 	return ""
@@ -206,6 +213,9 @@ func AfflictionInstance(spell, choice, castID, caster string) (ConditionInstance
 
 // AfflictionLine words what a failed save did.
 func AfflictionLine(spell, choice string) string {
+	if line := heldLine(spell, choice); line != "" {
+		return line
+	}
 	switch spell {
 	case BlindnessDeafnessSpell:
 		return fmt.Sprintf("is %s for up to 1 minute and saves again at the end of each of its turns", choice)
@@ -225,10 +235,8 @@ func AfflictionLine(spell, choice string) string {
 			line += "it stays where it is and does nothing on its turns"
 		}
 		return line + "; your or your allies' damage ends it"
-	case DominateBeastSpell:
+	case DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell:
 		return "is Charmed by you while you concentrate, for the span your slot gives, and saves again each time it takes damage"
-	case DominatePersonSpell, DominateMonsterSpell:
-		return "is Charmed by you while you concentrate, for the span your slot gives; your telepathic commands, the Reaction you may command and its save when it takes damage are not played yet"
 	}
 	return saveLine(spell, choice)
 }
@@ -317,9 +325,12 @@ func ChainSave(total int, success bool) int {
 // on it ended: who charmed it. Nothing else reads it back into a receipt.
 const CharmAwareKey = "srd521_charm_aware"
 
-// CharmAwareness is a creature's knowledge that the caster charmed it.
+// CharmAwareness is a creature's knowledge that the caster charmed it. From is
+// the campaign second it knows it from, when the charm runs out by itself, or 0
+// for a charm that is over.
 type CharmAwareness struct {
 	CastID   string `json:"cast_id"`
 	CasterID string `json:"caster_id"`
 	Spell    string `json:"spell"`
+	From     int    `json:"from,omitempty"`
 }

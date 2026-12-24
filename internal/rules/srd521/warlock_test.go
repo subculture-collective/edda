@@ -331,6 +331,23 @@ func TestMysticArcanumCastsWithoutASlot(t *testing.T) {
 	if _, err := BeginCohortCast(&b, spent, FingerOfDeathSpell+":"+CohortArcanum, 7, "cast-3", 100); err != nil || b.Features.ArcanumSevenSpent != 1 {
 		t.Fatalf("Finger of Death %v %+v", err, b.Features)
 	}
+	// An Arcanum that needs a choice lists it, and that choice is the casting.
+	chosen := warlockCaster(resourceBuild(t, "warlock", 17, 16), nil, CharmPersonSpell)
+	chosen.build.Features.MysticArcanum = []string{EyebiteSpell, FingerOfDeathSpell, PowerWordStunSpell, ImprisonmentSpell}
+	listed := chosen.sheet()
+	for _, c := range []struct {
+		id, choice string
+		slot       int
+	}{{EyebiteSpell, "asleep", 6}, {ImprisonmentSpell, PrisonSlumber, 9}} {
+		s := spellNamed(listed, c.id)
+		if s == nil || !s.ChoiceRequired || !slices.ContainsFunc(s.Choices, func(x SpellChoice) bool { return x.ID == c.choice }) || slices.ContainsFunc(s.Choices, func(x SpellChoice) bool { return x.ID == CohortArcanum }) {
+			t.Fatalf("%s on the sheet: %+v", c.id, s)
+		}
+		b := chosen.fresh()
+		if spell := mustCohort(t, c.id); CohortAccessReasonAt(&b, 17, spell, c.choice, c.slot) != "" || !ArcanumCast(&b, spell, c.choice) {
+			t.Fatalf("%s: %s", c.id, CohortAccessReasonAt(&b, 17, spell, c.choice, c.slot))
+		}
+	}
 	// Choices off the table are unreadable.
 	for _, arcanum := range [][]string{{FingerOfDeathSpell}, {CircleOfDeathSpell, FingerOfDeathSpell, PowerWordStunSpell, "power-word-kill", "gate"}} {
 		bad := resourceBuild(t, "warlock", 17, 16)

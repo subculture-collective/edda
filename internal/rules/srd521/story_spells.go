@@ -283,6 +283,8 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		case WaterFog:
 			return fmt.Sprintf("The fog in a %d-foot Cube is gone.", cube)
 		}
+	case ImprisonmentSpell:
+		return prisonEffect(choice)
 	case TeleportSpell:
 		if choice == TeleportObject {
 			return "One object of Large size or smaller, within 10 feet and in sight, is at once in a place the caster knows on the same plane. An unwilling creature can't be holding or carrying it. How well the caster knows the place decides whether it arrives there."
@@ -342,7 +344,7 @@ func StoryAgain(choice string) bool { return choice == StoryWeather || choice ==
 
 // storyUseOf reports a later use this spell has.
 func storyUseOf(id, choice string) bool {
-	s, ok := StorySpellByID(id)
+	s, ok := LastingSpellByID(id)
 	return ok && StoryUse(choice) && slices.ContainsFunc(append(s.Uses(true), s.Uses(false)...), func(c SpellChoice) bool { return c.ID == choice })
 }
 
@@ -381,7 +383,7 @@ func SecretChestEnds(dice Dice) (int, error) {
 // ProjectStoryUse lists later uses of a live story spell with the caster's
 // spells, also for one they no longer have.
 func ProjectStoryUse(sheet *CharacterSheet, id string, uses []SpellChoice) {
-	if spell, ok := StorySpellByID(id); ok && sheet.Spellcasting != nil && len(uses) > 0 {
+	if spell, ok := LastingSpellByID(id); ok && sheet.Spellcasting != nil && len(uses) > 0 {
 		listFollowUps(sheet.Spellcasting, spell.CohortSpell, uses)
 	}
 }

@@ -40,7 +40,7 @@ func DispelLinksSupported(links []DispelLink) bool {
 	})
 }
 
-func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, self CohortTarget, lock bool) (string, error) {
+func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, self CohortTarget, slot int, lock bool) (string, error) {
 	needs := cohortNeeds{rangeFeet: 120}
 	chars, err := readCohortCharacters(ctx, db, campaign, pc, needs, lock)
 	if err != nil {
@@ -121,5 +121,5 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			return "", err
 		}
 	}
-	return "", nil
+	return "", prepareOngoing(ctx, db, campaign, pc, plan, slot, now, lock)
 }

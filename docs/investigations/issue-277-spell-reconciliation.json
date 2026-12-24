@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 213,
-   "unavailable": 53,
-   "partial": 73
+   "supported": 222,
+   "unavailable": 51,
+   "partial": 66
   },
   "mechanic_keys": {
-   "unavailable": 268,
-   "supported": 589,
-   "partial": 263
+   "unavailable": 260,
+   "supported": 618,
+   "partial": 242
   }
  },
  "deduplication": {
@@ -567,11 +567,9 @@
   {
    "item": "F01",
    "title": "Play turn-tracked spell conditions outside encounters",
-   "scope": "Blindness/Deafness, the charms, Hold Person, Hold Monster, Power Word Stun and Sleep give conditions only while an encounter tracks turns. Resolve their casts and endings on the campaign clock outside encounters, or record a source-backed refusal.",
+   "scope": "Blindness/Deafness, Hold Person, Hold Monster, Power Word Stun and Sleep give conditions only while an encounter tracks turns. Resolve their casts and endings on the campaign clock outside encounters, or record a source-backed refusal.",
    "records": [
     "srd-5.2.1:content/spells/blindness-deafness",
-    "srd-5.2.1:content/spells/charm-person",
-    "srd-5.2.1:content/spells/charm-monster",
     "srd-5.2.1:content/spells/hold-person",
     "srd-5.2.1:content/spells/hold-monster",
     "srd-5.2.1:content/spells/power-word-stun",
@@ -580,8 +578,6 @@
    ],
    "pages": [
     113,
-    114,
-    115,
     140,
     141,
     143,
@@ -2093,26 +2089,21 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells.go:CharmMonsterSpell"
+     "internal/rules/srd521/arcane_spells.go:CharmMonsterSpell",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_test.go:TestAfflictionSpells",
-     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
+     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts",
+     "internal/combat/depart_test.go:TestStandDown"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationCharmPersonAndMonster"
+     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationCharmPersonAndMonster",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationCharmsLastBetweenFights"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Blindness/Deafness's and the charms' conditions exist only while an encounter tracks turns, so none is cast outside one and none outlives the encounter."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 114
   },
   {
@@ -2132,27 +2123,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells.go:CharmPersonSpell"
+     "internal/rules/srd521/arcane_spells.go:CharmPersonSpell",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_test.go:TestAfflictionSpells",
-     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
+     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts",
+     "internal/combat/depart_test.go:TestStandDown"
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationCharmPersonAndMonster",
-     "internal/handlers/warlock_integration_test.go:TestIntegrationArmorOfShadowsCastsMageArmorOnYourself"
+     "internal/handlers/warlock_integration_test.go:TestIntegrationArmorOfShadowsCastsMageArmorOnYourself",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationCharmsLastBetweenFights"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Blindness/Deafness's and the charms' conditions exist only while an encounter tracks turns, so none is cast outside one and none outlives the encounter."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 115
   },
   {
@@ -3668,20 +3654,24 @@
     "code": [
      "internal/rules/srd521/spell_cohort.go:DispelMagicLow",
      "internal/game/dispel_low.go:prepareDispelLow",
-     "internal/game/dispel_low.go:DispelLinksSupported"
+     "internal/game/dispel_low.go:DispelLinksSupported",
+     "internal/game/dispel_spells.go:prepareOngoing",
+     "internal/engine/dispel_low.go:confirmDispelOngoing"
     ],
     "tests": [],
     "integration": [
      "internal/handlers/dispel_low_integration_test.go:TestIntegrationDispelLowEndsOnlyKnownRecipientLinks",
      "internal/handlers/dispel_depiction_integration_test.go:TestIntegrationDispelKnownMajorImageOnly",
-     "internal/handlers/dispel_higher_integration_test.go:TestIntegrationPaladinDispelRollsSeparatelyAndUpcasts"
+     "internal/handlers/dispel_higher_integration_test.go:TestIntegrationPaladinDispelRollsSeparatelyAndUpcasts",
+     "internal/handlers/dispel_spells_integration_test.go:TestIntegrationDispelMagicEndsLastingSpells",
+     "internal/handlers/dispel_spells_integration_test.go:TestIntegrationDispelMagicFreesACreatureInAFight"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Dispel Magic cannot end every spell on a target yet: only spells with a known, observed caster link are offered.",
-    "Dispel Magic does not reach a Bestow Curse cast with a level 5 or higher slot.",
-    "Outside encounters it can end only a known creature's spells, a currently authorized Illusory Script object or a known Major Image effect; other object and area targets need a GM ruling."
+    "Dispel Magic does not end an area such as Wall of Fire, or any other lasting magical effect as a target, in a fight.",
+    "It does not end a Geas, or a Power Word Stun, Divine Word or Prismatic Spray condition.",
+    "It does not reach a Bestow Curse cast with a level 5 or higher slot."
    ],
    "owners": [
     {
@@ -3863,31 +3853,20 @@
     "code": [
      "internal/rules/srd521/spell_coverage7.go:DominateBeastSpell",
      "internal/rules/srd521/spell_coverage7.go:DominateOrder",
-     "internal/rules/srd521/spell_coverage7.go:DominateSeconds"
+     "internal/rules/srd521/spell_coverage7.go:DominateSeconds",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage7_test.go:TestDominateBeast"
     ],
     "integration": [
      "internal/handlers/dominate_beast_integration_test.go:TestIntegrationDominateBeastCharm",
-     "internal/handlers/dominate_beast_integration_test.go:TestIntegrationDominateBeastControl"
+     "internal/handlers/dominate_beast_integration_test.go:TestIntegrationDominateBeastControl",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationDominationOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Dominate Beast can be cast in an encounter only.",
-    "The only commands are approach, move away, halt, attack and a Reaction attack; other orders are not inferred."
-   ],
-   "owners": [
-    {
-     "issue": 1047,
-     "tracker": 2155
-    },
-    {
-     "issue": 1048,
-     "tracker": 2155
-    }
-   ],
+   "status": "supported",
    "source_page": 125
   },
   {
@@ -3909,30 +3888,22 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/spell_coverage7.go:DominateMonsterSpell",
-     "internal/rules/srd521/spell_coverage7.go:DominateSeconds"
+     "internal/rules/srd521/spell_coverage7.go:DominateSeconds",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld",
+     "internal/game/spell_coverage7.go:Dominated"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage7_test.go:TestDominateMonsterContract",
      "internal/rules/srd521/spell_coverage7_test.go:TestDominateConcentrationIsValidatedBySlot"
     ],
     "integration": [
-     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominateMonsterCharmsAnyCreature"
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominateMonsterCharmsAnyCreature",
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatedCreaturesObeyAndSaveAfterDamage",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationDominationOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: the telepathic command and the Reaction it may command (#1297), and the save the target repeats whenever it takes damage (#1298)."
-   ],
-   "owners": [
-    {
-     "issue": 1297,
-     "tracker": 2151
-    },
-    {
-     "issue": 1298,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 125
   },
   {
@@ -3952,7 +3923,10 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/spell_coverage7.go:DominatePersonSpell",
-     "internal/rules/srd521/spell_coverage7.go:DominateSeconds"
+     "internal/rules/srd521/spell_coverage7.go:DominateSeconds",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld",
+     "internal/game/spell_coverage7.go:Dominated"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage7_test.go:TestDominatePersonContract",
@@ -3960,23 +3934,12 @@
     ],
     "integration": [
      "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatePersonCharmsAHumanoid",
-     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatePersonEndsWithConcentration"
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatePersonEndsWithConcentration",
+     "internal/handlers/sorcerer_spells_wave3_integration_test.go:TestIntegrationDominatedCreaturesObeyAndSaveAfterDamage",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationDominationOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: the telepathic command and the Reaction it may command (#1300), and the save the target repeats whenever it takes damage (#1301)."
-   ],
-   "owners": [
-    {
-     "issue": 1300,
-     "tracker": 2151
-    },
-    {
-     "issue": 1301,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 126
   },
   {
@@ -6411,37 +6374,23 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1617,
-     "tracker": 2154
-    },
-    {
-     "issue": 1618,
-     "tracker": 2154
-    },
-    {
-     "issue": 1619,
-     "tracker": 2154
-    },
-    {
-     "issue": 1620,
-     "tracker": 2154
-    },
-    {
-     "issue": 1621,
-     "tracker": 2154
-    },
-    {
-     "issue": 1622,
-     "tracker": 2154
-    },
-    {
-     "issue": 1623,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/held_spells.go:PrisonHides",
+     "internal/game/imprisonment.go:prepareImprisonment",
+     "internal/game/imprisonment.go:prisonGate",
+     "internal/engine/held_spells.go:escapePrison"
+    ],
+    "tests": [
+     "internal/rules/srd521/held_spells_test.go:TestImprisonment"
+    ],
+    "integration": [
+     "internal/handlers/imprisonment_integration_test.go:TestIntegrationImprisonmentTakesACreatureAway",
+     "internal/handlers/imprisonment_integration_test.go:TestIntegrationImprisonmentInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 142
   },
   {
@@ -7311,29 +7260,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/list_spells.go:MassSuggestionSpell"
+     "internal/rules/srd521/list_spells.go:MassSuggestionSpell",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld",
+     "internal/game/held_spells.go:sceneBuilder.heldForm"
     ],
     "tests": [
-     "internal/rules/srd521/list_spells_test.go:TestSuggestionRules"
+     "internal/rules/srd521/list_spells_test.go:TestSuggestionRules",
+     "internal/rules/srd521/held_spells_test.go:TestHeldSpells",
+     "internal/rules/srd521/held_spells_test.go:TestSuggestionAndMemory"
     ],
     "integration": [
-     "internal/handlers/list_spells_integration_test.go:TestIntegrationSuggestions"
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationSuggestions",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationSuggestionInYourOwnWords"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only two courses of activity are played, leaving and standing down; a suggestion that can be completed, and whether the creature hears and understands the caster, are not."
-   ],
-   "owners": [
-    {
-     "issue": 1372,
-     "tracker": 2151
-    },
-    {
-     "issue": 1373,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 148
   },
   {
@@ -7698,33 +7640,25 @@
     "scaling.memory-window-by-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1919,
-     "tracker": 2153
-    },
-    {
-     "issue": 1920,
-     "tracker": 2153
-    },
-    {
-     "issue": 1921,
-     "tracker": 2153
-    },
-    {
-     "issue": 1922,
-     "tracker": 2153
-    },
-    {
-     "issue": 1923,
-     "tracker": 2153
-    },
-    {
-     "issue": 1924,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/held_spells.go:MemorySpan",
+     "internal/game/held_spells.go:prepareHeld",
+     "internal/engine/held_spells.go:modifyMemory",
+     "internal/engine/held_spells.go:restoreMemory"
+    ],
+    "tests": [
+     "internal/rules/srd521/held_spells_test.go:TestHeldSpells",
+     "internal/rules/srd521/held_spells_test.go:TestSuggestionAndMemory"
+    ],
+    "integration": [
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationModifyMemory",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationModifyMemoryInAFight",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationRemoveCurseRestoresAMemory"
+    ]
+   },
+   "status": "supported",
    "source_page": 150
   },
   {
@@ -10183,29 +10117,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/list_spells.go:SuggestionSpell"
+     "internal/rules/srd521/list_spells.go:SuggestionSpell",
+     "internal/engine/held_spells.go:settleHeld",
+     "internal/engine/held_spells.go:carryHeld",
+     "internal/game/held_spells.go:sceneBuilder.heldForm"
     ],
     "tests": [
-     "internal/rules/srd521/list_spells_test.go:TestSuggestionRules"
+     "internal/rules/srd521/list_spells_test.go:TestSuggestionRules",
+     "internal/rules/srd521/held_spells_test.go:TestHeldSpells",
+     "internal/rules/srd521/held_spells_test.go:TestSuggestionAndMemory"
     ],
     "integration": [
-     "internal/handlers/list_spells_integration_test.go:TestIntegrationSuggestions"
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationSuggestions",
+     "internal/handlers/held_spells_integration_test.go:TestIntegrationSuggestionInYourOwnWords"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only two courses of activity are played, leaving and standing down; a suggestion that can be completed, and whether the creature hears and understands the caster, are not."
-   ],
-   "owners": [
-    {
-     "issue": 1407,
-     "tracker": 2151
-    },
-    {
-     "issue": 1408,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 166
   },
   {
@@ -12390,13 +12317,6 @@
     945,
     946,
     1614,
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623,
     1894,
     935,
     936,
@@ -12838,19 +12758,11 @@
    ]
   },
   "choice.imprisonment-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "imprisonment"
    ],
-   "owners": [
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623
-   ]
+   "owners": []
   },
   "choice.light-per-creature": {
    "status": "unavailable",
@@ -12948,27 +12860,19 @@
    ]
   },
   "command.dominate-person-telepathic-link": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-person"
    ],
-   "owners": [
-    1300,
-    1301
-   ]
+   "owners": []
   },
   "command.dominate-reaction": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "command.unseen-servant": {
    "status": "supported",
@@ -13332,13 +13236,6 @@
     "F09",
     "F01",
     1614,
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623,
     1894,
     1364,
     935,
@@ -13351,8 +13248,6 @@
     1369,
     1370,
     1371,
-    1372,
-    1373,
     1375,
     1376,
     "F10",
@@ -13387,8 +13282,6 @@
     1973,
     1974,
     1975,
-    1407,
-    1408,
     1437,
     1438,
     1439,
@@ -13679,12 +13572,6 @@
     1284,
     1285,
     944,
-    1047,
-    1048,
-    1297,
-    1298,
-    1300,
-    1301,
     1304,
     1305,
     1306,
@@ -13706,12 +13593,6 @@
     1369,
     1370,
     1371,
-    1919,
-    1920,
-    1921,
-    1922,
-    1923,
-    1924,
     698,
     725,
     724,
@@ -13730,8 +13611,6 @@
     1971,
     1080,
     1400,
-    1407,
-    1408,
     1437,
     1438,
     1439,
@@ -13811,46 +13690,35 @@
    ]
   },
   "condition.charm-monster": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "charm-monster"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.charm-person": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "charm-person"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.charmed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-friendship",
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "condition.charmed-friendly": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "charm-monster",
     "charm-person"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.choice-blinded-deafened": {
    "status": "partial",
@@ -13921,24 +13789,19 @@
    ]
   },
   "condition.dominate-person-charmed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-person"
    ],
-   "owners": [
-    1300,
-    1301
-   ]
+   "owners": []
   },
   "condition.ends-on-caster-or-ally-damage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "charm-monster",
     "charm-person"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.ensnaring-strike-restrained": {
    "status": "supported",
@@ -14104,14 +13967,11 @@
    ]
   },
   "condition.mass-suggestion-charmed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mass-suggestion"
    ],
-   "owners": [
-    1372,
-    1373
-   ]
+   "owners": []
   },
   "condition.mislead-invisible": {
    "status": "supported",
@@ -14121,18 +13981,11 @@
    "owners": []
   },
   "condition.modify-memory-charmed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "modify-memory"
    ],
-   "owners": [
-    1919,
-    1920,
-    1921,
-    1922,
-    1923,
-    1924
-   ]
+   "owners": []
   },
   "condition.power-word-stun-stunned": {
    "status": "partial",
@@ -14308,14 +14161,11 @@
    ]
   },
   "condition.suggestion-charmed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "suggestion"
    ],
-   "owners": [
-    1407,
-    1408
-   ]
+   "owners": []
   },
   "condition.sunbeam-blinded": {
    "status": "supported",
@@ -14655,14 +14505,11 @@
    ]
   },
   "control.suggestion-activity": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "suggestion"
    ],
-   "owners": [
-    1407,
-    1408
-   ]
+   "owners": []
   },
   "control.telekinesis-creature": {
    "status": "unavailable",
@@ -16516,19 +16363,11 @@
    ]
   },
   "dispel.imprisonment-level-9-only": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "imprisonment"
    ],
-   "owners": [
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623
-   ]
+   "owners": []
   },
   "dispel.ongoing-spell-level-3-or-lower": {
    "status": "partial",
@@ -16974,19 +16813,11 @@
    "owners": []
   },
   "ending.imprisonment-trigger": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "imprisonment"
    ],
-   "owners": [
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623
-   ]
+   "owners": []
   },
   "ending.incendiary-cloud-strong-wind": {
    "status": "supported",
@@ -17051,14 +16882,11 @@
    "owners": []
   },
   "ending.mass-suggestion-damage-or-completion": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mass-suggestion"
    ],
-   "owners": [
-    1372,
-    1373
-   ]
+   "owners": []
   },
   "ending.minor-illusion-recast": {
    "status": "partial",
@@ -17078,18 +16906,11 @@
    "owners": []
   },
   "ending.modify-memory-damage-or-spell": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "modify-memory"
    ],
-   "owners": [
-    1919,
-    1920,
-    1921,
-    1922,
-    1923,
-    1924
-   ]
+   "owners": []
   },
   "ending.phantom-steed-damage-and-fade": {
    "status": "partial",
@@ -17177,14 +16998,11 @@
    "owners": []
   },
   "ending.suggestion-damage-or-completion": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "suggestion"
    ],
-   "owners": [
-    1407,
-    1408
-   ]
+   "owners": []
   },
   "ending.sunburst-dispels-darkness": {
    "status": "partial",
@@ -17855,14 +17673,12 @@
    "owners": []
   },
   "knowledge.target-knows-charmed-after": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "charm-monster",
     "charm-person"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "knowledge.teleportation-circle-sigils": {
    "status": "partial",
@@ -18096,17 +17912,12 @@
    "owners": []
   },
   "link.dominate-telepathic-command": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "lock.guards-and-wards-doors": {
    "status": "unavailable",
@@ -18196,18 +18007,11 @@
    ]
   },
   "memory.modify-memory": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "modify-memory"
    ],
-   "owners": [
-    1919,
-    1920,
-    1921,
-    1922,
-    1923,
-    1924
-   ]
+   "owners": []
   },
   "message.magic-mouth": {
    "status": "supported",
@@ -19065,19 +18869,11 @@
    ]
   },
   "restraint.imprisonment": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "imprisonment"
    ],
-   "owners": [
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623
-   ]
+   "owners": []
   },
   "restriction.befuddlement-magic": {
    "status": "partial",
@@ -19341,17 +19137,12 @@
    ]
   },
   "save.advantage-when-fighting": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "save.automatic-success-nonzero-challenge-rating": {
    "status": "partial",
@@ -19704,14 +19495,11 @@
    ]
   },
   "save.dominate-person-repeat-on-damage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-person"
    ],
-   "owners": [
-    1300,
-    1301
-   ]
+   "owners": []
   },
   "save.dream-terror-wisdom": {
    "status": "unavailable",
@@ -19947,17 +19735,12 @@
    "owners": []
   },
   "save.repeat-on-damage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "save.repeat-start-of-turn": {
    "status": "unavailable",
@@ -20064,38 +19847,23 @@
    "owners": []
   },
   "save.wisdom": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "bestow-curse",
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "save.wisdom-advantage-if-fighting": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "charm-monster",
     "charm-person",
     "dominate-person",
     "modify-memory"
    ],
-   "owners": [
-    "F01",
-    1300,
-    1301,
-    1919,
-    1920,
-    1921,
-    1922,
-    1923,
-    1924
-   ]
+   "owners": []
   },
   "save.wisdom-end-turn-beyond-120-feet": {
    "status": "unavailable",
@@ -20152,18 +19920,9 @@
    ],
    "owners": [
     "F10",
-    1617,
-    1618,
-    1619,
-    1620,
-    1621,
-    1622,
-    1623,
     698,
     725,
     724,
-    1407,
-    1408,
     1638,
     1639,
     1640,
@@ -20339,27 +20098,18 @@
     "planar-binding"
    ],
    "owners": [
-    1300,
-    1301,
-    1372,
-    1373,
     1628,
     1629,
     1630
    ]
   },
   "scaling.duration-by-slot-table": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-beast",
     "dominate-monster"
    ],
-   "owners": [
-    1047,
-    1048,
-    1297,
-    1298
-   ]
+   "owners": []
   },
   "scaling.duration-per-slot": {
    "status": "partial",
@@ -20394,18 +20144,11 @@
    ]
   },
   "scaling.memory-window-by-slot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "modify-memory"
    ],
-   "owners": [
-    1919,
-    1920,
-    1921,
-    1922,
-    1923,
-    1924
-   ]
+   "owners": []
   },
   "scaling.per-slot": {
    "status": "partial",
@@ -21382,8 +21125,7 @@
     "charm-person"
    ],
    "owners": [
-    "F10",
-    "F01"
+    "F10"
    ]
   },
   "target.nonmagical-noncreature-plant": {

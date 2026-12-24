@@ -22,6 +22,9 @@ const (
 	// every reduction to one ability score.
 	GreaterRestorationCurse   = "curse"
 	GreaterRestorationAbility = "ability-score"
+	// GreaterRestorationMemory is it restoring the true memory of a creature that
+	// Modify Memory changed (SRD 5.2.1 p. 151).
+	GreaterRestorationMemory = "true-memory"
 
 	// RemoveCurseSpell is a level 3 Action, touch: it ends every curse on a
 	// creature, or the Attunement of a cursed magic item's owner.

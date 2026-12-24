@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, ongoing []game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if target.ScriptDispel != nil {
 		return confirmScriptDispel(ctx, tx, campaign, target, sheet, r, dice)
 	}
@@ -62,6 +63,14 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 		r.SourceIDs = append(r.SourceIDs, srd521.SourceID(c.Spell))
 		r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: c.ID, Spell: c.Spell, RecipientID: target.ID.String()})
 	}
+	for _, o := range ongoing {
+		if err := confirmDispelOngoing(ctx, tx, campaign, target, o, encounter, sheet, r, dice); err != nil {
+			return err
+		}
+	}
+	if target.Kind == game.MagicEffect {
+		return nil
+	}
 	word := "no eligible linked spell ended"
 	if len(r.DispelChecks) > 0 {
 		word = fmt.Sprintf("%d spell effects ended on this target after %d separate ability checks", len(r.Dispelled), len(r.DispelChecks))
@@ -69,6 +78,65 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 		word = fmt.Sprintf("%d spell effects ended on this target", len(r.Dispelled))
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: word})
+	return nil
+}
+
+// confirmDispelOngoing ends a lasting spell, or the hold a spell has on the
+// target, unless it was cast at a higher level and the check fails.
+func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if o.Refuses != "" || o.Level < 1 || o.Level > 9 || o.Fight != activeEncounter(encounter) {
+		return ErrActionRefresh
+	}
+	label := o.Spell
+	if spell, ok := srd521.CohortSpellByID(o.Spell); ok {
+		label = spell.Label
+	}
+	result := func(outcome string) {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: label, Outcome: outcome})
+	}
+	if o.Level > r.SlotLevel {
+		rolled, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + o.Level, OutcomeKnown: true}, dice)
+		if err != nil {
+			return err
+		}
+		check := rolled.PlayerReceipt()
+		r.DispelChecks = append(r.DispelChecks, srd521.DispelCheck{CastID: o.Cast, Spell: o.Spell, Check: check})
+		result(fmt.Sprintf("%s check total %d: %s", abilityLabel(check.Ability), check.Total, check.Outcome))
+		if !rolled.Success() {
+			if target.Kind == game.MagicEffect {
+				result("the spell lasts")
+			}
+			return nil
+		}
+	}
+	outcome := "the spell ends"
+	if o.Fight {
+		ended, err := game.EndOngoing(ctx, tx, campaign, encounter, o, target.ID)
+		if err != nil {
+			return err
+		}
+		if len(ended) == 0 {
+			return ErrActionRefresh
+		}
+		if err := recordCharmEnded(ctx, tx, campaign, ended); err != nil {
+			return err
+		}
+		outcome = "ends on " + target.Name
+	} else {
+		ended, err := game.DispelStoryMagic(ctx, tx, campaign, o, target.ID, r.TimeBefore)
+		if err != nil {
+			return err
+		}
+		if !ended {
+			return ErrActionRefresh
+		}
+		if target.Kind != game.MagicEffect {
+			outcome = "ends on " + target.Name
+		}
+	}
+	result(outcome)
+	r.SourceIDs = append(r.SourceIDs, srd521.SourceID(o.Spell))
+	r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: o.Cast, Spell: o.Spell, RecipientID: target.ID.String()})
 	return nil
 }
 
