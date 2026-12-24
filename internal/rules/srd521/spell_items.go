@@ -189,7 +189,7 @@ var (
 		RodOfResurrectionID:   {recharge: recharge{max: 5, plus: 1}, ends: "disappears in a harmless burst of radiance", spells: []itemSpell{{id: HealSpell, cost: 1}, {id: ResurrectionSpell, cost: 5}}},
 
 		StaffOfFireID:  castingStaff("crumbles into cinders and is gone", itemSpell{id: BurningHandsSpell, cost: 1}, itemSpell{id: FireballSpell, cost: 3}, itemSpell{id: WallOfFireSpell, cost: 4}).resisting("fire"),
-		StaffOfFrostID: castingStaff("turns to water and is gone", itemSpell{id: ConeOfColdSpell, cost: 5}, itemSpell{id: FogCloudSpell, cost: 1}, itemSpell{id: IceStormSpell, cost: 4}).resisting("cold"),
+		StaffOfFrostID: castingStaff("turns to water and is gone", itemSpell{id: ConeOfColdSpell, cost: 5}, itemSpell{id: FogCloudSpell, cost: 1}, itemSpell{id: IceStormSpell, cost: 4}, itemSpell{id: WallOfIceSpell, cost: 4}).resisting("cold"),
 		StaffOfHealingID: {recharge: recharge{max: 10, die: 6, plus: 4}, staff: true, classes: []string{"bard", "cleric", "druid"}, ends: "vanishes in a flash of light, lost forever",
 			spells: []itemSpell{{id: CureWoundsSpell, cost: 1, most: 4}, {id: LesserRestoration, cost: 2}, {id: MassCureWoundsSpell, cost: 5}}},
 		StaffOfInsectsID: castingStaff("is consumed by a swarm of insects, which then disperses", itemSpell{id: InsectPlagueSpell, cost: 5}),

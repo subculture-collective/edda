@@ -12,6 +12,8 @@ type Space struct {
 	DistanceFeet *int   `json:"distance_feet"`
 	LineOfSight  *bool  `json:"line_of_sight"`
 	Cover        string `json:"cover"`
+	// Behind is the wall of a spell between the player and this creature (walls.go).
+	Behind *Behind `json:"behind,omitempty"`
 	// GroundPath is an explicit ruling that the caster and moving foe share
 	// an unobstructed ground-level route. Distance alone is not one.
 	GroundPath *bool `json:"ground_path,omitempty"`
@@ -101,6 +103,9 @@ func (s Space) Melee() error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
+	if s.Behind != nil {
+		return fmt.Errorf("The %s stands in the way.", s.Behind.Label)
+	}
 	if !*s.LineOfSight {
 		return fmt.Errorf("No clear line of sight; unseen attacks need a GM ruling.")
 	}
@@ -129,12 +134,15 @@ func (s *Space) Move(kind string) error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
-	if !*s.LineOfSight || s.Cover != "none" {
+	if clear := s.clear(); !*clear.LineOfSight || clear.Cover != "none" {
 		return fmt.Errorf("Clarify an unobstructed path before moving.")
 	}
 	distance := *s.DistanceFeet
 	switch kind {
 	case EncounterApproach:
+		if s.Behind != nil && (s.Behind.Near == 0 || distance <= s.Behind.Near) {
+			return fmt.Errorf("The %s stands in the way.", s.Behind.Label)
+		}
 		if distance <= 5 {
 			return fmt.Errorf("Already within 5 feet; cannot approach further.")
 		}

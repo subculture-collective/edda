@@ -88,6 +88,10 @@ func TestIntegrationDisintegrateAndFingerOfDeath(t *testing.T) {
 	if e.scalar(`SELECT alive::text FROM npcs WHERE id=$1`, ogre) != "false" {
 		t.Fatal("the creature is still alive")
 	}
+	// Revivify and Raise Dead need a body.
+	if cause := e.scalar(`SELECT properties->'srd521_death'->>'cause' FROM npcs WHERE id=$1`, ogre); cause != srd521.DeathByDust {
+		t.Fatalf("it died of %q", cause)
+	}
 }
 
 func TestIntegrationShatterAndFreezingSphere(t *testing.T) {

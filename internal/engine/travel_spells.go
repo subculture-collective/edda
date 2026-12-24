@@ -75,8 +75,23 @@ func (t *traveller) arrive(to game.TripPlace, how string) error {
 	return nil
 }
 
+// caged reports that a Forcecage keeps the caster, who then stays with everyone
+// that was to go along.
+func (t *traveller) caged() (bool, error) {
+	stays, err := cagedTraveller(t.ctx, t.tx, t.campaign, t.pc.ID, t.encounter, t.receipt.TimeAfter, t.dice)
+	if stays != "" {
+		t.result(uuid.Nil, t.spell.Label, stays)
+	}
+	return stays != "", err
+}
+
 // confirm casts a spell that takes the caster to its destination.
 func (t *traveller) confirm() error {
+	if !t.plan.Trip.Object {
+		if stays, err := t.caged(); err != nil || stays {
+			return err
+		}
+	}
 	if t.plan.Trip.Familiar {
 		return t.teleport()
 	}

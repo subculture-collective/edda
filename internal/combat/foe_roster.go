@@ -65,7 +65,7 @@ func (e *Encounter) FoeAttackNow() string {
 		if rider, _ := e.Foe.Rider(id); rider != nil && held.Has(rider.Condition) {
 			continue
 		}
-		if _, a, err := e.Foe.FoeAttack(id); err == nil && srd521.FoeAttackLegal(a, *e.Space.DistanceFeet) {
+		if _, a, err := e.Foe.FoeAttack(id); err == nil && (e.Space.Behind == nil || a.Attack.Kind != "melee") && srd521.FoeAttackLegal(a, *e.Space.DistanceFeet) {
 			return id
 		}
 	}

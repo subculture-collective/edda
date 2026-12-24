@@ -104,7 +104,7 @@ func TestIntegrationGlyphOfWardingExplodes(t *testing.T) {
 	s.wontSpring(tools.WardSpring{Spell: "Symbol", Creatures: []tools.WardedCreature{bram}}, `no "Symbol" working; spring_ward can set off Glyph of Warding`)
 	s.wontSpring(tools.WardSpring{Spell: "Glyph of Warding", Effect: "stairs", Creatures: []tools.WardedCreature{bram}}, "leave effect out")
 	s.wontSpring(tools.WardSpring{Spell: "Glyph of Warding", Creatures: []tools.WardedCreature{{NPCID: s.names["Bram"], StatBlock: "Emperor"}}}, "Bram needs a stat_block")
-	s.wontSpring(tools.WardSpring{Spell: "Glyph of Warding", Creatures: []tools.WardedCreature{{NPCID: uuid.New(), StatBlock: "Wight"}}}, "is where the ward is")
+	s.wontSpring(tools.WardSpring{Spell: "Glyph of Warding", Creatures: []tools.WardedCreature{{NPCID: uuid.New(), StatBlock: "Wight"}}}, "is there")
 
 	// 6d8 is 9. The wight fails and the caster succeeds.
 	s.exec(`UPDATE npcs SET hp=NULL WHERE id=$1`, s.names["Bram"])

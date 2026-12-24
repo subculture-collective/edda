@@ -95,6 +95,8 @@ type StoryMagic struct {
 	Dream *DreamRecord `json:"dream,omitempty"`
 	// Ward is what a ward on a place keeps besides.
 	Ward *WardRecord `json:"ward,omitempty"`
+	// Wall is whom a wall keeps apart.
+	Wall *WallRecord `json:"wall,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -127,7 +129,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = append(notes, m.wardNotes(now)...)
+	notes = append(append(notes, m.wardNotes(now)...), m.wallNotes()...)
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -156,6 +158,8 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 			return len(m.Springs(now)) == 0
 		case srd521.StoryEnd:
 			return m.permanent()
+		case srd521.StoryRoll:
+			return !m.rolls()
 		}
 		return false
 	})
@@ -211,7 +215,7 @@ func (m StoryMagic) line(now int, here bool) string {
 	case m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
-	out += m.wardLine(now)
+	out += m.wardLine(now) + m.wallLine()
 	return strings.TrimSuffix(out, ".")
 }
 
@@ -241,11 +245,20 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 			continue
 		}
 		switch {
+		case spell.Wall && m.Wall == nil:
+			continue
+		case m.permanent():
 		case spell.Concentration > 0:
-			if held == nil || held.ID != m.Cast.String() || held.Spell != m.Spell || held.StartedAt > now || held.ExpiresAt <= now {
+			if held == nil || held.ID != m.Cast.String() || held.Spell != m.Spell || held.StartedAt > now {
 				continue
 			}
-			m.Until = held.ExpiresAt
+			if m.Until = held.ExpiresAt; held.ExpiresAt > now {
+				break
+			}
+			if !m.WallFacts().Stays {
+				continue
+			}
+			m.standForGood()
 		case m.Hidden:
 		case m.Spell == srd521.BlinkSpell && now == m.Until:
 			// The turn on which its caster last comes back.
@@ -277,6 +290,8 @@ type storyRuling struct {
 	Tells    string `json:"tells"`
 	// Ward is what the player decides of a ward besides.
 	Ward wardRuling `json:"ward,omitzero"`
+	// Wall is whom a wall keeps apart.
+	Wall *wallRuling `json:"wall,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -304,6 +319,9 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Ward {
 		fields = append(fields, "ward")
 	}
+	if spell.Wall {
+		fields = append(fields, "wall")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
@@ -326,14 +344,23 @@ func storyRooms(stats []byte) []string {
 // story is the form of a story spell that needs the player's words and the
 // storyteller's answer, or nil.
 func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
-	spell, ok := srd521.StorySpellByID(s.Spell)
 	choice := storyChoice(s.Choice)
+	spell, ok := srd521.AskedSpellByID(s.Spell, choice)
 	if !ok || !spell.StoryAsks(choice) || spell.ChoiceRequired() && choice == "" {
 		return nil, nil
 	}
+	if spell.Wall {
+		if company, err := b.companyFirst(); company != nil || err != nil {
+			return company, err
+		}
+	}
 	slot := storySlot(spell, s.SlotLevel)
 	read := func(stats []byte) *storyRuling {
-		return readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
+		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
+		if r != nil && spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) {
+			return nil
+		}
+		return r
 	}
 	now := read(b.pc.Stats)
 	what := SceneField{ID: "what", Player: true, Label: spell.Asks, Kind: SceneText, Max: storyTextMax}
@@ -341,6 +368,9 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		what.Max = wardTextMax
 	}
 	possible := SceneField{ID: "possible", about: "what", Label: spell.CheckFor(max(spell.Level, s.SlotLevel)), Kind: SceneOne, Options: []SceneOption{{ID: yes, Label: "Yes"}, {ID: no, Label: "No"}}}
+	if spell.Wall {
+		possible.Label = spell.WallCheck(choice)
+	}
 	why := SceneField{ID: "why", about: "what", When: &SceneWhen{Field: "possible", Option: no}, Label: "What stands in the way", Kind: SceneText, Max: storyTextMax}
 	tells := SceneField{ID: "tells", about: "what", When: &SceneWhen{Field: "possible", Option: yes}, Label: spell.Tells, Kind: SceneText, Max: storyTextMax}
 	room := SceneField{ID: "room", Player: true, Label: "The room the door leads to", Kind: SceneOne, Options: []SceneOption{{ID: storyNewRoom, Label: "A new, empty room"}}, Value: []string{storyNewRoom}}
@@ -383,6 +413,13 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 			return nil
 		}
 	}
+	if spell.Wall {
+		own, err := b.wallFields(spell, choice, now)
+		if err != nil {
+			return nil, err
+		}
+		form.Fields = slices.Insert(form.Fields, 1, own...)
+	}
 	b.settle(form, storyRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		earlier, _ := strconv.Atoi(v.one("room"))
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: slot, Room: earlier,
@@ -392,6 +429,10 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 				return nil, err
 			}
 			r.Ward = wardAnswers(v)
+		}
+		if spell.Wall {
+			wall := b.wallAnswers(spell, choice, v)
+			r.Wall = &wall
 		}
 		return r, nil
 	})
@@ -461,6 +502,8 @@ type StoryPlan struct {
 	Said  string
 	// Spring is what sets off a ward in a fight.
 	Spring *WardSpring
+	// Wall is the wall that a casting makes.
+	Wall *WallPlan
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -492,6 +535,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return "The messenger enters the dreams of the creature they wait for. It takes no action."
 	case srd521.StorySpring:
 		return p.springRules()
+	case srd521.StoryRoll:
+		return "As an action you push against the sphere's wall and roll it. Until your turn ends, you move in it at up to half your Speed."
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -508,7 +553,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.journey() + p.dreamRules() + p.wardRules()
+	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules()
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -533,12 +578,13 @@ var storyMaterials = map[string]struct {
 	srd521.GlyphSpell:         {srd521.RestorationDustID, "diamond dust", srd521.GlyphDustMinGP},
 	srd521.SymbolSpell:        {srd521.RestorationDustID, "diamond dust", srd521.SymbolDustMinGP},
 	srd521.GuardsWardsSpell:   {srd521.SilverRodID, "a silver rod", srd521.SilverRodMinGP},
+	srd521.ForcecageSpell:     {srd521.RubyDustID, "ruby dust", srd521.ForcecageDustMinGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
 // one. It returns why that can't be done, or "".
 func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, self CohortTarget, slot, now int, lock bool) (string, error) {
-	spell, ok := srd521.LastingSpellByID(plan.Spell.ID)
+	spell, ok := srd521.AskedSpellByID(plan.Spell.ID, storyChoice(plan.Choice))
 	if !ok || pc.CurrentLocationID == nil {
 		return plan.Spell.Label + " needs a current location.", nil
 	}
@@ -614,11 +660,18 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			return blocked, nil
 		}
 	}
+	if spell.Wall {
+		// Its form asks whom it keeps apart.
+		looksForCreatures(ctx)
+	}
 	if story.Ruling == nil {
 		return "Say what you want to do with " + spell.Label + ", and ask the storyteller whether it can be done.", nil
 	}
 	if !story.Ruling.Possible {
 		return "The storyteller says that can't be done: " + sentence(story.Ruling.Why), nil
+	}
+	if spell.Wall {
+		return prepareWall(ctx, database, campaign, pc, plan, lock)
 	}
 	if plan.Choice == srd521.StoryStride {
 		enc, err := ReadEncounter(ctx, database, campaign.ID)
@@ -673,6 +726,8 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 		return encounter.Spend(actor, srd521.SpellCast)
 	case srd521.StoryStep, srd521.StoryStride:
 		return encounter.SpendPassage(actor, choice == srd521.StoryStride)
+	case srd521.StoryRoll:
+		return encounter.RollSphere(actor)
 	}
 	if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
 		return errors.New("command refused: you change or end your spells on your turn, while you are not Incapacitated")
@@ -880,12 +935,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	ended := live[found]
-	if len(ended.Held) > 0 {
+	if len(ended.Held) > 0 || ended.Wall != nil {
 		encounter, err := ReadEncounter(ctx, s.db, campaign)
 		if err != nil {
 			return nil, err
 		}
-		if inFight(encounter, ended.Cast) {
+		if inFight(encounter, ended.Cast) || ended.Wall != nil && encounter != nil && encounter.Status == "active" {
 			return nil, fmt.Errorf("the fight's own rules decide when %s ends", end.Spell)
 		}
 	}

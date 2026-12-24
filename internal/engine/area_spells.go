@@ -341,11 +341,13 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		}
 		outcome := fmt.Sprintf("teleports %d feet to the ruled unoccupied space; no Opportunity Attack is provoked", tp.Distance)
 		if active {
-			feet := tp.FeetFrom(encounter)
-			if feet == nil || encounter.TeleportTo(feet) != nil {
-				return ErrActionRefresh
+			text, moved, err := teleportTo(ctx, tx, campaignID, pc, encounter, tp, dice)
+			if err != nil {
+				return err
 			}
-			outcome += "; " + game.TeleportText(encounter, feet)
+			if outcome += "; " + text; !moved {
+				outcome = text
+			}
 		}
 		result(first, outcome)
 	case spell.ID == srd521.LesserRestoration:
@@ -392,6 +394,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 			}
 			result(t, "is freed for 1 hour: Difficult Terrain doesn't slow it, spells and other magical effects can neither reduce its Speed nor give it the Paralyzed or Restrained condition, it has a Swim Speed equal to its Speed, and it can spend 5 feet of movement to escape a nonmagical restraint")
 		}
+	case spell.ID == srd521.DisintegrateSpell && first.Kind == game.MagicEffect:
+		return disintegrateMagic(ctx, tx, campaignID, plan.Ongoing[first.ID], r)
 	case srd521.CreatureSave(spell.ID):
 		return confirmCreatureSave(ctx, tx, campaignID, pc, spell, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.MagicMissileSpell:
@@ -480,6 +484,9 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome = word + ": no effect"
 		case h.Killed:
 			outcome += "; it is reduced to 0 Hit Points and disintegrates: only fine dust remains, and its nonmagical worn and carried gear turns to dust with it"
+			if err := dustCreature(ctx, tx, campaignID, id); err != nil {
+				return err
+			}
 		}
 	}
 	if spell.ID == srd521.DissonantWhispersSpell && !ok && !h.Killed {

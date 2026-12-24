@@ -100,6 +100,14 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 		cast.DC = dc
 	}
+	var raised []srd521.CohortResult
+	if spell.Wall {
+		var err error
+		cast.DC = dc
+		if raised, err = raiseWall(ctx, tx, campaign, pc, story.Wall, &cast, encounter, r.TimeAfter, dice); err != nil {
+			return err
+		}
+	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
 	if spell.ID == srd521.EtherealnessSpell {
 		var gone string
@@ -119,7 +127,7 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if spell.Ward {
 		outcome += cast.CastNotes()
 	}
-	r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: outcome})
+	r.Results = append(append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: outcome}), raised...)
 	if !spell.Lasts() {
 		return nil
 	}
@@ -170,16 +178,21 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		if journey == nil || m.To == nil {
 			return ErrActionRefresh
 		}
+		if stays, err := journey.caged(); err != nil || stays {
+			return err
+		}
 		// The way stays open where the caster was, and they are there no longer.
 		return journey.arrive(*m.To, "you step into the plant and out of the other. You are at ")
 	case srd521.StoryStride:
 		outcome = "“" + plan.Story.Ruling.What + "”. You step into the tree and out of the other"
 		if encounter != nil && encounter.Status == "active" {
-			feet := plan.Story.Landing.FeetFrom(encounter)
-			if feet == nil || encounter.TeleportTo(feet) != nil {
-				return ErrActionRefresh
+			text, moved, err := teleportTo(ctx, tx, campaign, pc, encounter, plan.Story.Landing, dice)
+			if err != nil {
+				return err
 			}
-			outcome += "; " + game.TeleportText(encounter, feet)
+			if outcome += "; " + text; !moved {
+				outcome = "“" + plan.Story.Ruling.What + "”. You step into the tree, but you " + text
+			}
 		}
 	case srd521.StorySpring:
 		return springInFight(ctx, tx, campaign, pc.ID, *pc.CurrentLocationID, *m, plan.Story.Spring, encounter, r, dice)
@@ -219,11 +232,16 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		}
 		return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
 	case srd521.StoryBlinkBack:
-		feet := plan.Story.Landing.FeetFrom(encounter)
-		if feet == nil || encounter.TeleportTo(feet) != nil {
-			return ErrActionRefresh
+		text, _, err := teleportTo(ctx, tx, campaign, pc, encounter, plan.Story.Landing, dice)
+		if err != nil {
+			return err
 		}
-		outcome = "you come back in another space; " + game.TeleportText(encounter, feet)
+		outcome = "you come back in another space; " + text
+	case srd521.StoryRoll:
+		outcome = "you push against the wall of the sphere, and it rolls with you"
+		if encounter != nil && encounter.Status == "active" {
+			outcome += fmt.Sprintf(". You can move up to %d feet more this turn", encounter.Budget.Movement)
+		}
 	case srd521.StoryCommand:
 		outcome = "takes your command. It moves up to 15 feet and interacts with an object"
 	case srd521.StoryWeather, srd521.StoryArea:

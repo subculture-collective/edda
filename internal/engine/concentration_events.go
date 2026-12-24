@@ -74,12 +74,22 @@ func applyConcentrationEvents(ctx context.Context, tx pgx.Tx, campaignID, actorI
 	for i := range events {
 		events[i].Bless = bless
 	}
+	var before *srd521.Concentration
+	if c := envelope.Build.Casting; c != nil {
+		before = c.Concentration
+	}
 	receipts, err := srd521.ResolveConcentrationEvents(&envelope.Build, sheet, events, now, dice)
 	if err != nil || len(receipts) == 0 {
 		return nil, err
 	}
 	if err := saveCaster(ctx, tx, campaignID, actorID, &envelope.Build, receipts[len(receipts)-1].HPAfter); err != nil {
 		return nil, err
+	}
+	if c := envelope.Build.Casting; c == nil || c.Concentration == nil {
+		// A Wall of Stone goes with the concentration that broke.
+		if err := game.DropStone(ctx, tx, campaignID, actorID, before, now); err != nil {
+			return nil, err
+		}
 	}
 	return receipts, nil
 }

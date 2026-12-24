@@ -237,8 +237,12 @@ func etherealFightLine(plan *CohortPlan) string {
 	switch {
 	case plan.Choice == srd521.StoryBlinkBack:
 		return "Nobody makes an Opportunity Attack against you for it."
+	case plan.Choice == srd521.StoryRoll:
+		return "You can move in the sphere until your turn ends, at up to half your Speed."
 	case srd521.StoryUse(plan.Choice):
 		return ""
+	case plan.Story.Wall != nil:
+		return "In the fight, nobody gets past the wall to those on its other side."
 	case plan.Spell.ID == srd521.BlinkSpell:
 		return "As each of your turns ends, this one too, Edda rolls the d6. While you are away the others can't reach you, and you take no Reaction."
 	case plan.Spell.ID == srd521.TimeStopSpell:

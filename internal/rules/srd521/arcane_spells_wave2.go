@@ -168,8 +168,29 @@ var arcaneWave2Spells = []CohortSpell{
 	{ID: VitriolicSphereSpell, Label: "Vitriolic Sphere", Level: 4, Casting: CastingAction, RangeFeet: 150, Somatic: true, MaterialText: "a drop of giant slug bile"},
 }
 
+// DisintegrateObject is the choice that aims Disintegrate at what the player names,
+// when the storyteller says that it can be hit.
+const DisintegrateObject = "object"
+
+// AskedSpellByID returns the contract of a casting that asks the storyteller first,
+// or of a spell with a lasting record: LastingSpellByID, or the ray of Disintegrate
+// at an object.
+func AskedSpellByID(id, choice string) (StorySpell, bool) {
+	if id != DisintegrateSpell {
+		return LastingSpellByID(id)
+	}
+	spell, ok := CohortSpellByID(id)
+	return StorySpell{CohortSpell: spell, Asks: "What the ray hits",
+		Check:  "Is it within 60 feet, where the caster sees it, and is it a nonmagical object or a creation of magical force?",
+		Tells:  "What of it is gone: all of something Large or smaller, or a 10-foot Cube of something bigger",
+		Effect: "A thin green ray turns a nonmagical object or a creation of magical force to dust: all of one that is Large or smaller, or a 10-foot Cube of a bigger one."}, ok && choice == DisintegrateObject
+}
+
 // arcaneWave2Choices are the second wave's explicit options.
 func arcaneWave2Choices(id string) []SpellChoice {
+	if id == DisintegrateSpell {
+		return []SpellChoice{{ID: DisintegrateObject, Label: "An object, or something else made of magical force"}}
+	}
 	if id != SorcerousBurstSpell {
 		return arcaneWave3Choices(id)
 	}

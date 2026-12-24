@@ -559,6 +559,15 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if _, falling, _ := readDeclaredFall(pc.Stats); falling {
 		return "Resolve the declared fall before travelling.", nil
 	}
+	if !trip.Stay && !trip.Link {
+		wall, err := Enclosed(ctx, database, campaign.ID, pc.ID, b.now)
+		if err != nil {
+			return "", err
+		}
+		if wall != nil && wall.WallFacts().Rolls {
+			return "The " + wall.Contract().Label + " lets nothing through, and no travel by magic either.", nil
+		}
+	}
 	p := &TripPlan{Trip: trip, From: *here, Fight: b.fighting() && !trip.Object && !trip.Link}
 	plan.Story.Trip = p
 	if plan.Choice == srd521.RecallReturn {
@@ -793,6 +802,9 @@ func MakeTrip(ctx context.Context, database statedb.DBTX, campaign, actor, to uu
 	}
 	if _, err := database.Exec(ctx, `UPDATE npcs SET location_id=$1,updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=ANY($3)`, to, campaign, creatures); err != nil {
 		return fmt.Errorf("move companions: %w", err)
+	}
+	if err := LeaveWalls(ctx, database, campaign, creatures...); err != nil {
+		return err
 	}
 	return leaveEthereal(ctx, database, campaign, append(characters, creatures...))
 }

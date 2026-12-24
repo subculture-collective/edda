@@ -33,8 +33,8 @@ func awaitsPlayer(applied []AppliedToolCall) bool {
 	return hasApplied(applied, domain.RequestCheckTool) || hasApplied(applied, domain.StageFightTool) || hasApplied(applied, domain.AskPaymentTool)
 }
 
-// maxItemCalls is how often one turn may give items, take them, end a spell and set
-// off a ward, each.
+// maxItemCalls is how often one turn may give items, take them, end a spell, set off
+// a ward and change a wall, each.
 const maxItemCalls = 5
 
 // storyToolRefusal refuses a story tool that the turn has no room for after
@@ -45,7 +45,7 @@ func storyToolRefusal(name string, args map[string]any, calls []AppliedToolCall)
 		if awaitsPlayer(calls) {
 			return errors.New("the player already has a check to roll, a fight to start or a price to pay this turn; end your reply there")
 		}
-	case domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool:
+	case domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool, domain.HarmWallTool:
 		made := 0
 		for _, call := range calls {
 			if call.Tool == name {
@@ -108,6 +108,16 @@ func (e *Engine) settleStoryTool(ctx context.Context, tx pgx.Tx, j *turnJournal,
 	}
 	if hasApplied(j.calls, domain.StageFightTool) {
 		return errors.New("the fight you staged is where the character is now; move first and stage the fight there")
+	}
+	now, err := game.ReadSpellClock(ctx, tx, j.tc.CampaignID)
+	if err != nil {
+		return err
+	}
+	if held, err := game.EnclosedRefusal(ctx, tx, j.tc.CampaignID, j.tc.State.Player.ID, now); err != nil || held != "" {
+		if held != "" {
+			err = errors.New("the character can't go there: " + held)
+		}
+		return err
 	}
 	return game.SettleStoryMove(ctx, tx, j.tc.CampaignID, j.tc.State.Player.ID, from, *to)
 }

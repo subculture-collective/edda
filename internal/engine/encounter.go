@@ -272,6 +272,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return attacks, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// One that a wall keeps from the player strikes the wall, or waits.
+	if resume == nil {
+		attacks, walled, err := emanation.walledTurn(ctx, encounter)
+		if err != nil {
+			return nil, nil, err
+		}
+		if walled {
+			return append(receipts, attacks...), effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	// A foe that failed Cunning Strike's Daze save does one thing this turn: out
 	// of reach it moves toward the player and takes no action; in reach it
 	// attacks from where it stands, without moving. A Mummy out of reach uses

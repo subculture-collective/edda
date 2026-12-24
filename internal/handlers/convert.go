@@ -412,8 +412,8 @@ func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
 const goodsEventLimit = 6
 
 // storyRewardEvent shows a fight the storyteller staged, a price it named, or
-// the experience, coins and items that changed hands, a spell that ended, or a ward
-// that went off.
+// the experience, coins and items that changed hands, a spell that ended, a ward
+// that went off, or what became of a wall.
 func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	var result struct {
 		Foes []struct {
@@ -428,7 +428,7 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		Label      string `json:"label"`
 		Name       string `json:"name"`
 		Quantity   int    `json:"quantity"`
-		// Results are what a ward did to each creature.
+		// Results are what a ward did to each creature, or what became of a wall.
 		Results []string `json:"results"`
 		Sells   []struct {
 			Name string `json:"name"`
@@ -482,6 +482,8 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		event.Label, event.Outcome, event.Details["reason"] = "Spell ended", result.Name, result.Reason
 	case domain.SpringWardTool:
 		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Ward set off", result.Name, result.Reason, result.Results
+	case domain.HarmWallTool:
+		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Your wall", result.Name, result.Reason, result.Results
 	}
 	return event, event.Outcome != ""
 }
@@ -545,7 +547,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if event, ok := askedCheckEvent(call); ok {
 				out = append(out, event)
 			}
-		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool:
+		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool, domain.HarmWallTool:
 			if event, ok := storyRewardEvent(call); ok {
 				out = append(out, event)
 			}

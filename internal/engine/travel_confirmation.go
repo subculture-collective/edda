@@ -176,6 +176,9 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		if tag.RowsAffected() != 1 {
 			return nil, ErrActionRefresh
 		}
+		if err := game.LeaveWalls(ctx, tx, campaign, m.ID); err != nil {
+			return nil, err
+		}
 		if altitude != nil {
 			// The location trigger cleared the prior record. Only this
 			// actual same-altitude route may carry its continuous proof.

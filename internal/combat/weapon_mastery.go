@@ -27,7 +27,7 @@ func (e *Encounter) MasteryPush(feet int) int {
 	space := *e.Space
 	moved := 0
 	for ; moved < feet; moved += 5 {
-		if space.Move(EncounterRetreat) != nil {
+		if e.penned(e.other().ID, e.Active().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
 			break
 		}
 	}

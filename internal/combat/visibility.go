@@ -58,6 +58,7 @@ func (s Space) Sight(observer *Senses) (Sight, error) {
 	if !ok {
 		return Sight{}, fmt.Errorf("Clarify the light at the target before deciding whether it can be seen.")
 	}
+	s = s.sighted()
 	declared, ok := obscurementLevel[s.Obscurement]
 	if !ok {
 		return Sight{}, fmt.Errorf("Clarify whether fog, foliage or similar obscures the target.")

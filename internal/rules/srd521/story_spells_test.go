@@ -79,8 +79,9 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 		if dispelled := strings.Contains(r.Duration, "dispelled"); id != AwakenSpell && s.Dispelled != dispelled {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
-		// What a ward does depends on what it holds.
-		if (s.Effect == "") != s.Ward || (s.Asks == "") != (s.Check == "") {
+		// What a ward does depends on what it holds, and a wall and its question on its
+		// shape.
+		if (s.Effect == "") != (s.Ward || s.Wall) || (s.Asks == "") != (s.Check == "" && !s.Wall) {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}

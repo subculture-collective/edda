@@ -116,6 +116,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	WardingBondSpell:        {{PlatinumRingID, PlatinumRingMinGP, 2}},
 	ClairvoyanceSpell:       {{ClairvoyanceEyeID, ClairvoyanceFocusGP, 1}, {ClairvoyanceHornID, ClairvoyanceFocusGP, 1}},
 	ScryingSpell:            {{ScryingFocusID, ScryingFocusGP, 1}},
+	ForcecageSpell:          {{RubyDustID, ForcecageDustMinGP, 1}},
 	ArcaneLockSpell:         {{GoldDustID, ArcaneLockDustMinGP, 1}},
 	SequesterSpell:          {{GemDustID, SequesterDustMinGP, 1}},
 	MagnificentMansion:      {{MiniatureDoorID, MansionDoorMinGP, 1}},

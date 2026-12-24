@@ -107,6 +107,9 @@ func (e *Encounter) passage() (*Passage, string) {
 // pass moves the player beyond the creature that stood in the way. The ruling
 // says nothing else stands there, so the Half Cover it gave ends.
 func (s *Space) pass(p *Passage) error {
+	if s.Behind != nil {
+		return fmt.Errorf("The %s stands in the way.", s.Behind.Label)
+	}
 	if !*s.LineOfSight || s.Cover != "none" && s.Cover != "half" {
 		return errors.New("More than " + p.Creature + " blocks the way. Clarify an unobstructed path before moving.")
 	}

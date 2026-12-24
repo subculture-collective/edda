@@ -264,6 +264,8 @@ type Teleport struct {
 	Foe *int
 	// From is its distance from each creature of an encounter with several.
 	From map[uuid.UUID]int
+	// Crosses are the casts of the caster's walls that stand before it.
+	Crosses []uuid.UUID
 	// pose is the ScenePose the distances were given for, and location its scene.
 	pose     string
 	location uuid.UUID
@@ -307,7 +309,11 @@ func (t *Teleport) Preview(e *combat.Encounter) (string, error) {
 	if err := copied.TeleportTo(feet); err != nil {
 		return "", err
 	}
-	return strings.ReplaceAll(TeleportText(e, feet), " is now ", " is then "), nil
+	text := strings.ReplaceAll(TeleportText(e, feet), " is now ", " is then ")
+	if cage := e.CageAround(); cage != nil && slices.Contains(t.Crosses, cage.CastID) {
+		text += fmt.Sprintf(". The Forcecage first asks for a Charisma saving throw against DC %d", cage.DC)
+	}
+	return text, nil
 }
 
 // TeleportText says how far each creature is after a teleport: "the foe is now
@@ -337,6 +343,8 @@ type teleportFacts struct {
 	From map[uuid.UUID]int `json:"from_feet,omitempty"`
 	// Pose is the ScenePose the distances were given for.
 	Pose string `json:"pose,omitempty"`
+	// Crosses are the casts of the walls between the caster and the destination.
+	Crosses []uuid.UUID `json:"crosses,omitempty"`
 }
 
 // ReadTeleport reads the caster's destination: unoccupied, seen, at most 30
@@ -361,6 +369,7 @@ func readLanding(stats []byte, location *uuid.UUID, key string, most int) (*Tele
 	delete(fields, "foe_distance_feet")
 	delete(fields, "from_feet")
 	delete(fields, "pose")
+	delete(fields, "crosses")
 	trimmed, err := json.Marshal(fields)
 	if err != nil || !exactFields(trimmed, "profile", "location_id", "hidden", "distance_feet", "seen", "occupied") {
 		return nil, false
@@ -373,7 +382,7 @@ func readLanding(stats []byte, location *uuid.UUID, key string, most int) (*Tele
 			return nil, false
 		}
 	}
-	return &Teleport{Distance: *f.Distance, Foe: f.Foe, From: f.From, pose: f.Pose, location: f.Location}, true
+	return &Teleport{Distance: *f.Distance, Foe: f.Foe, From: f.From, Crosses: f.Crosses, pose: f.Pose, location: f.Location}, true
 }
 
 // WindReaches reports a trusted ruling that a strong wind reaches the caster's
@@ -1021,6 +1030,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 		if srd521.CreatureSave(spell.ID) && !sees {
 			plan.Targets = nil
+		}
+		if spell.ID == srd521.DisintegrateSpell {
+			err = rayTargets(ctx, database, campaign, pc, plan, now, lock)
 		}
 		if spell.ID == srd521.SpiritualWeaponSpell {
 			if reason, err := prepareSpiritualWeapon(ctx, database, campaign, pc, plan, casting); reason != "" || err != nil {

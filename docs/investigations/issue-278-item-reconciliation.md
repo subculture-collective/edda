@@ -41,7 +41,7 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 199 | 77 | 237 | 513 |
+| Variants | 200 | 76 | 237 | 513 |
 | Mechanic keys | 294 | 330 | 711 | 1,335 |
 
 What runs today:
@@ -88,7 +88,7 @@ What runs today:
     Tomes that raise an ability score, Headband of Intellect, Gauntlets of Ogre Power,
     the Belts of Giant Strength, the Belt of Dwarvenkind, Bracers of Defense, the Wands of Magic Missiles,
     Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
-    Staffs of Fire and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
+    Staffs of Fire, Frost and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helms of Comprehending
     Languages and Teleportation, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
     Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
@@ -105,7 +105,7 @@ What runs today:
     Resistance and Armor of Resistance;
   - partial because they cast their spells and lack something else: the Crystal
     Balls of Mind Reading, Telepathy and True Seeing, the Helm of Telepathy, and the
-    Staffs of Charming, Frost, Swarming Insects and the Woodlands;
+    Staffs of Charming, Swarming Insects and the Woodlands;
   - partial because they are worn and lack one of their properties: Dwarven Plate,
     Glamoured Studded Leather, Cloak of Elvenkind, Boots of the Winterlands, Brooch
     of Shielding, Periapt of Proof against Poison, Robe of Eyes, Robe of Stars, the

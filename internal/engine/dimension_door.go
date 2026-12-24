@@ -149,6 +149,15 @@ func confirmDimensionDoor(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 		r.DimensionDoor.Companion = &b.Actor
 		r.DimensionDoor.CompanionArrival = &b.Arrival
 	}
+	stays, err := cagedTraveller(ctx, tx, campaign, pc.ID, nil, r.TimeAfter, dice)
+	if err != nil {
+		return err
+	}
+	if stays != "" {
+		r.DimensionDoor.Failed = true
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Dimension Door", Outcome: stays})
+		return guarded(ctx, tx, `UPDATE player_characters SET stats=stats-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, srd521.DimensionDoorOfferKey)
+	}
 	if d.Fill != nil {
 		blocked, err := game.DoorCollision(ctx, tx, campaign, d)
 		if err != nil {
@@ -168,5 +177,9 @@ func confirmDimensionDoor(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 		}
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Dimension Door", Outcome: x.Text + " Arrived instantly."})
-	return nil
+	gone := []uuid.UUID{pc.ID}
+	if d.Companion != nil {
+		gone = append(gone, d.Companion.Actor)
+	}
+	return game.LeaveWalls(ctx, tx, campaign, gone...)
 }

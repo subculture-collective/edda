@@ -382,6 +382,29 @@ ask the storyteller whether that is enough.
 
 The rules are in [the spell notes](spell-cohort.md#wards-on-places).
 
+## Walls
+
+Wall of Force, Forcecage, Wall of Stone, Wall of Ice and Resilient Sphere keep creatures
+apart, in a fight and in the story.
+
+1. Choose the spell and its shape. Say where the wall stands and who is inside it or on
+   its far side.
+2. **Ask the storyteller** whether it can stand there, then cast it.
+3. In a fight Edda plays the wall: nobody walks or attacks through it, and foes strike
+   stone and ice to get out. In the story the storyteller says what happens to it, and Edda
+   rolls the damage and the saves.
+
+- **Resilient Sphere** asks no questions: choose who it encloses. If that is you, take an
+  action to roll it before you move.
+- **Forcecage** lets a creature out only by teleportation or travel between planes, after a
+  Charisma save. When you teleport, say in the form that the cage is between you and the
+  space.
+- **Wall of Stone** stays for good if you concentrate on it for the full 10 minutes.
+- **Disintegrate** destroys a wall of force or a part of a stone one. Choose the wall as its
+  target.
+
+The rules are in [the spell notes](spell-cohort.md#walls-and-cages).
+
 ## Questions about the scene
 
 Some spells and powers need to know what only the story can say: who stands in
