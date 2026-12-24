@@ -152,7 +152,7 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 		notices = append(notices, fmt.Sprintf("You receive %s: %s.", given.Coins, strings.TrimRight(given.Reason, ".")))
 	}
 	for _, call := range applied {
-		verb := map[string]string{domain.GiveItemTool: "You receive", domain.TakeItemTool: "You give up"}[call.Tool]
+		verb := map[string]string{domain.GiveItemTool: "You receive", domain.TakeItemTool: "You give up", domain.EndMagicTool: "Your spell ends:"}[call.Tool]
 		var item struct {
 			Name     string `json:"name"`
 			Quantity int    `json:"quantity"`

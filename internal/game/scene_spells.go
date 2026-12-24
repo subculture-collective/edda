@@ -62,6 +62,9 @@ func SpentScene(spell, choice string) string {
 	case srd521.FindSteedSpell:
 		return srd521.SteedSceneKey
 	}
+	if story, ok := srd521.StorySpellByID(spell); ok && story.StoryAsks(choice) {
+		return storyRulingKey
+	}
 	return ""
 }
 

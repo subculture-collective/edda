@@ -591,6 +591,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmEyebite(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case plan.Story != nil:
+		if err := confirmStory(ctx, tx, campaignID, pc, plan, first, request, r, dice); err != nil {
+			return nil, err
+		}
 	case srd521.IsArcaneUtility(spell.ID):
 		if err := confirmUtility(ctx, tx, campaignID, pc, plan, targets, request, r, priorCasts, dice, sheet); err != nil {
 			return nil, err

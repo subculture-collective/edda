@@ -33,8 +33,8 @@ func awaitsPlayer(applied []AppliedToolCall) bool {
 	return hasApplied(applied, domain.RequestCheckTool) || hasApplied(applied, domain.StageFightTool) || hasApplied(applied, domain.AskPaymentTool)
 }
 
-// maxItemCalls is how often one turn may give items, and how often it may take
-// them.
+// maxItemCalls is how often one turn may give items, how often it may take them
+// and how often it may end a spell.
 const maxItemCalls = 5
 
 // storyToolRefusal refuses a story tool that the turn has no room for after
@@ -45,7 +45,7 @@ func storyToolRefusal(name string, args map[string]any, calls []AppliedToolCall)
 		if awaitsPlayer(calls) {
 			return errors.New("the player already has a check to roll, a fight to start or a price to pay this turn; end your reply there")
 		}
-	case domain.GiveItemTool, domain.TakeItemTool:
+	case domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool:
 		made := 0
 		for _, call := range calls {
 			if call.Tool == name {

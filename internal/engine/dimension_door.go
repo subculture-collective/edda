@@ -158,7 +158,7 @@ func confirmDimensionDoor(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 			return confirmDoorCollision(ctx, tx, campaign, pc, x, req, r, dice)
 		}
 	}
-	const move = `UPDATE player_characters SET current_location_id=$1, stats=stats - ARRAY[$5::text,'srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'], updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4`
+	const move = `UPDATE player_characters SET current_location_id=$1, stats=stats - ARRAY[$5::text,'srd521_story_here','srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'], updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4`
 	if err := guarded(ctx, tx, move, d.Arrival, pc.ID, campaign, d.Origin, srd521.DimensionDoorOfferKey); err != nil {
 		return err
 	}

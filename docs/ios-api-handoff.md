@@ -452,6 +452,7 @@ A story turn can have these resolution events:
 | `ask_payment` | the price, such as `5 SP` | `reason` (what it is for) |
 | `offer_goods` | the names of up to six things for sale | `buys` (how many things they buy from the character) |
 | `give_item`, `take_item` | the item's name, and `× 3` when there are several | `reason` |
+| `end_magic` | the name of the character's spell that ended | `reason` |
 
 A turn that gives or takes coins or items also has an `inventory_item` state
 change.

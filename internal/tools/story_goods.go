@@ -46,13 +46,18 @@ type ItemLoss struct {
 	Reason   string
 }
 
+// MagicEnd names a lasting spell of the character that the story ends. Which
+// tells two of the same spell apart.
+type MagicEnd struct{ Spell, Which, Reason string }
+
 // GoodsKeeper trades and hands over items within the limits of the rules
-// engine.
+// engine, and ends the spells it keeps for the storyteller.
 type GoodsKeeper interface {
 	AskPayment(ctx context.Context, campaign, actor uuid.UUID, coins srd521.Coins, label string) (map[string]any, error)
 	OfferGoods(ctx context.Context, campaign, actor uuid.UUID, offer GoodsOffer) (map[string]any, error)
 	GiveItem(ctx context.Context, campaign, actor uuid.UUID, gift ItemGift) (map[string]any, error)
 	TakeItem(ctx context.Context, campaign, actor uuid.UUID, loss ItemLoss) (map[string]any, error)
+	EndMagic(ctx context.Context, campaign, actor uuid.UUID, end MagicEnd) (map[string]any, error)
 }
 
 // AskPaymentTool returns the ask_payment tool definition and JSON schema.
@@ -126,8 +131,26 @@ func TakeItemTool() llm.Tool {
 	}
 }
 
-// RegisterStoryGoods registers ask_payment, offer_goods, give_item and
-// take_item.
+// EndMagicTool returns the end_magic tool definition and JSON schema.
+func EndMagicTool() llm.Tool {
+	return llm.Tool{
+		Name:        domain.EndMagicTool,
+		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock. Use it only for what the Magic line itself or a Dispel Magic ends. Time running out needs no call.",
+		Parameters: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Unseen Servant."},
+				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once."},
+				"reason": map[string]any{"type": "string", "description": "What ended it, in a few words. The player sees it."},
+			},
+			"required":             []string{"spell", "reason"},
+			"additionalProperties": false,
+		},
+	}
+}
+
+// RegisterStoryGoods registers ask_payment, offer_goods, give_item, take_item
+// and end_magic.
 func RegisterStoryGoods(reg *Registry, keeper GoodsKeeper) error {
 	if keeper == nil {
 		return errors.New("the goods tools need a store")
@@ -185,6 +208,17 @@ func RegisterStoryGoods(reg *Registry, keeper GoodsKeeper) error {
 				return nil, err
 			}
 			return keeper.TakeItem(ctx, campaign, actor, loss)
+		}),
+		register(EndMagicTool(), "A spell ends.", func(ctx context.Context, campaign, actor uuid.UUID, args map[string]any) (map[string]any, error) {
+			end := MagicEnd{Which: strings.TrimSpace(optionalText(args, "which"))}
+			var err error
+			if end.Spell, err = parseStringArg(args, "spell"); err != nil {
+				return nil, err
+			}
+			if end.Reason, err = parseReason(args); err != nil {
+				return nil, err
+			}
+			return keeper.EndMagic(ctx, campaign, actor, end)
 		}),
 	)
 }

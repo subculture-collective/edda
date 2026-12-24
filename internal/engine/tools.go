@@ -41,6 +41,7 @@ var toolMetas = []tools.ToolMeta{
 	{Name: domain.OfferGoodsTool, Category: tools.CategoryBase},
 	{Name: domain.GiveItemTool, Category: tools.CategoryBase},
 	{Name: domain.TakeItemTool, Category: tools.CategoryBase},
+	{Name: domain.EndMagicTool, Category: tools.CategoryBase},
 
 	// ── Combat ──────────────────────────────────────────────────────
 	// initiate_combat is CategoryExploration because it is available

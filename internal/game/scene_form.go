@@ -460,6 +460,9 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	if spell.ID == srd521.MistyStepSpell {
 		return b.teleport(), nil
 	}
+	if srd521.IsStorySpell(spell.ID) {
+		return b.story(s), nil
+	}
 	spell.AreaFeet = feet
 	area, isArea := srd521.AreaSpellByID(spell.ID)
 	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation"

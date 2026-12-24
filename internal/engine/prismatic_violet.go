@@ -106,7 +106,7 @@ func (r *emanationRun) violetTurn(ctx context.Context, e *combat.Encounter) erro
 		}
 		var moved int
 		err = r.tx.QueryRow(ctx, `WITH npc AS (UPDATE npcs SET location_id=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND location_id=$4 AND alive RETURNING id),
-		pc AS (UPDATE player_characters SET current_location_id=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4 RETURNING id)
+		pc AS (UPDATE player_characters SET current_location_id=$1,stats=stats-'srd521_story_here',updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND current_location_id=$4 RETURNING id)
 		SELECT (SELECT count(*) FROM npc)+(SELECT count(*) FROM pc)`, v.Destination, v.Target, r.campaignID, v.Origin).Scan(&moved)
 		if err != nil {
 			return err

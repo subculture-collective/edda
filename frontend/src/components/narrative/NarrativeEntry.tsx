@@ -30,7 +30,7 @@ import type { CheckReceipt as Receipt } from '../../api/types';
 import { LoadingIndicator } from './LoadingIndicator';
 
 // What the storyteller's tools did on the sheet.
-const storySheetEvents = new Set(['stage_fight', 'award_experience', 'give_coins', 'ask_payment', 'offer_goods', 'give_item', 'take_item']);
+const storySheetEvents = new Set(['stage_fight', 'award_experience', 'give_coins', 'ask_payment', 'offer_goods', 'give_item', 'take_item', 'end_magic']);
 
 export type NarrativeEntryKind = 'player' | 'gm' | 'system';
 
@@ -149,7 +149,7 @@ export function NarrativeEntry({ entry, className }: NarrativeEntryProps) {
 
 // What the story gave the character, or took, stays in view. Everything else waits in the
 // turn's details.
-const isReward = (event: ResolutionEvent) => ['award_experience', 'give_coins', 'give_item', 'take_item'].includes(event.type);
+const isReward = (event: ResolutionEvent) => ['award_experience', 'give_coins', 'give_item', 'take_item', 'end_magic'].includes(event.type);
 
 // The turn history and the action panel show each saved receipt the same way.
 export function ResolutionEventBadge({ event }: { readonly event: ResolutionEvent }) {

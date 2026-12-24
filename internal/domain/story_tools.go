@@ -29,6 +29,9 @@ const (
 
 	// TakeItemTool removes an item the character gave away, used up or dropped.
 	TakeItemTool = "take_item"
+
+	// EndMagicTool ends a lasting spell of the character that the story broke.
+	EndMagicTool = "end_magic"
 )
 
 // AskedCheckTool is the history record a story turn leaves when it takes up a

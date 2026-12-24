@@ -169,7 +169,7 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		if err != nil {
 			return nil, err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE player_characters SET current_location_id=$1,stats=jsonb_set(jsonb_set(stats - ARRAY['srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'],'{srd521_travel}',$2::jsonb),'{srd521_travel_visits}',COALESCE(stats->'srd521_travel_visits','{}'::jsonb) || jsonb_build_object($1::uuid::text,true)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND current_location_id=$5`, option.ToID, record, m.ID, campaign, *pc.CurrentLocationID)
+		tag, err := tx.Exec(ctx, `UPDATE player_characters SET current_location_id=$1,stats=jsonb_set(jsonb_set(stats - ARRAY['srd521_story_here','srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'],'{srd521_travel}',$2::jsonb),'{srd521_travel_visits}',COALESCE(stats->'srd521_travel_visits','{}'::jsonb) || jsonb_build_object($1::uuid::text,true)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND current_location_id=$5`, option.ToID, record, m.ID, campaign, *pc.CurrentLocationID)
 		if err != nil {
 			return nil, err
 		}
