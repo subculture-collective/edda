@@ -1284,7 +1284,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	if plan.Story != nil {
 		// The caster is the only target, and the storyteller plays the rest.
-		p.Options = append(p.Options, "The fight's own rules don't use what this spell makes. The storyteller takes it up in the story.")
+		if said := etherealFightLine(plan); said != "" {
+			p.Options = append(p.Options, said)
+		} else {
+			p.Options = append(p.Options, "The fight's own rules don't use what this spell makes. The storyteller takes it up in the story.")
+		}
 		return
 	}
 	if plan.Choice == srd521.CohortPotentAlly {

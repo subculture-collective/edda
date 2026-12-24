@@ -340,6 +340,8 @@ type sceneBuilder struct {
 	enc      *combat.Encounter
 	now      int
 	lock     bool
+	// ethereal are the creatures on the Ethereal Plane.
+	ethereal map[uuid.UUID]bool
 }
 
 func (b *sceneBuilder) fighting() bool { return b.enc != nil && b.enc.Status == "active" }
@@ -428,9 +430,16 @@ func newSceneBuilder(ctx context.Context, database statedb.DBTX, campaign domain
 	if b.enc, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
 		return nil, err
 	}
+	if b.ethereal, err = etherealCreatures(ctx, database, campaign.ID); err != nil {
+		return nil, err
+	}
 	b.now, err = ReadSpellClock(ctx, database, campaign.ID)
 	return b, err
 }
+
+// apart reports a creature that the border of the Ethereal Plane keeps from the
+// caster.
+func (b *sceneBuilder) apart(id uuid.UUID) bool { return b.ethereal[id] != b.ethereal[b.pc.ID] }
 
 // finished is a subject's form with its scene and fingerprint.
 func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
@@ -497,8 +506,13 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		if form, err := b.trip(s); form != nil || err != nil {
 			return form, err
 		}
-		if s.Choice == srd521.StoryStride {
+		switch {
+		case s.Choice == srd521.StoryStride:
 			return b.stride(s), nil
+		case s.Choice == srd521.StoryBlinkBack:
+			return b.blinkBack(), nil
+		case spell.ID == srd521.EtherealnessSpell && s.Choice == srd521.StoryEnd:
+			return b.comeBack(), nil
 		}
 		return b.story(s), nil
 	}

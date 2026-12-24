@@ -83,6 +83,9 @@ type StoryMagic struct {
 	Chest  uuid.UUID `json:"chest_id,omitzero"`
 	// To is where a plant linked by Transport via Plants leads.
 	To *TripPlace `json:"to,omitempty"`
+	// Ethereal are the creatures Etherealness holds on the Ethereal Plane, the
+	// caster among them.
+	Ethereal []EtherealOne `json:"ethereal,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -97,7 +100,7 @@ func (m StoryMagic) Ended(now int) bool { return m.Until > 0 && now >= m.Until }
 
 // left is how long it lasts, in words, or "" where the caster can't know.
 func (m StoryMagic) left(now int) string {
-	if m.Until == 0 || m.Spell == srd521.SecretChestSpell {
+	if m.Until <= now || m.Spell == srd521.SecretChestSpell {
 		return ""
 	}
 	return srd521.TimeLeft(m.Until - now)
@@ -124,7 +127,21 @@ func (m StoryMagic) label(now int) string {
 	if m.To != nil {
 		out += " (to " + m.To.Name + ")"
 	}
+	if with := m.company(); with != "" {
+		out += ", with " + with
+	}
 	return out
+}
+
+// company names whom Etherealness holds besides its caster, or "".
+func (m StoryMagic) company() string {
+	names := []string{}
+	for _, one := range m.Ethereal {
+		if !one.Caster {
+			names = append(names, one.Name)
+		}
+	}
+	return joinNames(names)
 }
 
 // line tells the storyteller about it, as what the character has.
@@ -133,6 +150,9 @@ func (m StoryMagic) line(now int, here bool) string {
 	out := "has cast " + spell.Label
 	if left := m.left(now); left != "" {
 		out += ", which lasts " + left + " more"
+	}
+	if m.Spell == srd521.EtherealnessSpell && !slices.ContainsFunc(m.Ethereal, func(o EtherealOne) bool { return o.Caster }) {
+		return out + ". The character has left the Ethereal Plane since. The spell still holds " + m.company() + " there"
 	}
 	if !here {
 		out += ", at " + m.Place + " and not where the character is now"
@@ -157,6 +177,8 @@ func (m StoryMagic) line(now int, here bool) string {
 		out += " The chest is in this world now."
 	case m.Spell == srd521.CreationSpell:
 		out += " It is already there: don't give it as an item."
+	case m.company() != "":
+		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
 	return strings.TrimSuffix(out, ".")
 }
@@ -193,6 +215,8 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 			}
 			m.Until = held.ExpiresAt
 		case m.Hidden:
+		case m.Spell == srd521.BlinkSpell && now == m.Until:
+			// The turn on which its caster last comes back.
 		case m.Until == 0 && !spell.Dispelled, m.Ended(now):
 			continue
 		}
@@ -360,8 +384,8 @@ type StoryPlan struct {
 	// Ruling is the storyteller's answer, for a spell that asks one.
 	Ruling *storyRuling
 	// Live are the caster's live story spells, and Place where they are now.
-	Live  []StoryMagic
-	Place string
+	Live         []StoryMagic
+	Place, Plane string
 	// Replica is Secret Chest's second component.
 	Replica *CohortMaterial
 	Rooms   []string
@@ -369,13 +393,17 @@ type StoryPlan struct {
 	// a fight.
 	Trip    *TripPlan
 	Landing *Teleport
+	// Return is where a caster who ends Etherealness comes back.
+	Return *etherealReturn
 }
 
 // rules says what a casting or a later use does, for its preview.
 func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) string {
 	switch choice {
 	case srd521.StoryEnd:
-		return "End it now. It takes no action."
+		return "End it now. It takes no action." + p.Return.rules()
+	case srd521.StoryBlinkBack:
+		return "You are back from the Ethereal Plane. Choose a free space that you can see within 10 feet of the one you left, before you do anything else this turn."
 	case srd521.StoryCommand:
 		return "As a Bonus Action you command your servant to move up to 15 feet and interact with an object. Say in the story what it does."
 	case srd521.StoryRecall:
@@ -443,7 +471,7 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	story := &StoryPlan{Spell: spell, Live: StoryMagicOn(pc.Stats, pc.CurrentLocationID, now), Rooms: storyRooms(pc.Stats)}
 	plan.Story = story
-	if err := database.QueryRow(ctx, `SELECT name FROM locations WHERE id=$1 AND campaign_id=$2`, *pc.CurrentLocationID, campaign.ID).Scan(&story.Place); err != nil {
+	if err := database.QueryRow(ctx, `SELECT name,COALESCE(properties->>'`+srd521.PlaneKey+`','') FROM locations WHERE id=$1 AND campaign_id=$2`, *pc.CurrentLocationID, campaign.ID).Scan(&story.Place, &story.Plane); err != nil {
 		return "", fmt.Errorf("read the location: %w", err)
 	}
 	if srd521.StoryUse(plan.Choice) {
@@ -471,13 +499,19 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		case len(plan.Targets) == 0:
 			return "No " + spell.Label + " of yours is there for that.", nil
 		}
+		if blocked, err := prepareEtherealUse(ctx, database, campaign, pc, plan); blocked != "" || err != nil {
+			return blocked, err
+		}
 	} else {
 		plan.Targets = []CohortTarget{self}
+		if srd521.GoesEthereal(spell.ID) && !srd521.BordersEthereal(story.Plane) {
+			return "The Ethereal Plane doesn't border the " + srd521.PlaneName(story.Plane) + ", where you are. Cast here, the spell would end at once.", nil
+		}
 		if blocked, err := prepareStoryMaterials(ctx, database, campaign, pc, plan, lock); blocked != "" || err != nil {
 			return blocked, err
 		}
 	}
-	if trip, ok := spell.Trip(storyChoice(plan.Choice)); ok {
+	if trip, ok := spell.Trip(storyChoice(plan.Choice), max(spell.Level, slot)); ok {
 		blocked, err := prepareTrip(ctx, database, campaign, pc, plan, trip, lock)
 		if plan.Choice == srd521.StoryStep && story.Trip != nil && len(plan.Targets) == 1 {
 			for _, m := range story.Live {
@@ -593,7 +627,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.

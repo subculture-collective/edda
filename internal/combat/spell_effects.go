@@ -78,7 +78,12 @@ func (f *WebFire) BurnsOut(round, turn int) bool {
 }
 
 // TurnKey names the current turn, for once-per-turn records.
-func (e *Encounter) TurnKey() string { return fmt.Sprintf("%d-%d", e.Round, e.Turn) }
+func (e *Encounter) TurnKey() string {
+	if e.Extra > 0 {
+		return fmt.Sprintf("%d-%d-%d", e.Round, e.Turn, e.Extra)
+	}
+	return fmt.Sprintf("%d-%d", e.Round, e.Turn)
+}
 
 // Zones lists the live zones: the Concentration's and the Ground one.
 func (e *Encounter) Zones() []*SpellZone {

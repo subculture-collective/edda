@@ -195,6 +195,13 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, "is in the shape of a "+strings.ToLower(form.Name)+" (Wild Shape): it keeps its mind and can still speak")
 		}
 	}
+	held, err := etherealCompanyLine(ctx, database, campaign, actor)
+	if err != nil {
+		return nil, err
+	}
+	if held != "" {
+		out = append(out, held)
+	}
 	story, err := storyMagicLines(ctx, database, campaign, actor, now)
 	return append(out, story...), err
 }

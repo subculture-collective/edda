@@ -94,8 +94,9 @@ type StorySpell struct {
 	Once bool
 }
 
-// storySpells are the spells that change the scene, and the travel spells.
-var storySpells = slices.Concat(sceneSpells, travelSpells)
+// storySpells are the spells that change the scene, the travel spells and those
+// that take the caster out of the world.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -316,6 +317,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryStep, "Step through the plant (5 feet of movement)")
 	case TreeStrideSpell:
 		use(StoryStride, "Go from one tree to another (10 feet of movement, once a turn)")
+	case BlinkSpell:
+		use(StoryBlinkBack, "Come back to another space within 10 feet (no action)")
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -328,7 +331,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack:
 		return true
 	}
 	return false

@@ -35,5 +35,5 @@ func (e *Encounter) Hurled(id uuid.UUID) bool {
 // can target it.
 func (e *Encounter) Away(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "")
+	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "" || a.Player && e.Blinked)
 }

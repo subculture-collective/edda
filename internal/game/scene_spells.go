@@ -63,8 +63,14 @@ func SpentScene(spell, choice string) string {
 		return srd521.SteedSceneKey
 	}
 	if story, ok := srd521.StorySpellByID(spell); ok {
-		if _, travels := story.Trip(storyChoice(choice)); travels {
+		if _, travels := story.Trip(storyChoice(choice), 0); travels {
 			return travelKey
+		}
+		switch {
+		case spell == srd521.EtherealnessSpell && choice == srd521.StoryEnd:
+			return returnKey
+		case choice == srd521.StoryBlinkBack:
+			return blinkKey
 		}
 		if story.StoryAsks(choice) {
 			return storyRulingKey
@@ -114,7 +120,7 @@ func (b *sceneBuilder) creatures(feet int) ([]CohortTarget, []SceneOption, map[u
 	for _, t := range found {
 		o := SceneOption{ID: t.ID.String(), Label: t.Name}
 		d := b.feet(t)
-		if d > feet {
+		if d > feet || b.apart(t.ID) {
 			continue
 		}
 		if t.Kind == "self" {

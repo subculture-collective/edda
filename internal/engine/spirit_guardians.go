@@ -307,7 +307,11 @@ func (r *emanationRun) endTurn(ctx context.Context, encounter *combat.Encounter)
 	if err := r.areaTurnEnd(ctx, encounter); err != nil {
 		return err
 	}
+	if err := r.blink(ctx, encounter); err != nil {
+		return err
+	}
 	encounter.Advance()
+	r.turnStarts(encounter)
 	r.halved = ""
 	return r.areaTurnStart(ctx, encounter)
 }
