@@ -251,12 +251,17 @@ func (e *Encounter) EndTurnEffect(id string, target uuid.UUID) bool {
 		a.Dancing = false
 	}
 	if a := e.actor(target); a != nil && t.Kind == TurnEffectHaste {
+		before := actorSpeed(*a)
 		a.HasteSpell = false
+		// Ending on the creature's own turn takes back the action and the
+		// extra movement Haste gave that turn.
 		if e.Status == "active" && e.Active().ID == target {
 			e.Budget.HasteAction = false
+			e.Budget.Movement = max(0, e.Budget.Movement-(before-actorSpeed(*a)))
 		}
-		// Whatever ends Haste washes lethargy over a creature still standing.
-		if a.HP > 0 && !slices.Contains(e.LethargyDue, target) {
+		// Whatever ends Haste washes lethargy over a creature still standing,
+		// unless a potion gave it.
+		if t.Choice != HasteFromPotion && a.HP > 0 && !slices.Contains(e.LethargyDue, target) {
 			e.LethargyDue = append(slices.Clone(e.LethargyDue), target)
 		}
 	}

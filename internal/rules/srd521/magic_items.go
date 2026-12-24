@@ -230,13 +230,10 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 		}
 	}
 	if m.Family == GiantStrengthBeltID {
-		words := strings.Split(m.Variant, "-")
-		for i, word := range words {
-			if word != "or" {
-				words[i] = titleWord(word)
-			}
-		}
-		m.Name = "Belt of " + strings.Join(words, " ") + " Giant Strength"
+		m.Name = "Belt of " + giantName(m.Variant) + " Giant Strength"
+	}
+	if m.Family == PotionOfGiantStrengthID || m.Family == PotionOfResistanceID && slices.Contains(itemResistances, m.Resistance) {
+		m.Name = potionName(m.Family, m.Variant, m.Resistance)
 	}
 	return m, true
 }
@@ -335,13 +332,16 @@ func (m MagicItem) handItem() (HandItem, bool) {
 func (m MagicItem) Playable() bool {
 	_, worn := m.worn()
 	_, held := m.handItem()
-	return worn || held || IsSpellItem(m.Family) || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
+	_, potion := m.potion()
+	return worn || held || potion || IsSpellItem(m.Family) || m.Family == healingPotionSlug || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
 }
 
-// Usable reports an item with an action of its own: the Ring of Jumping's
-// spell, the Wand of Magic Detection's and a Flame Tongue's flames.
+// Usable reports an item with an action of its own: a potion or an oil, the
+// Ring of Jumping's spell, the Wand of Magic Detection's and a Flame Tongue's
+// flames.
 func (m MagicItem) Usable() bool {
-	return m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
+	_, potion := m.potion()
+	return potion || m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
 }
 
 // WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
@@ -372,6 +372,12 @@ func (m MagicItem) Gives() string {
 	}
 	if w, ok := weaponItems[m.Family]; ok {
 		return w.text(m)
+	}
+	if p, ok := m.potion(); ok {
+		if p.Apply > 0 {
+			return "applied to its target, it gives " + p.Gives()
+		}
+		return "whoever drinks it gets " + p.Gives()
 	}
 	if e, ok := m.worn(); ok {
 		switch {
@@ -551,14 +557,8 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 		if i.effect.raise > 0 {
 			score = min(iounHighest, own.Score+i.effect.raise)
 		}
-		if score > own.Score {
-			if sheet.ownScores == nil {
-				sheet.ownScores = map[string]int{}
-			}
-			if _, set := sheet.ownScores[i.effect.ability]; !set {
-				sheet.ownScores[i.effect.ability] = own.Score
-			}
-			shiftAbility(sheet, i.effect.ability, score, fmt.Sprintf("%s: %s %d", i.Name, abilityLabels[i.effect.ability], score), source)
+		if i.effect.ability != "" {
+			sheet.setScore(i.effect.ability, score, i.Name, source)
 		}
 		applyWornBonuses(sheet, i, source)
 		if i.effect.resist || i.effect.damage != "" {
@@ -593,7 +593,7 @@ func setAsideWornItems(sheet *CharacterSheet) {
 			return false
 		}
 		_, worn := wornEffects[family]
-		return worn || family == GiantStrengthBeltID || family == IounStoneID || family == magicArmorFamily || family == magicShieldFamily
+		return worn || family == GiantStrengthBeltID || family == PotionOfGiantStrengthID || family == IounStoneID || family == magicArmorFamily || family == magicShieldFamily
 	}
 	without := func(v Value) Value {
 		if !slices.ContainsFunc(v.Derivation, item) {

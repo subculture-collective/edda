@@ -23,6 +23,9 @@ const (
 	// (EncounterActor.HasteSpell), +2 Armor Class, Advantage on Dexterity
 	// saving throws and a limited extra action. Concentration.
 	TurnEffectHaste = "haste"
+	// HasteFromPotion is the Choice of a Potion of Speed's Haste, which takes no
+	// Concentration and leaves no lethargy.
+	HasteFromPotion = "potion"
 	// TurnEffectLethargy is the wave of lethargy that follows Haste: Choice is
 	// the Incapacitated instance it gave, and the actor's Speed is 0 (
 	// EncounterActor.Lethargic). It ends as the creature's next turn ends.

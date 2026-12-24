@@ -78,8 +78,9 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 		for _, alias := range equipmentAliases[base.Name] {
 			spellings = append(spellings, strings.Replace(item.Name, base.Name, alias, 1))
 		}
-		if one, other, both := strings.Cut(item.Variant, "-or-"); both && item.Family == GiantStrengthBeltID {
-			spellings = append(spellings, "Belt of "+one+" Giant Strength", "Belt of "+other+" Giant Strength")
+		if one, other, both := strings.Cut(item.Variant, "-or-"); both && (item.Family == GiantStrengthBeltID || item.Family == PotionOfGiantStrengthID) {
+			kind, _, _ := strings.Cut(item.Name, " of ")
+			spellings = append(spellings, kind+" of "+one+" Giant Strength", kind+" of "+other+" Giant Strength")
 		}
 		for _, spelling := range spellings {
 			key := EquipmentNameKey(spelling)
@@ -104,7 +105,7 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 		}
 	}
 	for _, listing := range listings {
-		if listing.Rarity == "common" || magicGiftLevels[listing.Rarity] == 0 {
+		if listing.Rarity == "common" && listing.family == healingPotionSlug || magicGiftLevels[listing.Rarity] == 0 {
 			continue
 		}
 		bases := []EquipmentListing{{}}
@@ -115,8 +116,11 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 			})
 		}
 		types := []string{""}
-		if family := rowSlug(listing.Identity); family == RingOfResistanceID || family == ArmorOfResistanceID {
+		switch rowSlug(listing.Identity) {
+		case RingOfResistanceID, ArmorOfResistanceID:
 			types = itemResistances
+		case PotionOfResistanceID:
+			types = append(types, itemResistances...)
 		}
 		for _, base := range bases {
 			for _, resists := range types {
@@ -168,6 +172,8 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 			return MagicGift{}, true, fmt.Errorf("name the damage type of %s, such as Ring of Fire Resistance or Chain Mail of Cold Resistance", listing.Name)
 		case GiantStrengthBeltID:
 			return MagicGift{}, true, fmt.Errorf("name the giant, such as Belt of Hill Giant Strength")
+		case PotionOfGiantStrengthID:
+			return MagicGift{}, true, fmt.Errorf("name the giant, such as Potion of Hill Giant Strength")
 		case SpellScrollID:
 			return MagicGift{}, true, fmt.Errorf("name the scroll's spell, such as Spell Scroll of Fireball")
 		case MagicWeaponFamily, magicArmorFamily:
@@ -186,14 +192,15 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 func PlayedMagicItems() string {
 	names := []string{
 		"+1, +2 or +3 and a weapon, a suit of armor, a Shield or Wand of the War Mage (+1 Longsword)", "Mithral or Adamantine and a suit of armor (Mithral Chain Mail)", "Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing",
-		"Greater, Superior or Supreme Healing Potion", "Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once", "Belt of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength",
+		"Greater, Superior or Supreme Healing Potion", "Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once", "Belt or Potion of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength", "Potion of Resistance, whose damage type is rolled when it is drunk, or Potion of Fire Resistance or of another type",
 		"a named weapon: " + weaponItemNames() + ", or the same with another weapon the item can be made from",
 	}
 	gifts, _ := magicGifts()
 	single := map[string]bool{}
 	for _, gift := range gifts {
 		item := gift.Item
-		if item.Name == item.Listing.Name && gift.Permanent() && item.Family != GiantStrengthBeltID && item.Family != MagicWeaponFamily {
+		_, potion := item.potion()
+		if item.Name == item.Listing.Name && (gift.Permanent() || potion && item.Family != PotionOfResistanceID) && item.Family != GiantStrengthBeltID && item.Family != MagicWeaponFamily {
 			single[item.Name] = true
 		}
 	}

@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 154 | 63 | 296 | 513 |
-| Mechanic keys | 205 | 283 | 847 | 1,335 |
+| Variants | 170 | 66 | 277 | 513 |
+| Mechanic keys | 228 | 298 | 809 | 1,335 |
 
 What runs today:
 
@@ -71,6 +71,12 @@ What runs today:
 - **Potions of Healing** (I31): all four are partial. Edda doesn't play an
   Unconscious or unwilling NPC target, an NPC's own potion or an ally inside an
   encounter, and a bought Superior or Supreme potion can't be drunk.
+- **Potions and oils** (I31–I33,
+  [item-activation.md](../item-activation.md#potions-and-oils)):
+  - supported: Elixir of Health and the Potions of Diminution, Flying, Giant
+    Strength (all five), Growth, Heroism, Invisibility, Invulnerability, Resistance,
+    Speed, Vitality and Water Breathing;
+  - partial: Potion of Climbing, Oil of Sharpness and Oil of Slipperiness.
 - **Magic items** ([item-activation.md](../item-activation.md)):
   - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
     Protection, Ring of Jumping, Headband of Intellect, Gauntlets of Ogre Power,

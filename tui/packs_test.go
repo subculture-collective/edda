@@ -25,6 +25,10 @@ func (m *packMock) PreviewPack(_ context.Context, _, id uuid.UUID) (*game.Action
 	return &game.ActionPreview{Available: true, ExpectedRevision: "revision", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + ":unpack"}}, nil
 }
 func (m *packMock) PreviewItemUse(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
+	if id == sharpness {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "oil", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String()},
+			SourceIDs: []string{srd521.OilOfSharpnessSource}, Targets: []game.ActionTarget{{ID: blade, Label: "Longsword"}}, Options: []string{"Coat a weapon."}}, nil
+	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "ring", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String()}}, nil
 }
 
@@ -37,6 +41,9 @@ func (m *packMock) PreviewAttune(_ context.Context, _, id uuid.UUID, end bool) (
 }
 
 var drinker, ally = uuid.New(), uuid.New()
+
+// sharpness is an Oil of Sharpness, and blade the weapon it can coat.
+var sharpness, blade = uuid.New(), uuid.New()
 
 func (m *packMock) PreviewPotion(_ context.Context, _, id uuid.UUID) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "potion", Intent: game.ActionIntent{ActorID: drinker, Kind: srd521.ConsumableUse, EntryID: id.String()},
@@ -57,6 +64,8 @@ func TestTUIMagicItems(t *testing.T) {
 		{"/unattune " + id, "/confirm-attune", srd521.ItemUnattune, uuid.Nil},
 		{"/drink " + id, "/confirm-drink", srd521.ConsumableUse, drinker},
 		{"/drink " + id + " " + ally.String(), "/confirm-drink", srd521.ConsumableUse, ally},
+		{"/item " + id, "/confirm-item", srd521.ItemUse, uuid.Nil},
+		{"/item " + sharpness.String() + " " + blade.String(), "/confirm-item", srd521.ItemUse, blade},
 	} {
 		m.requests = nil
 		for _, input := range []string{c.send, c.confirm} {
@@ -67,9 +76,16 @@ func TestTUIMagicItems(t *testing.T) {
 				a = model.(App)
 			}
 		}
-		if len(m.requests) != 1 || m.requests[0].Intent.Kind != c.kind || m.requests[0].Intent.EntryID != id || m.requests[0].TargetID != c.target || a.records.pack != nil {
+		if len(m.requests) != 1 || m.requests[0].Intent.Kind != c.kind || m.requests[0].Intent.EntryID != strings.Fields(c.send)[1] || m.requests[0].TargetID != c.target || a.records.pack != nil {
 			t.Fatalf("%s: %+v", c.send, m.requests)
 		}
+	}
+	// An Oil of Sharpness lists the weapons it can coat before it asks.
+	model, cmd := a.Update(narrative.SubmitMsg{Input: "/item " + sharpness.String()})
+	a = model.(App)
+	model, _ = a.Update(cmd())
+	if a = model.(App); a.records.pack != nil || !strings.Contains(a.View(), "Known weapon targets: Longsword ("+blade.String()+")") {
+		t.Fatalf("no weapon chosen: %+v", a.records.pack)
 	}
 }
 

@@ -406,7 +406,7 @@ func spendRestHitDice(b *Build, sheet *CharacterSheet, spend, sides int, r *Effe
 		if r.HPAfter >= sheet.MaxHP.Value {
 			break
 		}
-		v := dice.Intn(sides)
+		v := sheet.HitDice(dice).Intn(sides)
 		if v < 0 || v >= sides {
 			return fmt.Errorf("invalid d%d", sides)
 		}

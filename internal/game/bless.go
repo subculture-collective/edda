@@ -31,8 +31,32 @@ type BlessEffect struct {
 
 // ReadBlessEffect chooses the latest live Bless cast on recipient by persisted
 // cast order: equal casts never stack, and an earlier cast applies again when a
-// later one ends first. The caster's saved Concentration is the authority.
+// later one ends first. The caster's saved Concentration is the authority. A
+// Potion of Heroism gives the same effect without one.
 func ReadBlessEffect(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (*BlessEffect, error) {
+	cast, err := readBlessCast(ctx, database, campaign, recipient, now)
+	if err != nil || cast != nil {
+		return cast, err
+	}
+	potions, err := ReadPotions(ctx, database, campaign, recipient, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range potions {
+		if p.Spell != srd521.BlessSpell {
+			continue
+		}
+		id, err := uuid.Parse(p.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &BlessEffect{ID: id, CasterID: recipient, StartedAt: p.StartedAt, ExpiresAt: p.ExpiresAt}, nil
+	}
+	return nil, nil
+}
+
+// readBlessCast is the latest live cast.
+func readBlessCast(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (*BlessEffect, error) {
 	rows, err := database.Query(ctx, `SELECT c.id,c.caster_id,c.started_at,c.expires_at FROM concentration_casts c JOIN concentration_recipients r ON r.cast_id=c.id JOIN player_characters p ON p.id=c.caster_id AND p.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND r.recipient_id=$2 AND c.spell='bless' AND c.started_at<=$3 AND c.expires_at>$3 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,id}'=c.id::text AND p.stats#>>'{srd521,casting,concentration,spell}'='bless' ORDER BY c.cast_order DESC LIMIT 1`, campaign, recipient, now)
 	if err != nil {
 		return nil, err

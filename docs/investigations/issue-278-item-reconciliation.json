@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 296,
-   "supported": 154,
-   "partial": 63
+   "unavailable": 277,
+   "supported": 170,
+   "partial": 66
   },
   "mechanic_keys": {
-   "unavailable": 847,
-   "partial": 283,
-   "supported": 205
+   "unavailable": 809,
+   "partial": 298,
+   "supported": 228
   }
  },
  "deduplication": {
@@ -653,27 +653,13 @@
    "title": "Healing and strengthening potions",
    "scope": "Greater, Superior and Supreme Potions of Healing and the basic potion's gaps, Potions of Giant Strength, Heroism, Invulnerability, Resistance, Speed and Vitality, and the Elixir of Health.",
    "records": [
-    "srd-5.2.1:content/items/elixir-of-health/variant/standard",
-    "srd-5.2.1:content/items/potion-of-giant-strength/variant/hill",
-    "srd-5.2.1:content/items/potion-of-giant-strength/variant/frost-or-stone",
-    "srd-5.2.1:content/items/potion-of-giant-strength/variant/fire",
-    "srd-5.2.1:content/items/potion-of-giant-strength/variant/cloud",
-    "srd-5.2.1:content/items/potion-of-giant-strength/variant/storm",
-    "srd-5.2.1:content/items/potion-of-heroism/variant/standard",
-    "srd-5.2.1:content/items/potion-of-invulnerability/variant/standard",
-    "srd-5.2.1:content/items/potion-of-resistance/variant/standard",
-    "srd-5.2.1:content/items/potion-of-speed/variant/standard",
-    "srd-5.2.1:content/items/potion-of-vitality/variant/standard",
     "srd-5.2.1:content/items/potion-of-healing/variant/basic",
     "srd-5.2.1:content/items/potion-of-healing/variant/greater",
     "srd-5.2.1:content/items/potion-of-healing/variant/superior",
     "srd-5.2.1:content/items/potion-of-healing/variant/supreme"
    ],
    "pages": [
-    99,
-    220,
-    235,
-    236
+    99
    ]
   },
   {
@@ -682,16 +668,10 @@
    "scope": "Climbing, Diminution, Flying, Gaseous Form, Growth, Invisibility and Water Breathing for their durations.",
    "records": [
     "srd-5.2.1:content/items/potion-of-climbing/variant/standard",
-    "srd-5.2.1:content/items/potion-of-diminution/variant/standard",
-    "srd-5.2.1:content/items/potion-of-flying/variant/standard",
-    "srd-5.2.1:content/items/potion-of-gaseous-form/variant/standard",
-    "srd-5.2.1:content/items/potion-of-growth/variant/standard",
-    "srd-5.2.1:content/items/potion-of-invisibility/variant/standard",
-    "srd-5.2.1:content/items/potion-of-water-breathing/variant/standard"
+    "srd-5.2.1:content/items/potion-of-gaseous-form/variant/standard"
    ],
    "pages": [
-    235,
-    236
+    235
    ]
   },
   {
@@ -3520,13 +3500,24 @@
     "condition.end-paralyzed",
     "condition.end-poisoned"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/engine/potions.go:potionCures"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsThatCure"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/elven-chain/variant/standard",
@@ -6040,7 +6031,28 @@
     "effect.plus-3-weapon",
     "effect.plus-3-ammunition"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:SharpenedKeys",
+     "internal/engine/potions.go:sharpenWeapon"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestOilOfSharpnessWeapons"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationOilOfSharpness"
+    ]
+   },
+   "gaps": [
+    "Ammunition can't be coated, and neither can one weapon of a stack."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I33",
@@ -6064,7 +6076,25 @@
     "area.square-10-foot",
     "spell.effect-grease"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationOilOfSlipperiness"
+    ]
+   },
+   "gaps": [
+    "Pouring it on the ground for the effect of Grease is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I33",
@@ -6351,7 +6381,25 @@
     "duration.1-hour",
     "check.strength-athletics-advantage-climbing"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock"
+    ]
+   },
+   "gaps": [
+    "Its Advantage on Strength (Athletics) checks to climb is told and not applied: Edda has no check for climbing."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I32",
@@ -6372,13 +6420,26 @@
     "duration.1d4-hours",
     "spell.no-concentration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/game/spell_cohort_effects.go:ReadCohortEffects",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionSpells"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-flying/variant/standard",
@@ -6394,13 +6455,26 @@
     "movement.hover",
     "movement.fall-when-ends-in-air"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/game/spell_cohort_effects.go:ReadCohortEffects",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionSpells"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfFlying"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-gaseous-form/variant/standard",
@@ -6437,13 +6511,27 @@
     "duration.1-hour",
     "effect.none-at-or-above-score"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet",
+     "internal/rules/srd521/potions_test.go:TestPotionOfGiantStrengthInWildShape"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfGiantStrength"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-giant-strength/variant/frost-or-stone",
@@ -6458,13 +6546,27 @@
     "duration.1-hour",
     "effect.none-at-or-above-score"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet",
+     "internal/rules/srd521/potions_test.go:TestPotionOfGiantStrengthInWildShape"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfGiantStrength"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-giant-strength/variant/fire",
@@ -6479,13 +6581,27 @@
     "duration.1-hour",
     "effect.none-at-or-above-score"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet",
+     "internal/rules/srd521/potions_test.go:TestPotionOfGiantStrengthInWildShape"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfGiantStrength"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-giant-strength/variant/cloud",
@@ -6500,13 +6616,27 @@
     "duration.1-hour",
     "effect.none-at-or-above-score"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet",
+     "internal/rules/srd521/potions_test.go:TestPotionOfGiantStrengthInWildShape"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfGiantStrength"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-giant-strength/variant/storm",
@@ -6521,13 +6651,27 @@
     "duration.1-hour",
     "effect.none-at-or-above-score"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet",
+     "internal/rules/srd521/potions_test.go:TestPotionOfGiantStrengthInWildShape"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfGiantStrength"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-growth/variant/standard",
@@ -6542,13 +6686,26 @@
     "duration.10-minutes",
     "spell.no-concentration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/game/spell_cohort_effects.go:ReadCohortEffects",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionSpells"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfGrowth"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-heroism/variant/standard",
@@ -6564,13 +6721,26 @@
     "spell.effect-bless",
     "spell.no-concentration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/game/bless.go:ReadBlessEffect",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfHeroism",
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfHeroismKeepsOtherTemporaryHitPoints"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-invisibility/variant/standard",
@@ -6585,13 +6755,27 @@
     "duration.1-hour",
     "effect.ends-early-on-attack-damage-or-spell"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/game/spell_cohort_effects.go:ReadCohortEffects",
+     "internal/db/campaign_time.go:ExpirePotions",
+     "internal/engine/potions.go:endPotionInvisibility"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionSpells"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfInvisibility"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-invulnerability/variant/standard",
@@ -6605,13 +6789,26 @@
     "defense.resistance-all-damage",
     "duration.1-minute"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-longevity/variant/standard",
@@ -6692,13 +6889,26 @@
     "table.damage-type-1d10",
     "duration.1-hour"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-speed/variant/standard",
@@ -6714,13 +6924,24 @@
     "spell.no-concentration",
     "spell.no-lethargy"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/combat/shield_test.go:TestPotionHasteLeavesNoLethargy"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfSpeed"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-vitality/variant/standard",
@@ -6736,13 +6957,26 @@
     "hit-dice.maximum-healing",
     "duration.24-hours"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/engine/potions.go:potionCures"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionsOnTheSheet"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsThatCure",
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionOfVitalityHitDice"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-water-breathing/variant/standard",
@@ -6756,13 +6990,23 @@
     "movement.breathe-underwater",
     "duration.24-hours"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords"
+    ],
+    "integration": [
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/quarterstaff-of-the-acrobat/variant/standard",
@@ -16867,7 +17111,7 @@
    "owners": []
   },
   "ability.strength-score-set-by-giant-type": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-giant-strength/variant/hill",
     "potion-of-giant-strength/variant/frost-or-stone",
@@ -16875,9 +17119,7 @@
     "potion-of-giant-strength/variant/cloud",
     "potion-of-giant-strength/variant/storm"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "ability.wisdom": {
    "status": "partial",
@@ -16910,7 +17152,7 @@
    ]
   },
   "action.apply-1-minute": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
@@ -16919,7 +17161,7 @@
    ]
   },
   "action.apply-10-minutes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
@@ -17706,7 +17948,7 @@
    ]
   },
   "area.square-10-foot": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
@@ -18537,7 +18779,7 @@
    ]
   },
   "check.strength-athletics-advantage-climbing": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-climbing/variant/standard"
    ],
@@ -18689,41 +18931,33 @@
    ]
   },
   "condition.end-blinded": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "elixir-of-health/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "condition.end-deafened": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "elixir-of-health/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "condition.end-paralyzed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "elixir-of-health/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "condition.end-poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "elixir-of-health/variant/standard",
     "potion-of-vitality/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "condition.exhaustion": {
    "status": "partial",
@@ -18781,7 +19015,7 @@
    ]
   },
   "condition.invisible": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cloak-of-invisibility/variant/standard",
     "dust-of-disappearance/variant/standard",
@@ -18790,7 +19024,6 @@
    ],
    "owners": [
     "I38",
-    "I32",
     "I29"
    ]
   },
@@ -18837,13 +19070,11 @@
    ]
   },
   "condition.remove-exhaustion-levels": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-vitality/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "condition.restrained": {
    "status": "unavailable",
@@ -20214,13 +20445,11 @@
    ]
   },
   "cure.magical-contagions": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "elixir-of-health/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "d20.advantage-while-in-light": {
    "status": "unavailable",
@@ -21244,13 +21473,11 @@
    ]
   },
   "defense.resistance-all-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-invulnerability/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "defense.resistance-bludgeoning-piercing-slashing": {
    "status": "unavailable",
@@ -21328,7 +21555,6 @@
     "ring-of-resistance/variant/standard"
    ],
    "owners": [
-    "I31",
     "I28"
    ]
   },
@@ -21491,7 +21717,6 @@
    "owners": [
     "I33",
     "I32",
-    "I31",
     "I25",
     "I41",
     "I34"
@@ -21511,30 +21736,26 @@
    "owners": [
     "I21",
     "I42",
-    "I31",
     "I29",
     "I24"
    ]
   },
   "duration.10-minutes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-growth/variant/standard",
     "potion-of-mind-reading/variant/standard"
    ],
    "owners": [
-    "I32",
     "I33"
    ]
   },
   "duration.1d4-hours": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-diminution/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "duration.200-days-divided-by-creatures": {
    "status": "unavailable",
@@ -21546,15 +21767,12 @@
    ]
   },
   "duration.24-hours": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-vitality/variant/standard",
     "potion-of-water-breathing/variant/standard"
    ],
-   "owners": [
-    "I31",
-    "I32"
-   ]
+   "owners": []
   },
   "duration.2d4-minutes": {
    "status": "unavailable",
@@ -21566,7 +21784,7 @@
    ]
   },
   "duration.8-hours": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-slipperiness/variant/standard",
     "rod-of-rulership/variant/standard"
@@ -21786,13 +22004,11 @@
    ]
   },
   "effect.ends-early-on-attack-damage-or-spell": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-invisibility/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "effect.ends-on-removal-or-bonus-action": {
    "status": "unavailable",
@@ -21976,7 +22192,7 @@
    ]
   },
   "effect.none-at-or-above-score": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-giant-strength/variant/hill",
     "potion-of-giant-strength/variant/frost-or-stone",
@@ -21984,9 +22200,7 @@
     "potion-of-giant-strength/variant/cloud",
     "potion-of-giant-strength/variant/storm"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "effect.obeys-commands-1-hour": {
    "status": "unavailable",
@@ -22025,7 +22239,7 @@
    ]
   },
   "effect.plus-3-ammunition": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
@@ -22034,7 +22248,7 @@
    ]
   },
   "effect.plus-3-weapon": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
@@ -22303,13 +22517,11 @@
    ]
   },
   "hit-dice.maximum-healing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-vitality/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "hit-points.maximum-plus-1-per-level": {
    "status": "unavailable",
@@ -22321,13 +22533,11 @@
    ]
   },
   "hit-points.temporary-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-heroism/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "hit-points.temporary-equal-to-necrotic-damage": {
    "status": "supported",
@@ -25950,14 +26160,13 @@
    ]
   },
   "movement.breathe-underwater": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "cloak-of-the-manta-ray/variant/standard",
     "potion-of-water-breathing/variant/standard"
    ],
    "owners": [
-    "I35",
-    "I32"
+    "I35"
    ]
   },
   "movement.climb-speed-equals-speed": {
@@ -25991,13 +26200,11 @@
    ]
   },
   "movement.fall-when-ends-in-air": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-flying/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "movement.float-4-inches": {
    "status": "unavailable",
@@ -26054,13 +26261,11 @@
    ]
   },
   "movement.hover": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-flying/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "movement.hover-and-fly": {
    "status": "unavailable",
@@ -27202,7 +27407,7 @@
    ]
   },
   "speed.climb-equal-to-speed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-climbing/variant/standard"
    ],
@@ -27220,13 +27425,11 @@
    ]
   },
   "speed.fly-equal-to-speed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-flying/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "speed.ignores-carrying-and-heavy-armor-reduction": {
    "status": "unavailable",
@@ -27798,13 +28001,11 @@
    ]
   },
   "spell.effect-bless": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-heroism/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "spell.effect-clairvoyance": {
    "status": "unavailable",
@@ -27825,22 +28026,18 @@
    ]
   },
   "spell.effect-enlarge-reduce-enlarge": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-growth/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "spell.effect-enlarge-reduce-reduce": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-diminution/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "spell.effect-etherealness": {
    "status": "unavailable",
@@ -27852,7 +28049,7 @@
    ]
   },
   "spell.effect-freedom-of-movement": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
@@ -27870,7 +28067,7 @@
    ]
   },
   "spell.effect-grease": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
@@ -27879,13 +28076,11 @@
    ]
   },
   "spell.effect-haste": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-speed/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "spell.etherealness": {
    "status": "unavailable",
@@ -27989,7 +28184,7 @@
    ]
   },
   "spell.no-concentration": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "potion-of-clairvoyance/variant/standard",
     "potion-of-diminution/variant/standard",
@@ -28001,18 +28196,15 @@
    ],
    "owners": [
     "I33",
-    "I32",
-    "I31"
+    "I32"
    ]
   },
   "spell.no-lethargy": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-speed/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "spell.no-material-components": {
    "status": "supported",
@@ -28453,13 +28645,11 @@
    ]
   },
   "table.damage-type-1d10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-resistance/variant/standard"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "table.damage-type-and-gemstone-1d10": {
    "status": "partial",
@@ -28559,7 +28749,7 @@
    ]
   },
   "target.nonmagical-slashing-or-piercing": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],

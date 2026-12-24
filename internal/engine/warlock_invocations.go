@@ -52,7 +52,7 @@ func lifedrinkerHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		return " Lifedrinker: you have no Hit Die to spend, so nothing heals.", nil
 	}
 	sides := srd521.FeatureHitDie("warlock")
-	roll := srd521.BeaconDice(sheet.BeaconOfHope, dice).Intn(sides)
+	roll := sheet.HitDice(dice).Intn(sides)
 	if roll < 0 || roll >= sides {
 		return "", fmt.Errorf("invalid d%d", sides)
 	}

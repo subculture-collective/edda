@@ -303,6 +303,11 @@ func dealtDamageWithoutRoll(receipt any) bool {
 // this very action: the spell ends on that target only. A cast left with no
 // target ends its caster's Concentration.
 func endInvisibilityOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, actionID uuid.UUID, spells []string) error {
+	if slices.Contains(spells, srd521.InvisibilitySpell) {
+		if err := endPotionInvisibility(ctx, tx, campaignID, actorID); err != nil {
+			return err
+		}
+	}
 	rows, err := tx.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND stats#>>'{srd521,casting,concentration,spell}' =ANY($2) AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND stats#>>'{srd521,casting,concentration,id}'<>$4 FOR UPDATE`, campaignID, spells, actorID.String(), actionID.String())
 	if err != nil {
 		return err

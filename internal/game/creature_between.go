@@ -241,16 +241,23 @@ func applyCreatureBetween(ctx context.Context, db statedb.DBTX, campaign uuid.UU
 	}
 	// A live Enlarge/Reduce changes either size.
 	for id, size := range map[uuid.UUID]*string{pc.ID: &b.OwnSize, b.Creature: &b.Size} {
-		effects, err := ReadCohortEffects(ctx, db, campaign, id, srd521.EnlargeReduceSpell, now)
-		if err != nil {
+		var err error
+		if *size, err = resizedNow(ctx, db, campaign, id, *size, now); err != nil {
 			return true, err
-		}
-		if len(effects) > 0 {
-			if resized, ok := srd521.ResizedCreature(*size, effects[0].Concentration.Choice); ok {
-				*size = resized
-			}
 		}
 	}
 	e.SetBetween(b)
 	return true, nil
+}
+
+// resizedNow is a creature's size with the live Enlarge or Reduce on it.
+func resizedNow(ctx context.Context, db statedb.DBTX, campaign, id uuid.UUID, size string, now int) (string, error) {
+	effects, err := ReadCohortEffects(ctx, db, campaign, id, srd521.EnlargeReduceSpell, now)
+	if err != nil || len(effects) == 0 {
+		return size, err
+	}
+	if resized, ok := srd521.ResizedCreature(size, effects[0].Concentration.Choice); ok {
+		return resized, nil
+	}
+	return size, nil
 }

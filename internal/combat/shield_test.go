@@ -137,3 +137,36 @@ func TestRecastHasteQueuesNoLethargy(t *testing.T) {
 		t.Fatalf("due %v", e.LethargyDue)
 	}
 }
+
+// A Haste cast again on the caster's own turn gives the extra movement once.
+func TestRecastHasteDoublesSpeedOnce(t *testing.T) {
+	e, player, _ := shieldEncounter(true)
+	e.Budget.Movement = 30
+	for _, id := range []string{"h", "h2"} {
+		e.AddSelfSpell(TurnEffect{ID: id, Kind: TurnEffectHaste, CasterID: player.ID, TargetID: player.ID}, 10)
+		e.Hasten(player.ID)
+	}
+	if e.Budget.Movement != 60 || !e.Budget.HasteAction {
+		t.Fatalf("budget %+v", e.Budget)
+	}
+}
+
+// #2357 I31: a Potion of Speed's Haste ends without the lethargy the spell
+// leaves.
+func TestPotionHasteLeavesNoLethargy(t *testing.T) {
+	e, player, _ := shieldEncounter(true)
+	e.AddSelfSpell(TurnEffect{ID: "p", Kind: TurnEffectHaste, Spell: srd521.HasteSpell, CasterID: player.ID, TargetID: player.ID, Choice: HasteFromPotion}, 10)
+	own := 30
+	e.Budget.Movement = own
+	if e.Hasten(player.ID); !e.Hasted(player.ID) || e.Budget.Movement != 2*own || !e.Budget.HasteAction {
+		t.Fatalf("the potion doesn't haste: %+v", e.Budget)
+	}
+	e.EndTurnEffect("p", player.ID)
+	if e.Hasted(player.ID) || len(e.LethargyDue) != 0 || e.Budget.Movement != own || e.Budget.HasteAction {
+		t.Errorf("after the potion: hasted %v, lethargy due %v, %+v", e.Hasted(player.ID), e.LethargyDue, e.Budget)
+	}
+	e.AddSelfSpell(TurnEffect{ID: "h", Kind: TurnEffectHaste, Spell: srd521.HasteSpell, CasterID: player.ID, TargetID: player.ID, Concentration: true}, 10)
+	if e.EndTurnEffect("h", player.ID); len(e.LethargyDue) != 1 {
+		t.Errorf("after the spell: lethargy due %v", e.LethargyDue)
+	}
+}

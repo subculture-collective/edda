@@ -744,7 +744,7 @@ func DecodeFreedomOfMovement(stats []byte) (*FreedomOfMovementEffect, error) {
 	if !found {
 		return nil, nil
 	}
-	if err != nil || effect.CastID == "" || effect.CasterID == "" || effect.StartedAt < 0 || effect.ExpiresAt-effect.StartedAt != FreedomOfMovementSeconds {
+	if err != nil || effect.CastID == "" || effect.CasterID == "" || effect.StartedAt < 0 || effect.ExpiresAt-effect.StartedAt != FreedomOfMovementSeconds && effect.ExpiresAt-effect.StartedAt != potions[OilOfSlipperinessID].Seconds {
 		return nil, fmt.Errorf("invalid saved Freedom of Movement effect")
 	}
 	return &effect, nil
