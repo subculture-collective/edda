@@ -372,7 +372,7 @@ func askedCheckToAPI(asked *game.AskedCheck) *api.AskedCheck {
 	if asked == nil {
 		return nil
 	}
-	out := &api.AskedCheck{Kind: asked.Kind, Ability: asked.Ability, Skill: asked.Skill, Label: asked.Label(), Reason: asked.Reason, Status: api.AskedCheckWaiting}
+	out := &api.AskedCheck{Kind: asked.Kind, Ability: asked.Ability, Skill: asked.Skill, Label: asked.Label(), Reason: asked.Reason, Circumstances: asked.Circumstances.Lines(), Status: api.AskedCheckWaiting}
 	if asked.Rolled {
 		out.Status = api.AskedCheckFailure
 		if asked.Success {
@@ -487,6 +487,7 @@ func askedCheckEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		Rolled  bool   `json:"rolled"`
 		Success bool   `json:"success"`
 		Total   *int   `json:"total"`
+		srd521.Circumstances
 	}
 	if json.Unmarshal(call.Result, &check) != nil || check.Kind == "" {
 		return api.ResolutionEvent{}, false
@@ -495,6 +496,9 @@ func askedCheckEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	switch {
 	case call.Tool == domain.RequestCheckTool:
 		event.Outcome, event.Details["reason"] = api.AskedCheckWaiting, check.Reason
+		if lines := check.Lines(); len(lines) > 0 {
+			event.Details["circumstances"] = lines
+		}
 	case !check.Rolled:
 		event.Outcome = "not rolled"
 	case check.Success:

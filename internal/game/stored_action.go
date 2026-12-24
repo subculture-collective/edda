@@ -60,7 +60,9 @@ type MartialTarget struct {
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
 // Only its Preview is public. Targets deliberately exclude arbitrary NPC stats.
 type StoredAction struct {
-	Burst *BurstPlan `json:"-"`
+	// Ruled is a plain check or save with what the storyteller said about it.
+	Ruled *srd521.Check `json:"-"`
+	Burst *BurstPlan    `json:"-"`
 	// Breath is who stands in the area of a Dragonborn's Breath Weapon.
 	Breath               *CohortArea           `json:"-"`
 	HealersKit           *HealersKitPlan       `json:"-"`

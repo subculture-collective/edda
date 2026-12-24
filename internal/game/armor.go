@@ -100,7 +100,7 @@ func itemRolls(intent ActionIntent, skill string) []string {
 	case intent.Kind == combat.EncounterStart:
 		return []string{srd521.AdvantageInitiative}
 	case intent.Kind == srd521.AbilityCheck && sight:
-		return []string{"perception", srd521.AdvantageSight}
+		return []string{"perception", srd521.InvolvesSight}
 	case intent.Kind == srd521.AbilityCheck || intent.Kind == combat.EncounterHide:
 		return []string{skill}
 	}

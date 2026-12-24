@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 250,
-   "supported": 187,
-   "partial": 76
+   "unavailable": 239,
+   "supported": 196,
+   "partial": 78
   },
   "mechanic_keys": {
-   "unavailable": 747,
-   "partial": 325,
-   "supported": 263
+   "unavailable": 715,
+   "partial": 337,
+   "supported": 283
   }
  },
  "deduplication": {
@@ -33,7 +33,6 @@
    984,
    1719,
    1722,
-   1723,
    1724,
    1725,
    1726,
@@ -261,7 +260,6 @@
    "records": [
     "srd-5.2.1:content/items/antitoxin/variant/standard",
     "srd-5.2.1:content/items/bedroll/variant/standard",
-    "srd-5.2.1:content/items/blanket/variant/standard",
     "srd-5.2.1:content/items/healers-kit/variant/standard",
     "srd-5.2.1:content/items/perfume/variant/standard",
     "srd-5.2.1:content/items/rations/variant/standard",
@@ -282,23 +280,17 @@
    "records": [
     "srd-5.2.1:content/items/bell/variant/standard",
     "srd-5.2.1:content/items/block-and-tackle/variant/standard",
-    "srd-5.2.1:content/items/book/variant/standard",
-    "srd-5.2.1:content/items/costume/variant/standard",
-    "srd-5.2.1:content/items/crowbar/variant/standard",
     "srd-5.2.1:content/items/ladder/variant/standard",
     "srd-5.2.1:content/items/lock/variant/standard",
     "srd-5.2.1:content/items/magnifying-glass/variant/standard",
-    "srd-5.2.1:content/items/map/variant/standard",
     "srd-5.2.1:content/items/mirror/variant/standard",
     "srd-5.2.1:content/items/pole/variant/standard",
-    "srd-5.2.1:content/items/ram-portable/variant/standard",
     "srd-5.2.1:content/items/shovel/variant/standard",
     "srd-5.2.1:content/items/signal-whistle/variant/standard",
     "srd-5.2.1:content/items/spyglass/variant/standard"
    ],
    "pages": [
     96,
-    97,
     98,
     99,
     100
@@ -653,7 +645,6 @@
    "title": "Potions that change form or movement",
    "scope": "Climbing, Diminution, Flying, Gaseous Form, Growth, Invisibility and Water Breathing for their durations.",
    "records": [
-    "srd-5.2.1:content/items/potion-of-climbing/variant/standard",
     "srd-5.2.1:content/items/potion-of-gaseous-form/variant/standard"
    ],
    "pages": [
@@ -690,13 +681,11 @@
     "srd-5.2.1:content/items/boots-of-levitation/variant/standard",
     "srd-5.2.1:content/items/boots-of-speed/variant/standard",
     "srd-5.2.1:content/items/boots-of-the-winterlands/variant/standard",
-    "srd-5.2.1:content/items/gloves-of-swimming-and-climbing/variant/standard",
     "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard"
    ],
    "pages": [
     213,
     214,
-    224,
     244
    ]
   },
@@ -732,14 +721,12 @@
    "scope": "Elvenkind boots and cloak, Eyes of the Eagle and of Minute Seeing, Goggles of Night, Gem of Seeing, Gloves of Thievery, Lantern of Revealing, Robe of Eyes and Helm of Comprehending Languages.",
    "records": [
     "srd-5.2.1:content/items/cloak-of-elvenkind/variant/standard",
-    "srd-5.2.1:content/items/eyes-of-minute-seeing/variant/standard",
     "srd-5.2.1:content/items/gem-of-seeing/variant/standard",
     "srd-5.2.1:content/items/lantern-of-revealing/variant/standard",
     "srd-5.2.1:content/items/robe-of-eyes/variant/standard"
    ],
    "pages": [
     215,
-    221,
     223,
     228,
     240
@@ -1687,6 +1674,7 @@
     ],
     "tests": [
      "internal/rules/srd521/ability_items_test.go:TestBeltOfDwarvenkind",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
      "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
     ],
@@ -1695,7 +1683,7 @@
     ]
    },
    "gaps": [
-    "Its Advantage on Charisma (Persuasion) checks with dwarves and duergar is not played, and neither is the beard it can grow."
+    "The beard it can grow is not played."
    ],
    "status": "partial",
    "owners": [
@@ -3695,13 +3683,22 @@
     "vision.darkvision-1-foot",
     "check.investigation-advantage-within-1-foot"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I36",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/eyes-of-the-eagle/variant/standard",
@@ -4381,27 +4378,22 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/check_circumstances.go:rulingModifier"
     ],
     "tests": [
      "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
      "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
     ],
     "integration": [
-     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses"
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
     ]
    },
-   "gaps": [
-    "The +5 bonus to Strength (Athletics) checks made to climb or swim is not played: Edda has no such check."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/gloves-of-thievery/variant/standard",
@@ -6570,26 +6562,20 @@
     "code": [
      "internal/rules/srd521/potions.go:ReadPotion",
      "internal/game/potions.go:preparePotion",
-     "internal/engine/potions.go:confirmPotion"
+     "internal/engine/potions.go:confirmPotion",
+     "internal/game/check_circumstances.go:checkHelps"
     ],
     "tests": [
      "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
      "internal/rules/srd521/potions_test.go:TestPotionRecords"
     ],
     "integration": [
-     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock"
+     "internal/handlers/potions_integration_test.go:TestIntegrationPotionsOnTheClock",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
     ]
    },
-   "gaps": [
-    "Its Advantage on Strength (Athletics) checks to climb is told and not applied: Edda has no check for climbing."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-diminution/variant/standard",
@@ -7996,7 +7982,8 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage"
     ],
     "tests": [
      "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
@@ -8306,7 +8293,27 @@
     "defense.immunity-poison-and-psychic",
     "healing.1-hit-point-per-5-minutes"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "gaps": [
+    "Only the Advantage on checks to climb it while it is knotted is played: its commands, its own Armor Class, Hit Points and immunities, and its healing are not."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I43",
@@ -15226,13 +15233,25 @@
     "item.gear",
     "trait.advantage-on-saves-against-extreme-cold-while-wrapped"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/block-and-tackle/variant/standard",
@@ -15267,17 +15286,25 @@
     "trait.bonus-requires-consulting-accurate-nonfiction-about-topic",
     "trait.bonus-to-intelligence-arcana-history-nature-or-religion-checks"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1723,
-     "tracker": 2154
-    },
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bottle-glass/variant/standard",
@@ -15613,13 +15640,25 @@
     "item.gear",
     "trait.advantage-on-checks-to-impersonate-represented-person-or-type-while-wearing"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/crowbar/variant/standard",
@@ -15632,13 +15671,25 @@
     "item.gear",
     "trait.advantage-on-strength-checks-where-leverage-applies"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/diplomats-pack/variant/standard",
@@ -16286,7 +16337,27 @@
     "trait.advantage-on-checks-to-appraise-or-inspect-highly-detailed-item",
     "trait.lighting-fire-requires-sunlight-bright-light-and-tinder"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "gaps": [
+    "Lighting a fire with it in 5 minutes of bright sunlight is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I12",
@@ -16337,13 +16408,25 @@
     "trait.bonus-requires-consulting-accurate-map",
     "trait.bonus-to-wisdom-survival-checks-to-find-way-in-mapped-place"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/mirror/variant/standard",
@@ -16505,7 +16588,27 @@
     "measure.influence-range-5-feet",
     "trait.advantage-on-charisma-persuasion-to-influence-indifferent-humanoid"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "gaps": [
+    "Applying it is no action of its own: its hour is not counted and the vial is not used up."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I11",
@@ -16552,7 +16655,27 @@
     "measure.touch-range-10-feet",
     "trait.advantage-when-vaulting-in-high-or-long-jump-athletics-check"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "gaps": [
+    "Touching something 10 feet away with it is left to the story."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I12",
@@ -16674,13 +16797,25 @@
     "trait.used-to-break-down-doors",
     "trait.helper-grants-advantage-on-check"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/game/check_circumstances.go:checkGear",
+     "internal/game/check_circumstances.go:ruleAskedCheck"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/rations/variant/standard",
@@ -18993,13 +19128,11 @@
    "owners": []
   },
   "check.athletics-bonus-5-climb-or-swim": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "gloves-of-swimming-and-climbing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "check.break-object-strength-plus-5-per-charge": {
    "status": "unavailable",
@@ -19011,7 +19144,7 @@
    ]
   },
   "check.climb-advantage-when-knotted": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rope-of-climbing/variant/standard"
    ],
@@ -19093,13 +19226,11 @@
    ]
   },
   "check.investigation-advantage-within-1-foot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyes-of-minute-seeing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "check.perception-advantage": {
    "status": "partial",
@@ -19165,13 +19296,11 @@
    ]
   },
   "check.strength-athletics-advantage-climbing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-climbing/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "check.strength-athletics-dc-10": {
    "status": "unavailable",
@@ -21824,7 +21953,7 @@
    ]
   },
   "defense.immunity-poison-and-psychic": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rope-of-climbing/variant/standard",
     "rope-of-entanglement/variant/standard"
@@ -22802,7 +22931,7 @@
    ]
   },
   "healing.1-hit-point-per-5-minutes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rope-of-climbing/variant/standard",
     "rope-of-entanglement/variant/standard"
@@ -23057,7 +23186,7 @@
    ]
   },
   "item.animate-rope": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rope-of-climbing/variant/standard"
    ],
@@ -23066,7 +23195,7 @@
    ]
   },
   "item.armor-class-20-hit-points-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rope-of-climbing/variant/standard",
     "rope-of-entanglement/variant/standard"
@@ -24145,7 +24274,7 @@
    ]
   },
   "item.fasten-knot-and-coil": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "rope-of-climbing/variant/standard"
    ],
@@ -24302,7 +24431,6 @@
     "I13",
     "I09",
     "I12",
-    1723,
     1731,
     "I10",
     984,
@@ -25797,7 +25925,7 @@
    ]
   },
   "measure.benefit-duration-1-hour": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "antitoxin/variant/standard",
     "perfume/variant/standard"
@@ -26141,7 +26269,7 @@
    ]
   },
   "measure.fire-ignition-time-5-minutes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "magnifying-glass/variant/standard"
    ],
@@ -26182,13 +26310,11 @@
    ]
   },
   "measure.helpers-1-character": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ram-portable/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.hit-points-5-hit-points": {
    "status": "unavailable",
@@ -26218,7 +26344,7 @@
    ]
   },
   "measure.influence-range-5-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "perfume/variant/standard"
    ],
@@ -26227,17 +26353,14 @@
    ]
   },
   "measure.knowledge-check-bonus-5-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "book/variant/standard"
    ],
-   "owners": [
-    1723,
-    "I12"
-   ]
+   "owners": []
   },
   "measure.length-10-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "pole/variant/standard",
     "string/variant/standard"
@@ -26397,13 +26520,11 @@
    ]
   },
   "measure.strength-check-bonus-4-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ram-portable/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.throw-range-15-feet": {
    "status": "unavailable",
@@ -26439,7 +26560,7 @@
    ]
   },
   "measure.touch-range-10-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "pole/variant/standard"
    ],
@@ -26466,7 +26587,7 @@
    ]
   },
   "measure.vial-volume-4-ounces": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "perfume/variant/standard"
    ],
@@ -26475,13 +26596,11 @@
    ]
   },
   "measure.wayfinding-check-bonus-5-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "map/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.wrap-range-5-feet": {
    "status": "unavailable",
@@ -26741,13 +26860,11 @@
    ]
   },
   "movement.swim-speed-equals-speed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "gloves-of-swimming-and-climbing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.transport-to-demiplane": {
    "status": "unavailable",
@@ -27743,13 +27860,11 @@
    ]
   },
   "speed.climb-equal-to-speed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-climbing/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "speed.doubled": {
    "status": "unavailable",
@@ -29274,7 +29389,7 @@
    "owners": []
   },
   "trait.advantage-on-charisma-persuasion-to-influence-indifferent-humanoid": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "perfume/variant/standard"
    ],
@@ -29283,7 +29398,7 @@
    ]
   },
   "trait.advantage-on-checks-to-appraise-or-inspect-highly-detailed-item": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "magnifying-glass/variant/standard"
    ],
@@ -29292,22 +29407,18 @@
    ]
   },
   "trait.advantage-on-checks-to-impersonate-represented-person-or-type-while-wearing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "costume/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.advantage-on-saves-against-extreme-cold-while-wrapped": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blanket/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.advantage-on-saves-to-avoid-or-end-poisoned": {
    "status": "unavailable",
@@ -29319,16 +29430,14 @@
    ]
   },
   "trait.advantage-on-strength-checks-where-leverage-applies": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "crowbar/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.advantage-when-vaulting-in-high-or-long-jump-athletics-check": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "pole/variant/standard"
    ],
@@ -29439,42 +29548,32 @@
    ]
   },
   "trait.bonus-requires-consulting-accurate-map": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "map/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.bonus-requires-consulting-accurate-nonfiction-about-topic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "book/variant/standard"
    ],
-   "owners": [
-    1723,
-    "I12"
-   ]
+   "owners": []
   },
   "trait.bonus-to-intelligence-arcana-history-nature-or-religion-checks": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "book/variant/standard"
    ],
-   "owners": [
-    1723,
-    "I12"
-   ]
+   "owners": []
   },
   "trait.bonus-to-wisdom-survival-checks-to-find-way-in-mapped-place": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "map/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.borne-on-fabric-or-shield": {
    "status": "partial",
@@ -29606,14 +29705,11 @@
    ]
   },
   "trait.contains-fiction-or-nonfiction": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "book/variant/standard"
    ],
-   "owners": [
-    1723,
-    "I12"
-   ]
+   "owners": []
   },
   "trait.damages-only-fiend-or-undead": {
    "status": "unavailable",
@@ -29782,13 +29878,11 @@
    ]
   },
   "trait.helper-grants-advantage-on-check": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ram-portable/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.holds-liquid-or-dry-goods": {
    "status": "unavailable",
@@ -29863,7 +29957,7 @@
    ]
   },
   "trait.lighting-fire-requires-sunlight-bright-light-and-tinder": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "magnifying-glass/variant/standard"
    ],
@@ -30256,13 +30350,11 @@
    ]
   },
   "trait.used-to-break-down-doors": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ram-portable/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.useful-for-cosmetics-peeking-around-corners-and-signals": {
    "status": "unavailable",
@@ -30703,13 +30795,11 @@
    ]
   },
   "vision.darkvision-1-foot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "eyes-of-minute-seeing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "vision.darkvision-60-feet": {
    "status": "supported",

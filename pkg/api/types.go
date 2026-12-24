@@ -102,6 +102,9 @@ type AskedCheck struct {
 	// Label names the check, such as "Dexterity (Stealth) check".
 	Label  string `json:"label"`
 	Reason string `json:"reason"`
+	// Circumstances are what else the player knows about the check, one sentence
+	// each, such as "Advantage: a friend's steady hands".
+	Circumstances []string `json:"circumstances,omitempty"`
 	// Status is waiting until the player rolls, then success or failure.
 	Status string `json:"status"`
 	// Total is the roll's total, absent while waiting or when a condition

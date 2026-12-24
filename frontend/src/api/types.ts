@@ -392,6 +392,8 @@ export interface AskedCheck {
   skill?: string;
   label: string;
   reason: string;
+  /** What else the player knows about the check, one sentence each. */
+  circumstances?: string[];
   status: 'waiting' | 'success' | 'failure';
   /** Absent while waiting, or when a condition failed the check without a roll. */
   total?: number;

@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 187 | 76 | 250 | 513 |
-| Mechanic keys | 263 | 325 | 747 | 1,335 |
+| Variants | 196 | 78 | 239 | 513 |
+| Mechanic keys | 283 | 337 | 715 | 1,335 |
 
 What runs today:
 
@@ -66,17 +66,22 @@ What runs today:
   ([action-previews.md](../action-previews.md#armor-penalties)).
 - **Tools** (I07). All 37 variants use their printed Utilize tasks, ability and
   DC. The 20 with outstanding Craft entries remain partial under #2121.
-- **Gear**: the Signal Whistle and the three Holy Symbol variants (Bless's priced
+- **Gear that helps an ability check** (I11, I12,
+  [srd-5.2.1-story-turns.md](../srd-5.2.1-story-turns.md)): the Blanket, Book, Costume, Crowbar,
+  Map and Portable Ram are supported. The storyteller names the item with the check
+  and Edda applies its printed bonus or Advantage. The Magnifying Glass (without lighting
+  fires), Perfume (without its hour) and Pole (without its 10-foot touch) are partial.
+- **Other gear**: the Signal Whistle and the three Holy Symbol variants (Bless's priced
   component only) are partial.
 - **Potions of Healing** (I31): all four are partial. Edda doesn't play an
   Unconscious or unwilling NPC target, an NPC's own potion or an ally inside an
   encounter, and a bought Superior or Supreme potion can't be drunk.
 - **Potions and oils** (I31–I33,
   [item-activation.md](../item-activation.md#potions-and-oils)):
-  - supported: Elixir of Health and the Potions of Diminution, Flying, Giant
+  - supported: Elixir of Health and the Potions of Climbing, Diminution, Flying, Giant
     Strength (all five), Growth, Heroism, Invisibility, Invulnerability, Resistance,
     Speed, Vitality and Water Breathing;
-  - partial: Potion of Climbing, Oil of Sharpness and Oil of Slipperiness.
+  - partial: Oil of Sharpness and Oil of Slipperiness.
 - **Magic items** ([item-activation.md](../item-activation.md)):
   - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
     Protection, Ring of Jumping, Amulet of Health, the three Manuals and three
@@ -87,7 +92,8 @@ What runs today:
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helm of Comprehending
     Languages, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
     Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
-    Elvenkind, Eyes of the Eagle, Gloves of Thievery, Goggles of Night, the
+    Elvenkind, Eyes of the Eagle, Eyes of Minute Seeing, Gloves of Swimming and Climbing,
+    Gloves of Thievery, Goggles of Night, the
     Luckstone, the Boots of Striding and Springing, Bracers of Archery, Pearl of
     Power, the Periapts of Health and Wound Closure, Winged Boots, Wings of Flying,
     the Cloak and the Ring of Invisibility, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
@@ -103,11 +109,10 @@ What runs today:
   - partial because they are worn and lack one of their properties: Dwarven Plate,
     Glamoured Studded Leather, Cloak of Elvenkind, Boots of the Winterlands, Brooch
     of Shielding, Periapt of Proof against Poison, Robe of Eyes, Robe of Stars, the
-    Slippers of Spider Climbing, the Gloves of Swimming and Climbing, and the Ioun
+    Slippers of Spider Climbing, the Rope of Climbing, and the Ioun
     Stones of Agility, Awareness, Fortitude, Insight, Intellect, Leadership,
     Protection, Regeneration and Strength;
-  - partial: the Belt of Dwarvenkind, without its Advantage on Persuasion checks with
-    dwarves and duergar and without its beard;
+  - partial: the Belt of Dwarvenkind, without its beard;
   - partial because they are rings that miss a case: Evasion (declared saves outside
     encounters only), Free Action (not in overland travel), Regeneration (no lost
     body parts) and Warmth (no extreme cold);

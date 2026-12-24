@@ -3,6 +3,7 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -13,7 +14,8 @@ type Dice interface {
 }
 
 // Check identifies a supported test. Circumstances are adjudicated by the caller;
-// no free-form reason, hidden entity or world fact is copied into a receipt.
+// no hidden entity or world fact is copied into a receipt, and no free-form
+// reason except the one a Ruling holds, which the player reads anyway.
 type Check struct {
 	Kind         string
 	Ability      string
@@ -42,6 +44,9 @@ type Check struct {
 	// Senses names the senses an ability check relies on, from the caller's
 	// adjudication: Blinded fails a sight check and Deafened a hearing check.
 	Senses CheckSenses
+	// Ruling is what the storyteller said about a check it asked for
+	// (Circumstances.Rule).
+	Ruling CheckRuling
 	// Roller is the roller's creature ID and Sees the scene's line-of-sight
 	// ruling, read when a Frightened roller's source of fear may be in sight.
 	Roller string
@@ -239,15 +244,15 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.AdvantageFrom = append(receipt.AdvantageFrom, labels...)
 		receipt.SourceIDs = append(receipt.SourceIDs, wardSources...)
 	}
-	if check.Kind == AbilityCheck {
-		for _, roll := range []string{check.Skill, AdvantageSight} {
-			item, has := sheet.itemAdvantage[roll]
-			if !has || roll == AdvantageSight && (check.Skill != "perception" || !check.Senses.Sight) {
-				continue
-			}
-			check.Advantage = true
-			receipt.AdvantageFrom = append(receipt.AdvantageFrom, item.Label)
-			receipt.SourceIDs = append(receipt.SourceIDs, item.SourceID)
+	helps := rulingAdvantage(sheet, check)
+	if item, has := sheet.itemAdvantage[check.Skill]; has && check.Kind == AbilityCheck {
+		helps = append([]Term{item}, helps...)
+	}
+	for _, by := range helps {
+		check.Advantage = true
+		receipt.AdvantageFrom = append(receipt.AdvantageFrom, by.Label)
+		if by.SourceID != "" {
+			receipt.SourceIDs = append(receipt.SourceIDs, by.SourceID)
 		}
 	}
 	if EldritchMindApplies(sheet, check) {
@@ -348,6 +353,10 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 			receipt.DisadvantageFrom = []string{reason}
 			receipt.SourceIDs = append(receipt.SourceIDs, prefix+"rules-glossary/restrained")
 		}
+	}
+	if len(check.Ruling.Disadvantage) > 0 {
+		check.Disadvantage = true
+		receipt.DisadvantageFrom = append(slices.Clone(receipt.DisadvantageFrom), check.Ruling.Disadvantage...)
 	}
 	if reasons := sheet.ArmorDisadvantage(check.Ability, check.Skill); len(reasons) > 0 {
 		check.Disadvantage = true
@@ -496,7 +505,11 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 		}
 		modifier = derived(append(modifier.Derivation, Term{Label: label, Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})...)
 	}
+	modifier = rulingModifier(sheet, check, modifier)
 	sources := []string{prefix + source}
+	for _, by := range check.Ruling.Bonus {
+		sources = append(sources, by.SourceID)
+	}
 	if check.bookSkill != "" {
 		if check.Kind != AbilityCheck || check.Ability != "intelligence" || check.Skill != check.bookSkill {
 			return Value{}, nil, fmt.Errorf("book consultation requires the declared Intelligence check")

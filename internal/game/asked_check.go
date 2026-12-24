@@ -30,6 +30,8 @@ type AskedCheck struct {
 	Skill   string
 	DC      int
 	Reason  string
+	// Circumstances are what else the storyteller said about it.
+	Circumstances srd521.Circumstances
 
 	// The rest is known once the player has rolled.
 	Rolled  bool
@@ -63,6 +65,7 @@ type checkRequest struct {
 	Skill   string    `json:"skill"`
 	DC      int       `json:"dc"`
 	Reason  string    `json:"reason"`
+	srd521.Circumstances
 }
 
 // ReadAskedCheck returns the storyteller's newest request for a check while no
@@ -94,7 +97,7 @@ func ReadAskedCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UU
 	if err := json.Unmarshal(calls[at].Result, &asked); err != nil {
 		return nil, fmt.Errorf("decode the asked check: %w", err)
 	}
-	check := &AskedCheck{Turn: turn, ActorID: asked.ActorID, Kind: asked.Kind, Ability: asked.Ability, Skill: asked.Skill, DC: asked.DC, Reason: asked.Reason}
+	check := &AskedCheck{Turn: turn, ActorID: asked.ActorID, Kind: asked.Kind, Ability: asked.Ability, Skill: asked.Skill, DC: asked.DC, Reason: asked.Reason, Circumstances: asked.Circumstances}
 	if err := check.readRoll(ctx, database, campaign); err != nil {
 		return nil, err
 	}

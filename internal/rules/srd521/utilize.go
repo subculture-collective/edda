@@ -53,6 +53,20 @@ func PrepareToolRoll(id string, n int, stats []byte, sheet *CharacterSheet) *Too
 	if l.tool == nil || n < 1 || n > len(l.tool.Utilize) || sheet == nil {
 		return nil
 	}
+	if readBuild(stats) == nil {
+		return nil
+	}
+	key := strings.TrimSuffix(strings.TrimPrefix(l.Identity, toolPrefix), "/variant/standard")
+	conditions, err := DecodeConditions(stats)
+	if err != nil {
+		return nil
+	}
+	u := l.tool.Utilize[n-1]
+	return &ToolRoll{l.Identity, l.Name, u.Task, u.DC, Check{Kind: AbilityCheck, Tool: key, trainedTool: toolProficient(l, stats), catalogueTool: true, Ability: l.tool.Ability, Conditions: &conditions}}
+}
+
+// toolProficient reports a character proficient with a listed tool.
+func toolProficient(l EquipmentListing, stats []byte) bool {
 	var state struct {
 		Build    *Build `json:"srd521"`
 		Creation struct {
@@ -60,7 +74,7 @@ func PrepareToolRoll(id string, n int, stats []byte, sheet *CharacterSheet) *Too
 		} `json:"srd521_creation"`
 	}
 	if json.Unmarshal(stats, &state) != nil || state.Build == nil {
-		return nil
+		return false
 	}
 	b := state.Build
 	key := strings.TrimSuffix(strings.TrimPrefix(l.Identity, toolPrefix), "/variant/standard")
@@ -101,10 +115,5 @@ func PrepareToolRoll(id string, n int, stats []byte, sheet *CharacterSheet) *Too
 			trained = trained || matches(p)
 		}
 	}
-	conditions, err := DecodeConditions(stats)
-	if err != nil {
-		return nil
-	}
-	u := l.tool.Utilize[n-1]
-	return &ToolRoll{l.Identity, l.Name, u.Task, u.DC, Check{Kind: AbilityCheck, Tool: key, trainedTool: trained, catalogueTool: true, Ability: l.tool.Ability, Conditions: &conditions}}
+	return trained
 }

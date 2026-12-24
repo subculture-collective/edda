@@ -45,6 +45,33 @@ DC and a reason.
 You don't have to roll. If you write something else instead, the story goes on
 without the roll.
 
+The storyteller can also say what matters about the attempt. The card and the
+TUI show it, and the roll you prepare already counts it
+(`internal/game/check_circumstances.go`):
+
+| What it says | What the sheet does |
+|---|---|
+| What an ability check involves: climbing, swimming, sight, hearing, a look at something within 1 foot, dealing with dwarves or duergar, or finding the creature under your Hunter's Mark | adds what your worn items, a Potion of Climbing or Hunter's Mark give for that. A check that needs sight fails while you are Blinded, and one that needs hearing fails while you are Deafened |
+| Which condition a saving throw is against: Charmed, Frightened or Poisoned | gives the Advantage of a species trait, a worn item or Protection from Poison |
+| One item you use | applies the item's rule or your tool proficiency (below) |
+| A reason for Advantage or Disadvantage, such as a friend's help or an icy ledge | rolls with it and names the reason in the result |
+
+Items that count when you use them, each only for the checks its SRD rule names:
+
+- Advantage: Crowbar, Costume, Magnifying Glass, Pole, Perfume, a knotted Rope of
+  Climbing, and a Blanket on a saving throw against extreme cold.
+- A bonus: Book +5, Map +5, Portable Ram +4.
+- Any tool: your Proficiency Bonus when you are proficient with it, and Advantage
+  when you are also proficient in the skill the check uses.
+
+The storyteller decides whether the item fits, such as whether the map shows this
+place. The server refuses an item you don't have or one that is loaded on an
+animal or a vehicle, an item whose rule doesn't cover the check, any item while
+you are in a Wild Shape form, a marked quarry without a live Hunter's Mark, and a
+saving throw against a condition a worn item makes you immune to. The storyteller
+then corrects the request before you see it. If you lose the item before you roll,
+the preview says that it isn't applied.
+
 You never see the DC. The character response carries the open check as
 `asked_check`, and the turn that asked for it and the turn that used it have
 `request_check` and `asked_check` resolution events

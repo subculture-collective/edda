@@ -305,6 +305,9 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if result.Preview.Available {
+		if err := ruleAskedCheck(ctx, database, campaign, pc, result); err != nil {
+			return nil, err
+		}
 		if err := armorCheckNote(ctx, database, campaign, pc, intent, result); err != nil {
 			return nil, err
 		}
