@@ -525,7 +525,7 @@ merged into a Wild Shape form.
 - The paralyzing ray reaches creatures in the active encounter only.
 - Some staffs lack a property: the Staff of Frost's Wall of Ice, the Staff of
   Swarming Insects' Giant Insect and Insect Cloud, the Staff of the Woodlands'
-  Awaken and Tree Form, and the Staff of Charming's Reflect Enchantment and Resist
+  Tree Form, and the Staff of Charming's Reflect Enchantment and Resist
   Enchantment.
 - The greater Crystal Balls cast Scrying only. What they add at the spell's sensor
   (Detect Thoughts, telepathy and Suggestion, Truesight) is not played.

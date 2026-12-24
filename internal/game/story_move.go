@@ -40,7 +40,7 @@ func SettleStoryMove(ctx context.Context, database statedb.DBTX, campaign, actor
 		return err
 	}
 	if _, err := database.Exec(ctx, `UPDATE player_characters SET current_location_id=$1,
- stats=jsonb_set(stats - ARRAY['srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'],
+ stats=jsonb_set(stats - ARRAY['srd521_story_here','srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'],
   '{srd521_travel_visits}',COALESCE(stats->'srd521_travel_visits','{}'::jsonb) || jsonb_build_object($1::uuid::text,true)),
  updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=ANY($3)`, to, dbutil.ToPgtype(campaign), travellers); err != nil {
 		return fmt.Errorf("move travellers: %w", err)

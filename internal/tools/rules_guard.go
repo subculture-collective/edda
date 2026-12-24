@@ -27,6 +27,7 @@ var srdStoryTools = map[string]bool{
 	// Fights, experience, coins and items, within the limits of the rules engine.
 	domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true,
 	domain.AskPaymentTool: true, domain.OfferGoodsTool: true, domain.GiveItemTool: true, domain.TakeItemTool: true,
+	domain.EndMagicTool: true,
 
 	// The scene and its people.
 	"describe_scene": true, "present_choices": true, "generate_name": true,
@@ -51,7 +52,7 @@ var srdStoryTools = map[string]bool{
 // SRDOnlyTools are the story tools that a legacy campaign doesn't have.
 var SRDOnlyTools = []string{
 	domain.RequestCheckTool, domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool,
-	domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool,
+	domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool,
 }
 
 // SRDStoryTool says whether the storyteller may use the named tool in an

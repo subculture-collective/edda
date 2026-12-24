@@ -402,7 +402,7 @@ func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
 const goodsEventLimit = 6
 
 // storyRewardEvent shows a fight the storyteller staged, a price it named, or
-// the experience, coins and items that changed hands.
+// the experience, coins and items that changed hands, or a spell that ended.
 func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	var result struct {
 		Foes []struct {
@@ -465,6 +465,8 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		if result.Quantity > 1 {
 			event.Outcome = fmt.Sprintf("%s × %d", result.Name, result.Quantity)
 		}
+	case domain.EndMagicTool:
+		event.Label, event.Outcome, event.Details["reason"] = "Spell ended", result.Name, result.Reason
 	}
 	return event, event.Outcome != ""
 }
@@ -528,7 +530,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if event, ok := askedCheckEvent(call); ok {
 				out = append(out, event)
 			}
-		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool:
+		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool:
 			if event, ok := storyRewardEvent(call); ok {
 				out = append(out, event)
 			}

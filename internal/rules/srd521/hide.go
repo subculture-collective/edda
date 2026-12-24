@@ -78,6 +78,10 @@ func SpellNeedsVerbal(sheet *CharacterSheet, spell string) bool {
 	if spell == IllusoryScriptSpell+":"+ScriptDismiss {
 		return false
 	}
+	// Nor does using a live story spell: a servant is commanded in thought.
+	if _, choice, ok := ParseCohortEntry(spell); ok && StoryUse(choice) {
+		return false
+	}
 	if sheet == nil || sheet.Spellcasting == nil {
 		return true
 	}

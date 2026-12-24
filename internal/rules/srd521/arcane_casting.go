@@ -257,6 +257,13 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		return ""
 	}
 
+	// The live spell gives its later uses, whoever cast it and from what.
+	if StoryUse(choice) {
+		if slot != 0 {
+			return "Using a spell you already cast spends no slot."
+		}
+		return ""
+	}
 	if !CohortEntitledFor(b, level, spell, choice) {
 		if choice == CohortIntervention {
 			return DivineInterventionReason(b, level, spell, slot)

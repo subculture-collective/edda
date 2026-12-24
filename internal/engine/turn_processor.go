@@ -326,6 +326,11 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 			return fmt.Sprintf("You part with: %s.", name)
 		}
 		return "You part with something."
+	case domain.EndMagicTool:
+		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
+			return fmt.Sprintf("Your spell ends: %s.", name)
+		}
+		return "Your spell ends."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)

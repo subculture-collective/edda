@@ -50,7 +50,7 @@ func scrollTable(t *testing.T, class string, fight bool) sceneTable {
 		die = 4
 	}
 	s := newSceneTable(t, class, die, fight, map[string]int{"near": 5, "far": 20})
-	for id, gp := range map[string]int{srd521.RevivifyDiamondID: 25000, srd521.HolyWaterID: 25, srd521.RestorationDustID: 100, srd521.RubyDustID: 50, srd521.HeroesFeastBowl: 1000, srd521.MushroomPowderID: 25, srd521.HolyAuraReliquary: 1000, srd521.BlackPearlPowderID: 500} {
+	for id, gp := range map[string]int{srd521.RevivifyDiamondID: 25000, srd521.HolyWaterID: 25, srd521.RestorationDustID: 100, srd521.RubyDustID: 50, srd521.HeroesFeastBowl: 1000, srd521.MushroomPowderID: 25, srd521.HolyAuraReliquary: 1000, srd521.BlackPearlPowderID: 500, srd521.GoldDustID: 25, srd521.GemDustID: 5000, srd521.MiniatureDoorID: 15, srd521.AgateID: 1000, srd521.DivinationToolsID: 100, srd521.RareChestID: 5000, srd521.ChestReplicaID: 50} {
 		s.item(id, fmt.Sprintf(`{"srd521_id":%q,"value_gp":%d}`, id, gp), false)
 	}
 	holding, reason, err := game.ReadCoinHolding(t.Context(), testPool, s.campaign, s.actor, false)

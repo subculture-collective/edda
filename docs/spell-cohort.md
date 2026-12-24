@@ -1097,6 +1097,64 @@ tracks a return.
 Tests: `save_spells_test.go` in `internal/rules/srd521` and `internal/combat`,
 and `save_spells_integration_test.go`.
 
+## Story spells
+
+Twenty spells have no roll and no target that Edda tracks. Edda pays their cost and
+keeps their time, and the storyteller plays what they do
+([for players](srd-5.2.1-story-turns.md#spells-the-storyteller-plays-out)). Their
+contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, the
+sheet and the storyteller share, how long the spell lasts, what it asks and its
+later uses.
+
+| Spell | Asks | Lasts | Later uses |
+|---|---|---|---|
+| Floating Disk, Phantom Steed | | 1 hour | dismiss |
+| Unseen Servant | | 1 hour | command (Bonus Action), dismiss |
+| Tiny Hut | | 8 hours, or until the caster is at another location or casts it again | dismiss |
+| Magnificent Mansion | | 24 hours | dismiss |
+| Rope Trick | | 1 hour | dismiss |
+| Demiplane | the surface, and a new room or an earlier one | 1 hour; the rooms stay | dismiss |
+| Passwall | the surface and the size | 1 hour | dismiss |
+| Mirage Arcane | the terrain and the illusion | 10 days | dismiss |
+| Arcane Lock | the object, who can open it, the password | until dispelled | |
+| Sequester | the target, and what ends it | until dispelled | |
+| Secret Chest | what goes in | until dispelled; from day 61, 5 percent more each day | recall, send away (Magic action) |
+| Creation (one entry for each material) | the object | 24 hours to 1 minute, by material | dismiss |
+| Control Weather | the change | concentration, 8 hours | change again |
+| Move Earth | the area and its shape | concentration, 2 hours | a new area |
+| Find the Path | the location | concentration, 24 hours | |
+| Awaken | the Beast or plant, and the language | for good; Charmed for 30 days | |
+| Create or Destroy Water (four entries), Fabricate, Stone Shape | what is made | over at once | |
+
+How it works:
+
+- **The answer.** `stats.srd521_story_ruling` holds the player's words and whether it
+  can be done. It counts for one spell, option and location, and for one slot level
+  where the slot changes the limits (Creation, Create or Destroy Water). A casting
+  uses it up. A no refuses the casting and says why.
+- **What lasts.** `stats.srd521_story_magic` holds each live casting.
+  `stats.srd521_story_here` holds Tiny Hut, and every move to another location
+  drops it. `game.StoryMagicOn` leaves out what is over. A concentration spell lives
+  as long as the caster's concentration with the same cast ID.
+- **The storyteller** reads one Magic line for each live casting. One that lasts until
+  dispelled shows only at the location where it was cast. `end_magic` ends one that
+  the story breaks.
+- **Components.** Arcane Lock, Sequester and Awaken use up theirs. Secret Chest needs
+  the chest and its replica. They can be
+  [bought or found](srd-5.2.1-story-turns.md#spell-components-with-a-price).
+- **In a fight** the ones with an action as casting time can be cast, and the later
+  uses cost what the table says. The fight's own rules don't use what they make.
+
+Limits:
+
+- Dispel Magic on the sheet can't target these spells.
+- Nobody can ride the Phantom Steed in a fight.
+- Secret Chest's contents stay in the inventory while the chest is away. If the chest
+  is lost, only the chest leaves the inventory; the storyteller takes the rest with
+  `take_item`.
+- The day a Secret Chest ends is rolled at the casting and kept secret. The player
+  learns of it on reaching for the chest.
+
 ## Clients and tests
 
 The web action panel offers a spell option, slot level and targets. The TUI

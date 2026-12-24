@@ -253,6 +253,8 @@ type CohortPlan struct {
 	Power *CohortPower
 	// Item is the owned item the spell is cast from, or nil.
 	Item *ItemCast
+	// Story is a story spell's casting or later use, or nil.
+	Story *StoryPlan
 }
 
 // CohortMetamagic is the Metamagic a Sorcerer's cast carries: the priced plan
@@ -509,6 +511,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 			return errors.New("You cannot dismiss while Incapacitated.")
 		}
 		return nil // Dismissal ends the caster's existing script; it is not a cast.
+	}
+	if s.IsCohortCast() && srd521.StoryUse(s.Cohort.Choice) {
+		return spendStoryUse(encounter, actor, s.Cohort.Choice)
 	}
 	if reason := encounter.RageCastReason(); reason != "" && !s.usesItemPower() {
 		return errors.New(reason)
@@ -1251,6 +1256,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.Spell.ID == srd521.IllusoryScriptSpell && plan.Choice == srd521.ScriptDismiss {
 		return // Only dismissal, not the new minute-long cast.
 	}
+	if srd521.StoryUse(plan.Choice) {
+		return
+	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
 		return
@@ -1266,6 +1274,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap && !srd521.ConjuredChoice(plan.Choice) {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
+		return
+	}
+	if plan.Story != nil {
+		// The caster is the only target, and the storyteller plays the rest.
+		p.Options = append(p.Options, "The fight's own rules don't use what this spell makes. The storyteller takes it up in the story.")
 		return
 	}
 	if plan.Choice == srd521.CohortPotentAlly {
@@ -1916,6 +1929,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareMageHand(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.FlamingSphereSpell:
 		blocked, err = prepareFlamingSphere(ctx, database, campaign, pc, plan, now, lock)
+	case srd521.IsStorySpell(spell.ID):
+		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
 		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, intent.SlotLevel, lock)
 	case srd521.IsListSelfSpell(spell.ID):
@@ -2743,6 +2758,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if item != nil {
 		revision = append(revision, item)
 	}
+	if plan.Story != nil {
+		revision = append(revision, plan.Story)
+	}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
 	}
@@ -2895,6 +2913,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		case srd521.FeatherFallSpell:
 			rules = strings.NewReplacer("1 minute", "2 minutes", "the minute", "the two minutes", "600 feet", "1,200 feet").Replace(rules)
 		}
+	}
+	if plan.Story != nil {
+		rules = plan.Story.rules(choice, intent.SlotLevel, metamagic)
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
 	if plan.KnockOut {
@@ -3103,14 +3124,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
 				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
 			}
-		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak:
+		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.StoryRecall, srd521.StoryHide:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortShake:
 			if spell.ID == srd521.EyebiteSpell {
 				preview.Options = []string{"Use your action to shake the selected creature awake. Eyebite continues on other targets."}
 			}
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove, srd521.CompelAway, srd521.CompelToward:
+		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove, srd521.CompelAway, srd521.CompelToward, srd521.StoryCommand:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
@@ -3142,6 +3163,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes, a Magic action on each turn while concentrating, confirmed uninterrupted, and ends current concentration.")
 	case spell.ID == srd521.PlantGrowthSpell && choice == srd521.PlantEnrichment:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: srd521.EnrichmentCastSeconds / 60}}
+		preview.Options = append(preview.Options, "Confirm eight uninterrupted hours of casting; it ends current concentration.")
+	case spell.Casting == srd521.CastingEightHours:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 8 * 60}}
 		preview.Options = append(preview.Options, "Confirm eight uninterrupted hours of casting; it ends current concentration.")
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
@@ -3273,6 +3297,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
+	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: storyMaterials[spell.ID].id, Amount: 1})
 	}
 	if metamagic != nil {
 		upfront := metamagic.Plan.Total
