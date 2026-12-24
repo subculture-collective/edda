@@ -139,6 +139,10 @@ func TestGrappledPlayerSpeedEscapeAndEnding(t *testing.T) {
 	if player(e).Has(srd521.ConditionGrappled) {
 		t.Fatal("escape left the grapple")
 	}
+	// The escape took the action, and the Speed is back on the same turn.
+	if e.Budget.Movement != 30 {
+		t.Fatalf("free with %d feet of movement", e.Budget.Movement)
+	}
 	if err := e.Spend(p, EncounterEscape); err == nil {
 		t.Fatal("escape without a grapple accepted")
 	}

@@ -91,7 +91,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 		return nil, err
 	}
 	s := &areaSaver{Save: srd521.AreaSave{DC: dc, Bless: bless}}
-	bonus := srd521.CoverSaveBonus(ability, encounter.CoverOf(id, cover))
+	bonus := srd521.CoverSaveBonus(ability, encounter.CoverFrom(caster, id, cover))
 	actor := encounterActor(encounter, id)
 	if facts != nil {
 		s.Name, s.Defense = facts.Name, facts.Defense
@@ -683,7 +683,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	preciseHunter(&facts, &sources, sheet, t.ID, now)
 	slot := r.SlotLevel
-	if plan.Choice == srd521.CohortRepeat || plan.Choice == srd521.ArcaneSwordRepeat {
+	if plan.Choice == srd521.CohortRepeat || plan.Choice == srd521.ArcaneSwordRepeat || srd521.HandLater(plan.Choice) {
 		slot = plan.RepeatSlot
 	}
 	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac, facts, dice)

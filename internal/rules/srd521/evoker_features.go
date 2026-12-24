@@ -147,6 +147,11 @@ func CastDealsDamage(id string) bool {
 	return slices.Contains(otherDamageSpells, id)
 }
 
+// ChoiceDealsDamage is CastDealsDamage for the option the caster chose.
+func ChoiceDealsDamage(spell, choice string) bool {
+	return CastDealsDamage(spell) && (spell != ArcaneHandSpell || choice == HandFist)
+}
+
 // OverchannelReason names why Overchannel can't maximize this cast, or "".
 // paid says the cast spends a spell slot.
 func OverchannelReason(sheet *CharacterSheet, spell CohortSpell, choice string, slot int, paid bool) string {
@@ -158,7 +163,7 @@ func OverchannelReason(sheet *CharacterSheet, spell CohortSpell, choice string, 
 		return "Overchannel maximizes a Wizard spell."
 	case !spell.NeedsComponents(choice):
 		return "Overchannel maximizes a spell as you cast it; this option casts nothing."
-	case !CastDealsDamage(spell.ID):
+	case !ChoiceDealsDamage(spell.ID, choice):
 		return "Overchannel maximizes damage dealt on the turn you cast, and this cast deals none."
 	case spell.Level == 0 || !paid || slot < 1 || slot > overchannelMaxSlot:
 		return fmt.Sprintf("Overchannel needs a spell cast with a spell slot of level 1 to %d.", overchannelMaxSlot)

@@ -175,6 +175,9 @@ func (e *Encounter) step(mover, foe uuid.UUID, from *int, space *Space, forced b
 	if err := e.passLayers(mover, foe, *from, *space.DistanceFeet, forced); err != nil {
 		return err
 	}
+	if mover == e.player().ID {
+		e.followHand(foe, *space.DistanceFeet-*from)
+	}
 	if e.Barriers = after; len(e.Walls) > 0 {
 		*space = e.walled(foe, *space)
 	}
@@ -189,6 +192,7 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 		to, ok := feet[foe.ID]
 		if ok {
 			e.follow(foe.ID, to-e.DistanceTo(foe.ID))
+			e.followHand(foe.ID, to-e.DistanceTo(foe.ID))
 		}
 		if by := to - e.DistanceTo(foe.ID); ok && (far == uuid.Nil || max(by, -by) > max(way, -way)) {
 			far, way = foe.ID, by

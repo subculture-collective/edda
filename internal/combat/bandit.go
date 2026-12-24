@@ -49,12 +49,18 @@ func (e *Encounter) BanditTurn() (int, *srd521.BanditProfile, error) {
 			}
 		}
 	}
+	return closed, e.banditWeapon(), nil
+}
+
+// banditWeapon is the Bandit's weapon that is legal without Disadvantage from where it
+// stands, or nil.
+func (e *Encounter) banditWeapon() *srd521.BanditProfile {
 	for _, id := range []string{"scimitar", "light-crossbow"} {
 		profile := *e.Bandit
 		profile.ActionID = id
 		if BanditAttack(&profile, e.Space) == nil {
-			return closed, &profile, nil
+			return &profile
 		}
 	}
-	return closed, nil, nil
+	return nil
 }

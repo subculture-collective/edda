@@ -114,8 +114,9 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
 // The attacks that may knock a creature out instead of killing it: weapon
 // attacks, a damaging Unarmed Strike, a Wild Shape form's attack, a Reaction
 // attack and the spells that attack in melee. A Flame Blade attacks only when
-// it strikes again. The server refuses a ranged attack.
-const mayKnockOut = (selection: string, spellOption?: string) => /^(martial-attack:|combat-react:|combat-wild-shape:attack:|combat-unarmed-strike:(damage|martial-arts)|spell-cast:(arcane-sword|chill-touch|shocking-grasp|vampiric-touch)$)/.test(selection) || (selection === 'spell-cast:flame-blade' && spellOption === 'repeat');
+// it strikes again, and an Arcane Hand only as a Clenched Fist. The server
+// refuses a ranged attack.
+const mayKnockOut = (selection: string, spellOption?: string) => /^(martial-attack:|combat-react:|combat-wild-shape:attack:|combat-unarmed-strike:(damage|martial-arts)|spell-cast:(arcane-sword|chill-touch|shocking-grasp|vampiric-touch)$)/.test(selection) || (selection === 'spell-cast:flame-blade' && spellOption === 'repeat') || (selection === 'spell-cast:arcane-hand' && /^(hand-again-)?clenched-fist$/.test(spellOption ?? ''));
 const selfRestorationChoices = ['charmed', 'frightened', 'poisoned'];
 // The one-time starting equipment and subclass choices a sheet still offers.
 const creationChoiceLabels: Record<string, string> = { 'choose-origin': 'Confirm origin choice', 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice', 'paladin-style-choice': 'Confirm Paladin Fighting Style', 'ranger-style-choice': 'Confirm Ranger Fighting Style', 'paladin-spell-choice': 'Confirm Paladin spells', 'ranger-choice': 'Confirm Ranger choice', 'species-action': 'Confirm species trait' };

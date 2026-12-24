@@ -41,7 +41,7 @@ type WallHarmer interface {
 func HarmWallTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.HarmWallTool,
-		Description: "Change a wall that the Magic lines of the Player Character section say the character has cast: Wall of Stone, Wall of Ice, Wall of Force, Forcecage, Resilient Sphere, Prismatic Wall or Magic Circle. Use it for one of three things: damage to a section of a Wall of Stone or a Wall of Ice, more of a broken Wall of Stone falling down, or creatures that get to its other side. For a Magic Circle, its other side is in or out of the circle. For a Prismatic Wall, also use it for what could destroy its next layer (damage or means), and for creatures that come near it (creatures with near). Edda knows what the wall withstands, rolls the saving throws and deals the damage. Tell the result it returns. In a fight Edda does this itself.",
+		Description: "Change a wall that the Magic lines of the Player Character section say the character has cast: Wall of Stone, Wall of Ice, Wall of Force, Forcecage, Resilient Sphere, Prismatic Wall or Magic Circle. Use it for one of three things: damage to a section of a Wall of Stone or a Wall of Ice, more of a broken Wall of Stone falling down, or creatures that get to its other side. For a Magic Circle, its other side is in or out of the circle. For a Prismatic Wall, also use it for what could destroy its next layer (damage or means), and for creatures that come near it (creatures with near). An Arcane Hand that the character has cast can only take damage. Edda knows what the wall withstands, rolls the saving throws and deals the damage. Tell the result it returns. In a fight Edda does this itself.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

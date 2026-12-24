@@ -176,7 +176,7 @@ func conditionHolder(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid
 // persists the encounter. The creature's condition immunity is read again: an
 // NPC's from its encounter stat block; no supported player record has one.
 // Becoming Incapacitated ends the character's Concentration and any grapple it
-// holds. Grapples are applied by the encounter instead.
+// holds. A creature's grapples are applied by the encounter instead.
 func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter, instance srd521.ConditionInstance, dice srd521.Dice) (*srd521.ConditionInstanceReceipt, error) {
 	actor, player, hp, before, err := conditionHolder(ctx, tx, campaignID, creatureID, encounter)
 	if err != nil {

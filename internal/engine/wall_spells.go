@@ -223,7 +223,7 @@ func (r *emanationRun) walledTurn(ctx context.Context, encounter *combat.Encount
 	receipts := []*srd521.AttackReceipt{}
 	label := wall.Contract().Label
 	for _, id := range blows {
-		attack, err := strikeWall(encounter, npc, id, wall.WallFacts().AC, r.dice)
+		attack, err := strikeObject(encounter, npc, id, "wall", wall.WallFacts().AC, r.dice)
 		if err != nil {
 			return nil, false, err
 		}
@@ -286,9 +286,9 @@ func wallBlows(encounter *combat.Encounter) []string {
 	return []string{""}
 }
 
-// strikeWall rolls one attack of the active creature against a wall.
-func strikeWall(encounter *combat.Encounter, npc *combat.EncounterActor, id string, ac int, dice srd521.Dice) (*srd521.AttackReceipt, error) {
-	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: npc.ID.String(), Conditions: npc.Conditions}, srd521.Combatant{ID: "wall"}, true, encounter.Sees)
+// strikeObject rolls one attack of the active creature against a wall or another object.
+func strikeObject(encounter *combat.Encounter, npc *combat.EncounterActor, id, object string, ac int, dice srd521.Dice) (*srd521.AttackReceipt, error) {
+	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: npc.ID.String(), Conditions: npc.Conditions}, srd521.Combatant{ID: object}, true, encounter.Sees)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -471,6 +471,13 @@ func HarmWall(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan to
 		return map[string]any{"name": label, "reason": plan.Reason, "results": []string{said}}, nil
 	}
 	switch {
+	case m.Hand != nil:
+		takes, breaks := m.StrikeHand(plan.Damage, plan.DamageType)
+		if breaks {
+			return ends(fmt.Sprintf("The hand takes %d damage and has no Hit Points left. The spell ends.", takes))
+		}
+		said := fmt.Sprintf("The hand takes %d damage and has %d Hit Points left.", takes, m.Hand.HP)
+		return map[string]any{"name": label, "reason": plan.Reason, "results": []string{said}}, game.SaveHand(ctx, tx, campaign, actor, m)
 	case m.Wall != nil && m.WallFacts().Layered && (plan.Damage > 0 || plan.Means != ""):
 		said, gone := strikeLayer(&m, plan.Damage, plan.DamageType, plan.Means)
 		if gone {

@@ -75,7 +75,7 @@ func hasMetamagic(sheet *CharacterSheet) bool {
 func metamagicEligible(option string, cast MetamagicCast) string {
 	spell := cast.Spell
 	area, hasArea := AreaSpellByID(spell.ID)
-	_, attacks := AttackSpellByID(spell.ID)
+	_, attacks := AttacksWith(spell.ID, cast.Choice)
 	switch option {
 	case "heightened-spell":
 		if !HeightenedAreaSpell(spell.ID) && !IsHoldSpell(spell.ID) {

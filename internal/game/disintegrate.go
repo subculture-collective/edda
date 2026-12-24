@@ -25,7 +25,7 @@ func rayTargets(ctx context.Context, database statedb.DBTX, campaign domain.Camp
 		with := c.location != nil && *c.location == *pc.CurrentLocationID
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {
 			disk := m.Spell == srd521.FloatingDiskSpell
-			if !disk && (m.Wall == nil || m.Wall.Open || !m.WallFacts().Force && !m.WallFacts().Stays) || !with && (disk || m.Location != *pc.CurrentLocationID) {
+			if !disk && m.Hand == nil && (m.Wall == nil || m.Wall.Open || !m.WallFacts().Force && !m.WallFacts().Stays) || !with && (disk || m.Location != *pc.CurrentLocationID) {
 				continue
 			}
 			name := m.label(now)
