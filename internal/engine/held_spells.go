@@ -29,7 +29,7 @@ type grip struct {
 // heldGrip starts the record of a casting.
 func heldGrip(plan *game.CohortPlan, caster, cast uuid.UUID, slot, dc, now int) *grip {
 	g := &grip{caster: caster, StoryMagic: game.StoryMagic{Cast: cast, Spell: plan.Spell.ID, Choice: plan.Choice, Slot: slot, At: now, DC: dc, What: heldWords(plan), Order: heldOrder(plan)}}
-	if plan.Spell.Concentration == 0 {
+	if plan.Spell.Concentration == 0 && !g.Contract().Dispelled {
 		g.Until = now + srd521.AfflictionSeconds(plan.Spell.ID, slot)
 	}
 	return g
@@ -105,6 +105,11 @@ func restoreMemory(ctx context.Context, tx pgx.Tx, campaign, creature uuid.UUID)
 	return guarded(ctx, tx, `UPDATE npcs SET properties=properties-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties ? $3::text`, creature, campaign, srd521.MemoryKey)
 }
 
+// escapePrison keeps Imprisonment from a creature that saved against it.
+func escapePrison(ctx context.Context, tx pgx.Tx, campaign, creature uuid.UUID, now int) error {
+	return guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.PrisonImmuneKey+`}',to_jsonb($1::int)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, now+srd521.PrisonImmuneSeconds, creature, campaign)
+}
+
 // materializeHeld brings the spells that hold creatures into the encounter that
 // Initiative was just rolled for. A creature held by a character who is not in
 // the fight stays with that character.
@@ -139,6 +144,8 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 					away = append(away, one)
 					continue
 				}
+				// Unconscious requires Prone.
+				actor.Prone = actor.Prone || instance.Condition == srd521.ConditionUnconscious
 				applied, err := ApplyConditionInstance(ctx, tx, campaign, one.ID, encounter, instance, dice)
 				if err != nil {
 					return err
@@ -146,7 +153,7 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 				if !applied.Applied {
 					continue
 				}
-				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, DC: m.DC, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save}
+				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, DC: m.DC, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled}
 				if a.DamageSave {
 					record.DamageSave = a.Ability
 				}
@@ -195,7 +202,7 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *co
 			if srd521.Suggested(a.Order) {
 				g.Order = a.Order
 			}
-			if spell.Concentration == 0 {
+			if spell.Concentration == 0 && !spell.Dispelled {
 				g.Until = now + 6*max(1, a.EndsRound-encounter.Round)
 			}
 			i, grips = len(grips), append(grips, g)

@@ -242,6 +242,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.CharmAwareKey)
 	// Nor is what a spell made it remember.
 	delete(properties, srd521.MemoryKey)
+	delete(properties, srd521.PrisonImmuneKey)
 	delete(properties, srd521.OilCoatingKey)
 	delete(properties, "srd521_prismatic_indigo")
 	delete(properties, "srd521_conditions")

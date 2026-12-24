@@ -67,7 +67,11 @@ func TestStandDown(t *testing.T) {
 	if e.AtPeace() {
 		t.Fatal("Modify Memory ends no fight")
 	}
-	e.Afflictions[0].Spell = srd521.CharmPersonSpell
+	e.Afflictions[0].Spell, e.Afflictions[0].Choice = srd521.ImprisonmentSpell, srd521.PrisonChains
+	if e.AtPeace() {
+		t.Fatal("a chained foe can still fight")
+	}
+	e.Afflictions[0].Spell, e.Afflictions[0].Choice = srd521.CharmPersonSpell, ""
 	if err := e.Spend(p, EncounterStandDown); err != nil || !e.AtPeace() || !e.Budget.Action {
 		t.Fatalf("at peace %t, %+v, %v", e.AtPeace(), e.Budget, err)
 	}

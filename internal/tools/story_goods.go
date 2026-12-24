@@ -135,7 +135,7 @@ func TakeItemTool() llm.Tool {
 func EndMagicTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.EndMagicTool,
-		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock, a creature has done what a suggestion asked of it. Use it only for what the Magic line itself or a Dispel Magic ends. Time running out needs no call.",
+		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock, a creature has done what a suggestion asked of it, what the character named to end an Imprisonment happens. Use it only for what the Magic line itself or a Dispel Magic ends. Time running out needs no call.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

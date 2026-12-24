@@ -53,10 +53,11 @@ func (m StoryMagic) heldNames() string {
 // Live reports a spell that still works at now, for a caster who concentrates on
 // held.
 func (m StoryMagic) Live(held *srd521.Concentration, now int) bool {
-	if m.Contract().Concentration > 0 {
+	spell := m.Contract()
+	if spell.Concentration > 0 {
 		return held != nil && held.ID == m.Cast.String() && held.Spell == m.Spell && held.ExpiresAt > now
 	}
-	return m.Until > now
+	return spell.Dispelled || m.Until > now
 }
 
 // HeldMagic is a character whose spells hold creatures, with all their lasting
@@ -161,12 +162,6 @@ func RecordCharmOver(ctx context.Context, database statedb.DBTX, campaign, caste
 	return nil
 }
 
-// CharmImmune reports a creature whose stat block refuses the Charmed condition.
-func CharmImmune(ctx context.Context, database statedb.DBTX, campaign, id uuid.UUID) (bool, error) {
-	_, immune, err := geasFacts(ctx, database, campaign, id, 0)
-	return immune, err
-}
-
 // heldRuling is what the player says a Suggestion or Modify Memory is to do to
 // whom, and whether the storyteller says it can.
 type heldRuling struct {
@@ -241,7 +236,20 @@ func (b *sceneBuilder) heldForm(s SceneSubject, spell srd521.CohortSpell) (*Scen
 		{ID: heldGoes, Label: "It goes away to do what was suggested"}, {ID: heldStays, Label: "It stays near and takes no part in the fight"}}}
 	form := &SceneForm{Title: "What you suggest", Help: "Describe a course of activity. It must sound achievable and must not obviously deal damage to the creature or its allies. For example: “Fetch the key to the vault and give it to me.”", Fields: []SceneField{who, what, possible, why, does}}
 	slot := heldSlot(spell, s.SlotLevel)
-	if spell.ID == srd521.ModifyMemorySpell {
+	switch spell.ID {
+	case srd521.ImprisonmentSpell:
+		form.Title = "What ends the Imprisonment"
+		form.Help = "Name something that somebody can see happen: an offering at the temple of your god, the rescue of your true love, the defeat of a certain monster. The spell ends when it happens."
+		switch s.Choice {
+		case srd521.PrisonDemiplane:
+			form.Help += " Say too what the demiplane is like: a labyrinth, a cage, a tower."
+		case srd521.PrisonGem:
+			form.Help += " Say too what gemstone or similar object holds the creature."
+		}
+		form.Fields[1].Label = "What ends the spell"
+		form.Fields[2].Label = "Is the statuette a likeness of that creature? Can somebody see it when what ends the spell happens, and is it likely to happen within the next ten years?"
+		form.Fields = form.Fields[:4]
+	case srd521.ModifyMemorySpell:
 		form.Title, form.Help = "The memory you modify", "The creature must have lived through the event "+srd521.MemorySpan(slot)+", and it lasted no more than 10 minutes. Describe the event and what the creature will remember of it. Its mind fills in the gaps."
 		form.Fields[1].Label = "The event, and how it is remembered"
 		if s.Choice == srd521.MemoryCreate {
@@ -314,6 +322,9 @@ func prepareHeld(pc domain.PlayerCharacter, plan *CohortPlan, slot int, fight bo
 		if spell.ID == srd521.ModifyMemorySpell {
 			return "Say whose memory you modify and how, and ask the storyteller whether it can take root."
 		}
+		if spell.ID == srd521.ImprisonmentSpell {
+			return "Say whom you imprison and what ends the spell, and ask the storyteller whether that can happen."
+		}
 		return "Say what you suggest and to whom, and ask the storyteller whether it can work."
 	}
 	if !plan.Held.Possible {
@@ -329,6 +340,8 @@ func (r *heldRuling) said() string {
 		return ""
 	case r.Spell == srd521.ModifyMemorySpell:
 		return "The memory: “" + r.What + "”."
+	case r.Spell == srd521.ImprisonmentSpell:
+		return "What ends it: “" + r.What + "”."
 	}
 	return "You suggest: “" + r.What + "”."
 }

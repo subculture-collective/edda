@@ -856,6 +856,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if blocked := prepareHeld(pc, plan, slot, fight); blocked != "" {
 			return blocked, nil
 		}
+		if spell.ID == srd521.ImprisonmentSpell {
+			if blocked, err := prepareImprisonment(ctx, database, campaign, pc, plan, now, lock); blocked != "" || err != nil {
+				return blocked, err
+			}
+		}
 		// Divine Word reaches a creature its caster can't see.
 		ranged.visible = spell.ID != srd521.DivineWordSpell
 		if !sees && ranged.visible {

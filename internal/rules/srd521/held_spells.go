@@ -8,9 +8,9 @@ import (
 )
 
 // Held spells put creatures under the caster's influence for longer than a
-// fight takes: the charms, the Dominate spells, the suggestions and Modify
-// Memory (SRD 5.2.1 PDF pp. 112, 125-126, 149-150 and 166; adapted, see
-// Attribution). Edda keeps whom each casting holds, in a fight and outside it,
+// fight takes: the charms, the Dominate spells, the suggestions, Modify Memory
+// and Imprisonment (SRD 5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166;
+// adapted, see Attribution). Edda keeps whom each casting holds, in a fight and outside it,
 // ends it as its rules say, and tells the storyteller how the creature behaves.
 const (
 	ModifyMemorySpell = "modify-memory"
@@ -29,10 +29,27 @@ const (
 	// MemoryDescribed is how long after the casting the caster has described the
 	// memory, at the earliest: their next turn.
 	MemoryDescribed = 6
+
+	ImprisonmentSpell = "imprisonment"
+	// The prisons of Imprisonment.
+	PrisonBurial    = "burial"
+	PrisonChains    = "chaining"
+	PrisonDemiplane = "hedged-prison"
+	PrisonGem       = "minimus"
+	PrisonSlumber   = "slumber"
+	// StatuetteID is Imprisonment's component.
+	StatuetteID    = "statuette"
+	StatuetteMinGP = 5000
+	// PrisonImmuneKey holds, in a creature's properties, the campaign second
+	// until which Imprisonment can't affect it.
+	PrisonImmuneKey = "srd521_imprisonment_immune"
+	// PrisonImmuneSeconds is how long a successful save keeps the spell away.
+	PrisonImmuneSeconds = storyDay
 )
 
 var heldContracts = []CohortSpell{
 	{ID: ModifyMemorySpell, Label: "Modify Memory", Level: 5, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true},
+	{ID: ImprisonmentSpell, Label: "Imprisonment", Level: 9, Casting: CastingMinute, RangeFeet: 30, Somatic: true, MaterialText: "a statuette of the target worth 5,000+ GP", Costly: true},
 }
 
 const (
@@ -54,6 +71,8 @@ var heldEffects = map[string]string{
 }
 
 func init() {
+	heldEffects[ImprisonmentSpell] = prisonEffect("")
+	afflictions[ImprisonmentSpell] = Affliction{Source: SourceID(ImprisonmentSpell), Ability: "wisdom"}
 	afflictions[ModifyMemorySpell] = Affliction{Source: SourceID(ModifyMemorySpell), Ability: "wisdom", Seconds: 60, DamageEnds: true, Creator: true, Concentration: true}
 }
 
@@ -70,7 +89,49 @@ func HeldSpellByID(id string) (StorySpell, bool) {
 	if spell.Concentration == 0 {
 		held.Seconds = afflictions[id].Seconds
 	}
+	held.Dispelled = id == ImprisonmentSpell
 	return held, true
+}
+
+// prisonEffect is what Imprisonment does to whom it holds in this prison.
+func prisonEffect(prison string) string {
+	out := "Who is held needs no air, food or drink and doesn't age. No Divination spell locates or perceives it, and it can't teleport. "
+	switch prison {
+	case PrisonBurial:
+		out += "It is entombed beneath the earth in a hollow globe of magical force that is just large enough for it. Nothing passes into or out of the globe. "
+	case PrisonChains:
+		out += "Chains rooted in the ground hold it in place: it is Restrained, and nothing can move it. "
+	case PrisonDemiplane:
+		out += "It is trapped in a demiplane that is warded against teleportation and planar travel. "
+	case PrisonGem:
+		out += "It is 1 inch tall and trapped inside an indestructible gemstone or a similar object. Light passes through, so it sees out and others see in, but nothing else does. "
+	case PrisonSlumber:
+		out += "It is Unconscious and can't be awoken. "
+	}
+	return out + "The spell ends when what the caster named at the casting happens. Dispel Magic ends it only with a level 9 slot, cast on the prison or on the statuette."
+}
+
+// PrisonHides reports a prison that takes the creature out of the scene.
+func PrisonHides(prison string) bool {
+	return prison == PrisonBurial || prison == PrisonDemiplane || prison == PrisonGem
+}
+
+// PrisonImmune is how many seconds longer Imprisonment can't affect a creature
+// with these properties, or 0.
+func PrisonImmune(properties []byte, now int) int {
+	var stored struct {
+		Until int `json:"srd521_imprisonment_immune"`
+	}
+	if json.Unmarshal(properties, &stored) != nil {
+		return 0
+	}
+	return max(0, stored.Until-now)
+}
+
+// PerceivesCreature reports a Divination spell that locates one creature or
+// perceives it, which it can't do to one under Imprisonment.
+func PerceivesCreature(spell string) bool {
+	return spell == ScryingSpell || spell == LocateCreatureSpell || spell == DetectThoughtsSpell
 }
 
 // LastingSpellByID returns a story spell or a held one: the spells a character
@@ -89,9 +150,20 @@ func IsCharmSpell(id string) bool { return id == CharmPersonSpell || id == Charm
 // IsSuggestionSpell reports Suggestion and Mass Suggestion.
 func IsSuggestionSpell(id string) bool { return id == SuggestionSpell || id == MassSuggestionSpell }
 
-// heldChoices are the ways to cast Modify Memory.
+// heldChoices are the ways to cast Modify Memory and the prisons of
+// Imprisonment.
 func heldChoices(id string) []SpellChoice {
-	if id != ModifyMemorySpell {
+	switch id {
+	case ImprisonmentSpell:
+		return []SpellChoice{
+			{ID: PrisonBurial, Label: "Burial: entomb it beneath the earth"},
+			{ID: PrisonChains, Label: "Chaining: hold it Restrained in chains"},
+			{ID: PrisonDemiplane, Label: "Hedged Prison: trap it in a demiplane"},
+			{ID: PrisonGem, Label: "Minimus Containment: trap it in a gemstone"},
+			{ID: PrisonSlumber, Label: "Slumber: it is Unconscious and can't be awoken"},
+		}
+	case ModifyMemorySpell:
+	default:
 		return nil
 	}
 	return []SpellChoice{
@@ -103,7 +175,8 @@ func heldChoices(id string) []SpellChoice {
 }
 
 // HeldAsks reports a casting that needs the player's words and the
-// storyteller's answer: a suggestion in the player's own words, and a memory.
+// storyteller's answer: a suggestion in the player's own words, a memory and
+// what ends an Imprisonment.
 func HeldAsks(spell, choice string) bool {
 	return choice == SuggestWords && IsSuggestionSpell(spell) || slices.ContainsFunc(heldChoices(spell), func(c SpellChoice) bool { return c.ID == choice })
 }
@@ -180,12 +253,20 @@ func DecodeCharmAwareness(properties []byte, now int) (CharmAwareness, bool) {
 	return stored.Aware, stored.Aware.CasterID != "" && stored.Aware.From <= now
 }
 
-// heldLine words what a failed save against a held spell did, for the two whose
+// heldLine words what a failed save against a held spell did, for those whose
 // words the player chose.
 func heldLine(spell, choice string) string {
 	switch {
 	case spell == ModifyMemorySpell:
 		return "is Charmed and Incapacitated while you concentrate, up to 1 minute, and hears nothing but you. From your next turn on, end your concentration and the memory takes hold. Damage to it, or another spell cast on it, ends the spell and changes nothing"
+	case spell == ImprisonmentSpell:
+		return map[string]string{
+			PrisonBurial:    "is entombed beneath the earth in a globe of magical force",
+			PrisonChains:    "is Restrained by chains rooted in the ground",
+			PrisonDemiplane: "is trapped in a demiplane",
+			PrisonGem:       "is 1 inch tall and trapped in a gemstone",
+			PrisonSlumber:   "is Unconscious and can't be awoken",
+		}[choice] + ", until what you named happens"
 	case choice == SuggestWords:
 		return "is Charmed and pursues your suggestion; your or your allies' damage ends it"
 	}

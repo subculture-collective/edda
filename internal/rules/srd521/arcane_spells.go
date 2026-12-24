@@ -183,6 +183,13 @@ func AfflictionCondition(spell, choice string) string {
 		if choice == ConditionBlinded || choice == ConditionDeafened {
 			return choice
 		}
+	case ImprisonmentSpell:
+		switch choice {
+		case PrisonChains:
+			return ConditionRestrained
+		case PrisonSlumber:
+			return ConditionUnconscious
+		}
 	}
 	return ""
 }

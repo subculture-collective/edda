@@ -141,22 +141,28 @@ func etherealGate(ctx context.Context, database statedb.DBTX, campaign uuid.UUID
 	if result.apart, err = apartCreatures(ctx, database, campaign, ethereal, away, result); err != nil || len(result.apart) == 0 {
 		return "", err
 	}
-	had := len(result.Preview.Targets)
-	result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool { return result.Apart(t.ID) })
-	result.Targets = slices.DeleteFunc(result.Targets, func(t MartialTarget) bool { return result.Apart(t.ID) })
-	if result.Cohort != nil {
-		result.Cohort.Targets = slices.DeleteFunc(result.Cohort.Targets, func(t CohortTarget) bool { return result.Apart(t.ID) || result.Apart(t.Holder) })
-		result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool {
-			return !slices.ContainsFunc(result.Cohort.Targets, func(o CohortTarget) bool { return o.ID == t.ID })
-		})
-	}
 	switch {
-	case had == 0 || len(result.Preview.Targets) > 0:
+	case !result.without(result.apart):
 		return "", nil
 	case away:
 		return etherealTargetReason, nil
 	}
 	return etherealApartReason, nil
+}
+
+// without takes creatures out of an action's targets. It reports an action that
+// had targets and has none left.
+func (s *StoredAction) without(gone map[uuid.UUID]bool) bool {
+	had := len(s.Preview.Targets)
+	s.Preview.Targets = slices.DeleteFunc(s.Preview.Targets, func(t ActionTarget) bool { return gone[t.ID] })
+	s.Targets = slices.DeleteFunc(s.Targets, func(t MartialTarget) bool { return gone[t.ID] })
+	if s.Cohort != nil {
+		s.Cohort.Targets = slices.DeleteFunc(s.Cohort.Targets, func(t CohortTarget) bool { return gone[t.ID] || gone[t.Holder] })
+		s.Preview.Targets = slices.DeleteFunc(s.Preview.Targets, func(t ActionTarget) bool {
+			return !slices.ContainsFunc(s.Cohort.Targets, func(o CohortTarget) bool { return o.ID == t.ID })
+		})
+	}
+	return had > 0 && len(s.Preview.Targets) == 0
 }
 
 // Apart reports a creature that is on the other side of the Ethereal Plane's

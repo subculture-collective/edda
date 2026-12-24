@@ -625,8 +625,9 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	for _, m := range live {
 		// The disk, the servant, the steed, the chest and the sense of the way go
 		// where the character goes.
-		here := location != nil && *location == m.Location || len(m.Held) > 0 || slices.Contains(storyFollows, m.Spell)
-		if !here && m.Contract().Dispelled {
+		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell || slices.Contains(storyFollows, m.Spell)
+		// What ends an Imprisonment can happen anywhere.
+		if !here && m.Contract().Dispelled && len(m.Held) == 0 {
 			continue
 		}
 		out = append(out, m.line(now, here))

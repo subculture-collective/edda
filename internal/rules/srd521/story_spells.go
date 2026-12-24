@@ -283,6 +283,8 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		case WaterFog:
 			return fmt.Sprintf("The fog in a %d-foot Cube is gone.", cube)
 		}
+	case ImprisonmentSpell:
+		return prisonEffect(choice)
 	case TeleportSpell:
 		if choice == TeleportObject {
 			return "One object of Large size or smaller, within 10 feet and in sight, is at once in a place the caster knows on the same plane. An unwilling creature can't be holding or carrying it. How well the caster knows the place decides whether it arrives there."

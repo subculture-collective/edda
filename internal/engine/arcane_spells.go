@@ -102,8 +102,9 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	a, _ := srd521.AfflictionByID(spell.ID)
 	holds := heldGrip(plan, pc.ID, request.ActionID, r.SlotLevel, dc, r.TimeAfter)
 	instance, ok := srd521.AfflictionInstance(spell.ID, plan.Choice, request.ActionID.String(), pc.ID.String())
-	// Maze takes a creature away without giving it a condition.
-	if !ok && spell.ID != srd521.MazeSpell {
+	// Maze and three of Imprisonment's prisons take a creature away without giving
+	// it a condition.
+	if !ok && spell.ID != srd521.MazeSpell && !srd521.PrisonHides(plan.Choice) {
 		return ErrActionRefresh
 	}
 	for _, t := range targets {
@@ -149,6 +150,12 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		}
 		if saved {
 			outcome := saveWord(true, a.Ability) + ": no effect"
+			if spell.ID == srd521.ImprisonmentSpell {
+				if err := escapePrison(ctx, tx, campaignID, t.ID, r.TimeAfter); err != nil {
+					return err
+				}
+				outcome += ", and the spell can't affect it for the next 24 hours"
+			}
 			if construct {
 				outcome = "is a Construct and succeeds on the " + abilityLabel(a.Ability) + " save without rolling"
 			}
@@ -172,13 +179,14 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		}
 		one := game.HeldOne{ID: t.ID, Name: t.Name, Save: t.Defense.Wisdom}
 		if !fight {
-			immune, err := game.CharmImmune(ctx, tx, campaignID, t.ID)
+			condition := srd521.AfflictionCondition(spell.ID, plan.Choice)
+			immune, err := game.ConditionImmune(ctx, tx, campaignID, t.ID, condition)
 			if err != nil {
 				return err
 			}
 			switch {
 			case immune:
-				outcome += ": it is immune to the Charmed condition"
+				outcome += ": it is immune to the " + abilityLabel(condition) + " condition"
 			case spell.ID == srd521.ModifyMemorySpell:
 				// Nothing interrupts the caster, who describes the memory at once.
 				if err := modifyMemory(ctx, tx, campaignID, t.ID, pc.ID, holds.StoryMagic, r.TimeAfter); err != nil {
@@ -186,6 +194,11 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				}
 				outcome += ": it " + srd521.AlteredMemory{Choice: plan.Choice, What: holds.What}.Line()
 			default:
+				if srd521.PrisonHides(plan.Choice) {
+					if err := game.WithdrawImprisoned(ctx, tx, campaignID, t.ID); err != nil {
+						return err
+					}
+				}
 				holds.Held = append(holds.Held, one)
 				outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 			}

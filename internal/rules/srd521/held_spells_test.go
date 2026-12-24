@@ -65,3 +65,39 @@ func TestSuggestionAndMemory(t *testing.T) {
 		t.Errorf("after the charm: %+v", got)
 	}
 }
+
+func TestImprisonment(t *testing.T) {
+	spell, ok := CohortSpellByID(ImprisonmentSpell)
+	if !ok || !IsHeldSpell(ImprisonmentSpell) || spell.Level != 9 || spell.RangeFeet != 30 || spell.Concentration != 0 || spell.Casting != CastingMinute || !spell.Costly || !spell.ChoiceRequired() {
+		t.Fatalf("Imprisonment: %+v", spell)
+	}
+	if held, _ := HeldSpellByID(ImprisonmentSpell); !held.Dispelled {
+		t.Error("it should last until dispelled")
+	}
+	hides := map[string]bool{PrisonBurial: true, PrisonDemiplane: true, PrisonGem: true, PrisonChains: false, PrisonSlumber: false}
+	if len(spell.Choices()) != len(hides) {
+		t.Errorf("prisons: %+v", spell.Choices())
+	}
+	for _, c := range spell.Choices() {
+		if want, known := hides[c.ID]; !known || PrisonHides(c.ID) != want || !HeldAsks(ImprisonmentSpell, c.ID) {
+			t.Errorf("prison %+v", c)
+		}
+	}
+	if HeldAsks(ImprisonmentSpell, "") || PrisonHides("") {
+		t.Error("no prison was chosen")
+	}
+	for prison, want := range map[string]string{PrisonChains: "Restrained", PrisonSlumber: "Unconscious", PrisonBurial: "", PrisonGem: ""} {
+		if got := AfflictionCondition(ImprisonmentSpell, prison); !strings.EqualFold(got, want) {
+			t.Errorf("%s: %q", prison, got)
+		}
+	}
+	immune := []byte(`{"srd521_imprisonment_immune":100}`)
+	if PrisonImmune(immune, 90) != 10 || PrisonImmune(immune, 100) != 0 || PrisonImmune(nil, 0) != 0 {
+		t.Error("the immunity after a successful save is wrong")
+	}
+	for id, want := range map[string]bool{LocateCreatureSpell: true, ScryingSpell: true, HuntersMarkSpell: false} {
+		if PerceivesCreature(id) != want {
+			t.Errorf("%s: %t", id, !want)
+		}
+	}
+}

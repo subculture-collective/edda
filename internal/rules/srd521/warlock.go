@@ -718,10 +718,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 }
 
 // ArcanumCast reports a casting of a Mystic Arcanum spell. Eyebite needs an
-// effect chosen with every casting, and a Warlock has it only as an Arcanum,
-// so choosing the effect is that casting.
+// effect chosen with every casting, and Imprisonment a prison. A Warlock has them
+// only as an Arcanum, so that choice is that casting.
 func ArcanumCast(b *Build, spell CohortSpell, choice string) bool {
-	return choice == CohortArcanum || isWarlockCaster(b) && spell.ID == EyebiteSpell && EyebiteChoice(choice)
+	return choice == CohortArcanum || isWarlockCaster(b) && (spell.ID == EyebiteSpell && EyebiteChoice(choice) || spell.ID == ImprisonmentSpell && HeldAsks(spell.ID, choice))
 }
 
 // warlockChoices are the free castings a Warlock adds to a spell's choices.
@@ -811,6 +811,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 				choices = slices.DeleteFunc(choices, func(c SpellChoice) bool { return FamiliarFollowUp(c.ID) })
 			}
 			choices = append(spell.Choices(), choices...)
+		} else if spell.ChoiceRequired() && slices.Contains(b.Features.MysticArcanum, id) {
+			// Its own choice is the Arcanum casting (ArcanumCast).
+			choices = append(choices, spell.Choices()...)
 		}
 		sourceID := prefix + "spells/" + id
 		if id == ArcaneEyeSpell && hasInvocation(b, FeatureDistantRealms) {

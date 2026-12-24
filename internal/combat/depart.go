@@ -35,7 +35,8 @@ func (e *Encounter) AtPeace() bool {
 		}
 		foes++
 		if !slices.ContainsFunc(e.Afflictions, func(x Affliction) bool {
-			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && srd521.IsHeldSpell(x.Spell)
+			// A creature in the chains of Imprisonment can still fight.
+			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && x.Choice != srd521.PrisonChains && srd521.IsHeldSpell(x.Spell)
 		}) {
 			return false
 		}

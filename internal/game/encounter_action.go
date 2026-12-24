@@ -212,6 +212,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = prisonGate(ctx, database, campaign.ID, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		held = awayGate(encounter, result)
 	}
 	if held == "" {
