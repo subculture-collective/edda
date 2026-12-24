@@ -1050,6 +1050,53 @@ Limits:
 Tests: `waiting_spells_test.go` in `internal/rules/srd521` and `internal/combat`, and
 `waiting_spells_integration_test.go`.
 
+## Reverse Gravity
+
+Source: SRD 5.2.1 PDF p. 159, CC-BY-4.0; the restrictions are Edda adaptations. Items:
+#1391-#1393. Code: `gravity_spell.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `gravity.go` in `internal/combat`.
+
+A level 7 spell of Druids, Sorcerers and Wizards: Concentration up to 1 minute, on a
+50-foot-radius, 100-foot-high Cylinder within 100 feet. Its area form asks who is in it,
+who of them can reach something fixed to hold on to, and how many feet up the ceiling is
+(100 when there is none).
+
+- **Falling up.** Everyone in the area falls up to its top. Whoever can reach something
+  fixed makes a Dexterity save first, and on a success holds on and stays. There is no
+  save without something to hold on to.
+- **A ceiling** deals the damage of a fall from that height, 1d6 Bludgeoning for every 10
+  feet, and the creature lands Prone. It can stand up and walk there. At 100 feet nothing
+  stops it, and it hangs in the air without taking damage.
+- **Falling back.** When the spell ends, whoever is up there falls down and takes the
+  damage of that fall. The same happens to a creature that leaves the area, when the
+  storyteller rules it again.
+- **Later turns.** In a fight a creature that comes into the area falls up too, after the
+  same save if it can reach something fixed. A creature that flies doesn't fall then, and
+  neither does it fall when the spell ends.
+- **Outside a fight** the cast and its damage are played, and so are the falls when the
+  caster ends their Concentration. The caster can't start another Concentration spell
+  before that.
+- A ride ends when something takes the rider or the mount up into the air. This also goes
+  for Levitate, Telekinesis and falls.
+
+Limits:
+
+- Who stands in the area, who can reach something fixed and where the ceiling is are the
+  storyteller's answers. Loose objects are only told.
+- Whoever holds on can't walk without a Fly Speed: they would fall up. This is a reading of
+  the spell and not a condition.
+- A creature that flies falls up as well when the spell is cast on it, as the SRD exempts
+  only those that hold on.
+- No Reaction, such as Feather Fall or Slow Fall, answers these falls.
+- Outside a fight a spell that runs out or is broken lets everyone fall only in the story.
+  So does a fight that ends while the spell lasts.
+- Walls and barriers count everyone as standing on the ground.
+- Casting it again while it lasts first applies the new ruling to the old area.
+- Careful, Empowered and Heightened Spell are refused.
+
+Tests: `gravity_spell_test.go` in `internal/rules/srd521` and `internal/game`,
+`gravity_test.go` in `internal/combat`, and `gravity_spell_integration_test.go`.
+
 ## Mass Heal, Regenerate and the Resurrections
 
 - **Mass Heal** shares 700 Hit Points in the order the creatures are chosen:

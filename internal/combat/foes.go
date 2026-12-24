@@ -185,9 +185,14 @@ func (e *Encounter) Aim(id uuid.UUID) error {
 }
 
 // Refocus moves the focus off a defeated foe: to the player's remembered
-// target while it stands, otherwise to the first foe that does.
+// target while it stands, otherwise to the first foe that does. A foe whose turn waits for
+// the player's Reaction stays the focus, because the rest of its turn is still its own.
 func (e *Encounter) Refocus() {
 	if !e.Multi() {
+		return
+	}
+	if id := e.Active().ID; !e.AlertSwap && e.standing(id) {
+		_ = e.FocusOn(id)
 		return
 	}
 	if e.standing(e.Target) {

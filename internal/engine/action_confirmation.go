@@ -2175,6 +2175,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		entry, mastery, _ = srd521.SplitRangerMasteryRest(entry)
 		var hunter string
 		entry, hunter, _ = srd521.SplitHunterRest(entry)
+		var gravity *srd521.AreaCast
+		if request.Intent.Kind == srd521.EndConcentration && !activeEncounter(encounter) {
+			gravity = game.LiveGravity(envelope.Build.Casting, prepared.Clock)
+		}
 		effect, err := srd521.Lifecycle(&envelope.Build, sheet, request.Intent.Kind, entry, request.ActionID.String(), prepared.Clock, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
@@ -2197,6 +2201,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, effect.HPAfter); err != nil {
 			return nil, err
+		}
+		if gravity != nil {
+			falls, hp, err := gravityReturns(ctx, tx, campaignID, pc, gravity, prepared.Clock, dice)
+			if err != nil {
+				return nil, err
+			}
+			effect.Reason += falls
+			effect.HPAfter = hp
 		}
 		if mastery != "" {
 			if effect.Recharge == nil || effect.Recharge.Event != srd521.LongRestCompleted {

@@ -37,7 +37,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if live && rule.Drifts {
 		reach = packMeasureFeet
 	}
-	if live && srd521.WaitingArea(spell.ID) {
+	if live && srd521.StaysPut(spell.ID) {
 		reach = packMeasureFeet
 	}
 	wide := 0
@@ -50,6 +50,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	known, creatures, feet, err := b.creatures(size + reach + wide)
 	if err != nil {
 		return nil, err
+	}
+	gravity := spell.ID == srd521.ReverseGravitySpell
+	if gravity && b.fighting() {
+		feet = alongGround(feet, b.enc)
 	}
 	if area.FromCaster {
 		known = slices.DeleteFunc(known, func(t CohortTarget) bool { return t.Kind == "self" })
@@ -82,7 +86,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		form.Title, form.Help = "The area Alarm wards", "Alarm wards a door, a window or an area no larger than a "+strconv.Itoa(size)+"-foot Cube within "+strconv.Itoa(spell.RangeFeet)+" feet."
 	}
 	form.Fields = []SceneField{{ID: fieldInside, Label: "Creatures in the area", Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Creatures)}}
-	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell {
+	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity {
 		// An area from the caster starts where the declared cover is measured.
 		if area.FromCaster && !stands && b.fighting() {
 			for _, a := range b.enc.Actors {
@@ -163,6 +167,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if spell.ID == srd521.ConjureElementalSpell {
 		b.spiritArea(form, live, creatures, ruling)
 	}
+	if gravity {
+		b.gravityArea(form, live, creatures, ruling)
+	}
 	if spell.ID == srd521.SleepSpell {
 		f := SceneField{ID: fieldSleepless, Within: fieldInside, Label: "Creatures that never sleep, such as elves (they succeed automatically)", Kind: SceneMany, Value: idStrings(ruling.Sleepless)}
 		for _, t := range known {
@@ -227,6 +234,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		if spell.ID == srd521.WallOfFireSpell || spell.ID == srd521.ConjureElementalSpell {
 			r.Near = slices.DeleteFunc(v.ids(fieldNear), func(id uuid.UUID) bool { return slices.Contains(inside, id) })
 		}
+		if gravity {
+			top := v.number(fieldTop)
+			r.Near, r.Top = slices.DeleteFunc(v.ids(fieldNear), outside), &top
+		}
 		areas, err := withStored(b.pc.Stats, spellAreasKey, spell.ID, r)
 		if err != nil {
 			return nil, err
@@ -237,6 +248,8 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		}
 		if spell.ID == srd521.ConjureElementalSpell {
 			out.Text = spiritText(creatures, r)
+		} else if gravity {
+			out.Text += gravityText(func(id uuid.UUID) string { return labelOf(creatures, id) }, r)
 		} else if len(r.Near) > 0 {
 			out.Text += " " + capitalized(areaNames(creatures, r.Near, "stand")) + " within 10 feet of its hot side."
 		}
@@ -374,6 +387,9 @@ func areaText(spell srd521.CohortSpell, area srd521.AreaSpell, size int) string 
 	away := fmt.Sprintf(" within %d feet", spell.RangeFeet)
 	switch area.Shape {
 	case "sphere", "cylinder":
+		if spell.ID == srd521.ReverseGravitySpell {
+			return fmt.Sprintf("a %d-foot-radius, %d-foot-high Cylinder around a point%s", size, srd521.ReverseGravityHeight, away)
+		}
 		return fmt.Sprintf("a %d-foot-radius %s around a point%s", size, capitalized(area.Shape), away)
 	case "emanation":
 		return fmt.Sprintf("a %d-foot Emanation around you", size)

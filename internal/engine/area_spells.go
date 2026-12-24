@@ -1178,8 +1178,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 	}
-	// truthBound are the creatures that failed a Zone of Truth save when it appeared.
-	var truthBound []uuid.UUID
+	// truthBound are the creatures that failed a Zone of Truth save when it appeared, and
+	// holding those that hold on to something fixed under Reverse Gravity.
+	var truthBound, holding []uuid.UUID
 	switch area.Effect {
 	case srd521.EffectExposed:
 		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
@@ -1200,6 +1201,14 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	case srd521.EffectTruth:
 		var err error
 		if truthBound, err = applyTruth(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
+			return err
+		}
+	case srd521.EffectReverse:
+		var err error
+		if holding, err = applyReverse(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
+			return err
+		}
+		if err := game.SaveGravityHolds(ctx, tx, campaignID, pc.ID, request.ActionID.String(), holding); err != nil {
 			return err
 		}
 	case srd521.EffectFear:
@@ -1362,6 +1371,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			for _, id := range castSaved {
 				zone.Saved[id.String()] = turnKey(encounter)
 			}
+		}
+		if spell.ID == srd521.ReverseGravitySpell {
+			zone.Top, zone.Spared = *ruled.Ruling.Top, holding
 		}
 		encounter.Zone = zone
 	case spell.ID == srd521.IceStormSpell:
