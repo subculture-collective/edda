@@ -92,6 +92,9 @@ type AttackReceipt struct {
 	// Overwhelming is the Boon of Irresistible Offense's extra damage on a
 	// natural 20: a separate damage part, not included in Damage.
 	Overwhelming *ExtraDamage `json:"overwhelming_strike,omitempty"`
+	// WeaponItem is what a named magic weapon did with this attack
+	// (weapon_items.go). Its damage parts are not included in Damage.
+	WeaponItem *WeaponItemReceipt `json:"weapon_item,omitempty"`
 	// PeerlessAim says the Boon of Combat Prowess turned a miss into this hit.
 	PeerlessAim       bool `json:"peerless_aim,omitempty"`
 	LifedrinkerHealed int  `json:"lifedrinker_healed,omitempty"`
@@ -204,9 +207,9 @@ type IncomingAttack struct {
 	// AttackerBane names the live Bane cast on the attacking creature.
 	AttackerBane string
 	// MagicWeapon is the attacking weapon's bonus from a live Magic Weapon
-	// spell, or its own when MagicItem says it is a +1, +2 or +3 weapon.
+	// spell, or its own when MagicItem names the magic item's family.
 	MagicWeapon int
-	MagicItem   bool
+	MagicItem   string
 	// SacredWeapon is a live Sacred Weapon's bonus to this weapon's attack
 	// rolls only (never its damage).
 	SacredWeapon int
@@ -230,11 +233,11 @@ type IncomingAttack struct {
 }
 
 // MagicWeaponTerm is a weapon's bonus to attack and damage: from the Magic
-// Weapon spell, or its own as a magic item. The spell needs a nonmagical
-// weapon, so no weapon has both.
-func MagicWeaponTerm(bonus int, item bool) Term {
-	if item {
-		return term("Magic item", bonus, "items/"+magicWeaponFamily)
+// Weapon spell, or its own as a magic item of this family. The spell needs a
+// nonmagical weapon, so no weapon has both.
+func MagicWeaponTerm(bonus int, item string) Term {
+	if item != "" {
+		return term("Magic item", bonus, "items/"+item)
 	}
 	return term("Magic Weapon", bonus, "spells/magic-weapon")
 }

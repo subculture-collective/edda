@@ -245,6 +245,9 @@ func drawReason(ctx context.Context, database statedb.DBTX, campaignID, actorID,
 	if options.Light && !options.Throw {
 		return first + ": the Light property's Bonus Action attack doesn't draw a weapon unless you throw it.", nil
 	}
+	if options.Speed {
+		return first + ": its Bonus Action attack doesn't draw it.", nil
+	}
 	grapples := GrapplingHands(encounter, actorID)
 	if reason := handsReason(held, len(grapples)); reason != "" {
 		return reason, nil

@@ -27,13 +27,17 @@ func withKillTracking(ctx context.Context) (context.Context, *actionKills) {
 // withoutKillTracking returns a context whose damage records no kill: another
 // creature's blow, such as an ally's.
 func withoutKillTracking(ctx context.Context) context.Context {
-	return context.WithValue(context.WithValue(ctx, killsKey{}, (*actionKills)(nil)), physicalKey{}, false)
+	return context.WithValue(context.WithValue(context.WithValue(ctx, killsKey{}, (*actionKills)(nil)), physicalKey{}, false), slashingKey{}, false)
 }
 
 // physicalKey marks a confirmation whose damage to creatures ignores
 // Resistance to Bludgeoning, Piercing and Slashing: the Boon of Irresistible
 // Offense's own damage (boon_offense.go). Another creature's blow clears it.
 type physicalKey struct{}
+
+// slashingKey marks the damage of an attack made with a Vorpal Sword, which
+// ignores Resistance to Slashing damage.
+type slashingKey struct{}
 
 // withPhysicalPenetration marks the confirmation of a character whose sheet
 // has the boon.
@@ -47,7 +51,8 @@ func withPhysicalPenetration(ctx context.Context, sheet *srd521.CharacterSheet) 
 // penetratesPhysical reports whether damage of this type ignores Resistance.
 func penetratesPhysical(ctx context.Context, damageType string) bool {
 	on, _ := ctx.Value(physicalKey{}).(bool)
-	return on && srd521.IsPhysicalDamage(damageType)
+	slashing, _ := ctx.Value(slashingKey{}).(bool)
+	return on && srd521.IsPhysicalDamage(damageType) || slashing && damageType == "slashing"
 }
 
 // recordKill notes a creature the action reduced to 0 Hit Points.

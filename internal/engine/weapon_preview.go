@@ -22,7 +22,7 @@ func (e *Engine) PreviewWeaponAttack(ctx context.Context, campaign, item uuid.UU
 	if mode != "" {
 		for _, part := range strings.Split(mode, "+") {
 			switch part {
-			case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", srd521.KnockOutOption, "true-strike-normal", "true-strike-radiant":
+			case "light", "nick", srd521.SpeedOption, "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", srd521.KnockOutOption, "true-strike-normal", "true-strike-radiant":
 			default:
 				return nil, fmt.Errorf("unsupported weapon attack mode")
 			}

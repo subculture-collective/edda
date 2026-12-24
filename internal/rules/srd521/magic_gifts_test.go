@@ -42,7 +42,8 @@ func TestMagicGiftNamed(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"Flame Tongue":                "Edda doesn't play the Flame Tongue yet",
+		"Flame Tongue":                "Flame Tongue Longsword",
+		"Sun Blade":                   "Edda doesn't play the Sun Blade yet",
 		"Ring of Resistance":          "damage type",
 		"Belt of Giant Strength":      "name the giant",
 		"Weapon, +1":                  "made from",

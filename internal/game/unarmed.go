@@ -173,6 +173,33 @@ func (t MartialTarget) CharismaSave() (int, error) {
 	return cha.Save, nil
 }
 
+// SaveModifier is the target's trusted saving throw modifier for ability, or why
+// it is unknown. It is server-only.
+func (t MartialTarget) SaveModifier(ability string) (int, error) {
+	if ability == "strength" || ability == "dexterity" {
+		saves, err := t.PhysicalSaves()
+		return saves[ability], err
+	}
+	if block, err := t.statBlock(); err == nil && block != nil && len(ability) > 3 {
+		if a, ok := block.Abilities[ability[:3]]; ok {
+			return a.Save, nil
+		}
+	}
+	return 0, fmt.Errorf("its %s saving throw modifier is unknown", srd521.AbilityLabel(ability))
+}
+
+// MagicResistant reports a target whose stat block has Magic Resistance.
+func (t MartialTarget) MagicResistant() bool {
+	block, err := t.statBlock()
+	return err == nil && block != nil && srd521.MagicResistant(*block)
+}
+
+// ImmuneTo reports a target whose stat block has Immunity to a damage type.
+func (t MartialTarget) ImmuneTo(damageType string) bool {
+	block, err := t.statBlock()
+	return err == nil && block != nil && slices.Contains(block.Immunities, damageType)
+}
+
 // ConditionImmunities are the target's stat block's.
 func (t MartialTarget) ConditionImmunities() []string {
 	if block, err := t.statBlock(); err == nil && block != nil {
@@ -744,10 +771,14 @@ func SpendKind(intent ActionIntent) string {
 		return combat.EncounterLargeFormFree
 	}
 	// The Light property's extra attack spends the Bonus Action, or with Nick
-	// nothing beyond the Attack action already taken.
-	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); intent.Kind == srd521.MartialAttack && ok && (o.Light || o.Nick) {
-		if o.Nick {
+	// nothing beyond the Attack action already taken. A Scimitar of Speed's own
+	// extra attack spends the Bonus Action too.
+	if _, o, ok := srd521.ParseWeaponEntry(intent.EntryID); intent.Kind == srd521.MartialAttack && ok && o.OutsideAttack() {
+		switch {
+		case o.Nick:
 			return combat.EncounterNickAttack
+		case o.Speed:
+			return combat.EncounterSpeedAttack
 		}
 		return combat.EncounterLightAttack
 	}

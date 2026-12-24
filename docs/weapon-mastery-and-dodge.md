@@ -120,7 +120,8 @@ weapon's item ID in `Budget.LightWeapon` and the extra attack in
 property, the same weapon, a second extra attack, a spent Bonus Action and
 Nick without that mastery choice are refused. Nick itself has no effect on a
 hit. The web offers `+light` on the SRD Light weapons and `+nick` on the Nick
-ones.
+ones. A Scimitar of Speed has a Bonus Action attack of its own, `+speed`
+([named magic weapons](item-activation.md#named-magic-weapons)).
 
 ## Divine Strike (#570)
 

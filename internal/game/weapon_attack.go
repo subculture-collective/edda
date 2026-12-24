@@ -54,8 +54,8 @@ func weaponOptionsReason(sheet *srd521.CharacterSheet, w srd521.Weapon, mastery 
 		return "Superior Hunter's Prey needs a level 11 Hunter."
 	case o.Horde != "" && srd521.HordeBreakerReason(sheet, true, false, false) != "":
 		return srd521.HordeBreakerReason(sheet, true, false, false)
-	case o.Horde != "" && (o.Throw || w.Has("loading") || o.Light || o.Nick || o.Cleave != ""):
-		return "Horde Breaker's second attack needs the same weapon held, not thrown, not Loading, and no Light, Nick or Cleave attack with it."
+	case o.Horde != "" && (o.Throw || w.Has("loading") || o.OutsideAttack() || o.Cleave != ""):
+		return "Horde Breaker's second attack needs the same weapon held, not thrown, not Loading, and no Light, Nick, Bonus Action or Cleave attack with it."
 	case srd521.LightAttackReason(w, mastery, o) != "":
 		return srd521.LightAttackReason(w, mastery, o)
 	case o.Divine != "" && !srd521.HasFeature(sheet, srd521.FeatureDivineStrike):

@@ -67,6 +67,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		var known, ok bool
 		weapon, known = srd521.LookupWeapon(window.Weapon)
 		_, options, ok = srd521.ParseWeaponEntry(window.Entry)
+		weapon = srd521.AttackWeapon(weapon, options)
 		creature = preparedTarget(prepared, window.TargetID)
 		if !known || !ok || creature == nil {
 			return nil, "", "", "", ErrActionRefresh
@@ -107,10 +108,10 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	case combat.RollWeaponAttack:
 		attack := window.Attack
 		attack.RollChoice = r
-		prepared.Weapon, prepared.Shillelagh, prepared.PoisonersKit, prepared.PactWeapon, prepared.MagicWeapon, prepared.MagicItem = window.Weapon, window.Shillelagh, window.PoisonersKit, window.PactWeapon, window.MagicWeapon, window.MagicItem
+		prepared.Weapon, prepared.Shillelagh, prepared.PoisonersKit, prepared.PactWeapon, prepared.MagicWeapon, prepared.MagicItem = window.Weapon, window.Shillelagh, window.PoisonersKit, window.PactWeapon, window.MagicWeapon, magicFamily(window)
 		var text string
 		if r.Success {
-			modifier := srd521.WeaponDamageModifier(sheet, weapon, srd521.IncomingAttack{SpellAbility: window.SpellAbility, PactWeapon: window.PactWeapon, MagicWeapon: window.MagicWeapon, MagicItem: window.MagicItem}, options.Light || options.Nick)
+			modifier := srd521.WeaponDamageModifier(sheet, weapon, srd521.IncomingAttack{SpellAbility: window.SpellAbility, PactWeapon: window.PactWeapon, MagicWeapon: window.MagicWeapon, MagicItem: prepared.MagicItem}, options.Extra())
 			if err := srd521.HitAfterRollChoice(attack, r, weapon, modifier, window.CriticalOnHit, dice); err != nil {
 				return nil, "", "", "", ErrActionRefresh
 			}
@@ -189,4 +190,16 @@ func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	}
 	_, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+update+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID)
 	return err
+}
+
+// magicFamily is the family of the magic item a waiting attack was made with, or
+// "" for none.
+func magicFamily(w *combat.RollWindow) string {
+	switch {
+	case !w.MagicItem:
+		return ""
+	case w.Attack != nil && w.Attack.WeaponItem != nil:
+		return w.Attack.WeaponItem.Family
+	}
+	return srd521.MagicWeaponFamily
 }

@@ -40,7 +40,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	// The Light property's extra attack follows an Attack action attack with a
 	// different Light weapon on this turn; the spend has already checked the
 	// rest of the turn's budget.
-	extra := options.Light || options.Nick
+	extra := options.Extra()
 	if extra && (!own || request.Intent.Kind != srd521.MartialAttack || encounter.Budget.LightWeapon == "" || encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, prepared.Spare) || !weapon.Has("light")) {
 		return nil, "", ErrActionRefresh
 	}
@@ -75,6 +75,10 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return nil, "", err
 	}
 	facts.MagicWeapon, facts.MagicItem = prepared.MagicWeapon, prepared.MagicItem
+	magic, err := startWeaponItem(ctx, tx, campaignID, prepared, target, &facts)
+	if err != nil {
+		return nil, "", err
+	}
 	facts.PactWeapon = prepared.PactWeapon
 	facts.SacredWeapon = prepared.SacredWeapon
 	preciseHunter(&facts, &factSources, sheet, target.ID, prepared.Clock)
@@ -102,10 +106,13 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		}
 		weapon.Damage.Type = "radiant"
 	}
+	if options.Speed && (!own || request.Intent.Kind != srd521.MartialAttack || srd521.SpeedAttackReason(magic) != "") {
+		return nil, "", ErrActionRefresh
+	}
 	resolve := srd521.ResolveWeaponAttack
 	if extra {
 		resolve = srd521.ResolveLightAttack
-	} else if own && options.TrueStrike == "" && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
+	} else if own && options.TrueStrike == "" && !options.Speed && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
 		encounter.Budget.LightWeapon, encounter.Budget.LightThrown = item, options.Throw
 	}
 	// Peerless Aim is asked for with the attack and spent only by a miss.
@@ -125,6 +132,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil {
 		return nil, "", err
 	}
+	attack.WeaponItem = magic
 	attack.SourceIDs = append(attack.SourceIDs, factSources...)
 	if options.TrueStrike != "" && prepared.Scroll != nil {
 		attack.TrueStrikeLevel = prepared.TrueStrikeLevel(pc.Level)
@@ -154,7 +162,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, "", ErrActionRefresh
 		}
 		if choices := srd521.RollOptions(sheet, roll, rollFacts); choices != nil {
-			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, MagicItem: facts.MagicItem, PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
+			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, MagicItem: facts.MagicItem != "", PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
 		}
 	}
 	if own {
@@ -226,7 +234,7 @@ func holdOrFinishHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, weapon srd521.Weapon, options srd521.WeaponOptions, attack *srd521.AttackReceipt, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
 	active := encounter != nil && encounter.Status == "active"
 	own := active && encounter.Active().ID == pc.ID
-	if own && !options.Light && !options.Nick {
+	if own && !options.OutsideAttack() {
 		if err := thirstingGate(sheet, encounter, prepared.PactWeapon); err != nil {
 			return nil, "", err
 		}
@@ -344,15 +352,18 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := applyColossusSlayer(sheet, encounter, target, attack, dice); err != nil {
 		return nil, "", err
 	}
+	magic, err := rollWeaponItem(ctx, tx, campaignID, weapon.ID, target, attack, encounter, dice)
+	if err != nil {
+		return nil, "", err
+	}
 	var hp int
-	var err error
 	// Knocking the creature out covers every part of this hit's damage.
-	hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
+	hitCtx, knockOut := weaponItemContext(ctx, attack), (*knockOutStrike)(nil)
 	if options.KnockOut && attack.Outcome != "miss" {
 		if weapon.Ranged() || weapon.Thrown {
 			return nil, "", ErrActionRefresh
 		}
-		hitCtx, knockOut = withKnockOut(ctx, target.ID)
+		hitCtx, knockOut = withKnockOut(hitCtx, target.ID)
 	}
 	if options.TrueStrike != "" {
 		attack.TrueStrike, err = srd521.TrueStrikeRadiant(cmp.Or(attack.TrueStrikeLevel, pc.Level), attack.Outcome, dice)
@@ -373,7 +384,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		hp, attack.Damage, attack.Resistance = nextHP, taken, resisted
 	}
 
-	for _, part := range []*srd521.ExtraDamage{attack.RadiantStrikes, attack.Enlarge, attack.MinorElementals, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming} {
+	for _, part := range append(attack.WeaponItem.Parts(), attack.RadiantStrikes, attack.Enlarge, attack.MinorElementals, attack.ColossusSlayer, attack.DivineStrike, attack.PrimalStrike, attack.Lifedrinker, attack.EldritchSmite, attack.Overwhelming) {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return nil, "", err
@@ -408,6 +419,12 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if active {
 		encounter.SetHP(target.ID, knockOut.hitPoints(hp))
 	}
+	magicNote := ""
+	if !knockOut.landed() {
+		if hp, magicNote, err = magic.follow(ctx, tx, campaignID, pc, encounter, request.ActionID, hp, dice); err != nil {
+			return nil, "", err
+		}
+	}
 	if options.SuperiorPrey != "" && active && hp < hpBefore {
 		note, err := superiorHuntersPrey(ctx, tx, campaignID, sheet, encounter, target.ID, options.SuperiorPrey, prepared.Clock, attack, dice)
 		if err != nil {
@@ -438,12 +455,14 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if own && !knockOut.landed() && srd521.SmiteHit(attack.Outcome) && srd521.RangerCohortLevel(sheet) > 0 {
 		encounter.OpenSmite(target.ID, strike)
 	}
-	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + markNote
+	text := fmt.Sprintf("%s attack against %s: %s (total %d), %d %s damage.", weapon.Name, target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + magicNote + markNote
 	switch {
 	case options.Nick:
 		text = "Nick: the Light property's extra attack, as part of the Attack action. " + text
 	case options.Light:
 		text = "Light: the extra attack, with your Bonus Action. " + text
+	case options.Speed:
+		text = "Scimitar of Speed: one attack with your Bonus Action. " + text
 	}
 	if attack.RageDamage > 0 {
 		text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
@@ -599,7 +618,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			m.Effect = "Push: the declared path is blocked, so the creature does not move."
 		}
 	case mastery == srd521.MasterySlow, mastery == srd521.MasteryVex:
-		if attack.Damage+partTaken(attack.TrueStrike)+partTaken(attack.RadiantStrikes)+partTaken(attack.Enlarge)+partTaken(attack.MinorElementals)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike) <= 0 {
+		if attack.Damage+partTaken(attack.TrueStrike)+partTaken(attack.RadiantStrikes)+partTaken(attack.Enlarge)+partTaken(attack.MinorElementals)+partTaken(attack.ColossusSlayer)+partTaken(attack.DivineStrike)+partTaken(attack.PrimalStrike)+attack.WeaponItem.Taken() <= 0 {
 			m.Effect = name + " needs the hit to deal damage."
 			break
 		}

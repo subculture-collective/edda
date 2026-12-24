@@ -130,9 +130,12 @@ type StoredAction struct {
 	Cohort        *CohortPlan
 	SeekingTarget *CohortTarget `json:"-"`
 	// MagicWeapon is the attacking weapon's bonus from a live Magic Weapon
-	// spell, or its own when MagicItem says it is a magic item.
+	// spell, or its own when MagicItem names the family of the magic item it is.
 	MagicWeapon int
-	MagicItem   bool
+	MagicItem   string
+	// WeaponItem is the named magic weapon the attack is made with, whose magic
+	// works for this character (srd521.ActiveWeaponItem), or nil.
+	WeaponItem *srd521.WeaponItemReceipt
 	// SacredWeapon is the live Sacred Weapon bonus to its attack rolls.
 	SacredWeapon int
 	// Shillelagh says the attacking Club or Quarterstaff carries the
@@ -479,8 +482,22 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
+	magic, _ := srd521.ReadMagicItem(properties)
+	if _, active := srd521.ActiveWeaponItem(properties); active {
+		result.WeaponItem = srd521.NewWeaponItem(magic, itemID.String())
+	}
+	if options.Speed {
+		if reason := srd521.SpeedAttackReason(result.WeaponItem); reason != "" {
+			preview.Reason = reason
+			return result, nil
+		}
+	}
 	if result.MagicWeapon = srd521.WeaponBonus(properties); result.MagicWeapon > 0 {
-		result.MagicItem = true
+		result.MagicItem = magic.Family
+		if magic.Base == "" {
+			// A staff's bonus is a magic weapon's.
+			result.MagicItem = srd521.MagicWeaponFamily
+		}
 	} else {
 		result.MagicWeapon = MagicWeaponBonus(properties, now)
 	}
@@ -587,8 +604,11 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	case options.Light:
 		preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		preview.Options = append(preview.Options, "Light: one extra attack with your Bonus Action, after attacking with a different Light weapon as part of the Attack action this turn, once per turn. Its damage adds no positive ability modifier.")
+	case options.Speed:
+		preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+		preview.Options = append(preview.Options, "Scimitar of Speed: one attack with your Bonus Action, with its full damage.")
 	}
-	if options.Light || options.Nick {
+	if options.Extra() {
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/light")
 	}
 	preview.CostStatus = "fixture-only"
@@ -729,9 +749,16 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, note)
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/feature/paladin/oath-of-devotion/sacred-weapon")
 	}
-	if result.MagicItem {
+	if srd521.IsWeaponItem(magic.Family) {
+		note := magic.Name + ": " + magic.Gives() + "."
+		if result.WeaponItem == nil && !magic.Attuned {
+			note = magic.Name + ": you aren't attuned to it, so its magic does nothing for you."
+		}
+		preview.Options = append(preview.Options, note)
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/items/"+magic.Family)
+	} else if result.MagicItem != "" {
 		preview.Options = append(preview.Options, fmt.Sprintf("+%d weapon: +%d to its attack and damage rolls.", result.MagicWeapon, result.MagicWeapon))
-		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/items/weapon-1-2-or-3")
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/items/"+result.MagicItem)
 	} else if result.MagicWeapon > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("Magic Weapon: +%d to this weapon's attack and damage rolls.", result.MagicWeapon))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/magic-weapon")

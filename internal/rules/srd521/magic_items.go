@@ -29,7 +29,8 @@ const (
 	GiantStrengthBeltID = "belt-of-giant-strength"
 	HeadbandID          = "headband-of-intellect"
 
-	magicWeaponFamily = "weapon-1-2-or-3"
+	// MagicWeaponFamily is the family of the +1, +2 and +3 weapons.
+	MagicWeaponFamily = "weapon-1-2-or-3"
 	magicArmorFamily  = "armor-1-2-or-3"
 	magicShieldFamily = "shield-1-2-or-3"
 	shieldSlug        = "shield"
@@ -142,6 +143,8 @@ type MagicItem struct {
 	// none that fits its catalogue variant.
 	Scroll  *ScrollFacts
 	Attuned bool
+	// Lit says a Flame Tongue is burning.
+	Lit bool
 	// Name is what players call the item: "+1 Longsword", "Ring of Fire
 	// Resistance".
 	Name string
@@ -156,6 +159,7 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 		Base       string `json:"srd521_base"`
 		Resistance string `json:"srd521_resistance"`
 		Attuned    bool   `json:"srd521_attuned"`
+		Lit        bool   `json:"srd521_lit"`
 		Scroll     *struct {
 			Spell string `json:"spell"`
 			Level *int   `json:"level"`
@@ -172,7 +176,7 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 		return MagicItem{}, false
 	}
 	_, variant, _ := strings.Cut(strings.TrimPrefix(listing.Identity, itemIdentityPrefix), "/variant/")
-	m := MagicItem{Listing: listing, Family: rowSlug(listing.Identity), Variant: variant, Resistance: record.Resistance, Attuned: record.Attuned, Name: listing.Name}
+	m := MagicItem{Listing: listing, Family: rowSlug(listing.Identity), Variant: variant, Resistance: record.Resistance, Attuned: record.Attuned, Lit: record.Lit, Name: listing.Name}
 	if listing.NeedsBase() {
 		if record.Base == "" && record.ID != "" {
 			record.Base = EquipmentIdentityForSlug(record.ID)
@@ -196,6 +200,10 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 			m.Name = "Elven Chain Shirt"
 		case m.Family == DwarvenPlateID:
 			m.Name = "Dwarven Half Plate"
+		case weaponItems[m.Family].name != "":
+			m.Name = fmt.Sprintf(weaponItems[m.Family].name, base.Name)
+		case weaponItems[m.Family].gives != "":
+			m.Name = listing.Name
 		}
 		if m.Family == ArmorOfResistanceID && m.Resistance != "" {
 			m.Name = base.Name + " of " + titleWord(m.Resistance) + " Resistance"
@@ -273,7 +281,8 @@ func (m MagicItem) passive() (wornEffect, bool) {
 		held.attune = true
 		return held, true
 	}
-	return wornEffect{}, false
+	w, ok := weaponItems[m.Family]
+	return w.held, ok && w.held.attune
 }
 
 // Armor reports magic armor or a magic Shield Edda plays, which is put on and
@@ -300,14 +309,14 @@ func (m MagicItem) Slot() string {
 // attuned to it.
 func (m MagicItem) NeedsAttunement() bool {
 	e, ok := m.passive()
-	return ok && e.attune || IsSpellItem(m.Family) && !spellItems[m.Family].open
+	return ok && e.attune || IsSpellItem(m.Family) && !spellItems[m.Family].open || weaponItems[m.Family].attune
 }
 
-// handItem is what a magic item is in the hand: a +1, +2 or +3 weapon, or a
-// wand, rod or staff Edda plays, which is also an Arcane Focus. A staff is a
-// Quarterstaff as well.
+// handItem is what a magic item is in the hand: a magic weapon, or a wand, rod
+// or staff Edda plays, which is also an Arcane Focus. A staff is a Quarterstaff
+// as well.
 func (m MagicItem) handItem() (HandItem, bool) {
-	if m.Family == magicWeaponFamily {
+	if _, named := weaponItems[m.Family]; named || m.Family == MagicWeaponFamily {
 		weapon, ok := LookupWeapon(m.Base)
 		return HandItem{Slug: m.Base, Name: m.Name, Weapon: weapon.ID, SourceID: m.Listing.Identity}, ok
 	}
@@ -330,22 +339,29 @@ func (m MagicItem) Playable() bool {
 }
 
 // Usable reports an item with an action of its own: the Ring of Jumping's
-// spell and the Wand of Magic Detection's.
+// spell, the Wand of Magic Detection's and a Flame Tongue's flames.
 func (m MagicItem) Usable() bool {
-	return m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID
+	return m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
 }
 
 // WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
-// any other record. A staff gives its own only to whoever is attuned to it.
+// any other record. A staff, or a named weapon that needs it, gives its own only
+// to whoever is attuned to it.
 func WeaponBonus(properties []byte) int {
 	m, ok := ReadMagicItem(properties)
 	switch {
-	case ok && m.Family == magicWeaponFamily:
+	case !ok:
+		return 0
+	case m.Family == MagicWeaponFamily:
 		return m.Bonus
-	case ok && m.Attuned:
+	case m.Attuned && spellItems[m.Family].weapon > 0:
 		return spellItems[m.Family].weapon
 	}
-	return 0
+	w, on := m.wielded()
+	if !on {
+		return 0
+	}
+	return w.bonus
 }
 
 // Gives says what the item does, for a preview and for whoever gives it.
@@ -353,6 +369,9 @@ func (m MagicItem) Gives() string {
 	text := ""
 	if item, ok := spellItems[m.Family]; ok {
 		return item.gives()
+	}
+	if w, ok := weaponItems[m.Family]; ok {
+		return w.text(m)
 	}
 	if e, ok := m.worn(); ok {
 		switch {
@@ -390,7 +409,7 @@ func (m MagicItem) Gives() string {
 			}
 			return "a spellcaster whose class spell list has the spell can cast it once, " + cast + ", with no spell slot or Material component"
 		}
-	case magicWeaponFamily:
+	case MagicWeaponFamily:
 		return fmt.Sprintf("+%d to attack and damage rolls made with it", m.Bonus)
 	case MissileWandID:
 		return fmt.Sprintf("casts Magic Missile from its %d charges", MissileWandMax)
@@ -482,14 +501,15 @@ func readWearing(stats []byte) wearing {
 }
 
 // on reports the item gives its bonus now: attuned to if it needs that, and
-// for armor and a Shield, the one the build wears.
+// for armor and a Shield, the one the build wears. A weapon is among the worn
+// items only while it is held.
 func (i wornItem) on(w wearing) bool {
 	switch {
 	case i.effect.attune && !i.Attuned:
 		return false
 	case i.Base == shieldSlug:
 		return w.Shield
-	case i.Base != "":
+	case IsWearable(i.Base):
 		return i.Base == w.Armor
 	}
 	return true

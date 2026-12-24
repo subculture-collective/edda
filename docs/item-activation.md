@@ -21,6 +21,8 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 | `srd521_recharged` | the last 8 dawn events that recharged the item |
 | `srd521_spent` | the spells the item can't cast again until the next dawn |
 | `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
+| `srd521_lives` | a Nine Lives Stealer's charges. Missing means not rolled yet |
+| `srd521_lit` | a Flame Tongue is burning. The database removes it when the weapon leaves the hand or changes owner |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
 | `srd521_scroll_scribe` | a scribed scroll's saved `{spell, class, character_level, save_dc, attack_bonus}`. A found scroll has none |
 
@@ -32,6 +34,7 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Item | Attunement | What it gives |
 |---|---|---|
 | Weapon, +1, +2 or +3 | no | the bonus to attack and damage rolls made with it |
+| Named magic weapons | see [the table](#named-magic-weapons) | extra damage and other effects on a hit |
 | Armor, +1, +2 or +3 | no | the bonus to Armor Class while worn |
 | Shield, +1, +2 or +3 | no | the bonus to Armor Class beside the Shield's own +2 |
 | Cloak of Protection, Ring of Protection | yes | +1 to Armor Class and saving throws |
@@ -84,6 +87,46 @@ sheet applies what is worn from `stats.srd521_worn`, which a database trigger
 (`migrations/00083_srd521_worn_items.sql`) copies from the item rows. So an item
 that is taken off, sold or lost stops working at once, whatever removed it.
 
+### Named magic weapons
+
+Each works only for whoever holds it, and is attuned to it where it needs that.
+Until then it is an ordinary weapon of its kind. `weaponItems`
+(`internal/rules/srd521/weapon_items.go`) says what each adds, and
+`internal/engine/weapon_item.go` plays it.
+
+| Weapon | Attunement | What it does |
+|---|---|---|
+| Vicious Weapon | no | 2d6 extra damage of the weapon's type on a hit |
+| Dragon Slayer | no | +1, and 3d6 extra damage to a Dragon |
+| Giant Slayer | no | +1; a Giant it hits takes 2d6 extra damage and makes a DC 15 Strength save or has the Prone condition |
+| Mace of Smiting | no | +1, or +3 against a Construct; a natural 20 deals 7 extra Bludgeoning damage, or 14 to a Construct, which is destroyed at 25 Hit Points or fewer |
+| Mace of Disruption | yes | 2d6 extra Radiant damage to a Fiend or an Undead; one left with 25 Hit Points or fewer makes a DC 15 Wisdom save or is destroyed, and is Frightened on a success |
+| Flame Tongue | yes | 2d6 extra Fire damage while it burns |
+| Frost Brand | yes | 1d6 extra Cold damage, and Resistance to Fire damage while held |
+| Weapon of Warning | yes | Advantage on Initiative rolls while held |
+| Scimitar of Speed | yes | +2, and one attack with it as a Bonus Action on each of your turns |
+| Nine Lives Stealer | yes | +2; a creature with fewer than 100 Hit Points attacked with a natural 20 makes a DC 15 Constitution save or is slain. It has 1d8 + 1 charges and loses one for each creature slain |
+| Sword of Life Stealing | yes | a natural 20 deals 15 extra Necrotic damage, and you gain as many Temporary Hit Points as the creature takes |
+| Sword of Sharpness | yes | a natural 20 deals 14 extra Slashing damage |
+| Sword of Wounding | yes | 2d6 extra Necrotic damage; the creature makes a DC 15 Constitution save or can't regain Hit Points for 1 hour, and saves again at the end of each of its turns |
+| Defender | yes | +3 |
+| Holy Avenger | yes, by a Paladin | +3, and 2d10 extra Radiant damage to a Fiend or an Undead |
+| Vorpal Sword | yes | +3, and it ignores Resistance to Slashing damage; a natural 20 cuts off the creature's head, which kills it, or deals 30 extra Slashing damage |
+
+A bonus is to the attack and damage rolls made with the weapon. A Critical Hit
+doubles the extra dice and never the flat damage of a natural 20. Every part has
+its own damage type, so the creature's Resistances apply to each. The extra damage
+also counts on an Opportunity Attack and on Cleave's second hit.
+
+The source leaves three things about the Vorpal Sword to the GM, and Edda settles
+them. A Construct, Elemental, Ooze, Plant or Undead has no head it needs. A Huge or
+Gargantuan creature is too big. A creature whose type isn't known keeps its head. No
+foe Edda plays has Legendary Resistance, which would let it keep its head.
+
+The Scimitar of Speed's extra attack is `+speed` on a weapon attack. It needs no
+earlier attack and doesn't count against the Attack action. It can't be thrown, or
+joined with the Light property's extra attack or Nick.
+
 ## Actions
 
 - **Attune and end attunement**: one Short Rest (one hour) spent focusing on the
@@ -100,6 +143,8 @@ that is taken off, sold or lost stops working at once, whatever removed it.
   spell's 1-minute effect on the wearer. During that minute, you can jump
   up to 30 feet once per turn for 10 feet of movement. Removing the ring
   prevents another cast and leaves the current effect in place.
+- **Flame Tongue**: the Bonus Action, held and attuned. It lights the flames, or
+  puts out the ones that burn. They also go out when the weapon leaves your hand.
 - **Spell Scroll**: a scroll is no item action. Its spell is cast from it, as the
   [next section](#casting-from-a-spell-scroll) says. Using the scroll itself shows
   its save DC and attack bonus, and why the character can't cast it.
@@ -305,6 +350,14 @@ after any confirmed action. The receipt lists the recharges (`item_recharges` or
   action sends a message by it.
 - Metamagic doesn't change a spell cast from an item.
 - An item's Detect Magic holds no concentration and offers no follow-up study.
+- Some named weapons lack a property: the light of the Flame Tongue, the Frost Brand
+  and the Mace of Disruption; the Frost Brand's power over nonmagical flames; moving
+  the Defender's bonus to your Armor Class; the Holy Avenger's aura; the Sword of
+  Sharpness's Exhaustion and its damage to objects. The Weapon of Warning works only
+  while held, and only for its wielder's Initiative.
+- The Prone save of a Giant Slayer and the wound of a Sword of Wounding need an
+  encounter.
+- A Flame Tongue keeps burning when its wielder has the Unconscious condition.
 - Clock changes from travel, crafting and other actions don't recharge the Wand of
   Magic Detection. A ship's repair recharges no wand.
 - Signal Whistle range isn't checked against a listener's position.
@@ -328,7 +381,7 @@ In the terminal, the inventory lists the command for each item: `/don ITEM-ID`,
 `/confirm-attune` or `/cancel-attune`.
 
 To use an item, open **Magic items** in the web action menu. In the terminal, use
-`/item <id>` for the ring, then `/confirm-item` or `/cancel-item`.
+`/item <id>` for the ring or a Flame Tongue, then `/confirm-item` or `/cancel-item`.
 
 A caster's scroll is under **Spells from items** in the web action menu. In the
 terminal, the inventory lists its command: `/spell scroll:<item UUID>` lists the

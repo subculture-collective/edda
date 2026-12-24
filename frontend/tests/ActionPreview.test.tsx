@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { ActionPreviewPanel } from '../src/components/character/ActionPreviewPanel';
 import { confirmCharacterAction, readActionReceipt } from '../src/api/actions';
 import { getCampaignCharacterInventory, previewCharacterAction } from '../src/api/characters';
-import type { ActionPreview, CharacterSheetProjection, Encounter } from '../src/api/types';
+import type { ActionPreview, CharacterSheetProjection, Encounter, ItemResponse } from '../src/api/types';
 import fixture from './fixtures/srd-check-sheet.json';
 
 vi.mock('../src/api/actions', () => ({ confirmCharacterAction: vi.fn(), readActionReceipt: vi.fn().mockResolvedValue(null), publishConfirmedAction: vi.fn() }));
@@ -1045,6 +1045,22 @@ it('offers the Light extra attack on Light weapons only', async () => {
   expect(values).toEqual(expect.arrayContaining(['martial-attack:dagger+light', 'martial-attack:dagger+nick', 'martial-attack:sickle+light', 'martial-attack:sickle+nick', 'martial-attack:shortsword+light']));
   expect(values).not.toContain('martial-attack:shortsword+nick');
   expect(values.some(value => value.startsWith('martial-attack:mace+light') || value.startsWith('martial-attack:mace+nick'))).toBe(false);
+});
+
+// A Scimitar of Speed offers its own Bonus Action attack, which an ordinary
+// Scimitar lacks, and a Flame Tongue its flames.
+it('offers what named magic weapons do', async () => {
+  const blade = (id: string, name: string, base: string, magic: ItemResponse['magic_item']) => ({ id, campaign_id: 'c', name, description: '', rarity: 'rare', item_type: 'weapon', properties: { srd521_id: magic?.id ?? base, srd521_base: base }, magic_item: magic, equipped: true, quantity: 1 }) as unknown as ItemResponse;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    blade('speed', 'Scimitar of Speed', 'srd-5.2.1:equipment/scimitar', { id: 'scimitar-of-speed', gives: '+2', held: true, needs_attunement: true, attuned: true }),
+    blade('plain', 'Scimitar', 'srd-5.2.1:equipment/scimitar', undefined),
+    blade('flame', 'Flame Tongue Longsword', 'srd-5.2.1:equipment/longsword', { id: 'flame-tongue', gives: 'flames', held: true, needs_attunement: true, attuned: true, usable: true }),
+  ]);
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(await screen.findByRole('option', { name: 'Scimitar of Speed, with your Bonus Action' })).toHaveValue('martial-attack:speed+speed');
+  expect(screen.getByRole('option', { name: 'Use Flame Tongue Longsword' })).toHaveValue('item-use:flame');
+  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
+  expect(values.filter(value => value.endsWith('+speed'))).toEqual(['martial-attack:speed+speed']);
 });
 
 // The Epic Boons' actions and weapon options appear only with the feat.
