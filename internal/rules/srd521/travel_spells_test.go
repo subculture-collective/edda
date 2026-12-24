@@ -33,7 +33,7 @@ func TestTripsOfTheTravelSpells(t *testing.T) {
 		{TreeStrideSpell, "", Trip{}, false},
 		{TreeStrideSpell, StoryStride, Trip{}, false},
 	} {
-		if got, goes := travelSpell(t, c.spell).Trip(c.choice); got != c.want || goes != c.goes {
+		if got, goes := travelSpell(t, c.spell).Trip(c.choice, 9); got != c.want || goes != c.goes {
 			t.Errorf("%s %q: %+v %v", c.spell, c.choice, got, goes)
 		}
 	}

@@ -202,7 +202,7 @@ func (b *sceneBuilder) knownHere(alive bool) ([]sceneCreature, error) {
 		if err := rows.Scan(&c.ID, &c.Name, &c.HP, &c.Raw, &slug, &version); err != nil {
 			return nil, err
 		}
-		if len(out) == companyLimit || !faithDisclosedCreature(c.Raw) || alive && hasOwnFacts(c.Raw) {
+		if len(out) == companyLimit || !faithDisclosedCreature(c.Raw) || alive && hasOwnFacts(c.Raw) || b.apart(c.ID) {
 			continue
 		}
 		c.block = blockRuled(slug, version)
@@ -229,7 +229,7 @@ func (b *sceneBuilder) partyHere(alive bool) ([]sceneCreature, error) {
 		if err := rows.Scan(&c.ID, &c.Name, &c.HP, &c.Raw); err != nil {
 			return nil, err
 		}
-		if saves, err := srd521.DecodeDeathSaves(c.Raw); err == nil && saves.Dead != alive {
+		if saves, err := srd521.DecodeDeathSaves(c.Raw); err == nil && saves.Dead != alive && !b.apart(c.ID) {
 			out = append(out, c)
 		}
 	}

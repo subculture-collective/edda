@@ -1215,6 +1215,8 @@ export interface Encounter {
  delayed?: DelayedDamage[];
  /** Why the player's last Rage ended. */
  rage_ended?: string;
+ /** The turns Time Stop still gives after this one. Running: this turn is one of them. */
+ time_stop?: { left: number; running?: boolean };
  /** Alert's Initiative Swap waits between rolling Initiative and the first turn. */
  alert_swap?: boolean;
  // A pending reaction is an opportunity attack, or with deflect or cutting_words an NPC hit waiting for Deflect Attacks or Cutting Words,
@@ -1228,7 +1230,7 @@ export interface Encounter {
  round: number;
  turn: number;
  actors: { id: string; name: string; player: boolean; ally?: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; instances?: { id: string; condition: string }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow; roll?: RollWindow }[];
- budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number };
+ budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number; returned?: boolean };
 }
 
 export interface CasterLevelChoice {

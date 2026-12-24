@@ -283,6 +283,26 @@ If you leave during a fight, the fight is over for you. The foes are not defeate
 weapons you threw stay behind. The rules are in
 [the spell notes](spell-cohort.md#travel-spells).
 
+## The Ethereal Plane and stopped time
+
+- **Etherealness** takes your character to the Ethereal Plane for up to 8 hours, and out
+  of any fight. You see the place you left, but you and it can't affect each other: the
+  sheet offers no targets there. With a level 8 or 9 slot, willing creatures come along.
+  To come back, choose **Dismiss Etherealness**, say where you are, and ask the
+  storyteller whether that space is free. If it isn't, you are pushed to the nearest free
+  one, for 2 Force damage a foot.
+- **Blink** rolls a d6 as each of your turns in a fight ends. On a 4 or higher you are
+  out of everyone's reach until your next turn starts. You are then back where you were.
+  To come back in another space within 10 feet, choose that before you do anything else
+  on that turn.
+- **Time Stop** gives you 2 to 5 turns in a row after the one in which you cast it. End
+  each turn as usual. The extra turns are over as soon as something you do hurts or
+  changes somebody else. Outside a fight, the sheet says how many turns you have, and you
+  say in the story what you do.
+
+The rules are in
+[the spell notes](spell-cohort.md#etherealness-blink-and-time-stop).
+
 ## Questions about the scene
 
 Some spells and powers need to know what only the story can say: who stands in

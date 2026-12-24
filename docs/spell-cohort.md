@@ -1059,11 +1059,12 @@ Spider Climb. Edda does not check that the feast's 10-foot space is free.
 
 Tests: `list_spells2_test.go` and `wards_integration_test.go`.
 
-## Banishment, Divine Word, Contagion, Compulsion, Heat Metal and Calm Emotions
+## Banishment, Maze, Divine Word, Contagion, Compulsion, Heat Metal and Calm Emotions
 
-Six spells whose saving throw decides where a creature is or what it does
-(#2156; #2349 F07, F09 and F10). Source: SRD 5.2.1 PDF pp. 112, 114, 117, 119,
-125 and 139, CC-BY-4.0; the restrictions are Edda adaptations. All six are
+Seven spells that decide where a creature is or what it does
+(#2153 and #2156; #2349 F07, F09 and F10). Source: SRD 5.2.1 PDF pp. 112, 114,
+117, 119, 125, 139 and 148, CC-BY-4.0; the restrictions are Edda adaptations. All
+seven are
 **encounter only** and take the creatures of the active encounter. Code:
 `save_spells.go` in `internal/rules/srd521`, `internal/combat`, `internal/game`
 and `internal/engine`.
@@ -1071,6 +1072,7 @@ and `internal/engine`.
 | Spell | Resolves as |
 |---|---|
 | Banishment (4, Cleric, Paladin, Sorcerer, Warlock, Wizard) | Concentration up to 1 minute, one more creature for each slot level above 4. A banished creature is Incapacitated, keeps its place in the turn order and can't be targeted or reached by an area. It comes back when the spell ends. An Aberration, a Celestial, an Elemental, a Fey or a Fiend that is away for the whole minute leaves the encounter for good. |
+| Maze (8, Wizard) | Concentration up to 10 minutes, one creature within 60 feet, no saving throw. The creature is away as with Banishment, but not Incapacitated. On each of its turns it takes a Study action: a DC 20 Intelligence (Investigation) check gets it out and ends the spell. |
 | Divine Word (7, Cleric) | A Bonus Action, any number of creatures. A creature that fails suffers the row of the SRD's table for its current Hit Points. A Celestial, an Elemental, a Fey or a Fiend that fails also leaves the encounter. |
 | Contagion (5, Cleric, Druid) | The option is the ability whose saves have Disadvantage while the creature is Poisoned: `contagion:wisdom`. It saves again at the end of each of its turns until it has three successes or three failures. |
 | Compulsion (4, Bard) | Any number of creatures. `compulsion:compel-away` and `compulsion:compel-toward` are the Bonus Action that names the direction. Each Charmed creature moves that way on its next turn, saves again and takes the rest of its turn; it can't attack the caster. |
@@ -1104,7 +1106,8 @@ keeps their time, and the storyteller plays what they do
 ([for players](srd-5.2.1-story-turns.md#spells-the-storyteller-plays-out)). Their
 contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, the
 sheet and the storyteller share, how long the spell lasts, what it asks and its
-later uses. Five more also [move the caster](#travel-spells).
+later uses. Five more also [move the caster](#travel-spells), and
+[three](#etherealness-blink-and-time-stop) take the caster out of reach or out of time.
 
 | Spell | Asks | Lasts | Later uses |
 |---|---|---|---|
@@ -1207,6 +1210,54 @@ Limits:
   does that with `take_item`.
 - A known teleportation circle counts as a permanent circle when the storyteller says
   so. Edda does not check the sigils.
+
+### Etherealness, Blink and Time Stop
+
+Three story spells that change what the caster can reach, or when they act
+([for players](srd-5.2.1-story-turns.md#the-ethereal-plane-and-stopped-time)). Source:
+SRD 5.2.1 PDF pp. 113, 129 and 170. Code: `ethereal_spells.go` in
+`internal/rules/srd521`, and `ethereal.go` in `internal/combat`, `internal/game` and
+`internal/engine`.
+
+| Spell | Resolves as |
+|---|---|
+| Etherealness (7, Bard, Cleric, Sorcerer, Warlock, Wizard) | The caster is on the Ethereal Plane for up to 8 hours. A slot above level 7 takes others within 10 feet along: 2 with level 8, 5 with level 9. In a fight it ends the encounter for the caster. |
+| Blink (3, Sorcerer, Wizard) | 1 minute. In a fight Edda rolls the d6 as each of the caster's turns ends. On 4 or higher the caster is away until their next turn starts. |
+| Time Stop (9, Sorcerer, Wizard) | 1d4 + 1 turns in a row for the caster, after the turn in which they cast it. |
+
+- **Two sides.** `ethereal` in the live casting names who is on the Ethereal Plane.
+  While they are there, the previews leave out targets on the other side, and a
+  confirmation that names one is refused. Starting a fight, trade, Teleport, Transport
+  via Plants and Tree Stride are refused. Plane Shift works, and takes whoever goes
+  out of the casting.
+- **Coming back.** `stats.srd521_ethereal_return` holds the spot, whether it is free
+  and, if not, who comes back in it and how far the nearest free space is. Each of them
+  takes 2 Force damage for each foot. It counts for one casting and location.
+- **Away under Blink.** `blinked` on the encounter keeps foes, areas and allies from
+  reaching the caster. The caster takes no Reaction, and Spirit Guardians and Conjure
+  Woodland Beings reach nobody meanwhile. A foe attacks an ally in reach, or holds.
+  `budget.returned` marks the turn that brings the caster back. Until they do
+  something else, `blink:blink-back` puts them in another space within 10 feet; the
+  storyteller gives the distances.
+- **Extra turns.** `time_stop` on the encounter counts the turns that are left, and
+  `extra_turns` tells them apart from the turn before. The round, the clock and the
+  turn order wait. Nobody makes an Opportunity Attack in them. The spell ends when a
+  confirmed action changes another creature's Hit Points, conditions, or the effects on
+  it. The turn in progress goes on.
+
+Limits:
+
+- A plane the rules don't name is taken to border the Ethereal Plane.
+- When Etherealness runs out of time, Edda takes the space to be free.
+- There are no fights on the Ethereal Plane, and the storyteller can't stage one.
+- Outside a fight Blink isn't rolled, and Time Stop only says how many turns there are.
+- An attack that misses, or a saving throw that succeeds against an effect that then
+  does nothing, doesn't end Time Stop.
+- Edda doesn't measure Time Stop's 1,000 feet. A spell that takes the caster farther
+  away also takes them out of the fight, and the extra turns with it.
+
+Tests: `ethereal_spells_test.go`, `internal/combat/ethereal_test.go` and
+`ethereal_integration_test.go`.
 
 ## Clients and tests
 

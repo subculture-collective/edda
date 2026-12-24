@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -13,9 +14,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Banishment, Divine Word, Contagion, Compulsion, Heat Metal and Calm Emotions
-// (SRD 5.2.1 PDF pp. 112, 114, 117, 119, 125 and 139; adapted, see
-// Attribution).
+// Banishment, Maze, Divine Word, Contagion, Compulsion, Heat Metal and Calm
+// Emotions (SRD 5.2.1 PDF pp. 112, 114, 117, 119, 125, 139 and 148; adapted,
+// see Attribution).
 
 // creatureKind is an encounter creature's type from its stat block.
 func creatureKind(encounter *combat.Encounter, t game.CohortTarget) string {
@@ -47,6 +48,47 @@ func (r *emanationRun) exileBanished(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	r.areaNotes = append(r.areaNotes, fmt.Sprintf("Banishment lasted its whole minute: %s doesn't come back. It is on a plane of its own kind, which the GM chooses.", name))
+	return nil
+}
+
+// mazeEscape is the turn of a creature lost in Maze: it takes a Study action to
+// find the way out, a DC 20 Intelligence (Investigation) check. A success ends
+// the spell, and the creature is back in the space it left. A creature that can
+// take no action, or follows another spell's command, doesn't try.
+func mazeEscape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun) error {
+	foe := encounter.Active()
+	i := slices.IndexFunc(encounter.Afflictions, func(a combat.Affliction) bool {
+		return a.TargetID == foe.ID && a.Spell == srd521.MazeSpell
+	})
+	if i < 0 || !encounter.Budget.Action || encounter.Budget.Turned || encounter.Budget.Commanded != "" || foe.IsIncapacitated() || foe.CantTakeActions() {
+		return nil
+	}
+	maze := encounter.Afflictions[i]
+	modifier, ok := game.FoeCheckModifier(encounter, foe.ID, "investigation", "int")
+	if !ok {
+		return nil
+	}
+	rolled, err := foeStudies(ctx, tx, campaignID, encounter, modifier, srd521.MazeDC, emanation.dice)
+	if err != nil {
+		return err
+	}
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: maze.CastID, Spell: maze.Spell, CreatureID: foe.ID.String(), Creature: foe.Name, Trigger: "action", Success: rolled.Success, SourceIDs: []string{maze.Source}}
+	receipt.Reason = foe.Name + " takes a Study action to find the way out of the labyrinth, an Intelligence (Investigation) check, and fails."
+	if rolled.Success {
+		caster, err := emanation.readAreaCaster(ctx, encounter)
+		if err != nil {
+			return err
+		}
+		if c := caster.Build.Casting; c != nil && c.Concentration != nil && c.Concentration.ID == maze.CastID {
+			c.Concentration = nil
+			if err := saveCaster(ctx, tx, campaignID, caster.ID, &caster.Build, caster.HP); err != nil {
+				return err
+			}
+		}
+		encounter.EndAffliction(foe.ID, maze.CastID)
+		receipt.Reason = foe.Name + " takes a Study action to find the way out of the labyrinth, an Intelligence (Investigation) check, and escapes. Maze ends, and it is back in the space it left."
+	}
+	emanation.areaSaves = append(emanation.areaSaves, receipt)
 	return nil
 }
 

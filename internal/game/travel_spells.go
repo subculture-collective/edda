@@ -212,13 +212,13 @@ func (b *sceneBuilder) places(here *TripPlace, trip srd521.Trip) (options []Scen
 // fight, and allies in a fight whose distance is known. The storyteller speaks
 // for anyone else. Foes never go.
 func (b *sceneBuilder) travellers(trip srd521.Trip) ([]Traveller, error) {
-	if trip.Object || trip.Link {
+	if trip.Object || trip.Link || trip.Alone {
 		return nil, nil
 	}
 	var out []Traveller
 	stays := map[uuid.UUID]bool{b.pc.ID: true}
 	add := func(t Traveller) {
-		if !stays[t.ID] {
+		if !stays[t.ID] && !b.apart(t.ID) {
 			stays[t.ID], out = true, append(out, t)
 		}
 	}
@@ -292,7 +292,7 @@ func boundCreatures(ctx context.Context, database statedb.DBTX, campaign, locati
 func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 	spell, ok := srd521.StorySpellByID(s.Spell)
 	choice := storyChoice(s.Choice)
-	trip, goes := spell.Trip(choice)
+	trip, goes := spell.Trip(choice, max(spell.Level, s.SlotLevel))
 	if !ok || !goes || choice == srd521.RecallReturn && readSanctuary(b.pc.Stats) == nil {
 		return nil, nil
 	}
@@ -767,7 +767,7 @@ func PlaceNear(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, t
 }
 
 // MakeTrip puts a caster and their company at another place at once, without
-// any travel between.
+// any travel between. No Etherealness holds them there.
 func MakeTrip(ctx context.Context, database statedb.DBTX, campaign, actor, to uuid.UUID, company []Traveller) error {
 	characters, creatures := []uuid.UUID{actor}, []uuid.UUID{}
 	for _, t := range company {
@@ -783,7 +783,7 @@ func MakeTrip(ctx context.Context, database statedb.DBTX, campaign, actor, to uu
 	if _, err := database.Exec(ctx, `UPDATE npcs SET location_id=$1,updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=ANY($3)`, to, campaign, creatures); err != nil {
 		return fmt.Errorf("move companions: %w", err)
 	}
-	return nil
+	return leaveEthereal(ctx, database, campaign, append(characters, creatures...))
 }
 
 // AttuneRod records the plane of a forked metal rod.

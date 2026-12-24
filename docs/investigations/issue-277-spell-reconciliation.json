@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 209,
-   "unavailable": 57,
+   "supported": 213,
+   "unavailable": 53,
    "partial": 73
   },
   "mechanic_keys": {
-   "unavailable": 282,
-   "supported": 575,
+   "unavailable": 268,
+   "supported": 589,
    "partial": 263
   }
  },
@@ -1876,17 +1876,25 @@
     "roll.end-turn-d6",
     "transport.blink-return-space"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1257,
-     "tracker": 2151
-    },
-    {
-     "issue": 1258,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ethereal_spells.go:RollBlink",
+     "internal/combat/ethereal.go:Encounter.Blink",
+     "internal/game/ethereal.go:prepareEtherealUse",
+     "internal/engine/ethereal.go:emanationRun.blink"
+    ],
+    "tests": [
+     "internal/rules/srd521/ethereal_spells_test.go:TestBlinkAndTimeStopDice",
+     "internal/rules/srd521/ethereal_spells_test.go:TestBlinkUses",
+     "internal/rules/srd521/ethereal_spells_test.go:TestBordersEthereal",
+     "internal/combat/ethereal_test.go:TestBlinkTakesThePlayerOutOfReachUntilTheirNextTurn"
+    ],
+    "integration": [
+     "internal/handlers/ethereal_integration_test.go:TestIntegrationBlinkInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 113
   },
   {
@@ -4317,21 +4325,25 @@
     "targets.willing-creatures-per-slot",
     "scaling.targets-per-slot"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1310,
-     "tracker": 2151
-    },
-    {
-     "issue": 1311,
-     "tracker": 2151
-    },
-    {
-     "issue": 1312,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ethereal_spells.go:BordersEthereal",
+     "internal/game/ethereal.go:etherealGate",
+     "internal/engine/ethereal.go:stepEthereal",
+     "internal/engine/ethereal.go:comeBack"
+    ],
+    "tests": [
+     "internal/rules/srd521/ethereal_spells_test.go:TestEtherealnessCompany",
+     "internal/rules/srd521/ethereal_spells_test.go:TestBordersEthereal"
+    ],
+    "integration": [
+     "internal/handlers/ethereal_integration_test.go:TestIntegrationEtherealness",
+     "internal/handlers/ethereal_integration_test.go:TestIntegrationEtherealnessTakesTheCompanyAlong",
+     "internal/handlers/ethereal_integration_test.go:TestIntegrationEtherealnessLeavesAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 128
   },
   {
@@ -7335,21 +7347,20 @@
     "check.maze-escape-investigation",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1911,
-     "tracker": 2153
-    },
-    {
-     "issue": 1912,
-     "tracker": 2153
-    },
-    {
-     "issue": 1913,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/save_spells.go:MazeSpell",
+     "internal/engine/save_spells.go:mazeEscape"
+    ],
+    "tests": [
+     "internal/rules/srd521/ethereal_spells_test.go:TestMazeHoldsWithoutASave"
+    ],
+    "integration": [
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationMaze"
+    ]
+   },
+   "status": "supported",
    "source_page": 148
   },
   {
@@ -10581,17 +10592,25 @@
     "time.time-stop",
     "ending.time-stop-affects-others-or-leaves-area"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1425,
-     "tracker": 2151
-    },
-    {
-     "issue": 1426,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/ethereal_spells.go:RollTimeStop",
+     "internal/combat/ethereal.go:Encounter.StopTime",
+     "internal/combat/ethereal.go:Encounter.TimeResumes",
+     "internal/engine/ethereal.go:stopTime"
+    ],
+    "tests": [
+     "internal/rules/srd521/ethereal_spells_test.go:TestBlinkAndTimeStopDice",
+     "internal/combat/ethereal_test.go:TestTimeStopGivesThePlayerTurnsInARow",
+     "internal/combat/ethereal_test.go:TestTimeStopEndsWhenItTouchesSomebody",
+     "internal/combat/ethereal_test.go:TestTimeStopEndsOnAnEffect"
+    ],
+    "integration": [
+     "internal/handlers/ethereal_integration_test.go:TestIntegrationTimeStopInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 169
   },
   {
@@ -12095,15 +12114,11 @@
    "owners": []
   },
   "banishment.maze": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "maze"
    ],
-   "owners": [
-    1911,
-    1912,
-    1913
-   ]
+   "owners": []
   },
   "barrier.globe-of-invulnerability": {
    "status": "unavailable",
@@ -12607,15 +12622,11 @@
    ]
   },
   "check.maze-escape-investigation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "maze"
    ],
-   "owners": [
-    1911,
-    1912,
-    1913
-   ]
+   "owners": []
   },
   "check.minor-illusion-investigation": {
    "status": "partial",
@@ -13695,9 +13706,6 @@
     1369,
     1370,
     1371,
-    1911,
-    1912,
-    1913,
     1919,
     1920,
     1921,
@@ -16988,15 +16996,11 @@
    "owners": []
   },
   "ending.instant-on-unsupported-plane": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "etherealness"
    ],
-   "owners": [
-    1310,
-    1311,
-    1312
-   ]
+   "owners": []
   },
   "ending.invisibility-attack-damage-or-spell": {
    "status": "supported",
@@ -17192,14 +17196,11 @@
    ]
   },
   "ending.time-stop-affects-others-or-leaves-area": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "time-stop"
    ],
-   "owners": [
-    1425,
-    1426
-   ]
+   "owners": []
   },
   "ending.tiny-hut-leave-or-recast": {
    "status": "supported",
@@ -17824,15 +17825,11 @@
    ]
   },
   "interaction.ethereal-only": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "etherealness"
    ],
-   "owners": [
-    1310,
-    1311,
-    1312
-   ]
+   "owners": []
   },
   "knowledge.identify": {
    "status": "partial",
@@ -18696,25 +18693,18 @@
    ]
   },
   "plane.border-ethereal": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "etherealness"
    ],
-   "owners": [
-    1310,
-    1311,
-    1312
-   ]
+   "owners": []
   },
   "plane.ethereal-perception-interaction": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blink"
    ],
-   "owners": [
-    1257,
-    1258
-   ]
+   "owners": []
   },
   "plane.leave-astral-reenter-body": {
    "status": "unavailable",
@@ -19212,26 +19202,18 @@
    ]
   },
   "return.maze": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "maze"
    ],
-   "owners": [
-    1911,
-    1912,
-    1913
-   ]
+   "owners": []
   },
   "return.shunt-force-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "etherealness"
    ],
-   "owners": [
-    1310,
-    1311,
-    1312
-   ]
+   "owners": []
   },
   "revive.raise-dead": {
    "status": "supported",
@@ -19310,14 +19292,11 @@
    "owners": []
   },
   "roll.end-turn-d6": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blink"
    ],
-   "owners": [
-    1257,
-    1258
-   ]
+   "owners": []
   },
   "roll.matching-damage-dice": {
    "status": "partial",
@@ -20630,10 +20609,7 @@
     "spider-climb"
    ],
    "owners": [
-    "F01",
-    1310,
-    1311,
-    1312
+    "F01"
    ]
   },
   "scaling.until-dispelled-by-slot": {
@@ -21524,15 +21500,11 @@
    "owners": []
   },
   "targets.willing-creatures-per-slot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "etherealness"
    ],
-   "owners": [
-    1310,
-    1311,
-    1312
-   ]
+   "owners": []
   },
   "teleport.dimension-door": {
    "status": "supported",
@@ -21785,14 +21757,11 @@
    ]
   },
   "time.time-stop": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "time-stop"
    ],
-   "owners": [
-    1425,
-    1426
-   ]
+   "owners": []
   },
   "tracking.mind-spike-location": {
    "status": "supported",
@@ -21932,24 +21901,18 @@
    "owners": []
   },
   "transport.blink": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blink"
    ],
-   "owners": [
-    1257,
-    1258
-   ]
+   "owners": []
   },
   "transport.blink-return-space": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "blink"
    ],
-   "owners": [
-    1257,
-    1258
-   ]
+   "owners": []
   },
   "transport.block-teleport-and-planar-travel": {
    "status": "unavailable",

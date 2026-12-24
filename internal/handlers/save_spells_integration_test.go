@@ -135,6 +135,49 @@ func TestIntegrationBanishmentOfTwo(t *testing.T) {
 	}
 }
 
+func TestIntegrationMaze(t *testing.T) {
+	e := newCircleEnv(t, "Maze")
+	e.entitle(srd521.MazeSpell)
+	e.promoteTo(15)
+	foe := e.startRoster("Foe", srd521.FoePriestAcolyte, 100, 30)
+	plan := e.prepare(e.spell(srd521.MazeSpell, 8))
+	if !plan.Available || !strings.Contains(strings.Join(plan.Options, " "), "DC 20 Intelligence (Investigation)") {
+		t.Fatalf("preview: %+v", plan)
+	}
+	// No saving throw keeps it out, whatever it would roll.
+	e.dice.face = 20
+	cast := e.cast(srd521.MazeSpell, 8, foe)
+	if !strings.Contains(cast.Results[0].Outcome, "needs no saving throw: it is banished to a labyrinth") || len(e.actorOf(foe).Instances) != 0 || !e.encounter().Away(foe) || e.concentrating() != srd521.MazeSpell {
+		t.Fatalf("cast: %+v", cast)
+	}
+	if p := e.prepare(e.spell("fire-bolt", 0)); p.Available {
+		t.Fatalf("a creature in the maze is offered: %+v", p.Targets)
+	}
+	// Its Intelligence modifier is +0: a 19 is not enough.
+	turn := e.endTurnWith(19)
+	if len(turn.NPC) != 0 || len(turn.Saves) != 1 || turn.Saves[0].Success || !strings.Contains(turn.Saves[0].Reason, "Study action") || !e.encounter().Away(foe) {
+		t.Fatalf("a failed way out: %+v", turn)
+	}
+	turn = e.endTurnWith(20)
+	if len(turn.NPC) != 0 || len(turn.Saves) != 1 || !turn.Saves[0].Success || !strings.Contains(turn.Saves[0].Reason, "back in the space it left") {
+		t.Fatalf("the way out: %+v", turn)
+	}
+	if e.encounter().Away(foe) || e.concentrating() != "" || e.encounter().DistanceTo(foe) != 30 || len(e.encounter().Afflictions) != 0 {
+		t.Fatalf("it is still away: %+v", e.actorOf(foe))
+	}
+	if turn = e.endTurnWith(3); len(turn.NPC) != 1 {
+		t.Fatalf("it doesn't fight: %+v", turn)
+	}
+
+	// A caster who stops concentrating lets it out too.
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,spell_cohort,slots,7}','1') WHERE id=$1`, e.mira)
+	e.cast(srd521.MazeSpell, 8, foe)
+	e.endConcentration()
+	if e.encounter().Away(foe) {
+		t.Fatal("still in the maze")
+	}
+}
+
 func TestIntegrationDivineWord(t *testing.T) {
 	for _, c := range []struct {
 		hp         int

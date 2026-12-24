@@ -368,7 +368,7 @@ func actorName(e *combat.Encounter, id uuid.UUID) string {
 // zoneTrigger makes one creature save against the live zone, once per turn.
 func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, zone *combat.SpellZone, id uuid.UUID, trigger string) error {
 	actor := encounterActor(encounter, id)
-	if zone == nil || actor == nil || !activeEncounter(encounter) || encounter.Away(id) {
+	if zone == nil || actor == nil || !activeEncounter(encounter) || encounter.Away(id) || encounter.Beyond(zone) {
 		return nil
 	}
 	// A creature the webs already hold needs no second save.

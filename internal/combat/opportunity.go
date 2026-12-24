@@ -55,7 +55,7 @@ const opportunityReach = 5
 // Opportunity Attacks and see the player. Disengage this turn, a grapple the
 // player drags along and any unresolved spatial ruling provoke nothing.
 func (e *Encounter) Provoker() *EncounterActor {
-	if e.Status != "active" || !e.Active().Player || e.Budget.Disengaged || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
+	if e.Status != "active" || !e.Active().Player || e.TimeStopped() || e.Budget.Disengaged || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
 		return nil
 	}
 	if d := *e.Space.DistanceFeet; d > opportunityReach || d+5 <= opportunityReach {

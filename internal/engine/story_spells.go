@@ -27,10 +27,13 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		journey = &traveller{ctx: ctx, tx: tx, campaign: campaign, pc: pc, spell: story.Spell, plan: story.Trip, encounter: encounter, action: request.ActionID, receipt: r, dice: dice}
 	}
 	if srd521.StoryUse(plan.Choice) {
-		return useStory(ctx, tx, campaign, pc, plan, first, encounter, journey, r, dice)
+		return useStory(ctx, tx, campaign, pc, plan, first, encounter, journey, request.ActionID, r, dice)
 	}
-	if story.Trip != nil && !story.Trip.Trip.Link {
+	if story.Trip != nil && !story.Trip.Trip.Link && !story.Trip.Trip.Stay {
 		return journey.confirm()
+	}
+	if story.Spell.ID == srd521.TimeStopSpell {
+		return stopTime(story.Spell.Label, encounter, r, dice)
 	}
 	if plan.Choice == srd521.RecallPrepare {
 		r.Results = append(r.Results, srd521.CohortResult{Target: story.Spell.Label, Outcome: story.Place + " is your sanctuary now"})
@@ -47,7 +50,7 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if spell.ChoiceRequired() {
 		cast.Choice = plan.Choice
 	}
-	if journey != nil {
+	if journey != nil && story.Trip.Trip.Link {
 		to, err := journey.destination()
 		if err != nil {
 			return err
@@ -91,6 +94,14 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
+	if spell.ID == srd521.EtherealnessSpell {
+		var gone string
+		if cast.Ethereal, gone = stepEthereal(pc, story.Trip, encounter); gone != "" {
+			outcome = gone + " " + outcome
+		}
+		// Blink ends for a caster who is on the Ethereal Plane already.
+		live = slices.DeleteFunc(slices.Clone(live), func(m game.StoryMagic) bool { return m.Spell == srd521.BlinkSpell })
+	}
 	switch {
 	case cast.Ready > 0:
 		outcome += fmt.Sprintf(" The change is complete in %s.", srd521.TimeLeft(cast.Ready-r.TimeAfter))
@@ -133,7 +144,7 @@ func storyDelay(spell string, dice srd521.Dice) (int, error) {
 }
 
 // useStory ends, commands or changes the live story spell the target names.
-func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	live := slices.Clone(plan.Story.Live)
 	i := slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == target.ID && m.Spell == plan.Spell.ID })
 	if i < 0 {
@@ -162,7 +173,17 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		}
 	case srd521.StoryEnd:
 		outcome = "is over" + about
+		if m.Spell == srd521.EtherealnessSpell {
+			over := *m
+			return comeBack(ctx, tx, campaign, pc.ID, plan, over, slices.Delete(live, i, i+1), encounter, action, r, dice)
+		}
 		live = slices.Delete(live, i, i+1)
+	case srd521.StoryBlinkBack:
+		feet := plan.Story.Landing.FeetFrom(encounter)
+		if feet == nil || encounter.TeleportTo(feet) != nil {
+			return ErrActionRefresh
+		}
+		outcome = "you come back in another space; " + game.TeleportText(encounter, feet)
 	case srd521.StoryCommand:
 		outcome = "takes your command. It moves up to 15 feet and interacts with an object"
 	case srd521.StoryWeather, srd521.StoryArea:

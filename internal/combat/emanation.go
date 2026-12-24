@@ -71,7 +71,7 @@ func (e *Encounter) Affects(actor uuid.UUID) bool {
 	if a := e.actor(actor); a != nil && a.Ally {
 		return false
 	}
-	return m != nil && actor != m.CasterID && !slices.Contains(m.UnaffectedIDs, actor)
+	return m != nil && !e.Blinked && actor != m.CasterID && !slices.Contains(m.UnaffectedIDs, actor)
 }
 
 // InsideEmanation reports an affected creature that is in the area now. The
@@ -129,7 +129,7 @@ func (e *Encounter) SyncEmanationMembership() ([]uuid.UUID, error) {
 
 // TurnIdentity names the turn in progress.
 func (e *Encounter) TurnIdentity() srd521.TurnIdentity {
-	return srd521.TurnIdentity{EncounterID: e.ID.String(), Round: e.Round, OwnerID: e.Active().ID.String(), Sequence: (e.Round-1)*len(e.Actors) + e.Turn + 1}
+	return srd521.TurnIdentity{EncounterID: e.ID.String(), Round: e.Round, OwnerID: e.Active().ID.String(), Sequence: (e.Round-1)*len(e.Actors) + e.Turn + 1 + e.Extra}
 }
 
 // Halved reports whether Spirit Guardians, an isolated Cleric's or a class
@@ -138,7 +138,7 @@ func (e *Encounter) TurnIdentity() srd521.TurnIdentity {
 // and base Speed never changes.
 func (e *Encounter) Halved(actor uuid.UUID) (bool, error) {
 	if a := e.actor(actor); a != nil && !a.Ally && slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool {
-		return z.Rule().Halves && actor != z.CasterID && slices.Contains(z.Members, actor) && !slices.Contains(z.Spared, actor)
+		return z.Rule().Halves && !e.Beyond(z) && actor != z.CasterID && slices.Contains(z.Members, actor) && !slices.Contains(z.Spared, actor)
 	}) {
 		return true, nil
 	}

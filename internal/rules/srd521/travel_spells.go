@@ -78,10 +78,15 @@ type Trip struct {
 	// Planes goes to another plane. Any other chosen destination is on the
 	// caster's own plane.
 	Planes bool
+	// Stay leaves everyone where they are, on the Border Ethereal of the place.
+	Stay bool
+	// Alone takes nobody but the caster.
+	Alone bool
 }
 
-// Trip is what a casting or a use with choice does to where its caster is.
-func (s StorySpell) Trip(choice string) (Trip, bool) {
+// Trip is what a casting at slot, or a use, with choice does to where its caster
+// is.
+func (s StorySpell) Trip(choice string, slot int) (Trip, bool) {
 	switch s.ID {
 	case TeleportSpell:
 		switch choice {
@@ -104,6 +109,10 @@ func (s StorySpell) Trip(choice string) (Trip, bool) {
 	case WordOfRecallSpell:
 		if choice == RecallReturn {
 			return Trip{Company: 5, Feet: 5}, true
+		}
+	case EtherealnessSpell:
+		if !StoryUse(choice) {
+			return etherealTrip(slot), true
 		}
 	}
 	return Trip{}, false

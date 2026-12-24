@@ -7,12 +7,18 @@ import (
 )
 
 // Spells of the class lists whose saving throw decides what a creature does or
-// where it is (SRD 5.2.1 PDF pp. 112, 114, 117, 119, 125 and 139;
-// adapted, see Attribution).
+// where it is, and Maze, which needs none (SRD 5.2.1 PDF pp. 112, 114, 117,
+// 119, 125, 139 and 148; adapted, see Attribution).
 const (
 	// BanishmentSpell is a level 4 Action, range 30 feet, Concentration up to 1
 	// minute. An extraplanar creature held for the whole minute doesn't return.
 	BanishmentSpell = "banishment"
+
+	// MazeSpell is a level 8 Action, range 60 feet, Concentration up to 10
+	// minutes. No saving throw keeps a creature out; a Study action and a DC 20
+	// Intelligence (Investigation) check get it out.
+	MazeSpell = "maze"
+	MazeDC    = 20
 
 	// DivineWordSpell is a level 7 Bonus Action, range 30 feet, Verbal only.
 	DivineWordSpell = "divine-word"
@@ -50,6 +56,7 @@ const (
 // saveSpells are this wave's spells. The Circle path casts them all.
 var saveSpells = []CohortSpell{
 	{ID: BanishmentSpell, Label: "Banishment", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true, MaterialText: "a pentacle"},
+	{ID: MazeSpell, Label: "Maze", Level: 8, Casting: CastingAction, Concentration: 600, RangeFeet: 60, Somatic: true},
 	{ID: DivineWordSpell, Label: "Divine Word", Level: 7, Casting: CastingBonusAction, RangeFeet: 30},
 	{ID: ContagionSpell, Label: "Contagion", Level: 5, Casting: CastingAction, RangeFeet: 5, Somatic: true},
 	{ID: CompulsionSpell, Label: "Compulsion", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true},
@@ -59,6 +66,7 @@ var saveSpells = []CohortSpell{
 
 func init() {
 	afflictions[BanishmentSpell] = Affliction{Source: SourceID(BanishmentSpell), Ability: "charisma", Seconds: 60, Concentration: true}
+	afflictions[MazeSpell] = Affliction{Source: SourceID(MazeSpell), NoSave: true, Seconds: 600, Concentration: true}
 	afflictions[DivineWordSpell] = Affliction{Source: SourceID(DivineWordSpell), Ability: "charisma"}
 	afflictions[ContagionSpell] = Affliction{Source: SourceID(ContagionSpell), Ability: "constitution", Seconds: ContagionSeconds, Repeat: true}
 	// Compulsion's repeated save follows its forced movement, not a turn's end.
@@ -106,6 +114,10 @@ func ManyTargets(spell string) bool { return spell == DivineWordSpell || spell =
 
 // BanishmentTargets is how many creatures Banishment takes with slot.
 func BanishmentTargets(slot int) int { return max(1, slot-3) }
+
+// SendsAway reports an affliction that takes the creature to a demiplane, where
+// no one can target it, and brings it back to the space it left.
+func SendsAway(spell string) bool { return spell == BanishmentSpell || spell == MazeSpell }
 
 // Extraplanar reports a creature type that Banishment's whole minute sends
 // home: an Aberration, a Celestial, an Elemental, a Fey or a Fiend.
@@ -187,6 +199,8 @@ func saveLine(spell, choice string) string {
 	switch spell {
 	case BanishmentSpell:
 		return "is banished to a harmless demiplane while you concentrate, for up to 1 minute: it is Incapacitated there, and no one can target it"
+	case MazeSpell:
+		return "is banished to a labyrinth on a demiplane while you concentrate, for up to 10 minutes: no one can target it, and on each of its turns it takes a Study action to find the way out"
 	case ContagionSpell:
 		return fmt.Sprintf("is Poisoned, with Disadvantage on %s saving throws meanwhile, and saves again at the end of each of its turns: three successes end the spell, three failures hold it for 7 days", strings.ToUpper(choice[:1])+choice[1:])
 	case CompulsionSpell:

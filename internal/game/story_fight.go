@@ -84,6 +84,13 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	if encounter != nil && encounter.Status == "active" {
 		return nil, errors.New("a fight is already under way on the character sheet")
 	}
+	ethereal, err := etherealCreatures(ctx, s.db, campaign)
+	if err != nil {
+		return nil, err
+	}
+	if ethereal[actor] {
+		return nil, errors.New("the character is on the Ethereal Plane, where no creature here can fight them")
+	}
 	blocks := make([]ruledFoe, len(plan.Foes))
 	var xp int64
 	for i, foe := range plan.Foes {

@@ -120,6 +120,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A creature on another plane takes no part in the fight.
 	if encounter.Away(encounter.Active().ID) {
+		if err := mazeEscape(ctx, tx, campaignID, encounter, emanation); err != nil {
+			return nil, nil, err
+		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// An Undead that failed Turn Undead's save tries to move as far from the
@@ -179,23 +182,6 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
-	// Nothing of a caster merged with stone can be detected: a foe turns on an
-	// ally in reach or holds.
-	if encounter.Merged != uuid.Nil {
-		if encounter.Space != nil && encounter.Space.Validate() == nil {
-			attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
-			if err != nil {
-				return nil, nil, err
-			}
-			if struck && encounter.Reaction.Pending != nil {
-				return attacks, effects, nil
-			}
-			if struck {
-				return attacks, effects, emanation.endTurn(ctx, encounter)
-			}
-		}
-		return receipts, effects, emanation.endTurn(ctx, encounter)
-	}
 	// A foe held by Ensnaring Strike spends its action trying to break free.
 	if resume == nil {
 		spent, err := collectDance(ctx, tx, campaignID, encounter, emanation)
@@ -224,6 +210,23 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if spent {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
+	}
+	// Nothing of a caster merged with stone or gone to the Ethereal Plane can be
+	// detected: a foe turns on an ally in reach or holds.
+	if encounter.Merged != uuid.Nil || encounter.Blinked {
+		if encounter.Space != nil && encounter.Space.Validate() == nil {
+			attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
+			if err != nil {
+				return nil, nil, err
+			}
+			if struck && encounter.Reaction.Pending != nil {
+				return attacks, effects, nil
+			}
+			if struck {
+				return attacks, effects, emanation.endTurn(ctx, encounter)
+			}
+		}
+		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	mummy := encounter.Foe != nil && encounter.Foe.Slug == srd521.FoeMummy
 	// Among several creatures Dreadful Glare has no supported target, so a

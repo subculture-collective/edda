@@ -104,6 +104,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		pc.Stats = srd521.WithItemCaster(pc.Stats)
 	}
 	prepared, err := game.PrepareStoredAction(ctx, tx, campaign, pc, request.Intent, true)
+	if err == nil && slices.ContainsFunc(append(slices.Clone(request.TargetIDs), request.TargetID), prepared.Apart) {
+		return nil, ErrActionRefresh
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -383,13 +386,18 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// resume continues an NPC action that waited on the player's Reaction.
 	var resume *npcResume
 	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice, oilMembership: prepared.OilMembership}
-	initialRound, initialTurn := 0, 0
+	initialRound, initialTurn, initialExtra := 0, 0, 0
+	// untouched is what the others are while time stands still for them.
+	var untouched map[uuid.UUID]string
 	oilDistance, oilMoved := -1, -1
 	if encounter != nil && encounter.OilSquare != nil && encounter.Space != nil && encounter.Space.DistanceFeet != nil {
 		oilDistance, oilMoved = *encounter.Space.DistanceFeet, encounter.Budget.Moved
 	}
 	if encounter != nil {
-		initialRound, initialTurn = encounter.Round, encounter.Turn
+		initialRound, initialTurn, initialExtra = encounter.Round, encounter.Turn, encounter.Extra
+		untouched = encounter.Untouched()
+		// Whoever comes back from a Blink picks the space before anything else.
+		encounter.Budget.Returned = false
 		encounter.SetClock(prepared.Clock)
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
@@ -2654,6 +2662,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
 			return nil, err
 		}
+		if request.Intent.Kind != combat.EncounterEndTurn {
+			if touched := encounter.TimeResumes(untouched); touched != "" {
+				emanation.areaNotes = append(emanation.areaNotes, "Time Stop ends: what you did affects "+touched+".")
+			}
+		}
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
 			return nil, err
@@ -2671,7 +2684,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// The former turn's delayed effects have settled; an open Alert swap
 		// postpones the first turn. Rally runs before any 0 HP Death Save.
 		var rally *srd521.HeroicRallyReceipt
-		newTurn := encounter.Round != initialRound || encounter.Turn != initialTurn ||
+		anotherTurn := encounter.Round != initialRound || encounter.Turn != initialTurn || encounter.Extra != initialExtra
+		newTurn := anotherTurn ||
 			request.Intent.Kind == combat.EncounterStart || request.Intent.Kind == combat.EncounterAlertSwap
 		if encounter.Status == "active" && !encounter.AlertSwap && newTurn && encounter.Active().Player {
 			// Covers the initial or swapped-in own turn; the normal area
@@ -2702,7 +2716,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// A player turn that starts at 0 HP starts with a Death Saving Throw.
 		// A character an older build left without Unconscious gains it first.
 		var deathSave, repair *srd521.ZeroHPReceipt
-		if encounter.Status == "active" && encounter.Active().Player && (encounter.Round != initialRound || encounter.Turn != initialTurn) {
+		if encounter.Status == "active" && encounter.Active().Player && anotherTurn {
 			if repair, err = repairUnconscious(ctx, tx, campaignID, encounter.Active().ID, encounter, dice); err != nil {
 				return nil, err
 			}

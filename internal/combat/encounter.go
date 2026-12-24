@@ -318,7 +318,7 @@ type EncounterActor struct {
 	// the Lower Planes (hurl.go). It is away until its Incapacitated
 	// instance ends at the end of that Warlock's next turn.
 	HurledBy uuid.UUID `json:"hurled_by,omitzero"`
-	// Banished is the Banishment cast that holds the actor in a demiplane
+	// Banished is the Banishment or Maze cast that holds the actor in a demiplane
 	// (save_spells.go): it is away until that spell ends on it.
 	Banished string `json:"banished,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state
@@ -396,6 +396,9 @@ type TurnBudget struct {
 	JumpUsed bool `json:"jump_used,omitempty"`
 	// StrideUsed says Tree Stride took the caster through its trees this turn.
 	StrideUsed bool `json:"stride_used,omitempty"`
+	// Returned says Blink brought the player back as this turn started, and they
+	// can still choose the space.
+	Returned bool `json:"returned,omitempty"`
 	// FoeAttack is the roster foe's attack its turn picked, kept so a turn
 	// that waits for the player's Reaction resumes with the same attack.
 	FoeAttack string `json:"foe_attack,omitempty"`
@@ -528,6 +531,13 @@ type Encounter struct {
 	Walled []uuid.UUID `json:"walled,omitempty"`
 	// Merged is the caster Meld into Stone hides, or nil.
 	Merged uuid.UUID `json:"merged,omitzero"`
+	// Blinked says Blink took the player to the Ethereal Plane, until the start
+	// of their next turn.
+	Blinked bool `json:"blinked,omitempty"`
+	// TimeStop is the player's live Time Stop, and Extra how many turns it has
+	// put into the fight's order.
+	TimeStop *TimeStop `json:"time_stop,omitempty"`
+	Extra    int       `json:"extra_turns,omitempty"`
 	// Overgrown names who stands in plants Plant Growth thickened.
 	Overgrown []uuid.UUID `json:"overgrown,omitempty"`
 	// Sanctuary is the Druid's live Nature's Sanctuary, or nil.
@@ -1176,13 +1186,18 @@ func (e *Encounter) Advance() {
 		}
 		e.EndRage(reason)
 	}
-	e.nextTurn()
+	if !e.extraTurn() {
+		e.nextTurn()
+	}
 	if e.Active().Player {
 		e.Refocus()
 	}
+	back := e.Active().Player && e.Blinked
+	e.Blinked = e.Blinked && !back
 	e.EndGrapples()
 	e.clearTurnStart()
 	e.ResetBudget()
+	e.Budget.Returned = back
 	e.standNPC()
 	// Dodge, Reckless Attack and a player's Sap last until the start of the
 	// actor's next turn.
