@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 233,
-   "unavailable": 42,
+   "supported": 237,
+   "unavailable": 38,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 215,
-   "supported": 668,
+   "unavailable": 202,
+   "supported": 681,
    "partial": 237
   }
  },
@@ -674,16 +674,12 @@
    "title": "Resolve the warding and holy area spells",
    "scope": "Antilife Shell, Forbiddance, Hallow, Holy Aura, Sanctuary and Divine Word need warded areas, creature-type exclusions and attack redirection.",
    "records": [
-    "srd-5.2.1:content/spells/antilife-shell",
     "srd-5.2.1:content/spells/forbiddance",
-    "srd-5.2.1:content/spells/hallow",
-    "srd-5.2.1:content/spells/sanctuary"
+    "srd-5.2.1:content/spells/hallow"
    ],
    "pages": [
-    109,
     133,
-    138,
-    159
+    138
    ]
   },
   {
@@ -1079,13 +1075,23 @@
     "effect.ends-on-forced-passage",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F07",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/barrier_spells.go:BarrierStops",
+     "internal/game/barrier_spells.go:prepareBarrier",
+     "internal/combat/barriers.go:Encounter.SetBarriers",
+     "internal/engine/barrier_spells.go:emanationRun.syncBarriers"
+    ],
+    "tests": [
+     "internal/rules/srd521/barrier_spells_test.go:TestBarrierStops",
+     "internal/combat/barriers_test.go:TestAntilifeShellMovesWithItsCaster"
+    ],
+    "integration": [
+     "internal/handlers/barrier_spells_integration_test.go:TestIntegrationAntilifeShell"
+    ]
+   },
+   "status": "supported",
    "source_page": 109
   },
   {
@@ -5404,17 +5410,28 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1345,
-     "tracker": 2151
-    },
-    {
-     "issue": 1346,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/barrier_spells.go:BarrierStops",
+     "internal/game/barrier_spells.go:prepareBarrier",
+     "internal/combat/barriers.go:Encounter.SetBarriers",
+     "internal/engine/barrier_spells.go:emanationRun.syncBarriers",
+     "internal/rules/srd521/spell_coverage5.go:GlobeBlocks",
+     "internal/combat/barriers.go:Encounter.Globed",
+     "internal/game/barrier_spells.go:globeLimits",
+     "internal/engine/barrier_spells.go:emanationRun.globed"
+    ],
+    "tests": [
+     "internal/rules/srd521/barrier_spells_test.go:TestBarrierEffects",
+     "internal/rules/srd521/spell_coverage5_test.go:TestGlobeStopsSpellsCastFromOutsideAtTheInside",
+     "internal/combat/barriers_test.go:TestGlobeStopsSpellsFromOutside"
+    ],
+    "integration": [
+     "internal/handlers/barrier_spells_integration_test.go:TestIntegrationGlobeOfInvulnerability"
+    ]
+   },
+   "status": "supported",
    "source_page": 136
   },
   {
@@ -6943,17 +6960,31 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 935,
-     "tracker": 2156
-    },
-    {
-     "issue": 936,
-     "tracker": 2156
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/barrier_spells.go:BarrierStops",
+     "internal/game/barrier_spells.go:prepareBarrier",
+     "internal/combat/barriers.go:Encounter.SetBarriers",
+     "internal/engine/barrier_spells.go:emanationRun.syncBarriers",
+     "internal/combat/barriers.go:Encounter.CircleAgainst",
+     "internal/engine/barrier_spells.go:mindWard",
+     "internal/engine/barrier_spells.go:wardSpring.passCircle"
+    ],
+    "tests": [
+     "internal/rules/srd521/barrier_spells_test.go:TestBarrierStops",
+     "internal/rules/srd521/barrier_spells_test.go:TestMagicCircleLastsLongerInAHigherSlot",
+     "internal/rules/srd521/barrier_spells_test.go:TestBarrierEffects",
+     "internal/combat/barriers_test.go:TestBarriersFindTheirMiddle",
+     "internal/combat/barriers_test.go:TestMagicCircleStopsWhoItNames",
+     "internal/combat/barriers_test.go:TestMagicCircleKeepsCreaturesIn"
+    ],
+    "integration": [
+     "internal/handlers/barrier_spells_integration_test.go:TestIntegrationMagicCircleKeepsOut",
+     "internal/handlers/barrier_spells_integration_test.go:TestIntegrationMagicCircleKeepsIn"
+    ]
+   },
+   "status": "supported",
    "source_page": 145
   },
   {
@@ -8962,13 +8993,22 @@
     "ending.sanctuary-hostile-act",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F07",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wards.go:SanctuarySpell",
+     "internal/engine/wards.go:sanctuaryHolds",
+     "internal/engine/wards.go:endSanctuary",
+     "internal/game/wards.go:wardNotes"
+    ],
+    "tests": [
+     "internal/rules/srd521/barrier_spells_test.go:TestSanctuaryKeepsItsDC"
+    ],
+    "integration": [
+     "internal/handlers/barrier_spells_integration_test.go:TestIntegrationSanctuary"
+    ]
+   },
+   "status": "supported",
    "source_page": 159
   },
   {
@@ -11575,13 +11615,11 @@
    "owners": []
   },
   "area.antilife-barrier": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antilife-shell"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "area.antimagic-aura": {
    "status": "unavailable",
@@ -11712,7 +11750,6 @@
     "conjure-woodland-beings"
    ],
    "owners": [
-    "F07",
     1824,
     1825,
     1826,
@@ -12031,24 +12068,18 @@
    "owners": []
   },
   "barrier.globe-of-invulnerability": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "globe-of-invulnerability"
    ],
-   "owners": [
-    1345,
-    1346
-   ]
+   "owners": []
   },
   "barrier.magic-circle-entry": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-circle"
    ],
-   "owners": [
-    935,
-    936
-   ]
+   "owners": []
   },
   "barrier.prismatic-wall": {
    "status": "unavailable",
@@ -12276,8 +12307,6 @@
     946,
     1614,
     1894,
-    935,
-    936,
     1898,
     1899,
     1900,
@@ -13130,8 +13159,6 @@
     "F07",
     1343,
     1344,
-    1345,
-    1346,
     1880,
     1061,
     1605,
@@ -13141,8 +13168,6 @@
     1614,
     1894,
     1364,
-    935,
-    936,
     1898,
     1899,
     1900,
@@ -13420,7 +13445,6 @@
     1244,
     1245,
     1246,
-    "F07",
     1824,
     1825,
     1826,
@@ -13458,8 +13482,6 @@
     1343,
     1344,
     184,
-    1345,
-    1346,
     1061,
     "F01",
     1364,
@@ -16079,14 +16101,11 @@
    "owners": []
   },
   "disadvantage.magic-circle-attacks": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-circle"
    ],
-   "owners": [
-    935,
-    936
-   ]
+   "owners": []
   },
   "disadvantage.phantasmal-killer": {
    "status": "supported",
@@ -16425,13 +16444,11 @@
    "owners": []
   },
   "effect.ends-on-forced-passage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antilife-shell"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "effect.freezing-sphere-ice": {
    "status": "supported",
@@ -16718,13 +16735,11 @@
    "owners": []
   },
   "ending.sanctuary-hostile-act": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sanctuary"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "ending.shillelagh-recast-or-release": {
    "status": "supported",
@@ -17922,13 +17937,11 @@
    ]
   },
   "movement.prevent-passing-or-reaching": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antilife-shell"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "movement.ray-of-frost-speed": {
    "status": "partial",
@@ -18339,14 +18352,11 @@
    "owners": []
   },
   "protection.magic-circle-possession-and-conditions": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-circle"
    ],
-   "owners": [
-    935,
-    936
-   ]
+   "owners": []
   },
   "protection.mind-blank-ward": {
    "status": "supported",
@@ -18370,13 +18380,11 @@
    "owners": []
   },
   "protection.sanctuary": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sanctuary"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "protection.sequester": {
    "status": "supported",
@@ -19344,14 +19352,11 @@
    ]
   },
   "save.magic-circle-charisma-travel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-circle"
    ],
-   "owners": [
-    935,
-    936
-   ]
+   "owners": []
   },
   "save.magic-jar-charisma": {
    "status": "unavailable",
@@ -19617,13 +19622,11 @@
    "owners": []
   },
   "save.wisdom-sanctuary-retarget": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sanctuary"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "save.wisdom-sleep-twice": {
    "status": "partial",
@@ -19654,14 +19657,11 @@
    ]
   },
   "scaling.barrier-level-per-slot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "globe-of-invulnerability"
    ],
-   "owners": [
-    1345,
-    1346
-   ]
+   "owners": []
   },
   "scaling.bonus-by-slot": {
    "status": "supported",
@@ -19786,9 +19786,7 @@
    ],
    "owners": [
     1037,
-    1038,
-    935,
-    936
+    1038
    ]
   },
   "scaling.geas-slot-duration": {
@@ -21506,14 +21504,11 @@
    ]
   },
   "variant.magic-circle-reverse": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-circle"
    ],
-   "owners": [
-    935,
-    936
-   ]
+   "owners": []
   },
   "ward.alarm": {
    "status": "supported",

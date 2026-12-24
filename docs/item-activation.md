@@ -403,9 +403,6 @@ the casting time and the scroll being used up stay the same. Values come only fr
 the item row. If they don't fit the scroll, it can't be read, and Edda doesn't fall
 back to the printed table.
 
-A Sanctuary scroll shows its values and is refused before any cost, because Edda
-doesn't play Sanctuary yet.
-
 ### Copying a scroll into a spellbook
 
 A Wizard copies the spell on a Spell Scroll into their own spellbook (SRD 5.2.1

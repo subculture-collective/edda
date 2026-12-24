@@ -188,17 +188,16 @@ func TestIntegrationScribedSacredFlameScroll(t *testing.T) {
 	e.unreadable(e.read(foreign), "not one of your items")
 	e.unreadable(game.ActionIntent{ActorID: e.bram, Kind: srd521.ItemUse, EntryID: foreign.String()}, "class's spell list")
 
-	// Sanctuary has no effect owner: its scroll shows the saved values and stays.
+	// Sanctuary keeps the scribe's save DC for whoever attacks its target.
 	sanctuary := e.scroll(e.mira, srd521.SanctuarySpell, 1, levelFiveScribe(srd521.SanctuarySpell))
-	held := campaignSnapshot(t, e.campaign)
-	p = e.unreadable(game.ActionIntent{ActorID: e.mira, Kind: srd521.ItemUse, EntryID: sanctuary.String()}, "does not play")
-	if !strings.Contains(strings.Join(p.Options, " "), "Spell Scroll of Sanctuary (level 1): save DC 14, attack bonus +6, saved from its level 5 scribe.") {
+	ward := game.ActionIntent{ActorID: e.mira, Kind: srd521.SpellCast, EntryID: srd521.SanctuarySpell, ItemID: sanctuary}
+	if p = e.prepare(ward); !p.Available || !strings.Contains(strings.Join(p.Options, " "), "save DC 14") {
 		t.Fatalf("Sanctuary: %+v", p)
 	}
-	forged := engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: "x", TargetID: ghoul}
-	refused(forged, engine.ErrActionRefresh)
-	if campaignSnapshot(t, e.campaign) != held || e.quantityOf(sanctuary) != "1" {
-		t.Fatal("a refused reading changed the scroll")
+	e.dice.queue = nil
+	e.confirm(e.request(ward, e.mira))
+	if dc := e.scalar(`SELECT stats#>>'{srd521_ranger_effects,0,dc}' FROM player_characters WHERE id=$1`, e.mira); dc != "14" || e.quantityOf(sanctuary) != "0" {
+		t.Fatalf("Sanctuary with DC %q, %s scrolls left", dc, e.quantityOf(sanctuary))
 	}
 }
 

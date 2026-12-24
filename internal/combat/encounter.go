@@ -542,6 +542,10 @@ type Encounter struct {
 	Chilled []uuid.UUID `json:"chilled,omitempty"`
 	// crossings are who went through a broken wall. They are never saved.
 	crossings []Crossing
+	// Barriers are the spells of the player that stop some creatures or some spells.
+	Barriers []Barrier `json:"barriers,omitempty"`
+	// barred names the barrier that stopped the active creature. It is never saved.
+	barred string
 	// Merged is the caster Meld into Stone hides, or nil.
 	Merged uuid.UUID `json:"merged,omitzero"`
 	// Blinked says Blink took the player to the Ethereal Plane, until the start
@@ -1015,6 +1019,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if err != nil {
 				return err
 			}
+			if err := e.step(actor, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, false); err != nil {
+				return err
+			}
 			e.Space = &space
 			if kind == EncounterApproach {
 				e.cross(actor, e.other().ID)
@@ -1160,6 +1167,13 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 	for e.Status == "active" && *e.Space.DistanceFeet > within {
 		// A blocked path, an unseen target or spent movement ends the approach.
 		if e.Spend(e.Active().ID, EncounterApproach) != nil {
+			if d := *e.Space.DistanceFeet; !e.Active().Player {
+				for _, b := range e.Barriers {
+					if _, err := e.pass([]Barrier{b}, e.Active().ID, e.Active().ID, d, d-5, false); err != nil {
+						e.barred = b.Label
+					}
+				}
+			}
 			break
 		}
 		if e.onStep != nil {
@@ -1331,6 +1345,9 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 			return err
 		}
 	}
+	if err := e.step(a.ID, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, false); err != nil {
+		return err
+	}
 	e.Space = &space
 	if kind == EncounterApproach {
 		e.cross(a.ID, e.other().ID)
@@ -1358,6 +1375,9 @@ func (e *Encounter) ForcefulPush(feet int) error {
 		if err := space.Move(EncounterRetreat); err != nil {
 			return err
 		}
+	}
+	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, true); err != nil {
+		return err
 	}
 	e.Space = &space
 	e.noteGhastStenchMove(e.other().ID, true)
@@ -1671,6 +1691,9 @@ func (e *Encounter) Push() error {
 		return err
 	}
 	if err := space.Move(EncounterRetreat); err != nil {
+		return err
+	}
+	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, true); err != nil {
 		return err
 	}
 	e.Space = &space

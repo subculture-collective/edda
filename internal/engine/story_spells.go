@@ -72,7 +72,7 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 	}
 	extended := plan.Metamagic != nil && plan.Metamagic.Plan.ExtendsSpell(spell.ID)
-	span := spell.Span(cast.Choice, extended)
+	span := spell.Span(cast.Choice, slot, extended)
 	if span > 0 {
 		cast.Until = r.TimeAfter + span
 	}
@@ -107,6 +107,12 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		if raised, err = raiseWall(ctx, tx, campaign, pc, story.Wall, &cast, encounter, r.TimeAfter, dice); err != nil {
 			return err
 		}
+	}
+	if spell.Barrier {
+		if story.Barrier == nil {
+			return ErrActionRefresh
+		}
+		cast.Barrier, cast.DC = story.Barrier, dc
 	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
 	if spell.ID == srd521.EtherealnessSpell {

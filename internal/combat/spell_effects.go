@@ -581,6 +581,7 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 		}
 		moved[id] = space
 	}
+	e.jump(feet)
 	for i, a := range e.Actors {
 		space, ok := moved[a.ID]
 		switch {

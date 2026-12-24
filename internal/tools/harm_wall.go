@@ -16,9 +16,10 @@ import (
 // maxWallDamage is the most damage that one call deals to a section of a wall.
 const maxWallDamage = 200
 
-// WallHarm is what the story does with a wall that the character cast: it damages a
-// section, brings the wall down, or takes creatures to its other side. Teleports says
-// that they go there by magic, and Character that the character goes too.
+// WallHarm is what the story does with a wall or a Magic Circle that the character
+// cast: it damages a section, brings the wall down, or takes creatures to its other
+// side. Teleports says that they go there by magic, and Character that the character
+// goes too.
 type WallHarm struct {
 	Spell, Which, Reason string
 	Damage               int
@@ -37,7 +38,7 @@ type WallHarmer interface {
 func HarmWallTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.HarmWallTool,
-		Description: "Change a wall that the Magic lines of the Player Character section say the character has cast: Wall of Stone, Wall of Ice, Wall of Force, Forcecage or Resilient Sphere. Use it for one of three things: damage to a section of a Wall of Stone or a Wall of Ice, more of a broken Wall of Stone falling down, or creatures that get to its other side. Edda knows what the wall withstands, rolls the saving throws and deals the damage. Tell the result it returns. In a fight Edda does this itself.",
+		Description: "Change a wall that the Magic lines of the Player Character section say the character has cast: Wall of Stone, Wall of Ice, Wall of Force, Forcecage, Resilient Sphere or Magic Circle. Use it for one of three things: damage to a section of a Wall of Stone or a Wall of Ice, more of a broken Wall of Stone falling down, or creatures that get to its other side. For a Magic Circle, its other side is in or out of the circle. Edda knows what the wall withstands, rolls the saving throws and deals the damage. Tell the result it returns. In a fight Edda does this itself.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -48,7 +49,7 @@ func HarmWallTool() llm.Tool {
 				"collapses":   map[string]any{"type": "boolean", "description": "Only for a Wall of Stone with a destroyed section: the rest of it falls down too."},
 				"creatures":   storyCreatures("The creatures that get to its other side.", "UUID of a creature where the wall is."),
 				"character":   map[string]any{"type": "boolean", "description": "Whether the player's character gets to its other side too."},
-				"teleports":   map[string]any{"type": "boolean", "description": "Whether they get there by teleportation or travel between planes. On foot they can go only where a section is destroyed."},
+				"teleports":   map[string]any{"type": "boolean", "description": "Whether they get there by teleportation or travel between planes. On foot they get past a wall only where a section is destroyed, and past a Magic Circle only when it doesn't stop their kind."},
 				"reason":      map[string]any{"type": "string", "description": "What happens to the wall, in a few words. The player sees it."},
 			},
 			"required":             []string{"spell", "reason"},

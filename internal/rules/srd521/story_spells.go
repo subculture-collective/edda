@@ -95,13 +95,15 @@ type StorySpell struct {
 	// Ward marks a spell that waits where it was cast (place_wards.go), and Renews
 	// one that lasts until dispelled once it is cast there every day for a year.
 	Ward, Renews bool
-	// Wall marks a spell that shuts creatures in or off (wall_spells.go).
-	Wall bool
+	// Wall marks a spell that shuts creatures in or off (wall_spells.go), and Barrier
+	// one that stops only some creatures or spells (barrier_spells.go).
+	Wall, Barrier bool
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
-// take the caster out of the world, Dream, the wards on places and the walls.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells)
+// take the caster out of the world, Dream, the wards on places, the walls and the
+// barriers.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -230,7 +232,7 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return append(placeWardChoices(id), wallChoices(id)...)
+	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id))
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
@@ -240,11 +242,14 @@ func (s StorySpell) Lasts() bool {
 	return s.Seconds > 0 || s.Dispelled || s.Concentration > 0 || s.ID == CreationSpell
 }
 
-// Span is how long a casting with choice lasts in seconds, extended by Extended
-// Spell or not. It is 0 for an instantaneous spell and one that lasts until
+// Span is how long a casting with choice at slot lasts in seconds, extended by
+// Extended Spell or not. It is 0 for an instantaneous spell and one that lasts until
 // dispelled.
-func (s StorySpell) Span(choice string, extended bool) int {
+func (s StorySpell) Span(choice string, slot int, extended bool) int {
 	seconds := max(s.Seconds, s.Concentration)
+	if s.ID == MagicCircleSpell {
+		seconds += circleHoursPerSlot * storyHour * max(0, slot-s.Level)
+	}
 	for _, m := range creationMaterials {
 		if s.ID == CreationSpell && m.id == choice {
 			seconds = m.seconds
@@ -315,6 +320,9 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 	}
 	if s.Wall && s.Effect == "" {
 		return wallEffect(s.ID, choice, slot)
+	}
+	if s.Barrier && s.Effect == "" {
+		return barrierEffect(s.ID, choice, slot)
 	}
 	return s.Effect
 }

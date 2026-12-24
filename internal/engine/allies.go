@@ -217,6 +217,10 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	if label := encounter.AllyDodge(target, attacker); label != "" {
 		incoming.Disadvantage = append(incoming.Disadvantage, label)
 	}
+	circled := encounter.CircleAgainst(attacker, target)
+	if circled {
+		incoming.Disadvantage = append(incoming.Disadvantage, srd521.MagicCircleDisadvantage)
+	}
 	warded := t.Wards.AttackDisadvantage()
 	incoming.Disadvantage = append(incoming.Disadvantage, warded...)
 	strength := facts.Summon == nil
@@ -266,6 +270,9 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 		return nil, err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
+	if circled {
+		attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.MagicCircleSpell))
+	}
 	for _, label := range warded {
 		attack.SourceIDs = append(attack.SourceIDs, srd521.WardSource(label))
 	}

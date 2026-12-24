@@ -315,7 +315,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// hit left the player unable to make the step.
 	var opportunity *srd521.AttackReceipt
 	var opportunityEffects []*srd521.EffectReceipt
-	held := false
+	// warded is what Sanctuary made of that attack.
+	warded, held := "", false
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
 	// With several foes, the player's attack or move acts on the foe it names.
@@ -363,7 +364,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			trial.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
 			if spendErr = trial.Spend(pc.ID, combat.EncounterRetreat); spendErr == nil {
 				var err error
-				if opportunity, opportunityEffects, err = opportunityAttack(ctx, tx, campaignID, encounter, dice, foe); err != nil {
+				var lost bool
+				if warded, lost, err = sanctuaryHolds(ctx, tx, campaignID, encounter, dice, foe, playerActor(encounter)); err != nil {
+					return nil, err
+				}
+				if lost {
+					encounter.SpendFoeReaction(foe.ID)
+				} else if opportunity, opportunityEffects, err = opportunityAttack(ctx, tx, campaignID, encounter, dice, foe); err != nil {
 					return nil, err
 				}
 				// A hit that leaves the player unable to move ends the step
@@ -724,17 +731,23 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_spent": cost, "source_ids": preview.SourceIDs}
 			}
 		}
-		if opportunity != nil {
+		if opportunity != nil || warded != "" {
 			after := make([]int, len(opportunityEffects))
 			for i := range after {
 				after[i] = 1
 			}
 			name := encounter.FocusFoe().Name
 			lead := fmt.Sprintf("Leaving its reach provokes an Opportunity Attack: %s spends its Reaction.", name)
+			if warded != "" {
+				lead += " " + warded
+			}
+			if opportunity != nil {
+				lead += npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after)
+			}
 			if held {
-				narrative = lead + npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after) + " You can't move, so you stay where you are."
+				narrative = lead + " You can't move, so you stay where you are."
 			} else {
-				narrative = lead + npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after) + " " + narrative
+				narrative = lead + " " + narrative
 			}
 		}
 		if !held && (request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat) {
@@ -2622,6 +2635,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// casts a spell: after this action, which kept its benefit.
 	castFromItem := prepared.Item != nil && prepared.IsCohortCast()
 	ordinaryReveal := castFromItem || endsInvisibility(request.Intent) && !failedScroll(receipt) || dealtDamageWithoutRoll(receipt)
+	if ordinaryReveal {
+		ended, err := endSanctuary(ctx, tx, campaignID, pc.ID, request.ActionID)
+		if err != nil {
+			return nil, err
+		}
+		if ended {
+			narrative += " Your Sanctuary ends."
+		}
+	}
 	var revealSpells []string
 	if ordinaryReveal {
 		revealSpells = append(revealSpells, srd521.InvisibilitySpell)

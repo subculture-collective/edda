@@ -227,7 +227,7 @@ func wallCreatures(ctx context.Context, database statedb.DBTX, campaign domain.C
 			if a.HP <= 0 && !a.Player || enc.Away(a.ID) {
 				continue
 			}
-			if s := enc.SpaceOf(a.ID); s != nil && s.DistanceFeet != nil && *s.DistanceFeet > spell.RangeFeet {
+			if s := enc.SpaceOf(a.ID); !a.Player && s != nil && s.DistanceFeet != nil && *s.DistanceFeet > spell.RangeFeet {
 				continue
 			}
 			out = append(out, WallOne{ID: a.ID, Name: a.Name, Character: a.Player, Caster: a.ID == pc.ID})
@@ -446,7 +446,8 @@ func DropStone(ctx context.Context, database statedb.DBTX, campaign, caster uuid
 	return SaveHeldMagic(ctx, database, campaign, h)
 }
 
-// LeaveWalls takes creatures that went elsewhere out of every wall's record.
+// LeaveWalls takes creatures that went elsewhere out of the record of every wall and
+// barrier.
 func LeaveWalls(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, gone ...uuid.UUID) error {
 	casters, err := readMagicWith(ctx, database, campaign, "wall", true)
 	if err != nil {
@@ -467,6 +468,18 @@ func LeaveWalls(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, 
 			}
 		}
 		if !changed {
+			continue
+		}
+		if err := SaveHeldMagic(ctx, database, campaign, h); err != nil {
+			return err
+		}
+	}
+	// A character can have a wall and a barrier, so these are read after that.
+	if casters, err = readMagicWith(ctx, database, campaign, "barrier", true); err != nil {
+		return err
+	}
+	for _, h := range casters {
+		if !leaveBarriers(&h, gone) {
 			continue
 		}
 		if err := SaveHeldMagic(ctx, database, campaign, h); err != nil {
@@ -539,9 +552,11 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	walls := slices.DeleteFunc(live, func(m StoryMagic) bool { return m.Wall == nil })
+	walls := slices.DeleteFunc(live, func(m StoryMagic) bool {
+		return m.Wall == nil && (m.Barrier == nil || m.Spell != srd521.MagicCircleSpell)
+	})
 	if len(walls) == 0 {
-		return nil, errors.New("the character has no wall that stands")
+		return nil, errors.New("the character has no wall or circle that stands")
 	}
 	i, err := storyMagicNamed(walls, plan.Spell, plan.Which, domain.HarmWallTool+" can change")
 	if err != nil {
@@ -551,6 +566,9 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 	wall, facts := ready.Magic.Wall, ready.Magic.WallFacts()
 	label := ready.Magic.Contract().Label
 	switch {
+	case ready.Magic.Barrier != nil && (plan.Damage > 0 || plan.Collapses):
+		return nil, fmt.Errorf("nothing damages the %s", label)
+	case ready.Magic.Barrier != nil:
 	case plan.Damage > 0 && facts.HP == 0:
 		return nil, fmt.Errorf("nothing damages the %s", label)
 	case plan.Damage > 0:
@@ -574,7 +592,7 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 	}
 	if plan.Character {
 		if pc.CurrentLocationID == nil || *pc.CurrentLocationID != ready.Magic.Location {
-			return nil, fmt.Errorf("the character isn't at %s, where the wall is", ready.Magic.Place)
+			return nil, fmt.Errorf("the character isn't at %s, where the %s is", ready.Magic.Place, label)
 		}
 		ready.Creatures = append(ready.Creatures, WardCreature{ID: pc.ID, Name: pc.Name})
 	}

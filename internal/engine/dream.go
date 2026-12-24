@@ -29,7 +29,7 @@ func confirmDream(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		choice = ""
 	}
 	cast := game.StoryMagic{Cast: action, Spell: spell.ID, Choice: choice, Slot: max(spell.Level, r.SlotLevel), Location: *pc.CurrentLocationID, Place: story.Place, At: r.TimeAfter,
-		Until: r.TimeAfter + spell.Span(choice, extended), What: story.Said, DC: dc, Dream: story.Dream}
+		Until: r.TimeAfter + spell.Span(choice, spell.Level, extended), What: story.Said, DC: dc, Dream: story.Dream}
 	over, err := enterDream(ctx, tx, campaign, pc.ID, cast, r, dice)
 	if err != nil || over {
 		return err

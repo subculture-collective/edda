@@ -16,7 +16,7 @@ func TestEtherealnessCompany(t *testing.T) {
 	if _, goes := spell.Trip(StoryEnd, 7); goes {
 		t.Error("ending the spell is another trip")
 	}
-	if spell.Seconds != 8*storyHour || spell.Span("", false) != 8*storyHour {
+	if spell.Seconds != 8*storyHour || spell.Span("", 7, false) != 8*storyHour {
 		t.Errorf("lasts %d seconds", spell.Seconds)
 	}
 }

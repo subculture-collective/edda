@@ -97,6 +97,8 @@ type StoryMagic struct {
 	Ward *WardRecord `json:"ward,omitempty"`
 	// Wall is whom a wall keeps apart.
 	Wall *WallRecord `json:"wall,omitempty"`
+	// Barrier is whom a barrier stops and who is inside.
+	Barrier *BarrierRecord `json:"barrier,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -129,7 +131,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = append(append(notes, m.wardNotes(now)...), m.wallNotes()...)
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes())
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -215,7 +217,7 @@ func (m StoryMagic) line(now int, here bool) string {
 	case m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
-	out += m.wardLine(now) + m.wallLine()
+	out += m.wardLine(now) + m.wallLine() + m.barrierLine()
 	return strings.TrimSuffix(out, ".")
 }
 
@@ -245,7 +247,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 			continue
 		}
 		switch {
-		case spell.Wall && m.Wall == nil:
+		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil:
 			continue
 		case m.permanent():
 		case spell.Concentration > 0:
@@ -292,6 +294,8 @@ type storyRuling struct {
 	Ward wardRuling `json:"ward,omitzero"`
 	// Wall is whom a wall keeps apart.
 	Wall *wallRuling `json:"wall,omitempty"`
+	// Barrier is whom a Magic Circle stops and who is inside.
+	Barrier *barrierRuling `json:"barrier,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -322,6 +326,9 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Wall {
 		fields = append(fields, "wall")
 	}
+	if spell.Barrier {
+		fields = append(fields, "barrier")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
@@ -349,7 +356,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	if !ok || !spell.StoryAsks(choice) || spell.ChoiceRequired() && choice == "" {
 		return nil, nil
 	}
-	if spell.Wall {
+	if spell.Wall || spell.Barrier {
 		if company, err := b.companyFirst(); company != nil || err != nil {
 			return company, err
 		}
@@ -357,7 +364,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	slot := storySlot(spell, s.SlotLevel)
 	read := func(stats []byte) *storyRuling {
 		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
-		if r != nil && spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) {
+		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc)) {
 			return nil
 		}
 		return r
@@ -420,6 +427,13 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		}
 		form.Fields = slices.Insert(form.Fields, 1, own...)
 	}
+	if spell.Barrier {
+		own, err := b.barrierFields(spell, choice, now)
+		if err != nil {
+			return nil, err
+		}
+		form.Fields = slices.Insert(form.Fields, 1, own...)
+	}
 	b.settle(form, storyRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		earlier, _ := strconv.Atoi(v.one("room"))
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: slot, Room: earlier,
@@ -433,6 +447,9 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		if spell.Wall {
 			wall := b.wallAnswers(spell, choice, v)
 			r.Wall = &wall
+		}
+		if spell.Barrier {
+			r.Barrier = b.barrierAnswers(v)
 		}
 		return r, nil
 	})
@@ -504,6 +521,8 @@ type StoryPlan struct {
 	Spring *WardSpring
 	// Wall is the wall that a casting makes.
 	Wall *WallPlan
+	// Barrier is the barrier that a casting makes.
+	Barrier *BarrierRecord
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -541,7 +560,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
 	out := spell.EffectFor(choice, max(spell.Level, slot))
-	switch span := spell.Span(choice, extended); {
+	switch span := spell.Span(choice, slot, extended); {
 	case spell.ID == srd521.AwakenSpell:
 	case spell.Concentration > 0:
 		out += " It lasts up to " + srd521.TimeLeft(span) + " while you concentrate."
@@ -553,7 +572,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules()
+	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules()
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -579,6 +598,7 @@ var storyMaterials = map[string]struct {
 	srd521.SymbolSpell:        {srd521.RestorationDustID, "diamond dust", srd521.SymbolDustMinGP},
 	srd521.GuardsWardsSpell:   {srd521.SilverRodID, "a silver rod", srd521.SilverRodMinGP},
 	srd521.ForcecageSpell:     {srd521.RubyDustID, "ruby dust", srd521.ForcecageDustMinGP},
+	srd521.MagicCircleSpell:   {srd521.SilverPowderID, "powdered silver", srd521.SilverPowderMinGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -648,6 +668,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return prepareSpring(ctx, database, campaign, pc, plan, now)
 	}
 	if !spell.StoryAsks(plan.Choice) {
+		if spell.Barrier && !srd521.StoryUse(plan.Choice) {
+			return prepareBarrier(ctx, database, campaign, pc, plan, lock)
+		}
 		return "", nil
 	}
 	story.Ruling = readStoryRuling(pc.Stats, pc.CurrentLocationID, spell, plan.Choice, slot)
@@ -660,8 +683,8 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			return blocked, nil
 		}
 	}
-	if spell.Wall {
-		// Its form asks whom it keeps apart.
+	if spell.Wall || spell.Barrier {
+		// Its form asks whom it keeps apart, or who is inside.
 		looksForCreatures(ctx)
 	}
 	if story.Ruling == nil {
@@ -672,6 +695,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if spell.Wall {
 		return prepareWall(ctx, database, campaign, pc, plan, lock)
+	}
+	if spell.Barrier {
+		return prepareBarrier(ctx, database, campaign, pc, plan, lock)
 	}
 	if plan.Choice == srd521.StoryStride {
 		enc, err := ReadEncounter(ctx, database, campaign.ID)

@@ -1058,6 +1058,23 @@ Spider Climb. Edda does not check that the feast's 10-foot space is free.
 
 Tests: `list_spells2_test.go` and `wards_integration_test.go`.
 
+### Sanctuary
+
+Sanctuary (1, Cleric) is a Bonus Action with a range of 30 feet and lasts 1 minute
+(SRD 5.2.1 PDF p. 159). The target is the caster or another character of the owner, and in
+a fight the caster only.
+
+- **Before each attack** on the target, an Opportunity Attack too, a foe makes a Wisdom
+  save against the DC of the casting. When it fails, it loses that attack. The SRD also lets
+  it choose another target, which a foe in Edda doesn't do.
+- **Areas** still affect the target, as the SRD says. No foe in Edda aims a damaging spell at
+  one creature, and Hold Person deals no damage, so Sanctuary doesn't stop it.
+- **It ends** when the target makes an attack roll, casts a spell or deals damage. The
+  preview of such an action says so.
+
+Tests: `barrier_spells_test.go` in `internal/rules/srd521` and
+`barrier_spells_integration_test.go`.
+
 ## Banishment, Maze, Divine Word, Contagion, Compulsion, Heat Metal and Calm Emotions
 
 Seven spells that decide where a creature is or what it does
@@ -1465,6 +1482,46 @@ Limits:
 Tests: `wall_spells_test.go` in `internal/rules/srd521`, `walls_test.go` in
 `internal/combat`, `harm_wall_test.go` in `internal/tools` and
 `wall_spells_integration_test.go`.
+
+### Barriers
+
+Magic Circle, Antilife Shell and Globe of Invulnerability reach 10 feet from their middle
+and stop some creatures, or some spells ([for players](srd-5.2.1-story-turns.md#walls)).
+Source: SRD 5.2.1 PDF pp. 109, 136 and 145. Code: `barrier_spells.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`internal/combat/barriers.go`.
+
+| Spell | Resolves as |
+|---|---|
+| Magic Circle (3, Cleric, Paladin, Warlock, Wizard) | A minute of casting, 1 hour, and 1 more for each slot level above 3. It uses up powdered silver worth 100+ GP. The caster picks Celestials, Elementals, Fey, Fiends or Undead. The circle keeps them out (`keeps-out`) or in (`keeps-in`). They have Disadvantage on attacks against those it protects, and can't charm or frighten them. One that teleports past it makes a Charisma save first. |
+| Antilife Shell (5, Druid) | Concentration up to 1 hour. It moves with the caster and stops every creature but Constructs and Undead. Ranged attacks and spells pass. It ends when its caster moves so that a creature is pressed against it. |
+| Globe of Invulnerability (6, Sorcerer, Wizard) | Concentration up to 1 minute. It stays where it is cast. No spell of level 5 or lower cast from outside affects anyone inside, and 1 level more for each slot level above 6. |
+
+- **The record.** The live casting has a `barrier` record with the creatures inside it and
+  the types that a Magic Circle stops. The player says who is inside a Magic Circle, and the
+  storyteller whether that can be.
+- **In a fight** the encounter holds a copy (`barriers`) with the creatures it stops and how
+  far its middle is from the player. A foe that it stops halts at its edge, and one that has
+  no attack at range loses its turn there. Every step of the player and of a foe says who is
+  inside from then on.
+- **Outside a fight** the storyteller calls `harm_wall` when a creature goes into a Magic
+  Circle or leaves it. Edda refuses those that it stops, and rolls the save of one that
+  teleports. It calls `end_magic` when an Antilife Shell is pressed against a creature.
+- **Protection from Evil and Good** uses the same check now: a Mummy or a Sprite can't
+  frighten or charm the target.
+
+Limits:
+
+- Positions in a fight are on one line, from the caster to the foe. Edda works out where
+  the middle of a Magic Circle is from who is inside it, and gives up when nobody that it
+  stops is in the fight and its caster is outside.
+- A creature whose type Edda doesn't know passes.
+- An area spell cast on an earlier turn still burns those inside a Globe.
+- Outside a fight Edda doesn't ask who else is inside a Globe or an Antilife Shell.
+- Possession isn't modelled, since no creature in Edda possesses anybody.
+
+Tests: `barrier_spells_test.go` in `internal/rules/srd521`, `barriers_test.go` in
+`internal/combat` and `barrier_spells_integration_test.go`.
 
 ### Dispel Magic on lasting spells
 

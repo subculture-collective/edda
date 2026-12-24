@@ -466,6 +466,12 @@ func HarmWall(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan to
 		return map[string]any{"name": label, "reason": plan.Reason, "results": []string{"The rest of the wall falls down."}}, nil
 	default:
 		w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: actor, location: m.Location, ward: m, now: ready.Now, dice: dice}
+		if m.Barrier != nil {
+			if out, err = w.passCircle(&m, ready.Creatures, plan.Teleports); err != nil {
+				return nil, err
+			}
+			return map[string]any{"name": label, "reason": plan.Reason, "results": out}, game.SaveBarrier(ctx, tx, campaign, actor, m)
+		}
 		if out, err = w.goThrough(&m, ready.Creatures, plan.Teleports); err != nil {
 			return nil, err
 		}
