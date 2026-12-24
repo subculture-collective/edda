@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/google/uuid"
@@ -126,6 +127,8 @@ func prepareWard(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		needs = cohortNeeds{rangeFeet: srd521.HeroesFeastRange, willing: true}
 	case srd521.HolyAuraSpell:
 		needs = cohortNeeds{rangeFeet: srd521.HolyAuraFeet}
+	case srd521.SanctuarySpell:
+		needs = cohortNeeds{rangeFeet: rangeFeet}
 	}
 	found, err := characters(needs)
 	if err != nil {
@@ -162,6 +165,15 @@ func prepareWard(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 // wardNotes are what the live wards change about an action, for its preview.
 func wardNotes(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, intent ActionIntent) (notes, casts []string, err error) {
 	saves, tests, attack := false, false, false
+	// ends says that the action ends the actor's Sanctuary.
+	ends := false
+	switch intent.Kind {
+	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterBonusUnarmed, combat.EncounterReact:
+		ends = true
+	case srd521.SpellCast:
+		_, choice, _ := srd521.ParseCohortEntry(intent.EntryID)
+		ends = !srd521.FollowUp(choice)
+	}
 	switch intent.Kind {
 	case srd521.SavingThrow, srd521.SaveDamageResolve, srd521.DeathSave, srd521.CounterspellReact:
 		saves, tests = true, true
@@ -172,14 +184,19 @@ func wardNotes(ctx context.Context, database statedb.DBTX, campaign, actor uuid.
 	case combat.EncounterEndTurn, combat.EncounterReact:
 		saves, tests = true, true
 	}
-	if !tests {
+	if !tests && !ends {
 		return nil, nil, nil
 	}
 	wards, err := ReadWards(ctx, database, campaign, actor, now, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	if wards.Foresight != "" {
+	if wards.Sanctuary != "" && ends {
+		notes, casts = append(notes, "This ends the Sanctuary on you."), append(casts, wards.Sanctuary)
+	} else if wards.Sanctuary != "" && intent.Kind == combat.EncounterEndTurn {
+		notes, casts = append(notes, fmt.Sprintf("Sanctuary: a creature must succeed on a Wisdom saving throw (DC %d) to attack you.", wards.SanctuaryDC)), append(casts, wards.Sanctuary)
+	}
+	if tests && wards.Foresight != "" {
 		note := "Foresight: Advantage on this D20 Test."
 		if intent.Kind == combat.EncounterEndTurn || intent.Kind == combat.EncounterReact {
 			note = "Foresight: Advantage on your D20 Tests, and attack rolls against you have Disadvantage."

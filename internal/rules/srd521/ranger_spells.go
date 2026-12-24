@@ -138,6 +138,8 @@ type RangerEffect struct {
 	StartedAt int    `json:"started_at"`
 	ExpiresAt int    `json:"expires_at"`
 	Extended  bool   `json:"extended,omitempty"`
+	// DC is the caster's spell save DC, which only Sanctuary keeps.
+	DC int `json:"dc,omitempty"`
 }
 
 // ExtendedRangerEffectSeconds is nonzero only for existing spell writers
@@ -168,7 +170,7 @@ func (e RangerEffect) valid() bool {
 	if e.Extended {
 		duration = ExtendedRangerEffectSeconds(e.Spell)
 	}
-	return ok && duration > 0 && e.CastID != "" && e.CasterID != "" && e.Potency == r.Potency && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == duration
+	return ok && duration > 0 && e.CastID != "" && e.CasterID != "" && e.Potency == r.Potency && e.StartedAt >= 0 && e.ExpiresAt-e.StartedAt == duration && (e.DC > 0) == (e.Spell == SanctuarySpell)
 }
 
 // DecodeRangerEffects strictly reads a character's stored effects; missing is

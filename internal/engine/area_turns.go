@@ -110,6 +110,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err := r.syncWalls(ctx, encounter, caster, now); err != nil {
 		return err
 	}
+	if err := r.syncBarriers(ctx, encounter, caster, now); err != nil {
+		return err
+	}
 	// A caster merged with stone can't be found by the creatures outside it.
 	encounter.Merged = uuid.Nil
 	if srd521.DecodeMelded(caster.Stats, now) != nil {

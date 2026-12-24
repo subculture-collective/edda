@@ -168,10 +168,11 @@ func TestIntegrationClericScribesSanctuary(t *testing.T) {
 	if again, kept := f.scribed(srd521.SanctuarySpell); again != scroll || kept != values {
 		t.Fatalf("the saved values changed: %+v", kept)
 	}
-	// Edda doesn't play Sanctuary: the scroll can't be used up, and the reader
-	// sees the scribe's values rather than the printed 13 and +5.
+	// The scroll is cast from among the reader's spells, so using it as an item uses
+	// nothing up, and the reader sees the scribe's values rather than the printed 13
+	// and +5.
 	p = f.preview(coinQuery(srd521.ItemUse, scroll.String()))
-	if options := strings.Join(p.Options, " "); p.Available || !strings.Contains(p.Reason, "does not play") || !strings.Contains(options, "save DC 14, attack bonus +6") {
+	if options := strings.Join(p.Options, " "); p.Available || !strings.Contains(p.Reason, "Choose Sanctuary among your spells") || !strings.Contains(options, "save DC 14, attack bonus +6") {
 		t.Fatalf("reading Sanctuary: %+v", p)
 	}
 	if _, kept := f.scribed(srd521.SanctuarySpell); kept != values {

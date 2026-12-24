@@ -79,9 +79,9 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 		if dispelled := strings.Contains(r.Duration, "dispelled"); id != AwakenSpell && s.Dispelled != dispelled {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
-		// What a ward does depends on what it holds, and a wall and its question on its
-		// shape.
-		if (s.Effect == "") != (s.Ward || s.Wall) || (s.Asks == "") != (s.Check == "" && !s.Wall) {
+		// What a ward does depends on what it holds, a wall and its question on its
+		// shape, and two of the barriers on how they are cast.
+		if (s.Effect == "") != (s.Ward || s.Wall || s.Barrier && s.ID != AntilifeShellSpell) || (s.Asks == "") != (s.Check == "" && !s.Wall) {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}
@@ -105,11 +105,12 @@ func TestStorySpellSpans(t *testing.T) {
 		{CreationSpell, "precious-metal", 3600, 7200},
 		{CreationSpell, "gem", 600, 1200},
 		{CreationSpell, "adamantine", 60, 120},
+		{MagicCircleSpell, CircleKeepsOut, 3600, 7200},
 		{ArcaneLockSpell, "", 0, 0},
 		{StoneShapeSpell, "", 0, 0},
 	} {
 		s, _ := StorySpellByID(tc.id)
-		if plain, extended := s.Span(tc.choice, false), s.Span(tc.choice, true); plain != tc.plain || extended != tc.extended {
+		if plain, extended := s.Span(tc.choice, s.Level, false), s.Span(tc.choice, s.Level, true); plain != tc.plain || extended != tc.extended {
 			t.Errorf("%s %s lasts %d and extended %d seconds, want %d and %d", tc.id, tc.choice, plain, extended, tc.plain, tc.extended)
 		}
 	}

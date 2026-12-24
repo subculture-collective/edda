@@ -371,24 +371,31 @@ func endSpellsOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 
 // endMageArmor removes every Mage Armor on a character that dons armor.
 func endMageArmor(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) error {
+	_, err := dropTimedSpells(ctx, tx, campaignID, actorID, func(e srd521.RangerEffect) bool { return e.Spell == srd521.MageArmorSpell })
+	return err
+}
+
+// dropTimedSpells ends the timed spells on a character that ends picks, and reports
+// whether there were any.
+func dropTimedSpells(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, ends func(srd521.RangerEffect) bool) (bool, error) {
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
-		return err
+		return false, err
 	}
 	stored, err := srd521.DecodeRangerEffects(stats)
 	if err != nil {
-		return ErrActionRefresh
+		return false, ErrActionRefresh
 	}
-	kept := slices.DeleteFunc(slices.Clone(stored), func(e srd521.RangerEffect) bool { return e.Spell == srd521.MageArmorSpell })
+	kept := slices.DeleteFunc(slices.Clone(stored), ends)
 	if len(kept) == len(stored) {
-		return nil
+		return false, nil
 	}
 	encoded, err := json.Marshal(kept)
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.RangerEffectsKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, actorID, campaignID)
-	return err
+	return err == nil, err
 }
 
 // confirmTireless spends one Tireless use as a Magic action and gives the

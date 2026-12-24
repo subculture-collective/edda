@@ -1,0 +1,204 @@
+package combat
+
+import (
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+// Barrier is a spell of the player that stops some creatures, or some spells, 10
+// feet around its middle: Magic Circle, Antilife Shell and Globe of Invulnerability.
+// The caster's record of the spell says what it is and who was inside at first. While
+// the fight lasts, the fight says who is.
+type Barrier struct {
+	CastID uuid.UUID `json:"cast_id"`
+	Spell  string    `json:"spell"`
+	Label  string    `json:"label"`
+	Slot   int       `json:"slot,omitempty"`
+	// Keeps marks a Magic Circle cast in reverse, which keeps creatures in.
+	Keeps bool `json:"keeps,omitempty"`
+	// Stops are the creatures of the fight that it stops, and Inside those inside it.
+	Stops  []uuid.UUID `json:"stops,omitempty"`
+	Inside []uuid.UUID `json:"inside,omitempty"`
+	// Middle is how far the middle is from the player, on the line to the creatures
+	// that the player fights: 5 is one step toward them, -5 one step away from them.
+	// It is nil when nobody can tell, and then nobody in the fight enters or leaves.
+	Middle *int `json:"middle,omitempty"`
+	// Broken says that the caster pressed the barrier against a creature it stops,
+	// which ends the spell.
+	Broken bool `json:"broken,omitempty"`
+}
+
+// follows reports a barrier that moves with its caster, the player.
+func (b Barrier) follows() bool { return b.Spell == srd521.AntilifeShellSpell }
+
+// has reports a creature inside it.
+func (b Barrier) has(id uuid.UUID) bool { return slices.Contains(b.Inside, id) }
+
+// put says whether a creature is inside it now.
+func (b *Barrier) put(id uuid.UUID, inside bool) {
+	switch {
+	case inside && !b.has(id):
+		b.Inside = append(slices.Clone(b.Inside), id)
+	case !inside:
+		b.Inside = slices.DeleteFunc(slices.Clone(b.Inside), func(one uuid.UUID) bool { return one == id })
+	}
+}
+
+// reaches reports a point inside it that is feet from its middle.
+func reaches(feet int) bool { return max(feet, -feet) <= srd521.BarrierFeet }
+
+// SetBarriers puts the barriers that stand now around the creatures of the fight. One
+// that the fight already knows keeps its middle and who is inside.
+func (e *Encounter) SetBarriers(barriers []Barrier) {
+	for i := range barriers {
+		b := &barriers[i]
+		if j := slices.IndexFunc(e.Barriers, func(old Barrier) bool { return old.CastID == b.CastID }); j >= 0 {
+			b.Inside, b.Middle, b.Broken = e.Barriers[j].Inside, e.Barriers[j].Middle, e.Barriers[j].Broken
+			continue
+		}
+		e.place(b)
+	}
+	e.Barriers = barriers
+}
+
+// place works out where the middle of a barrier is from who is inside it, or who is
+// inside one with its caster in the middle.
+func (e *Encounter) place(b *Barrier) {
+	player, middle := e.player().ID, 0
+	centered := b.Spell != srd521.MagicCircleSpell && b.has(player)
+	near := func(inside bool) (int, bool) {
+		least, found := 0, false
+		for _, foe := range e.Foes() {
+			if d := e.DistanceTo(foe.ID); d >= 0 && slices.Contains(b.Stops, foe.ID) && b.has(foe.ID) == inside && (!found || d < least) {
+				least, found = d, true
+			}
+		}
+		return least, found
+	}
+	switch in, stopped := near(true); {
+	case centered:
+		for _, foe := range e.Foes() {
+			if d := e.DistanceTo(foe.ID); d >= 0 {
+				b.put(foe.ID, reaches(d))
+			}
+		}
+	case !b.has(player) && !stopped:
+		return
+	case !b.has(player):
+		middle = max(srd521.BarrierFeet+5, in)
+	case stopped:
+		middle = min(max(0, in-srd521.BarrierFeet), srd521.BarrierFeet)
+	default:
+		if out, any := near(false); any {
+			middle = max(min(0, out-srd521.BarrierFeet-5), -srd521.BarrierFeet)
+		}
+	}
+	b.Middle = &middle
+}
+
+// pass follows one step of creature mover through barriers. The step takes the player
+// and foe from one distance to another. It returns the barriers after it, or why one
+// of them stops it. forced marks a creature that something else moves.
+func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int, forced bool) ([]Barrier, error) {
+	if len(barriers) == 0 || from == to {
+		return barriers, nil
+	}
+	player, out := e.player().ID, slices.Clone(barriers)
+	for i := range out {
+		b := &out[i]
+		if b.Middle == nil {
+			continue
+		}
+		middle, stops := *b.Middle, slices.Contains(b.Stops, foe)
+		switch {
+		case mover != player || b.follows():
+			was, is := reaches(from-middle), reaches(to-middle)
+			switch {
+			case was == is:
+				continue
+			case mover == player:
+				b.Broken = b.Broken || stops
+			case stops && (b.follows() || !forced && is != b.Keeps && b.Spell == srd521.MagicCircleSpell):
+				return nil, fmt.Errorf("The %s stands in the way.", b.Label)
+			}
+			b.put(foe, is)
+		default:
+			middle += to - from
+			b.Middle = &middle
+			b.put(player, reaches(middle))
+		}
+	}
+	return out, nil
+}
+
+// step has creature mover go one step through the barriers, or says which stops it.
+func (e *Encounter) step(mover, foe uuid.UUID, from, to *int, forced bool) error {
+	if from == nil || to == nil {
+		return nil
+	}
+	after, err := e.pass(e.Barriers, mover, foe, *from, *to, forced)
+	if err != nil {
+		return err
+	}
+	e.Barriers = after
+	return nil
+}
+
+// jump follows the player's teleport to feet from each creature. The longest way on the
+// line to one of them says where the barriers' middles are now.
+func (e *Encounter) jump(feet map[uuid.UUID]int) {
+	far, way := uuid.Nil, 0
+	for _, foe := range e.Foes() {
+		to, ok := feet[foe.ID]
+		if by := to - e.DistanceTo(foe.ID); ok && (far == uuid.Nil || max(by, -by) > max(way, -way)) {
+			far, way = foe.ID, by
+		}
+	}
+	for i := range e.Barriers {
+		b := e.Barriers[i : i+1]
+		for id, to := range feet {
+			if !b[0].follows() && id != far {
+				continue
+			}
+			if after, err := e.pass(b, e.player().ID, id, e.DistanceTo(id), to, false); err == nil {
+				b = after
+			}
+		}
+		e.Barriers = slices.Concat(e.Barriers[:i:i], b, e.Barriers[i+1:])
+	}
+}
+
+// CircleAgainst reports a Magic Circle that gives attacker Disadvantage on its attack
+// rolls against target, and keeps it from charming, frightening or possessing target.
+func (e *Encounter) CircleAgainst(attacker, target uuid.UUID) bool {
+	return e != nil && slices.ContainsFunc(e.Barriers, func(b Barrier) bool {
+		return b.Spell == srd521.MagicCircleSpell && slices.Contains(b.Stops, attacker) && b.has(target) != b.Keeps
+	})
+}
+
+// shelled reports an Antilife Shell between two creatures, at least one of which it
+// stops.
+func (e *Encounter) shelled(a, b uuid.UUID) bool {
+	return slices.ContainsFunc(e.Barriers, func(x Barrier) bool {
+		return x.follows() && x.has(a) != x.has(b) && (slices.Contains(x.Stops, a) || slices.Contains(x.Stops, b))
+	})
+}
+
+// Globed reports a Globe of Invulnerability that keeps a spell of a level, which
+// caster casts, from target.
+func (e *Encounter) Globed(caster, target uuid.UUID, level int) bool {
+	return e != nil && slices.ContainsFunc(e.Barriers, func(b Barrier) bool {
+		return b.Spell == srd521.GlobeSpell && srd521.GlobeBlocks(b.Slot, level, true, b.has(caster), b.has(target))
+	})
+}
+
+// TakeBarred names the barrier that stopped the active creature on its way to the
+// player, once, or is "".
+func (e *Encounter) TakeBarred() string {
+	out := e.barred
+	e.barred = ""
+	return out
+}

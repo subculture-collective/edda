@@ -239,6 +239,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// and a Cultist Fanatic casts Hold Person on the player; the player may
 	// answer the casting with Counterspell.
 	if resume == nil && !cast {
+		emanation.globed(encounter)
 		if offered, err := foeCasts(ctx, tx, campaignID, encounter, dice); err != nil || offered {
 			return receipts, effects, err
 		}
@@ -463,7 +464,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			// The player's conditions and AC are read again for each attack: an
 			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
 			// with its Shield, or ended Shield of Faith.
-			var err error
+			note, lost, err := sanctuaryHolds(ctx, tx, campaignID, encounter, dice, npc, player)
+			if err != nil {
+				return nil, nil, err
+			}
+			if note != "" {
+				emanation.areaNotes = append(emanation.areaNotes, note)
+			}
+			if lost {
+				continue
+			}
 			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id, false); err != nil {
 				return nil, nil, err
 			}
@@ -745,6 +755,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if len(wardSources) > 0 {
 		target.Disadvantage = append(target.Disadvantage, srd521.EvilWardDisadvantage)
 	}
+	if encounter.CircleAgainst(npc.ID, player.ID) {
+		target.Disadvantage = append(target.Disadvantage, srd521.MagicCircleDisadvantage)
+	}
 	// The Hunter's chosen Defensive Tactics option may give the roll Disadvantage.
 	tactics, err := playerSheet(ctx, tx, campaignID, player.ID)
 	if err != nil {
@@ -807,6 +820,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, srd521.BlurSource)
 		case srd521.EvilWardDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, wardSources...)
+		case srd521.MagicCircleDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.MagicCircleSpell))
 		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
 		case srd521.ForesightDisadvantage, srd521.HolyAuraDisadvantage:

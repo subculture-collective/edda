@@ -49,6 +49,14 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 			return ErrActionRefresh
 		}
 	}
+	ward, err := mindWard(ctx, r.tx, r.campaignID, e, mummy, target, srd521.ConditionFrightened)
+	if err != nil {
+		return err
+	}
+	if ward != "" {
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("The Mummy uses Dreadful Glare, but %s keeps it from frightening you.", ward))
+		return nil
+	}
 	saver, err := saverForFacts(ctx, r.tx, r.campaignID, mummy, target, "wisdom", "none", srd521.MummyGlareDC, e, nil)
 	if err != nil {
 		return err

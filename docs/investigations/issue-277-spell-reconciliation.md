@@ -38,10 +38,10 @@ besides its saves, damage and conditions, and for where a
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 233 | 64 | 42 | 339 |
-| Mechanic keys | 668 | 237 | 215 | 1,120 |
+| Spell records | 237 | 64 | 38 | 339 |
+| Mechanic keys | 681 | 237 | 202 | 1,120 |
 
-Of the records that resolve, 296 go through the shared spell cohort
+Of the records that resolve, 300 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -53,11 +53,11 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 158 tracker items own records: mostly the `Resolve <spell> …` items in
+- 154 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
-- 48 records, which no open item owned, are owned by ten
+- 46 records, which no open item owned, are owned by ten
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
@@ -67,7 +67,7 @@ tracker items come first; their numbers are in the JSON.
 | F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Sleep, Ice Storm, Magic Missile, Shield of Faith, Conjure Minor Elementals |
 | F04 | Shield against an Opportunity Attack hit, Counterspell against a foe's other spells |
 | F06 | Restoration and revival: Regenerate, Reincarnate, Resurrection, True Resurrection |
-| F07 | Wards and holy areas: Antilife Shell, Forbiddance, Hallow, Sanctuary |
+| F07 | Wards and holy areas: Forbiddance, Hallow |
 | F08 | Summons and forms: Conjure Celestial, Conjure Fey, Planar Ally, Giant Insect, Animal Shapes |
 | F09 | Storms and hazards: Call Lightning, Storm of Vengeance, Tsunami, Heat Metal |
 | F10 | Mind-affecting: Calm Emotions, Compulsion, Dissonant Whispers, Phantasmal Force, Contagion |

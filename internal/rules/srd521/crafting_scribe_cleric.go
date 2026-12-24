@@ -17,8 +17,6 @@ const (
 	// ScribeValues. A scroll without it is a found one.
 	ItemScribeKey = "srd521_scroll_scribe"
 
-	// SanctuarySpell can be prepared and scribed. Edda does not play its effect.
-	SanctuarySpell = "sanctuary"
 	// MirrorShardID is the srd521_id of Sanctuary's shard of glass from a mirror.
 	MirrorShardID = "mirror-shard"
 

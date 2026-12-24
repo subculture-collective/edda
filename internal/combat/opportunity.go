@@ -110,7 +110,12 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 	}
 	space, moved := *declared, 0
 	for ; (moved+5)*cost <= feet; moved += 5 {
+		from := space.DistanceFeet
 		if e.penned(id, e.player().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
+			break
+		}
+		if e.step(id, id, from, space.DistanceFeet, false) != nil {
+			space.DistanceFeet = from
 			break
 		}
 	}

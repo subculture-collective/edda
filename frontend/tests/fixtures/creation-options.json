@@ -1038,6 +1038,10 @@
        "name": "Purify Food and Drink"
       },
       {
+       "id": "sanctuary",
+       "name": "Sanctuary"
+      },
+      {
        "id": "shield-of-faith",
        "name": "Shield of Faith"
       }

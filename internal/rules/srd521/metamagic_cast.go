@@ -191,7 +191,7 @@ func ExtendedOwnedSpellDuration(spell string) int {
 		return min(metamagicDayCap, 2*GreaseSeconds)
 	}
 	if s, ok := StorySpellByID(spell); ok && s.Concentration == 0 {
-		return s.Span("vegetable", true)
+		return s.Span("vegetable", s.Level, true)
 	}
 	return 0
 }

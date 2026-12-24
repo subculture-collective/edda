@@ -363,6 +363,12 @@ func applySpriteBow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e *com
 	if profile == nil || profile.Slug != srd521.FoeSprite || actor == nil || (!actor.Player && actor.HP <= 0) {
 		return nil
 	}
+	if ward, err := mindWard(ctx, tx, campaignID, e, source, target, srd521.ConditionCharmed); err != nil || ward != "" {
+		if err == nil {
+			attack.Condition = srd521.SpriteBowImmune
+		}
+		return err
+	}
 	instance := srd521.ConditionInstance{ID: "enchanting-bow:" + uuid.NewString(), Source: srd521.SpriteBowSource, Condition: srd521.ConditionCharmed, Creator: source.String()}
 	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target, e, instance, dice)
 	if err != nil {

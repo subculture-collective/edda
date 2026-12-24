@@ -48,16 +48,23 @@ const (
 
 	SpiderClimbSpell   = "spider-climb"
 	SpiderClimbSeconds = 3600
+
+	// SanctuarySpell guards its target against attack rolls and damaging spells
+	// with a Wisdom save of the attacker.
+	SanctuarySpell   = "sanctuary"
+	SanctuarySeconds = 60
+	SanctuaryFeet    = 30
 )
 
 func init() {
 	rangerEffectRules[ForesightSpell] = struct{ Potency, Seconds int }{1, ForesightSeconds}
 	rangerEffectRules[MindBlankSpell] = struct{ Potency, Seconds int }{1, MindBlankSeconds}
+	rangerEffectRules[SanctuarySpell] = struct{ Potency, Seconds int }{1, SanctuarySeconds}
 }
 
 // IsWardSpell reports a spell of this file that wards its targets.
 func IsWardSpell(id string) bool {
-	return id == ForesightSpell || id == MindBlankSpell || id == HeroesFeastSpell || id == HolyAuraSpell
+	return id == ForesightSpell || id == MindBlankSpell || id == HeroesFeastSpell || id == HolyAuraSpell || id == SanctuarySpell
 }
 
 // Wards are the live ward spells on one creature, each by the ID of its cast.
@@ -68,6 +75,9 @@ type Wards struct {
 	HolyAura  string
 	// Mist is a live Gaseous Form or the potion's.
 	Mist string
+	// Sanctuary guards the creature, and SanctuaryDC is its caster's spell save DC.
+	Sanctuary   string
+	SanctuaryDC int
 }
 
 // DeathSavingThrow is the Death Saving Throw as Wards.Advantage names it.
@@ -175,6 +185,9 @@ func StoredWards(stats []byte, recipient string, now int) (Wards, error) {
 	if e, ok := governingRangerEffect(effects, MindBlankSpell, recipient, now); ok {
 		w.MindBlank = e.CastID
 	}
+	if e, ok := governingRangerEffect(effects, SanctuarySpell, recipient, now); ok {
+		w.Sanctuary, w.SanctuaryDC = e.CastID, e.DC
+	}
 	feast, err := DecodeFeast(stats)
 	if err != nil {
 		return Wards{}, err
@@ -210,6 +223,7 @@ func (w Wards) Capabilities() []Capability {
 	add(w.MindBlank, MindBlankSpell, "Mind Blank: Immunity to Psychic damage and the Charmed condition. Nothing senses your emotions or alignment, reads your thoughts or finds you by magic; the narrator applies that part.")
 	add(w.Feast, HeroesFeastSpell, "Heroes' Feast: Resistance to Poison damage and Immunity to the Frightened and Poisoned conditions.")
 	add(w.Mist, GaseousFormSpell, "Gaseous Form: you are a cloud of mist. You only drift, at a Fly Speed of 10 feet, and can hover, pass through narrow openings and share another creature's space; liquids are solid to you. Resistance to Bludgeoning, Piercing and Slashing damage, Immunity to Prone, and Advantage on Strength, Dexterity and Constitution saving throws. You can't talk, attack, cast spells, or use or drop what you carry.")
+	add(w.Sanctuary, SanctuarySpell, fmt.Sprintf("Sanctuary: a creature that targets you with an attack roll or a damaging spell must succeed on a Wisdom saving throw (DC %d) or lose it. Areas of effect still reach you. The spell ends when you make an attack roll, cast a spell or deal damage.", w.SanctuaryDC))
 	add(w.HolyAura, HolyAuraSpell, "Holy Aura: Advantage on all saving throws, and other creatures have Disadvantage on attack rolls against you.")
 	return out
 }

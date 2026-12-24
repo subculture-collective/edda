@@ -403,6 +403,17 @@ apart, in a fight and in the story.
 - **Disintegrate** destroys a wall of force or a part of a stone one. Choose the wall as its
   target.
 
+Three spells put a barrier 10 feet around a point instead:
+
+- **Magic Circle** keeps the types of creatures that you choose out, or in. Say who is
+  inside, and **ask the storyteller** whether that can be. It takes a minute to cast, so do
+  it before a fight.
+- **Antilife Shell** moves with you and keeps living creatures away. Don't walk up to one:
+  pressing the shell against it ends the spell.
+- **Globe of Invulnerability** stays where you cast it. Spells of level 5 or lower from
+  outside do nothing to you while you are in it, and yours do nothing to a creature in it
+  while you are outside.
+
 The rules are in [the spell notes](spell-cohort.md#walls-and-cages).
 
 ## Questions about the scene

@@ -16,7 +16,7 @@ import (
 )
 
 // confirmWard commits one ward spell on its targets in the cast's transaction.
-func confirmWard(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmWard(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	if len(targets) == 0 {
 		return ErrActionRefresh
 	}
@@ -40,6 +40,15 @@ func confirmWard(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			} else {
 				result(t, "is immune to Psychic damage and the Charmed condition for 24 hours. Magic can't sense its emotions or alignment, read its thoughts or find it")
 			}
+		}
+	case srd521.SanctuarySpell:
+		for _, t := range targets {
+			effect := srd521.NewRangerSpellEffect(plan.Spell.ID, request.ActionID.String(), pc.ID.String(), r.TimeAfter, r.Metamagic)
+			effect.DC = dc
+			if err := storeRangerEffect(ctx, tx, campaignID, t.ID, effect, r.TimeAfter); err != nil {
+				return err
+			}
+			result(t, fmt.Sprintf("is warded for 1 minute: a creature that targets it with an attack roll or a damaging spell must succeed on a Wisdom save (DC %d) or lose it. The spell ends when the target makes an attack roll, casts a spell or deals damage", dc))
 		}
 	case srd521.HeroesFeastSpell:
 		if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
@@ -243,4 +252,43 @@ func holyAuraNote(attack *srd521.AttackReceipt) string {
 		return " Holy Aura:" + note
 	}
 	return ""
+}
+
+// sanctuaryHolds has a creature that is about to attack a character under a Sanctuary
+// make its Wisdom save. It says how the save went, or "" when there is none, and
+// whether the creature loses the attack.
+func sanctuaryHolds(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, attacker, target *combat.EncounterActor) (string, bool, error) {
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return "", false, err
+	}
+	wards, err := game.StoredWards(ctx, tx, campaignID, target.ID, now)
+	if err != nil || wards.Sanctuary == "" {
+		return "", false, err
+	}
+	caster, err := (&emanationRun{tx: tx, campaignID: campaignID}).readAreaCaster(ctx, encounter)
+	if err != nil {
+		return "", false, err
+	}
+	saver, err := saverFor(ctx, tx, campaignID, caster.ID, caster.Location, attacker.ID, "wisdom", "none", wards.SanctuaryDC, encounter)
+	if err != nil || saver == nil {
+		return "", false, err
+	}
+	roll, err := saver.Save.Roll(dice)
+	if err != nil {
+		return "", false, err
+	}
+	note := fmt.Sprintf("Sanctuary: Wisdom saving throw %d against DC %d%s. %s ", roll.Total, wards.SanctuaryDC, saver.from(), attacker.Name)
+	if roll.Success {
+		return note + "can attack you.", false, nil
+	}
+	return note + "loses its attack.", true, nil
+}
+
+// endSanctuary ends the Sanctuary on a character that attacked, cast a spell or dealt
+// damage. One that the action itself cast on the character stays.
+func endSanctuary(ctx context.Context, tx pgx.Tx, campaignID, actorID, action uuid.UUID) (bool, error) {
+	return dropTimedSpells(ctx, tx, campaignID, actorID, func(e srd521.RangerEffect) bool {
+		return e.Spell == srd521.SanctuarySpell && e.CastID != action.String()
+	})
 }

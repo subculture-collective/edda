@@ -954,7 +954,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case srd521.IsWardSpell(spell.ID):
-		if err := confirmWard(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
+		if err := confirmWard(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.BeaconOfHopeSpell:
