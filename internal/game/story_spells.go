@@ -99,6 +99,8 @@ type StoryMagic struct {
 	Wall *WallRecord `json:"wall,omitempty"`
 	// Barrier is whom a barrier stops and who is inside.
 	Barrier *BarrierRecord `json:"barrier,omitempty"`
+	// Hand is what an Arcane Hand has left.
+	Hand *HandRecord `json:"hand,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -131,7 +133,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes())
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes())
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -217,7 +219,7 @@ func (m StoryMagic) line(now int, here bool) string {
 	case m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
-	out += m.wardLine(now) + m.wallLine() + m.barrierLine()
+	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine()
 	return strings.TrimSuffix(out, ".")
 }
 
@@ -247,7 +249,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 			continue
 		}
 		switch {
-		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil:
+		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1):
 			continue
 		case m.permanent():
 		case spell.Concentration > 0:

@@ -226,7 +226,7 @@ func (p *StoryPlan) barrierRules() string {
 // is not inside of keeps it from.
 func globeLimits(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter, slot int) {
 	p, plan := result.Preview, result.Cohort
-	level := max(plan.Spell.Level, slot)
+	level := max(plan.Spell.Level, slot, plan.RepeatSlot)
 	if srd521.StoryUse(plan.Choice) || !p.Available {
 		return
 	}

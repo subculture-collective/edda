@@ -283,12 +283,25 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return append(receipts, attacks...), effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// One that an Arcane Hand holds out of reach tries to escape. Free, it still has its
+	// movement.
+	freed := false
+	if resume == nil && encounter.HandStops() {
+		attacks, free, err := emanation.heldByHand(ctx, encounter)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !free || encounter.Budget.Dazed {
+			return append(receipts, attacks...), effects, emanation.endTurn(ctx, encounter)
+		}
+		freed = true
+	}
 	// A foe that failed Cunning Strike's Daze save does one thing this turn: out
 	// of reach it moves toward the player and takes no action; in reach it
 	// attacks from where it stands, without moving. A Mummy out of reach uses
 	// Dreadful Glare if it can, rather than move.
-	if encounter.Budget.Dazed && resume == nil && encounter.Space.Melee() != nil {
-		if encounter.MummyGlareTarget() != uuid.Nil {
+	if freed || encounter.Budget.Dazed && resume == nil && encounter.Space.Melee() != nil {
+		if !freed && encounter.MummyGlareTarget() != uuid.Nil {
 			if err := emanation.mummyGlare(ctx, encounter, false); err != nil {
 				return nil, nil, err
 			}
@@ -698,7 +711,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	ac := sheet.Defenses["armor-class"].Value
 	target.NoCritical = sheet.NoCriticalHits()
-	cover := combat.Space{Cover: encounter.CoverOf(player.ID, encounter.Space.Cover)}
+	cover := combat.Space{Cover: encounter.CoverFrom(npc.ID, player.ID, encounter.Space.Cover)}
 	ac += cover.CoverBonus() + encounter.ArmorBonus(player.ID)
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err

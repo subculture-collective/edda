@@ -94,12 +94,14 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 	}
 	// Each foot costs one more for crawling and one more in Difficult Terrain,
 	// or 4 in all through thick plants.
-	cost := 1
+	cost, open := 1, false
 	switch {
 	case e.Thickets(id):
 		cost = srd521.PlantMoveFeet
 	case e.Difficult(id):
 		cost = 2
+	default:
+		open = true
 	}
 	if a.IsProne() {
 		cost++
@@ -109,7 +111,13 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 		return 0, true
 	}
 	space, moved := *declared, 0
-	for ; (moved+5)*cost <= feet; moved += 5 {
+	for ; ; moved += 5 {
+		if feet -= 5 * cost; open {
+			feet -= e.handGround(a, e.DistanceTo(id)+moved+5)
+		}
+		if feet < 0 {
+			break
+		}
 		from := space.DistanceFeet
 		if e.penned(id, e.player().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
 			break

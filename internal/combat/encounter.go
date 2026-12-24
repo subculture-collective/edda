@@ -546,6 +546,8 @@ type Encounter struct {
 	crossings []Crossing
 	// Barriers are the spells of the player that stop some creatures or some spells.
 	Barriers []Barrier `json:"barriers,omitempty"`
+	// Hand is the player's Arcane Hand.
+	Hand *Hand `json:"hand,omitempty"`
 	// barred names the barrier that stopped the active creature. It is never saved.
 	barred string
 	// Merged is the caster Meld into Stone hides, or nil.
@@ -1761,6 +1763,9 @@ func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 	for i := range e.Actors {
 		held := &e.Actors[i]
 		ids := srd521.GrappleEndings(held.Conditions, func(id string) (srd521.Conditions, int, bool) {
+			if e.Hand != nil && e.Hand.CastID.String() == id {
+				return e.handGrip(held.ID)
+			}
 			for _, a := range e.Actors {
 				space := e.spaceBetween(a.ID.String(), held.ID.String())
 				if a.ID.String() == id && a.ID != held.ID && space != nil && space.DistanceFeet != nil {
@@ -1966,7 +1971,7 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	case e.Difficult(e.Active().ID):
 		cost += feet
 	default:
-		cost += rough + e.minorElementalsGroundFeet(kind)
+		cost += min(feet, rough+e.minorElementalsGroundFeet(kind)+e.handGroundFeet(kind))
 	}
 	if e.dragging() {
 		drag := srd521.GrappleDragExtra

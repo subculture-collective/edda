@@ -76,7 +76,7 @@ func mistDirects(spell srd521.CohortSpell, choice string) bool {
 	if spell.ID == srd521.MeldStoneSpell && choice != "" {
 		return true // stepping or being thrown out of stone
 	}
-	_, attack := srd521.AttackSpellByID(spell.ID)
+	_, attack := srd521.AttacksWith(spell.ID, choice)
 	return !attack && !spell.NeedsComponents(choice) && !srd521.IsItemPower(spell.ID) && choice != srd521.FlameAttack && choice != srd521.ArcaneSwordRepeat
 }
 

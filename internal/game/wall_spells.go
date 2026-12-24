@@ -638,7 +638,7 @@ func EnclosedRefusal(ctx context.Context, database statedb.DBTX, campaign, creat
 	return "The " + m.Contract().Label + " holds you.", nil
 }
 
-// ReadyWall is a wall of the character that something in the story changes, with the
+// ReadyWall is a wall, a circle or an Arcane Hand of the character that something in the story changes, with the
 // creatures that get to its other side.
 type ReadyWall struct {
 	Magic     StoryMagic
@@ -669,16 +669,22 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 		return nil, err
 	}
 	walls := slices.DeleteFunc(live, func(m StoryMagic) bool {
-		return m.Wall == nil && (m.Barrier == nil || m.Spell != srd521.MagicCircleSpell)
+		return m.Wall == nil && m.Hand == nil && (m.Barrier == nil || m.Spell != srd521.MagicCircleSpell)
 	})
 	if len(walls) == 0 {
-		return nil, errors.New("the character has no wall or circle that stands")
+		return nil, errors.New("the character has no wall, circle or hand that stands")
 	}
 	i, err := storyMagicNamed(walls, plan.Spell, plan.Which, domain.HarmWallTool+" can change")
 	if err != nil {
 		return nil, err
 	}
 	ready := &ReadyWall{Magic: walls[i], Now: now}
+	if ready.Magic.Hand != nil {
+		if plan.Damage < 1 {
+			return nil, errors.New("the hand can only take damage")
+		}
+		return ready, nil
+	}
 	wall, facts := ready.Magic.Wall, ready.Magic.WallFacts()
 	label := ready.Magic.Contract().Label
 	switch {

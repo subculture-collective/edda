@@ -193,6 +193,7 @@ type CohortPlan struct {
 	Clairvoyance        *ClairvoyancePlan
 	ArcaneEye           *ArcaneEyePlan
 	AlterSelfAppearance *srd521.AlterSelfAppearanceRuling
+	ArcaneHand          *HandPlan
 	ArcaneSword         *ArcaneSwordRuling
 	ArcaneSwordMark     *srd521.ArcaneSwordMark
 	Hallucinatory       *HallucinatoryPlan
@@ -1262,7 +1263,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if plan.Spell.ID == srd521.ArcaneSwordSpell {
+	if plan.Spell.ID == srd521.ArcaneSwordSpell || plan.ArcaneHand != nil {
 		return
 	}
 	if plan.FamiliarTouch != nil {
@@ -1891,6 +1892,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	switch {
 	case srd521.StoryUse(choice):
 		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
+	case spell.ID == srd521.ArcaneHandSpell:
+		blocked, err = prepareArcaneHand(ctx, database, campaign, pc, sheet, plan, intent.SlotLevel, now, lock)
 	case srd521.IsRestorationSpell(spell.ID):
 		blocked, err = prepareRestoration(ctx, database, campaign, pc, plan, self, characters, rangeFeet, now, lock)
 	case spell.ID == srd521.EnthrallSpell:
@@ -2714,7 +2717,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	result.Cohort = plan
 	hurl, hurlSlot := srd521.HurlEntry(intent.EntryID)
 	if hurl {
-		if _, attacks := srd521.AttackSpellByID(spell.ID); !attacks {
+		if _, attacks := srd521.AttacksWith(spell.ID, choice); !attacks {
 			preview.Reason = "Hurl Through Hell needs an attack roll, which this spell does not make."
 			return result, nil
 		}
@@ -2737,7 +2740,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	// A caster Charmed by a creature can't attack it with a spell.
 	var charmed *combat.Encounter
-	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks {
+	if _, attacks := srd521.AttacksWith(spell.ID, choice); attacks {
 		var err error
 		if charmed, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
 			return nil, err
@@ -2832,6 +2835,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Held != nil {
 		revision = append(revision, plan.Held)
+	}
+	if plan.ArcaneHand != nil {
+		revision = append(revision, plan.ArcaneHand)
 	}
 	if plan.AlterSelfAppearance != nil {
 		revision = append(revision, plan.AlterSelfAppearance)
@@ -3167,10 +3173,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.SourceIDs = append(preview.SourceIDs, plan.Focus.Source)
 	}
 
+	if plan.ArcaneHand != nil {
+		preview.Options = append(preview.Options, plan.ArcaneHand.options...)
+	}
 	if srd521.FollowUp(choice) {
 		if intent.SlotLevel != 0 {
 			preview.Reason = "This option spends no slot."
 			return result, nil
+		}
+		if srd521.HandLater(choice) {
+			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		}
 		if _, changing := srd521.AlterSelfChange(choice); changing {
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}

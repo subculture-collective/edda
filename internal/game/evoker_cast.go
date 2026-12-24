@@ -106,7 +106,7 @@ func prepareEvoker(ctx context.Context, database statedb.DBTX, campaign domain.C
 		preview.Options = append(preview.Options, "Sculpt Spells protects "+strings.Join(plan.Power.names(), ", ")+": each succeeds on its save and takes no damage.")
 		preview.SourceIDs = append(preview.SourceIDs, srd521.SculptSource())
 	}
-	if bonus := srd521.EmpoweredEvocationBonus(sheet, spell); bonus > 0 && spell.NeedsComponents(plan.Choice) && srd521.CastDealsDamage(spell.ID) {
+	if bonus := srd521.EmpoweredEvocationBonus(sheet, spell); bonus > 0 && spell.NeedsComponents(plan.Choice) && srd521.ChoiceDealsDamage(spell.ID, plan.Choice) {
 		preview.Options = append(preview.Options, fmt.Sprintf("Empowered Evocation: add %d to the first damage roll.", bonus))
 		preview.SourceIDs = append(preview.SourceIDs, srd521.EmpoweredEvocationSource())
 	}

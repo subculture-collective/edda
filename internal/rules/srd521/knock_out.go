@@ -113,9 +113,9 @@ func KnockOutEntry(entry string) bool {
 // KnockOutSpellReason names why a cast can't knock a creature out, or "". Only
 // a melee spell attack can: the cast's own, or a later one the spell allows.
 func KnockOutSpellReason(spell, choice string) string {
-	attack, ok := AttackSpellByID(spell)
+	attack, ok := AttacksWith(spell, choice)
 	switch {
-	case !ok, choice == "" && spell == FlameBladeSpell, choice != "" && choice != CohortRepeat && choice != ArcaneSwordRepeat && !attack.Ranged:
+	case !ok, choice == "" && spell == FlameBladeSpell, choice != "" && choice != CohortRepeat && choice != ArcaneSwordRepeat && spell != ArcaneHandSpell && !attack.Ranged:
 		return KnockOutNoAttackReason
 	case attack.Ranged:
 		return KnockOutMeleeReason

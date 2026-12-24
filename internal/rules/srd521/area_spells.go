@@ -502,12 +502,13 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each
 // of its tiers; a leveled spell rolls Dice dice, and one more for each slot
-// level above its own.
+// level above its own, or Step dice when that is more.
 type AttackSpell struct {
 	Sides  int
 	Type   string
 	Ranged bool
 	Dice   int
+	Step   int
 	// Fixed marks a spell whose higher slot or cantrip tier adds rays or
 	// beams, not damage dice.
 	Fixed bool
@@ -538,6 +539,8 @@ var attackSpells = map[string]AttackSpell{
 	// Necrotic damage dealt.
 	VampiricTouchSpell: {Sides: 6, Type: "necrotic", Ranged: false, Dice: 3},
 	ArcaneSwordSpell:   {Sides: 12, Type: "force", Dice: 4, Fixed: true, AddModifier: true},
+	// Only the Clenched Fist attacks (AttacksWith).
+	ArcaneHandSpell: {Sides: 8, Type: "force", Dice: 5, Step: arcaneHandStep},
 }
 
 // AttackSpellByID returns an attack cantrip's contract.
@@ -613,7 +616,7 @@ func finishSpellAttackDamage(sheet *CharacterSheet, spell CohortSpell, cantrip A
 	if cantrip.Fixed {
 		count = cantrip.Dice
 	} else if spell.Level > 0 {
-		count = cantrip.Dice + slot - spell.Level
+		count = cantrip.Dice + max(1, cantrip.Step)*(slot-spell.Level)
 	}
 	if attack.Outcome == "critical-hit" {
 		count *= 2
