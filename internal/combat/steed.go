@@ -33,6 +33,7 @@ func (e *Encounter) Leave(id uuid.UUID) {
 		e.Turn--
 	}
 	e.Actors = slices.Delete(slices.Clone(e.Actors), i, i+1)
+	e.renumberTurns(i+1, -1)
 	if e.Mount != nil && e.Mount.Horse == id {
 		e.Mount = nil
 	}

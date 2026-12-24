@@ -5,6 +5,7 @@ import "testing"
 func TestIsSceneObject(t *testing.T) {
 	for props, want := range map[string]bool{
 		`{"srd521_door":{"profile":"ordinary-door-v1"}}`:           true,
+		`{"srd521_reverted_object":{}}`:                            true,
 		`{"srd521_magic":{"bearer":"object"}}`:                     true,
 		`{"srd521_magic":{"bearer":"creature"}}`:                   false,
 		`{"srd521_magic":{"bearer":"Object"}}`:                     false,

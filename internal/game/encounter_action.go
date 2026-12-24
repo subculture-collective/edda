@@ -1130,6 +1130,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Options = append(p.Options, fmt.Sprintf("%s, your steed, fights on your side: it shares your Initiative and takes its turn right after yours, going to the nearest foe and attacking it. Mount it with the mount choices.", ally.Name))
 				continue
 			}
+			if ally.Summon != nil && ally.Summon.Animated() {
+				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name))
+				continue
+			}
 			if ally.Summon != nil && ally.Summon.Familiar() {
 				p.Options = append(p.Options, fmt.Sprintf("%s, your familiar, fights on your side with its own initiative: on its turn it takes the Dodge action. It can't attack.", ally.Name))
 				continue

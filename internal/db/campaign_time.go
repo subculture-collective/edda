@@ -1,12 +1,15 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // advanceCampaignTimeSQL adds $2 minutes to the campaign clock in one
@@ -284,6 +287,53 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 	return err
 }
 
+// RevertedObject is an object that Animate Objects no longer animates. Damage is
+// what was left when it dropped to 0 Hit Points: it carries over to the object.
+type RevertedObject struct {
+	ID     uuid.UUID
+	Name   string
+	Damage int
+}
+
+// settleAnimatedObjectsSQL turns the objects Animate Objects animated back into
+// ordinary ones: those at 0 Hit Points, and all of a cast whose minute or
+// Concentration is over. The row stays, out of every scene, so old receipts can
+// name it; srd521_reverted_object marks it (srd521.RevertedObjectKey), and no
+// character list shows it again.
+const settleAnimatedObjectsSQL = `
+WITH due AS (
+  SELECT n.id FROM npcs n
+  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' = 'animate-objects' AND (
+    NOT n.alive OR n.hp <= 0 OR (n.properties#>>'{srd521_summon,controlled_until}')::bigint <= $2
+    OR NOT EXISTS (
+      SELECT 1 FROM player_characters p
+      WHERE p.campaign_id = n.campaign_id AND p.id::text = n.properties#>>'{srd521_summon,caster_id}' AND p.status = 'active' AND p.hp > 0
+        AND p.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_summon,cast_id}'))
+  ORDER BY n.id FOR UPDATE
+)
+UPDATE npcs n
+SET alive = false, hp = 0, location_id = NULL,
+    properties = '{"srd521_reverted_object":{}}'::jsonb || (n.properties - 'srd521_summon' - 'srd521_target' - 'srd521_death' - 'srd521_conditions'),
+    updated_at = clock_timestamp()
+FROM due d
+WHERE n.id = d.id AND n.campaign_id = $1
+RETURNING n.id, n.name, COALESCE((n.properties#>>'{srd521_reverted_object,damage}')::int, 0)
+`
+
+// SettleAnimatedObjects ends Animate Objects on every object it no longer holds
+// at campaign second now, and returns them by name.
+func SettleAnimatedObjects(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]RevertedObject, error) {
+	rows, err := database.Query(ctx, settleAnimatedObjectsSQL, ToPgUUID(campaignID), now)
+	if err != nil {
+		return nil, err
+	}
+	reverted, err := pgx.CollectRows(rows, pgx.RowToStructByPos[RevertedObject])
+	slices.SortFunc(reverted, func(a, b RevertedObject) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
+	})
+	return reverted, err
+}
+
 // ExpireCastingEffects runs in the same transaction as spell replacement,
 // dismissal, concentration loss or clock advancement. When the last Fly ends,
 // promote the ruled landing to the existing fall/Feather Fall reaction flow.
@@ -292,6 +342,13 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 // and Winged Boots whose hour is over land their wearer.
 func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
+		return err
+	}
+	var now int
+	if err := database.QueryRow(ctx, `SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800)`, ToPgUUID(campaign)).Scan(&now); err != nil {
+		return err
+	}
+	if _, err := SettleAnimatedObjects(ctx, database, campaign, now); err != nil {
 		return err
 	}
 	_, err := database.Exec(ctx, `WITH clock AS (

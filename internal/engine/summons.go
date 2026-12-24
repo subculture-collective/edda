@@ -40,6 +40,19 @@ func summonDamage(s *srd521.Summon, hp int, attack *srd521.AttackReceipt, dice s
 	return hp - fortitude.HPAfter, nil
 }
 
+// summonTraitsKey marks the damage of a blow that summonDamage has already
+// settled, so mitigate doesn't count the creature's traits twice.
+type summonTraitsKey struct{}
+
+func withSummonTraits(ctx context.Context) context.Context {
+	return context.WithValue(ctx, summonTraitsKey{}, true)
+}
+
+func summonTraitsApplied(ctx context.Context) bool {
+	applied, _ := ctx.Value(summonTraitsKey{}).(bool)
+	return applied
+}
+
 // confirmRaising raises each chosen remains under the caster's control for 24
 // hours: with Animate Dead as a Skeleton (bones) or a Zombie (corpse), with Create
 // Undead as the kind its choice names. The reassert choice instead renews that

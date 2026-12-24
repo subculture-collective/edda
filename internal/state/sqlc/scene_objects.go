@@ -11,13 +11,17 @@ import (
 // character. Doors (#146) are stored as npcs rows with server-owned
 // properties.srd521_door facts. A properties.srd521_magic fact alone does not
 // make an object, because a creature can bear magic; its bearer field must say
-// "object". The NPC list queries apply the same two tests.
+// "object". An object that Animate Objects animated is one again once the spell
+// is over (srd521.RevertedObjectKey). The NPC list queries apply the same tests.
 func IsSceneObject(properties []byte) bool {
 	var props map[string]json.RawMessage
 	if json.Unmarshal(properties, &props) != nil {
 		return false
 	}
 	if _, door := props["srd521_door"]; door {
+		return true
+	}
+	if _, reverted := props["srd521_reverted_object"]; reverted {
 		return true
 	}
 	// A map keeps the key match exact, as in SQL.

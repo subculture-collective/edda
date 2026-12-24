@@ -58,14 +58,14 @@ func TestAllyGoesToTheNearestFoe(t *testing.T) {
 }
 
 func TestAllyDashesToAFoeOutOfReach(t *testing.T) {
-	e, ally, foes := closingFight(t, 60)
+	e, ally, _ := closingFight(t, 60)
 	if e.CanReach(ally) {
 		t.Fatal("50 feet are more than its Speed")
 	}
 	if went := e.CloseIn(false); went.Feet != 30 || went.Beside || went.Dashed || e.EngagedFoe(ally) != nil {
 		t.Fatalf("without a Dash: %+v", went)
 	}
-	e, ally, foes = closingFight(t, 60)
+	e, ally, foes := closingFight(t, 60)
 	if went := e.CloseIn(true); went.Feet != 50 || !went.Beside || !went.Dashed || e.Budget.Action || e.EngagedFoe(ally).ID != foes[0] {
 		t.Fatalf("with a Dash: %+v", went)
 	}

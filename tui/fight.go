@@ -18,7 +18,7 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn. When a charm or a suggestion holds everyone left: /fight stop.\n" +
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
-	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action.\n" +
+	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action. Objects you animated: /fight animate-objects attack|dodge.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end.\n" +
 	"Then /confirm-fight or /cancel-fight."
 
@@ -48,11 +48,13 @@ var fightMoves = map[string]game.ActionIntent{
 	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
 	"mist end":         {Kind: srd521.EndGaseousForm},
 	"stop":             {Kind: combat.EncounterStandDown},
-	// One command for every undead a spell raised.
-	"animate-dead attack":  {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandAttack},
-	"animate-dead dodge":   {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandDodge},
-	"create-undead attack": {Kind: combat.EncounterCommandUndead, EntryID: srd521.CreateUndeadSpell + ":" + srd521.SummonCommandAttack},
-	"create-undead dodge":  {Kind: combat.EncounterCommandUndead, EntryID: srd521.CreateUndeadSpell + ":" + srd521.SummonCommandDodge},
+	// One command for every creature a spell raised or animated.
+	"animate-dead attack":    {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandAttack},
+	"animate-dead dodge":     {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandDodge},
+	"create-undead attack":   {Kind: combat.EncounterCommandUndead, EntryID: srd521.CreateUndeadSpell + ":" + srd521.SummonCommandAttack},
+	"create-undead dodge":    {Kind: combat.EncounterCommandUndead, EntryID: srd521.CreateUndeadSpell + ":" + srd521.SummonCommandDodge},
+	"animate-objects attack": {Kind: combat.EncounterCommandUndead, EntryID: srd521.AnimateObjectsSpell + ":" + srd521.SummonCommandAttack},
+	"animate-objects dodge":  {Kind: combat.EncounterCommandUndead, EntryID: srd521.AnimateObjectsSpell + ":" + srd521.SummonCommandDodge},
 }
 
 // fightSpells are the reaction spells /fight casts with a slot or a scroll.

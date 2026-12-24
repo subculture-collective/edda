@@ -166,7 +166,7 @@ WHERE campaign_id = $1
   AND location_id = $2
   AND alive = TRUE
   -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ? 'srd521_door')
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id
 `
@@ -216,7 +216,7 @@ SELECT id, campaign_id, name, description, personality, disposition, location_id
 FROM npcs
 WHERE campaign_id = $1
   -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ? 'srd521_door')
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id
 `
@@ -262,7 +262,7 @@ FROM npcs
 WHERE campaign_id = $1
   AND faction_id = $2
   -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ? 'srd521_door')
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id
 `
@@ -313,7 +313,7 @@ FROM npcs
 WHERE campaign_id = $1
   AND location_id = $2
   -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ? 'srd521_door')
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id
 `

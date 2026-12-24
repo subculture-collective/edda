@@ -148,7 +148,7 @@ foes correctly:
 
 - [Summoned creatures](summons.md) join as allies with their own stat block:
   Animate Dead's Skeletons and Zombies and Create Undead's Ghouls, Ghasts, Wights and
-  Mummies, commanded with a Bonus Action.
+  Mummies, and the objects of Animate Objects, commanded with a Bonus Action.
 - Lay On Hands touches the Paladin or a living ally ruled within 5 feet; see
   [Paladin features](paladin-features.md#lay-on-hands-859).
 - [Turn effects](turn-effects.md) act at the start or end of any creature's

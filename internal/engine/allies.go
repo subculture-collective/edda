@@ -150,7 +150,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 				// not tracked for Dark One's Blessing.
 				var taken int
 				var resisted *srd521.ResistanceReceipt
-				hp, taken, resisted, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
+				hp, taken, resisted, err = damageCreature(withSummonTraits(withoutKillTracking(ctx)), tx, campaignID, target, srd521.DamagePart{Type: attack.DamageType, Amount: amount}, encounter)
 				if err != nil {
 					return nil, err
 				}
@@ -160,12 +160,8 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 					if hp <= 0 {
 						break
 					}
-					amount := part.Damage
-					if targetFacts.Summon != nil && targetFacts.Summon.Familiar() {
-						amount = srd521.SummonDamage(*targetFacts.Summon, part.DamageType, amount)
-					}
 					var more int
-					if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: amount}, encounter); err != nil {
+					if hp, more, _, err = damageCreature(withoutKillTracking(ctx), tx, campaignID, target, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 						return nil, err
 					}
 					attack.Damage += more
@@ -456,7 +452,7 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 // foe when the ally can still attack it, what the ally did on the way, and otherwise why
 // it makes no attack.
 func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat.EncounterActor, emanation *emanationRun) (*combat.EncounterActor, string, string, error) {
-	if ally.Conditions.Has(srd521.ConditionProne) {
+	if ally.Has(srd521.ConditionProne) {
 		_ = encounter.Spend(ally.ID, combat.EncounterStand)
 	}
 	// A familiar is told to attack, which leaves it no action to Dash with. One that is

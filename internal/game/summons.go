@@ -243,7 +243,7 @@ func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uui
 }
 
 // UndeadCapability is the sheet's entry for the undead a raising spell made that
-// obey the character, which a Bonus Action can command.
+// obey the character, or for its animated objects, which a Bonus Action can command.
 func UndeadCapability(spell string) string { return "undead:" + spell }
 
 // projectUndead lists the undead beside a character that obey it on its sheet.
@@ -283,7 +283,7 @@ func releaseUndead(ctx context.Context, database statedb.DBTX, campaign, locatio
 	return nil
 }
 
-// CommandableSummons are the living undead the player raised with spell in the
+// CommandableSummons are the living creatures the player made with spell in the
 // encounter, within the reach of the spell's commands.
 func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string) []combat.EncounterActor {
 	var out []combat.EncounterActor
@@ -297,9 +297,10 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string)
 	return out
 }
 
-// prepareSummonCommand previews commanding the undead the player raised with one
-// spell, with a Bonus Action: every one within the spell's reach follows the same
-// command, "attack" (go to the nearest foe and attack it, on its turn) or "dodge".
+// prepareSummonCommand previews a Bonus Action's command to the undead the player
+// raised, or the objects it animated, with one spell. Every one within the spell's
+// reach follows the same command: "attack" (go to the nearest foe and attack it, on
+// its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p.Available, p.Modifier = false, nil
 	p.Targets = []ActionTarget{}
@@ -326,7 +327,7 @@ func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *comb
 		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action"
 		}
-		p.Options = []string{fmt.Sprintf("%s: %s follows the command until it is done: on each of its turns it %s. With no command it takes the Dodge action.", spell.Label, strings.Join(names, ", "), what)}
+		p.Options = []string{fmt.Sprintf("%s: the command goes to %s. Until it is done, each of them %s on each of its turns. With no command it takes the Dodge action.", spell.Label, strings.Join(names, ", "), what)}
 		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		p.Available, p.Reason = true, ""
 	}

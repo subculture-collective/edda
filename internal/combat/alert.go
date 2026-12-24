@@ -31,7 +31,7 @@ func (e *Encounter) AlertSwapAllies() []EncounterActor {
 	}
 	var out []EncounterActor
 	for _, a := range e.Actors {
-		if a.Ally && !a.IsDragonSpirit() && !a.IsSteed() && a.HP > 0 && !a.IsIncapacitated() {
+		if a.Ally && !a.SharesInitiative() && a.HP > 0 && !a.IsIncapacitated() {
 			out = append(out, a)
 		}
 	}
@@ -59,13 +59,19 @@ func (e *Encounter) SwapInitiative(ally uuid.UUID) error {
 		q := slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.ID == ally })
 		e.Actors[p].Initiative, e.Actors[q].Initiative = e.Actors[q].Initiative, e.Actors[p].Initiative
 		e.Actors[p], e.Actors[q] = e.Actors[q], e.Actors[p]
-		// The steed and the spirit stay right after you.
-		for _, companion := range []*EncounterActor{e.DragonSpirit(), e.Steed()} {
-			if companion != nil {
-				saved := *companion
-				e.Leave(saved.ID)
-				e.JoinAlly(saved)
+		// The creatures that share your Initiative stay right after you, in their
+		// order.
+		var companions []EncounterActor
+		for _, a := range e.Actors {
+			if a.SharesInitiative() {
+				companions = append(companions, a)
 			}
+		}
+		for _, a := range companions {
+			e.Leave(a.ID)
+		}
+		for _, a := range slices.Backward(companions) {
+			e.JoinAlly(a)
 		}
 	}
 	e.AlertSwap = false
