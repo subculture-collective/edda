@@ -26,7 +26,9 @@ func travelTable(t *testing.T, class string, spells ...string) sceneTable {
 	// with is the last-made character's.
 	s.exec(`UPDATE player_characters a SET stats=p.stats,max_hp=p.max_hp,created_at=a.created_at-interval '1 day' FROM player_characters p WHERE a.id=$1 AND p.id=$2`, s.names["Ash"], s.actor)
 	s.meets("Hound", "Bram")
-	s.exec(`UPDATE npcs SET hp=11,properties=jsonb_build_object('srd521_summon',jsonb_build_object('caster_id',$2::text)) WHERE id=$1`, s.names["Hound"], s.actor.String())
+	hound, _, err := srd521.NewSteed("fey", s.actor.String(), uuid.NewString(), 2, 9, 17)
+	s.must(err)
+	s.exec(`UPDATE npcs SET hp=11,properties=jsonb_build_object('srd521_summon',$2::jsonb) WHERE id=$1`, s.names["Hound"], hound)
 	return s
 }
 
