@@ -35,10 +35,10 @@ plays what the spell does.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 204 | 73 | 62 | 339 |
-| Mechanic keys | 567 | 263 | 290 | 1,120 |
+| Spell records | 209 | 73 | 57 | 339 |
+| Mechanic keys | 575 | 263 | 282 | 1,120 |
 
-Of the records that resolve, 276 go through the shared spell cohort
+Of the records that resolve, 281 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -50,11 +50,11 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 244 tracker items own records: mostly the `Resolve <spell> …` items in
+- 239 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
-- 52 records, which no open item owned, are owned by ten
+- 50 records, which no open item owned, are owned by ten
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
@@ -68,7 +68,7 @@ tracker items come first; their numbers are in the JSON.
 | F08 | Summons and forms: Conjure Celestial, Conjure Fey, Planar Ally, Giant Insect, Animal Shapes |
 | F09 | Storms and hazards: Call Lightning, Storm of Vengeance, Tsunami, Heat Metal |
 | F10 | Mind-affecting: Calm Emotions, Compulsion, Dissonant Whispers, Phantasmal Force, Contagion |
-| F11 | Travel: Transport via Plants, Wind Walk, Word of Recall |
+| F11 | Travel: Wind Walk |
 
 ## Deduplication
 

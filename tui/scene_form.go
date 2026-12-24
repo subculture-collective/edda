@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport|natures-sanctuary|company|bodies] [slot=LEVEL] [item=ITEM-ID] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
+const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport-space|natures-sanctuary|company|bodies] [slot=LEVEL] [item=ITEM-ID] (what a spell asks about the scene, such as who stands in its area; company is who spells can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
 
 const sceneAnswerHelp = "Answer with /gm answer NUMBER=ANSWER; NUMBER=ANSWER, such as /gm answer 1=1,2; 2=15. Several choices take commas, and none chooses nobody or leaves a question blank. A question you leave out keeps its present answer."
 
@@ -73,6 +73,8 @@ func playerDecides(form *game.SceneForm) bool {
 // askHelp says how to have the storyteller answer this form.
 func askHelp(form *game.SceneForm) string {
 	switch {
+	case !slices.ContainsFunc(form.Fields, func(f game.SceneField) bool { return !f.Player }):
+		return "The questions are yours alone: /gm answer NUMBER=ANSWER; NUMBER=ANSWER."
 	case playerDecides(form):
 		return "Or answer only the questions marked yours, and the storyteller answers the rest: /gm ask NUMBER=ANSWER; NUMBER=ANSWER."
 	case form.Asks != "":

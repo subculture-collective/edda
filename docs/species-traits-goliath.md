@@ -123,4 +123,4 @@ Form.
 With more than one creature in a fight, the ruling needs a distance from each of
 them. `PUT /rulings/space` then refuses the teleport. Preview the trait or spell
 and answer [the questions about the scene](gm-rulings.md#what-a-spell-asks-about-the-scene)
-instead, or use `/gm scene teleport` in the terminal.
+instead, or use `/gm scene teleport-space` in the terminal.

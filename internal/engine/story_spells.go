@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -16,13 +17,24 @@ import (
 // confirmStory casts a prepared story spell, or uses a live one. It pays the
 // consumed material, keeps what lasts and says what happens. The storyteller
 // plays the rest.
-func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	story := plan.Story
 	if story == nil || pc.CurrentLocationID == nil || story.Spell.StoryAsks(plan.Choice) && (story.Ruling == nil || !story.Ruling.Possible) {
 		return ErrActionRefresh
 	}
+	var journey *traveller
+	if story.Trip != nil {
+		journey = &traveller{ctx: ctx, tx: tx, campaign: campaign, pc: pc, spell: story.Spell, plan: story.Trip, encounter: encounter, action: request.ActionID, receipt: r, dice: dice}
+	}
 	if srd521.StoryUse(plan.Choice) {
-		return useStory(ctx, tx, campaign, pc, plan, first, r, dice)
+		return useStory(ctx, tx, campaign, pc, plan, first, encounter, journey, r, dice)
+	}
+	if story.Trip != nil && !story.Trip.Trip.Link {
+		return journey.confirm()
+	}
+	if plan.Choice == srd521.RecallPrepare {
+		r.Results = append(r.Results, srd521.CohortResult{Target: story.Spell.Label, Outcome: story.Place + " is your sanctuary now"})
+		return saveSpellEnvelope(ctx, tx, campaign, pc.ID, game.RecallKey, game.TripPlace{ID: *pc.CurrentLocationID, Name: story.Place})
 	}
 	spell, live := story.Spell, story.Live
 	if plan.Material != nil && plan.Spell.ComponentNeed().Consumed {
@@ -34,6 +46,13 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	cast := game.StoryMagic{Cast: request.ActionID, Spell: spell.ID, Slot: slot, Location: *pc.CurrentLocationID, Place: story.Place, At: r.TimeAfter}
 	if spell.ChoiceRequired() {
 		cast.Choice = plan.Choice
+	}
+	if journey != nil {
+		to, err := journey.destination()
+		if err != nil {
+			return err
+		}
+		cast.What, cast.To = story.Trip.Ruling.Thing, &to
 	}
 	if story.Ruling != nil {
 		cast.What, cast.Tells = story.Ruling.What, story.Ruling.Tells
@@ -96,6 +115,9 @@ func storySaid(m game.StoryMagic) string {
 	if m.What != "" {
 		out = "“" + m.What + "”. "
 	}
+	if m.To != nil {
+		out += "It leads to " + m.To.Name + ". "
+	}
 	if m.Tells != "" {
 		out += m.Contract().Tells + ": “" + m.Tells + "”. "
 	}
@@ -111,7 +133,7 @@ func storyDelay(spell string, dice srd521.Dice) (int, error) {
 }
 
 // useStory ends, commands or changes the live story spell the target names.
-func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	live := slices.Clone(plan.Story.Live)
 	i := slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == target.ID && m.Spell == plan.Spell.ID })
 	if i < 0 {
@@ -123,6 +145,21 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		about = ": “" + m.What + "”"
 	}
 	switch plan.Choice {
+	case srd521.StoryStep:
+		if journey == nil || m.To == nil {
+			return ErrActionRefresh
+		}
+		// The way stays open where the caster was, and they are there no longer.
+		return journey.arrive(*m.To, "you step into the plant and out of the other. You are at ")
+	case srd521.StoryStride:
+		outcome = "“" + plan.Story.Ruling.What + "”. You step into the tree and out of the other"
+		if encounter != nil && encounter.Status == "active" {
+			feet := plan.Story.Landing.FeetFrom(encounter)
+			if feet == nil || encounter.TeleportTo(feet) != nil {
+				return ErrActionRefresh
+			}
+			outcome += "; " + game.TeleportText(encounter, feet)
+		}
 	case srd521.StoryEnd:
 		outcome = "is over" + about
 		live = slices.Delete(live, i, i+1)

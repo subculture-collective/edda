@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
@@ -166,6 +168,11 @@ func (h *CreateLocationHandler) Handle(ctx context.Context, args map[string]any)
 	currentLocation, err := h.locationStore.GetLocationByID(ctx, dbutil.ToPgtype(currentLocationID))
 	if err != nil {
 		return nil, fmt.Errorf("resolve campaign from current location: %w", err)
+	}
+	// A place is on the same plane as the current one unless it names another.
+	if plane := srd521.PlaneOf(currentLocation.Properties); plane != "" && properties[srd521.PlaneKey] == nil {
+		properties = maps.Clone(properties)
+		properties[srd521.PlaneKey] = plane
 	}
 	var playerCharacterID uuid.UUID
 	if movePlayerHere {

@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 198 | 77 | 238 | 513 |
-| Mechanic keys | 292 | 330 | 713 | 1,335 |
+| Variants | 199 | 77 | 237 | 513 |
+| Mechanic keys | 294 | 330 | 711 | 1,335 |
 
 What runs today:
 
@@ -89,8 +89,8 @@ What runs today:
     the Belts of Giant Strength, the Belt of Dwarvenkind, Bracers of Defense, the Wands of Magic Missiles,
     Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
     Staffs of Fire and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
-    Crystal Ball, Eyes of Charming, Hat of Disguise, Helm of Comprehending
-    Languages, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
+    Crystal Ball, Eyes of Charming, Hat of Disguise, Helms of Comprehending
+    Languages and Teleportation, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
     Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
     Elvenkind, Eyes of the Eagle, Eyes of Minute Seeing, Gloves of Swimming and Climbing,
     Gloves of Thievery, Goggles of Night, the

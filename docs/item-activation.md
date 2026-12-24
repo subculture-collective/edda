@@ -345,6 +345,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Cape of the Mountebank | no | Dimension Door, once until the next dawn | |
 | Circlet of Blasting | no | Scorching Ray, +5 to hit, once until the next dawn | |
 | Helm of Telepathy | yes | Detect Thoughts and Suggestion, each once until the next dawn | 13 for Suggestion |
+| Helm of Teleportation | yes | [Teleport](spell-cohort.md#travel-spells) for 1 charge | |
 | Crystal Balls | yes | Scrying at will | 17 |
 | Hat of Disguise | yes | Disguise Self at will, until the hat comes off | |
 | Helm of Comprehending Languages | no | Comprehend Languages at will | |
@@ -364,8 +365,8 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
   lasts keeps its save DC and needs Concentration as usual.
 - **Charges.** A wand holds 7 and regains 1d6 + 1 at each dawn that a confirmed
   action takes the campaign clock past. The Medallion of Thoughts holds 5 and
-  regains 1d4, the Ring of Animal Influence 3 and 1d3, the Eyes of Charming 3 and
-  all of them, the Rod of Resurrection 5 and 1. The Staff of the Woodlands holds 6
+  regains 1d4, the Ring of Animal Influence and the Helm of Teleportation 3 and 1d3,
+  the Eyes of Charming 3 and all of them, the Rod of Resurrection 5 and 1. The Staff of the Woodlands holds 6
   and regains 1d6, the other staffs 10 and 1d6 + 4, or 1d8 + 2 for the Staff of
   Charming. The same dawn gives back what is used once a day. Spending the last
   charge of a wand, a staff or the rod rolls 1d20: on a 1 the item is gone, and the

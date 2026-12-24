@@ -1104,7 +1104,7 @@ keeps their time, and the storyteller plays what they do
 ([for players](srd-5.2.1-story-turns.md#spells-the-storyteller-plays-out)). Their
 contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, the
 sheet and the storyteller share, how long the spell lasts, what it asks and its
-later uses.
+later uses. Five more also [move the caster](#travel-spells).
 
 | Spell | Asks | Lasts | Later uses |
 |---|---|---|---|
@@ -1154,6 +1154,59 @@ Limits:
   `take_item`.
 - The day a Secret Chest ends is rolled at the casting and kept secret. The player
   learns of it on reaching for the chest.
+
+### Travel spells
+
+Five story spells also move the caster
+([for players](srd-5.2.1-story-turns.md#spells-that-take-you-to-another-place)).
+Their contracts and dice are in `internal/rules/srd521/travel_spells.go`, their
+questions in `internal/game/travel_spells.go` and the journey in
+`internal/engine/travel_spells.go`.
+
+| Spell | Options | Asks the player | Asks the storyteller |
+|---|---|---|---|
+| Teleport | take up to 8 others within 10 feet; send an object | where to; who comes along, or what is sent | who of them is willing and near; whether the character knows the place and how well; a new place |
+| Plane Shift | | where to, on another plane; who, up to 8 | the same, and whether the forked rod fits the plane |
+| Transport via Plants | cast; step through (1 minute) | the two plants and where the second stands; who steps through | whether both plants will do; a new place; who else follows |
+| Word of Recall | prepare a sanctuary; return to it | who comes along, up to 5 within 5 feet | who else is willing and near |
+| Tree Stride | cast (concentration, 1 minute); go from tree to tree | where to come out | whether both trees will do; in a fight, the distances afterwards |
+
+- **The answer.** `stats.srd521_travel_ruling` holds where the spell goes and who goes.
+  It counts for one spell, option and location, and for one fight or none. Tree
+  Stride uses the story ruling above.
+- **The company.** The owner's other characters at the location, summoned creatures
+  and bound mounts come along when asked, outside a fight. The storyteller speaks for
+  everyone else. In a fight only allies within reach can come, and foes never do. A
+  form without a question for the storyteller is answered by the player alone.
+- **The destination** is a known location, or a new one that the storyteller names and
+  describes. A new location is added to the campaign when someone goes there. Teleport
+  and Transport via Plants offer the locations on the caster's plane, Plane Shift those
+  on other planes.
+- **Planes.** `properties.srd521_plane` names the plane of a location. Without it the
+  location is on the Material Plane. A location the storyteller creates is on the
+  plane where the party is.
+- **The forked metal rod** carries the same key. The first Plane Shift attunes a rod
+  that has none to the plane it goes to. From then on it serves that plane only.
+- **Teleport's table.** Each mishap deals every traveller 3d10 Force damage of their own
+  and rolls again. A similar area is the place the storyteller named for that, or "A
+  place much like …". Off target adds a location 2d12 miles away, with a way to the
+  destination. The preview shows the chances. When the storyteller knows a destination
+  to be false, only the storyteller's side of the answer says so: the preview then shows
+  the row for a place viewed once.
+- **The sanctuary** is `stats.srd521_recall_sanctuary`. Preparing another replaces it.
+- **Leaving a fight.** The spell ends the encounter for the caster (`Departed`). The foes
+  who stay are not defeated and give no XP. Weapons the caster threw and didn't pick up
+  are gone.
+- **In a fight** stepping through a plant takes 5 feet of movement and a stride 10 feet,
+  once on each of the caster's turns.
+
+Limits:
+
+- A character has one sanctuary, the last one prepared.
+- What is teleported as an object is not taken out of the inventory. The storyteller
+  does that with `take_item`.
+- A known teleportation circle counts as a permanent circle when the storyteller says
+  so. Edda does not check the sigils.
 
 ## Clients and tests
 

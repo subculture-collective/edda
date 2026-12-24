@@ -1,0 +1,268 @@
+package srd521
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Travel spells carry the caster, and whoever comes along, to another place
+// (SRD 5.2.1 pp. 153, 168-170 and 175; adapted, see Attribution). They are story
+// spells: the player says where to, and the storyteller says how well the
+// character knows it.
+const (
+	TeleportSpell        = "teleport"
+	PlaneShiftSpell      = "plane-shift"
+	TransportPlantsSpell = "transport-via-plants"
+	WordOfRecallSpell    = "word-of-recall"
+	TreeStrideSpell      = "tree-stride"
+
+	ForkedRodID    = "forked-metal-rod"
+	ForkedRodMinGP = 250
+
+	// PlaneKey names the plane a location or a forked rod belongs to, among its
+	// properties. A location without one is on the Material Plane, and a rod
+	// without one isn't attuned.
+	PlaneKey = "srd521_plane"
+	// MaterialPlane is the plane of a place nobody has named another for.
+	MaterialPlane = "Material Plane"
+
+	// TreeStrideFeet is how far apart the two trees can be, and
+	// TreeStrideMovement what entering one and leaving the other costs.
+	TreeStrideFeet     = 500
+	TreeStrideMovement = 10
+	// PlantStepMovement is what stepping into a linked plant costs.
+	PlantStepMovement = 5
+)
+
+// Ways to cast a travel spell, and the later uses of one.
+const (
+	TeleportCreatures = "with-creatures"
+	TeleportObject    = "send-object"
+	RecallPrepare     = "prepare-sanctuary"
+	RecallReturn      = "return-to-sanctuary"
+	// StoryStep steps through a plant Transport via Plants linked.
+	StoryStep = "step-through"
+	// StoryStride goes from one tree to another with Tree Stride.
+	StoryStride = "tree-stride"
+)
+
+var travelSpells = []StorySpell{
+	{CohortSpell: CohortSpell{ID: TeleportSpell, Label: "Teleport", Level: 7, Casting: CastingAction, RangeFeet: 10},
+		Effect: "The caster and up to eight willing creatures they can see within 10 feet, or one object of Large size or smaller, are at once in a place the caster knows on the same plane. How well they know it decides whether they arrive there."},
+	{CohortSpell: CohortSpell{ID: PlaneShiftSpell, Label: "Plane Shift", Level: 7, Casting: CastingAction, RangeFeet: 5, Somatic: true, MaterialText: "a forked metal rod worth 250+ GP, attuned to a plane of existence", Costly: true},
+		Effect: "The caster and up to eight willing creatures who link hands with them go to another plane of existence. The caster names a destination in general terms, and they appear in it or near it."},
+	{CohortSpell: CohortSpell{ID: TransportPlantsSpell, Label: "Transport via Plants", Level: 6, Casting: CastingAction, RangeFeet: 10, Somatic: true}, Seconds: 60, Here: true,
+		Effect: "A Large or larger plant that isn't a creature is linked with another plant on the same plane, at any distance, which the caster has seen or touched. Any creature can step into the first plant and out of the other with 5 feet of movement."},
+	{CohortSpell: CohortSpell{ID: WordOfRecallSpell, Label: "Word of Recall", Level: 6, Casting: CastingAction, RangeFeet: 5},
+		Effect: "The caster and up to five willing creatures within 5 feet are at once in the sanctuary the caster prepared by casting this spell there."},
+	{CohortSpell: CohortSpell{ID: TreeStrideSpell, Label: "Tree Stride", Level: 5, Casting: CastingAction, Concentration: 60, Somatic: true},
+		Asks: "Where you want to come out", Check: "Is a living tree at least your size within 5 feet of you, and does another living tree of the same kind and at least your size stand there, within 500 feet?",
+		Effect: "Once on each of their turns the caster can enter a living tree at least their size and come out of another of the same kind within 500 feet. That takes 10 feet of movement. The caster knows where all the trees of that kind within 500 feet are."},
+}
+
+// Trip is one way a spell takes its caster to another place.
+type Trip struct {
+	// Company is how many willing creatures can come along, or 0 for any number.
+	// Feet is how near they have to be, or 0 for anywhere in the place.
+	Company, Feet int
+	// Object sends an object, and the caster stays.
+	Object bool
+	// Link only opens the way. Nobody goes yet.
+	Link bool
+	// Chosen lets the player name the destination.
+	Chosen bool
+	// Familiar rolls on the Teleportation Outcome table.
+	Familiar bool
+	// Planes goes to another plane. Any other chosen destination is on the
+	// caster's own plane.
+	Planes bool
+}
+
+// Trip is what a casting or a use with choice does to where its caster is.
+func (s StorySpell) Trip(choice string) (Trip, bool) {
+	switch s.ID {
+	case TeleportSpell:
+		switch choice {
+		case TeleportCreatures:
+			return Trip{Company: 8, Feet: 10, Chosen: true, Familiar: true}, true
+		case TeleportObject:
+			return Trip{Object: true, Feet: 10, Chosen: true, Familiar: true}, true
+		}
+	case PlaneShiftSpell:
+		if !StoryUse(choice) {
+			return Trip{Company: 8, Feet: 5, Chosen: true, Planes: true}, true
+		}
+	case TransportPlantsSpell:
+		if choice == StoryStep {
+			return Trip{}, true
+		}
+		if !StoryUse(choice) {
+			return Trip{Link: true, Feet: 10, Chosen: true}, true
+		}
+	case WordOfRecallSpell:
+		if choice == RecallReturn {
+			return Trip{Company: 5, Feet: 5}, true
+		}
+	}
+	return Trip{}, false
+}
+
+// Thing is what the player has to name besides the destination, or "".
+func (t Trip) Thing() string {
+	switch {
+	case t.Object:
+		return "The object you send"
+	case t.Link:
+		return "The plant here, and the plant it leads to"
+	}
+	return ""
+}
+
+// Asks is the question that decides whether the trip can be made, or "" for one
+// that only needs to know who comes along.
+func (t Trip) Asks() string {
+	switch {
+	case t.Object:
+		return "Does the character know that place, and is it on the plane they are on? Is the object Large or smaller, in sight within 10 feet, and not held or carried by an unwilling creature?"
+	case t.Link:
+		return "Is the first plant Large or larger, within 10 feet and not a creature, and has the character seen or touched the other one, on this plane?"
+	case t.Planes:
+		return "Does the character name a place on another plane, and is a forked metal rod they have attuned to that plane?"
+	case t.Chosen:
+		return "Does the character know that place, and is it on the plane they are on?"
+	}
+	return ""
+}
+
+// Degrees of familiarity with Teleport's destination (SRD 5.2.1 p. 169).
+const (
+	FamiliarCircle = "permanent-circle"
+	FamiliarObject = "linked-object"
+	FamiliarVery   = "very-familiar"
+	FamiliarCasual = "seen-casually"
+	FamiliarOnce   = "viewed-once-or-described"
+	FamiliarFalse  = "false-destination"
+)
+
+// Familiarity is one row of the Teleportation Outcome table: the highest number
+// of each outcome, or 0 for one that can't happen.
+type Familiarity struct {
+	ID, Label, Means            string
+	mishap, similar, off, right int
+}
+
+var familiarities = []Familiarity{
+	{FamiliarCircle, "Permanent circle", "a permanent teleportation circle whose sigils the character knows", 0, 0, 0, 100},
+	{FamiliarObject, "Linked object", "the character has an object taken from there within the last six months", 0, 0, 0, 100},
+	{FamiliarVery, "Very familiar", "visited often, studied carefully, or in sight now", 5, 13, 24, 100},
+	{FamiliarCasual, "Seen casually", "seen more than once, but not very familiar", 33, 43, 53, 100},
+	{FamiliarOnce, "Viewed once or described", "seen once, perhaps by magic, or known from a description or a map", 43, 53, 73, 100},
+	{FamiliarFalse, "False destination", "the place doesn't exist, or no longer does", 50, 100, 0, 0},
+}
+
+// Familiarities are the rows of the table, best first.
+func Familiarities() []Familiarity { return slices.Clone(familiarities) }
+
+// FamiliarityByID is one row of the table.
+func FamiliarityByID(id string) (Familiarity, bool) {
+	i := slices.IndexFunc(familiarities, func(f Familiarity) bool { return f.ID == id })
+	if i < 0 {
+		return Familiarity{}, false
+	}
+	return familiarities[i], true
+}
+
+// Outcomes of a roll on the table.
+const (
+	ArrivalMishap  = "mishap"
+	ArrivalSimilar = "similar-area"
+	ArrivalOff     = "off-target"
+	ArrivalOn      = "on-target"
+)
+
+// Outcome reads d100 on the row.
+func (f Familiarity) Outcome(d100 int) string {
+	switch {
+	case d100 <= f.mishap:
+		return ArrivalMishap
+	case d100 <= f.similar:
+		return ArrivalSimilar
+	case d100 <= f.off:
+		return ArrivalOff
+	}
+	return ArrivalOn
+}
+
+// Odds says the row in words, as the character believes it to be: nobody knows
+// that a destination is false.
+func (f Familiarity) Odds() string {
+	if f.ID == FamiliarFalse {
+		f, _ = FamiliarityByID(FamiliarOnce)
+	}
+	if f.mishap == 0 {
+		return f.Label + ": you arrive there."
+	}
+	return fmt.Sprintf("%s: a mishap on 1–%d, a similar place on %d–%d, off target on %d–%d and there on %d–100.", f.Label, f.mishap, f.mishap+1, f.similar, f.similar+1, f.off, f.off+1)
+}
+
+// ArrivalRoll is one roll on the Teleportation Outcome table. A mishap has the
+// damage that each traveller, or the object, takes.
+type ArrivalRoll struct {
+	D100    int    `json:"d100"`
+	Outcome string `json:"outcome"`
+}
+
+// compass are the directions of an off-target arrival, by 1d8.
+var compass = []string{"east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"}
+
+// RollArrival rolls 1d100 on the row.
+func (f Familiarity) RollArrival(dice Dice) (ArrivalRoll, error) {
+	_, d100, err := RollCohortDice(1, 100, dice)
+	return ArrivalRoll{D100: d100, Outcome: f.Outcome(d100)}, err
+}
+
+// RollMishap rolls the 3d10 Force damage of one mishap for one traveller.
+func RollMishap(dice Dice) ([]int, int, error) { return RollCohortDice(3, 10, dice) }
+
+// RollOffTarget rolls how many miles from the destination an off-target arrival
+// is, and in what direction.
+func RollOffTarget(dice Dice) (miles int, direction string, err error) {
+	if _, miles, err = RollCohortDice(2, 12, dice); err != nil {
+		return 0, "", err
+	}
+	_, d8, err := RollCohortDice(1, 8, dice)
+	if err != nil {
+		return 0, "", err
+	}
+	return miles, compass[d8-1], nil
+}
+
+// PlaneName is a plane as it is shown, without "the", and MaterialPlane when
+// nobody named one.
+func PlaneName(plane string) string {
+	words := strings.Fields(plane)
+	if len(words) > 1 && strings.EqualFold(words[0], "the") {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return MaterialPlane
+	}
+	return strings.Join(words, " ")
+}
+
+// SamePlane compares two planes by name.
+func SamePlane(a, b string) bool { return strings.EqualFold(PlaneName(a), PlaneName(b)) }
+
+// PlaneOf is the plane that a location's properties name, or "" for the
+// Material Plane.
+func PlaneOf(properties []byte) string {
+	var place struct {
+		Plane string `json:"srd521_plane"`
+	}
+	if json.Unmarshal(properties, &place) != nil || SamePlane(place.Plane, MaterialPlane) {
+		return ""
+	}
+	return PlaneName(place.Plane)
+}

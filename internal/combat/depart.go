@@ -1,0 +1,51 @@
+package combat
+
+import (
+	"errors"
+
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+// departedFeet is how far everyone is from a player who left by magic: out of
+// every reach and range.
+const departedFeet = 5280
+
+// Depart ends the fight for a player whom magic took to another place. Nobody
+// who stayed holds them any longer, and nobody was defeated by it.
+func (e *Encounter) Depart() {
+	far, sight := departedFeet, false
+	for _, a := range e.Actors {
+		if !a.Player {
+			e.SetFoeSpace(a.ID, Space{DistanceFeet: &far, LineOfSight: &sight, Cover: "total"})
+		}
+	}
+	e.Status, e.Departed = "completed", true
+	e.EndGrapples()
+}
+
+// SpendPassage pays the player's movement for a way that magic opened: a linked
+// plant, or with stride one tree and another.
+func (e *Encounter) SpendPassage(actor uuid.UUID, stride bool) error {
+	a := e.Active()
+	if a.ID != actor || a.IsIncapacitated() {
+		return errors.New("command refused: you do that on your turn, while you are not Incapacitated")
+	}
+	feet := srd521.PlantStepMovement
+	if stride {
+		if e.Budget.StrideUsed {
+			return errors.New("command refused: Tree Stride takes you from one tree to another once on each of your turns")
+		}
+		feet = srd521.TreeStrideMovement
+	}
+	left, err := e.MovementLeft()
+	if err != nil {
+		return err
+	}
+	if left < feet {
+		return errors.New("insufficient movement")
+	}
+	e.Budget.Movement -= feet
+	e.Budget.StrideUsed = e.Budget.StrideUsed || stride
+	return nil
+}

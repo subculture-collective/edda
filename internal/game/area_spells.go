@@ -344,9 +344,15 @@ type teleportFacts struct {
 // foe_distance_feet is the destination's distance from the encounter's other
 // creature and may be null outside an encounter.
 func ReadTeleport(stats []byte, location *uuid.UUID) (*Teleport, bool) {
+	return readLanding(stats, location, teleportKey, teleportFeet)
+}
+
+// readLanding is ReadTeleport for a destination kept under key, at most most
+// feet away.
+func readLanding(stats []byte, location *uuid.UUID, key string, most int) (*Teleport, bool) {
 	var stored, fields map[string]json.RawMessage
 	var f teleportFacts
-	if json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[teleportKey], &fields) != nil || json.Unmarshal(stored[teleportKey], &f) != nil {
+	if json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[key], &fields) != nil || json.Unmarshal(stored[key], &f) != nil {
 		return nil, false
 	}
 	if _, ok := fields["foe_distance_feet"]; !ok {
@@ -359,7 +365,7 @@ func ReadTeleport(stats []byte, location *uuid.UUID) (*Teleport, bool) {
 	if err != nil || !exactFields(trimmed, "profile", "location_id", "hidden", "distance_feet", "seen", "occupied") {
 		return nil, false
 	}
-	if f.Profile != teleportProfile || location == nil || f.Location != *location || f.Hidden == nil || *f.Hidden || f.Distance == nil || *f.Distance < 0 || *f.Distance > 30 || f.Seen == nil || !*f.Seen || f.Occupied == nil || *f.Occupied || (f.Foe != nil && *f.Foe < 0) {
+	if f.Profile != teleportProfile || location == nil || f.Location != *location || f.Hidden == nil || *f.Hidden || f.Distance == nil || *f.Distance < 0 || *f.Distance > most || f.Seen == nil || !*f.Seen || f.Occupied == nil || *f.Occupied || (f.Foe != nil && *f.Foe < 0) {
 		return nil, false
 	}
 	for _, d := range f.From {

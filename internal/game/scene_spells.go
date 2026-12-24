@@ -14,7 +14,7 @@ import (
 // Scene subjects that are not spells, and choices that are not a cast's.
 const (
 	// SceneTeleport is the space Misty Step, Blink Steps and Cloud's Jaunt go to.
-	SceneTeleport = "teleport"
+	SceneTeleport = "teleport-space"
 	// SceneSanctuary is the ground point of a Nature's Sanctuary.
 	SceneSanctuary = "natures-sanctuary"
 	// sceneMove moves a Nature's Sanctuary, and sceneLive describes the scene
@@ -62,8 +62,13 @@ func SpentScene(spell, choice string) string {
 	case srd521.FindSteedSpell:
 		return srd521.SteedSceneKey
 	}
-	if story, ok := srd521.StorySpellByID(spell); ok && story.StoryAsks(choice) {
-		return storyRulingKey
+	if story, ok := srd521.StorySpellByID(spell); ok {
+		if _, travels := story.Trip(storyChoice(choice)); travels {
+			return travelKey
+		}
+		if story.StoryAsks(choice) {
+			return storyRulingKey
+		}
 	}
 	return ""
 }
@@ -203,13 +208,19 @@ func reaches(options []SceneOption, ids []uuid.UUID, distances map[uuid.UUID]int
 // teleport asks where a teleport ends: how far away the free space is and, in a
 // fight, how far everyone else is from it.
 func (b *sceneBuilder) teleport() *SceneForm {
-	now, ok := ReadTeleport(b.pc.Stats, b.pc.CurrentLocationID)
+	return b.landing(teleportKey, teleportFeet, "Name an unoccupied space you can see within 30 feet. Distances are in steps of 5 feet.", "The GM ruled on a free space a teleport can reach.")
+}
+
+// landing is teleport's form for a destination kept under key, at most most feet
+// away.
+func (b *sceneBuilder) landing(key string, most int, help, text string) *SceneForm {
+	now, ok := readLanding(b.pc.Stats, b.pc.CurrentLocationID, key, most)
 	distance := -1
 	if ok {
 		distance = now.Distance
 	}
-	form := &SceneForm{Title: "Where the teleport ends", Help: "Name an unoccupied space you can see within 30 feet. Distances are in steps of 5 feet.",
-		Fields: []SceneField{feetField(fieldDistance, "Distance to the space, in feet", 5, teleportFeet, distance)}}
+	form := &SceneForm{Title: "Where the teleport ends", Help: help,
+		Fields: []SceneField{feetField(fieldDistance, "Distance to the space, in feet", 5, most, distance)}}
 	var others []uuid.UUID
 	names := map[uuid.UUID]string{}
 	if b.fighting() {
@@ -231,10 +242,10 @@ func (b *sceneBuilder) teleport() *SceneForm {
 		}
 	}
 	open := func(stats []byte) bool {
-		t, ok := ReadTeleport(stats, b.pc.CurrentLocationID)
+		t, ok := readLanding(stats, b.pc.CurrentLocationID, key, most)
 		return !ok || b.fighting() && t.FeetFrom(b.enc) == nil
 	}
-	return b.settle(form, teleportKey, "The GM ruled on a free space a teleport can reach.", open, func(v SceneAnswers) (any, error) {
+	return b.settle(form, key, text, open, func(v SceneAnswers) (any, error) {
 		feet := v.number(fieldDistance)
 		hidden, seen, occupied := false, true, false
 		f := teleportFacts{Profile: teleportProfile, Location: *b.pc.CurrentLocationID, Hidden: &hidden, Distance: &feet, Seen: &seen, Occupied: &occupied}

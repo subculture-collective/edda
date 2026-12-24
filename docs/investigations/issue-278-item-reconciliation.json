@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 238,
-   "supported": 198,
+   "unavailable": 237,
+   "supported": 199,
    "partial": 77
   },
   "mechanic_keys": {
-   "unavailable": 713,
+   "unavailable": 711,
    "partial": 330,
-   "supported": 292
+   "supported": 294
   }
  },
  "deduplication": {
@@ -927,13 +927,11 @@
     "srd-5.2.1:content/items/amulet-of-the-planes/variant/standard",
     "srd-5.2.1:content/items/cube-of-force/variant/standard",
     "srd-5.2.1:content/items/cubic-gate/variant/standard",
-    "srd-5.2.1:content/items/helm-of-teleportation/variant/standard",
     "srd-5.2.1:content/items/well-of-many-worlds/variant/standard"
    ],
    "pages": [
     209,
     216,
-    226,
     253
    ]
   },
@@ -4684,13 +4682,24 @@
     "spell.cast-teleport",
     "item.regain-1d3-charges-at-dawn"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I46",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationHelmOfTeleportation"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/holy-avenger/variant/standard",
@@ -25035,13 +25044,11 @@
    ]
   },
   "item.regain-1d3-charges-at-dawn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "helm-of-teleportation/variant/standard"
    ],
-   "owners": [
-    "I46"
-   ]
+   "owners": []
   },
   "item.regains-magic-after-a-century": {
    "status": "supported",
@@ -28286,13 +28293,11 @@
    ]
   },
   "spell.cast-teleport": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "helm-of-teleportation/variant/standard"
    ],
-   "owners": [
-    "I46"
-   ]
+   "owners": []
   },
   "spell.cast-unknown-wizard-spell": {
    "status": "unavailable",

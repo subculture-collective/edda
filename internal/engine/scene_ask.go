@@ -56,6 +56,12 @@ func (e *Engine) AskScene(ctx context.Context, campaign, owner uuid.UUID, r game
 	if err != nil {
 		return RulingRefusal{Reason: err.Error()}
 	}
+	sheet := newSceneSheet(form, own)
+	if len(sheet.fields) == 0 {
+		// The player's own answers settle it, and there is nothing to rule on.
+		r.Values = own
+		return e.declareScene(ctx, campaign, owner, r.SceneRulingRequest, func(ruled string) string { return ruled })
+	}
 	lines, err := game.SceneLines(ctx, e.baseDB, c, pc)
 	if err != nil {
 		return err
@@ -74,7 +80,6 @@ func (e *Engine) AskScene(ctx context.Context, campaign, owner uuid.UUID, r game
 			return err
 		}
 	}
-	sheet := newSceneSheet(form, own)
 	messages := e.assemblerFor(ctx).AssembleScene(state, logs, sheet.question(lines, note), tc.Memories...)
 	if r.Values, err = e.sceneAnswers(ctx, sheet, messages); err != nil {
 		return err
@@ -241,7 +246,13 @@ func (s sceneSheet) question(here []string, note string) string {
 		b.WriteString("\n## What the player says\n\n")
 		for _, f := range s.form.Fields {
 			if said := s.own[f.ID]; len(said) > 0 {
-				fmt.Fprintf(&b, "- %s: %s\n", f.Label, s.said(said))
+				fmt.Fprintf(&b, "- %s: %s", f.Label, s.said(said))
+				for _, o := range f.Options {
+					if o.Detail != "" && f.Kind == game.SceneOne && said[0] == o.ID {
+						fmt.Fprintf(&b, " (%s)", o.Detail)
+					}
+				}
+				b.WriteString("\n")
 			}
 		}
 		if note != "" {

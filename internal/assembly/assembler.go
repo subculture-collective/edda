@@ -487,6 +487,9 @@ func serializeState(state *game.GameState) string {
 	if state.CurrentLocation.Region != "" {
 		fmt.Fprintf(&sb, "- Region: %s\n", state.CurrentLocation.Region)
 	}
+	if plane := srd521.PlaneOf(state.CurrentLocation.Properties); plane != "" {
+		fmt.Fprintf(&sb, "- Plane: %s\n", plane)
+	}
 	if state.CurrentLocation.LocationType != "" {
 		fmt.Fprintf(&sb, "- Type: %s\n", state.CurrentLocation.LocationType)
 	}

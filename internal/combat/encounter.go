@@ -394,6 +394,8 @@ type TurnBudget struct {
 	Moved int `json:"moved,omitempty"`
 	// JumpUsed records Jump's one jump on each of the affected creature's turns.
 	JumpUsed bool `json:"jump_used,omitempty"`
+	// StrideUsed says Tree Stride took the caster through its trees this turn.
+	StrideUsed bool `json:"stride_used,omitempty"`
 	// FoeAttack is the roster foe's attack its turn picked, kept so a turn
 	// that waits for the player's Reaction resumes with the same attack.
 	FoeAttack string `json:"foe_attack,omitempty"`
@@ -537,15 +539,17 @@ type Encounter struct {
 	Reaction *ReactionState       `json:"reaction,omitempty"`
 	// LethargyDue lists the creatures whose Haste just ended; the engine gives
 	// each its lethargy when the action settles.
-	LethargyDue []uuid.UUID      `json:"lethargy_due,omitempty"`
-	NPCTactic   string           `json:"npc_tactic,omitempty"`
-	Space       *Space           `json:"space,omitempty"`
-	ID          uuid.UUID        `json:"id"`
-	Status      string           `json:"status"`
-	Round       int              `json:"round"`
-	Turn        int              `json:"turn"`
-	Actors      []EncounterActor `json:"actors"`
-	Budget      TurnBudget       `json:"budget"`
+	LethargyDue []uuid.UUID `json:"lethargy_due,omitempty"`
+	NPCTactic   string      `json:"npc_tactic,omitempty"`
+	Space       *Space      `json:"space,omitempty"`
+	ID          uuid.UUID   `json:"id"`
+	Status      string      `json:"status"`
+	// Departed says the fight ended because magic took the player elsewhere.
+	Departed bool             `json:"departed,omitempty"`
+	Round    int              `json:"round"`
+	Turn     int              `json:"turn"`
+	Actors   []EncounterActor `json:"actors"`
+	Budget   TurnBudget       `json:"budget"`
 	// Delayed holds the durable damage events waiting for a turn to end.
 	Delayed []srd521.DelayedDamage `json:"delayed,omitempty"`
 	// Emanation is the active Spirit Guardians, if any.
