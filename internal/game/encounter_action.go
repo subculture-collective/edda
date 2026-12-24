@@ -1036,11 +1036,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 			}
 		}
-		if item, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && (options.Light || options.Nick) {
+		if item, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.OutsideAttack() {
 			switch {
+			case !active && options.Speed:
+				return unavailable("A Scimitar of Speed's Bonus Action attack needs your turn in an encounter.")
 			case !active:
 				return unavailable("The Light property's extra attack needs your turn in an encounter.")
-			case encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, result.Spare):
+			case !options.Speed && encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, result.Spare):
 				return unavailable("The Light property's extra attack needs a different Light weapon from the one your Attack action used.")
 			}
 		}
@@ -1448,7 +1450,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable(err.Error())
 		}
 		// A Loading weapon fires one shot per action, whatever Extra Attack gives.
-		if _, o, _ := srd521.ParseWeaponEntry(intent.EntryID); active && !o.Light && !o.Nick {
+		if _, o, _ := srd521.ParseWeaponEntry(intent.EntryID); active && !o.OutsideAttack() {
 			if reason := srd521.LoadingShotReason(weapon, encounter.Budget.LoadingFired, encounter.Budget.Attacks); reason != "" {
 				return unavailable(reason)
 			}

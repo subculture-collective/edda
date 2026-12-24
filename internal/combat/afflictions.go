@@ -300,12 +300,12 @@ func (e *Encounter) BlockHealing(target, caster uuid.UUID) {
 	e.AddTimed(TimedCondition{HolderID: target, InstanceID: healBlock, Source: srd521.ChillTouchSource, EndsOn: caster, SkipApplied: true})
 }
 
-// HealingBlocked reports a creature a Chill Touch keeps from regaining Hit
-// Points.
+// HealingBlocked reports a creature a Chill Touch or a Sword of Wounding keeps
+// from regaining Hit Points.
 func (e *Encounter) HealingBlocked(target uuid.UUID) bool {
-	return e != nil && e.Status == "active" && slices.ContainsFunc(e.Timed, func(t TimedCondition) bool {
+	return e != nil && e.Status == "active" && (e.turnEffectOn(target, TurnEffectWound) != nil || slices.ContainsFunc(e.Timed, func(t TimedCondition) bool {
 		return t.HolderID == target && t.InstanceID == healBlock && t.Source == srd521.ChillTouchSource
-	})
+	}))
 }
 
 // EndFoeCasts ends the spells a foe cast on the player that need its

@@ -27,6 +27,7 @@ import (
 //	superior-<creature ID>      Superior Hunter's Prey's extra damage to another creature
 //	light                       the Light property's extra attack, a Bonus Action
 //	nick                        the same extra attack as part of the Attack action (Nick)
+//	speed                       a Scimitar of Speed's attack, a Bonus Action
 //	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
 //	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
 //	knock-out                   a melee hit that would drop the creature knocks it out instead
@@ -78,6 +79,8 @@ type WeaponOptions struct {
 	// Light and Nick mark the Light property's extra attack, made with the
 	// Bonus Action or, with Nick, as part of the Attack action.
 	Light, Nick bool
+	// Speed marks a Scimitar of Speed's attack with the Bonus Action.
+	Speed bool
 	// TwoHands grips a Versatile weapon in both hands; Throw throws a Thrown
 	// weapon (see AttackWeapon).
 	TwoHands, Throw bool
@@ -85,6 +88,12 @@ type WeaponOptions struct {
 	// would reduce it to 0 (knock_out.go).
 	KnockOut bool
 }
+
+// Extra reports the Light property's extra attack.
+func (o WeaponOptions) Extra() bool { return o.Light || o.Nick }
+
+// OutsideAttack reports an attack that isn't part of the Attack action.
+func (o WeaponOptions) OutsideAttack() bool { return o.Extra() || o.Speed }
 
 // ParseWeaponEntry splits a weapon attack's entry into the item ID and its
 // options. A repeated, conflicting or unknown option fails.
@@ -118,6 +127,8 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Light = true
 		case "nick":
 			o.Nick = true
+		case SpeedOption:
+			o.Speed = true
 		case "divine-radiant", "divine-necrotic":
 			o.Divine = strings.TrimPrefix(part, "divine-")
 		case "primal-cold", "primal-fire", "primal-lightning", "primal-thunder":
@@ -169,7 +180,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			}
 		}
 	}
-	return parts[0], o, parts[0] != "" && !(o.Light && o.Nick) && !(o.TacticalMaster != "" && (o.NoMastery || o.Nick || o.Cleave != ""))
+	return parts[0], o, parts[0] != "" && !(o.Light && o.Nick) && !(o.Speed && (o.Extra() || o.Throw)) && !(o.TacticalMaster != "" && (o.NoMastery || o.Nick || o.Cleave != ""))
 }
 
 // Divine Strike (SRD 5.2.1 PDF p. 38, Blessed Strikes; adapted, see

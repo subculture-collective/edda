@@ -779,7 +779,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. Add +scroll:SCROLL-ID to cast True Strike from a Spell Scroll. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|speed|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. Add +scroll:SCROLL-ID to cast True Strike from a Spell Scroll. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
@@ -868,7 +868,7 @@ func validTerminalWeaponMode(mode string) bool {
 	}
 	for _, part := range strings.Split(mode, "+") {
 		switch part {
-		case "light", "nick", "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", srd521.KnockOutOption, "true-strike-normal", "true-strike-radiant":
+		case "light", "nick", srd521.SpeedOption, "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", srd521.KnockOutOption, "true-strike-normal", "true-strike-radiant":
 		default:
 			return false
 		}

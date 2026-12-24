@@ -54,6 +54,10 @@ const (
 	// Knock Out also ends when the target takes damage.
 	TurnEffectPoison   = "cunning-poison"
 	TurnEffectKnockOut = "cunning-knock-out"
+	// TurnEffectWound is a Sword of Wounding's wound: the target can't regain Hit
+	// Points (HealingBlocked) and makes a Constitution save at the end of each of
+	// its turns (Amount is its modifier), whose success ends it.
+	TurnEffectWound = "sword-of-wounding"
 	// TurnEffectDaze is Cunning Strike's Daze on a creature that failed its
 	// Constitution save: on its next turn it has only one of a move, an action
 	// or a Bonus Action (Budget.Dazed), and the record goes as that turn starts.

@@ -327,8 +327,8 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 	p, item := result.Preview, plan.Record
 	action := srd521.ItemActivation(item.ID)
 	if plan.FastHands {
-		if item.ID == srd521.RingOfJumpingID {
-			return "The ring already takes a Bonus Action."
+		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID {
+			return "It already takes a Bonus Action."
 		}
 		if reason := srd521.FastHandsObjectReason(sheet, true, item.ID, action); reason != "" {
 			return reason
@@ -376,6 +376,18 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		p.Options = []string{"Ring of Jumping: cast Jump on yourself, no slot or components. For 1 minute you can jump up to 30 feet once on each of your turns by spending 10 feet of movement."}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
 		cost("bonus")
+	case srd521.FlameTongueID:
+		if reason := srd521.FlamesReason(item.ItemFacts); reason != "" {
+			return reason
+		}
+		plan.Bonus, plan.Encounter = true, true
+		if magic, _ := srd521.ReadMagicItem(plan.Properties); magic.Lit {
+			p.Options = []string{item.Name + ": say its command word and its flames go out."}
+		} else {
+			p.Options = []string{item.Name + ": say its command word and flames engulf it: 2d6 extra Fire damage on each hit, until you put them out or put the weapon away."}
+		}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/" + srd521.FlameTongueID}
+		cost("bonus")
 	case srd521.SpellScrollID:
 		return scrollUseReason(pc, sheet, item, p)
 	default:
@@ -390,6 +402,8 @@ func noItemAction(properties []byte) string {
 	switch {
 	case !ok || !item.Playable():
 		return "Edda does not activate that item."
+	case item.NeedsAttunement() && !item.Armor() && !item.WornGear():
+		return "This item has no action: it works while you hold it and are attuned to it."
 	case item.NeedsAttunement():
 		return "This item has no action: it works while you wear it and are attuned to it."
 	case item.WornGear() || item.Armor():

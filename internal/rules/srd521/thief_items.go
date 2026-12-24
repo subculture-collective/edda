@@ -244,6 +244,11 @@ var attunableItems = sync.OnceValue(func() map[string]bool {
 			families[family] = true
 		}
 	}
+	for family, item := range weaponItems {
+		if item.attune {
+			families[family] = true
+		}
+	}
 	return families
 })
 

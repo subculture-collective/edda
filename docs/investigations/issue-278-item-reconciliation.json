@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 312,
-   "supported": 146,
-   "partial": 55
+   "unavailable": 296,
+   "supported": 154,
+   "partial": 63
   },
   "mechanic_keys": {
-   "unavailable": 903,
-   "partial": 244,
-   "supported": 188
+   "unavailable": 847,
+   "partial": 283,
+   "supported": 205
   }
  },
  "deduplication": {
@@ -440,19 +440,12 @@
     "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-1",
     "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-2",
     "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-3",
-    "srd-5.2.1:content/items/dragon-slayer/variant/standard",
-    "srd-5.2.1:content/items/giant-slayer/variant/standard",
     "srd-5.2.1:content/items/mace-of-disruption/variant/standard",
-    "srd-5.2.1:content/items/mace-of-smiting/variant/standard",
-    "srd-5.2.1:content/items/vicious-weapon/variant/standard",
     "srd-5.2.1:content/items/weapon-of-warning/variant/standard"
    ],
    "pages": [
     209,
-    219,
-    223,
     229,
-    250,
     253
    ]
   },
@@ -490,19 +483,13 @@
     "srd-5.2.1:content/items/berserker-axe/variant/standard",
     "srd-5.2.1:content/items/dagger-of-venom/variant/standard",
     "srd-5.2.1:content/items/mace-of-terror/variant/standard",
-    "srd-5.2.1:content/items/nine-lives-stealer/variant/standard",
-    "srd-5.2.1:content/items/scimitar-of-speed/variant/standard",
-    "srd-5.2.1:content/items/sword-of-life-stealing/variant/standard",
     "srd-5.2.1:content/items/sword-of-sharpness/variant/standard",
-    "srd-5.2.1:content/items/sword-of-wounding/variant/standard",
     "srd-5.2.1:content/items/vorpal-sword/variant/standard"
    ],
    "pages": [
     213,
     216,
     229,
-    233,
-    243,
     248,
     250
    ]
@@ -2873,7 +2860,27 @@
     "defense.transfer-bonus-to-armor-class",
     "effect.adjustment-lasts-until-next-turn"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": []
+   },
+   "gaps": [
+    "Moving its bonus to Armor Class is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I22",
@@ -3220,13 +3227,24 @@
     "damage.weapon-bonus",
     "damage.extra-3d6-against-dragons"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationSlayers"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/dust-of-disappearance/variant/standard",
@@ -4027,7 +4045,31 @@
     "damage.fire-2d6",
     "light.bright-40-dim-40"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem",
+     "internal/rules/srd521/weapon_items.go:FlamesReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/weapon_items_test.go:TestFlameTongueBurns",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationFlameTongue"
+    ]
+   },
+   "gaps": [
+    "Its light is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I20",
@@ -4074,7 +4116,31 @@
     "effect.extinguish-nonmagical-flames-30-feet",
     "item.once-per-hour"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/weapon_items_test.go:TestHeldWeaponEffects",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationNamedWeaponNeedsAttunement"
+    ]
+   },
+   "gaps": [
+    "Its light in freezing temperatures and its power to extinguish nonmagical flames are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I20",
@@ -4175,13 +4241,24 @@
     "save.strength-dc-15",
     "condition.prone"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationSlayers"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/glamoured-studded-leather/variant/standard",
@@ -4606,7 +4683,27 @@
     "save.advantage-spells-and-magical-effects",
     "aura.emanation-30-foot-paladin-17"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": []
+   },
+   "gaps": [
+    "Its Emanation, which gives Advantage on saving throws against magic, is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I22",
@@ -5449,7 +5546,29 @@
     "condition.frightened",
     "light.bright-20-dim-20"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationMaceOfDisruption"
+    ]
+   },
+   "gaps": [
+    "Its light is not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I19",
@@ -5471,13 +5590,24 @@
     "damage.bludgeoning-14-on-construct-natural-20",
     "effect.construct-destroyed-at-25-hit-points"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationMaceOfSmiting"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/mace-of-terror/variant/standard",
@@ -5830,13 +5960,27 @@
     "effect.constructs-and-undead-succeed",
     "effect.loses-property-without-charges"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I21",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationNineLivesStealer"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/oathbow/variant/standard",
@@ -7671,13 +7815,29 @@
     "bonus.attack-and-damage-2",
     "attack.bonus-action-attack"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I21",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem",
+     "internal/rules/srd521/weapon_items.go:SpeedAttackReason"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/weapon_items_test.go:TestSpeedAttackEntry",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationScimitarOfSpeed"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/sending-stones/variant/standard",
@@ -8924,13 +9084,27 @@
     "damage.extra-15-necrotic-on-natural-20",
     "hit-points.temporary-equal-to-necrotic-damage"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I21",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationSwordOfLifeStealing"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/sword-of-sharpness/variant/standard",
@@ -8946,7 +9120,27 @@
     "damage.extra-14-slashing-on-natural-20",
     "condition.exhaustion"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": []
+   },
+   "gaps": [
+    "The Exhaustion level it gives and its maximized damage against objects are not played."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I21",
@@ -8970,13 +9164,27 @@
     "duration.1-hour",
     "save.repeat-at-turn-end"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I21",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationSwordOfWounding"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/talisman-of-pure-good/variant/standard",
@@ -9204,13 +9412,24 @@
     "item.magic-weapon",
     "damage.extra-2d6-of-weapon-type"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationViciousWeapon"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/vorpal-sword/variant/standard",
@@ -9228,7 +9447,32 @@
     "damage.extra-30-slashing-when-head-kept",
     "resistance.legendary-resistance-avoids-head-loss"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem",
+     "internal/rules/srd521/weapon_items.go:Beheads",
+     "internal/rules/srd521/weapon_items.go:ApplyVorpal"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/weapon_items_test.go:TestVorpalSwordSevers",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationVorpalSword"
+    ]
+   },
+   "gaps": [
+    "No creature uses Legendary Resistance to keep its head: Edda plays no foe that has it."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I21",
@@ -9753,7 +9997,29 @@
     "roll.initiative-advantage",
     "aura.allies-within-30-feet"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
+     "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
+     "internal/engine/weapon_item.go:startWeaponItem",
+     "internal/engine/weapon_item.go:rollWeaponItem",
+     "internal/rules/srd521/magic_items.go:applyWornItems"
+    ],
+    "tests": [
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
+     "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
+     "internal/rules/srd521/weapon_items_test.go:TestHeldWeaponEffects",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": []
+   },
+   "gaps": [
+    "Its alarm that wakes sleepers and the Advantage it gives allies are not played, and it works only while held."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I19",
@@ -16687,7 +16953,7 @@
    ]
   },
   "action.bonus": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flame-tongue/variant/standard",
     "pipes-of-the-sewers/variant/standard"
@@ -17637,13 +17903,11 @@
    ]
   },
   "attack.bonus-action-attack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scimitar-of-speed/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "attack.claw-melee": {
    "status": "unavailable",
@@ -17774,7 +18038,7 @@
    ]
   },
   "attack.weapon-bonus": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "berserker-axe/variant/standard",
     "dagger-of-venom/variant/standard",
@@ -17783,12 +18047,11 @@
    ],
    "owners": [
     "I21",
-    "I19",
     "I20"
    ]
   },
   "attack.weapon-bonus-3": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "defender/variant/standard"
    ],
@@ -17833,7 +18096,7 @@
    ]
   },
   "attunement.paladin": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "holy-avenger/variant/standard"
    ],
@@ -17876,7 +18139,7 @@
    ]
   },
   "aura.allies-within-30-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weapon-of-warning/variant/standard"
    ],
@@ -17885,7 +18148,7 @@
    ]
   },
   "aura.emanation-10-foot": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "holy-avenger/variant/standard"
    ],
@@ -17894,7 +18157,7 @@
    ]
   },
   "aura.emanation-30-foot-paladin-17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "holy-avenger/variant/standard"
    ],
@@ -17921,7 +18184,7 @@
    ]
   },
   "bonus.attack-and-damage-1": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "energy-bow/variant/standard",
     "giant-slayer/variant/standard",
@@ -17931,7 +18194,6 @@
    ],
    "owners": [
     "I20",
-    "I19",
     "I22"
    ]
   },
@@ -17948,7 +18210,6 @@
     "sun-blade/variant/standard"
    ],
    "owners": [
-    "I21",
     "I22",
     "I26",
     "I25",
@@ -17956,7 +18217,7 @@
    ]
   },
   "bonus.attack-and-damage-3": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "holy-avenger/variant/standard",
     "rod-of-lordly-might/variant/standard",
@@ -17979,13 +18240,11 @@
    "owners": []
   },
   "bonus.construct-3": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mace-of-smiting/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "bonus.saving-throw-1": {
    "status": "unavailable",
@@ -18467,7 +18726,7 @@
    ]
   },
   "condition.exhaustion": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-x-ray-vision/variant/standard",
     "sword-of-sharpness/variant/standard"
@@ -18487,7 +18746,7 @@
    ]
   },
   "condition.frightened": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mace-of-disruption/variant/standard",
     "mace-of-terror/variant/standard",
@@ -18564,7 +18823,7 @@
    ]
   },
   "condition.prone": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "decanter-of-endless-water/variant/standard",
     "giant-slayer/variant/standard",
@@ -18573,7 +18832,6 @@
    ],
    "owners": [
     "I39",
-    "I19",
     "I18",
     "I20"
    ]
@@ -20185,13 +20443,11 @@
    ]
   },
   "damage.bludgeoning-14-on-construct-natural-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mace-of-smiting/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.bludgeoning-1d4": {
    "status": "unavailable",
@@ -20203,13 +20459,11 @@
    ]
   },
   "damage.bludgeoning-7-on-natural-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mace-of-smiting/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.burning-area-5-fire": {
    "status": "unavailable",
@@ -20224,7 +20478,7 @@
    ]
   },
   "damage.cold-1d6": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "frost-brand/variant/standard"
    ],
@@ -20251,7 +20505,7 @@
    ]
   },
   "damage.extra-14-slashing-on-natural-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "sword-of-sharpness/variant/standard"
    ],
@@ -20260,13 +20514,11 @@
    ]
   },
   "damage.extra-15-necrotic-on-natural-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sword-of-life-stealing/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "damage.extra-1d6-per-extra-bead": {
    "status": "unavailable",
@@ -20305,13 +20557,11 @@
    ]
   },
   "damage.extra-2d6-against-giants": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-slayer/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.extra-2d6-lightning": {
    "status": "unavailable",
@@ -20323,25 +20573,21 @@
    ]
   },
   "damage.extra-2d6-necrotic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sword-of-wounding/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "damage.extra-2d6-of-weapon-type": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "vicious-weapon/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.extra-30-slashing-when-head-kept": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "vorpal-sword/variant/standard"
    ],
@@ -20359,13 +20605,11 @@
    ]
   },
   "damage.extra-3d6-against-dragons": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dragon-slayer/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.extra-3d8-thunder-to-objects": {
    "status": "unavailable",
@@ -20452,7 +20696,7 @@
    ]
   },
   "damage.fire-2d6": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flame-tongue/variant/standard"
    ],
@@ -20545,7 +20789,7 @@
    ]
   },
   "damage.ignore-slashing-resistance": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "vorpal-sword/variant/standard"
    ],
@@ -20590,7 +20834,7 @@
    ]
   },
   "damage.maximize-weapon-dice-against-objects": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "sword-of-sharpness/variant/standard"
    ],
@@ -20653,7 +20897,7 @@
    ]
   },
   "damage.radiant-2d10-fiend-undead": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "holy-avenger/variant/standard"
    ],
@@ -20662,7 +20906,7 @@
    ]
   },
   "damage.radiant-2d6": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mace-of-disruption/variant/standard"
    ],
@@ -20789,7 +21033,7 @@
    "owners": []
   },
   "damage.weapon-bonus": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "berserker-axe/variant/standard",
     "dagger-of-venom/variant/standard",
@@ -20798,12 +21042,11 @@
    ],
    "owners": [
     "I21",
-    "I19",
     "I20"
    ]
   },
   "damage.weapon-bonus-3": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "defender/variant/standard"
    ],
@@ -21128,7 +21371,7 @@
    ]
   },
   "defense.transfer-bonus-to-armor-class": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "defender/variant/standard"
    ],
@@ -21223,7 +21466,7 @@
    "owners": []
   },
   "duration.1-hour": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "oil-of-etherealness/variant/standard",
     "philter-of-love/variant/standard",
@@ -21251,7 +21494,6 @@
     "I31",
     "I25",
     "I41",
-    "I21",
     "I34"
    ]
   },
@@ -21414,7 +21656,7 @@
    ]
   },
   "effect.adjustment-lasts-until-next-turn": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "defender/variant/standard"
    ],
@@ -21450,34 +21692,28 @@
    ]
   },
   "effect.cannot-regain-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sword-of-wounding/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "effect.construct-destroyed-at-25-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mace-of-smiting/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "effect.constructs-and-undead-succeed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "nine-lives-stealer/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "effect.destroyed-at-25-hit-points": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mace-of-disruption/variant/standard"
    ],
@@ -21604,7 +21840,7 @@
    ]
   },
   "effect.extinguish-nonmagical-flames-30-feet": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "frost-brand/variant/standard"
    ],
@@ -21724,13 +21960,11 @@
    ]
   },
   "effect.loses-property-without-charges": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "nine-lives-stealer/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "effect.no-aging": {
    "status": "unavailable",
@@ -21836,7 +22070,7 @@
    ]
   },
   "effect.sever-head-on-natural-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "vorpal-sword/variant/standard"
    ],
@@ -21845,13 +22079,11 @@
    ]
   },
   "effect.slain-instantly": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "nine-lives-stealer/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "effect.strong-wind-disperses-after-1-minute": {
    "status": "unavailable",
@@ -21935,7 +22167,7 @@
    ]
   },
   "effect.wake-natural-sleepers-at-combat-start": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weapon-of-warning/variant/standard"
    ],
@@ -22098,13 +22330,11 @@
    ]
   },
   "hit-points.temporary-equal-to-necrotic-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sword-of-life-stealing/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "immunity.24-hours-after-success": {
    "status": "unavailable",
@@ -22789,13 +23019,11 @@
    ]
   },
   "item.charges-1d8-plus-1": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "nine-lives-stealer/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "item.climbing-pole": {
    "status": "unavailable",
@@ -22807,7 +23035,7 @@
    ]
   },
   "item.command-word": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "carpet-of-flying/variant/standard",
     "flame-tongue/variant/standard",
@@ -23943,7 +24171,7 @@
    ]
   },
   "item.once-per-hour": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "frost-brand/variant/standard"
    ],
@@ -24725,7 +24953,7 @@
    ]
   },
   "light.bright-10-dim-10": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "frost-brand/variant/standard",
     "helm-of-brilliance/variant/standard"
@@ -24736,7 +24964,7 @@
    ]
   },
   "light.bright-20-dim-20": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "energy-bow/variant/standard",
     "mace-of-disruption/variant/standard"
@@ -24767,7 +24995,7 @@
    ]
   },
   "light.bright-40-dim-40": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "flame-tongue/variant/standard"
    ],
@@ -26397,7 +26625,7 @@
    ]
   },
   "resistance.legendary-resistance-avoids-head-loss": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "vorpal-sword/variant/standard"
    ],
@@ -26406,7 +26634,7 @@
    ]
   },
   "roll.initiative-advantage": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "weapon-of-warning/variant/standard"
    ],
@@ -26474,7 +26702,7 @@
    ]
   },
   "save.advantage-spells-and-magical-effects": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "holy-avenger/variant/standard"
    ],
@@ -26690,14 +26918,12 @@
    ]
   },
   "save.repeat-at-turn-end": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sword-of-wounding/variant/standard",
     "wand-of-paralysis/variant/standard"
    ],
-   "owners": [
-    "I21"
-   ]
+   "owners": []
   },
   "save.repeat-end-of-turn": {
    "status": "unavailable",
@@ -26729,19 +26955,18 @@
    ]
   },
   "save.strength-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "energy-bow/variant/standard",
     "giant-slayer/variant/standard",
     "thunderous-greatclub/variant/standard"
    ],
    "owners": [
-    "I20",
-    "I19"
+    "I20"
    ]
   },
   "save.wisdom-dc-15": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "berserker-axe/variant/standard",
     "mace-of-disruption/variant/standard",
@@ -28325,7 +28550,7 @@
    ]
   },
   "target.fiend-or-undead": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mace-of-disruption/variant/standard"
    ],

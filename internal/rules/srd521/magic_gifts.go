@@ -170,8 +170,11 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 			return MagicGift{}, true, fmt.Errorf("name the giant, such as Belt of Hill Giant Strength")
 		case SpellScrollID:
 			return MagicGift{}, true, fmt.Errorf("name the scroll's spell, such as Spell Scroll of Fireball")
-		case magicWeaponFamily, magicArmorFamily:
+		case MagicWeaponFamily, magicArmorFamily:
 			return MagicGift{}, true, fmt.Errorf("name what it is made from, such as +1 Longsword or +1 Chain Mail")
+		}
+		if example := weaponItemExample(listing.family); example != "" {
+			return MagicGift{}, true, fmt.Errorf("name the weapon it is, such as %s", example)
 		}
 		return MagicGift{}, true, fmt.Errorf("Edda doesn't play the %s yet, so it can't be given", listing.Name)
 	}
@@ -184,12 +187,13 @@ func PlayedMagicItems() string {
 	names := []string{
 		"+1, +2 or +3 and a weapon, a suit of armor, a Shield or Wand of the War Mage (+1 Longsword)", "Mithral or Adamantine and a suit of armor (Mithral Chain Mail)", "Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing",
 		"Greater, Superior or Supreme Healing Potion", "Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once", "Belt of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength",
+		"a named weapon: " + weaponItemNames() + ", or the same with another weapon the item can be made from",
 	}
 	gifts, _ := magicGifts()
 	single := map[string]bool{}
 	for _, gift := range gifts {
 		item := gift.Item
-		if item.Name == item.Listing.Name && gift.Permanent() && item.Family != GiantStrengthBeltID && item.Family != magicWeaponFamily {
+		if item.Name == item.Listing.Name && gift.Permanent() && item.Family != GiantStrengthBeltID && item.Family != MagicWeaponFamily {
 			single[item.Name] = true
 		}
 	}

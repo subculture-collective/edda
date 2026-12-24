@@ -47,6 +47,10 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.cunningRepeat(ctx, encounter, t); err != nil {
 				return err
 			}
+		case combat.TurnEffectWound:
+			if err := r.woundRepeat(encounter, t); err != nil {
+				return err
+			}
 		case combat.TurnEffectDaze:
 			encounter.EndTurnEffect(t.ID, t.TargetID)
 			encounter.Budget.Dazed = true
@@ -570,6 +574,30 @@ func (r *emanationRun) cunningRepeat(ctx context.Context, encounter *combat.Enco
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s saving throw: %s ends on it.", a.Name, t.Ability, t.Spell)
 	} else {
 		receipt.Reason = fmt.Sprintf("%s fails the repeated %s saving throw: %s continues.", a.Name, t.Ability, t.Spell)
+	}
+	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// woundRepeat is the save of a creature wounded by a Sword of Wounding at the
+// end of its turn: a success lets it regain Hit Points again.
+func (r *emanationRun) woundRepeat(encounter *combat.Encounter, t combat.TurnEffect) error {
+	a := encounterActor(encounter, t.TargetID)
+	if a == nil {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		return nil
+	}
+	save := srd521.AreaSave{DC: t.DC, Modifier: t.Amount, AutoFail: a.Conditions.AutoFailsSave(t.Ability), Bane: encounter.BaneOn(t.TargetID), Disadvantage: a.TakeStaggered() || encounter.CursedSave(t.TargetID, t.Ability), Advantage: t.Choice == srd521.MagicResistanceAdvantage}
+	saved, err := save.Resolve(r.dice)
+	if err != nil {
+		return err
+	}
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: t.ID, Spell: t.Spell, CreatureID: t.TargetID.String(), Creature: a.Name, Trigger: srd521.ZoneTurnEnd, Success: saved, SourceIDs: []string{"srd-5.2.1:content/items/" + srd521.SwordOfWoundingID}}
+	if saved {
+		encounter.EndTurnEffect(t.ID, t.TargetID)
+		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Constitution saving throw: it can regain Hit Points again.", a.Name)
+	} else {
+		receipt.Reason = fmt.Sprintf("%s fails the repeated Constitution saving throw and still can't regain Hit Points.", a.Name)
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil

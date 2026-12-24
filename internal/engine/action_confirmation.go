@@ -1370,7 +1370,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				attack.SourceIDs = append(attack.SourceIDs, scroll.SourceIDs...)
 			}
 		}
-		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack {
+		if kind := game.SpendKind(request.Intent); kind == combat.EncounterLightAttack || kind == combat.EncounterNickAttack || kind == combat.EncounterSpeedAttack {
 			narrative = text
 		}
 		if request.Intent.Kind == combat.EncounterReact && damaged != nil {

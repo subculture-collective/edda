@@ -246,7 +246,7 @@ func TestIntegrationStoryGivesMagicItems(t *testing.T) {
 		"a second lasting item": {gives("Cloak of Protection", 1), "one for each level"},
 		"too rare":              {gives("Bracers of Defense", 1), "level 5 or higher"},
 		"too many potions":      {gives("Greater Healing Potion", 3), "at most 2"},
-		"not played":            {gives("Flame Tongue", 1), "doesn't play"},
+		"not played":            {gives("Apparatus of the Crab", 1), "doesn't play"},
 		"as a story object":     {uses(domain.GiveItemTool, map[string]any{"name": "Cloak of Protection", "description": "Grey wool.", "reason": "Found"}), "give it as equipment"},
 	} {
 		t.Run(name, func(t *testing.T) {

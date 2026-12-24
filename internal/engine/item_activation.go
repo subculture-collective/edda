@@ -147,6 +147,20 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.Jump = &jump
 		r.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
 		r.Reason = fmt.Sprintf("%s casts Jump from the Ring of Jumping: for 1 minute, once on each turn, a jump of up to 30 feet for 10 feet of movement.", pc.Name)
+	case item.ID == srd521.FlameTongueID:
+		if srd521.FlamesReason(item.ItemFacts) != "" {
+			return nil, ErrActionRefresh
+		}
+		magic, _ := srd521.ReadMagicItem(plan.Properties)
+		lit := !magic.Lit
+		if err := setItemProperties(ctx, tx, campaignID, pc.ID, plan.ItemID, map[string]any{srd521.ItemLitKey: lit}); err != nil {
+			return nil, err
+		}
+		r.Lit, r.SourceIDs = &lit, []string{"srd-5.2.1:content/items/" + srd521.FlameTongueID}
+		r.Reason = fmt.Sprintf("%s says the command word, and the %s goes out.", pc.Name, item.Name)
+		if lit {
+			r.Reason = fmt.Sprintf("%s says the command word, and flames engulf the %s: 2d6 extra Fire damage on each hit.", pc.Name, item.Name)
+		}
 	default:
 		return nil, ErrActionRefresh
 	}

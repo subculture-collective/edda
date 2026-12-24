@@ -88,9 +88,10 @@ const cunningChoices = (has: (id: string, playable?: boolean) => boolean) => {
 // Force damage from a Shillelagh the sheet can cast, the Boon of Irresistible
 // Offense's Overwhelming Strike, the Boon of Combat Prowess's Peerless Aim, a
 // Versatile weapon in two hands, a Thrown weapon thrown and, with a Light weapon,
-// the Light property's extra attack (with Nick, part of the Attack action).
+// the Light property's extra attack (with Nick, part of the Attack action), and a
+// Scimitar of Speed's Bonus Action attack.
 // The server checks each.
-const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon = '', shillelagh = false) => {
+const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon = '', shillelagh = false, magic = '') => {
   const has = (id: string, playable = true) => capabilities.some(c => c.id === id && (c.playable || !playable));
   return [
     ['', ''],
@@ -104,6 +105,7 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
     ...(thrownWeapons.includes(weapon) ? [['+throw', ', thrown at its Thrown range']] : []),
     ...(lightWeapons.includes(weapon) ? [['+light', ', the Light extra attack (Bonus Action)']] : []),
     ...(nickWeapons.includes(weapon) && has('weapon-mastery', false) ? [['+nick', ', the Light extra attack with Nick (part of the Attack action)']] : []),
+    ...(magic === 'scimitar-of-speed' ? [['+speed', ', with your Bonus Action']] : []),
   ];
 };
 // The attacks that may knock a creature out instead of killing it: weapon
@@ -286,7 +288,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const weapons = inventory.data?.filter(item => item.item_type === 'weapon' && isHandItem(item)) ?? [];
   const equippedWeapons = weapons.filter(item => item.equipped);
   const canShillelagh = !!sheet.spellcasting?.spells.some(spell => spell.id === 'shillelagh');
-  const attackOptions = (item: ItemResponse) => weaponChoices(sheet.capabilities, weaponSlug(item.properties), canShillelagh).map(([suffix, label]) => <option key={item.id + suffix} value={`martial-attack:${item.id}${suffix}`}>{item.name}{label}</option>);
+  const attackOptions = (item: ItemResponse) => weaponChoices(sheet.capabilities, weaponSlug(item.properties), canShillelagh, item.magic_item?.id).map(([suffix, label]) => <option key={item.id + suffix} value={`martial-attack:${item.id}${suffix}`}>{item.name}{label}</option>);
   // The slot levels that have a slot left, for a Reaction spell.
   const rebukeSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
   // Detect Magic's Magic Initiate free use has no slot level to choose.

@@ -260,6 +260,8 @@ type ItemReceipt struct {
 	// MagicSensed says whether a Detect Magic from the item senses magic.
 	MagicSensed *bool         `json:"magic_sensed,omitempty"`
 	Jump        *RangerEffect `json:"jump,omitempty"`
+	// Lit says whether a Flame Tongue burns now.
+	Lit *bool `json:"lit,omitempty"`
 	// Recharges are the wand charges dawn gave back while the hour passed.
 	Recharges []ItemRecharge `json:"recharges,omitempty"`
 	Reason    string         `json:"reason"`

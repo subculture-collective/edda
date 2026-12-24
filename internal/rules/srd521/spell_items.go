@@ -540,6 +540,9 @@ func (i spellItem) gives() string {
 // class.
 func CanAttuneTo(sheet *CharacterSheet, id string) string {
 	item := spellItems[id]
+	if w, ok := weaponItems[id]; ok {
+		item.classes = w.classes
+	}
 	switch {
 	case (item.caster || id == WandOfTheWarMageID) && !castsOwnSpells(sheet):
 		return "Only a spellcaster can attune to the " + itemLabel(id) + "."

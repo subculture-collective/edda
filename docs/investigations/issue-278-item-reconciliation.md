@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 146 | 55 | 312 | 513 |
-| Mechanic keys | 188 | 244 | 903 | 1,335 |
+| Variants | 154 | 63 | 296 | 513 |
+| Mechanic keys | 205 | 283 | 847 | 1,335 |
 
 What runs today:
 
@@ -81,7 +81,9 @@ What runs today:
     Languages, Medallion of Thoughts, Rings of Animal Influence, Swimming and Water
     Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
     Elvenkind, Eyes of the Eagle, Gloves of Thievery, Goggles of Night, the
-    Luckstone and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
+    Luckstone, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
+    Nine Lives Stealer, Scimitar of Speed, the Swords of Life Stealing and Wounding,
+    and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
     can copy it into a spellbook. A spell Edda doesn't play yet stays with that
     spell's own item;
   - partial, because the damage type must be recorded on the item: Ring of
@@ -94,6 +96,9 @@ What runs today:
     of Shielding, Periapt of Proof against Poison, Robe of Stars, and the Ioun
     Stones of Agility, Awareness, Insight, Intellect, Leadership, Protection and
     Strength;
+  - partial because they are weapons that lack one of their properties: Defender,
+    Flame Tongue, Frost Brand, Holy Avenger, Mace of Disruption, Sword of Sharpness,
+    Vorpal Sword and Weapon of Warning;
   - partial for other gaps: Wand of Magic Detection.
 
 - **Equipment packs and clothing** (I14). Unpacking consumes one pack and grants its listed stacks in the same transaction. Clothing traits describe admission requirements without granting entry. Scholar’s Pack still needs Warlock qualification (#1724).
