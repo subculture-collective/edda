@@ -945,18 +945,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = "You command your Draconic Spirit to " + request.Intent.EntryID + " on its next turn. This costs no action."
 	} else if request.Intent.Kind == combat.EncounterCommandUndead {
 		// The Bonus Action was spent above.
-		commanded := game.CommandableSummons(encounter, pc.ID)
-		if len(commanded) == 0 {
+		source, command, ok := srd521.UndeadCommand(request.Intent.EntryID)
+		spell, _ := srd521.CohortSpellByID(source)
+		commanded := game.CommandableSummons(encounter, pc.ID, source)
+		if !ok || len(commanded) == 0 {
 			return nil, ErrActionRefresh
 		}
 		ids, names := []uuid.UUID{}, []string{}
 		for _, a := range commanded {
 			ids, names = append(ids, a.ID), append(names, a.Name)
 		}
-		encounter.Command(ids, request.Intent.EntryID)
-		tool, label = "srd_encounter", "Animate Dead command"
+		encounter.Command(ids, command)
+		tool, label = "srd_encounter", spell.Label+" command"
 		what := "attacks a foe ruled within 5 feet of it on each of its turns"
-		if request.Intent.EntryID == srd521.SummonCommandDodge {
+		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action on each of its turns"
 		}
 		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done it %s.", strings.Join(names, ", "), what)
@@ -1717,7 +1719,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += fmt.Sprintf(" Speed %d to %d feet.", equipment.SpeedBefore, equipment.SpeedAfter)
 		}
 		if equipment.Expired != nil {
-			narrative += " " + srd521.ConcentrationLabel(equipment.Expired.Spell) + " expired."
+			narrative += " " + equipment.Expired.ExpiryNote()
 		}
 	} else if srd521.IsCreationChoice(request.Intent.Kind) {
 		choice, err := confirmCreationChoice(ctx, tx, campaignID, pc, prepared, dice)
@@ -2887,7 +2889,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			if c := envelope.Build.Casting; c != nil && c.Concentration != nil && c.Concentration.ExpiresAt <= now {
-				expiry := &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: srd521.ConcentrationLabel(c.Concentration.Spell) + " expired.", Before: c.Concentration, TimeBefore: prepared.Clock, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{"srd-5.2.1:content/spells/" + c.Concentration.Spell}}
+				expiry := &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: c.Concentration.ExpiryNote(), Before: c.Concentration, TimeBefore: prepared.Clock, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{"srd-5.2.1:content/spells/" + c.Concentration.Spell}}
+				if activeEncounter(encounter) {
+					// The fight plays what the spell leaves behind.
+					expiry.Reason = srd521.ConcentrationLabel(c.Concentration.Spell) + " expired."
+				}
 				c.Concentration = nil
 				if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, hp); err != nil {
 					return nil, err

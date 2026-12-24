@@ -50,6 +50,10 @@ const (
 	// Wisdom save: it dances comically until the end of its next turn and spends
 	// all its movement dancing in place (EncounterActor.Dancing, a Speed of 0).
 	TurnEffectDance = "irresistible-dance"
+	// TurnEffectRottingFist is a Mummy's curse on a creature other than a
+	// character: it can't regain Hit Points until the curse ends. A character
+	// keeps its curse outside encounters too (srd521.Curse).
+	TurnEffectRottingFist = "rotting-fist"
 )
 
 // replaceTurnEffect ends the creature's earlier effect of kind: the spell

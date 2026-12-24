@@ -14,9 +14,11 @@ import (
 const mummyGroupNote = "The Mummy takes no action: Edda supports its Dreadful Glare and Multiattack only against one character alone."
 
 type mummyGlareReceipt struct {
-	Save    srd521.SaveRoll `json:"save"`
-	Outcome string          `json:"outcome"`
-	Source  string          `json:"source"`
+	Save srd521.SaveRoll `json:"save"`
+	// Target is the foe a Mummy on the player's side used it on.
+	Target  string `json:"target,omitempty"`
+	Outcome string `json:"outcome"`
+	Source  string `json:"source"`
 }
 
 // mummyGlare uses Dreadful Glare on the player: as the Mummy's Action, or with
@@ -31,13 +33,8 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 		return nil
 	}
 	mummy := e.Active().ID
-	now, err := r.now(ctx, e)
+	immune, err := r.glareImmune(ctx, e, mummy, target)
 	if err != nil {
-		return err
-	}
-	var immune bool
-	if err = r.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM srd521_mummy_glare_immunities WHERE campaign_id=$1
-	    AND source_id=$2 AND recipient_id=$3 AND expires_at>$4)`, r.campaignID, mummy, target, now).Scan(&immune); err != nil {
 		return err
 	}
 	if immune {
@@ -61,13 +58,65 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 	if err != nil {
 		return err
 	}
+	return r.glareSave(ctx, e, mummy, target, "", saver)
+}
+
+// allyGlare is the Dreadful Glare of a Mummy that fights for the player, as the
+// part of its Multiattack that follows its Fists: on the foe it struck, or when
+// that one fell on another beside it.
+func (r *emanationRun) allyGlare(ctx context.Context, e *combat.Encounter, mummy, struck uuid.UUID) error {
+	foe := encounterActor(e, struck)
+	if foe == nil || !foe.Standing() {
+		foe = e.EngagedFoe(mummy)
+	}
+	if !activeEncounter(e) || foe == nil || !e.CanSee(mummy, foe.ID) {
+		return nil
+	}
+	immune, err := r.glareImmune(ctx, e, mummy, foe.ID)
+	if err != nil || immune {
+		return err
+	}
+	saver, err := statBlockSaver(ctx, r.tx, r.campaignID, mummy, foe, "wisdom", srd521.MummyGlareDC, e)
+	if err != nil {
+		return err
+	}
+	if saver == nil {
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Dreadful Glare needs a supported Wisdom save of %s.", foe.Name))
+		return nil
+	}
+	return r.glareSave(ctx, e, mummy, foe.ID, foe.Name, saver)
+}
+
+// glareImmune reports a creature that succeeded on its save against this Mummy's
+// Dreadful Glare within the last 24 hours.
+func (r *emanationRun) glareImmune(ctx context.Context, e *combat.Encounter, mummy, target uuid.UUID) (immune bool, err error) {
+	now, err := r.now(ctx, e)
+	if err != nil {
+		return false, err
+	}
+	err = r.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM srd521_mummy_glare_immunities WHERE campaign_id=$1
+	    AND source_id=$2 AND recipient_id=$3 AND expires_at>$4)`, r.campaignID, mummy, target, now).Scan(&immune)
+	return immune, err
+}
+
+// glareSave makes the save of a creature Dreadful Glare is used on: name is a foe's,
+// or empty for the player.
+func (r *emanationRun) glareSave(ctx context.Context, e *combat.Encounter, mummy, target uuid.UUID, name string, saver *areaSaver) error {
+	now, err := r.now(ctx, e)
+	if err != nil {
+		return err
+	}
 	saver.against(srd521.ConditionFrightened)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
 	}
-	receipt := mummyGlareReceipt{Save: save, Outcome: "immune-to-condition", Source: srd521.MummyGlareSource}
-	note := fmt.Sprintf("Dreadful Glare: Wisdom saving throw %d against DC %d%s.", save.Total, save.DC, saver.from())
+	receipt := mummyGlareReceipt{Save: save, Target: name, Outcome: "immune-to-condition", Source: srd521.MummyGlareSource}
+	note := "Dreadful Glare: "
+	if name != "" {
+		note = "Dreadful Glare on " + name + ": "
+	}
+	note += fmt.Sprintf("Wisdom saving throw %d against DC %d%s.", save.Total, save.DC, saver.from())
 	if save.Success {
 		if _, err = r.tx.Exec(ctx, `INSERT INTO srd521_mummy_glare_immunities(campaign_id,source_id,recipient_id,expires_at)
 		        VALUES($1,$2,$3,$4) ON CONFLICT(campaign_id,source_id,recipient_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,
@@ -77,7 +126,7 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 		receipt.Outcome = "immune-to-this-mummy"
 		note += " Success: immune to this Mummy’s Dreadful Glare for 24 hours."
 	} else {
-		instance := srd521.ConditionInstance{ID: "mummy-glare:" + r.actionID.String(), Condition: srd521.ConditionFrightened, Source: srd521.MummyGlareSource, Creator: mummy.String()}
+		instance := srd521.ConditionInstance{ID: "mummy-glare:" + uuid.NewString(), Condition: srd521.ConditionFrightened, Source: srd521.MummyGlareSource, Creator: mummy.String()}
 		applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, target, e, instance, r.dice)
 		if err != nil {
 			return err
@@ -92,6 +141,20 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 	}
 	r.mummyGlareSaves = append(r.mummyGlareSaves, receipt)
 	r.areaNotes = append(r.areaNotes, note)
+	return nil
+}
+
+// npcRottingFist is what a Rotting Fist that hit does to a creature other than the
+// player: one it dropped to 0 Hit Points is dust, and any other is cursed.
+func npcRottingFist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e *combat.Encounter, mummy, target uuid.UUID, hp int, attack *srd521.AttackReceipt) error {
+	if hp <= 0 {
+		attack.Condition = srd521.RottingFistDust
+		return dustCreature(ctx, tx, campaignID, target)
+	}
+	attack.Condition = srd521.RottingFistHeld
+	if e.CurseRotting(target, mummy) {
+		attack.Condition = srd521.RottingFistCursed
+	}
 	return nil
 }
 

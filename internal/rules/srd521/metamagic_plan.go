@@ -89,6 +89,9 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 		if !attacks && !(hasArea && len(area.Damage) > 0) {
 			return spell.Label + " rolls no damage."
 		}
+		if area.Waits {
+			return spell.Label + " rolls no damage as you cast it."
+		}
 	case "seeking-spell":
 		if !attacks {
 			return spell.Label + " has no attack roll."

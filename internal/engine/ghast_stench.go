@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
@@ -44,12 +45,17 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 			}
 		}
 	}
-	for _, source := range e.Foes() {
-		if source.ID == actor.ID || source.HP <= 0 {
+	for _, source := range e.Actors {
+		if source.Player || source.ID == actor.ID || source.HP <= 0 {
 			continue
 		}
 		record := e.RosterOf(source.ID)
 		if record == nil || record.Slug != srd521.FoeGhast {
+			continue
+		}
+		// The undead beside a Ghast the player raised make no save that can't
+		// matter.
+		if facts, ok := e.FactsOf(actor.ID); ok && source.Ally && slices.ContainsFunc(game.MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}.ConditionImmunities(), func(name string) bool { return strings.EqualFold(name, srd521.ConditionPoisoned) }) {
 			continue
 		}
 		if _, err := record.Record(); err != nil {
@@ -57,6 +63,11 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		}
 		near, authoritative := ghastStenchNear(e, actor, source.ID)
 		if !authoritative {
+			// A Ghast the player raised holds its turn while no foe is ruled beside
+			// it, so only a ruling that a move made stale is worth a question.
+			if within, err := e.Within5(actor.ID, source.ID); source.Ally && (err != nil || !within) {
+				continue
+			}
 			r.areaNotes = append(r.areaNotes, "Ghast Stench needs a current position ruling for this creature.")
 			continue
 		}
@@ -92,6 +103,8 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		who := "A creature"
 		if actor.Player {
 			who = "You"
+		} else if source.Ally && actor.Hidden == nil {
+			who = actor.Name
 		}
 		line := fmt.Sprintf("Ghast Stench: %s rolled %d against Constitution save DC %d%s.", who, roll.Total, roll.DC, saver.from())
 		if roll.Success {

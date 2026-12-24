@@ -72,6 +72,7 @@ var spellComponents = []SpellComponent{
 	{ID: SilverRodID, Name: "Silver rod", MinGP: SilverRodMinGP, Valuable: true, aliases: []string{"Rod of silver"}},
 	{ID: StatuetteID, Name: "Statuette", MinGP: StatuetteMinGP, Valuable: true, aliases: []string{"Statuette of the target", "Carved statuette"}},
 	{ID: SelfStatuetteID, Name: "Statuette of yourself", MinGP: ProjectImageStatuette, Valuable: true, aliases: []string{"Statuette of the caster", "Statuette of the character"}},
+	{ID: BlackOnyxID, Name: "Black onyx", MinGP: BlackOnyxMinGP, Valuable: true, aliases: []string{"Onyx", "Black onyx stone", "Onyx stone"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
 
@@ -128,6 +129,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	PlaneShiftSpell:         {{ForkedRodID, ForkedRodMinGP, 1}},
 	ProjectImageSpell:       {{SelfStatuetteID, ProjectImageStatuette, 1}},
 	ImprisonmentSpell:       {{StatuetteID, StatuetteMinGP, 1}},
+	CreateUndeadSpell:       {{BlackOnyxID, BlackOnyxMinGP, 1}},
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 

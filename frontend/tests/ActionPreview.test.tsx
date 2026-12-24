@@ -1033,6 +1033,23 @@ it('offers the Animate Dead command only to a caster with the spell', async () =
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value)).not.toContain('combat-command-undead:attack');
 });
 
+// Create Undead has a command of its own, and undead that obey the character
+// keep theirs when the spell has left the sheet.
+it('offers the command of each spell whose undead obey the caster', async () => {
+  const options = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value).filter(value => value.startsWith('combat-command-undead:'));
+  const caster = { ...sheet, capabilities: [], spellcasting: { ability: 'intelligence', modifier: { value: 5, derivation: [] }, spells: [{ id: 'create-undead', label: 'Create Undead', known: true, prepared: true, components: ['verbal', 'somatic', 'material'], components_available: true, slot_levels: [6], source_id: 's' }] } } as unknown as CharacterSheetProjection;
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="crypt" actorId="hero" sheet={caster} /></QueryClientProvider>);
+  expect(options()).toEqual(['combat-command-undead:create-undead:attack', 'combat-command-undead:create-undead:dodge']);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-command-undead', entry_id: 'create-undead:attack' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-command-undead:create-undead:attack');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('crypt', { actor_id: 'hero', kind: 'combat-command-undead', entry_id: 'create-undead:attack' });
+  unmount();
+  const master = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:animate-dead', label: 'Raised undead', source_id: 's' }] } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="grave" actorId="hero" sheet={master} /></QueryClientProvider>);
+  expect(options()).toEqual(['combat-command-undead:attack', 'combat-command-undead:dodge']);
+});
+
 it('offers Draconic Spirit orders only with Summon Dragon and sends no target', async () => {
   const caster = { ...sheet, capabilities: [], spellcasting: { ability: 'charisma', modifier: { value: 3, derivation: [] }, spells: [{ id: 'summon-dragon', label: 'Summon Dragon', known: true, prepared: true, components: ['verbal', 'somatic', 'material'], components_available: true, slot_levels: [5], source_id: 's' }] } } as unknown as CharacterSheetProjection;
   const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="dragon" actorId="hero" sheet={caster} /></QueryClientProvider>);

@@ -100,6 +100,8 @@ func TestTUIFight(t *testing.T) {
 		"/fight shield scroll:" + weapon:   {Kind: combat.EncounterShield, ItemID: uuid.MustParse(weapon)},
 		"/fight rebuke scroll:" + weapon:   {Kind: combat.EncounterHellishRebuke, ItemID: uuid.MustParse(weapon)},
 		"/fight cutting-words damage":      {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
+		"/fight animate-dead attack":       {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
+		"/fight create-undead dodge":       {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},
 	} {
 		send(command)
 		p := a.records.pack
@@ -108,7 +110,7 @@ func TestTUIFight(t *testing.T) {
 		}
 		send("/cancel-fight")
 	}
-	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight shield scroll:", "/fight react scroll:" + weapon, "/fight breath", "/fight wings now"} {
+	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight shield scroll:", "/fight react scroll:" + weapon, "/fight breath", "/fight wings now", "/fight animate-dead", "/fight create-undead hide"} {
 		if send(command); a.records.pack != nil {
 			t.Fatalf("%s was held", command)
 		}

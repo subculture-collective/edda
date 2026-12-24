@@ -84,7 +84,7 @@ func confirmSteed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if err != nil {
 		return err
 	}
-	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"})
+	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, nil)
 	if err != nil {
 		return err
 	}
@@ -217,13 +217,13 @@ func confirmSteedBonus(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if !step.Legal() {
 			return ErrActionRefresh
 		}
-		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: step.CasterFeet, Cover: "none"})
+		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: step.CasterFeet, Cover: "none"}, nil)
 		if err != nil {
 			return err
 		}
 		rider := activeEncounter(encounter) && encounter.RidingHorse(pc.ID) && encounter.Mount.Horse == steed.Target.ID
 		if rider {
-			if facts, err = game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: 0, Cover: "none"}); err != nil {
+			if facts, err = game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: 0, Cover: "none"}, nil); err != nil {
 				return err
 			}
 		}

@@ -13,7 +13,7 @@ import (
 // these flags through the existing revision, without changing other rules'
 // handling of Near or distance.
 func (e *Encounter) noteGhastStenchMove(mover uuid.UUID, focusDistanceKnown bool) {
-	if !e.Multi() || !slices.ContainsFunc(e.Foes(), func(a EncounterActor) bool {
+	if !e.Multi() || !slices.ContainsFunc(e.Actors, func(a EncounterActor) bool {
 		f := e.RosterOf(a.ID)
 		return f != nil && f.Slug == srd521.FoeGhast
 	}) {

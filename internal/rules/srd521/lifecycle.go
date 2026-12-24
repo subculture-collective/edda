@@ -236,7 +236,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		return nil, fmt.Errorf("unsupported lifecycle action")
 	}
 	if c.Concentration != nil && c.Concentration.ExpiresAt <= r.TimeAfter {
-		r.Reason += " " + ConcentrationLabel(c.Concentration.Spell) + " expired."
+		r.Reason += " " + c.Concentration.ExpiryNote()
 		c.Concentration = nil
 	}
 	r.After = c.Concentration

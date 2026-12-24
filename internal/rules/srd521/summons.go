@@ -12,7 +12,8 @@ import (
 // creature's own NPC row (SummonKey), so it exists outside encounters, and it
 // joins its caster's encounters as an ally. Its statistics are a pinned stat
 // block: the Skeleton or the Zombie of Animate Dead (SRD 5.2.1 PDF p. 108;
-// adapted, see Attribution).
+// adapted, see Attribution), or those of the spells in the files beside this
+// one.
 const (
 	SummonKey     = "srd521_summon"
 	SummonProfile = "summon-v1"
@@ -24,8 +25,8 @@ const (
 	// FindFamiliarSpell makes a familiar: a summon of any of the small
 	// creature Beasts (familiar.go) that stays until it is dismissed.
 	FindFamiliarSpell = "find-familiar"
-	// CohortReassert recasts Animate Dead to reassert control over creatures
-	// the caster animated, instead of animating a new one.
+	// CohortReassert recasts Animate Dead or Create Undead to reassert control
+	// over creatures the caster raised with it, instead of raising new ones.
 	CohortReassert = "reassert"
 
 	AnimateDeadRangeFeet      = 10
@@ -37,8 +38,8 @@ const (
 	AnimateRemainsKey     = "srd521_animate_remains"
 	AnimateRemainsProfile = "animate-remains-v1"
 
-	// Commands an Animate Dead creature follows in an encounter. With none it
-	// takes the Dodge action.
+	// Commands a raised undead follows in an encounter. With none it takes the
+	// Dodge action.
 	SummonCommandAttack = "attack"
 	SummonCommandDodge  = "dodge"
 
@@ -68,6 +69,8 @@ type Summon struct {
 	// WildCompanion marks a Druid's familiar, which disappears when the
 	// Druid completes a Long Rest.
 	WildCompanion bool `json:"wild_companion,omitempty"`
+	// Size is a Mummy's: its stat block is Medium or Small.
+	Size string `json:"size,omitempty"`
 	// Investment is the Speed Investment of the Chain Master gave the
 	// familiar, "fly" or "swim"; empty for a familiar it did not infuse.
 	Investment string `json:"investment,omitempty"`
@@ -98,13 +101,13 @@ func DecodeSummon(raw []byte) (*Summon, error) {
 	return &s, s.Validate()
 }
 
-// Validate requires the profile, an Animate Dead creature or a Find Familiar
-// familiar with its current pinned revision, a caster and a cast.
+// Validate requires the profile, a creature of a known spell with its current
+// pinned revision, a caster and a cast.
 func (s Summon) Validate() error {
 	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || !s.commandAllowed() || (s.Investment != "" && (s.Source != FindFamiliarSpell || !slices.Contains(investmentMovements, s.Investment))) {
 		return fmt.Errorf("unsupported summon")
 	}
-	if s.Source != FindSteedSpell && (s.Slot != 0 || s.AttackBonus != 0 || s.SaveDC != 0 || s.BonusSpent) {
+	if s.Size != "" && s.Source != CreateUndeadSpell || s.Source != FindSteedSpell && (s.Slot != 0 || s.AttackBonus != 0 || s.SaveDC != 0 || s.BonusSpent) {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -112,7 +115,7 @@ func (s Summon) Validate() error {
 		if s.ControlledUntil != 0 || s.Command != "" || s.Dismissed || s.ChainForm || s.SaveDC < 1 {
 			return fmt.Errorf("unsupported summon")
 		}
-	case AnimateDeadSpell:
+	case AnimateDeadSpell, CreateUndeadSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
@@ -129,17 +132,17 @@ func (s Summon) Validate() error {
 	return nil
 }
 
-// commandAllowed reports a command this creature can follow. An Animate Dead
-// creature attacks or dodges; a familiar follows none unless Investment of the
+// commandAllowed reports a command this creature can follow. A raised undead
+// attacks or dodges; a familiar follows none unless Investment of the
 // Chain Master infused it.
 func (s Summon) commandAllowed() bool {
 	switch s.Command {
 	case "":
 		return true
 	case SummonCommandDodge:
-		return s.Source == AnimateDeadSpell
+		return s.Raised()
 	case SummonCommandAttack:
-		return s.Source == AnimateDeadSpell || s.Investment != ""
+		return s.Raised() || s.Investment != ""
 	case SummonCommandAttackNecrotic, SummonCommandAttackRadiant:
 		return s.Investment != ""
 	}
@@ -164,6 +167,12 @@ func (s Summon) Record() (Monster, error) {
 			m.Speeds = investedSpeeds(m.Speeds, s.Investment)
 		}
 		return m, nil
+	}
+	if foe := s.Roster(); foe != nil {
+		if _, ok := undeadRaised[s.Kind]; !ok {
+			return Monster{}, fmt.Errorf("unsupported summon")
+		}
+		return foe.Record()
 	}
 	var m Monster
 	var version string
@@ -293,13 +302,13 @@ func NewAnimateDeadSummon(r AnimateRemains, caster, cast string, now int) (Summo
 	return Summon{Profile: SummonProfile, Kind: kind, Version: version, Source: AnimateDeadSpell, CasterID: caster, CastID: cast, ControlledUntil: now + AnimateDeadControlSeconds}, m, nil
 }
 
-// Reassert renews the caster's control for 24 hours from now. Control that
-// has already ended can't be reasserted.
-func (s Summon) Reassert(caster string, now int) (Summon, error) {
-	if s.Source != AnimateDeadSpell || !s.Controls(caster, now) {
-		return Summon{}, fmt.Errorf("Animate Dead reasserts control only over your own creatures before your control ends")
+// Reassert renews the caster's control for 24 hours from cast, the second its
+// casting ends. Control that ended before the casting began can't be reasserted.
+func (s Summon) Reassert(caster string, began, cast int) (Summon, error) {
+	if !s.Raised() || !s.Controls(caster, began) {
+		return Summon{}, fmt.Errorf("control is reasserted only over your own creatures before your control ends")
 	}
-	s.ControlledUntil = now + AnimateDeadControlSeconds
+	s.ControlledUntil = cast + AnimateDeadControlSeconds
 	return s, nil
 }
 

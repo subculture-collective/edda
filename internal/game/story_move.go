@@ -41,6 +41,10 @@ func SettleStoryMove(ctx context.Context, database statedb.DBTX, campaign, actor
 		return err
 	}
 	if from != nil {
+		// Undead whose control has ended stay behind.
+		if err := releaseUndead(ctx, database, campaign, *from); err != nil {
+			return err
+		}
 		if _, err := database.Exec(ctx, `UPDATE npcs n SET location_id=$1,updated_at=clock_timestamp()
  WHERE n.campaign_id=$2 AND n.location_id=$3 AND n.alive AND n.hp>0
   AND (n.properties->'`+srd521.SummonKey+`'->>'caster_id'=ANY($4::uuid[]::text[])

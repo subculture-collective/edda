@@ -1135,7 +1135,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				continue
 			}
 			if ally.Summon != nil {
-				p.Options = append(p.Options, fmt.Sprintf("%s, the %s you made with Animate Dead, fights on your side with its own initiative: on its turn it follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name, ally.Summon.Kind))
+				spell, _ := srd521.CohortSpellByID(ally.Summon.Source)
+				p.Options = append(p.Options, fmt.Sprintf("%s, the %s you made with %s, fights on your side with its own initiative: on its turn it follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name, ally.Summon.Kind, spell.Label))
 				continue
 			}
 			if ally.Horse != nil && groups[ally.Group] != nil {
@@ -2200,6 +2201,12 @@ func disadvantageNote(reasons, options, sources []string) ([]string, []string) {
 func npcTurn(encounter *combat.Encounter) *combat.Encounter {
 	turn := *encounter
 	turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
+	for i := range turn.Actors {
+		if facts := turn.Actors[i].Foe; facts != nil {
+			copied := *facts
+			turn.Actors[i].Foe = &copied
+		}
+	}
 	if encounter.Reaction != nil {
 		reaction := *encounter.Reaction
 		turn.Reaction = &reaction

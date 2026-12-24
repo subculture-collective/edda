@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -202,6 +203,10 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if held != "" {
 		out = append(out, held)
 	}
+	undead, err := undeadLines(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
 	story, err := storyMagicLines(ctx, database, campaign, actor, now)
-	return append(out, story...), err
+	return slices.Concat(out, undead, story), err
 }

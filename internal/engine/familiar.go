@@ -75,7 +75,7 @@ func confirmFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		if err != nil {
 			return err
 		}
-		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"})
+		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, nil)
 		if err != nil {
 			return err
 		}
@@ -102,7 +102,7 @@ func castFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			return err
 		}
 	}
-	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"})
+	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, nil)
 	if err != nil {
 		return err
 	}

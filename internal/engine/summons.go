@@ -40,12 +40,14 @@ func summonDamage(s *srd521.Summon, hp int, attack *srd521.AttackReceipt, dice s
 	return hp - fortitude.HPAfter, nil
 }
 
-// confirmAnimateDead raises each chosen remains as a Skeleton (bones) or a
-// Zombie (corpse) under the caster's control for 24 hours, or with the
-// reassert choice renews that control over each chosen creature. The row keeps
-// its identity; the remains' ruling becomes the creature's ally ruling.
-func confirmAnimateDead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
-	if len(targets) > srd521.AnimateDeadCount(r.SlotLevel, plan.Choice == srd521.CohortReassert) {
+// confirmRaising raises each chosen remains under the caster's control for 24
+// hours: with Animate Dead as a Skeleton (bones) or a Zombie (corpse), with Create
+// Undead as the kind its choice names. The reassert choice instead renews that
+// control over each chosen creature. The row keeps its identity; the remains'
+// ruling becomes the creature's ally ruling.
+func confirmRaising(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	create := plan.Spell.ID == srd521.CreateUndeadSpell
+	if len(targets) > plan.MaxTargets || !create && len(targets) > srd521.AnimateDeadCount(r.SlotLevel, plan.Choice == srd521.CohortReassert) {
 		return ErrActionRefresh
 	}
 	for _, t := range targets {
@@ -62,7 +64,7 @@ func confirmAnimateDead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if err != nil || summon == nil {
 				return ErrActionRefresh
 			}
-			renewed, err := summon.Reassert(pc.ID.String(), r.TimeAfter)
+			renewed, err := summon.Reassert(pc.ID.String(), r.TimeBefore, r.TimeAfter)
 			if err != nil {
 				return ErrActionRefresh
 			}
@@ -80,7 +82,13 @@ func confirmAnimateDead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil || srd521.UnderGentleRepose(properties, r.TimeAfter) {
 			return ErrActionRefresh
 		}
-		summon, m, err := srd521.NewAnimateDeadSummon(remains, pc.ID.String(), request.ActionID.String(), r.TimeAfter)
+		var summon srd521.Summon
+		var m srd521.Monster
+		if create {
+			summon, m, err = srd521.NewCreateUndeadSummon(remains, srd521.UndeadKind(plan.Choice), pc.ID.String(), request.ActionID.String(), r.TimeAfter)
+		} else {
+			summon, m, err = srd521.NewAnimateDeadSummon(remains, pc.ID.String(), request.ActionID.String(), r.TimeAfter)
+		}
 		if err != nil {
 			return ErrActionRefresh
 		}
@@ -88,7 +96,7 @@ func confirmAnimateDead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil {
 			return err
 		}
-		facts, err := game.SummonTargetFacts(pc.ID, t)
+		facts, err := game.SummonTargetFacts(pc.ID, t, summon.Roster())
 		if err != nil {
 			return err
 		}

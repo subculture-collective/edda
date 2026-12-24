@@ -189,7 +189,7 @@ func TestFamiliarBond(t *testing.T) {
 		}
 	}
 	// Animate Dead alone reasserts control.
-	if _, err := bat.Reassert("wizard", 5); err == nil {
+	if _, err := bat.Reassert("wizard", 5, 65); err == nil {
 		t.Error("a familiar was reasserted")
 	}
 }

@@ -135,7 +135,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		}
 		if attack.Outcome != "miss" {
 			var hp int
-			if targetFacts.Summon == nil && targetFacts.Foe != nil && len(attack.FoeExtra) > 0 {
+			if (targetFacts.Summon == nil || targetFacts.Summon.Roster() != nil) && targetFacts.Foe != nil && len(attack.FoeExtra) > 0 {
 				hp, err = settleNPCMixedHit(ctx, tx, campaignID, target, encounter, attack)
 				if err != nil {
 					return nil, err
@@ -176,6 +176,11 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 					return nil, err
 				}
 			}
+			if facts.Foe.TurnsToDust(id) {
+				if err := npcRottingFist(ctx, tx, campaignID, encounter, attacker, target, hp, attack); err != nil {
+					return nil, err
+				}
+			}
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
 				return nil, err
 			}
@@ -197,7 +202,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
-	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, true, nil)
+	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, true, encounter.Sees)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -252,10 +257,11 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 			incoming.Disadvantage = append(incoming.Disadvantage, "ranged attack within 5 feet of a foe")
 		}
 		attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
-	case facts.Summon != nil:
-		attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
+	// A summon Create Undead made attacks with its roster stat block.
 	case facts.Foe != nil:
 		attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
+	case facts.Summon != nil:
+		attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
 	case facts.Beast != nil:
 		attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
 	default:
@@ -334,8 +340,8 @@ func resumeFoeOnAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	return npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ward.Ally, false, npcAlly{offer: true, from: ward.Index, waiting: ward.Attack, resist: resist}, dice)
 }
 
-// settleNPCMixedHit applies the typed parts of one roster hit to a non-summoned
-// roster NPC. Mitigation stays type-specific, but HP, death and Undead Fortitude
+// settleNPCMixedHit applies the typed parts of one roster hit to a creature with a
+// roster stat block. Mitigation stays type-specific, but HP, death and Undead Fortitude
 // settle once. A later attack or delayed effect still owns its own occurrence.
 func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, encounter *combat.Encounter, attack *srd521.AttackReceipt) (int, error) {
 	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target, encounter)
@@ -405,8 +411,8 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			return nil, "", err
 		}
 	case ally.Foe != nil && ally.Foe.Summon != nil && !ally.IsSteed() && !ally.Foe.Summon.Attacks():
-		// An Animate Dead creature with no command, or told to, dodges, as
-		// does a familiar with none.
+		// A raised undead with no command, or told to, dodges, as does a
+		// familiar with none.
 		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {
 			return nil, "", ErrActionRefresh
 		}
@@ -420,9 +426,16 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		if receipts, err = npcStrike(ctx, tx, campaignID, encounter, ally.ID, *ally.Foe, foe.ID, dice); err != nil {
 			return nil, "", err
 		}
+		// A Mummy's Multiattack also uses Dreadful Glare, which one attack alone
+		// is not.
+		if stat := ally.Foe.Foe; stat != nil && stat.Slug == srd521.FoeMummy && !encounter.Slowed(ally.ID) {
+			if err := emanation.allyGlare(ctx, encounter, ally.ID, foe.ID); err != nil {
+				return nil, "", err
+			}
+		}
 	}
-	// A familiar's command is one Attack action; an Animate Dead creature
-	// keeps its command until the task is done.
+	// A familiar's command is one Attack action; a raised undead keeps its
+	// command until the task is done.
 	if ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar() && ally.Foe.Summon.Command != "" {
 		encounter.Command([]uuid.UUID{ally.ID}, "")
 	}

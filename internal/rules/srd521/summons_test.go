@@ -36,14 +36,17 @@ func TestAnimateDeadSummons(t *testing.T) {
 	if !skeleton.Controls("wizard", 100+AnimateDeadControlSeconds-1) || skeleton.Controls("wizard", 100+AnimateDeadControlSeconds) || skeleton.Controls("other", 200) {
 		t.Fatal("control window")
 	}
-	renewed, err := skeleton.Reassert("wizard", 50000)
+	renewed, err := skeleton.Reassert("wizard", 50000-60, 50000)
 	if err != nil || renewed.ControlledUntil != 50000+AnimateDeadControlSeconds {
 		t.Fatalf("reassert: %+v %v", renewed, err)
 	}
-	if _, err := skeleton.Reassert("wizard", 100+AnimateDeadControlSeconds); err == nil {
+	if _, err := skeleton.Reassert("wizard", 100+AnimateDeadControlSeconds, 160+AnimateDeadControlSeconds); err == nil {
 		t.Fatal("reasserted after control ended")
 	}
-	if _, err := skeleton.Reassert("other", 200); err == nil {
+	if last, err := skeleton.Reassert("wizard", 40+AnimateDeadControlSeconds, 100+AnimateDeadControlSeconds); err != nil || last.ControlledUntil != 100+2*AnimateDeadControlSeconds {
+		t.Fatalf("a casting that began in the last minute: %+v %v", last, err)
+	}
+	if _, err := skeleton.Reassert("other", 200, 260); err == nil {
 		t.Fatal("another caster reasserted")
 	}
 	for slot, want := range map[int][2]int{2: {0, 0}, 3: {1, 4}, 4: {3, 6}, 9: {13, 16}} {

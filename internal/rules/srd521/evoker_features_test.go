@@ -73,7 +73,7 @@ func TestEvokerEntryNamesItsOptions(t *testing.T) {
 
 func TestSculptSpellsShapesWizardEvocationAreas(t *testing.T) {
 	sheet := evoker(t, 20).sheet()
-	want := []string{AcidSplashSpell, "burning-hands", "cone-of-cold", "fireball", "freezing-sphere", "ice-storm", "lightning-bolt", "meteor-swarm", PrismaticSpraySpell, "shatter", "sunbeam", "sunburst", "thunderwave", "vitriolic-sphere", "wall-of-fire"}
+	want := []string{AcidSplashSpell, "burning-hands", "cone-of-cold", DelayedBlastSpell, "fireball", "freezing-sphere", "ice-storm", "lightning-bolt", "meteor-swarm", PrismaticSpraySpell, "shatter", "sunbeam", "sunburst", "thunderwave", "vitriolic-sphere", "wall-of-fire"}
 	slices.Sort(want)
 	if got := castable(func(s CohortSpell) string { return SculptReason(sheet, s, "") }); !slices.Equal(got, want) {
 		t.Errorf("Sculpt Spells\n got %v\nwant %v", got, want)

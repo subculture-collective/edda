@@ -425,5 +425,9 @@ func (b *sceneBuilder) companyFirst() (*SceneForm, error) {
 	if _, stands := readCompany(b.pc.Stats, b.pc.CurrentLocationID, b.enc); stands {
 		return nil, nil
 	}
-	return b.company()
+	form, err := b.company()
+	if form != nil {
+		form.first = true
+	}
+	return form, err
 }

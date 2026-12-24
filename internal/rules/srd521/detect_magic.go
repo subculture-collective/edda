@@ -208,6 +208,15 @@ func StudyDetectMagic(b *Build, sheet *CharacterSheet, subjects []DetectMagicSub
 	return r, nil
 }
 
+// ExpiryNote says that a concentration spell ran out of time and what that
+// leaves behind where no fight plays it.
+func (c *Concentration) ExpiryNote() string {
+	if c.Spell == DelayedBlastSpell {
+		return ConcentrationLabel(c.Spell) + " expired, and its bead exploded where it hung."
+	}
+	return ConcentrationLabel(c.Spell) + " expired."
+}
+
 // ConcentrationLabel names a concentration spell by turning its ID into title
 // case. The spell records that hold SRD names are not built into the binary, so
 // a name with punctuation, such as "Hunter’s Mark", loses it here.

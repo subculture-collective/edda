@@ -363,6 +363,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				fixture.Area.Sculpted = ids
 			}
 		}
+		// A waiting bead keeps what Metamagic did to its cast.
+		if m := plan.Metamagic; m != nil && spell.ID == srd521.DelayedBlastSpell && fixture.Area != nil {
+			fixture.Area.Careful = m.Targets("careful-spell")
+			if t := srd521.TransmutedDamageType(m.Plan, "fire"); t != "fire" {
+				fixture.Area.Type = t
+			}
+		}
 		overchannel := plan.Power != nil && plan.Power.Overchannel
 		if overchannel {
 			var err error
@@ -375,6 +382,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			metamagic = plan.Metamagic.Plan
 		}
 		dice = srd521.PowerSpell(&envelope.Build, sheet, spell, metamagic, overchannel, dice)
+	} else if srd521.BeadChoice(plan.Choice) {
+		// The bead's damage is rolled now, long after the cast.
+		dice = srd521.PowerSpell(&envelope.Build, sheet, spell, nil, false, dice)
 	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 		return nil, err
@@ -488,8 +498,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmKnock(ctx, tx, campaignID, plan.Item, first, r); err != nil {
 			return nil, err
 		}
-	case spell.ID == srd521.AnimateDeadSpell:
-		if err := confirmAnimateDead(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
+	case spell.ID == srd521.AnimateDeadSpell || spell.ID == srd521.CreateUndeadSpell:
+		if err := confirmRaising(ctx, tx, campaignID, pc, plan, targets, request, r); err != nil {
 			return nil, err
 		}
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
@@ -498,6 +508,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case srd521.IsCoverage4Spell(spell.ID):
 		if err := confirmCoverage4(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
+			return nil, err
+		}
+	case srd521.BeadChoice(plan.Choice):
+		if err := confirmBead(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.ConjuredChoice(plan.Choice):

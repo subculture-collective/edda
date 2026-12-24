@@ -69,6 +69,8 @@ stores as one number does not change.
 
 - What Rotting Fist's curse does while it lasts is not played yet: it does not stop
   healing or lower the Hit Point maximum (#1709).
+- A creature that a raised Mummy curses can't regain Hit Points until the fight ends. Its
+  curse isn't saved.
 - Nothing in play lowers an ability score yet, so only tests call
   `ReduceAbilityScore`.
 - No rest ends a curse or a reduction.

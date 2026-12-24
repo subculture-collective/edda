@@ -49,6 +49,16 @@ type SpellZone struct {
 	PackMoved string `json:"pack_moved,omitempty"`
 	// Fires are the 5-foot Cubes of a Web that fire has reached.
 	Fires []WebFire `json:"fires,omitempty"`
+	// Type is the damage type of a conjured spirit's element, or of a bead.
+	Type string `json:"type,omitempty"`
+	// Grown counts the turns a bead's caster ended with the spell live, each
+	// worth another die. Cover and Objects are what its ruling says of the
+	// Sphere it will fill.
+	Grown   int               `json:"grown,omitempty"`
+	Cover   map[string]string `json:"cover,omitempty"`
+	Objects []uuid.UUID       `json:"objects,omitempty"`
+	// SparedBy is the feature that protects Spared from a bead.
+	SparedBy string `json:"spared_by,omitempty"`
 }
 
 // WebFire is one burning 5-foot Cube of webs. It burns away at the start of
@@ -290,6 +300,29 @@ func (e *Encounter) EndSource(source string) []uuid.UUID {
 // Verbal component can be cast.
 func (e *Encounter) Silenced(id uuid.UUID) bool {
 	return e.Zone != nil && e.Zone.Spell == srd521.SilenceSpell && slices.Contains(e.Zone.Members, id)
+}
+
+// Seized is the creature a conjured spirit holds, or uuid.Nil.
+func (e *Encounter) Seized() uuid.UUID {
+	if e.Zone != nil && e.Zone.Spell == srd521.ConjureElementalSpell {
+		for _, a := range e.Actors {
+			if a.HP > 0 && slices.ContainsFunc(a.Instances, func(i srd521.ConditionInstance) bool { return i.ID == e.Zone.Grip().ID }) {
+				return a.ID
+			}
+		}
+	}
+	return uuid.Nil
+}
+
+// Grip is the Restrained condition a conjured spirit gives.
+func (z *SpellZone) Grip() srd521.ConditionInstance {
+	return srd521.ConditionInstance{ID: srd521.ConjureElementalSpell + ":" + z.CastID, Condition: srd521.ConditionRestrained, Source: srd521.ElementalSource}
+}
+
+// Unhand frees a creature from the conjured spirit that holds it. On its own
+// turn it can move again.
+func (e *Encounter) Unhand(id uuid.UUID) {
+	e.changeSpeed(id, func(*EncounterActor) { e.EndSourceFor(id, srd521.ElementalSource) })
 }
 
 // EndSourceFor removes one holder's instances from the spell with source.
@@ -665,7 +698,7 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell)} {
+	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell)} {
 		e.EndSource(source)
 	}
 	e.Hold, e.Afflictions = nil, nil

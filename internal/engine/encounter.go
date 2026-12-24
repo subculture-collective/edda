@@ -656,6 +656,8 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + cmp.Or(attack.Target, "You") + " is cursed by Rotting Fist."
 		case srd521.RottingFistHeld:
 			narrative += " " + cmp.Or(attack.Target, "You") + " is already cursed by a Rotting Fist."
+		case srd521.RottingFistDust:
+			narrative += " " + attack.Target + " dies and turns to dust."
 		}
 		if d := attack.Deflect; d != nil {
 			narrative += fmt.Sprintf(" Deflect Attacks reduced %d to %d.", d.DamageBefore, d.DamageAfter)

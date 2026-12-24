@@ -71,6 +71,13 @@ func DeadSeconds(data []byte, now int) (int, bool) {
 	return now - death.DiedAt, true
 }
 
+// LeftNoBody reports a creature that is dust: no spell raises its remains.
+func LeftNoBody(data []byte) bool {
+	var death DeathRecord
+	found, err := strictKey(data, DeathRecordKey, &death)
+	return found && err == nil && death.Cause == DeathByDust
+}
+
 // Resurrectable reports whether spell can return the creature whose stats or
 // properties these are at campaign second now. It needs a recorded death that
 // was not from old age and the GM's ruling that the spirit is willing.

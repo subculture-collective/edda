@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
-// Summoned creatures (docs/summons.md). A creature Animate Dead raises keeps
-// its NPC row: the cast adds its bond (srd521.SummonKey) and an ally target
+// Summoned creatures (docs/summons.md). A creature Animate Dead or Create Undead
+// raises keeps its NPC row: the cast adds its bond (srd521.SummonKey) and an ally target
 // ruling of profile summonTargetProfile naming its caster, copied from the
 // remains' ruling. While the caster controls it, it joins the caster's
 // encounters as an ally.
@@ -31,12 +33,14 @@ type summonTarget struct {
 	Distance int    `json:"distance_feet"`
 	Sight    bool   `json:"line_of_sight"`
 	Cover    string `json:"cover"`
+	// Foe is the foe roster's stat block of a creature that has one.
+	Foe *srd521.FoeStatBlock `json:"foe,omitempty"`
 }
 
 // SummonTargetFacts is the target ruling of a creature caster raised where
-// the remains lay.
-func SummonTargetFacts(caster uuid.UUID, remains CohortTarget) ([]byte, error) {
-	return json.Marshal(summonTarget{Profile: summonTargetProfile, ActorID: caster.String(), Side: "ally", Distance: remains.Distance, Sight: true, Cover: remains.Cover})
+// the remains lay. foe is its roster stat block, or nil.
+func SummonTargetFacts(caster uuid.UUID, remains CohortTarget, foe *srd521.FoeStatBlock) ([]byte, error) {
+	return json.Marshal(summonTarget{Profile: summonTargetProfile, ActorID: caster.String(), Side: "ally", Distance: remains.Distance, Sight: true, Cover: remains.Cover, Foe: foe})
 }
 
 // controlledSummon reads a summoned creature's bond: an ally of caster's,
@@ -85,16 +89,20 @@ func keepControlledSummons(ctx context.Context, database statedb.DBTX, campaign 
 			}
 		}
 		t.Summon, t.Ally = summon, true
+		if foe := summon.Roster(); foe != nil {
+			t.Foe = foe
+		}
 		out = append(out, t)
 	}
 	return out, nil
 }
 
-// readAnimatableRemains offers the remains within Animate Dead's range that a
-// trusted ruling names as the bones or corpse of a Medium or Small Humanoid,
-// and that no live Gentle Repose protects.
-func readAnimatableRemains(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, lock bool) ([]CohortTarget, error) {
-	found, err := readCohortRemains(ctx, database, campaign, pc, srd521.AnimateDeadRangeFeet, lock)
+// readAnimatableRemains offers the remains within a raising spell's range that a
+// trusted ruling names as those of a Medium or Small Humanoid, and that no live
+// Gentle Repose protects. Create Undead raises corpses only, not bones, and
+// neither spell raises dust.
+func readAnimatableRemains(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, now int, lock bool) ([]CohortTarget, error) {
+	found, err := readCohortRemains(ctx, database, campaign, pc, spell.RangeFeet, lock)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +113,7 @@ func readAnimatableRemains(ctx context.Context, database statedb.DBTX, campaign 
 			continue
 		}
 		remains, err := srd521.DecodeAnimateRemains(stored[srd521.AnimateRemainsKey])
-		if err != nil || !remains.Animatable() || srd521.UnderGentleRepose(t.Raw, now) {
+		if err != nil || !remains.Animatable() || spell.ID == srd521.CreateUndeadSpell && remains.Remains != "corpse" || srd521.UnderGentleRepose(t.Raw, now) || srd521.LeftNoBody(t.Raw) {
 			continue
 		}
 		t.Detail = " (" + remains.Remains + ")"
@@ -114,9 +122,9 @@ func readAnimatableRemains(ctx context.Context, database statedb.DBTX, campaign 
 	return out, nil
 }
 
-// readAnimatedDead offers the caster's own Animate Dead creatures it still
-// controls within the spell's range, for a cast that reasserts control.
-func readAnimatedDead(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, lock bool) ([]CohortTarget, error) {
+// readRaisedUndead offers the undead the caster raised with spell and still
+// controls within its range, for a cast that reasserts control.
+func readRaisedUndead(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, spell srd521.CohortSpell, now int, lock bool) ([]CohortTarget, error) {
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -142,35 +150,146 @@ func readAnimatedDead(ctx context.Context, database statedb.DBTX, campaign domai
 		}
 		summon, ok := controlledSummon(facts, stored[srd521.SummonKey], pc.ID, now)
 		space := fixtureSpace(facts)
-		if !ok || summon.Source != srd521.AnimateDeadSpell || space.Validate() != nil || *space.DistanceFeet > srd521.AnimateDeadRangeFeet || !*space.LineOfSight || space.Cover == "total" {
+		if !ok || summon.Source != spell.ID || space.Validate() != nil || *space.DistanceFeet > spell.RangeFeet || !*space.LineOfSight || space.Cover == "total" {
 			continue
 		}
-		t.Distance, t.Cover = *space.DistanceFeet, space.Cover
+		t.Distance, t.Cover, t.Summon = *space.DistanceFeet, space.Cover, summon.Kind
 		out = append(out, t)
 	}
 	return out, rows.Err()
 }
 
-// prepareAnimateDead offers Animate Dead's targets: remains to animate, or with
-// the reassert choice the caster's creatures. The slot sets how many.
-func prepareAnimateDead(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, now int, lock bool) (err error) {
+// prepareRaising offers the targets of a spell that raises undead: remains, or
+// with the reassert choice the undead the caster raised with it. The slot sets how
+// many. It returns what else keeps the spell from being cast.
+func prepareRaising(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, now int, lock bool) (blocked string, err error) {
 	reassert := plan.Choice == srd521.CohortReassert
-	plan.MaxTargets = max(1, srd521.AnimateDeadCount(slot, reassert))
-	if reassert {
-		plan.Targets, err = readAnimatedDead(ctx, database, campaign, pc, now, lock)
-	} else {
-		plan.Targets, err = readAnimatableRemains(ctx, database, campaign, pc, now, lock)
+	count := srd521.AnimateDeadCount(slot, reassert)
+	if plan.Spell.ID == srd521.CreateUndeadSpell {
+		plan.Slot = slot
+		kind := srd521.UndeadKind(plan.Choice)
+		count = srd521.CreateUndeadCount(kind, slot)
+		switch {
+		case !srd521.Night(now):
+			return "Create Undead can be cast only at night, from 18:00 to 06:00.", nil
+		case count == 0:
+			return fmt.Sprintf("A %s takes a level %d slot.", titled(kind), map[bool]int{true: 9, false: 8}[kind == srd521.FoeMummy]), nil
+		}
+		// The stones are its Material component, one for each corpse. An item's
+		// casting waives them.
+		if !reassert && plan.Item == nil && plan.Spell.Costly {
+			stones, err := ownedComponents(ctx, database, campaign.ID, pc.ID, srd521.BlackOnyxID, srd521.BlackOnyxMinGP, lock)
+			if err != nil {
+				return "", err
+			}
+			if stones == 0 {
+				return fmt.Sprintf("Create Undead needs a black onyx stone worth %d GP or more for each corpse. It isn't used up.", srd521.BlackOnyxMinGP), nil
+			}
+			count = min(count, stones)
+		}
 	}
-	return err
+	plan.MaxTargets = max(1, count)
+	if reassert {
+		plan.Targets, err = readRaisedUndead(ctx, database, campaign, pc, plan.Spell, now, lock)
+	} else {
+		plan.Targets, err = readAnimatableRemains(ctx, database, campaign, pc, plan.Spell, now, lock)
+	}
+	return "", err
 }
 
-// CommandableSummons are the living Animate Dead creatures of the player in
-// the encounter within 60 feet of it.
-func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID) []combat.EncounterActor {
+// undeadSources is the condition on an NPC row n that a raising spell made it.
+const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `')`
+
+// raisedUndead is an undead a character raised, with the campaign second its
+// control ends or ended.
+type raisedUndead struct {
+	Name, Spell string
+	Until       int
+}
+
+// readRaised reads the undead at a character's place that it raised.
+func readRaised(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) ([]raisedUndead, error) {
+	rows, err := database.Query(ctx, `SELECT n.name,n.properties->'`+srd521.SummonKey+`'->>'source',(n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int FROM npcs n
+ JOIN player_characters c ON c.id=$2 AND c.campaign_id=n.campaign_id AND c.current_location_id=n.location_id
+ WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND `+undeadSources+` AND n.properties->'`+srd521.SummonKey+`'->>'caster_id'=$2::uuid::text ORDER BY 2,3,1,n.id`, campaign, actor)
+	if err != nil {
+		return nil, fmt.Errorf("read raised undead: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[raisedUndead])
+}
+
+// undeadLines tell the storyteller of the undead beside a character that it
+// raised: the ones that obey it, and the ones whose control has ended.
+func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]string, error) {
+	raised, err := readRaised(ctx, database, campaign, actor)
+	if err != nil {
+		return nil, err
+	}
+	var obey, loose, out []string
+	for _, u := range raised {
+		if u.Until > now {
+			obey = append(obey, fmt.Sprintf("%s (for another %s)", u.Name, srd521.TimeLeft(u.Until-now)))
+		} else {
+			loose = append(loose, u.Name)
+		}
+	}
+	if len(obey) > 0 {
+		out = append(out, "raised undead that obey it and fight on its side: "+strings.Join(obey, ", "))
+	}
+	if len(loose) > 0 {
+		out = append(out, "raised undead that no longer obey it and act as such creatures do: "+strings.Join(loose, ", ")+". They stay until something destroys them, and can be the foes of a fight")
+	}
+	return out, nil
+}
+
+// UndeadCapability is the sheet's entry for the undead a raising spell made that
+// obey the character, which a Bonus Action can command.
+func UndeadCapability(spell string) string { return "undead:" + spell }
+
+// projectUndead lists the undead beside a character that obey it on its sheet.
+func projectUndead(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, sheet *srd521.CharacterSheet, now int) error {
+	raised, err := readRaised(ctx, database, campaign, actor)
+	if err != nil {
+		return err
+	}
+	names, order := map[string][]string{}, []string{}
+	for _, u := range raised {
+		if u.Until <= now {
+			continue
+		}
+		if len(names[u.Spell]) == 0 {
+			order = append(order, u.Spell)
+		}
+		names[u.Spell] = append(names[u.Spell], fmt.Sprintf("%s (%s left)", u.Name, srd521.TimeLeft(u.Until-now)))
+	}
+	for _, id := range order {
+		spell, _ := srd521.CohortSpellByID(id)
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(id), Label: fmt.Sprintf("Your undead from %s: %s", spell.Label, strings.Join(names[id], ", ")), SourceID: srd521.SourceID(id)})
+	}
+	return nil
+}
+
+// releaseUndead makes the undead at a place whose control has ended creatures like
+// any other, so that they can join a fight against whoever raised them.
+func releaseUndead(ctx context.Context, database statedb.DBTX, campaign, location uuid.UUID) error {
+	now, err := ReadSpellClock(ctx, database, campaign)
+	if err != nil {
+		return err
+	}
+	if _, err := database.Exec(ctx, `UPDATE npcs n SET properties=n.properties-'`+srd521.SummonKey+`'-'srd521_target',updated_at=clock_timestamp()
+ WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND `+undeadSources+` AND (n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int<=$3`, campaign, location, now); err != nil {
+		return fmt.Errorf("release undead: %w", err)
+	}
+	return nil
+}
+
+// CommandableSummons are the living undead the player raised with spell in the
+// encounter, within the reach of the spell's commands.
+func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string) []combat.EncounterActor {
 	var out []combat.EncounterActor
 	for _, a := range encounter.Allies() {
-		if f := a.Foe; f != nil && f.Summon != nil && f.Summon.Source == srd521.AnimateDeadSpell && f.Summon.CasterID == pc.String() && a.HP > 0 {
-			if d := encounter.DistanceTo(a.ID); d >= 0 && d <= srd521.AnimateDeadCommandFeet {
+		if f := a.Foe; f != nil && f.Summon != nil && f.Summon.Source == spell && f.Summon.CasterID == pc.String() && a.HP > 0 {
+			if d := encounter.DistanceTo(a.ID); d >= 0 && d <= srd521.CommandFeet(spell) {
 				out = append(out, a)
 			}
 		}
@@ -178,34 +297,36 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID) []combat.Enco
 	return out
 }
 
-// prepareSummonCommand previews commanding the player's Animate Dead creatures
-// with a Bonus Action: every one within 60 feet follows the same command,
-// "attack" (a foe ruled within 5 feet of it, on its turn) or "dodge".
+// prepareSummonCommand previews commanding the undead the player raised with one
+// spell, with a Bonus Action: every one within the spell's reach follows the same
+// command, "attack" (a foe ruled within 5 feet of it, on its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p.Available, p.Modifier = false, nil
 	p.Targets = []ActionTarget{}
 	p.CostStatus = "encounter"
-	p.SourceIDs = []string{"srd-5.2.1:content/spells/animate-dead"}
-	switch {
-	case (intent.EntryID != srd521.SummonCommandAttack && intent.EntryID != srd521.SummonCommandDodge) || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0:
+	source, command, ok := srd521.UndeadCommand(intent.EntryID)
+	if !ok || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		p.Reason = "Choose the command: attack or dodge."
-	case len(CommandableSummons(encounter, pc.ID)) == 0:
-		p.Reason = "No creature you made with Animate Dead is in this encounter within 60 feet of you."
+		return
+	}
+	spell, _ := srd521.CohortSpellByID(source)
+	p.SourceIDs = []string{srd521.SourceID(source)}
+	undead := CommandableSummons(encounter, pc.ID, source)
+	switch {
+	case len(undead) == 0:
+		p.Reason = fmt.Sprintf("No creature you made with %s is in this encounter within %d feet of you.", spell.Label, srd521.CommandFeet(source))
 	case !encounter.Budget.BonusAction:
 		p.Reason = "bonus action already spent"
 	default:
-		names := ""
-		for i, a := range CommandableSummons(encounter, pc.ID) {
-			if i > 0 {
-				names += ", "
-			}
-			names += a.Name
+		names := make([]string, len(undead))
+		for i, a := range undead {
+			names[i] = a.Name
 		}
 		what := "attacks a foe ruled within 5 feet of it, or holds when none is"
-		if intent.EntryID == srd521.SummonCommandDodge {
+		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action"
 		}
-		p.Options = []string{fmt.Sprintf("Animate Dead: %s follows the command until it is done: on each of its turns it %s. With no command it takes the Dodge action.", names, what)}
+		p.Options = []string{fmt.Sprintf("%s: %s follows the command until it is done: on each of its turns it %s. With no command it takes the Dodge action.", spell.Label, strings.Join(names, ", "), what)}
 		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		p.Available, p.Reason = true, ""
 	}

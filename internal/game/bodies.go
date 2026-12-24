@@ -41,7 +41,7 @@ func bodyQuestionsFor(spell string) bodyQuestions {
 		return bodyQuestions{asked: true}
 	case srd521.RevivifySpell:
 		return bodyQuestions{asked: true, death: true}
-	case srd521.AnimateDeadSpell:
+	case srd521.AnimateDeadSpell, srd521.CreateUndeadSpell:
 		return bodyQuestions{asked: true, kind: true, bones: true}
 	case srd521.SpeakDeadSpell:
 		return bodyQuestions{asked: true, kind: true, bones: true, death: true}
@@ -82,6 +82,10 @@ func (b *sceneBuilder) bodies(ask bodyQuestions) (*SceneForm, error) {
 		if age, ok := srd521.DeadSeconds(c.Raw, b.now); ok {
 			o.Detail = "died " + ago(age)
 		} else if ask.death {
+			continue
+		}
+		// A creature that turned to dust left nothing to animate or question.
+		if ask.bones && !ask.spirit && srd521.LeftNoBody(c.Raw) {
 			continue
 		}
 		var now body

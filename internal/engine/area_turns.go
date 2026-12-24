@@ -144,6 +144,13 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if encounter.Zone != nil && (!live || concentration.ID != encounter.Zone.CastID) {
 		endZone(encounter)
 	}
+	if encounter.Bead != nil {
+		// Its damage can end more than the bead, so everything is read again.
+		if err := r.explodeBead(ctx, encounter, caster); err != nil || !activeEncounter(encounter) {
+			return err
+		}
+		return r.syncAreas(ctx, encounter)
+	}
 	if encounter.Sleep != nil && (!live || concentration.ID != encounter.Sleep.CastID) {
 		target, _ := encounter.EndSleep()
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Sleep ends on %s: its concentration ended.", actorName(encounter, target)))
@@ -253,6 +260,8 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 				zone.Spared = append(zone.Spared, id)
 			}
 		}
+		zone.Grown = srd521.BeadGrowth(concentration, now)
+		syncWaiting(encounter, caster, zone)
 		encounter.Zone = zone
 		zone.Members = r.outsideBurned(encounter, caster, concentration.ID, zone.Members)
 		return r.deafen(ctx, encounter, nil)
@@ -270,6 +279,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	encounter.Zone.Members = members
 	encounter.Zone.Near = near
+	syncWaiting(encounter, caster, encounter.Zone)
 	// A creature that is no longer in the webs is no longer Restrained by them.
 	if encounter.Zone.Spell == srd521.WebSpell {
 		for _, id := range left {
@@ -386,6 +396,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	// A creature the webs already hold needs no second save.
 	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == "web:"+zone.CastID }) {
 		return nil
+	}
+	if zone.Spell == srd521.ConjureElementalSpell {
+		return r.spiritStrike(ctx, encounter, caster, zone, actor, trigger)
 	}
 	if slices.Contains(zone.Spared, id) {
 		return nil
@@ -610,6 +623,10 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		return err
 	}
 	creature := encounter.Active().ID
+	// The bead gains a die each time its caster's turn ends with the spell live.
+	if z := encounter.Zone; z != nil && z.Spell == srd521.DelayedBlastSpell && z.CasterID == creature {
+		z.Grown++
+	}
 	for _, z := range encounter.Zones() {
 		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnEnd) || !slices.Contains(z.Members, creature) && !slices.Contains(z.Near, creature) {
 			continue
@@ -863,7 +880,7 @@ func (r *emanationRun) zoneTurnStart(ctx context.Context, encounter *combat.Enco
 	}
 	creature := encounter.Active().ID
 	for _, z := range encounter.Zones() {
-		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnStart) || !slices.Contains(z.Members, creature) {
+		if !activeEncounter(encounter) || !z.Rule().Forces(srd521.ZoneTurnStart) || !slices.Contains(z.Members, creature) && !(z.Spell == srd521.ConjureElementalSpell && (slices.Contains(z.Near, creature) || encounter.Seized() == creature)) {
 			continue
 		}
 		caster, err := r.readAreaCaster(ctx, encounter)

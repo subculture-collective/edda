@@ -97,7 +97,7 @@ func (e *Encounter) AdvantageAgainst(target, attacker uuid.UUID) ExposedBy {
 		case t.Kind == TurnEffectShining:
 			out.Labels = append(out.Labels, ShiningAdvantage)
 			out.Sources = append(out.Sources, srd521.SourceID(srd521.ShiningSmiteSpell))
-		case t.Kind == TurnEffectExposed && (!t.Sighted || e.canSee(attacker, target)):
+		case t.Kind == TurnEffectExposed && (!t.Sighted || e.CanSee(attacker, target)):
 			out.Labels = append(out.Labels, t.Choice)
 			out.Sources = append(out.Sources, riderSource(t.Spell))
 		}
@@ -125,7 +125,7 @@ func (e *Encounter) SpendAdvantageAgainst(target, attacker uuid.UUID) {
 		return
 	}
 	for _, t := range slices.Clone(e.TurnEffects) {
-		if t.TargetID == target && t.Kind == TurnEffectExposed && t.Amount == 1 && (!t.Sighted || e.canSee(attacker, target)) {
+		if t.TargetID == target && t.Kind == TurnEffectExposed && t.Amount == 1 && (!t.Sighted || e.CanSee(attacker, target)) {
 			e.EndTurnEffect(t.ID, t.TargetID)
 		}
 	}
@@ -134,10 +134,10 @@ func (e *Encounter) SpendAdvantageAgainst(target, attacker uuid.UUID) {
 	}
 }
 
-// canSee reports whether observer can see target: for a pair with the player,
+// CanSee reports whether observer can see target: for a pair with the player,
 // the declared line of sight, conditions, obscurement and light; between two
 // NPCs Edda keeps no sight ruling, so their conditions decide.
-func (e *Encounter) canSee(observer, target uuid.UUID) bool {
+func (e *Encounter) CanSee(observer, target uuid.UUID) bool {
 	o, t := e.actor(observer), e.actor(target)
 	if o == nil || t == nil {
 		return false
