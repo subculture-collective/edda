@@ -153,7 +153,7 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 				if !applied.Applied {
 					continue
 				}
-				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, DC: m.DC, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled}
+				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, DC: m.DC, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled, Slot: m.Slot}
 				if a.DamageSave {
 					record.DamageSave = a.Ability
 				}
@@ -198,7 +198,7 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *co
 		i := slices.IndexFunc(grips, func(g *grip) bool { return g.Cast == cast })
 		if i < 0 {
 			spell, _ := srd521.HeldSpellByID(a.Spell)
-			g := &grip{caster: a.CasterID, StoryMagic: game.StoryMagic{Cast: cast, Spell: a.Spell, Choice: a.Choice, At: now, DC: a.DC, What: a.What}}
+			g := &grip{caster: a.CasterID, StoryMagic: game.StoryMagic{Cast: cast, Spell: a.Spell, Choice: a.Choice, Slot: a.Slot, At: now, DC: a.DC, What: a.What}}
 			if srd521.Suggested(a.Order) {
 				g.Order = a.Order
 			}

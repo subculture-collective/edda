@@ -155,6 +155,7 @@ type CohortPlan struct {
 	Sending          *SendingState
 	Script           *ScriptPlan
 	DispelLinks      map[uuid.UUID][]DispelLink
+	Ongoing          map[uuid.UUID][]OngoingSpell
 	ThoughtAttention *ThoughtAttention
 	EvokerPotentSave bool
 	MajorImageMove   *MajorImageMovePlan
@@ -640,7 +641,7 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 		!slices.ContainsFunc(out, func(t CohortTarget) bool { return p.Metamagic.Names("heightened-spell", t.ID) }) {
 		return nil, false
 	}
-	if p.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(p.DispelLinks[out[0].ID]) {
+	if p.Spell.ID == srd521.DispelMagicLow && p.dispelRefused(out[0].ID) != "" {
 		return nil, false
 	}
 	// Improved Blessed Strikes for another creature: the cantrip's target,
@@ -1871,7 +1872,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.DispelMagicLow:
 		preview.Options = append(preview.Options, "Spells cast at or below your slot's level end. Each higher spell needs its own "+srd521.AbilityLabel(sheet.Spellcasting.Ability)+" check.")
-		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, lock)
+		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, intent.SlotLevel, lock)
 	case srd521.FamiliarTouchEntry(intent.EntryID):
 		if envelope.Build.Class != "wizard" || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || len(picks) > 0 {
 			blocked = "Only a Wizard can deliver this spell through a familiar, without Metamagic."
@@ -2741,8 +2742,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		if spell.ID == srd521.PrayerOfHealingSpell {
 			target.PrayerHitDice = srd521.PrayerHitDiceAvailable(t.Raw)
 		}
-		if plan.Spell.ID == srd521.DispelMagicLow && !DispelLinksSupported(plan.DispelLinks[t.ID]) {
-			target.UnavailableReason = "Dispel Magic can't end every spell on that target yet."
+		if plan.Spell.ID == srd521.DispelMagicLow {
+			target.UnavailableReason = plan.dispelRefused(t.ID)
 		}
 		if charmed.PlayerCharmedBy(t.ID) {
 			target.UnavailableReason = "You are Charmed by this creature and can't attack it."
@@ -2900,7 +2901,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		revision = append(revision, *plan.MagicAura)
 	}
 	if plan.DispelLinks != nil {
-		revision = append(revision, plan.DispelLinks)
+		revision = append(revision, plan.DispelLinks, plan.Ongoing)
 	}
 	if plan.Focus.ID != uuid.Nil {
 		revision = append(revision, plan.Focus.ID, plan.Focus.Source)

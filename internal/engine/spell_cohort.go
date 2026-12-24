@@ -430,7 +430,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if first.DispelDepiction != nil {
 			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, sheet, r, dice)
 		} else {
-			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], sheet, r, dice)
+			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.Ongoing[first.ID], encounter, sheet, r, dice)
 		}
 		if dispelErr != nil {
 			return nil, dispelErr
@@ -1302,6 +1302,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		result(first, "has its one break or tear repaired; no magic is restored")
 	default:
 		return nil, ErrActionRefresh
+	}
+	if activeEncounter(encounter) {
+		encounter.CastAt(request.ActionID.String(), r.SlotLevel)
 	}
 	// Aid raises Hit Points without restoring any.
 	if spell.Level > 0 && spell.ID != srd521.AidSpell && !follow {

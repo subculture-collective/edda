@@ -705,6 +705,23 @@ func LoseChest(ctx context.Context, database statedb.DBTX, campaign, actor uuid.
 	return nil
 }
 
+// endStoryMagic ends the spell at i among a character's live story spells.
+func endStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, live []StoryMagic, i int) error {
+	ended := live[i]
+	if ended.Contract().Concentration > 0 {
+		if err := EndCast(ctx, database, campaign, actor, ended.Cast); err != nil {
+			return err
+		}
+	}
+	if err := RecordCharmOver(ctx, database, campaign, actor, ended, ended.Held, 0); err != nil {
+		return err
+	}
+	if err := LoseChest(ctx, database, campaign, actor, ended); err != nil {
+		return err
+	}
+	return SaveStoryMagic(ctx, database, campaign, actor, slices.Delete(live, i, i+1))
+}
+
 // EndMagic ends a lasting story spell of the character that the story broke.
 func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, end tools.MagicEnd) (map[string]any, error) {
 	if _, err := s.storyCharacter(ctx, campaign, actor); err != nil {
@@ -767,18 +784,7 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 		}
 		return map[string]any{"name": ended.Contract().Label, "reason": end.Reason, "what": "its hold on " + one.Name}, nil
 	}
-	if ended.Contract().Concentration > 0 {
-		if err := EndCast(ctx, s.db, campaign, actor, ended.Cast); err != nil {
-			return nil, err
-		}
-	}
-	if err := RecordCharmOver(ctx, s.db, campaign, actor, ended, ended.Held, 0); err != nil {
-		return nil, err
-	}
-	if err := LoseChest(ctx, s.db, campaign, actor, ended); err != nil {
-		return nil, err
-	}
-	if err := SaveStoryMagic(ctx, s.db, campaign, actor, slices.Delete(live, found[0], found[0]+1)); err != nil {
+	if err := endStoryMagic(ctx, s.db, campaign, actor, live, found[0]); err != nil {
 		return nil, err
 	}
 	out := map[string]any{"name": ended.Contract().Label, "reason": end.Reason}

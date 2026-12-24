@@ -58,6 +58,8 @@ type Affliction struct {
 	// takes them with it.
 	What         string `json:"what,omitempty"`
 	SaveModifier int    `json:"save_modifier,omitempty"`
+	// Slot is the level the spell was cast at, or 0 for its own level.
+	Slot int `json:"slot,omitempty"`
 	// Exile marks an extraplanar creature under Banishment: it doesn't return
 	// when the spell lasts its whole span.
 	Exile bool `json:"exile,omitempty"`
@@ -107,6 +109,15 @@ func (e *Encounter) StartAffliction(a Affliction, rounds int) {
 		a.EndsRound, a.EndsTurn = e.Round+rounds, e.Turn
 	}
 	e.Afflictions = append(e.Afflictions, a)
+}
+
+// CastAt records the level the spell of these afflictions was cast at.
+func (e *Encounter) CastAt(castID string, slot int) {
+	for i := range e.Afflictions {
+		if e.Afflictions[i].OfCast(castID) {
+			e.Afflictions[i].Slot = slot
+		}
+	}
 }
 
 // EndAffliction ends one creature's affliction from one cast and only it: its
