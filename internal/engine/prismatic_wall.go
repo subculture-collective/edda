@@ -236,6 +236,12 @@ func (r *emanationRun) glare(w *wardSpring, c wardCreature) error {
 // wallSpring is a wall of the player that stands now, ready to harm creatures of the
 // fight, or nil when it is gone.
 func (r *emanationRun) wallSpring(ctx context.Context, encounter *combat.Encounter, cast uuid.UUID) (*wardSpring, error) {
+	return r.spellSpring(ctx, encounter, func(m game.StoryMagic) bool { return m.Cast == cast && m.Wall != nil })
+}
+
+// spellSpring is the first live story spell of the player that is reports, ready to
+// harm creatures of the fight, or nil when there is none.
+func (r *emanationRun) spellSpring(ctx context.Context, encounter *combat.Encounter, is func(game.StoryMagic) bool) (*wardSpring, error) {
 	caster, err := r.readAreaCaster(ctx, encounter)
 	if err != nil {
 		return nil, err
@@ -245,7 +251,7 @@ func (r *emanationRun) wallSpring(ctx context.Context, encounter *combat.Encount
 		return nil, err
 	}
 	live := game.StoryMagicOn(caster.Stats, caster.Location, now)
-	i := slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == cast && m.Wall != nil })
+	i := slices.IndexFunc(live, is)
 	if i < 0 {
 		return nil, nil
 	}

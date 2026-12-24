@@ -1424,6 +1424,48 @@ Limits:
 Tests: `place_wards_test.go` in `internal/rules/srd521` and `internal/combat`, and
 `place_wards_integration_test.go`.
 
+### Directed spells
+
+Control Water, Faithful Hound and Project Image are kept like wards on places, and their
+caster directs them with a Magic action
+([for players](srd-5.2.1-story-turns.md#spells-you-direct)). Source: SRD 5.2.1 PDF pp. 119,
+129 and 156. Items: #1860–#1864, #1873–#1876 and #1950–#1952. Code: `directed_spells.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`internal/combat/hound.go`.
+
+| Spell | Resolves as |
+|---|---|
+| Control Water (4, Cleric, Druid, Wizard) | A Cube of up to 100 feet within 300 feet, for 10 minutes with Concentration. The choices are `flood`, `wave`, `part-water`, `redirect-flow` and `whirlpool`. `again-<choice>` repeats an effect or changes it, for a Magic action. |
+| Faithful Hound (4, Wizard) | 8 hours. The hound bites one enemy within 5 feet of it at the start of each of the caster's turns: 4d8 Force damage, or none after a Dexterity save. `move-hound` sends it up to 30 feet for a Magic action. |
+| Project Image (7, Bard, Wizard) | A statuette worth 5+ GP, up to 500 miles, for a day with Concentration. `direct-image` moves the image up to 60 feet for a Magic action. An Intelligence (Investigation) check sees through it. |
+
+- **The whirlpool** deals 2d8 Bludgeoning damage, or half after a Strength save. Outside a
+  fight the storyteller calls `spring_ward` for each creature that enters it or is still
+  there after 6 seconds, and with the effect `swim-away` for one that tries to get out with
+  a Strength (Athletics) check. In a fight the player chooses `control-water:set-off`, as
+  for a ward.
+- **The wave** turns a vehicle over on 1 to 25 of a d100. The storyteller says how many it
+  strikes, in `vehicles` of `spring_ward`.
+- **The hound** is a barrier in the fight that stops nobody: its middle is the hound's
+  space, and inside are the creatures within 5 feet of it. The player says beside whom it
+  appears or goes. It keeps its place while the others walk.
+- **The image** keeps in `ward.saw` who saw through it. The creature can be anywhere, since
+  the image is. `end_magic` ends the spell when the image takes damage.
+
+Limits:
+
+- A hound that was there before a fight starts beside the caster. It doesn't bite during
+  Time Stop. A foe that Edda knows no saving throws for isn't bitten, and a note says so.
+- A fight has no place for the whirlpool, so it pulls nobody closer there. The wave is a
+  note at the start of the caster's turns, and what it does is up to the story.
+- The storyteller plays the hound's bark and Truesight, and what the caster sees and hears
+  through the image. Edda doesn't measure how far the caster is from the hound outside a
+  fight.
+
+Tests: `directed_spells_test.go` in `internal/rules/srd521`, `hound_test.go` in
+`internal/combat`, `spring_ward_test.go` in `internal/tools` and
+`directed_spells_integration_test.go`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

@@ -382,6 +382,27 @@ ask the storyteller whether that is enough.
 
 The rules are in [the spell notes](spell-cohort.md#wards-on-places).
 
+## Spells you direct
+
+Control Water, Faithful Hound and Project Image go on doing something after you cast them,
+and you direct them with a Magic action.
+
+- **Control Water** does one of five things to an area of water: it rises, sends a wave,
+  parts, flows another way or turns into a whirlpool. Say which water, ask the storyteller,
+  then cast it. Choose **again** on a later turn to repeat the effect or change it, which
+  takes no spell slot.
+- The storyteller rolls for the creatures in the whirlpool and the boats that the wave
+  strikes. In a fight you say yourself who is in the whirlpool, on your turn, and ask the
+  storyteller whether that is so.
+- **Faithful Hound** stays for 8 hours. In a fight you choose whom it stands beside. At the
+  start of each of your turns it bites one foe within 5 feet of it. **Move your hound**
+  sends it up to 30 feet.
+- **Project Image** needs a statuette of yourself worth 5 GP or more, which you keep. Your
+  image appears in a place that you have seen. In the story you say what it does there. A
+  creature that examines it can see through it, and any damage ends it.
+
+The rules are in [the spell notes](spell-cohort.md#directed-spells).
+
 ## Walls
 
 Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall

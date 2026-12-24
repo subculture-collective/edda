@@ -131,7 +131,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes())
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes())
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -157,7 +157,7 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 		case srd521.StoryEnterDream:
 			return m.Dream == nil || m.Dream.Asleep(now)
 		case srd521.StorySpring:
-			return len(m.Springs(now)) == 0
+			return len(m.FightSprings(now)) == 0
 		case srd521.StoryEnd:
 			return m.permanent()
 		case srd521.StoryRoll:
@@ -364,7 +364,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	slot := storySlot(spell, s.SlotLevel)
 	read := func(stats []byte) *storyRuling {
 		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
-		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc)) {
+		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc)) {
 			return nil
 		}
 		return r
@@ -374,7 +374,10 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	if spell.Ward {
 		what.Max = wardTextMax
 	}
-	possible := SceneField{ID: "possible", about: "what", Label: spell.CheckFor(max(spell.Level, s.SlotLevel)), Kind: SceneOne, Options: []SceneOption{{ID: yes, Label: "Yes"}, {ID: no, Label: "No"}}}
+	if srd521.WaterAgain(choice) != "" {
+		what.Value = b.saidOf(spell.ID)
+	}
+	possible := SceneField{ID: "possible", about: "what", Label: spell.CheckFor(choice, max(spell.Level, s.SlotLevel)), Kind: SceneOne, Options: []SceneOption{{ID: yes, Label: "Yes"}, {ID: no, Label: "No"}}}
 	if spell.Wall {
 		possible.Label = spell.WallCheck(choice)
 	}
@@ -523,6 +526,8 @@ type StoryPlan struct {
 	Wall *WallPlan
 	// Barrier is the barrier that a casting makes.
 	Barrier *BarrierRecord
+	// Posts are where the player can send a Faithful Hound in a fight.
+	Posts []HoundPost
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -556,6 +561,10 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return p.springRules()
 	case srd521.StoryRoll:
 		return "As an action you push against the sphere's wall and roll it. Until your turn ends, you move in it at up to half your Speed."
+	case srd521.StoryHound:
+		return "As a Magic action you send your hound up to 30 feet. It bites one enemy within 5 feet of it at the start of each of your turns."
+	case srd521.StoryImage:
+		return "As a Magic action you move your image up to 60 feet and have it gesture, speak and behave as you like. Say in the story what it does."
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -599,6 +608,7 @@ var storyMaterials = map[string]struct {
 	srd521.GuardsWardsSpell:   {srd521.SilverRodID, "a silver rod", srd521.SilverRodMinGP},
 	srd521.ForcecageSpell:     {srd521.RubyDustID, "ruby dust", srd521.ForcecageDustMinGP},
 	srd521.MagicCircleSpell:   {srd521.SilverPowderID, "powdered silver", srd521.SilverPowderMinGP},
+	srd521.ProjectImageSpell:  {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ProjectImageStatuette},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -667,6 +677,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if plan.Choice == srd521.StorySpring {
 		return prepareSpring(ctx, database, campaign, pc, plan, now)
 	}
+	if plan.Choice == srd521.StoryHound {
+		return prepareHound(ctx, database, campaign, plan)
+	}
 	if !spell.StoryAsks(plan.Choice) {
 		if spell.Barrier && !srd521.StoryUse(plan.Choice) {
 			return prepareBarrier(ctx, database, campaign, pc, plan, lock)
@@ -681,6 +694,15 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 		if blocked := prepareWardCast(sheet, plan, slot); blocked != "" {
 			return blocked, nil
+		}
+		if story.Ruling != nil && spell.ID == srd521.FaithfulHoundSpell {
+			enc, err := ReadEncounter(ctx, database, campaign.ID)
+			if err != nil {
+				return "", err
+			}
+			if !story.Ruling.houndStands(enc) {
+				story.Ruling = nil
+			}
 		}
 	}
 	if spell.Wall || spell.Barrier {
@@ -748,12 +770,15 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 	switch choice {
 	case srd521.StoryCommand:
 		return encounter.Spend(actor, srd521.ConsumableUse)
-	case srd521.StoryRecall, srd521.StoryHide:
+	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage:
 		return encounter.Spend(actor, srd521.SpellCast)
 	case srd521.StoryStep, srd521.StoryStride:
 		return encounter.SpendPassage(actor, choice == srd521.StoryStride)
 	case srd521.StoryRoll:
 		return encounter.RollSphere(actor)
+	}
+	if srd521.WaterAgain(choice) != "" {
+		return encounter.Spend(actor, srd521.SpellCast)
 	}
 	if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
 		return errors.New("command refused: you change or end your spells on your turn, while you are not Incapacitated")
@@ -803,7 +828,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.

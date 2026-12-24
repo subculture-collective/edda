@@ -80,8 +80,10 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
 		// What a ward does depends on what it holds, a wall and its question on its
-		// shape, and two of the barriers on how they are cast.
-		if (s.Effect == "") != (s.Ward || s.Wall || s.Barrier && s.ID != AntilifeShellSpell) || (s.Asks == "") != (s.Check == "" && !s.Wall) {
+		// shape, what Control Water needs on its effect, and two of the barriers on how
+		// they are cast.
+		asks := s.Asks != ""
+		if (s.Effect == "") != (s.Ward || s.Wall || s.Barrier && s.ID != AntilifeShellSpell) || asks != (s.Check != "" || s.Wall || s.ID == ControlWaterSpell) {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}
@@ -125,7 +127,7 @@ func TestStorySpellsGrowWithTheirSlot(t *testing.T) {
 		{water.EffectFor(WaterRain, 1), "30-foot Cube"},
 		{water.EffectFor(WaterFog, 4), "45-foot Cube"},
 		{creation.EffectFor("stone", 5), "5-foot Cube"},
-		{creation.CheckFor(8), "20-foot Cube"},
+		{creation.CheckFor("", 8), "20-foot Cube"},
 	} {
 		if !strings.Contains(tc.text, tc.want) {
 			t.Errorf("%q doesn't say %s", tc.text, tc.want)

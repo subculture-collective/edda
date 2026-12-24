@@ -47,6 +47,8 @@ type WardRecord struct {
 	Gone []string `json:"gone,omitempty"`
 	// Safe are the creatures that Antipathy/Sympathy can't affect again yet.
 	Safe []WardSafe `json:"safe,omitempty"`
+	// Saw names the creatures that saw through a projected image.
+	Saw []string `json:"saw,omitempty"`
 }
 
 // WardSafe is a creature that a ward can't affect before campaign second Until.
@@ -69,6 +71,14 @@ func (m StoryMagic) Springs(now int) []string {
 		return nil
 	}
 	return slices.DeleteFunc(m.Contract().Sets(m.Choice), func(part string) bool { return slices.Contains(m.Ward.Gone, part) })
+}
+
+// FightSprings are the effects of the ward that the player sets off in a fight.
+func (m StoryMagic) FightSprings(now int) []string {
+	return slices.DeleteFunc(m.Springs(now), func(part string) bool {
+		strike, _ := m.Strike(part)
+		return strike.Told
+	})
 }
 
 // Waits reports a ward that a creature can still set off: nothing has yet, or it
@@ -175,8 +185,10 @@ func (m StoryMagic) wardLine(now int) string {
 		out += ". " + strike.Does
 		out = strings.TrimSuffix(out, " ")
 	}
-	parts := m.Springs(now)
+	parts, directed := m.Springs(now), m.directedLine()
 	switch {
+	case directed != "":
+		out += directed
 	case len(parts) == 0:
 	case m.Ward.Sprung > 0:
 		out += fmt.Sprintf(" Something has set it off, and it works for %s more. Call %s for each creature that comes into it or ends its turn there.", srd521.TimeLeft(m.Ward.Sprung+m.Contract().WardWorksOn(m.Ward.Stored)-now), domain.SpringWardTool)
@@ -262,6 +274,8 @@ type wardRuling struct {
 	StoredSlot int       `json:"stored_slot"`
 	Secures    []string  `json:"secures"`
 	Area       uuid.UUID `json:"area_id"`
+	// Beside is whom a Faithful Hound stands beside, in a fight.
+	Beside uuid.UUID `json:"beside_id,omitzero"`
 }
 
 func (w wardRuling) valid(spell srd521.StorySpell, choice string, slot int) bool {
@@ -309,6 +323,8 @@ func (b *sceneBuilder) wardFields(spell srd521.StorySpell, choice string, slot i
 			secures.Value = slices.Clone(now.Ward.Secures)
 		}
 		fields = append(fields, secures)
+	case spell.ID == srd521.FaithfulHoundSpell && b.fighting():
+		fields = append(fields, b.houndField(now))
 	}
 	if !spell.Renews {
 		return fields, nil
@@ -358,6 +374,7 @@ func wardAnswers(v SceneAnswers) wardRuling {
 	}
 	// A new area parses as no ID.
 	ward.Area, _ = uuid.Parse(v.one("area"))
+	ward.Beside, _ = uuid.Parse(v.one("beside"))
 	return ward
 }
 
@@ -437,7 +454,7 @@ type springRuling struct {
 // caster is.
 func springable(live []StoryMagic, spell string, location *uuid.UUID, now int) []StoryMagic {
 	return slices.DeleteFunc(slices.Clone(live), func(m StoryMagic) bool {
-		return m.Spell != spell || location == nil || m.Location != *location || len(m.Springs(now)) == 0
+		return m.Spell != spell || location == nil || m.Location != *location || len(m.FightSprings(now)) == 0
 	})
 }
 
@@ -452,7 +469,7 @@ func readSpring(stats []byte, location *uuid.UUID, encounter *combat.Encounter, 
 	}
 	i := slices.IndexFunc(wards, func(m StoryMagic) bool { return m.Cast == r.Cast })
 	if r.Profile != wardSpringProfile || r.Location != *location || r.Encounter != encounter.ID || r.Round != encounter.Round || r.Turn != encounter.Turn || r.What == "" ||
-		i < 0 || !slices.Contains(wards[i].Springs(now), r.Part) || r.Possible && len(r.Who) == 0 {
+		i < 0 || !slices.Contains(wards[i].FightSprings(now), r.Part) || r.Possible && len(r.Who) == 0 {
 		return nil
 	}
 	if strike, ok := wards[i].Strike(r.Part); !ok || strike.One && len(r.Who) > 1 {
@@ -473,12 +490,12 @@ func (b *sceneBuilder) spring(s SceneSubject) (*SceneForm, error) {
 	}
 	now := read(b.pc.Stats)
 	ward := SceneField{ID: "ward", Player: true, Label: "Which " + spell.Label + " goes off", Kind: SceneOne}
-	parts := []string{}
-	form := &SceneForm{Title: "What sets off your " + spell.Label}
+	parts, words := []string{}, springWordsFor(spell)
+	form := &SceneForm{Title: words.title}
 	for _, m := range wards {
 		ward.Options = append(ward.Options, SceneOption{ID: m.Cast.String(), Label: m.label(b.now)})
 		form.Help = strings.TrimSpace(form.Help + " You said: “" + m.What + "”.")
-		for _, part := range m.Springs(b.now) {
+		for _, part := range m.FightSprings(b.now) {
 			if !slices.Contains(parts, part) {
 				parts = append(parts, part)
 			}
@@ -489,8 +506,8 @@ func (b *sceneBuilder) spring(s SceneSubject) (*SceneForm, error) {
 	for _, p := range parts {
 		part.Options = append(part.Options, SceneOption{ID: p, Label: wardPartNames[p]})
 	}
-	what := SceneField{ID: "what", Player: true, Label: "What sets it off", Kind: SceneText, Max: storyTextMax}
-	possible := SceneField{ID: "possible", about: "what", Label: "Does that set it off, by what the character said at the casting?", Kind: SceneOne, Options: yesNo()}
+	what := SceneField{ID: "what", Player: true, Label: words.what, Kind: SceneText, Max: storyTextMax}
+	possible := SceneField{ID: "possible", about: "what", Label: words.possible, Kind: SceneOne, Options: yesNo()}
 	why := SceneField{ID: "why", about: "what", When: &SceneWhen{Field: "possible", Option: no}, Label: "Why it doesn't", Kind: SceneText, Max: storyTextMax}
 	who := SceneField{ID: "who", about: "what", When: &SceneWhen{Field: "possible", Option: yes}, Label: "Which creatures it takes in. An effect on one creature takes in the one that set it off", Kind: SceneMany}
 	for _, a := range b.enc.Actors {
@@ -526,7 +543,7 @@ func (b *sceneBuilder) spring(s SceneSubject) (*SceneForm, error) {
 		return m, p
 	}
 	form.own = func(v SceneAnswers) error {
-		if m, p := chosen(v); !slices.Contains(m.Springs(b.now), p) {
+		if m, p := chosen(v); !slices.Contains(m.FightSprings(b.now), p) {
 			return errors.New("That ward has no such effect any more.")
 		}
 		return nil
@@ -589,7 +606,7 @@ func prepareSpring(ctx context.Context, database statedb.DBTX, campaign domain.C
 	r := readSpring(pc.Stats, pc.CurrentLocationID, encounter, wards, now)
 	switch {
 	case r == nil:
-		return "Say what sets off your " + label + ", and ask the storyteller whether it does.", nil
+		return springWordsFor(plan.Story.Spell).ask, nil
 	case !r.Possible:
 		return "The storyteller says that it doesn't go off: " + sentence(r.Why), nil
 	}
@@ -608,7 +625,7 @@ func (p *StoryPlan) springRules() string {
 	if !ok {
 		return ""
 	}
-	out := "“" + p.Spring.What + "”. That sets off " + strike.Name + "."
+	out := "“" + p.Spring.What + "”. That " + springWordsFor(p.Spell).sets + " " + strike.Name + "."
 	if strike.Ability != "" {
 		out += " Each creature it takes in makes a " + capitalized(strike.Ability) + " saving throw."
 	}
@@ -773,12 +790,14 @@ type WardCreature struct {
 	Block *srd521.Monster
 }
 
-// ReadyWard is a ward that the storyteller sets off, with the creatures in it.
+// ReadyWard is a ward that the storyteller sets off, with the creatures in it, or how
+// many vehicles the wave of Control Water strikes.
 type ReadyWard struct {
 	Magic     StoryMagic
 	Part      string
 	Now       int
 	Creatures []WardCreature
+	Vehicles  int
 }
 
 // ReadyWard finds the ward and the creatures that plan names. The rules that set
@@ -812,21 +831,40 @@ func (s *StoryService) ReadyWard(ctx context.Context, campaign, actor uuid.UUID,
 		return nil, err
 	}
 	ready := &ReadyWard{Magic: wards[i], Now: now}
-	parts := ready.Magic.Springs(now)
+	parts, label := ready.Magic.Springs(now), ready.Magic.Contract().Label
+	named := slices.DeleteFunc(slices.Clone(parts), func(part string) bool { return part == "" })
 	switch {
+	case slices.Contains(parts, plan.Effect):
+		ready.Part = plan.Effect
 	case plan.Effect == "" && len(parts) == 1:
 		ready.Part = parts[0]
-	case plan.Effect != "" && slices.Contains(parts, plan.Effect):
-		ready.Part = plan.Effect
-	case parts[0] != "":
-		return nil, fmt.Errorf("say in effect which part of %s goes off: %s", ready.Magic.Contract().Label, strings.Join(parts, ", "))
+	case len(named) == 0:
+		return nil, fmt.Errorf("%s has no separate effects; leave effect out", label)
+	case len(named) < len(parts):
+		return nil, fmt.Errorf("leave effect out for %s, or make it %s", label, strings.Join(named, ", "))
 	default:
-		return nil, fmt.Errorf("%s has no separate effects; leave effect out", ready.Magic.Contract().Label)
+		return nil, fmt.Errorf("say in effect which part of %s goes off: %s", label, strings.Join(parts, ", "))
 	}
-	// Antipathy/Sympathy can be on a creature that has gone elsewhere.
+	strike, _ := ready.Magic.Strike(ready.Part)
+	switch {
+	case strike.Vehicles && (plan.Vehicles == 0 || len(plan.Creatures) > 0 || plan.Character):
+		return nil, fmt.Errorf("%s strikes vehicles; say in vehicles how many are in its path, and leave the creatures out", strike.Name)
+	case strike.Vehicles:
+		ready.Vehicles = plan.Vehicles
+		return ready, nil
+	case plan.Vehicles > 0:
+		return nil, fmt.Errorf("%s does nothing to vehicles; name the creatures", label)
+	case strike.Check != "" && plan.Character:
+		return nil, fmt.Errorf("the player rolls that check: call %s with DC %d", domain.RequestCheckTool, ready.Magic.DC)
+	}
+	// Antipathy/Sympathy can be on a creature that has gone elsewhere, and an image is
+	// wherever the character sent it.
 	places := []uuid.UUID{ready.Magic.Location}
-	if ready.Magic.Spell == srd521.AntipathySympathySpell && pc.CurrentLocationID != nil {
+	switch {
+	case ready.Magic.Spell == srd521.AntipathySympathySpell && pc.CurrentLocationID != nil:
 		places = append(places, *pc.CurrentLocationID)
+	case ready.Magic.Spell == srd521.ProjectImageSpell:
+		places = nil
 	}
 	for _, c := range plan.Creatures {
 		creature, err := s.wardCreature(ctx, campaign, places, c)
@@ -841,19 +879,20 @@ func (s *StoryService) ReadyWard(ctx context.Context, campaign, actor uuid.UUID,
 		}
 		ready.Creatures = append(ready.Creatures, WardCreature{ID: pc.ID, Name: pc.Name})
 	}
-	if strike, _ := ready.Magic.Strike(ready.Part); strike.One && len(ready.Creatures) > 1 {
+	if strike.One && len(ready.Creatures) > 1 {
 		return nil, fmt.Errorf("%s affects only one creature at a time; name the one that set it off", strike.Name)
 	}
 	return ready, nil
 }
 
-// wardCreature reads a creature that a ward takes in. The owner's own rulings on
-// what it is come before the storyteller's stat block.
+// wardCreature reads a creature that a ward takes in, in one of places or anywhere
+// when there are none. The owner's own rulings on what it is come before the
+// storyteller's stat block.
 func (s *StoryService) wardCreature(ctx context.Context, campaign uuid.UUID, places []uuid.UUID, c tools.WardedCreature) (WardCreature, error) {
 	out := WardCreature{ID: c.NPCID}
 	var alive bool
 	var target []byte
-	if err := s.db.QueryRow(ctx, `SELECT name,alive AND COALESCE(hp,1)>0,properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2 AND location_id=ANY($3) FOR UPDATE`, c.NPCID, campaign, places).Scan(&out.Name, &alive, &target); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT name,alive AND COALESCE(hp,1)>0,properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2 AND ($3::uuid[] IS NULL OR location_id=ANY($3)) FOR UPDATE`, c.NPCID, campaign, places).Scan(&out.Name, &alive, &target); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return out, fmt.Errorf("no creature with the npc_id %s is there", c.NPCID)
 		}
