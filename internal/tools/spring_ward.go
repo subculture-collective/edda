@@ -1,0 +1,139 @@
+package tools
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+)
+
+// maxWardedCreatures is how many creatures one ward takes in at once.
+const maxWardedCreatures = 10
+
+// WardSpring is a ward of the character that something in the story sets off.
+// Which tells two of the same spell apart, and Effect names one effect of Guards
+// and Wards. Character says that the ward takes in the character too.
+type WardSpring struct {
+	Spell, Which, Effect string
+	Creatures            []WardedCreature
+	Character            bool
+	Reason               string
+}
+
+// WardedCreature is a creature of the story in a ward. StatBlock names what it is,
+// for one whose stat block Edda doesn't know.
+type WardedCreature struct {
+	NPCID     uuid.UUID
+	StatBlock string
+}
+
+// WardSetter rolls what a ward does and keeps whom it holds.
+type WardSetter interface {
+	SpringWard(ctx context.Context, campaign, actor uuid.UUID, plan WardSpring) (map[string]any, error)
+}
+
+// wardEffects are the effects of Guards and Wards that a creature can set off.
+var wardEffects = []string{srd521.WardCorridors, srd521.WardStairs, srd521.WardOther}
+
+// SpringWardTool returns the spring_ward tool definition and JSON schema.
+func SpringWardTool() llm.Tool {
+	return llm.Tool{
+		Name:        domain.SpringWardTool,
+		Description: "Set off a ward that the Magic lines of the Player Character section say the character has cast, such as Glyph of Warding, Symbol, Guards and Wards or Antipathy/Sympathy, when a creature in the story does what triggers it. Edda rolls the saving throws, deals the damage and keeps the conditions. Tell the result it returns. Call it only for what the player said sets the ward off, and never for a creature that the player spared. In a fight the player sets off wards on the character sheet.",
+		Parameters: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Glyph of Warding."},
+				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once."},
+				"effect": map[string]any{"type": "string", "enum": wardEffects, "description": "Only for Guards and Wards: the corridors when a creature chooses a way there, the stairs when it is in their webs, or the other effect."},
+				"creatures": map[string]any{
+					"type": "array", "maxItems": maxWardedCreatures,
+					"description": "The creatures it takes in, the one that set it off first.",
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"npc_id":     map[string]any{"type": "string", "description": "UUID of a creature where the ward is."},
+							"stat_block": map[string]any{"type": "string", "description": "What it is, by the name of a stat block in the SRD, such as Commoner, Guard, Bandit or Wolf."},
+						},
+						"required":             []string{"npc_id", "stat_block"},
+						"additionalProperties": false,
+					},
+				},
+				"character": map[string]any{"type": "boolean", "description": "Whether it takes in the player's character too."},
+				"reason":    map[string]any{"type": "string", "description": "What set it off, in a few words. The player sees it."},
+			},
+			"required":             []string{"spell", "creatures", "reason"},
+			"additionalProperties": false,
+		},
+	}
+}
+
+// RegisterSpringWard registers the spring_ward tool and handler.
+func RegisterSpringWard(reg *Registry, setter WardSetter) error {
+	if setter == nil {
+		return errors.New("spring_ward needs a rules engine")
+	}
+	return reg.Register(SpringWardTool(), func(ctx context.Context, args map[string]any) (*ToolResult, error) {
+		campaign, actor, err := storyActor(ctx, domain.SpringWardTool)
+		if err != nil {
+			return nil, err
+		}
+		plan, err := parseWardSpring(args)
+		if err != nil {
+			return nil, err
+		}
+		data, err := setter.SpringWard(ctx, campaign, actor, plan)
+		if err != nil {
+			return nil, err
+		}
+		return &ToolResult{Success: true, Data: data, Narrative: "A ward goes off."}, nil
+	})
+}
+
+func parseWardSpring(args map[string]any) (WardSpring, error) {
+	plan := WardSpring{Which: strings.TrimSpace(optionalText(args, "which")), Effect: optionalText(args, "effect")}
+	var err error
+	if plan.Spell, err = parseStringArg(args, "spell"); err != nil {
+		return plan, err
+	}
+	if plan.Reason, err = parseReason(args); err != nil {
+		return plan, err
+	}
+	if plan.Effect != "" && !slices.Contains(wardEffects, plan.Effect) {
+		return plan, fmt.Errorf("effect must be one of %s", strings.Join(wardEffects, ", "))
+	}
+	if value, given := args["character"]; given && value != nil {
+		var ok bool
+		if plan.Character, ok = value.(bool); !ok {
+			return plan, errors.New("character must be true or false")
+		}
+	}
+	raw, ok := args["creatures"].([]any)
+	if !ok && args["creatures"] != nil || len(raw) > maxWardedCreatures {
+		return plan, fmt.Errorf("creatures must be a list of at most %d creatures", maxWardedCreatures)
+	}
+	for i, item := range raw {
+		fields, ok := item.(map[string]any)
+		if !ok {
+			return plan, fmt.Errorf("creatures[%d] must be an object", i)
+		}
+		id, err := uuid.Parse(optionalText(fields, "npc_id"))
+		if err != nil || id == uuid.Nil {
+			return plan, fmt.Errorf("creatures[%d].npc_id must be a valid UUID", i)
+		}
+		if slices.ContainsFunc(plan.Creatures, func(other WardedCreature) bool { return other.NPCID == id }) {
+			return plan, fmt.Errorf("creatures[%d] names the same creature twice", i)
+		}
+		plan.Creatures = append(plan.Creatures, WardedCreature{NPCID: id, StatBlock: strings.TrimSpace(optionalText(fields, "stat_block"))})
+	}
+	if len(plan.Creatures) == 0 && !plan.Character {
+		return plan, errors.New("say in creatures who set the ward off, or set character")
+	}
+	return plan, nil
+}

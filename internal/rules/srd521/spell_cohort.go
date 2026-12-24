@@ -391,7 +391,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == PrivateSanctumStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || StoryUse(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -935,7 +935,6 @@ type CohortCastReceipt struct {
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`
 	Scrying        *ScryingReceipt     `json:"scrying,omitempty"`
 	MouthPlayback  *MagicMouthPlayback `json:"magic_mouth_playback,omitempty"`
-	PrivateSanctum *SanctumWard        `json:"private_sanctum,omitempty"`
 	MagicMouth     *MagicMouthMark     `json:"magic_mouth,omitempty"`
 	InstantSummons *InstantSummonsMark `json:"instant_summons,omitempty"`
 	Glibness       *GlibnessReceipt    `json:"glibness,omitempty"`

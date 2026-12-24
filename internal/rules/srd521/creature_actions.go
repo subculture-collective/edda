@@ -154,16 +154,16 @@ func StingInstances(id string, until int) (poisoned, unconscious ConditionInstan
 		ConditionInstance{ID: "sting:" + id + ":unconscious", Condition: ConditionUnconscious, Source: PseudodragonStingSource, Until: until}
 }
 
-// WakeStung ends the Sting's Unconscious condition, as damage or a creature's
-// action to wake does. Poisoned and every other condition stay.
+// WakeStung ends the Unconscious condition of a Sting or a Symbol, as damage or a
+// creature's action to wake does. Poisoned and every other condition stay.
 func WakeStung(c Conditions) (Conditions, bool) {
 	after, ended := c.Without(func(i ConditionInstance) bool {
-		return i.Source == PseudodragonStingSource && i.Condition == ConditionUnconscious
+		return i.Condition == ConditionUnconscious && (i.Source == PseudodragonStingSource || IsWardInstance(i.ID))
 	})
 	return after, len(ended) > 0
 }
 
-// StungUnconscious reports a creature a Sting holds Unconscious.
+// StungUnconscious reports a creature a Sting or a Symbol holds Unconscious.
 func StungUnconscious(c Conditions) bool {
 	_, ok := WakeStung(c)
 	return ok

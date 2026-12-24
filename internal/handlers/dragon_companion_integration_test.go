@@ -19,7 +19,7 @@ import (
 func companionSpace(t *testing.T, f *featureTable, x int) uuid.UUID {
 	t.Helper()
 	yes, dist := true, x
-	d := srd521.DragonPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{x, 0, 0}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
+	d := srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{x, 0, 0}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
 	f.must(f.featureEngine().SetSummonDragonPlacement(t.Context(), f.campaign, testUserID, f.actor, d))
 	return d.Point
 }

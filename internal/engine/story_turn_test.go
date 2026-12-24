@@ -78,7 +78,7 @@ func TestStoryToolFilter(t *testing.T) {
 		return names
 	}
 	srd := offered(domain.RulesVersionSRD521)
-	for name, want := range map[string]bool{tools.RequestCheckToolName: true, domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true, domain.AskPaymentTool: true, domain.OfferGoodsTool: true, domain.GiveItemTool: true, domain.TakeItemTool: true, "move_player": true, "create_npc": true, "skill_check": false, "roll_dice": false, "update_player_hp": false, "add_item": false, "initiate_combat": false} {
+	for name, want := range map[string]bool{tools.RequestCheckToolName: true, domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true, domain.AskPaymentTool: true, domain.OfferGoodsTool: true, domain.GiveItemTool: true, domain.TakeItemTool: true, domain.EndMagicTool: true, domain.SpringWardTool: true, "move_player": true, "create_npc": true, "skill_check": false, "roll_dice": false, "update_player_hp": false, "add_item": false, "initiate_combat": false} {
 		if srd[name] != want {
 			t.Errorf("SRD storyteller offered %s = %v", name, srd[name])
 		}

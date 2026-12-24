@@ -175,7 +175,6 @@ type CohortPlan struct {
 	Identify            []IdentifyFinding
 	Scrying             *ScryingPlan
 	SummonDragon        *DragonPlacementDraft
-	PrivateSanctum      *SanctumPlan
 	MagicMouth          *MagicMouthPlan
 	InstantSummons      *InstantSummonsPlan
 	Glibness            *GlibnessPlan
@@ -1940,8 +1939,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		}
 	case spell.ID == srd521.ArcaneEyeSpell:
 		blocked, err = prepareArcaneEye(ctx, database, campaign, pc, plan, casting, now)
-	case spell.ID == srd521.PrivateSanctumSpell:
-		blocked, err = preparePrivateSanctum(ctx, database, campaign, pc, plan, intent.SlotLevel, now, lock)
 	case spell.ID == srd521.DancingLightsSpell:
 		blocked, err = prepareDancingLights(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.MageHandSpell:
@@ -2822,9 +2819,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if plan.SummonDragon != nil {
 		revision = append(revision, plan.SummonDragon)
 	}
-	if plan.PrivateSanctum != nil {
-		revision = append(revision, plan.PrivateSanctum)
-	}
 	if srd521.DepictionSpell(plan.Spell.ID) {
 		revision = append(revision, plan.MajorImage, plan.MajorImageMove)
 	}
@@ -3050,12 +3044,6 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 			preview.Options = []string{"Resolve the declared act against your Geas: 5d10 Psychic damage, at most once each day. No action, slot, attack or save."}
 		}
 		preview.Options = append(preview.Options, "Your command: "+plan.Geas.Command)
-	}
-	if plan.PrivateSanctum != nil {
-		preview.Options = append(preview.Options, plan.PrivateSanctum.Cube.Description()+".")
-		if choice == srd521.PrivateSanctumStatus {
-			preview.Options = append(preview.Options, "Review the current duration of your ward. No action or slot.")
-		}
 	}
 	if choice == srd521.MagicMouthTrigger {
 		preview.Options = []string{"Resolve only the authorized current event for the marked object. No new cast or cost. Recitation is private to its authorized witness."}
@@ -3326,8 +3314,11 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
-	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell:
+	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: storyMaterials[spell.ID].id, Amount: 1})
+	}
+	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", plan.Story.Ruling.Ward.StoredSlot), Amount: 1})
 	}
 	if metamagic != nil {
 		upfront := metamagic.Plan.Total

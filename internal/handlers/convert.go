@@ -113,8 +113,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_prismatic_indigo")
 	delete(stats, "srd521_fly_landing")
 	delete(stats, srd521.FlightKey)
-	delete(stats, srd521.PrivateSanctumPlacementKey)
-	delete(stats, srd521.PrivateSanctumWardsKey)
+	delete(stats, "srd521_sanctum_placement")
+	delete(stats, "srd521_sanctum_wards")
 	delete(stats, srd521.ProgrammedDiscoveryAudienceKey)
 	delete(stats, srd521.ProgrammedDiscernedKey)
 	delete(stats, srd521.ProgrammedIllusionDraftKey)
@@ -124,6 +124,9 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.MagicMouthObserveKey)
 	delete(stats, srd521.GeasViolationKey)
 	delete(stats, "srd521_held_ruling")
+	delete(stats, "srd521_dream_ruling")
+	delete(stats, "srd521_ward_spring")
+	delete(stats, game.WardDaysKey)
 	// The records of creatures that a spell holds have their saving throws.
 	delete(stats, game.StoryMagicKey)
 	delete(stats, srd521.MinorIllusionRulingKey)
@@ -243,6 +246,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// Nor is what a spell made it remember.
 	delete(properties, srd521.MemoryKey)
 	delete(properties, srd521.PrisonImmuneKey)
+	delete(properties, srd521.NightmareKey)
 	delete(properties, srd521.OilCoatingKey)
 	delete(properties, "srd521_prismatic_indigo")
 	delete(properties, "srd521_conditions")
@@ -408,7 +412,8 @@ func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
 const goodsEventLimit = 6
 
 // storyRewardEvent shows a fight the storyteller staged, a price it named, or
-// the experience, coins and items that changed hands, or a spell that ended.
+// the experience, coins and items that changed hands, a spell that ended, or a ward
+// that went off.
 func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	var result struct {
 		Foes []struct {
@@ -423,7 +428,9 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		Label      string `json:"label"`
 		Name       string `json:"name"`
 		Quantity   int    `json:"quantity"`
-		Sells      []struct {
+		// Results are what a ward did to each creature.
+		Results []string `json:"results"`
+		Sells   []struct {
 			Name string `json:"name"`
 		} `json:"sells"`
 		Buys []struct {
@@ -473,6 +480,8 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		}
 	case domain.EndMagicTool:
 		event.Label, event.Outcome, event.Details["reason"] = "Spell ended", result.Name, result.Reason
+	case domain.SpringWardTool:
+		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Ward set off", result.Name, result.Reason, result.Results
 	}
 	return event, event.Outcome != ""
 }
@@ -536,7 +545,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if event, ok := askedCheckEvent(call); ok {
 				out = append(out, event)
 			}
-		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool:
+		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool:
 			if event, ok := storyRewardEvent(call); ok {
 				out = append(out, event)
 			}

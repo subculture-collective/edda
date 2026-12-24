@@ -152,11 +152,13 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 		notices = append(notices, fmt.Sprintf("You receive %s: %s.", given.Coins, strings.TrimRight(given.Reason, ".")))
 	}
 	for _, call := range applied {
-		verb := map[string]string{domain.GiveItemTool: "You receive", domain.TakeItemTool: "You give up", domain.EndMagicTool: "Your spell ends:"}[call.Tool]
+		verb := map[string]string{domain.GiveItemTool: "You receive", domain.TakeItemTool: "You give up", domain.EndMagicTool: "Your spell ends:", domain.SpringWardTool: "Your ward goes off:"}[call.Tool]
 		var item struct {
 			Name     string `json:"name"`
 			Quantity int    `json:"quantity"`
 			Reason   string `json:"reason"`
+			// Results are what a ward did to each creature.
+			Results []string `json:"results"`
 		}
 		if verb == "" || json.Unmarshal(call.Result, &item) != nil || item.Name == "" {
 			continue
@@ -165,7 +167,7 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 		if item.Quantity > 1 {
 			name = fmt.Sprintf("%s × %d", name, item.Quantity)
 		}
-		notices = append(notices, fmt.Sprintf("%s %s: %s.", verb, name, strings.TrimRight(item.Reason, ".")))
+		notices = append(notices, strings.Join(append([]string{fmt.Sprintf("%s %s: %s.", verb, name, strings.TrimRight(item.Reason, "."))}, item.Results...), " "))
 	}
 	return notices
 }

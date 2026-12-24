@@ -515,13 +515,17 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		}
 		switch {
 		case s.Choice == srd521.StoryStride:
-			return b.stride(s), nil
+			return b.stride(s)
 		case s.Choice == srd521.StoryBlinkBack:
 			return b.blinkBack(), nil
 		case spell.ID == srd521.EtherealnessSpell && s.Choice == srd521.StoryEnd:
 			return b.comeBack(), nil
+		case spell.ID == srd521.DreamSpell:
+			return b.dream(s)
+		case s.Choice == srd521.StorySpring:
+			return b.spring(s)
 		}
-		return b.story(s), nil
+		return b.story(s)
 	}
 	spell.AreaFeet = feet
 	area, isArea := srd521.AreaSpellByID(spell.ID)

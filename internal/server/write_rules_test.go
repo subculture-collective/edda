@@ -67,7 +67,6 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/illusory-script":           handlers.AnyRulesWrite,
 	"PUT /character/illusory-script-read":      handlers.AnyRulesWrite,
 	"PUT /character/familiar-touch":            handlers.AnyRulesWrite,
-	"PUT /character/private-sanctum":           handlers.AnyRulesWrite,
 	"PUT /character/minor-illusion":            handlers.AnyRulesWrite,
 	"PUT /character/programmed-illusion":       handlers.AnyRulesWrite,
 	"PUT /character/programmed-discovery":      handlers.AnyRulesWrite,

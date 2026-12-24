@@ -29,16 +29,18 @@ Supported does not mean Full Rules. It means the cited fixtures play the spell
 and the cohort document lists no gap for it. For the twenty
 [story spells](../spell-cohort.md#story-spells) it means that Edda pays the cost,
 keeps the time and asks what the spell needs to know, and that the storyteller
-plays what the spell does.
+plays what the spell does. The same goes for what a
+[ward](../spell-cohort.md#wards-on-places) or a [dream](../spell-cohort.md#dream) does
+besides its saves, damage and conditions.
 
 ## Counts
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 222 | 66 | 51 | 339 |
-| Mechanic keys | 618 | 242 | 260 | 1,120 |
+| Spell records | 227 | 66 | 46 | 339 |
+| Mechanic keys | 650 | 241 | 229 | 1,120 |
 
-Of the records that resolve, 287 go through the shared spell cohort
+Of the records that resolve, 292 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -50,7 +52,7 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 206 tracker items own records: mostly the `Resolve <spell> …` items in
+- 175 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.

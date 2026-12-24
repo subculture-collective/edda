@@ -45,7 +45,7 @@ func SummonDragonChoices() []SpellChoice {
 
 // DragonPlacement is the GM's current ruling for an entire Large footprint.
 type DragonPlacement struct {
-	SanctumCube
+	SceneCube
 	Distance   *int  `json:"distance_feet"`
 	Visible    *bool `json:"visible"`
 	ClearPath  *bool `json:"clear_path"`
@@ -53,7 +53,7 @@ type DragonPlacement struct {
 }
 
 func (p DragonPlacement) Valid() bool {
-	return p.SanctumCube.Valid() && p.Side == 10 && p.Distance != nil && *p.Distance >= 0 && *p.Distance <= 60 &&
+	return p.SceneCube.Valid() && p.Side == 10 && p.Distance != nil && *p.Distance >= 0 && *p.Distance <= 60 &&
 		p.Visible != nil && *p.Visible && p.ClearPath != nil && *p.ClearPath && p.Unoccupied != nil && *p.Unoccupied
 }
 

@@ -92,11 +92,14 @@ type StorySpell struct {
 	Here bool
 	// Once ends the caster's earlier casting of the spell.
 	Once bool
+	// Ward marks a spell that waits where it was cast (place_wards.go), and Renews
+	// one that lasts until dispelled once it is cast there every day for a year.
+	Ward, Renews bool
 }
 
-// storySpells are the spells that change the scene, the travel spells and those
-// that take the caster out of the world.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells)
+// storySpells are the spells that change the scene, the travel spells, those that
+// take the caster out of the world, Dream, and the wards on places.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -222,8 +225,10 @@ func storyChoices(id string) []SpellChoice {
 		return []SpellChoice{{ID: TeleportCreatures, Label: "Go there, alone or with up to eight others"}, {ID: TeleportObject, Label: "Send one object there"}}
 	case WordOfRecallSpell:
 		return []SpellChoice{{ID: RecallReturn, Label: "Return to your sanctuary, alone or with up to five others"}, {ID: RecallPrepare, Label: "Make this place your sanctuary"}}
+	case DreamSpell:
+		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return nil
+	return placeWardChoices(id)
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
@@ -251,12 +256,17 @@ func (s StorySpell) Span(choice string, extended bool) int {
 }
 
 // Scales reports a spell whose limits depend on its slot.
-func (s StorySpell) Scales() bool { return s.ID == CreationSpell || s.ID == CreateDestroyWater }
+func (s StorySpell) Scales() bool {
+	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell
+}
 
 // CheckFor is the question that decides a casting at slot.
 func (s StorySpell) CheckFor(slot int) string {
-	if s.ID == CreationSpell {
+	switch s.ID {
+	case CreationSpell:
 		return fmt.Sprintf(s.Check, creationCube(slot))
+	case PrivateSanctumSpell:
+		return fmt.Sprintf(s.Check, sanctumSide(slot))
 	}
 	return s.Check
 }
@@ -293,6 +303,13 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		if choice == RecallPrepare {
 			return "This place becomes the caster's sanctuary. Any later casting can take them back here. A sanctuary they prepared before is one no longer."
 		}
+	case DreamSpell:
+		if choice == DreamNightmare {
+			return s.Effect + " A terrifying messenger says no more than ten words, and the sleeper makes a Wisdom saving throw. On a failure it gains no benefit from its rest and takes 3d6 Psychic damage when it wakes. That ends the spell."
+		}
+	}
+	if s.Ward {
+		return placeWardEffect(s.ID, choice, slot)
 	}
 	return s.Effect
 }
@@ -321,6 +338,10 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryStride, "Go from one tree to another (10 feet of movement, once a turn)")
 	case BlinkSpell:
 		use(StoryBlinkBack, "Come back to another space within 10 feet (no action)")
+	case DreamSpell:
+		use(StoryEnterDream, "Enter the dream, if the creature sleeps now (no action)")
+	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
+		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -333,7 +354,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring:
 		return true
 	}
 	return false

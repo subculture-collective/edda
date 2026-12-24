@@ -335,6 +335,53 @@ command it from the sheet.
 
 The rules are in [the spell notes](spell-cohort.md#held-spells).
 
+## Dreams
+
+**Dream** sends a messenger, you or a willing creature you touch, into the sleep of
+someone your character knows.
+
+1. Choose whether the messenger talks with the sleeper or gives a nightmare. Then say who,
+   and what the message is. A nightmare has room for 10 words.
+2. **Ask the storyteller** whether that creature sleeps now, and for how long.
+3. Cast it. The messenger lies in a trance: they can't act or move, and their
+   concentration ends.
+
+If the creature is awake, the messenger can wait up to 8 hours. Choose **Enter the dream**
+later to ask again, or dismiss the spell. In a dream you say in the story what the messenger
+does. A creature that fails its save against a nightmare gets nothing from its rest and
+takes 3d6 Psychic damage when it wakes.
+
+The rules are in [the spell notes](spell-cohort.md#dream).
+
+## Wards
+
+Glyph of Warding, Symbol, Guards and Wards, Antipathy/Sympathy and Private Sanctum guard a
+place.
+
+1. Choose the spell and its effect. Say where it is, what sets it off and who doesn't. A
+   spell glyph also asks which of your prepared spells it holds, and spends a slot for that
+   spell too.
+2. **Ask the storyteller** whether it can be done there, then cast it.
+3. Go on with the story. When a creature does what sets the ward off, the storyteller sets
+   it off with `spring_ward`. Edda rolls the saves, deals the damage and keeps the
+   conditions, and the story shows the result.
+
+In a fight you set it off yourself, on your turn and without an action: choose
+**Something sets off your Glyph of Warding** (or another ward), say what your foes do, and
+ask the storyteller whether that is enough.
+
+- The sheet lists every ward with whom it holds. Dispel Magic ends one. You can also
+  dismiss a ward from the sheet, except a glyph or a symbol: those stay until something
+  sets them off.
+- **Symbol** goes on for 10 minutes after something sets it off, for everyone who comes
+  near. That can be you.
+- **Guards and Wards** and **Private Sanctum** last 24 hours. Cast one on the same area
+  every day for 365 days and it stays until somebody dispels it.
+- **Private Sanctum** keeps out what you choose: sound, sight, magical sensors,
+  Divination spells, teleporting or travel between planes.
+
+The rules are in [the spell notes](spell-cohort.md#wards-on-places).
+
 ## Questions about the scene
 
 Some spells and powers need to know what only the story can say: who stands in

@@ -328,7 +328,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := ProjectScriptDismiss(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet, now); err != nil {
 		return err
 	}
-	projectStoryMagic(actor, sheet, now)
+	if err := projectStoryMagic(ctx, database, campaignID, actor, sheet, now); err != nil {
+		return err
+	}
 	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.
 	var shaped struct {
 		Build *srd521.Build `json:"srd521"`

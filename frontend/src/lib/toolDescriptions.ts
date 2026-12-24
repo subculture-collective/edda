@@ -26,6 +26,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   give_item: 'You received an item',
   take_item: 'An item changes hands',
   end_magic: 'A spell ends',
+  spring_ward: 'A ward goes off',
 };
 
 export function describeToolCall(toolName: string): string {

@@ -239,8 +239,6 @@ func (c *ItemCasting) accessReason(spell CohortSpell, choice string, slot int) s
 		return "The " + c.Label + " does not give " + spell.Label + " that option."
 	case slot != c.Level:
 		return "The item casts " + spell.Label + " at its own level."
-	case choice == PrivateSanctumExpand && slot < 5:
-		return "Expanding Private Sanctum needs a level 5 or higher paid slot."
 	}
 	return ""
 }

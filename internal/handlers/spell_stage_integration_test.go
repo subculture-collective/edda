@@ -126,7 +126,7 @@ func stagedSpells() map[string]spellStage {
 			f.must(e.SetCircleTeleport(f.t.Context(), f.campaign, testUserID, f.actor, srd521.CircleRuling{Placement: &srd521.CirclePlacement{Scene: f.location(), Plane: "material", Distance: 10, Radius: 5, Ground: true, Destination: north}}))
 		}},
 		srd521.SummonDragonSpell: {"summon-dragon:cold-fire", 5, func(f *featureTable) {
-			f.must(f.featureEngine().SetSummonDragonPlacement(f.t.Context(), f.campaign, testUserID, f.actor, srd521.DragonPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: feet(60), ClearPath: &yes, Visible: &yes, Unoccupied: &yes}))
+			f.must(f.featureEngine().SetSummonDragonPlacement(f.t.Context(), f.campaign, testUserID, f.actor, srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: feet(60), ClearPath: &yes, Visible: &yes, Unoccupied: &yes}))
 		}},
 		srd521.ArcaneEyeSpell: {"arcane-eye", 4, func(f *featureTable) {
 			f.must(f.featureEngine().SetArcaneEyeRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ArcaneEyeRuling{Location: f.location(), DistanceFeet: feet(30), SightFeet: feet(30), Visible: true, Light: "dark", Obscurement: "none", Observation: "a sealed vault"}))
@@ -164,9 +164,6 @@ func stagedSpells() map[string]spellStage {
 		srd521.ScryingSpell: {"scrying:" + srd521.ScryingLocationChoice, 5, func(f *featureTable) {
 			f.must(f.featureEngine().SetScryingLocation(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ScryingLocationRuling{Profile: "scrying-seen-location-v1", CasterLocation: f.location(), Location: f.place("Seen hall", "room"), Seen: &yes, SamePlane: &yes}))
 		}},
-		srd521.PrivateSanctumSpell: {"private-sanctum", 4, func(f *featureTable) {
-			f.must(f.featureEngine().SetPrivateSanctumPlacement(f.t.Context(), f.campaign, testUserID, f.actor, game.SanctumPlacementInput{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{-50, -110, 13}, Side: 100}, Distance: feet(120), Known: &yes, ClearPath: &yes}))
-		}},
 		srd521.ProgrammedIllusionSpell: {"programmed-illusion", 6, func(f *featureTable) {
 			sound := "A bell"
 			f.must(f.featureEngine().SetProgrammedIllusionDeclaration(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ProgrammedDeclaration{Site: srd521.IllusionSite{Scene: f.location(), Point: uuid.New(), Corner: []int{0, 2, 6}, Side: 30}, Known: &yes, ClearPath: &yes, Distance: feet(60), Phenomenon: "creature", Appearance: "A brass raven", Behavior: "It bows three times", Sounds: &sound, Seconds: 300, Sense: "audible", Trigger: "a silver bell rings"}))
@@ -177,7 +174,7 @@ func stagedSpells() map[string]spellStage {
 		}},
 		srd521.HallucinatoryTerrainSpell: {"hallucinatory-terrain", 4, func(f *featureTable) {
 			f.exec(`UPDATE locations SET location_type='field' WHERE id=$1`, f.location())
-			f.must(f.featureEngine().SetHallucinatoryTerrain(f.t.Context(), f.campaign, testUserID, f.actor, &srd521.HallucinatoryPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}, Distance: feet(300), ClearPath: &yes, Natural: "field", Apparent: "pond"}, nil))
+			f.must(f.featureEngine().SetHallucinatoryTerrain(f.t.Context(), f.campaign, testUserID, f.actor, &srd521.HallucinatoryPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}, Distance: feet(300), ClearPath: &yes, Natural: "field", Apparent: "pond"}, nil))
 		}},
 		srd521.DetectThoughtsSpell: {"detect-thoughts:read", 2, func(f *featureTable) {
 			f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_sense}',$2::jsonb) WHERE id=$1`, f.target, encodeJSON(f.t, map[string]any{"profile": "sense-v1", "actor_ids": []uuid.UUID{f.actor}, "location_id": f.location(), "hidden": false, "distance_feet": 30, "direction": "east", "barrier": "wood:1", "sense": "thoughts", "kind": "telepathy"}))

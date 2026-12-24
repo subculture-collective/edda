@@ -25,8 +25,8 @@ func TestIntegrationHallucinatoryTerrainNaturalWitness(t *testing.T) {
 	en := f.featureEngine()
 	yes, no := true, false
 	near, far := 300, 301
-	cube := srd521.SanctumCube{Location: place, Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}
-	p := srd521.HallucinatoryPlacement{SanctumCube: cube, Distance: &near, ClearPath: &yes, Natural: "field", Apparent: "pond"}
+	cube := srd521.SceneCube{Location: place, Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}
+	p := srd521.HallucinatoryPlacement{SceneCube: cube, Distance: &near, ClearPath: &yes, Natural: "field", Apparent: "pond"}
 	intent := castIntent(srd521.HallucinatoryTerrainSpell, 4)
 	f.refused(intent, "natural 150-foot cube")
 	call := func(user uuid.UUID, method, path string, body any) *httptest.ResponseRecorder {

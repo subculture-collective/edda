@@ -390,7 +390,7 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", nil
 	case srd521.SpellCast:
 		// Being thrown from stone is no action, whatever the caster's state.
-		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled {
+		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled || leavesDream(intent) {
 			return "", nil
 		}
 	case srd521.DismissLight, DismissJump:
@@ -405,6 +405,10 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 			return missingUnconsciousEncounterReason, nil
 		}
 		return missingUnconsciousReason, nil
+	}
+	trance := inTrance(conditions)
+	if trance && intent.Kind == combat.EncounterStart {
+		return tranceReason, nil
 	}
 	// Rolling Initiative isn't an action; keep the existing death/unknown
 	// state refusals, but let an eligible conscious Champion roll and have
@@ -426,6 +430,9 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		}
 	case combat.EncounterMove, combat.EncounterJump, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterMount, combat.EncounterDropProne, combat.EncounterExtinguish, combat.EncounterStand:
 		return conditions.UnavailableReason(true), nil
+	}
+	if trance {
+		return tranceReason, nil
 	}
 	return conditions.UnavailableReason(false), nil
 }

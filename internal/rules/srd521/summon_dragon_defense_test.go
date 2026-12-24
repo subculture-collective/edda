@@ -35,7 +35,7 @@ func TestDraconicManifestHasItsStatBlockDefenses(t *testing.T) {
 	manifest := DraconicManifest{
 		Cast:        uuid.New(),
 		Caster:      uuid.New(),
-		Placement:   DragonPlacement{SanctumCube: SanctumCube{Location: uuid.New(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 10}, Distance: dragonInt(60), Visible: &trueValue, ClearPath: &trueValue, Unoccupied: &trueValue},
+		Placement:   DragonPlacement{SceneCube: SceneCube{Location: uuid.New(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 10}, Distance: dragonInt(60), Visible: &trueValue, ClearPath: &trueValue, Unoccupied: &trueValue},
 		Slot:        5,
 		StartedAt:   100,
 		ExpiresAt:   100 + SummonDragonSeconds,
@@ -78,7 +78,7 @@ func TestBriefDraconicManifestDoesNotNeedConcentration(t *testing.T) {
 	trueValue := true
 	manifest := DraconicManifest{
 		Cast: uuid.New(), Caster: uuid.New(),
-		Placement: DragonPlacement{SanctumCube: SanctumCube{Location: uuid.New(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 10}, Distance: dragonInt(30), Visible: &trueValue, ClearPath: &trueValue, Unoccupied: &trueValue},
+		Placement: DragonPlacement{SceneCube: SceneCube{Location: uuid.New(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 10}, Distance: dragonInt(30), Visible: &trueValue, ClearPath: &trueValue, Unoccupied: &trueValue},
 		Slot:      5, StartedAt: 100, ExpiresAt: 100 + DragonCompanionSeconds, PB: 4,
 		Resistance: "cold", Breath: "fire", AttackBonus: 7, SaveDC: 15, NonConcentrating: true,
 	}

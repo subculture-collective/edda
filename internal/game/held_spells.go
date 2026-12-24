@@ -39,6 +39,11 @@ type HeldOne struct {
 	Save int `json:"save,omitempty"`
 	// Hurt says it has taken damage that the spell has not answered yet.
 	Hurt bool `json:"hurt,omitempty"`
+	// Character marks a character in the grip of a ward, Part the effect of the
+	// ward that holds it and Until the campaign second that ends the hold, or 0.
+	Character bool   `json:"character,omitempty"`
+	Part      string `json:"part,omitempty"`
+	Until     int    `json:"until,omitempty"`
 }
 
 // heldNames names whom the spell holds, or is "".
@@ -57,7 +62,7 @@ func (m StoryMagic) Live(held *srd521.Concentration, now int) bool {
 	if spell.Concentration > 0 {
 		return held != nil && held.ID == m.Cast.String() && held.Spell == m.Spell && held.ExpiresAt > now
 	}
-	return spell.Dispelled || m.Until > now
+	return spell.Dispelled || m.permanent() || m.Until > now
 }
 
 // HeldMagic is a character whose spells hold creatures, with all their lasting

@@ -96,7 +96,7 @@ func ReadLiveScryingSensor(ctx context.Context, db statedb.DBTX, campaign, caste
 	if readContact(raw, srd521.ScryingViewKey, &view) && view.Valid() && view.Cast == p.CastID() && view.CasterLocation == casterLoc && view.TargetLocation == targetLoc {
 		p.PlaneKnown = true
 	}
-	p.Blocked, err = clairvoyanceWardUnknown(ctx, db, campaign, targetLoc, now, lock)
+	p.Blocked, err = SecuredAgainst(ctx, db, campaign, targetLoc, now, lock, srd521.SanctumSensors)
 	if err != nil {
 		return nil, err
 	}

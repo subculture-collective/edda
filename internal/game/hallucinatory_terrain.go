@@ -131,7 +131,7 @@ func prepareHallucinatoryTerrain(ctx context.Context, db statedb.DBTX, c domain.
 		if !readContact(pc.Stats, srd521.HallucinatoryPlacementKey, &d) || !d.Placement.Valid() || d.Placement.Location != *pc.CurrentLocationID || d.At != now || d.Turn != turn {
 			return "Hallucinatory Terrain needs a current natural 150-foot cube within 300 feet.", nil
 		}
-		if old, ok := marks[d.Placement.Point]; ok && (old.Caster != pc.ID || !old.Placement.SamePoint(d.Placement.SanctumCube)) {
+		if old, ok := marks[d.Placement.Point]; ok && (old.Caster != pc.ID || !old.Placement.SamePoint(d.Placement.SceneCube)) {
 			return "The known natural point no longer matches the original site.", nil
 		}
 		ok, err := HallucinatoryActualTerrain(ctx, db, c.ID, d.Placement, lock)

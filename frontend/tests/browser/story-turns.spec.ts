@@ -203,6 +203,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
             { type: 'offer_goods', label: 'For sale here', outcome: 'Rope, Torch', details: { buys: 1 } },
             { type: 'give_item', label: 'Received', outcome: 'Sealed letter', details: { reason: 'Pressed into your hand' } },
             { type: 'take_item', label: 'Gave up', outcome: 'Torch × 2', details: { reason: 'Left with the ferryman' } },
+            { type: 'spring_ward', label: 'Ward set off', outcome: 'Glyph of Warding', details: { reason: 'The lid opens', results: ['Bram fails the Dexterity save and takes 9 Fire damage (73 Hit Points left).'] } },
           ]) }));
       });
     });
@@ -232,6 +233,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const last = page.locator('.narrative-entry').last();
     await expect(last.getByText('Received: Sealed letter · Pressed into your hand')).toBeVisible();
     await expect(last.getByText('Gave up: Torch × 2 · Left with the ferryman')).toBeVisible();
+    await expect(last.getByText('Ward set off: Glyph of Warding · The lid opens · Bram fails the Dexterity save and takes 9 Fire damage (73 Hit Points left).')).toBeVisible();
     await last.getByText('Turn details').click();
     await expect(last.getByText('For sale here: Rope, Torch · they buy from you')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send action', exact: true })).toBeInViewport({ ratio: 1 });

@@ -182,6 +182,9 @@ func ExpireTimedConditions(ctx context.Context, database DBTX, campaignID uuid.U
 	if err := SettleRegeneration(ctx, database, campaignID); err != nil {
 		return err
 	}
+	if _, err := SettleNightmares(ctx, database, campaignID, nil); err != nil {
+		return err
+	}
 	return SettleKnockOuts(ctx, database, campaignID)
 }
 

@@ -116,6 +116,12 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 				if slot < 9 {
 					one.Refuses = "Only Dispel Magic cast with a level 9 slot ends Imprisonment."
 				}
+			case m.Ward != nil:
+				if c.id != pc.ID {
+					name = c.name + "’s " + name
+				}
+				plan.dispelWard(m, one, name, m.Location == *pc.CurrentLocationID, now)
+				continue
 			case len(m.Held) > 0:
 				for _, held := range m.Held {
 					plan.Ongoing[held.ID] = append(plan.Ongoing[held.ID], one)
@@ -174,6 +180,14 @@ func DispelStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid.
 	i := slices.IndexFunc(live, func(m StoryMagic) bool { return m.Cast.String() == o.Cast })
 	if i < 0 {
 		return false, nil
+	}
+	if live[i].Ward != nil {
+		if held := slices.ContainsFunc(live[i].Held, func(one HeldOne) bool { return one.ID == target }); held {
+			return true, endWardSome(ctx, database, campaign, o.Caster, live, i, func(m *StoryMagic) ([]HeldOne, bool) { return m.freed(target, ""), false })
+		}
+		if j := slices.IndexFunc(srd521.GuardsParts, func(part string) bool { return live[i].PartID(part) == target }); j >= 0 {
+			return true, endWardSome(ctx, database, campaign, o.Caster, live, i, func(m *StoryMagic) ([]HeldOne, bool) { return m.endWardPart(srd521.GuardsParts[j]) })
+		}
 	}
 	if j := slices.IndexFunc(live[i].Held, func(one HeldOne) bool { return one.ID == target }); j >= 0 && len(live[i].Held) > 1 {
 		one := live[i].Held[j]

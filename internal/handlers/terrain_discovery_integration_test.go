@@ -35,7 +35,7 @@ func TestIntegrationTerrainDiscoveryIndependentStudy(t *testing.T) {
 	first, second, unruled := observer("Study observer"), observer("Touch observer"), observer("Other")
 	yes := true
 	n := 300
-	d := srd521.HallucinatoryPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}, Distance: &n, ClearPath: &yes, Natural: "field", Apparent: "pond"}
+	d := srd521.HallucinatoryPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}, Distance: &n, ClearPath: &yes, Natural: "field", Apparent: "pond"}
 	f.must(en.SetHallucinatoryTerrain(t.Context(), f.campaign, testUserID, f.actor, &d, nil))
 	origin := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast(srd521.HallucinatoryTerrainSpell, 5), d.Point)))
 	if origin.HallucinatoryTerrain == nil || origin.HallucinatoryTerrain.DC != 15 {
