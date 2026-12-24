@@ -111,15 +111,18 @@ func TestUndeadCommand(t *testing.T) {
 		spell, command string
 		ok             bool
 	}{
-		"attack":               {AnimateDeadSpell, "attack", true},
-		"dodge":                {AnimateDeadSpell, "dodge", true},
-		"create-undead:attack": {CreateUndeadSpell, "attack", true},
-		"create-undead:dodge":  {CreateUndeadSpell, "dodge", true},
-		"animate-dead:attack":  {},
-		"create-undead":        {},
-		"create-undead:guard":  {},
-		"fireball:attack":      {},
-		"":                     {},
+		"attack":                 {AnimateDeadSpell, "attack", true},
+		"dodge":                  {AnimateDeadSpell, "dodge", true},
+		"create-undead:attack":   {CreateUndeadSpell, "attack", true},
+		"create-undead:dodge":    {CreateUndeadSpell, "dodge", true},
+		"animate-objects:attack": {AnimateObjectsSpell, "attack", true},
+		"animate-objects:dodge":  {AnimateObjectsSpell, "dodge", true},
+		"animate-objects":        {},
+		"animate-dead:attack":    {},
+		"create-undead":          {},
+		"create-undead:guard":    {},
+		"fireball:attack":        {},
+		"":                       {},
 	} {
 		spell, command, ok := UndeadCommand(entry)
 		if ok != want.ok || ok && (spell != want.spell || command != want.command) {

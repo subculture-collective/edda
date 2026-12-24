@@ -28,7 +28,7 @@ Edda plays the Mummy's actions against one character alone.
 - Among several creatures a hostile Mummy takes no action on its turn, because the
   Glare's target is not supported there. It never strikes another creature.
 - A Mummy that a character raised with [Create Undead](summons.md#create-undead-1586-1589)
-  takes its Multiattack against a foe ruled within 5 feet of it, on its master's command.
+  goes to the nearest foe and takes its Multiattack against it, on its master's command.
 
 ## Rotting Fist
 

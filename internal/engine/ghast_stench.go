@@ -63,8 +63,8 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		}
 		near, authoritative := ghastStenchNear(e, actor, source.ID)
 		if !authoritative {
-			// A Ghast the player raised holds its turn while no foe is ruled beside
-			// it, so only a ruling that a move made stale is worth a question.
+			// A Ghast the player raised goes to a foe by itself, so only a ruling that a
+			// move made stale is worth a question.
 			if within, err := e.Within5(actor.ID, source.ID); source.Ally && (err != nil || !within) {
 				continue
 			}
@@ -141,6 +141,11 @@ func ghastStenchNear(e *combat.Encounter, actor *combat.EncounterActor, source u
 		distance := e.DistanceTo(source)
 		current := sourceSpace != nil && !sourceSpace.StenchDistanceStale && distance >= 0
 		return current && distance <= ghastStenchRadius, current
+	}
+	// An ally that went to the other creature stands beside it, whatever was ruled before.
+	if e.Paired(actor.ID, source) {
+		near, err := e.Within5(actor.ID, source)
+		return near, err == nil
 	}
 	targetSpace := e.SpaceOf(actor.ID)
 	if sourceSpace == nil || targetSpace == nil || sourceSpace.StenchNearStale || targetSpace.StenchNearStale {

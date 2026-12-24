@@ -61,6 +61,8 @@ func SpentScene(spell, choice string) string {
 		}
 	case srd521.FindSteedSpell:
 		return srd521.SteedSceneKey
+	case srd521.AnimateObjectsSpell:
+		return objectsRulingKey
 	case srd521.DelayedBlastSpell:
 		if choice == srd521.BeadTouch {
 			return beadTouchKey
@@ -184,6 +186,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.guardian(s.Choice)
 	case spell.ID == srd521.FindSteedSpell:
 		return b.steed(s.Choice)
+	case spell.ID == srd521.AnimateObjectsSpell:
+		return b.objects(), nil
 	case spell.ID == srd521.GeasSpell && s.Choice != srd521.GeasDisobeyed:
 		return b.geas()
 	case srd521.HeldAsks(spell.ID, s.Choice):

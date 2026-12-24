@@ -21,11 +21,14 @@ const (
 	steedGear = "anything it was wearing or carrying stays where it was"
 )
 
-// steedActor is the steed's place in an encounter: beside you, on your
-// Initiative.
-func steedActor(start combat.FoeStart) combat.EncounterActor {
+// companionActor is the place in an encounter of a creature that shares your
+// Initiative: a steed, which is Large, or an animated object.
+func companionActor(start combat.FoeStart) combat.EncounterActor {
 	a, facts := start.Actor, start.Facts
 	a.Ally, a.Size, a.Foe = true, "large", &facts
+	if facts.Summon.Animated() {
+		a.Size = facts.Summon.Size
+	}
 	return a
 }
 

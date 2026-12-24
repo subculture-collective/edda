@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Summoned creatures (docs/summons.md). A summon is a creature a spell made,
@@ -69,16 +70,20 @@ type Summon struct {
 	// WildCompanion marks a Druid's familiar, which disappears when the
 	// Druid completes a Long Rest.
 	WildCompanion bool `json:"wild_companion,omitempty"`
-	// Size is a Mummy's: its stat block is Medium or Small.
+	// Size is a Mummy's, Medium or Small, or an animated object's, on which its
+	// stat block depends: ObjectMedium, ObjectLarge or ObjectHuge.
 	Size string `json:"size,omitempty"`
 	// Investment is the Speed Investment of the Chain Master gave the
 	// familiar, "fly" or "swim"; empty for a familiar it did not infuse.
 	Investment string `json:"investment,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
-	// A steed keeps the cast's slot level, the caster's spell attack bonus and
-	// save DC, and whether its Bonus Action is spent until a Long Rest.
+	// A steed and an animated object keep the cast's slot level and the caster's
+	// spell attack bonus. An animated object keeps the caster's spellcasting
+	// ability modifier too; a steed, the save DC and whether its Bonus Action is
+	// spent until a Long Rest.
 	Slot        int  `json:"slot,omitempty"`
+	Modifier    int  `json:"modifier,omitempty"`
 	AttackBonus int  `json:"attack_bonus,omitempty"`
 	SaveDC      int  `json:"save_dc,omitempty"`
 	BonusSpent  bool `json:"bonus_spent,omitempty"`
@@ -107,7 +112,8 @@ func (s Summon) Validate() error {
 	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || !s.commandAllowed() || (s.Investment != "" && (s.Source != FindFamiliarSpell || !slices.Contains(investmentMovements, s.Investment))) {
 		return fmt.Errorf("unsupported summon")
 	}
-	if s.Size != "" && s.Source != CreateUndeadSpell || s.Source != FindSteedSpell && (s.Slot != 0 || s.AttackBonus != 0 || s.SaveDC != 0 || s.BonusSpent) {
+	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
+		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 || s.BonusSpent) {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -115,7 +121,7 @@ func (s Summon) Validate() error {
 		if s.ControlledUntil != 0 || s.Command != "" || s.Dismissed || s.ChainForm || s.SaveDC < 1 {
 			return fmt.Errorf("unsupported summon")
 		}
-	case AnimateDeadSpell, CreateUndeadSpell:
+	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
@@ -132,17 +138,17 @@ func (s Summon) Validate() error {
 	return nil
 }
 
-// commandAllowed reports a command this creature can follow. A raised undead
-// attacks or dodges; a familiar follows none unless Investment of the
+// commandAllowed reports a command this creature can follow. A raised undead or
+// an animated object attacks or dodges; a familiar follows none unless Investment of the
 // Chain Master infused it.
 func (s Summon) commandAllowed() bool {
 	switch s.Command {
 	case "":
 		return true
 	case SummonCommandDodge:
-		return s.Raised()
+		return s.Commanded()
 	case SummonCommandAttack:
-		return s.Raised() || s.Investment != ""
+		return s.Commanded() || s.Investment != ""
 	case SummonCommandAttackNecrotic, SummonCommandAttackRadiant:
 		return s.Investment != ""
 	}
@@ -153,6 +159,9 @@ func (s Summon) commandAllowed() bool {
 func (s Summon) Record() (Monster, error) {
 	if s.Source == FindSteedSpell {
 		return steedRecord(s)
+	}
+	if s.Animated() {
+		return animatedObjectRecord(s)
 	}
 	if s.Source == FindFamiliarSpell {
 		c, err := SmallCreature(s.Kind)
@@ -207,8 +216,8 @@ func (s Summon) Controls(caster string, now int) bool {
 }
 
 // ResolveSummonAttack makes the creature's melee attack at a target within 5
-// feet: the Skeleton's Shortsword, the Zombie's Slam or, when Investment of
-// the Chain Master infused it, a familiar's commanded attack.
+// feet: the Skeleton's Shortsword, the Zombie's or an animated object's Slam or,
+// when Investment of the Chain Master infused it, a familiar's commanded attack.
 func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	if s.Source == FindFamiliarSpell {
 		if s.Investment == "" {
@@ -218,6 +227,9 @@ func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice D
 	}
 	if s.Source == FindSteedSpell {
 		return resolveSteedSlam(s, armorClass, target, dice)
+	}
+	if s.Animated() {
+		return resolveObjectSlam(s, armorClass, target, dice)
 	}
 	switch s.Kind {
 	case SummonSkeleton:
@@ -238,6 +250,10 @@ func SummonDamage(s Summon, damageType string, amount int) int {
 		return amount
 	}
 	switch {
+	case s.Animated():
+		if m, err := s.Record(); err == nil && slices.Contains(m.Immunities, strings.ToLower(damageType)) {
+			return 0
+		}
 	case s.Kind == SummonSkeleton:
 		return SkeletonDamage(damageType, amount)
 	case s.Kind == SummonZombie && ZombieImmuneTo(damageType):

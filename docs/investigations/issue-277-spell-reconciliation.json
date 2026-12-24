@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 244,
-   "unavailable": 31,
+   "supported": 245,
+   "unavailable": 30,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 158,
-   "supported": 725,
-   "partial": 237
+   "unavailable": 151,
+   "supported": 731,
+   "partial": 238
   }
  },
  "deduplication": {
@@ -1042,25 +1042,35 @@
     "concentration.source-duration",
     "scaling.per-slot-by-size"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1243,
-     "tracker": 2151
-    },
-    {
-     "issue": 1244,
-     "tracker": 2151
-    },
-    {
-     "issue": 1245,
-     "tracker": 2151
-    },
-    {
-     "issue": 1246,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/animate_objects.go:NewAnimatedObject",
+     "internal/rules/srd521/animate_objects.go:ObjectCount",
+     "internal/rules/srd521/animate_objects.go:Summon.SharesInitiative",
+     "internal/rules/srd521/summons.go:SummonDamage",
+     "internal/game/animate_objects.go:sceneBuilder.objects",
+     "internal/game/animate_objects.go:prepareAnimateObjects",
+     "internal/game/summons.go:prepareSummonCommand",
+     "internal/engine/animate_objects.go:confirmAnimatedObjects",
+     "internal/engine/animate_objects.go:settleObjects",
+     "internal/combat/dragon.go:Encounter.JoinAlly",
+     "internal/db/campaign_time.go:SettleAnimatedObjects"
+    ],
+    "tests": [
+     "internal/rules/srd521/animate_objects_test.go:TestAnimatedObjectMatchesTheSource",
+     "internal/rules/srd521/animate_objects_test.go:TestAnimatedObjectRefuses",
+     "internal/rules/srd521/create_undead_test.go:TestUndeadCommand",
+     "internal/combat/join_test.go:TestJoiningAllyKeepsLaterTurns",
+     "internal/engine/animate_objects_test.go:TestSummonedCreaturesMitigateSpellDamage"
+    ],
+    "integration": [
+     "internal/handlers/animate_objects_integration_test.go:TestIntegrationAnimateObjectsInTheStory",
+     "internal/handlers/animate_objects_integration_test.go:TestIntegrationAnimatedObjectsFight",
+     "internal/handlers/animate_objects_integration_test.go:TestIntegrationAnimatedObjectsJoinAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 108
   },
   {
@@ -13376,10 +13386,6 @@
     "wind-wall"
    ],
    "owners": [
-    1243,
-    1244,
-    1245,
-    1246,
     1824,
     1825,
     1826,
@@ -14115,16 +14121,11 @@
    "owners": []
   },
   "control.animate-objects-command": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animate-objects"
    ],
-   "owners": [
-    1243,
-    1244,
-    1245,
-    1246
-   ]
+   "owners": []
   },
   "control.command-one-word": {
    "status": "supported",
@@ -14376,16 +14377,11 @@
    "owners": []
   },
   "creature.animated-object-stat-block": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animate-objects"
    ],
-   "owners": [
-    1243,
-    1244,
-    1245,
-    1246
-   ]
+   "owners": []
   },
   "creature.giant-insect-stat-block": {
    "status": "unavailable",
@@ -14483,16 +14479,11 @@
    "owners": []
   },
   "damage.animated-object-slam": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animate-objects"
    ],
-   "owners": [
-    1243,
-    1244,
-    1245,
-    1246
-   ]
+   "owners": []
   },
   "damage.arcane-hand-crush": {
    "status": "unavailable",
@@ -17123,16 +17114,12 @@
    "owners": []
   },
   "initiative.shared-after-caster": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "animate-objects",
     "giant-insect"
    ],
    "owners": [
-    1243,
-    1244,
-    1245,
-    1246,
     184,
     "F08"
    ]
@@ -17863,16 +17850,11 @@
    "owners": []
   },
   "object.revert-at-zero-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animate-objects"
    ],
-   "owners": [
-    1243,
-    1244,
-    1245,
-    1246
-   ]
+   "owners": []
   },
   "obscurement.incendiary-cloud": {
    "status": "supported",
@@ -19595,16 +19577,11 @@
    ]
   },
   "scaling.per-slot-by-size": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animate-objects"
    ],
-   "owners": [
-    1243,
-    1244,
-    1245,
-    1246
-   ]
+   "owners": []
   },
   "scaling.per-slot-dart": {
    "status": "partial",
@@ -20100,16 +20077,11 @@
    "owners": []
   },
   "summon.animate-objects": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animate-objects"
    ],
-   "owners": [
-    1243,
-    1244,
-    1245,
-    1246
-   ]
+   "owners": []
   },
   "summon.elemental-spirit-large": {
    "status": "supported",

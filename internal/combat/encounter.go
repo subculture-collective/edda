@@ -183,6 +183,8 @@ type EncounterActor struct {
 	InitiativeDisadvantage []string `json:"-"`
 
 	Speed int `json:"speed,omitempty"`
+	// Beside is the foe that an ally went to (closing.go).
+	Beside uuid.UUID `json:"beside,omitzero"`
 	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
 	// supplies the turn budget. Zero keeps the legacy walking-only model.
 	WalkBeforeFlight int `json:"walk_before_flight,omitempty"`
@@ -1025,6 +1027,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if err := e.step(actor, e.npc().ID, e.Space.DistanceFeet, &space, false); err != nil {
 				return err
 			}
+			if e.Active().Player {
+				e.follow(e.npc().ID, *space.DistanceFeet-*e.Space.DistanceFeet)
+			}
 			e.Space = &space
 			if kind == EncounterApproach {
 				e.cross(actor, e.other().ID)
@@ -1034,6 +1039,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		e.noteGhastStenchMove(actor, knownStenchPair)
 		if e.dragging() {
 			e.noteGhastStenchMove(e.other().ID, true)
+			e.drag(e.other().ID)
 		}
 		e.Budget.Movement -= cost
 		// A jump leaves the ground: only the ground's own steps travel over it.
@@ -1351,6 +1357,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	if err := e.step(a.ID, e.npc().ID, e.Space.DistanceFeet, &space, false); err != nil {
 		return err
 	}
+	e.follow(e.npc().ID, *space.DistanceFeet-*e.Space.DistanceFeet)
 	e.Space = &space
 	if kind == EncounterApproach {
 		e.cross(a.ID, e.other().ID)

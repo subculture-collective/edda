@@ -1,0 +1,204 @@
+package combat
+
+import (
+	"slices"
+
+	"github.com/google/uuid"
+)
+
+// An ally on its turn goes to a foe and fights it there. Edda keeps no map: everyone in
+// the fight stands on one line that starts at the player, at the distance that is ruled
+// for them. An ally 5 feet from the player has 20 feet to go to stand beside a foe at
+// 30 feet.
+
+// gap is how far creature a stands from creature b on that line, or -1 when nobody ruled
+// where one of them is.
+func (e *Encounter) gap(a, b uuid.UUID) int {
+	x, y := e.DistanceTo(a), e.DistanceTo(b)
+	if x < 0 || y < 0 {
+		return -1
+	}
+	return max(x-y, y-x)
+}
+
+// Paired reports an ally that went to the other creature and still stands beside it.
+func (e *Encounter) Paired(a, b uuid.UUID) bool {
+	x, y := e.actor(a), e.actor(b)
+	if x == nil || y == nil || x.Beside != b && y.Beside != a {
+		return false
+	}
+	feet := e.gap(a, b)
+	return feet >= 0 && feet <= 5
+}
+
+// follow has the allies beside creature id keep their place there when the player moves
+// and its distance changes by feet.
+func (e *Encounter) follow(id uuid.UUID, feet int) {
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		if feet == 0 || !a.Ally || a.Beside != id || !e.Paired(a.ID, id) {
+			continue
+		}
+		e.setDistance(a, max(0, e.DistanceTo(a.ID)+feet))
+	}
+}
+
+// drag ends the pairs with creature id, which is dragged away from the allies beside it.
+func (e *Encounter) drag(id uuid.UUID) {
+	for i := range e.Actors {
+		if a := &e.Actors[i]; a.Ally && a.Beside == id {
+			a.Beside = uuid.Nil
+		}
+	}
+}
+
+// setDistance rules how far an ally is from the player. Another copy of the encounter
+// can share the ally's facts, so it gets its own.
+func (e *Encounter) setDistance(a *EncounterActor, feet int) {
+	facts, space := *a.Foe, *a.Foe.Space
+	space.DistanceFeet = &feet
+	facts.Space = &space
+	a.Foe = &facts
+}
+
+// way is how far ally a has to go to stand within 5 feet of foe, or -1 when it can't:
+// it can't see the foe, something stands between them, or the foe frightens it.
+func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
+	feet := e.gap(a.ID, foe.ID)
+	if w := e.Enclosing(a.ID); w != nil && w.Facts().Rolls {
+		// A sphere has no room to walk.
+		return -1
+	}
+	if feet < 0 || e.Parted(a.ID, foe.ID) || e.shelled(a.ID, foe.ID) || !e.CanSee(a.ID, foe.ID) ||
+		e.conditionsOf(*a).CanApproach(foe.ID.String()) != "" {
+		return -1
+	}
+	return max(0, (feet-5+4)/5*5)
+}
+
+// Quarry is the foe that an ally with nobody to fight beside it goes to, and how far that
+// is: the nearest one, or the first of several in initiative order. A steed goes first to
+// a foe beside its caster while the caster is Incapacitated. It is nil without one.
+func (e *Encounter) Quarry(ally uuid.UUID) (*EncounterActor, int) {
+	a := e.actor(ally)
+	if a == nil || !a.Ally || a.Foe == nil || a.Foe.Space == nil || a.IsDragonSpirit() || a.Foe.Horse != nil || e.Mount != nil && e.Mount.Horse == ally {
+		return nil, 0
+	}
+	guards := a.IsSteed() && e.player().IsIncapacitated()
+	var quarry *EncounterActor
+	least, beside := 0, false
+	for i := range e.Actors {
+		foe := &e.Actors[i]
+		if !e.standing(foe.ID) {
+			continue
+		}
+		feet, near := e.way(a, *foe), guards && e.DistanceTo(foe.ID) <= 5
+		if feet < 0 || quarry != nil && (near == beside && feet >= least || beside && !near) {
+			continue
+		}
+		quarry, least, beside = foe, feet, near
+	}
+	return quarry, least
+}
+
+// CanReach reports an ally that can go to its quarry in one turn without the Dash action.
+func (e *Encounter) CanReach(ally uuid.UUID) bool {
+	foe, feet := e.Quarry(ally)
+	return foe != nil && feet <= actorSpeed(*e.actor(ally))
+}
+
+// Closing is how an ally's way to its quarry went.
+type Closing struct {
+	// Foe is the quarry, or nil when there is none that the ally can go to.
+	Foe *EncounterActor
+	// Feet is how far the ally went, and Beside says it stands within 5 feet now.
+	Feet   int
+	Beside bool
+	// Dashed says it took the Dash action for it.
+	Dashed bool
+}
+
+// CloseIn moves the active ally toward its quarry, 5 feet at a time, for as long as its
+// movement lasts. With dash it takes the Dash action when it can't get there otherwise.
+func (e *Encounter) CloseIn(dash bool) Closing {
+	a := e.Active()
+	foe, feet := e.Quarry(a.ID)
+	if foe == nil {
+		return Closing{}
+	}
+	went := Closing{Foe: foe}
+	cost, err := e.moveCost()
+	if err != nil {
+		return went
+	}
+	if left, err := e.MovementLeft(); dash && err == nil && left > 0 && left < feet/5*cost {
+		went.Dashed = e.Spend(a.ID, EncounterDash) == nil
+	}
+	a.Beside = uuid.Nil
+	for went.Feet < feet {
+		left, err := e.MovementLeft()
+		if err != nil || left < cost || !e.advance(a, foe.ID) {
+			break
+		}
+		e.Budget.Movement -= cost
+		e.Budget.Moved += 5
+		e.travel(a.ID, 5)
+		went.Feet += 5
+	}
+	if went.Feet > 0 {
+		e.leave(a.ID)
+	}
+	if went.Beside = went.Feet == feet; went.Beside {
+		a.Beside = foe.ID
+	}
+	return went
+}
+
+// advance moves an ally 5 feet along the line toward foe, or reports that a barrier stops
+// it.
+func (e *Encounter) advance(a *EncounterActor, foe uuid.UUID) bool {
+	from, to := e.DistanceTo(a.ID), e.DistanceTo(foe)
+	next := from + 5
+	if to < from {
+		next = max(0, from-5)
+	}
+	space := *a.Foe.Space
+	space.DistanceFeet = &next
+	if e.step(a.ID, a.ID, &from, &space, false) != nil {
+		return false
+	}
+	facts := *a.Foe
+	facts.Space = &space
+	a.Foe = &facts
+	return true
+}
+
+// leave ends every ruling that creature id stands near another one, because it moved.
+func (e *Encounter) leave(id uuid.UUID) {
+	gone := func(one uuid.UUID) bool { return one == id }
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		space := e.SpaceOf(a.ID)
+		if a.Player || space == nil {
+			continue
+		}
+		mine := a.ID == id
+		if mine && space.Near == nil && space.Within30 == nil || !mine && !slices.Contains(space.Near, id) && !slices.Contains(space.Within30, id) {
+			continue
+		}
+		next := *space
+		if mine {
+			next.Near, next.Within30 = nil, nil
+		} else {
+			next.Near = slices.DeleteFunc(slices.Clone(next.Near), gone)
+			next.Within30 = slices.DeleteFunc(slices.Clone(next.Within30), gone)
+		}
+		if a.Foe == nil {
+			e.Space = &next
+			continue
+		}
+		facts := *a.Foe
+		facts.Space = &next
+		a.Foe = &facts
+	}
+}

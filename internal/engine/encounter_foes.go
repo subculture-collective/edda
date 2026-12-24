@@ -74,7 +74,7 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 			return combat.FoeStart{}, err
 		}
 		foe.Initiative = m.Initiative.Modifier
-		foe.Speed = m.Speeds["walk"]
+		foe.Speed = max(m.Speeds["walk"], m.Speeds["fly"])
 		bond := *t.Summon
 		summon = &bond
 	}
@@ -109,10 +109,11 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		active := encounter.Active().ID
 		if ally := encounter.Active(); ally.Ally && resume == nil && encounter.Status == "active" && encounter.Reaction.Pending == nil {
 			name := ally.Name
-			turn, note, err := resolveAllyTurn(ctx, tx, campaignID, encounter, dice, emanation)
+			turn, way, note, err := resolveAllyTurn(ctx, tx, campaignID, encounter, dice, emanation)
 			if err != nil {
 				return nil, nil, nil, "", "", err
 			}
+			narrative += way
 			if len(turn) > 0 {
 				narrative += " " + name + " attacks " + turn[0].Target + ":" + npcTurnNarrative(turn, nil, nil)
 			}

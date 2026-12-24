@@ -102,6 +102,7 @@ func TestTUIFight(t *testing.T) {
 		"/fight cutting-words damage":      {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
 		"/fight animate-dead attack":       {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
 		"/fight create-undead dodge":       {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},
+		"/fight animate-objects attack":    {Kind: combat.EncounterCommandUndead, EntryID: "animate-objects:attack"},
 	} {
 		send(command)
 		p := a.records.pack

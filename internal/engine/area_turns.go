@@ -103,6 +103,17 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err != nil {
 		return err
 	}
+	if slices.ContainsFunc(encounter.Allies(), func(a combat.EncounterActor) bool {
+		return a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Animated()
+	}) {
+		note, err := settleObjects(ctx, r.tx, r.campaignID, encounter)
+		if err != nil {
+			return err
+		}
+		if note != "" {
+			r.areaNotes = append(r.areaNotes, note)
+		}
+	}
 	// Plant magic is saved on the caster, and who stands in the plants is the
 	// ruling's to say.
 	encounter.Overgrown, encounter.Tangled = game.ReadPlantState(caster.Stats, caster.Location, now).Occupants()

@@ -2,8 +2,8 @@
 
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
-the spell names. Animate Dead, Create Undead, Find Familiar and Find Steed make them.
-SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
+the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar and Find
+Steed make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
@@ -22,7 +22,8 @@ SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-3
 - Outside an encounter only the row exists. A creature whose control has ended
   is neither an ally nor a target.
 - The character sheet lists raised undead that obey the character
-  (`undead:animate-dead` and `undead:create-undead`), with the time left.
+  (`undead:animate-dead` and `undead:create-undead`), with the time left. Animated objects
+  are listed the same way (`undead:animate-objects`).
 - **When control ends** the creature stays. It loses its bond the next time the
   storyteller starts a fight or moves the character away, and can then be a foe. The
   storyteller is told which undead still obey the character and which don't.
@@ -33,18 +34,22 @@ SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-3
   player still controls, whatever the foes' `encounter_group`. It rolls its own
   initiative with its stat block's modifier.
 - It uses the ally route of [multi-creature encounters](multi-creature-encounters.md):
-  never a target or the focus, and it attacks only a foe ruled within 5 feet of
-  it. It attacks with its own melee attack: the Skeleton's Shortsword, the
+  never a target or the focus. It goes to the nearest foe and attacks it
+  with its own melee attack: the Skeleton's Shortsword, the
   Zombie's Slam, an [invested familiar's](#investment-of-the-chain-master-1546-1548-1550)
-  attack, or the attacks of an undead that [Create Undead](#create-undead-1586-1589) made.
+  attack, the attacks of an undead that [Create Undead](#create-undead-1586-1589) made, or
+  the Slam of an [animated object](#animate-objects-1243-1246).
 - With no command it takes the Dodge action. Attacks against a Dodging ally
   have Disadvantage while it is not Incapacitated, its Speed is not 0 and its
   conditions let it see the attacker. Edda keeps no sight ruling between two
   NPCs, so only conditions such as Blinded or Invisible take the benefit away.
-- Damage a foe deals to it applies its stat block: the Skeleton's Bludgeoning
-  Vulnerability and Poison Immunity, the Zombie's Poison Immunity, then the
-  Zombie's Undead Fortitude. The attack receipt records each (`defense`,
+- Damage applies its stat block, whoever deals it and with whatever: the Skeleton's
+  Bludgeoning Vulnerability and Poison Immunity, the Zombie's Poison Immunity. Its stat
+  block's condition immunities count too. A creature's blow also meets the Zombie's Undead
+  Fortitude; a spell's damage doesn't. The attack receipt records each (`defense`,
   `undead_fortitude`).
+- A creature that joins a running fight, or leaves it, moves the others in the turn order.
+  What waits for a later creature's turn moves with that creature.
 - At 0 Hit Points it dies like any NPC and takes no more turns. A fallen ally
   does not end the encounter.
 
@@ -107,12 +112,51 @@ SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-3
   - A Ghast's [Stench](ghast-stench.md) reaches everyone who starts a turn beside it, its
     own master included.
 
-Limits: an ally attacks only within 5 feet. A Wight makes no Life Drain or Longbow attack.
+Limits: an ally makes no ranged attack. A Wight makes no Life Drain or Longbow attack.
 Rotting Fist doesn't lower a foe's Hit Point maximum. A general command, such as guarding a
 corridor, isn't modelled.
 
 Tests: `create_undead_test.go` in `internal/rules/srd521`, `mummy_test.go` in
 `internal/combat` and `create_undead_integration_test.go`.
+
+## Animate Objects (#1243-#1246)
+
+- Cohort spell `animate-objects`: level 5, for the Bard, the Sorcerer and the Wizard. An
+  action, 120 feet, V, S, Concentration up to 1 minute.
+- **The objects.** The player names them on the spell's scene form, and the storyteller or
+  the GM says what each one is: its size and distance, or that it is Gargantuan, magical,
+  worn or carried, fixed to a surface, or out of reach. One that the spell can't animate
+  refuses the cast before the slot is spent. An answer serves one casting. In a fight it
+  also lapses when anybody moves.
+- **How many.** As many as the spellcasting ability modifier. A Large object counts as two
+  and a Huge one as three.
+- **Stat block.** AC 15, Speed 30 feet, immune to Poison and Psychic damage and to Charmed,
+  Exhaustion, Frightened, Paralyzed and Poisoned. Slam uses the caster's spell attack
+  modifier and deals Force damage:
+
+  | Size | Hit Points | Slam | Each slot level above 5 |
+  |---|---|---|---|
+  | Medium or smaller | 10 | 1d4 + 3 | 1d4 |
+  | Large | 20 | 2d6 + 3 + spellcasting ability modifier | 1d6 |
+  | Huge | 40 | 2d12 + 3 + spellcasting ability modifier | 1d12 |
+
+- **Turns.** The objects share the caster's Initiative count and act right after the
+  caster, whether the spell was cast before the fight or in it. They roll no Initiative.
+- **Command.** `combat-command-undead` with entry `animate-objects:attack` or
+  `animate-objects:dodge` is a Bonus Action for every object within 500 feet. All of them
+  get the same command. With no command they take the Dodge action.
+- **How it ends.** An object at 0 Hit Points is an ordinary object again, and Edda says how
+  much damage was left, because that damage carries over to it. All of them turn back when
+  the Concentration or the minute ends. In a fight such an object keeps its place in the
+  turn order at 0 Hit Points and does nothing. Its NPC row stays without a location, marked
+  `srd521_reverted_object`, and no list of creatures shows it.
+
+Limits: Edda doesn't track the object itself, so the storyteller says what the carried-over
+damage does to it. The objects go only where a fight takes them: other commands, such as
+carrying something, belong to the story.
+
+Tests: `animate_objects_test.go` in `internal/rules/srd521` and `internal/engine`,
+`join_test.go` in `internal/combat` and `animate_objects_integration_test.go`.
 
 ## Small creatures (#1648-#1673, #1675-#1677)
 
@@ -195,12 +239,12 @@ Rest.
   per level, Speed 60 feet and Fly 60 feet from a level 4 slot. Otherworldly
   Slam uses the caster's spell attack bonus, reaches 5 feet and deals 1d8 plus
   the slot level: Radiant (Celestial), Psychic (Fey) or Necrotic (Fiend).
-  Encounter movement uses the walking Speed.
+  In a fight it uses the faster of its Speeds when it moves by itself.
 - **One steed.** A cast while you have one moves it to the new space at full Hit
   Points. A `new-` choice (`new-fiend`) replaces it with a different steed.
 - **Encounters.** It shares your initiative, takes its turn right after yours
-  and attacks a foe ruled within 5 feet of it. While you are Incapacitated it
-  picks a foe engaged with it that is also beside you. You can ride it with the
+  and goes to the nearest foe and attacks it. While you are Incapacitated it
+  picks a foe that is beside you. You can ride it with the
   [mount choices](mounted-combat.md), as a controlled or an independent mount.
 - **Life Bond.** Hit Points a spell of level 1 or higher restores to you also
   go to the steed while it is within 5 feet.
@@ -243,8 +287,8 @@ the invocation gets nothing until it is cast again.
 
 - **Command.** `combat-command-familiar` with entry `attack`, `attack-necrotic`
   or `attack-radiant` is a Bonus Action on the player's turn. It needs a foe
-  ruled within 5 feet of the familiar. The familiar makes one attack on its
-  turn, and the command is then over. The two changed entries replace only
+  that the familiar can get to in one turn. The familiar goes there and makes one
+  attack on its turn, and the command is then over. The two changed entries replace only
   Bludgeoning, Piercing or Slashing damage; a second damage part, such as
   Rend's Radiant damage, keeps its type. A Seahorse has no attack. Pack Tactics
   and other attack traits of the Beast forms are not applied.
@@ -259,19 +303,17 @@ uses it: no offered form forces a saving throw.
 
 ## Not done
 
-- Most Summon spells and Animate Objects. Each needs its own stat blocks and
-  placement rulings.
+- Most Summon spells. Each needs its own stat blocks and placement rulings.
 - The other Pact of the Chain forms (Imp, Pseudodragon, Quasit, Skeleton,
   Slaad Tadpole and Sprite, #1535), giving up an attack for the familiar's, and
   the Octopus's Ink Cloud (#1717). The Imp's Invisibility and the
   Pseudodragon's Sting run only for a
   [roster foe](familiar-creature-actions.md), not for a familiar.
-- Concentration-bound summons: no supported spell makes one yet.
-- The Skeleton's Shortbow is a rule function only: Edda has no ruled distance
-  between two NPCs, so an ally attacks only within 5 feet.
+- The Skeleton's Shortbow is a rule function only: allies make no ranged attack.
 - The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
-  the invocation. Both command raised undead: the web's action list, and
-  `/fight animate-dead attack|dodge` and `/fight create-undead attack|dodge`.
+  the invocation. Both command raised undead and animated objects: the web's action list,
+  and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge` and
+  `/fight animate-objects attack|dodge`.
 
 ## Offline spell-created creature catalogue (#184)
 

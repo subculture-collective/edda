@@ -36,7 +36,8 @@ type Space struct {
 	PackAlly *PackAlly `json:"pack_ally,omitempty"`
 	// Near is the declared ruling of the other creatures (foes and allies)
 	// within 5 feet of this creature, read by Cleave, Sneak Attack and the
-	// allies' engagement. Nil means unresolved.
+	// allies' engagement. Nil means unresolved. An ally that went to a foe needs no
+	// ruling (EncounterActor.Beside).
 	Near []uuid.UUID `json:"within_5_feet,omitempty"`
 	// Within30 is the declared ruling of the other creatures within 30 feet of
 	// this one, read by Superior Hunter's Prey. Nil means unresolved.

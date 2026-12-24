@@ -69,6 +69,22 @@ func TestIntegrationInvestmentOfTheChainMaster(t *testing.T) {
 	f.refused(familiarCommand(srd521.SummonCommandDodge), "choose the familiar's attack")
 	f.refused(game.ActionIntent{Kind: combat.EncounterFamiliarWard}, "No eligible reaction")
 
+	// Nobody rules the Bandit beside the familiar. It flies 40 feet and gets within 5 feet
+	// of a Bandit at 55 feet, not of one at 60.
+	bandit := func(feet int, near ...uuid.UUID) {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+			e.Space.DistanceFeet, e.Space.Near = &feet, near
+			return nil
+		})
+	}
+	bandit(60)
+	f.refused(familiarCommand(srd521.SummonCommandAttack), "Your familiar can't get to a foe in one turn")
+	bandit(55)
+	if p := f.previewIntent(familiarCommand(srd521.SummonCommandAttack)); !p.Available {
+		t.Fatalf("at 55 feet: %s", p.Reason)
+	}
+	bandit(30, id)
+
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(familiarCommand(srd521.SummonCommandAttackRadiant))
 	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "bonus-action", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {

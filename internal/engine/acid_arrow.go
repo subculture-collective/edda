@@ -86,6 +86,7 @@ type creatureDamageTarget struct {
 	foe         *srd521.FoeStatBlock
 	block       *srd521.Monster
 	dragon      *srd521.DraconicManifest
+	summon      *srd521.Summon
 	// resting says a knocked-out creature's Short Rest is running.
 	resting bool
 }
@@ -93,8 +94,8 @@ type creatureDamageTarget struct {
 func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter) (*creatureDamageTarget, error) {
 	var hp int
 	var resting bool
-	var stored, target, coatingRaw, dragonRaw []byte
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'srd521_draconic_spirit',COALESCE(properties#>>'{`+srd521.KnockOutKey+`,rest}'='`+srd521.KnockOutResting+`',false) FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &dragonRaw, &resting); err != nil {
+	var stored, target, coatingRaw, dragonRaw, summonRaw []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'srd521_draconic_spirit',properties->'`+srd521.SummonKey+`',COALESCE(properties#>>'{`+srd521.KnockOutKey+`,rest}'='`+srd521.KnockOutResting+`',false) FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &dragonRaw, &summonRaw, &resting); err != nil {
 		return nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
@@ -131,7 +132,11 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 		}
 		dragon = &decoded
 	}
-	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon, resting: resting}, nil
+	summon, err := srd521.DecodeSummon(summonRaw)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon, summon: summon, resting: resting}, nil
 }
 
 func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
@@ -161,6 +166,10 @@ func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaign
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(stat, part.Type, part.Amount)
 		resistances = append(resistances, own...)
+	}
+	// Any other summoned creature has its own Immunities and Vulnerabilities too.
+	if t.summon != nil && t.block == nil && !summonTraitsApplied(ctx) {
+		part.Amount = srd521.SummonDamage(*t.summon, part.Type, part.Amount)
 	}
 	// A Petrified creature has Resistance to all damage.
 	if actor := encounterActor(encounter, creatureID); actor != nil {
@@ -247,9 +256,16 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 		recordKill(ctx, creatureID)
 		// A spell the creature cast on the player ends with its Concentration.
 		encounter.EndFoeCasts(creatureID)
-		// A steed at 0 Hit Points disappears.
-		if _, err := tx.Exec(ctx, `UPDATE npcs SET location_id=NULL WHERE id=$1 AND campaign_id=$2 AND properties->'`+srd521.SummonKey+`'->>'source'=$3`, creatureID, campaignID, srd521.FindSteedSpell); err != nil {
-			return 0, 0, err
+		// A steed at 0 Hit Points disappears. An animated object is an object
+		// again (settleObjects), which takes the damage that was left.
+		if t.summon != nil && t.summon.SharesInitiative() {
+			gone := map[string]any{}
+			if t.summon.Animated() {
+				gone[srd521.RevertedObjectKey] = map[string]int{"damage": damage - before}
+			}
+			if _, err := tx.Exec(ctx, `UPDATE npcs SET location_id=NULL,properties=properties||$3 WHERE id=$1 AND campaign_id=$2`, creatureID, campaignID, gone); err != nil {
+				return 0, 0, err
+			}
 		}
 	}
 	// Damage ends Sleep on the creature that takes it, and only Sleep.

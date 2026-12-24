@@ -474,7 +474,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		// So does every legal ally of the group, after the foes, and every
 		// creature the player summoned and controls.
 		allies := 0
-		var steeds []combat.EncounterActor
+		var companions []combat.EncounterActor
 		for _, t := range prepared.Allies {
 			if t.Summon == nil && (target.Group == "" || t.Group != target.Group) {
 				continue
@@ -484,9 +484,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 			ally.Actor.Ally = true
-			// A steed shares your Initiative instead of rolling its own.
-			if t.Summon != nil && t.Summon.Steed() {
-				steeds = append(steeds, steedActor(ally))
+			// A steed or an animated object shares your Initiative instead of
+			// rolling its own.
+			if t.Summon != nil && t.Summon.SharesInitiative() {
+				companions = append(companions, companionActor(ally))
 				continue
 			}
 			foes, allies = append(foes, ally), allies+1
@@ -535,8 +536,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				}
 			}
 		}
-		for _, steed := range steeds {
-			encounter.JoinAlly(steed)
+		for _, companion := range slices.Backward(companions) {
+			encounter.JoinAlly(companion)
 		}
 		if prepared.Dragon != nil {
 			encounter.JoinAlly(*prepared.Dragon)
@@ -957,11 +958,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		encounter.Command(ids, command)
 		tool, label = "srd_encounter", spell.Label+" command"
-		what := "attacks a foe ruled within 5 feet of it on each of its turns"
+		what := "goes to the nearest foe and attacks it on each of its turns"
 		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action on each of its turns"
 		}
-		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done it %s.", strings.Join(names, ", "), what)
+		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done, each %s.", strings.Join(names, ", "), what)
 	} else if request.Intent.Kind == combat.EncounterCommandFamiliar {
 		// The Bonus Action was spent above.
 		familiar := game.InvestedFamiliar(encounter, pc.ID)
@@ -3131,6 +3132,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	narrative += ended
+	objects, err := settleObjects(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	if objects != "" {
+		narrative += " " + objects
+	}
 	if err := settleFlight(ctx, tx, campaignID, pc.ID, sheet, encounter); err != nil {
 		return nil, err
 	}

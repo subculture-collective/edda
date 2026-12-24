@@ -187,6 +187,9 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 	far, way := uuid.Nil, 0
 	for _, foe := range e.Foes() {
 		to, ok := feet[foe.ID]
+		if ok {
+			e.follow(foe.ID, to-e.DistanceTo(foe.ID))
+		}
 		if by := to - e.DistanceTo(foe.ID); ok && (far == uuid.Nil || max(by, -by) > max(way, -way)) {
 			far, way = foe.ID, by
 		}

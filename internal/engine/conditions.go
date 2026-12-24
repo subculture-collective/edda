@@ -193,6 +193,13 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 			}
 			immunities = stat.ConditionImmunities
 		}
+		if facts.Foe == nil && facts.Summon != nil {
+			stat, recordErr := facts.Summon.Record()
+			if recordErr != nil {
+				return nil, ErrActionRefresh
+			}
+			immunities = stat.ConditionImmunities
+		}
 	} else if srd521.FreedomBlocks(instance.Condition) && srd521.MagicalSource(instance.Source) {
 		// A spell or other magical effect can't paralyze or restrain a
 		// character under Freedom of Movement or with a Ring of Free Action on.

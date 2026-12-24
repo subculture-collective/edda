@@ -45,8 +45,8 @@ func prepareFamiliarCommand(p *ActionPreview, intent ActionIntent, encounter *co
 	switch {
 	case err != nil:
 		p.Reason = err.Error()
-	case encounter.EngagedFoe(familiar.ID) == nil:
-		p.Reason = "No foe is ruled within 5 feet of your familiar."
+	case encounter.EngagedFoe(familiar.ID) == nil && !encounter.CanReach(familiar.ID):
+		p.Reason = "Your familiar can't get to a foe in one turn."
 	case !encounter.Budget.BonusAction:
 		p.Reason = "bonus action already spent"
 	default:

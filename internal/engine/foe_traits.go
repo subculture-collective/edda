@@ -168,6 +168,8 @@ func npcRecord(facts combat.FoeFacts) (*srd521.Monster, error) {
 		stat, _, err = facts.Bandit.Record()
 	case facts.Beast != nil:
 		stat, _, err = facts.Beast.Record()
+	case facts.Summon != nil:
+		stat, err = facts.Summon.Record()
 	default:
 		return nil, nil
 	}
@@ -191,7 +193,10 @@ func statBlockSaver(ctx context.Context, tx pgx.Tx, campaignID, source uuid.UUID
 	}
 	save, ok := stat.Abilities[key]
 	if !ok {
-		return nil, ErrActionRefresh
+		// A steed's stat block spells its abilities out.
+		if save, ok = stat.Abilities[ability]; !ok {
+			return nil, ErrActionRefresh
+		}
 	}
 	return saverForFacts(ctx, tx, campaignID, source, actor.ID, ability, "none", dc, encounter,
 		&game.CreatureFacts{ID: actor.ID, Name: actor.Name, HP: actor.HP, Defense: &game.SpellDefense{Constitution: save.Save, Wisdom: save.Save}})

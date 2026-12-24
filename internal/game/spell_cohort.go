@@ -259,6 +259,8 @@ type CohortPlan struct {
 	Power *CohortPower
 	// Item is the owned item the spell is cast from, or nil.
 	Item *ItemCast
+	// Animates are the objects Animate Objects gives life to.
+	Animates []ObjectToAnimate
 	// Story is a story spell's casting or later use, or nil.
 	Story *StoryPlan
 	// Held is what the player suggests, or does to a memory, with the
@@ -1352,8 +1354,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
-		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell {
-			return false // These targets are spaces, or were read from the encounter.
+		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell || plan.Spell.ID == srd521.AnimateObjectsSpell {
+			return false // These targets are spaces or objects, or were read from the encounter.
 		}
 		if srd521.IsCircleSpell(plan.Spell.ID) {
 			return circleExcluded(plan, encounter, pc, t, other)
@@ -2287,6 +2289,8 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked = prepareGuardian(pc, plan)
 	case spell.ID == srd521.FindSteedSpell:
 		blocked, err = prepareSteed(ctx, database, campaign, pc, plan, lock)
+	case spell.ID == srd521.AnimateObjectsSpell:
+		blocked, err = prepareAnimateObjects(ctx, database, campaign, pc, plan, sheet)
 	case spell.ID == srd521.GreaterRestoration:
 		var found []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
