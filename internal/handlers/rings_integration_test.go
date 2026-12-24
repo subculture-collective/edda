@@ -72,7 +72,9 @@ func TestIntegrationRingOfEvasion(t *testing.T) {
 	if f.failedSaveWaits() || f.hp() != hp-11 {
 		t.Fatalf("without the ring: hp %d of %d", f.hp(), hp)
 	}
-	// 1d3 at each dawn: a 2.
+	// 1d3 at each dawn: a 2. The ring starts fresh on day 3, so the skipped days
+	// give it nothing.
+	f.exec(`UPDATE items SET properties=properties-'`+srd521.ItemDawnsKey+`' WHERE id=$1`, ring)
 	f.exec(`INSERT INTO campaign_time(campaign_id,day,hour,minute,second) VALUES($1,3,22,0,0) ON CONFLICT(campaign_id) DO UPDATE SET day=3,hour=22,minute=0,second=0`, f.campaign)
 	f.act(srd521.LongRest, "", uuid.Nil, 2)
 	if got := f.itemProperty(ring, srd521.ItemChargesKey); got != "2" {
