@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 187,
-   "unavailable": 82,
-   "partial": 70
+   "supported": 204,
+   "unavailable": 62,
+   "partial": 73
   },
   "mechanic_keys": {
-   "unavailable": 364,
-   "supported": 504,
-   "partial": 252
+   "unavailable": 290,
+   "supported": 567,
+   "partial": 263
   }
  },
  "deduplication": {
@@ -747,19 +747,13 @@
   {
    "item": "F11",
    "title": "Resolve the travel and utility spells",
-   "scope": "Awaken, Find the Path, Transport via Plants, Wind Walk, Word of Recall and Create or Destroy Water need travel, sanctuaries, water volumes and a lasting awakened creature.",
+   "scope": "Transport via Plants, Wind Walk and Word of Recall need travel and sanctuaries.",
    "records": [
-    "srd-5.2.1:content/spells/awaken",
-    "srd-5.2.1:content/spells/find-the-path",
     "srd-5.2.1:content/spells/transport-via-plants",
     "srd-5.2.1:content/spells/wind-walk",
-    "srd-5.2.1:content/spells/word-of-recall",
-    "srd-5.2.1:content/spells/create-or-destroy-water"
+    "srd-5.2.1:content/spells/word-of-recall"
    ],
    "pages": [
-    111,
-    121,
-    131,
     170,
     174,
     175
@@ -1279,13 +1273,23 @@
     "components.material",
     "duration.until-dispelled"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1832,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsExtendedAndComponents",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStoryEndsMagic"
+    ]
+   },
+   "status": "supported",
    "source_page": 110
   },
   {
@@ -1468,13 +1472,22 @@
     "components.priced-consumed-material",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F11",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/story_spells_test.go:TestAwakenTakesEightHours"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 111
   },
   {
@@ -2956,21 +2969,22 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1865,
-     "tracker": 2153
-    },
-    {
-     "issue": 1866,
-     "tracker": 2153
-    },
-    {
-     "issue": 1867,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsChangeAgain"
+    ]
+   },
+   "status": "supported",
    "source_page": 120
   },
   {
@@ -3084,13 +3098,22 @@
     "scaling.per-slot-increment",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F11",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellsGrowWithTheirSlot"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 121
   },
   {
@@ -3108,17 +3131,25 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1279,
-     "tracker": 2151
-    },
-    {
-     "issue": 1280,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellSpans",
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellsGrowWithTheirSlot"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsAskTheStoryteller",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsExtendedAndComponents"
+    ]
+   },
+   "status": "supported",
    "source_page": 121
   },
   {
@@ -3336,17 +3367,22 @@
     "ending.demiplane-door-vanishes",
     "condition.prone-on-shunt"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1286,
-     "tracker": 2151
-    },
-    {
-     "issue": 1287,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsAndPlaces"
+    ]
+   },
+   "status": "supported",
    "source_page": 122
   },
   {
@@ -4370,21 +4406,22 @@
     "restriction.fabricate-skilled-items-need-tool-proficiency",
     "cast.ten-minutes"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1870,
-     "tracker": 2153
-    },
-    {
-     "issue": 1871,
-     "tracker": 2153
-    },
-    {
-     "issue": 1872,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsAskTheStoryteller"
+    ]
+   },
+   "status": "supported",
    "source_page": 129
   },
   {
@@ -4636,13 +4673,21 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F11",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 131
   },
   {
@@ -4940,21 +4985,23 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1595,
-     "tracker": 2154
-    },
-    {
-     "issue": 1596,
-     "tracker": 2154
-    },
-    {
-     "issue": 1597,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsInAFight",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStoryEndsMagic"
+    ]
+   },
+   "status": "supported",
    "source_page": 133
   },
   {
@@ -7099,29 +7146,21 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1906,
-     "tracker": 2153
-    },
-    {
-     "issue": 1907,
-     "tracker": 2153
-    },
-    {
-     "issue": 1908,
-     "tracker": 2153
-    },
-    {
-     "issue": 1909,
-     "tracker": 2153
-    },
-    {
-     "issue": 1910,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 147
   },
   {
@@ -7536,22 +7575,27 @@
     "perception.mirage-arcane-truesight",
     "cast.ten-minutes"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "In a fight the illusion's Difficult Terrain and barriers don't change anyone's movement."
+   ],
    "owners": [
     {
-     "issue": 1915,
-     "tracker": 2153
-    },
-    {
-     "issue": 1916,
-     "tracker": 2153
-    },
-    {
      "issue": 1917,
-     "tracker": 2153
-    },
-    {
-     "issue": 1918,
      "tracker": 2153
     }
    ],
@@ -7717,17 +7761,22 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1379,
-     "tracker": 2151
-    },
-    {
-     "issue": 1380,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsChangeAgain"
+    ]
+   },
+   "status": "supported",
    "source_page": 151
   },
   {
@@ -7792,17 +7841,21 @@
     "ejection.passwall",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1925,
-     "tracker": 2153
-    },
-    {
-     "issue": 1926,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 151
   },
   {
@@ -7866,12 +7919,25 @@
     "cast.one-minute",
     "cast.ritual"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Nobody can ride the steed in a fight: the fight has no mount for it."
+   ],
    "owners": [
-    {
-     "issue": 1930,
-     "tracker": 2153
-    },
     {
      "issue": 1931,
      "tracker": 2153
@@ -8913,17 +8979,21 @@
     "space.rope-trick",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1957,
-     "tracker": 2153
-    },
-    {
-     "issue": 1958,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 159
   },
   {
@@ -9077,18 +9147,29 @@
     "duration.secret-chest-recast-replica-end",
     "components.two-priced-objects"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/story_spells_test.go:TestSecretChestEndsAfterSixtyDays"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationSecretChest"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "What is in the chest stays in the inventory while the chest is away."
+   ],
    "owners": [
     {
      "issue": 1959,
-     "tracker": 2153
-    },
-    {
-     "issue": 1960,
-     "tracker": 2153
-    },
-    {
-     "issue": 1961,
      "tracker": 2153
     }
    ],
@@ -9203,21 +9284,21 @@
     "duration.sequester-condition-or-damage",
     "components.cost-consumption"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1965,
-     "tracker": 2153
-    },
-    {
-     "issue": 1966,
-     "tracker": 2153
-    },
-    {
-     "issue": 1967,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+    ]
+   },
+   "status": "supported",
    "source_page": 161
   },
   {
@@ -9999,13 +10080,22 @@
     "creation.stone-shape",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1976,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsAskTheStoryteller"
+    ]
+   },
+   "status": "supported",
    "source_page": 165
   },
   {
@@ -10503,25 +10593,23 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1988,
-     "tracker": 2153
-    },
-    {
-     "issue": 1989,
-     "tracker": 2153
-    },
-    {
-     "issue": 1990,
-     "tracker": 2153
-    },
-    {
-     "issue": 1991,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsAndPlaces",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStoryEndsMagic"
+    ]
+   },
+   "status": "supported",
    "source_page": 169
   },
   {
@@ -10761,17 +10849,25 @@
     "cast.ritual",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1643,
-     "tracker": 2154
-    },
-    {
-     "issue": 1644,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/story_spells.go:StorySpellByID",
+     "internal/game/story_spells.go:prepareStory",
+     "internal/engine/story_spells.go:confirmStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/story_spells_test.go:TestStoryUsesBelongToTheirSpell"
+    ],
+    "integration": [
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsAndPlaces",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpellsInAFight",
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStoryEndsMagic"
+    ]
+   },
+   "status": "supported",
    "source_page": 171
   },
   {
@@ -11315,13 +11411,11 @@
  ],
  "mechanic_keys": {
   "ability.intelligence-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "ability.true-strike-spellcasting": {
    "status": "partial",
@@ -11575,13 +11669,11 @@
    ]
   },
   "area.cube-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-or-destroy-water"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "area.cylinder-10-radius-40-high": {
    "status": "partial",
@@ -11751,15 +11843,11 @@
    "owners": []
   },
   "area.radius-5-miles": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "area.sphere-10-feet": {
    "status": "supported",
@@ -11941,13 +12029,11 @@
    ]
   },
   "attitude.chosen-after-charm": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "attitude.indifferent-until-damage": {
    "status": "partial",
@@ -12027,16 +12113,11 @@
    ]
   },
   "barrier.tiny-hut": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tiny-hut"
    ],
-   "owners": [
-    1988,
-    1989,
-    1990,
-    1991
-   ]
+   "owners": []
   },
   "barrier.wall-of-force": {
    "status": "unavailable",
@@ -12170,13 +12251,11 @@
    "owners": []
   },
   "cast.eight-hours": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "cast.long-600-seconds": {
    "status": "supported",
@@ -12250,9 +12329,6 @@
     1587,
     1588,
     1589,
-    1279,
-    1280,
-    "F11",
     945,
     946,
     1614,
@@ -12271,12 +12347,6 @@
     1900,
     1901,
     1902,
-    1906,
-    1907,
-    1908,
-    1909,
-    1910,
-    1930,
     1931,
     "F06",
     1977,
@@ -12289,11 +12359,8 @@
     1984,
     1985,
     1422,
-    1988,
-    1989,
-    1990,
-    1991,
-    "F09"
+    "F09",
+    "F11"
    ]
   },
   "cast.plant-growth-casting-time-choice": {
@@ -12351,21 +12418,11 @@
    "owners": [
     1037,
     1038,
-    1595,
-    1596,
-    1597,
     "F07",
     1614,
     1894,
-    1930,
     1931,
-    1080,
-    1988,
-    1989,
-    1990,
-    1991,
-    1643,
-    1644
+    1080
    ]
   },
   "cast.ten-minutes": {
@@ -12388,19 +12445,10 @@
     1856,
     1857,
     1858,
-    1865,
-    1866,
-    1867,
-    1870,
-    1871,
-    1872,
     "F07",
     1605,
     1606,
-    1915,
-    1916,
     1917,
-    1918,
     "F08",
     1944
    ]
@@ -12683,13 +12731,11 @@
    ]
   },
   "choice.create-or-destroy": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-or-destroy-water"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "choice.creature-type": {
    "status": "supported",
@@ -12871,14 +12917,11 @@
    ]
   },
   "command.unseen-servant": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "unseen-servant"
    ],
-   "owners": [
-    1643,
-    1644
-   ]
+   "owners": []
   },
   "communication.cross-plane-5-percent-failure": {
    "status": "supported",
@@ -12952,15 +12995,11 @@
    "owners": []
   },
   "components.cost-consumption": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sequester"
    ],
-   "owners": [
-    1965,
-    1966,
-    1967
-   ]
+   "owners": []
   },
   "components.material": {
    "status": "partial",
@@ -13172,11 +13211,9 @@
     1252,
     1253,
     1254,
-    1832,
     1578,
     1579,
     1580,
-    "F11",
     1583,
     "F02",
     "F03",
@@ -13190,15 +13227,10 @@
     1862,
     1863,
     1864,
-    1865,
-    1866,
-    1867,
     1586,
     1587,
     1588,
     1589,
-    1279,
-    1280,
     1283,
     1284,
     1285,
@@ -13216,9 +13248,6 @@
     1875,
     1876,
     1330,
-    1595,
-    1596,
-    1597,
     "F07",
     1598,
     1599,
@@ -13265,11 +13294,6 @@
     1900,
     1901,
     1902,
-    1906,
-    1907,
-    1908,
-    1909,
-    1910,
     1369,
     1370,
     1371,
@@ -13277,10 +13301,6 @@
     1373,
     1375,
     1376,
-    1379,
-    1380,
-    1925,
-    1926,
     "F10",
     1628,
     1629,
@@ -13304,14 +13324,7 @@
     1391,
     1392,
     1393,
-    1957,
-    1958,
     1959,
-    1960,
-    1961,
-    1965,
-    1966,
-    1967,
     1968,
     1969,
     1970,
@@ -13321,7 +13334,6 @@
     1973,
     1974,
     1975,
-    1976,
     1407,
     1408,
     1437,
@@ -13341,10 +13353,6 @@
     1984,
     1985,
     1422,
-    1988,
-    1989,
-    1990,
-    1991,
     1638,
     1639,
     1640,
@@ -13352,8 +13360,6 @@
     1642,
     1429,
     1430,
-    1643,
-    1644,
     1992,
     1993,
     1994,
@@ -13362,19 +13368,17 @@
     1997,
     1998,
     722,
-    723
+    723,
+    "F11"
    ]
   },
   "components.priced-consumed-material": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-lock",
     "awaken"
    ],
-   "owners": [
-    1832,
-    "F11"
-   ]
+   "owners": []
   },
   "components.priced-consumed-material-per-target": {
    "status": "unavailable",
@@ -13443,14 +13447,12 @@
    ]
   },
   "components.two-priced-objects": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "secret-chest"
    ],
    "owners": [
-    1959,
-    1960,
-    1961
+    1959
    ]
   },
   "concentration.source-duration": {
@@ -13620,9 +13622,6 @@
     1862,
     1863,
     1864,
-    1865,
-    1866,
-    1867,
     1283,
     1284,
     1285,
@@ -13638,7 +13637,6 @@
     1306,
     1309,
     1594,
-    "F11",
     1330,
     1598,
     1599,
@@ -13664,8 +13662,6 @@
     1922,
     1923,
     1924,
-    1379,
-    1380,
     698,
     725,
     724,
@@ -13741,13 +13737,11 @@
    ]
   },
   "condition.awaken-charmed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "condition.blindness-or-deafness": {
    "status": "partial",
@@ -14172,14 +14166,11 @@
    ]
   },
   "condition.prone-on-shunt": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "demiplane"
    ],
-   "owners": [
-    1286,
-    1287
-   ]
+   "owners": []
   },
   "condition.ray-of-sickness-poisoned": {
    "status": "partial",
@@ -14200,15 +14191,11 @@
    ]
   },
   "condition.sequester-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sequester"
    ],
-   "owners": [
-    1965,
-    1966,
-    1967
-   ]
+   "owners": []
   },
   "condition.shining-smite-revealed": {
    "status": "supported",
@@ -14713,25 +14700,18 @@
    "owners": []
   },
   "craft.fabricate-same-material": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "fabricate"
    ],
-   "owners": [
-    1870,
-    1871,
-    1872
-   ]
+   "owners": []
   },
   "create.creation-object": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "creation"
    ],
-   "owners": [
-    1279,
-    1280
-   ]
+   "owners": []
   },
   "create.food-45-pounds": {
    "status": "supported",
@@ -14755,30 +14735,18 @@
    "owners": []
   },
   "create.magnificent-mansion-door": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magnificent-mansion"
    ],
-   "owners": [
-    1906,
-    1907,
-    1908,
-    1909,
-    1910
-   ]
+   "owners": []
   },
   "create.magnificent-mansion-dwelling": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magnificent-mansion"
    ],
-   "owners": [
-    1906,
-    1907,
-    1908,
-    1909,
-    1910
-   ]
+   "owners": []
   },
   "create.water-30-gallons": {
    "status": "supported",
@@ -14800,13 +14768,11 @@
    ]
   },
   "creation.stone-shape": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "stone-shape"
    ],
-   "owners": [
-    1976
-   ]
+   "owners": []
   },
   "creature.animated-object-stat-block": {
    "status": "unavailable",
@@ -14831,13 +14797,11 @@
    ]
   },
   "creature.natural-plant-becomes-plant-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "creature.skeleton-stat-block": {
    "status": "supported",
@@ -16662,47 +16626,36 @@
    ]
   },
   "duration.secret-chest-cumulative-decay": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "secret-chest"
    ],
    "owners": [
-    1959,
-    1960,
-    1961
+    1959
    ]
   },
   "duration.secret-chest-recast-replica-end": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "secret-chest"
    ],
    "owners": [
-    1959,
-    1960,
-    1961
+    1959
    ]
   },
   "duration.sequester-condition-or-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sequester"
    ],
-   "owners": [
-    1965,
-    1966,
-    1967
-   ]
+   "owners": []
   },
   "duration.special-by-material": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "creation"
    ],
-   "owners": [
-    1279,
-    1280
-   ]
+   "owners": []
   },
   "duration.true-polymorph-becomes-until-dispelled": {
    "status": "unavailable",
@@ -16725,7 +16678,6 @@
     "continual-flame"
    ],
    "owners": [
-    1832,
     1578,
     1579,
     1580
@@ -16879,14 +16831,11 @@
    ]
   },
   "ejection.passwall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "passwall"
    ],
-   "owners": [
-    1925,
-    1926
-   ]
+   "owners": []
   },
   "enchantment.magic-weapon": {
    "status": "supported",
@@ -16918,25 +16867,18 @@
    ]
   },
   "ending.demiplane-door-vanishes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "demiplane"
    ],
-   "owners": [
-    1286,
-    1287
-   ]
+   "owners": []
   },
   "ending.floating-disk-overload-or-distance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "floating-disk"
    ],
-   "owners": [
-    1595,
-    1596,
-    1597
-   ]
+   "owners": []
   },
   "ending.foresight-recast": {
    "status": "supported",
@@ -17109,12 +17051,11 @@
    ]
   },
   "ending.phantom-steed-damage-and-fade": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "phantom-steed"
    ],
    "owners": [
-    1930,
     1931
    ]
   },
@@ -17224,16 +17165,11 @@
    ]
   },
   "ending.tiny-hut-leave-or-recast": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tiny-hut"
    ],
-   "owners": [
-    1988,
-    1989,
-    1990,
-    1991
-   ]
+   "owners": []
   },
   "ending.warding-bond": {
    "status": "supported",
@@ -17282,16 +17218,11 @@
    "owners": []
   },
   "environment.tiny-hut": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tiny-hut"
    ],
-   "owners": [
-    1988,
-    1989,
-    1990,
-    1991
-   ]
+   "owners": []
   },
   "equipment.melds-into-form": {
    "status": "unavailable",
@@ -17336,17 +17267,11 @@
    ]
   },
   "expulsion.magnificent-mansion": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magnificent-mansion"
    ],
-   "owners": [
-    1906,
-    1907,
-    1908,
-    1909,
-    1910
-   ]
+   "owners": []
   },
   "expulsion.meld-into-stone-prone": {
    "status": "supported",
@@ -17671,15 +17596,12 @@
    ]
   },
   "illusion.mirage-arcane-terrain": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mirage-arcane"
    ],
    "owners": [
-    1915,
-    1916,
-    1917,
-    1918
+    1917
    ]
   },
   "illusion.mirror-image-duplicates": {
@@ -17941,13 +17863,11 @@
    "owners": []
   },
   "language.one-known-by-caster": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "language.written-requires-touch": {
    "status": "supported",
@@ -18072,25 +17992,18 @@
    "owners": []
   },
   "limit.cube-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "creation"
    ],
-   "owners": [
-    1279,
-    1280
-   ]
+   "owners": []
   },
   "limit.fabricate-object-size": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "fabricate"
    ],
-   "owners": [
-    1870,
-    1871,
-    1872
-   ]
+   "owners": []
   },
   "limit.forbiddance-no-overlap": {
    "status": "unavailable",
@@ -18102,14 +18015,11 @@
    ]
   },
   "limit.move-earth-materials-and-extent": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "move-earth"
    ],
-   "owners": [
-    1379,
-    1380
-   ]
+   "owners": []
   },
   "limit.no-decoding": {
    "status": "supported",
@@ -18364,15 +18274,11 @@
    ]
   },
   "movement.floating-disk-follow": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "floating-disk"
    ],
-   "owners": [
-    1595,
-    1596,
-    1597
-   ]
+   "owners": []
   },
   "movement.freedom-of-movement-escape-restraints": {
    "status": "supported",
@@ -18590,22 +18496,18 @@
    ]
   },
   "object.arcane-lock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-lock"
    ],
-   "owners": [
-    1832
-   ]
+   "owners": []
   },
   "object.caster-and-designated-creatures-bypass": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-lock"
    ],
-   "owners": [
-    1832
-   ]
+   "owners": []
   },
   "object.flaming-sphere": {
    "status": "partial",
@@ -18617,15 +18519,11 @@
    ]
   },
   "object.floating-disk": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "floating-disk"
    ],
-   "owners": [
-    1595,
-    1596,
-    1597
-   ]
+   "owners": []
   },
   "object.freezing-sphere-held-globe": {
    "status": "supported",
@@ -18649,22 +18547,18 @@
    "owners": []
   },
   "object.no-nonmagical-unlock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-lock"
    ],
-   "owners": [
-    1832
-   ]
+   "owners": []
   },
   "object.password-unlock-one-minute": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-lock"
    ],
-   "owners": [
-    1832
-   ]
+   "owners": []
   },
   "object.revert-at-zero-hit-points": {
    "status": "unavailable",
@@ -18693,14 +18587,11 @@
    "owners": []
   },
   "passage.passwall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "passwall"
    ],
-   "owners": [
-    1925,
-    1926
-   ]
+   "owners": []
   },
   "penalty.raise-dead-d20-tests": {
    "status": "supported",
@@ -18752,15 +18643,12 @@
    "owners": []
   },
   "perception.mirage-arcane-truesight": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mirage-arcane"
    ],
    "owners": [
-    1915,
-    1916,
-    1917,
-    1918
+    1917
    ]
   },
   "plane.astral-projection": {
@@ -18827,14 +18715,11 @@
    ]
   },
   "portal.demiplane-door": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "demiplane"
    ],
-   "owners": [
-    1286,
-    1287
-   ]
+   "owners": []
   },
   "portal.gate-planar": {
    "status": "unavailable",
@@ -18953,15 +18838,11 @@
    ]
   },
   "protection.sequester": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sequester"
    ],
-   "owners": [
-    1965,
-    1966,
-    1967
-   ]
+   "owners": []
   },
   "push.gust-of-wind": {
    "status": "unavailable",
@@ -18980,15 +18861,12 @@
    "owners": []
   },
   "range.sight": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mirage-arcane"
    ],
    "owners": [
-    1915,
-    1916,
-    1917,
-    1918
+    1917
    ]
   },
   "range.special": {
@@ -19097,15 +18975,11 @@
    ]
   },
   "requirement.outdoors": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "resistance.fire-shield": {
    "status": "supported",
@@ -19201,25 +19075,18 @@
    ]
   },
   "restriction.creation-material-component": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "creation"
    ],
-   "owners": [
-    1279,
-    1280
-   ]
+   "owners": []
   },
   "restriction.fabricate-skilled-items-need-tool-proficiency": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "fabricate"
    ],
-   "owners": [
-    1870,
-    1871,
-    1872
-   ]
+   "owners": []
   },
   "restriction.gaseous-form-no-speech-objects-or-attacks": {
    "status": "supported",
@@ -20657,16 +20524,12 @@
    ]
   },
   "scaling.per-slot-increment": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-or-destroy-water",
     "creation"
    ],
-   "owners": [
-    "F11",
-    1279,
-    1280
-   ]
+   "owners": []
   },
   "scaling.per-slot-ray": {
    "status": "supported",
@@ -20801,22 +20664,18 @@
    "owners": []
   },
   "sense.find-the-path-invalid-destinations": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-the-path"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "sense.find-the-path-route": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "find-the-path"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "sense.find-traps-general-nature-of-danger": {
    "status": "supported",
@@ -20999,24 +20858,18 @@
    "owners": []
   },
   "space.demiplane-room": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "demiplane"
    ],
-   "owners": [
-    1286,
-    1287
-   ]
+   "owners": []
   },
   "space.rope-trick": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rope-trick"
    ],
-   "owners": [
-    1957,
-    1958
-   ]
+   "owners": []
   },
   "special.break-enchantment": {
    "status": "partial",
@@ -21154,13 +21007,11 @@
    "owners": []
   },
   "statistics.gm-chosen": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "storage.glyph-spell": {
    "status": "unavailable",
@@ -21302,25 +21153,18 @@
    "owners": []
   },
   "summon.magnificent-mansion-servants": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magnificent-mansion"
    ],
-   "owners": [
-    1906,
-    1907,
-    1908,
-    1909,
-    1910
-   ]
+   "owners": []
   },
   "summon.phantom-steed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "phantom-steed"
    ],
    "owners": [
-    1930,
     1931
    ]
   },
@@ -21365,14 +21209,11 @@
    ]
   },
   "summon.unseen-servant": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "unseen-servant"
    ],
-   "owners": [
-    1643,
-    1644
-   ]
+   "owners": []
   },
   "suppression.knock-arcane-lock": {
    "status": "supported",
@@ -21389,25 +21230,18 @@
    "owners": []
   },
   "table.creation-materials": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "creation"
    ],
-   "owners": [
-    1279,
-    1280
-   ]
+   "owners": []
   },
   "table.precipitation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "table.reincarnate-species": {
    "status": "unavailable",
@@ -21430,26 +21264,18 @@
    ]
   },
   "table.temperature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "table.wind": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "target.any-number-in-range": {
    "status": "partial",
@@ -21461,13 +21287,11 @@
    ]
   },
   "target.beast-or-plant-intelligence-3-or-natural-plant": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "target.chain-lightning-secondary-bolt": {
    "status": "partial",
@@ -21488,13 +21312,11 @@
    ]
   },
   "target.closed-object-touch": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-lock"
    ],
-   "owners": [
-    1832
-   ]
+   "owners": []
   },
   "target.creature-or-flesh": {
    "status": "unavailable",
@@ -21835,14 +21657,11 @@
    "owners": []
   },
   "terrain.move-earth-reshape": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "move-earth"
    ],
-   "owners": [
-    1379,
-    1380
-   ]
+   "owners": []
   },
   "terrain.plant-growth-overgrowth": {
    "status": "partial",
@@ -21916,15 +21735,11 @@
    ]
   },
   "time.control-weather-delay": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "time.food-spoils-24-hours": {
    "status": "supported",
@@ -21975,13 +21790,11 @@
    "owners": []
   },
   "transformation.awaken": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "awaken"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "transformation.eligible-seen-cr-excluding-construct-undead": {
    "status": "unavailable",
@@ -22139,36 +21952,30 @@
    "owners": []
   },
   "transport.secret-chest-ethereal": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "secret-chest"
    ],
    "owners": [
-    1959,
-    1960,
-    1961
+    1959
    ]
   },
   "transport.secret-chest-recall": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "secret-chest"
    ],
    "owners": [
-    1959,
-    1960,
-    1961
+    1959
    ]
   },
   "transport.secret-chest-return": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "secret-chest"
    ],
    "owners": [
-    1959,
-    1960,
-    1961
+    1959
    ]
   },
   "trap.forcecage-creatures-inside-or-pushed-out": {
@@ -22498,22 +22305,18 @@
    ]
   },
   "water.create-or-destroy-water-create": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-or-destroy-water"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "water.create-or-destroy-water-destroy": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "create-or-destroy-water"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "weapon.flame-blade": {
    "status": "supported",
@@ -22544,15 +22347,11 @@
    "owners": []
   },
   "weather.control-weather-stage-change": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "control-weather"
    ],
-   "owners": [
-    1865,
-    1866,
-    1867
-   ]
+   "owners": []
   },
   "web.guards-and-wards-stairs": {
    "status": "unavailable",

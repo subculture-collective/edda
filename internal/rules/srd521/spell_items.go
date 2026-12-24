@@ -194,7 +194,7 @@ var (
 		StaffOfCharmingID: {recharge: recharge{max: 10, die: 8, plus: 2}, staff: true, classes: staffClasses, ends: "crumbles to dust and is gone",
 			spells: []itemSpell{{id: CharmPersonSpell, cost: 1}, {id: CommandSpell, cost: 1}, {id: ComprehendLanguagesSpell, cost: 1}}},
 		StaffOfWoodlandsID: {recharge: recharge{max: 6, die: 6}, staff: true, weapon: 2, held: wornEffect{spellAttack: 2}, classes: []string{"druid"}, ends: "loses its magic and is an ordinary Quarterstaff", plain: true,
-			spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1}, {id: BarkskinSpell, cost: 2}, {id: LocateAnimalsOrPlants, cost: 2}, {id: PassWithoutTrace, cost: 2}, {id: SpeakWithAnimalsSpell, cost: 1}, {id: SpeakWithPlantsSpell, cost: 3}, {id: WallOfThornsSpell, cost: 6}}},
+			spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1}, {id: AwakenSpell, cost: 5}, {id: BarkskinSpell, cost: 2}, {id: LocateAnimalsOrPlants, cost: 2}, {id: PassWithoutTrace, cost: 2}, {id: SpeakWithAnimalsSpell, cost: 1}, {id: SpeakWithPlantsSpell, cost: 3}, {id: WallOfThornsSpell, cost: 6}}},
 
 		CrystalBallID:           crystalBall(""),
 		CrystalBallOfMindsID:    crystalBall("it can cast Detect Thoughts on creatures the spell's sensor sees within 30 feet of it, which Edda doesn't play yet"),

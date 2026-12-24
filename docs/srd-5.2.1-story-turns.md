@@ -222,6 +222,38 @@ the story when you need it.
 
 The table is in `internal/rules/srd521/spell_components.go`.
 
+## Spells the storyteller plays out
+
+Some spells change the world and nobody's Hit Points: a servant, a door that
+stays shut, a hut for the night, rain. You cast them on the sheet like any other
+spell. Edda pays the slot and the component, keeps the time and tells the
+storyteller what the spell does. You say in the story how you use it.
+
+These spells work this way: Arcane Lock, Awaken, Control Weather, Create or
+Destroy Water, Creation, Demiplane, Fabricate, Find the Path, Floating Disk,
+Magnificent Mansion, Mirage Arcane, Move Earth, Passwall, Phantom Steed, Rope
+Trick, Secret Chest, Sequester, Stone Shape, Tiny Hut and Unseen Servant.
+
+1. Choose the spell on the sheet. If it asks what you want to do, write that down,
+   such as "The north wall, 5 feet deep".
+2. Choose **Ask the storyteller** (TUI: `/gm ask`), or answer yourself whether it
+   can be done. A no gives the reason and costs nothing; write something else to
+   ask again.
+3. Cast it.
+
+While the spell lasts, the sheet lists it with the time it has left and what you
+said of it. From there you can also:
+
+- dismiss it, for a spell with a time span;
+- command your servant (a Bonus Action in a fight);
+- change the weather or the ground again, once the last change is complete;
+- call your chest back and send it away.
+
+Dispel Magic can't end these spells yet. When something in the story ends one early,
+such as a blow that destroys the servant, the storyteller ends it with
+`end_magic`, and the story shows that. Your hut ends when you go to another
+location. The rules are in [the spell notes](spell-cohort.md#story-spells).
+
 ## Questions about the scene
 
 Some spells and powers need to know what only the story can say: who stands in

@@ -871,6 +871,10 @@
       {
        "id": "thunderwave",
        "name": "Thunderwave"
+      },
+      {
+       "id": "unseen-servant",
+       "name": "Unseen Servant"
       }
      ]
     }
@@ -992,6 +996,10 @@
       {
        "id": "command",
        "name": "Command"
+      },
+      {
+       "id": "create-or-destroy-water",
+       "name": "Create or Destroy Water"
       },
       {
        "id": "cure-wounds",
@@ -1177,6 +1185,10 @@
       {
        "id": "charm-person",
        "name": "Charm Person"
+      },
+      {
+       "id": "create-or-destroy-water",
+       "name": "Create or Destroy Water"
       },
       {
        "id": "cure-wounds",
@@ -2861,6 +2873,10 @@
       {
        "id": "speak-with-animals",
        "name": "Speak with Animals"
+      },
+      {
+       "id": "unseen-servant",
+       "name": "Unseen Servant"
       }
      ]
     }
@@ -3040,6 +3056,10 @@
        "name": "Find Familiar"
       },
       {
+       "id": "floating-disk",
+       "name": "Floating Disk"
+      },
+      {
        "id": "fog-cloud",
        "name": "Fog Cloud"
       },
@@ -3102,6 +3122,10 @@
       {
        "id": "thunderwave",
        "name": "Thunderwave"
+      },
+      {
+       "id": "unseen-servant",
+       "name": "Unseen Servant"
       }
      ]
     },
@@ -3160,6 +3184,10 @@
        "name": "Find Familiar"
       },
       {
+       "id": "floating-disk",
+       "name": "Floating Disk"
+      },
+      {
        "id": "fog-cloud",
        "name": "Fog Cloud"
       },
@@ -3222,6 +3250,10 @@
       {
        "id": "thunderwave",
        "name": "Thunderwave"
+      },
+      {
+       "id": "unseen-servant",
+       "name": "Unseen Servant"
       }
      ],
      "within": "book"

@@ -501,11 +501,8 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 	case srd521.StoryRecall, srd521.StoryHide:
 		return encounter.Spend(actor, srd521.SpellCast)
 	}
-	if encounter.Active().ID != actor || !encounter.Active().Player {
-		return errors.New("Wait for the active actor's turn.")
-	}
-	if encounter.Active().IsIncapacitated() {
-		return errors.New("You can't do that while Incapacitated.")
+	if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+		return errors.New("command refused: you change or end your spells on your turn, while you are not Incapacitated")
 	}
 	return nil
 }
