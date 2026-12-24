@@ -11,20 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
-// The casting rules of Banishment, Divine Word, Contagion, Compulsion, Heat
+// The casting rules of Banishment, Maze, Divine Word, Contagion, Compulsion, Heat
 // Metal and Calm Emotions, as the preview words them.
 func init() {
 	cohortRules[srd521.BanishmentSpell] = "A creature you can see within 30 feet (one more for each slot level above 4) makes a Charisma saving throw or goes to a harmless demiplane while you concentrate, for up to 1 minute. It is Incapacitated there, no one can target it, and it comes back to the space it left. An Aberration, a Celestial, an Elemental, a Fey or a Fiend that is away for the whole minute doesn't come back. Edda's limit: creatures in the active encounter."
+	cohortRules[srd521.MazeSpell] = "A creature you can see within 60 feet goes to a labyrinth on a demiplane while you concentrate, for up to 10 minutes. It gets no saving throw. No one can target it, and on each of its turns it takes a Study action: a DC 20 Intelligence (Investigation) check that succeeds ends the spell. It comes back to the space it left. Edda's limit: a creature in the active encounter."
 	cohortRules[srd521.DivineWordSpell] = "A Bonus Action, Verbal only. Each creature you choose within 30 feet makes a Charisma saving throw. One that fails is affected by its current Hit Points: 0–20 it dies; 21–30 it is Blinded, Deafened and Stunned for 1 hour; 31–40 Blinded and Deafened for 10 minutes; 41–50 Deafened for 1 minute; more than 50, nothing. A Celestial, an Elemental, a Fey or a Fiend that fails is also forced back to its plane. Edda's limit: creatures in the active encounter that Total Cover doesn't shield."
 	cohortRules[srd521.ContagionSpell] = "A creature you touch makes a Constitution saving throw or takes 11d8 Necrotic damage and is Poisoned, with Disadvantage on saving throws of the ability you choose meanwhile. It saves again at the end of each of its turns: three successes end the spell, three failures hold it for 7 days. Edda's limits: a creature in the active encounter; the extra saving throw against effects that would end the Poisoned condition is not played."
 	cohortRules[srd521.CompulsionSpell] = "Each creature you choose that you can see within 30 feet makes a Wisdom saving throw or is Charmed while you concentrate, for up to 1 minute. A Bonus Action, on this turn or a later one, names a direction: each Charmed creature moves that way as far as it can on its next turn, then saves again and takes the rest of its turn. A Charmed creature can't attack you. Edda's limits: creatures in the active encounter, and two directions, toward you or away from you."
 	cohortRules[srd521.HeatMetalSpell] = "The metal weapon or armor of a creature you can see within 60 feet glows red-hot while you concentrate, for up to 1 minute: 2d8 Fire damage now (1d8 more for each slot level above 2), and again for a Bonus Action on your later turns. A creature that takes the damage makes a Constitution saving throw or drops the weapon; one that keeps the metal has Disadvantage on attack rolls and ability checks until the start of your next turn. Armor can't be dropped. Edda's limits: metal that the stat block of a creature in the active encounter lists; it picks a dropped weapon up as its turn starts."
 	cohortRules[srd521.CalmEmotionsSpell] = "Each Humanoid in a 20-foot-radius Sphere within 60 feet makes a Charisma saving throw while you concentrate, for up to 1 minute. A foe that fails is Indifferent to you and stands down until it takes damage or sees an ally take damage. You and the allies in the Sphere are Immune to the Charmed and Frightened conditions, and ones you already have are suppressed; you choose to fail the save. Cast it around you to protect only your own side. Edda's limit: an active encounter."
-	cohortEncounterSpells = append(cohortEncounterSpells, srd521.BanishmentSpell, srd521.DivineWordSpell, srd521.ContagionSpell, srd521.CompulsionSpell, srd521.HeatMetalSpell, srd521.CalmEmotionsSpell)
+	cohortEncounterSpells = append(cohortEncounterSpells, srd521.BanishmentSpell, srd521.MazeSpell, srd521.DivineWordSpell, srd521.ContagionSpell, srd521.CompulsionSpell, srd521.HeatMetalSpell, srd521.CalmEmotionsSpell)
 }
 
 const (
 	banishedReason     = "This creature is banished to another plane: no one can target it until the spell ends."
+	mazedReason        = "This creature is lost in the labyrinth of Maze: no one can target it until it finds the way out or the spell ends."
 	calmNeedsEncounter = "Calm Emotions needs an active encounter: whom it calms is tracked only there."
 	heatDropped        = "The creature let go of the red-hot weapon; it isn't touching the metal."
 )
@@ -33,6 +35,11 @@ const (
 func awayReason(encounter *combat.Encounter, id uuid.UUID) string {
 	if encounter.Hurled(id) {
 		return hurledReason
+	}
+	for _, a := range encounter.Afflictions {
+		if a.TargetID == id && a.Spell == srd521.MazeSpell {
+			return mazedReason
+		}
 	}
 	return banishedReason
 }

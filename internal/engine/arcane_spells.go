@@ -101,7 +101,8 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	spell := plan.Spell
 	a, _ := srd521.AfflictionByID(spell.ID)
 	instance, ok := srd521.AfflictionInstance(spell.ID, plan.Choice, request.ActionID.String(), pc.ID.String())
-	if !ok {
+	// Maze takes a creature away without giving it a condition.
+	if !ok && spell.ID != srd521.MazeSpell {
 		return ErrActionRefresh
 	}
 	for _, t := range targets {
@@ -164,9 +165,9 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "needs no saving throw: it is not Stunned, but its Speed is 0 until the start of your next turn"})
 			continue
 		}
-		outcome := saveWord(false, a.Ability)
-		if noSave {
-			outcome = "needs no saving throw"
+		outcome := "needs no saving throw"
+		if !noSave {
+			outcome = saveWord(false, a.Ability)
 		}
 		harm := &hurt{}
 		if spell.ID == srd521.ContagionSpell {
@@ -180,13 +181,16 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				continue
 			}
 		}
-		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
-		if err != nil {
-			return err
-		}
 		// Banishment moves the creature even when it can't be Incapacitated.
-		banished := spell.ID == srd521.BanishmentSpell
-		if !applied.Applied && !banished {
+		sent, held := srd521.SendsAway(spell.ID), true
+		if instance.Condition != "" {
+			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+			if err != nil {
+				return err
+			}
+			held = applied.Applied
+		}
+		if !held && !sent {
 			outcome += ": it is immune to the " + instance.Condition + " condition"
 		} else {
 			ability := ""
@@ -201,13 +205,13 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if srd521.Suggested(plan.Choice) {
 				order = plan.Choice
 			}
-			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: order}
+			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: order}
 			if spell.ID == srd521.ContagionSpell {
 				record.Choice = plan.Choice
 			}
-			record.Exile = banished && srd521.Extraplanar(creatureKind(encounter, t))
+			record.Exile = spell.ID == srd521.BanishmentSpell && srd521.Extraplanar(creatureKind(encounter, t))
 			encounter.StartAffliction(record, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
-			if banished {
+			if sent {
 				encounter.Banish(t.ID, record.CastID)
 			}
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)

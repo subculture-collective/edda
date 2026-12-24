@@ -318,7 +318,7 @@ type EncounterActor struct {
 	// the Lower Planes (hurl.go). It is away until its Incapacitated
 	// instance ends at the end of that Warlock's next turn.
 	HurledBy uuid.UUID `json:"hurled_by,omitzero"`
-	// Banished is the Banishment cast that holds the actor in a demiplane
+	// Banished is the Banishment or Maze cast that holds the actor in a demiplane
 	// (save_spells.go): it is away until that spell ends on it.
 	Banished string `json:"banished,omitempty"`
 	// Conditions holds the actor's Prone, Incapacitated and Unconscious state

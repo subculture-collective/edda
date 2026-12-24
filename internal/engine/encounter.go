@@ -120,6 +120,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A creature on another plane takes no part in the fight.
 	if encounter.Away(encounter.Active().ID) {
+		if err := mazeEscape(ctx, tx, campaignID, encounter, emanation); err != nil {
+			return nil, nil, err
+		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// An Undead that failed Turn Undead's save tries to move as far from the

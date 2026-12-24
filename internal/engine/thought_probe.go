@@ -108,19 +108,10 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	if err != nil {
 		return false, err
 	}
-	// A checked Hex or curse modifies the actual Intelligence check, not a save.
-	hex, err := hexedAbility(ctx, tx, campaign, e, a.Target, "intelligence")
+	rolled, err := foeStudies(ctx, tx, campaign, e, modifier, dc, run.dice)
 	if err != nil {
 		return false, err
 	}
-	check := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hex || e.Cursed(a.Target) == "intelligence" || e.Seared(a.Target) || e.Active().Has(srd521.ConditionPoisoned) || e.SunlightSensitive(a.Target)}
-	rolled, err := check.Roll(run.dice)
-	if err != nil {
-		return false, err
-	}
-	// Spend the creature's normal action. No attack, spell, or extra action.
-	e.Budget.Action = false
-	e.Budget.Attacks = 0
 	a.Arcana = &rolled
 	if rolled.Success {
 		caster.Build.Casting.Concentration = nil
@@ -139,4 +130,23 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 		run.areaNotes = append(run.areaNotes, "A creature takes its action; no spell ends.")
 	}
 	return true, nil
+}
+
+// foeStudies is the Intelligence check of the active foe's Study action. It
+// spends the creature's action: no attack, spell or extra action goes with it.
+func foeStudies(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, modifier, dc int, dice srd521.Dice) (srd521.SaveRoll, error) {
+	foe := e.Active()
+	// A checked Hex or curse modifies the actual Intelligence check, not a save.
+	hex, err := hexedAbility(ctx, tx, campaign, e, foe.ID, "intelligence")
+	if err != nil {
+		return srd521.SaveRoll{}, err
+	}
+	check := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hex || e.Cursed(foe.ID) == "intelligence" || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
+	rolled, err := check.Roll(dice)
+	if err != nil {
+		return rolled, err
+	}
+	e.Budget.Action = false
+	e.Budget.Attacks = 0
+	return rolled, nil
 }

@@ -140,7 +140,15 @@ func ProbeAttention(e *combat.Encounter, actor uuid.UUID, a ThoughtAttention, r 
 	}
 	return true
 }
+
+// ThoughtArcanaModifier is the modifier of the check that ends Detect Thoughts.
 func ThoughtArcanaModifier(e *combat.Encounter, id uuid.UUID) (int, bool) {
+	return FoeCheckModifier(e, id, "arcana", "int")
+}
+
+// FoeCheckModifier is the modifier a foe's stat block gives its check with
+// skill: the skill it lists, or the modifier of ability.
+func FoeCheckModifier(e *combat.Encounter, id uuid.UUID, skill, ability string) (int, bool) {
 	f, ok := e.FactsOf(id)
 	if !ok {
 		return 0, false
@@ -160,9 +168,9 @@ func ThoughtArcanaModifier(e *combat.Encounter, id uuid.UUID) (int, bool) {
 	if err != nil {
 		return 0, false
 	}
-	if skill, ok := m.Skills["arcana"]; ok {
-		return skill, true
+	if modifier, ok := m.Skills[skill]; ok {
+		return modifier, true
 	}
-	a, ok := m.Abilities["int"]
+	a, ok := m.Abilities[ability]
 	return a.Modifier, ok
 }
