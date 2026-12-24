@@ -243,7 +243,13 @@ func SpellItems() []string { return slices.Sorted(maps.Keys(spellItems)) }
 // ClockItems are the ids of the items that campaign time changes: those a dawn
 // recharges, and the Ring of Regeneration.
 func ClockItems() []string {
-	return append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, RingOfEvasionID, RingOfRegenerationID)
+	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, RingOfRegenerationID)
+	for _, id := range slices.Sorted(maps.Keys(wornEffects)) {
+		if wornEffects[id].charges.dawns() {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // MaxCharges is how many charges the item holds, or 0 for an item with none.
@@ -549,7 +555,7 @@ func CanAttuneTo(sheet *CharacterSheet, id string) string {
 		item.classes = w.classes
 	}
 	switch {
-	case (item.caster || id == WandOfTheWarMageID) && !castsOwnSpells(sheet):
+	case (item.caster || wornEffects[id].caster || id == WandOfTheWarMageID) && !castsOwnSpells(sheet):
 		return "Only a spellcaster can attune to the " + itemLabel(id) + "."
 	case len(item.classes) > 0 && !slices.Contains(item.classes, scopeClass(sheet)):
 		classes := titleWord(item.classes[0])

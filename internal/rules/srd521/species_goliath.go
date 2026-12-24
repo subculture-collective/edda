@@ -231,7 +231,7 @@ func ApplyLargeForm(stats []byte, sheet *CharacterSheet, now int) bool {
 	}
 	if sheet.Speed != nil && sheet.Speed.Value > 0 {
 		speed := derived(append(slices.Clone(sheet.Speed.Derivation), Term{Label: "Large Form", Value: LargeFormSpeedFeet, SourceID: sheet.species.source()})...)
-		sheet.Speed = &speed
+		sheet.changeSpeed(sheet.Speed.Value, speed)
 	}
 	if ActiveWildShape(saved.Build, now) != nil {
 		return false

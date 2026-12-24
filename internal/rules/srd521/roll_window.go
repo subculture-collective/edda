@@ -279,7 +279,7 @@ func WeaponDamageModifier(sheet *CharacterSheet, w Weapon, facts IncomingAttack,
 	if facts.MagicWeapon > 0 {
 		modifier += MagicWeaponTerm(facts.MagicWeapon, facts.MagicItem).Value
 	}
-	return modifier
+	return modifier + w.Damage.Flat + sheet.BowItem(w).Value
 }
 
 // HitAfterRollChoice turns a missed weapon attack into the hit the choice

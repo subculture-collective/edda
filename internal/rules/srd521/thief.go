@@ -242,7 +242,7 @@ const (
 
 // itemActivations are the items Edda knows how to activate, with the action
 // each needs. An item not listed is unsupported.
-var itemActivations = map[string]string{SignalWhistleID: ActionUtilize, WandOfMagicDetectionID: ActionMagic}
+var itemActivations = map[string]string{SignalWhistleID: ActionUtilize, WandOfMagicDetectionID: ActionMagic, PeriaptOfHealthID: ActionMagic, PearlOfPowerID: ActionMagic}
 
 // ItemActivation is the action that uses item, or "" for an item Edda does not
 // activate.

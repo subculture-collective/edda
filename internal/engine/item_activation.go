@@ -170,6 +170,10 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if lit {
 			r.Reason = fmt.Sprintf("%s says the command word, and flames engulf the %s: 2d6 extra Fire damage on each hit.", pc.Name, item.Name)
 		}
+	case item.ID == srd521.PeriaptOfHealthID || item.ID == srd521.PearlOfPowerID:
+		if err := useWornItem(ctx, tx, campaignID, pc, sheet, prepared, r, dice); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, ErrActionRefresh
 	}

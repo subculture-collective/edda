@@ -265,6 +265,10 @@ type ItemReceipt struct {
 	Study *StudyReceipt `json:"study,omitempty"`
 	// Lit says whether a Flame Tongue burns now.
 	Lit *bool `json:"lit,omitempty"`
+	// Healed is what a Periapt of Health gave back, and SlotRegained the level of
+	// the spell slot a Pearl of Power did.
+	Healed       *PeriaptHealing `json:"healed,omitempty"`
+	SlotRegained int             `json:"slot_regained,omitempty"`
 	// Recharges are the wand charges dawn gave back while the hour passed.
 	Recharges []ItemRecharge `json:"recharges,omitempty"`
 	Reason    string         `json:"reason"`

@@ -72,9 +72,11 @@ type wornEffect struct {
 	raise int
 	// advantage are the skills it gives Advantage on, Initiative or sight.
 	advantage []string
-	// darkvision adds feet to the wearer's, sight is a Darkvision of its own, and
-	// swim is a Swim Speed.
-	darkvision, sight, swim int
+	// darkvision adds feet to the wearer's, sight is a Darkvision of its own,
+	// truesight a Truesight and swim a Swim Speed. climbs and swims say that Speed
+	// is equal to the wearer's own.
+	darkvision, sight, truesight, swim int
+	climbs, swims                      bool
 	// saveAgainst is the condition whose saves it gives Advantage on, and language
 	// one its wearer knows.
 	saveAgainst, language string
@@ -83,6 +85,16 @@ type wornEffect struct {
 	// light armor asks for no Strength and is quiet, trained armor needs no
 	// training, and noCritical armor turns a Critical Hit into a normal one.
 	light, trained, noCritical bool
+	// striding boots let no armor reduce the wearer's Speed and jump once a turn,
+	// and mending says a Death Saving Throw rolls at least 10 and a Hit Point Die
+	// gives back twice as much.
+	striding, mending bool
+	// bows is a bonus to damage rolls with a Longbow or a Shortbow, which the item
+	// also gives proficiency with.
+	bows int
+	// caster says only a spellcaster can attune to it, and acts that it has a use
+	// of its own that takes an action.
+	caster, acts bool
 	// charges are what it holds for what it does.
 	charges recharge
 	// gives says what it does, where the rest of this record doesn't.
@@ -343,11 +355,11 @@ func (m MagicItem) Playable() bool {
 }
 
 // Usable reports an item with an action of its own: a potion or an oil, a manual
-// or tome to study, the Ring of Jumping's spell, the Wand of Magic Detection's and
-// a Flame Tongue's flames.
+// or tome to study, the Ring of Jumping's spell, the Wand of Magic Detection's, a
+// Flame Tongue's flames and a worn item with a use of its own.
 func (m MagicItem) Usable() bool {
 	_, potion := m.potion()
-	return potion || abilityBooks[m.Family] != "" || m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
+	return potion || abilityBooks[m.Family] != "" || wornEffects[m.Family].acts || m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
 }
 
 // WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
@@ -605,13 +617,17 @@ func (s *CharacterSheet) ownScore(ability string) int {
 // setAsideWornItems takes the worn magic items' part out of the sheet: what
 // merges into a Wild Shape form has no effect in it.
 func setAsideWornItems(sheet *CharacterSheet) {
+	fromWorn := func(source string) bool {
+		family, ok := strings.CutPrefix(source, itemIdentityPrefix)
+		_, worn := wornEffects[family]
+		return ok && worn
+	}
 	item := func(t Term) bool {
 		family, ok := strings.CutPrefix(t.SourceID, itemIdentityPrefix)
 		if !ok {
 			return false
 		}
-		_, worn := wornEffects[family]
-		return worn || family == GiantStrengthBeltID || family == PotionOfGiantStrengthID || family == IounStoneID || family == magicArmorFamily || family == magicShieldFamily
+		return fromWorn(t.SourceID) || family == GiantStrengthBeltID || family == PotionOfGiantStrengthID || family == IounStoneID || family == magicArmorFamily || family == magicShieldFamily
 	}
 	without := func(v Value) Value {
 		if !slices.ContainsFunc(v.Derivation, item) {
@@ -624,7 +640,9 @@ func setAsideWornItems(sheet *CharacterSheet) {
 	}
 	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
 	sheet.checkBonus, sheet.itemAdvantage, sheet.itemSave, sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = nil, nil, nil, "", false, false
-	sheet.Capabilities = slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return strings.HasPrefix(c.ID, "item-language:") })
+	sheet.striding, sheet.mending, sheet.bows = false, "", Term{}
+	sheet.Capabilities = slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return fromWorn(c.SourceID) })
+	sheet.Senses = slices.DeleteFunc(slices.Clone(sheet.Senses), func(s SheetSense) bool { return s.ID == TruesightSense && fromWorn(s.Source) })
 	for name, v := range sheet.Saves {
 		sheet.Saves[name] = without(v)
 	}

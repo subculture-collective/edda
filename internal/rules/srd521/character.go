@@ -118,6 +118,12 @@ type CharacterSheet struct {
 	itemAdvantage, itemSave  map[string]Term
 	noCritical               string
 	lightArmor, trainedArmor bool
+	// striding boots let no armor reduce Speed. mending is the source of the item
+	// that helps Death Saving Throws and Hit Point Dice, or "", and bows what an
+	// item adds to damage rolls with a Longbow or a Shortbow (worn_effects.go).
+	striding bool
+	mending  string
+	bows     Term
 	// armor is what the worn armor costs, and ArmorPenalties says it in words
 	// (armor_penalties.go).
 	armor wornArmor

@@ -412,7 +412,7 @@ func spendRestHitDice(b *Build, sheet *CharacterSheet, spend, sides int, r *Effe
 		}
 		r.HealingDice = append(r.HealingDice, v+1)
 		b.HitDice--
-		r.HPAfter = min(sheet.MaxHP.Value, r.HPAfter+max(1, v+1+constitution))
+		r.HPAfter = min(sheet.MaxHP.Value, r.HPAfter+sheet.HitDieHeals(max(1, v+1+constitution)))
 	}
 	r.HitDiceAfter = b.HitDice
 	return nil

@@ -235,6 +235,12 @@ func weaponTraining(class string, w Weapon, sheet *CharacterSheet) Term {
 	return Term{Label: fmt.Sprintf("%s %s weapon proficiency", featureClassLabels[class], w.ProficiencyCategory), Value: sheet.Proficiency.Value, SourceID: prefix + class + "/core-traits"}
 }
 
+// bowTraining is the proficiency a worn item gives with a Longbow or a Shortbow.
+func bowTraining(sheet *CharacterSheet, w Weapon) Term {
+	bow := sheet.BowItem(w)
+	return Term{Label: bow.Label + " proficiency", Value: sheet.Proficiency.Value, SourceID: bow.SourceID}
+}
+
 // weaponModifierWith is WeaponModifier with the attack's ability chosen.
 func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value, error) {
 	return weaponModifierFor(sheet, w, ability, false)
@@ -248,8 +254,11 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 		if !TrueStrikeTraining(sheet, w) || ability != sheet.Spellcasting.Ability {
 			return Value{}, fmt.Errorf("True Strike needs trained weapon use and your spellcasting ability")
 		}
-		return derived(term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers"),
-			weaponTraining(scopeClass(sheet), w, sheet)), nil
+		training := weaponTraining(scopeClass(sheet), w, sheet)
+		if !WeaponProficient(scopeClass(sheet), w.ItemWeapon) {
+			training = bowTraining(sheet, w)
+		}
+		return derived(term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers"), training), nil
 	}
 	if class == "" {
 		return Value{}, fmt.Errorf("this character's weapon training is unknown")
@@ -259,6 +268,8 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 		terms = append(terms, weaponTraining(class, w, sheet))
 	} else if pact && PactWeaponBonded(sheet, w.ID) {
 		terms = append(terms, Term{Label: "Pact of the Blade proficiency", Value: sheet.Proficiency.Value, SourceID: pactOfTheBladeSource})
+	} else if sheet.BowItem(w).Value > 0 {
+		terms = append(terms, bowTraining(sheet, w))
 	}
 	// Archery adds to attack rolls with Ranged weapons only (PDF p. 87).
 	if w.Ranged() && HasFeat(sheet, "archery") {
@@ -477,6 +488,8 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	facts.championCriticalMinimum, facts.lucky = ChampionCriticalMinimum(sheet), HasLuck(sheet)
 	// The Blowgun's printed damage is a flat 1, with no dice to double.
 	damage += w.Damage.Flat
+	bow := sheet.BowItem(w)
+	damage += bow.Value
 	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
@@ -490,6 +503,8 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 			r.SourceIDs[i] = w.SourceID
 		}
 	}
-	r.SourceIDs = append(r.SourceIDs, armor...)
+	if r.SourceIDs = append(r.SourceIDs, armor...); bow.Value > 0 {
+		r.SourceIDs = append(r.SourceIDs, bow.SourceID)
+	}
 	return r, nil
 }

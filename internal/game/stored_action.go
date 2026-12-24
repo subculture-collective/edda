@@ -583,6 +583,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Available = true
 	preview.Reason = ""
 	preview.Options = []string{weaponOption(sheet, weapon)}
+	if bow := sheet.BowItem(weapon); bow.Value > 0 {
+		preview.Options = append(preview.Options, fmt.Sprintf("%s: +%d to the damage roll.", bow.Label, bow.Value))
+	}
 	if result.Drawn {
 		note := fmt.Sprintf("You draw the %s as part of this attack and hold it afterwards.", weapon.Name)
 		if options.Throw {
@@ -613,6 +616,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	preview.CostStatus = "fixture-only"
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
+	if bow := sheet.BowItem(weapon); bow.Value > 0 {
+		preview.SourceIDs = append(preview.SourceIDs, bow.SourceID)
+	}
 	if options.TrueStrike != "" {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.SourceID(srd521.TrueStrikeSpell))
 		if result.Scroll != nil {

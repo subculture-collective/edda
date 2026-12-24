@@ -1668,13 +1668,18 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable("Choose a whole number of feet for Jump.")
 			}
 			effects, err := srd521.DecodeRangerEffects(pc.Stats)
-			if err != nil || !srd521.JumpActive(effects, pc.ID.String(), result.Clock) {
-				return unavailable("Jump needs a live Jump effect on you.")
+			spell, boots := err == nil && srd521.JumpActive(effects, pc.ID.String(), result.Clock), srd521.SpringingBoots(pc.Stats, result.Clock)
+			if !spell && !boots {
+				return unavailable("Jump needs a live Jump effect on you, or Boots of Striding and Springing.")
 			}
 			encounter.PrepareJump(feet)
 			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: srd521.JumpMovementFeet}}
 			p.Options = []string{fmt.Sprintf("Jump %d feet without changing range. Spend %d feet of movement, once this turn.", feet, srd521.JumpMovementFeet)}
-			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/spells/jump")
+			if spell {
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/spells/jump")
+			} else {
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/items/"+srd521.BootsOfStridingID)
+			}
 		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
 			ruled, matching, err := ApplyMovementRuling(pc, encounter, intent, result.Clock)
