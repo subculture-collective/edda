@@ -70,7 +70,7 @@ func RequestCheckTool() llm.Tool {
 				},
 				"gear": map[string]any{
 					"type":        "string",
-					"description": "The name of one item in the inventory that the character uses for it, such as a tool, a Crowbar, a Map or a Book. The sheet applies the item's own rule and the tool proficiency, so don't give Advantage for it.",
+					"description": "The name of one item in the inventory that the character uses for it, such as a tool or a Crowbar. The sheet applies the item's own rule and the tool proficiency, so don't give Advantage for it. A Map goes with Survival, and a Book with Arcana, History, Nature or Religion. Rope, lights and most other gear have no such rule: leave them out.",
 				},
 				"advantage": map[string]any{
 					"type":        "string",
