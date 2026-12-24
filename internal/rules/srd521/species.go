@@ -470,6 +470,10 @@ func SpeciesSaveAdvantage(sheet *CharacterSheet, ability, against string) (name,
 	if t, ok := conditionTraits[against]; ok && HasSpeciesTrait(sheet, t.trait) {
 		return t.name, sheet.species.source()
 	}
+	// A foe has no sheet.
+	if sheet == nil {
+		return "", ""
+	}
 	item := sheet.itemSave[against]
 	return item.Label, item.SourceID
 }

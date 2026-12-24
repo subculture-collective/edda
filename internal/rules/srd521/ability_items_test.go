@@ -272,3 +272,12 @@ func TestFeatAfterAbilityBook(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A foe that repeats a saving throw has no sheet to look an item up on.
+func TestSaveAdvantageWithoutSheet(t *testing.T) {
+	for _, against := range []string{"", ConditionPoisoned, ConditionStunned} {
+		if name, source := SpeciesSaveAdvantage(nil, "constitution", against); name != "" || source != "" {
+			t.Fatalf("%q: %q %q", against, name, source)
+		}
+	}
+}
