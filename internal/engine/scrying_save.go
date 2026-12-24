@@ -30,7 +30,7 @@ func confirmScryingSave(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc d
 	if err != nil {
 		return false, err
 	}
-	warded, _ := wards.Advantage(srd521.SavingThrow)
+	warded, _ := wards.Advantage(srd521.SavingThrow, "wisdom")
 	save, err := (srd521.AreaSave{DC: srd521.SpellSaveDC(sheet), Modifier: p.Subject.Defense.Wisdom + mod, Advantage: p.Subject.Defense.MagicResistance || beacon != "" || len(warded) > 0}).Roll(dice)
 	if err != nil {
 		return false, err

@@ -219,6 +219,7 @@ func TestBuffSpellsAreCohortSpellsOnTheirLists(t *testing.T) {
 		InvisibilitySpell:        {"sorcerer", "wizard"},
 		GreaterInvisibilitySpell: {"sorcerer", "wizard"},
 		FlySpell:                 {"sorcerer", "wizard"},
+		GaseousFormSpell:         {"sorcerer", "warlock", "wizard"},
 	} {
 		spell, ok := CohortSpellByID(id)
 		if !ok || !IsBuffSpell(id) {
@@ -229,11 +230,11 @@ func TestBuffSpellsAreCohortSpellsOnTheirLists(t *testing.T) {
 				t.Errorf("%s is not on the %s list", id, class)
 			}
 		}
-		if (spell.Concentration > 0) != (id == InvisibilitySpell || id == GreaterInvisibilitySpell || id == FlySpell) {
+		if (spell.Concentration > 0) != (id == InvisibilitySpell || id == GreaterInvisibilitySpell || FlightSpell(id)) {
 			t.Errorf("%s concentration %d", id, spell.Concentration)
 		}
 	}
-	for spell, want := range map[string][3]int{InvisibilitySpell: {1, 2, 3}, FlySpell: {1, 1, 2}, GreaterInvisibilitySpell: {1, 1, 1}} {
+	for spell, want := range map[string][3]int{InvisibilitySpell: {1, 2, 3}, FlySpell: {1, 1, 2}, GaseousFormSpell: {1, 1, 2}, GreaterInvisibilitySpell: {1, 1, 1}} {
 		if got := [3]int{BuffTargets(spell, 2), BuffTargets(spell, 3), BuffTargets(spell, 4)}; got != want {
 			t.Errorf("%s targets %v, want %v", spell, got, want)
 		}

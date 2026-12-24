@@ -50,6 +50,7 @@ var buffSpells = []CohortSpell{
 	{ID: InvisibilitySpell, Label: "Invisibility", Level: 2, Casting: CastingAction, Concentration: 3600, RangeFeet: 5, Somatic: true, MaterialText: "an eyelash in gum arabic"},
 	{ID: SpiderClimbSpell, Label: "Spider Climb", Level: 2, Casting: CastingAction, Concentration: SpiderClimbSeconds, RangeFeet: 5, Somatic: true, MaterialText: "a drop of bitumen and a spider"},
 	{ID: FlySpell, Label: "Fly", Level: 3, Casting: CastingAction, Concentration: 600, RangeFeet: 5, Somatic: true, MaterialText: "a feather"},
+	{ID: GaseousFormSpell, Label: "Gaseous Form", Level: 3, Casting: CastingAction, Concentration: GaseousFormSeconds, RangeFeet: 5, Somatic: true, MaterialText: "a bit of gauze"},
 	{ID: GreaterInvisibilitySpell, Label: "Greater Invisibility", Level: 4, Casting: CastingAction, Concentration: 60, RangeFeet: 5, Somatic: true},
 	{ID: AlterSelfSpell, Label: "Alter Self", Level: 2, Casting: CastingAction, Concentration: 3600, Somatic: true},
 }
@@ -60,13 +61,13 @@ func IsBuffSpell(id string) bool {
 }
 
 // BuffTargets is how many creatures a buff spell touches with slot:
-// Invisibility and Spider Climb one more for each slot level above 2, Fly one
-// more for each level above 3, the others one.
+// Invisibility and Spider Climb one more for each slot level above 2, Fly and
+// Gaseous Form one more for each level above 3, the others one.
 func BuffTargets(spell string, slot int) int {
 	switch spell {
 	case InvisibilitySpell, SpiderClimbSpell:
 		return max(1, slot-1)
-	case FlySpell:
+	case FlySpell, GaseousFormSpell:
 		return max(1, slot-2)
 	}
 	return 1

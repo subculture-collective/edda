@@ -198,6 +198,9 @@ func (r *emanationRun) suffocationTurnEnd(ctx context.Context, enc *combat.Encou
 			if err := endWardingBondAtZero(ctx, r.tx, r.campaignID, actor); err != nil {
 				return err
 			}
+			if _, err := endMist(ctx, r.tx, r.campaignID, actor, now, enc); err != nil {
+				return err
+			}
 			enc.Status = "completed"
 		}
 	} else {

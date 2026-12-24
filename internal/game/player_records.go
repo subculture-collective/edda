@@ -67,6 +67,7 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.ScriptItemKey)
 	delete(fields, srd521.ItemRegeneratedKey)
 	delete(fields, srd521.ItemReadyKey)
+	delete(fields, srd521.ItemDawnsKey)
 	delete(fields, srd521.BookStudyKey)
 	delete(fields, srd521.BookSpentKey)
 	// Only whoever is attuned to an item knows its charges.
@@ -74,6 +75,8 @@ func PlayerItemProperties(raw []byte) map[string]any {
 		if !item.Attuned {
 			delete(fields, srd521.ItemChargesKey)
 		}
+		delete(fields, srd521.ItemRechargedKey)
+	} else if ok && item.Family == srd521.BeltOfDwarvenkindID {
 		delete(fields, srd521.ItemRechargedKey)
 	}
 	return fields

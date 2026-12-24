@@ -146,6 +146,9 @@ func killAtZeroMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	if err := endWardingBondAtZero(ctx, tx, campaignID, actorID); err != nil {
 		return err
 	}
+	if _, err := endMist(ctx, tx, campaignID, actorID, now, nil); err != nil {
+		return err
+	}
 	if err := saveDeathSaves(ctx, tx, campaignID, actorID, srd521.DeathSaves{Dead: true}); err != nil {
 		return err
 	}

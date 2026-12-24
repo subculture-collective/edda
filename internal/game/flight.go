@@ -12,8 +12,8 @@ import (
 // FlyingSource is the Flying rule's content ID.
 const FlyingSource = "srd-5.2.1:content/rules-glossary/flying"
 
-// ReadFlight reads the actor's trusted flight. A live Fly spell or Potion of
-// Flying lets its creature hover; a flying item does not.
+// ReadFlight reads the actor's trusted flight. A live Fly spell, Potion of
+// Flying or Gaseous Form lets its creature hover; a flying item does not.
 func ReadFlight(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, stats []byte) (*srd521.Flight, error) {
 	flight, err := srd521.DecodeFlight(stats)
 	if err != nil || flight == nil || flight.Hover {
@@ -27,6 +27,10 @@ func ReadFlight(ctx context.Context, database statedb.DBTX, campaignID, actorID 
 	if err != nil {
 		return nil, err
 	}
-	flight.Hover = slices.ContainsFunc(fly, func(e CohortEffect) bool { return e.Item == nil })
-	return flight, nil
+	if flight.Hover = slices.ContainsFunc(fly, func(e CohortEffect) bool { return e.Item == nil }); flight.Hover {
+		return flight, nil
+	}
+	mist, err := GaseousFormOn(ctx, database, campaignID, actorID, now)
+	flight.Hover = mist != nil
+	return flight, err
 }

@@ -482,11 +482,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			initiative.Instances = append(slices.Clone(initiative.Instances), srd521.SpellInvisibleInstance(invisible))
 		}
 		advantage, disadvantage := srd521.InitiativeCircumstances(sheet, initiative)
-		flight, err := flightFeet(ctx, tx, campaignID, pc.ID, sheet, pc.Stats, prepared.Clock)
+		flight, mist, err := flightFeet(ctx, tx, campaignID, pc.ID, sheet, pc.Stats, prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
-		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, flight)
+		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, flight, mist)
 		large, size := largeFormFeet(pc.Stats, prepared.Clock) > 0, ""
 		if large {
 			size = "large"
@@ -1174,6 +1174,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = done, "srd_encounter", "Species trait", done.Reason
+	} else if request.Intent.Kind == srd521.EndGaseousForm {
+		ended, err := leaveMist(ctx, tx, campaignID, pc, prepared, request.ActionID)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = ended, "srd_encounter", "End Gaseous Form", ended.Reason
 	} else if request.Intent.Kind == srd521.TirelessKind {
 		tireless, err := confirmTireless(ctx, tx, campaignID, pc, sheet, prepared.Clock, dice)
 		if err != nil {
@@ -2991,12 +2997,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	if prepared.MissileClock != nil {
-		recharges, err := rechargeMissileWands(ctx, tx, campaignID, prepared.MissileClock, dice)
+		dawns, err := passDawns(ctx, tx, campaignID, prepared.MissileClock, dice)
 		if err != nil {
 			return nil, err
 		}
-		if len(recharges) > 0 && !(prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
-			payload["missile_recharges"] = recharges
+		if len(dawns.Recharges) > 0 && !(prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
+			payload["missile_recharges"] = dawns.Recharges
+		}
+		if len(dawns.Beards) > 0 {
+			payload["beards"] = dawns.Beards
+			narrative += dawns.Note
 		}
 		regenerated, err := regenerate(ctx, tx, campaignID, encounter, dice)
 		if err != nil {

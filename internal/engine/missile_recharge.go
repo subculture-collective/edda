@@ -44,53 +44,82 @@ func (e *Engine) SetMissileDawn(ctx context.Context, campaign, owner uuid.UUID, 
 	return recordRuling(ctx, tx, campaign, game.MissileDawnTool, r, "The GM recorded a recharge ruling.")
 }
 
-// Follow the confirmed action's actual clock interval. An item destroyed
-// during the action is no longer among the locked surviving items.
-func rechargeMissileWands(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c *game.MissileClock, dice srd521.Dice) ([]srd521.ItemRecharge, error) {
+// itemDawns is what the dawns that passed did to the campaign's magic items.
+type itemDawns struct {
+	Recharges []srd521.ItemRecharge
+	Beards    []srd521.BeardGrowth
+	Note      string
+}
+
+// passDawns gives each item the dawns it hasn't had: those of the confirmed
+// action, and those of the time the storyteller passed before it. The second an
+// item has had its dawns up to is saved on it, also where there is no dawn. An
+// item destroyed during the action is no longer among the locked surviving items.
+func passDawns(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c *game.MissileClock, dice srd521.Dice) (*itemDawns, error) {
 	after, err := game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {
 		return nil, err
 	}
-	events := c.Ruling.Events(c.Before, after)
-	if len(events) == 0 {
-		return nil, nil
-	}
 	ids, identities := game.ClockItems()
-	rows, err := tx.Query(ctx, `SELECT id,player_character_id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity=1 AND (properties->>'srd521_id'=ANY($2) OR properties->>'srd521_item'=ANY($3)) ORDER BY id FOR UPDATE`, campaign, ids, identities)
+	rows, err := tx.Query(ctx, `SELECT i.id,c.id,c.name,(i.properties->>'`+srd521.ItemDawnsKey+`')::bigint,i.properties FROM items i JOIN player_characters c ON c.id=i.player_character_id WHERE i.campaign_id=$1 AND i.quantity=1 AND (i.properties->>'srd521_id'=ANY($2) OR i.properties->>'srd521_item'=ANY($3)) ORDER BY i.id FOR UPDATE OF i`, campaign, ids, identities)
 	if err != nil {
 		return nil, err
 	}
 	type owned struct {
 		ID, Owner uuid.UUID
+		Name      string
+		Since     *int
 		Props     []byte
 	}
 	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[owned])
 	if err != nil {
 		return nil, err
 	}
-	var receipts []srd521.ItemRecharge
+	out := &itemDawns{}
 	for _, w := range items {
 		item, ok := srd521.DecodeItemRecord(w.ID.String(), w.Props, true, false)
-		if !ok {
-			continue
+		if !ok || item.ID == srd521.RingOfRegenerationID {
+			continue // regenerate settles the ring
 		}
+		since := c.Before
+		if w.Since != nil {
+			since = *w.Since
+		}
+		events := c.Ruling.Events(since, after)
+		keys := map[string]any{}
 		regained, err := srd521.Recharge(&item.ItemFacts, events, dice)
 		if err != nil {
 			return nil, err
 		}
-		if len(regained) == 0 {
-			continue
+		if len(regained) > 0 {
+			out.Recharges = append(out.Recharges, regained...)
+			keys[srd521.ItemRechargedKey], keys[srd521.ItemSpentKey] = item.Recharged, item.Spent
+			if item.Charges != nil {
+				keys[srd521.ItemChargesKey] = *item.Charges
+			}
 		}
-		receipts = append(receipts, regained...)
-		keys := map[string]any{srd521.ItemRechargedKey: item.Recharged, srd521.ItemSpentKey: item.Spent}
-		if item.Charges != nil {
-			keys[srd521.ItemChargesKey] = *item.Charges
+		beards, err := srd521.GrowBeard(&item.ItemFacts, events, dice)
+		if err != nil {
+			return nil, err
+		}
+		if len(beards) > 0 {
+			for i := range beards {
+				beards[i].Name = w.Name
+			}
+			out.Beards, out.Note = append(out.Beards, beards...), out.Note+srd521.BeardNote(w.Name, beards)
+			keys[srd521.ItemRechargedKey] = item.Recharged
+		}
+		if w.Since == nil || len(srd521.DawnEvents(since, after)) > 0 || len(events) > 0 {
+			keys[srd521.ItemDawnsKey] = after
+		}
+		if len(keys) == 0 {
+			continue
 		}
 		if err := setItemProperties(ctx, tx, campaign, w.Owner, w.ID, keys); err != nil {
 			return nil, err
 		}
 	}
-	return receipts, nil
+	return out, nil
 }
 
 // PreviewRest prepares the ordinary rest action. Only the server clock can trigger recharge.

@@ -798,7 +798,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind, EncounterChannelDivinity, EncounterLandsAid, EncounterSanctuary:
+	case srd521.TirelessKind, srd521.EndGaseousForm, EncounterChannelDivinity, EncounterLandsAid, EncounterSanctuary:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err
@@ -839,7 +839,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -1501,7 +1501,7 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 		facts.Advantage = append(facts.Advantage, srd521.GrapplerAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.GrapplerSource)
 	}
-	wards, sources := e.player().Wards.Advantage("")
+	wards, sources := e.player().Wards.Advantage("", "")
 	facts.Advantage, facts.SourceIDs = append(facts.Advantage, wards...), append(facts.SourceIDs, sources...)
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)

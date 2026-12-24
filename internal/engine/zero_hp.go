@@ -455,6 +455,13 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		if err := endWardingBondAtZero(ctx, tx, campaignID, actorID); err != nil {
 			return nil, err
 		}
+		mist, err := endMist(ctx, tx, campaignID, actorID, now, encounter)
+		if err != nil {
+			return nil, err
+		}
+		if mist && zero != nil {
+			zero.Reason += " Gaseous Form ends on it."
+		}
 	}
 	if damage > 0 {
 		if result.Woke, err = wakeStung(ctx, tx, campaignID, actorID, encounter); err != nil {

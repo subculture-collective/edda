@@ -85,6 +85,7 @@ func TestTUIFight(t *testing.T) {
 		"/fight jaunt":                     {Kind: combat.EncounterCloudsJaunt},
 		"/fight large-form":                {Kind: combat.EncounterLargeForm},
 		"/fight large-form end":            {Kind: combat.EncounterLargeForm, EntryID: "end"},
+		"/fight mist end":                  {Kind: srd521.EndGaseousForm},
 		"/fight stones-endurance":          {Kind: combat.EncounterStonesEndurance},
 		"/fight storms-thunder":            {Kind: combat.EncounterStormsThunder},
 		"/fight hide":                      {Kind: combat.EncounterHide},

@@ -71,21 +71,24 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 // encounterSpeeds is the Speed a character starts a fight with and, when flight
 // supplies the larger movement budget, the walking allowance under it. Wild Shape
 // replaces the walking form.
-func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now, flight int) (speed, walkBeforeFlight int) {
+func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now, flight int, mist bool) (speed, walkBeforeFlight int) {
 	walk := sheet.WalkingSpeed()
 	if form := wildShapeForm(pc.Stats, now); form != nil {
 		walk = form.Speeds["walk"]
 	}
-	return flyingSpeed(walk, flight)
+	return flyingSpeed(walk, flight, mist)
 }
 
 // flyingSpeed is the movement budget of a creature with a Speed of walk feet, or 0
 // for the usual 30, and a Fly Speed of flight feet, and the walking allowance it
-// keeps under a higher Fly Speed.
-func flyingSpeed(walk, flight int) (speed, walkBeforeFlight int) {
+// keeps under a higher Fly Speed. A cloud of mist only flies, however slowly.
+func flyingSpeed(walk, flight int, mist bool) (speed, walkBeforeFlight int) {
 	feet := walk
 	if feet == 0 {
 		feet = 30
+	}
+	if mist {
+		return flight, feet
 	}
 	if flight <= feet {
 		return walk, 0
@@ -95,13 +98,20 @@ func flyingSpeed(walk, flight int) (speed, walkBeforeFlight int) {
 
 // flightFeet is the greatest Fly Speed a character has from a Fly spell, a flying
 // item it uses or Dragon Wings, or 0. A Potion of Flying gives no more than the
-// character's own Speed, so it changes no budget.
-func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, stats []byte, now int) (int, error) {
+// character's own Speed, so it changes no budget. mist reports Gaseous Form, whose
+// own Fly Speed replaces every other way to move.
+func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, stats []byte, now int) (flight int, mist bool, err error) {
+	form, err := game.GaseousFormOn(ctx, tx, campaignID, actorID, now)
+	if err != nil {
+		return 0, false, err
+	}
+	if form != nil {
+		return srd521.GaseousFormFlyFeet, true, nil
+	}
 	live, err := game.ReadCohortEffects(ctx, tx, campaignID, actorID, srd521.FlySpell, now)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	flight := 0
 	for _, e := range live {
 		if !e.Potion {
 			flight = max(flight, e.FlyFeet(0))
@@ -116,11 +126,11 @@ func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, s
 	if flight > 0 {
 		flight += largeFormFeet(stats, now)
 	}
-	return flight, nil
+	return flight, false, nil
 }
 
 // settleFlight brings the acting character's Speed in the fight into step with the
-// flight it has now. A Fly spell or a flying item that starts or ends changes the
+// flight it has now. A Fly spell, a flying item or Gaseous Form that starts or ends changes the
 // encounter's Speed as it would have at the start.
 func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, encounter *combat.Encounter) error {
 	if !activeEncounter(encounter) {
@@ -138,7 +148,7 @@ func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats); err != nil {
 		return err
 	}
-	flight, err := flightFeet(ctx, tx, campaignID, actorID, sheet, stats, now)
+	flight, mist, err := flightFeet(ctx, tx, campaignID, actorID, sheet, stats, now)
 	if err != nil {
 		return err
 	}
@@ -146,7 +156,7 @@ func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	if a.WalkBeforeFlight > 0 {
 		walk = a.WalkBeforeFlight
 	}
-	if speed, before := flyingSpeed(walk, flight); speed != a.Speed || before != a.WalkBeforeFlight {
+	if speed, before := flyingSpeed(walk, flight, mist); speed != a.Speed || before != a.WalkBeforeFlight {
 		encounter.SetFlight(actorID, speed, before)
 	}
 	return nil

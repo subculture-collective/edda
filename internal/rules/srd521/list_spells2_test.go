@@ -44,8 +44,8 @@ func TestWards(t *testing.T) {
 
 	foresight, aura, both := Wards{Foresight: "f"}, Wards{HolyAura: "h"}, Wards{MindBlank: "m", Feast: "e"}
 	for kind, want := range map[string][2]int{AbilityCheck: {1, 0}, SavingThrow: {1, 1}, DeathSavingThrow: {1, 1}, "": {1, 0}} {
-		f, _ := foresight.Advantage(kind)
-		h, _ := aura.Advantage(kind)
+		f, _ := foresight.Advantage(kind, "")
+		h, _ := aura.Advantage(kind, "")
 		if len(f) != want[0] || len(h) != want[1] {
 			t.Errorf("Advantage on %q = %v and %v", kind, f, h)
 		}

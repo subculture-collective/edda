@@ -458,6 +458,9 @@ func serializeState(state *game.GameState) string {
 		for _, line := range srd521.StoryLines(state.Player.Stats, state.Player.Level, state.Player.HP, state.Player.MaxHP, state.Player.Experience) {
 			fmt.Fprintf(&sb, "- %s\n", line)
 		}
+		for _, effect := range state.SceneEffects {
+			fmt.Fprintf(&sb, "- Magic: the character %s\n", effect)
+		}
 	}
 	sb.WriteString("\n")
 

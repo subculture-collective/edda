@@ -25,6 +25,7 @@ func init() {
 		srd521.GreaterInvisibilitySpell:  "A creature you touch is Invisible for up to 1 minute of concentration. Attacking or casting doesn't end it. Edda’s limit: yourself and your own characters.",
 		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Edda’s limit: yourself and your own characters.",
 		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Edda’s limit: yourself and your own characters.",
+		srd521.GaseousFormSpell:          "A willing creature you touch (one more for each slot level above 3) is a cloud of mist, with everything it wears and carries, for up to 1 hour of concentration. It only moves with a Fly Speed of 10 feet and can hover. It has Resistance to Bludgeoning, Piercing and Slashing damage, Immunity to Prone and Advantage on Strength, Dexterity and Constitution saving throws. It can't talk, use or drop objects, attack or cast spells. The spell ends on a creature that drops to 0 Hit Points or takes a Magic action to end it. Edda’s limit: yourself and your own characters.",
 		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). An explicitly unwilling co-owned character makes a Constitution save against Reduce; success has no effect. Willing creatures make no save. Unsupported NPC and object targets remain unavailable. Edda’s limit: yourself and your own characters.",
 		srd521.AlterSelfSpell:            "Self only, V/S, concentration up to one hour. Choose one form: a cosmetic same-size, same-basic-shape appearance with unchanged statistics; underwater breathing and a Swim Speed equal to Speed; or claws, fangs, horns, or hooves that make Unarmed Strikes use the spellcasting ability, 1d6, and the stated damage type. Change form with a later Magic action without a slot.",
 	} {
@@ -34,7 +35,7 @@ func init() {
 
 // prepareBuff offers a buff spell's targets: the caster, and the owner's other
 // living characters within touch. Mage Armor offers only those that wear no
-// armor, and Fly and Spider Climb only willing ones.
+// armor, and Fly, Gaseous Form and Spider Climb only willing ones.
 func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, rangeFeet int, lock bool) (string, error) {
 	spell := plan.Spell
 	self := CohortTarget{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}
@@ -47,7 +48,7 @@ func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 		return "", nil
 	}
-	willing := spell.ID == srd521.FlySpell || spell.ID == srd521.SpiderClimbSpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell && plan.Choice != srd521.ReduceChoice
+	willing := srd521.FlightSpell(spell.ID) || spell.ID == srd521.SpiderClimbSpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell && plan.Choice != srd521.ReduceChoice
 	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: willing, visible: spell.ID == srd521.EnlargeReduceSpell}, lock)
 	if err != nil {
 		return "", err
@@ -213,6 +214,10 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 				sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "alter-self-appearance", Label: "Alter Self appearance: " + appearance.Description, SourceID: srd521.SourceID(srd521.AlterSelfSpell)})
 			}
 		}
+	}
+	// The mist drifts at its own Fly Speed and moves no other way.
+	if sheet.Wards.Mist != "" {
+		sheet.FlySpeed, sheet.ClimbSpeed, sheet.SwimSpeed = srd521.GaseousFormFlyFeet, 0, 0
 	}
 	// A live Enlarge increases size by one category.
 	sheet.Size = srd521.CharacterSize(stored)

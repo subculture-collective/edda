@@ -257,7 +257,7 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 	if beacon {
 		advantage = append(advantage, BeaconOfHopeAdvantage)
 	}
-	warded, wardSources := wards.Advantage(DeathSavingThrow)
+	warded, wardSources := wards.Advantage(DeathSavingThrow, "")
 	advantage = append(advantage, warded...)
 	natural, rolledDice, mode, luck, err := rollNaturalD20(advantage, disadvantage, lucky, dice)
 	if err != nil {
