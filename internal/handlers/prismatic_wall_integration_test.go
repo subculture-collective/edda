@@ -88,10 +88,11 @@ func TestIntegrationPrismaticWallTakesABear(t *testing.T) {
 	if s.behind("Bram") != "Prismatic Wall, total cover" {
 		t.Fatalf("Bram is behind %q", s.behind("Bram"))
 	}
-	told := s.ends(20, 1, 1, 1, 1)
+	// Restrained by the indigo layer, it saves against the violet one with Disadvantage.
+	told := s.ends(20, 1, 1, 1, 1, 1)
 	has(t, told, "Bram is near the Prismatic Wall and succeeds on the Constitution save: the light doesn't blind it.",
 		"Bram goes through the Prismatic Wall.", "Indigo: it fails the Dexterity save: it is Restrained and repeats a Constitution save",
-		"Violet: it fails the Dexterity save: it is Blinded until a Wisdom save at the start of your next turn.",
+		"Violet: it fails the Dexterity save (Restrained gives Disadvantage): it is Blinded until a Wisdom save at the start of your next turn.",
 		"The creature is transported to another plane.")
 	if s.word(`SELECT COALESCE(location_id::text,'nowhere') FROM npcs WHERE id=$1`, s.names["Bram"]) != "nowhere" {
 		t.Fatal("Bram is still here")
