@@ -229,4 +229,9 @@ func TestTUIStorytellerAnswersTheScene(t *testing.T) {
 	shows("Those answers don't fit the questions.")
 	u.send("/gm ask 1=1; 2=Who did it?")
 	asked(3, game.SceneAskRequest{SceneRulingRequest: game.SceneRulingRequest{Values: game.SceneAnswers{"corpse": {"guard"}, "question": {"Who did it?"}, "answer": nil}}})
+
+	// A form can ask only the player.
+	f.form.Fields = f.form.Fields[:2]
+	u.send("/gm scene web slot=2")
+	shows("The questions are yours alone: /gm answer NUMBER=ANSWER; NUMBER=ANSWER.")
 }

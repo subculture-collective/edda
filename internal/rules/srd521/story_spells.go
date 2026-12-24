@@ -94,7 +94,10 @@ type StorySpell struct {
 	Once bool
 }
 
-var storySpells = []StorySpell{
+// storySpells are the spells that change the scene, and the travel spells.
+var storySpells = slices.Concat(sceneSpells, travelSpells)
+
+var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
 		Effect: "A disk of force, 3 feet across, floats 3 feet above the ground and carries up to 500 pounds. It follows the caster and stays within 20 feet, over uneven ground, stairs and slopes, but not across a drop or rise of 10 feet or more. The spell ends if the disk carries more, or if the caster is more than 100 feet from it. What it carried then falls to the ground."},
 	{CohortSpell: CohortSpell{ID: UnseenServantSpell, Label: "Unseen Servant", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 60, Somatic: true, MaterialText: "a bit of string and of wood"}, Seconds: storyHour,
@@ -214,6 +217,10 @@ func storyChoices(id string) []SpellChoice {
 		return out
 	case CreateDestroyWater:
 		return []SpellChoice{{ID: WaterCreate, Label: "Create water in an open container"}, {ID: WaterRain, Label: "Create water that falls as rain and puts out open flames"}, {ID: WaterDestroy, Label: "Destroy water in an open container"}, {ID: WaterFog, Label: "Destroy fog"}}
+	case TeleportSpell:
+		return []SpellChoice{{ID: TeleportCreatures, Label: "Go there, alone or with up to eight others"}, {ID: TeleportObject, Label: "Send one object there"}}
+	case WordOfRecallSpell:
+		return []SpellChoice{{ID: RecallReturn, Label: "Return to your sanctuary, alone or with up to five others"}, {ID: RecallPrepare, Label: "Make this place your sanctuary"}}
 	}
 	return nil
 }
@@ -275,6 +282,14 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		case WaterFog:
 			return fmt.Sprintf("The fog in a %d-foot Cube is gone.", cube)
 		}
+	case TeleportSpell:
+		if choice == TeleportObject {
+			return "One object of Large size or smaller, within 10 feet and in sight, is at once in a place the caster knows on the same plane. An unwilling creature can't be holding or carrying it. How well the caster knows the place decides whether it arrives there."
+		}
+	case WordOfRecallSpell:
+		if choice == RecallPrepare {
+			return "This place becomes the caster's sanctuary. Any later casting can take them back here. A sanctuary they prepared before is one no longer."
+		}
 	}
 	return s.Effect
 }
@@ -297,6 +312,10 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		} else {
 			use(StoryHide, "Send your chest away again (Magic action)")
 		}
+	case TransportPlantsSpell:
+		use(StoryStep, "Step through the plant (5 feet of movement)")
+	case TreeStrideSpell:
+		use(StoryStride, "Go from one tree to another (10 feet of movement, once a turn)")
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -309,7 +328,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride:
 		return true
 	}
 	return false
@@ -326,6 +345,10 @@ func storyUseOf(id, choice string) bool {
 
 // StoryAsks reports a casting or use that needs the storyteller's answer first.
 func (s StorySpell) StoryAsks(choice string) bool {
+	// The caster looks for trees when they stride, not when they cast.
+	if s.ID == TreeStrideSpell {
+		return choice == StoryStride
+	}
 	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice))
 }
 

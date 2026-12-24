@@ -38,7 +38,8 @@ export function SceneFormControl({ campaignId, form, onSaved }: { readonly campa
   const review = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); reset(); setReviewing(true); };
   // What the player decides, such as the questions for a corpse, comes first.
   const own = form.fields.filter(f => f.player).map(f => f.id);
-  const teller = <form className="space-y-2" aria-label="Ask the storyteller" onSubmit={event => { event.preventDefault(); reset(); ask.mutate(Object.fromEntries(own.map(id => [id, values[id] ?? []]))); }}>
+  // Some forms ask only the player.
+  const teller = form.fields.some(f => !f.player) && <form className="space-y-2" aria-label="Ask the storyteller" onSubmit={event => { event.preventDefault(); reset(); ask.mutate(Object.fromEntries(own.map(id => [id, values[id] ?? []]))); }}>
     <label className="block">{form.asks ?? 'Tell the storyteller your aim (optional)'}
       <input className={field} type="text" maxLength={400} required={!!form.asks} disabled={busy} value={note} onChange={e => { reset(); setNote(e.target.value); }} />
     </label>

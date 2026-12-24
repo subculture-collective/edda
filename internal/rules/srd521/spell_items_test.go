@@ -179,6 +179,8 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 				spells = append(spells, s)
 			}
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: spells})
+		} else if d := v.Details.HelmTeleport; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{recharge: recharge{max: d.MaxCharges, die: d.RegainDice.Sides}, spells: only(itemSpell{id: d.Spell, cost: d.ChargeCost})})
 		}
 	}
 	for _, f := range b235.Families {
@@ -600,6 +602,7 @@ func TestRechargeItems(t *testing.T) {
 		MissileWandID:         {zeroFaces{3, 6}, [3]int{5, 7, 7}},
 		MedallionOfThoughtsID: {zeroFaces{1, 4}, [3]int{2, 5, 5}},
 		RingOfAnimalsID:       {zeroFaces{1, 3}, [3]int{2, 3, 3}},
+		HelmOfTeleportationID: {zeroFaces{2}, [3]int{3, 3, 3}},
 		EyesOfCharmingID:      {nil, [3]int{3, 3, 3}},
 		RodOfResurrectionID:   {nil, [3]int{2, 3, 4}},
 	} {
@@ -659,6 +662,8 @@ func TestSpellItemUses(t *testing.T) {
 		"a circlet in the pack":            {ownedItem(CircletOfBlastingID), ScorchingRaySpell, 0, "You must wear the Circlet of Blasting."},
 		"a helm's other spell":             {worn(HelmOfTelepathyID, attuned, spent(SuggestionSpell)), DetectThoughtsSpell, 0, ""},
 		"a helm without attunement":        {worn(HelmOfTelepathyID), DetectThoughtsSpell, 0, "You must be attuned to the Helm of Telepathy."},
+		"a helm with a charge":             {worn(HelmOfTeleportationID, attuned, with(1)), TeleportSpell, 0, ""},
+		"a helm with no charge":            {worn(HelmOfTeleportationID, attuned, with(0)), TeleportSpell, 0, "The Helm of Teleportation has 0 charges left, and this takes 1."},
 		"lenses for three charges":         {worn(EyesOfCharmingID, attuned, with(3)), CharmPersonSpell, 3, ""},
 		"a ring nobody knows the state of": {worn(RingOfAnimalsID, with(0)), FearSpell, 0, "The Ring of Animal Influence has too few charges left for this."},
 		"a chime in the pack":              {func() ItemFacts { c := ownedItem(ChimeOfOpeningID); c.Charges = intp(1); return c }(), KnockSpell, 0, ""},

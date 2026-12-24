@@ -238,8 +238,7 @@ casts the cohort spells in [Ranger spells](spell-cohort.md#ranger-spells).
 Druidic Warrior cantrips. A Ranger of levels 1 to 20 prepares 2, 3, 4, 5, 6, 6,
 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15 and 15 spells. Hunter's Mark is
 always prepared, so it is never stored or counted. A spell must be on the Ranger
-list, castable in Edda and of a level the Ranger has slots for. Find Traps and
-Tree Stride are on the list but Edda does not cast them, so they are not offered.
+list, castable in Edda and of a level the Ranger has slots for.
 
 **Replacing a spell.** Once after each completed Long Rest,
 `ranger-choice` `swap-spell/<old>/<new>` replaces one prepared spell. The same

@@ -30,6 +30,7 @@ const (
 	HatOfDisguiseID         = "hat-of-disguise"
 	HelmOfLanguagesID       = "helm-of-comprehending-languages"
 	HelmOfTelepathyID       = "helm-of-telepathy"
+	HelmOfTeleportationID   = "helm-of-teleportation"
 	MedallionOfThoughtsID   = "medallion-of-thoughts"
 	RingOfAnimalsID         = "ring-of-animal-influence"
 	RingOfWaterWalkingID    = "ring-of-water-walking"
@@ -181,6 +182,7 @@ var (
 		HatOfDisguiseID:       {place: placeWorn, slot: slotHeadwear, spells: []itemSpell{{id: DisguiseSelfSpell, note: "The spell ends if you take off the hat."}}},
 		HelmOfLanguagesID:     {place: placeWorn, slot: slotHeadwear, open: true, spells: []itemSpell{{id: ComprehendLanguagesSpell}}},
 		HelmOfTelepathyID:     {place: placeWorn, slot: slotHeadwear, also: "you have telepathy out to 30 feet", spells: []itemSpell{{id: DetectThoughtsSpell, daily: true}, {id: SuggestionSpell, daily: true, dc: 13}}},
+		HelmOfTeleportationID: {recharge: recharge{max: 3, die: 3}, place: placeWorn, slot: slotHeadwear, spells: []itemSpell{{id: TeleportSpell, cost: 1}}},
 		MedallionOfThoughtsID: {recharge: recharge{max: 5, die: 4}, place: placeWorn, spells: []itemSpell{{id: DetectThoughtsSpell, cost: 1, dc: 13}}},
 		RingOfAnimalsID:       {recharge: recharge{max: 3, die: 3}, place: placeWorn, open: true, spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1, dc: 13}, {id: FearSpell, cost: 1, dc: 13, beasts: true, note: "It affects only Beasts."}, {id: SpeakWithAnimalsSpell, cost: 1}}},
 		RingOfWaterWalkingID:  {place: placeWorn, open: true, spells: []itemSpell{{id: WaterWalkSpell, self: true}}},

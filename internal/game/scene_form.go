@@ -58,7 +58,9 @@ type SceneForm struct {
 	// company marks the form that asks who is here, whatever spell it is for, and
 	// party one that offers the owner's other characters.
 	company, party bool
-	answer         func(SceneAnswers) (*SceneRuling, error)
+	// own checks the player's answers beyond what their fields say.
+	own    func(SceneAnswers) error
+	answer func(SceneAnswers) (*SceneRuling, error)
 }
 
 // Kinds of scene field.
@@ -178,6 +180,10 @@ func (f *SceneForm) PlayerAnswers(values SceneAnswers) (SceneAnswers, error) {
 		if !field.Player {
 			continue
 		}
+		if w := field.When; w != nil && !slices.Contains(out[w.Field], w.Option) {
+			out[field.ID] = []string{}
+			continue
+		}
 		given, ok := values[field.ID]
 		if !ok {
 			given = field.Value
@@ -188,15 +194,42 @@ func (f *SceneForm) PlayerAnswers(values SceneAnswers) (SceneAnswers, error) {
 		}
 		out[field.ID] = checked
 	}
+	if f.own != nil {
+		if err := f.own(out); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
 
 // StoryFields are the questions left to the storyteller once the player has
-// given their own answers.
+// given their own answers: without those the answers rule out, and only about the
+// creatures the player chose.
 func (f *SceneForm) StoryFields(own SceneAnswers) []SceneField {
-	return slices.DeleteFunc(slices.Clone(f.Fields), func(field SceneField) bool {
-		return field.Player || field.about != "" && own.one(field.about) == ""
-	})
+	players := func(id string) bool {
+		return slices.ContainsFunc(f.Fields, func(field SceneField) bool { return field.ID == id && field.Player })
+	}
+	out := []SceneField{}
+	for _, field := range f.Fields {
+		if field.Player || field.about != "" && own.one(field.about) == "" {
+			continue
+		}
+		if w := field.When; w != nil && players(w.Field) {
+			if !slices.Contains(own[w.Field], w.Option) {
+				continue
+			}
+			field.When = nil
+		}
+		if field.Within != "" && players(field.Within) {
+			field.Options = slices.DeleteFunc(slices.Clone(field.Options), func(o SceneOption) bool { return !slices.Contains(own[field.Within], o.ID) })
+			if len(field.Options) == 0 {
+				continue
+			}
+			field.Within = ""
+		}
+		out = append(out, field)
+	}
+	return out
 }
 
 // SceneLines say who is here, how far away and how hurt, for the storyteller.
@@ -461,6 +494,12 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		return b.teleport(), nil
 	}
 	if srd521.IsStorySpell(spell.ID) {
+		if form, err := b.trip(s); form != nil || err != nil {
+			return form, err
+		}
+		if s.Choice == srd521.StoryStride {
+			return b.stride(s), nil
+		}
 		return b.story(s), nil
 	}
 	spell.AreaFeet = feet

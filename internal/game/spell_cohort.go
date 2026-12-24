@@ -1276,6 +1276,12 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
+	if plan.Story != nil && plan.Story.Trip != nil {
+		if plan.Story.Trip.Fight {
+			p.Options = append(p.Options, "You leave the fight. What you threw and haven't picked up stays behind.")
+		}
+		return
+	}
 	if plan.Story != nil {
 		// The caster is the only target, and the storyteller plays the rest.
 		p.Options = append(p.Options, "The fight's own rules don't use what this spell makes. The storyteller takes it up in the story.")
@@ -3110,6 +3116,10 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		switch choice {
 		case srd521.MeldLeave:
 			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.MeldExitFeet}}
+		case srd521.StoryStep:
+			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.PlantStepMovement}}
+		case srd521.StoryStride:
+			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.TreeStrideMovement}}
 		case srd521.MeldExpelled:
 			preview.Options = []string{"The ruled ruin of your stone deals Force damage, puts you in the closest unoccupied space and leaves you Prone."}
 		case srd521.DominateReaction:

@@ -81,6 +81,8 @@ type StoryMagic struct {
 	// it is.
 	Hidden bool      `json:"hidden,omitempty"`
 	Chest  uuid.UUID `json:"chest_id,omitzero"`
+	// To is where a plant linked by Transport via Plants leads.
+	To *TripPlace `json:"to,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -119,6 +121,9 @@ func (m StoryMagic) label(now int) string {
 	if m.What != "" {
 		out += ": " + m.What
 	}
+	if m.To != nil {
+		out += " (to " + m.To.Name + ")"
+	}
 	return out
 }
 
@@ -134,6 +139,9 @@ func (m StoryMagic) line(now int, here bool) string {
 	}
 	if m.What != "" {
 		out += ": “" + m.What + "”"
+	}
+	if m.To != nil {
+		out += ", which leads to " + m.To.Name
 	}
 	if m.Tells != "" {
 		out += ". " + spell.Tells + ": “" + m.Tells + "”"
@@ -357,6 +365,10 @@ type StoryPlan struct {
 	// Replica is Secret Chest's second component.
 	Replica *CohortMaterial
 	Rooms   []string
+	// Trip is where a travel spell goes, and Landing where a Tree Stride ends in
+	// a fight.
+	Trip    *TripPlan
+	Landing *Teleport
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -374,6 +386,14 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return "Change the weather again. It takes 1d4 times 10 minutes to change, and no action."
 	case srd521.StoryArea:
 		return "Reshape another area. It takes 10 minutes to change, and no action."
+	case srd521.StoryStep:
+		return "Step into the plant and out of the one it is linked with. It takes 5 feet of movement." + p.journey()
+	case srd521.StoryStride:
+		out := "Enter a living tree at least your size, within 5 feet of you, and come out of another of the same kind within 500 feet. It takes 10 feet of movement, once on each of your turns."
+		if p.Ruling != nil && p.Ruling.Possible {
+			out += " You said: “" + p.Ruling.What + "”."
+		}
+		return out
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -390,7 +410,15 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out
+	return out + p.journey()
+}
+
+// journey says where a travel spell goes, or "" for any other.
+func (p *StoryPlan) journey() string {
+	if p.Trip == nil {
+		return ""
+	}
+	return p.Trip.rules()
 }
 
 // storyMaterials are the priced components of the story spells.
@@ -449,6 +477,17 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			return blocked, err
 		}
 	}
+	if trip, ok := spell.Trip(storyChoice(plan.Choice)); ok {
+		blocked, err := prepareTrip(ctx, database, campaign, pc, plan, trip, lock)
+		if plan.Choice == srd521.StoryStep && story.Trip != nil && len(plan.Targets) == 1 {
+			for _, m := range story.Live {
+				if m.Cast == plan.Targets[0].ID {
+					story.Trip.To = m.To
+				}
+			}
+		}
+		return blocked, err
+	}
 	if !spell.StoryAsks(plan.Choice) {
 		return "", nil
 	}
@@ -457,6 +496,15 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if !story.Ruling.Possible {
 		return "The storyteller says that can't be done: " + sentence(story.Ruling.Why), nil
+	}
+	if plan.Choice == srd521.StoryStride {
+		enc, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil || enc == nil || enc.Status != "active" {
+			return "", err
+		}
+		if story.Landing, _ = readLanding(pc.Stats, pc.CurrentLocationID, strideKey, strideFeet); story.Landing.FeetFrom(enc) == nil {
+			return "The storyteller has to say how far the tree you come out of is from each creature in the fight.", nil
+		}
 	}
 	return "", nil
 }
@@ -500,6 +548,8 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 		return encounter.Spend(actor, srd521.ConsumableUse)
 	case srd521.StoryRecall, srd521.StoryHide:
 		return encounter.Spend(actor, srd521.SpellCast)
+	case srd521.StoryStep, srd521.StoryStride:
+		return encounter.SpendPassage(actor, choice == srd521.StoryStride)
 	}
 	if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
 		return errors.New("command refused: you change or end your spells on your turn, while you are not Incapacitated")
@@ -508,23 +558,21 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 }
 
 // readStoryMagic reads a character's live story spells.
-func readStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, lock bool) ([]StoryMagic, *uuid.UUID, error) {
+func readStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, lock bool) (live []StoryMagic, location *uuid.UUID, stats []byte, err error) {
 	query := `SELECT stats,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`
 	if lock {
 		query += ` FOR UPDATE`
 	}
-	var stats []byte
-	var location *uuid.UUID
 	if err := database.QueryRow(ctx, query, actor, campaign).Scan(&stats, &location); err != nil {
-		return nil, nil, fmt.Errorf("read the character's story spells: %w", err)
+		return nil, nil, nil, fmt.Errorf("read the character's story spells: %w", err)
 	}
-	return StoryMagicOn(stats, location, now), location, nil
+	return StoryMagicOn(stats, location, now), location, stats, nil
 }
 
 // storyMagicLines tell the storyteller what the character's story spells do. One
 // that lasts until dispelled matters where it is.
 func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]string, error) {
-	live, location, err := readStoryMagic(ctx, database, campaign, actor, now, false)
+	live, location, stats, err := readStoryMagic(ctx, database, campaign, actor, now, false)
 	if err != nil {
 		return nil, err
 	}
@@ -538,11 +586,14 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 		}
 		out = append(out, m.line(now, here))
 	}
+	if sanctuary := readSanctuary(stats); sanctuary != nil {
+		out = append(out, "has a sanctuary for Word of Recall at "+sanctuary.Name)
+	}
 	return out, nil
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -562,6 +613,9 @@ func projectStoryMagic(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, 
 	}
 	for _, id := range order {
 		srd521.ProjectStoryUse(sheet, id, uses[id])
+	}
+	if sanctuary := readSanctuary(pc.Stats); sanctuary != nil {
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: RecallKey, Label: "Word of Recall takes you to " + sanctuary.Name, SourceID: srd521.SourceID(srd521.WordOfRecallSpell)})
 	}
 }
 
@@ -611,7 +665,7 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
-	live, _, err := readStoryMagic(ctx, s.db, campaign, actor, now, true)
+	live, _, _, err := readStoryMagic(ctx, s.db, campaign, actor, now, true)
 	if err != nil {
 		return nil, err
 	}

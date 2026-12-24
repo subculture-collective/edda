@@ -2984,7 +2984,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if recovered {
+		switch {
+		case recovered && encounter.Departed:
+			narrative += " What you threw stays behind where you fought."
+		case recovered:
 			narrative += " You pick up your thrown weapons and recover any legacy unbound ammunition."
 		}
 		award, err := awardExperience(ctx, tx, campaignID, encounter)

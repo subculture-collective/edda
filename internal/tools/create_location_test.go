@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -202,6 +203,35 @@ func TestCreateLocationHandleSuccessWithoutConnections(t *testing.T) {
 	}
 	if got.Data["region"] != "Emerald Wilds" {
 		t.Fatalf("result region = %v, want Emerald Wilds", got.Data["region"])
+	}
+}
+
+// A new place is on the plane the party is on, unless it names another.
+func TestCreateLocationKeepsThePlane(t *testing.T) {
+	here := uuid.New()
+	for name, tc := range map[string]struct{ from, properties, want string }{
+		"the same plane":     {`{"srd521_plane":"the Feywild"}`, `{"light":"dim"}`, `{"light":"dim","srd521_plane":"Feywild"}`},
+		"nothing said":       {`{"srd521_plane":"Feywild"}`, `null`, `{"srd521_plane":"Feywild"}`},
+		"another plane":      {`{"srd521_plane":"Feywild"}`, `{"srd521_plane":"Material Plane"}`, `{"srd521_plane":"Material Plane"}`},
+		"the Material Plane": {`{}`, `{"light":"dim"}`, `{"light":"dim"}`},
+	} {
+		store := &stubLocationStore{locationsByID: map[[16]byte]statedb.Location{
+			db.ToPgUUID(here).Bytes: {ID: db.ToPgUUID(here), CampaignID: db.ToPgUUID(uuid.New()), Name: "Current", Properties: []byte(tc.from)},
+		}}
+		var given map[string]any
+		if err := json.Unmarshal([]byte(tc.properties), &given); err != nil {
+			t.Fatal(err)
+		}
+		args := map[string]any{"name": "Grove", "description": "Trees.", "region": "Woods", "location_type": "wilderness"}
+		if given != nil {
+			args["properties"] = given
+		}
+		if _, err := NewCreateLocationHandler(store, nil, nil).Handle(WithCurrentLocationID(context.Background(), here), args); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := string(store.createLocationCall[0].Properties); got != tc.want {
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
+		}
 	}
 }
 

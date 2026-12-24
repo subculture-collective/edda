@@ -143,3 +143,16 @@ it("sends the storyteller the player's own part, and needs the question a power 
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ values: { corpse: ['bones'] }, note: 'Who did this?' });
 });
+
+it('leaves the storyteller out of a form that asks only the player', async () => {
+  const sent = server();
+  show(<SceneFormControl campaignId="c" form={{ ...guardian, needed: true, title: 'Who comes along with Word of Recall', fields: [
+    { id: 'who', label: 'Who goes with you, at most 5', kind: 'many', player: true, options: here },
+  ] }} />);
+  expect(screen.queryByRole('button', { name: 'Ask the storyteller' })).toBeNull();
+  await userEvent.click(screen.getByLabelText(/Rattle/));
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ values: { who: ['rattle'] } });
+});

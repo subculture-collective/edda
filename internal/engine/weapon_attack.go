@@ -942,13 +942,18 @@ func holdItem(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, ite
 
 // recoverWeaponGear returns thrown weapons to each participant and preserves
 // only the explicitly legacy unbound expenditure behavior. New ammunition is
-// recovered by the authorized one-minute battlefield search.
+// recovered by the authorized one-minute battlefield search. A character whom
+// magic took out of the fight leaves all of it behind.
 func recoverWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (bool, error) {
 	var actors []uuid.UUID
 	for _, a := range encounter.Actors {
 		if a.Player {
 			actors = append(actors, a.ID)
 		}
+	}
+	if encounter.Departed {
+		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=GREATEST(quantity-COALESCE((properties->>'`+game.ThrownKey+`')::int,0),0),equipped=equipped AND quantity>COALESCE((properties->>'`+game.ThrownKey+`')::int,0),properties=CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN properties-'`+game.ExpendedKey+`'-'`+game.ThrownKey+`' ELSE properties-'`+game.ThrownKey+`' END,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=ANY($2::uuid[]) AND (properties ? '`+game.ThrownKey+`' OR (properties ? '`+game.ExpendedKey+`' AND NOT properties ? '`+srd521.AmmoEncounterKey+`'))`, campaignID, actors)
+		return tag.RowsAffected() > 0, err
 	}
 	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity+CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)/2 ELSE 0 END,properties=CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN properties-'`+game.ExpendedKey+`'-'`+game.ThrownKey+`' ELSE properties-'`+game.ThrownKey+`' END,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=ANY($2::uuid[]) AND (properties ? '`+game.ThrownKey+`' OR (properties ? '`+game.ExpendedKey+`' AND NOT properties ? '`+srd521.AmmoEncounterKey+`'))`, campaignID, actors)
 	return tag.RowsAffected() > 0, err

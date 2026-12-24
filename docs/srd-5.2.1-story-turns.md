@@ -254,6 +254,35 @@ such as a blow that destroys the servant, the storyteller ends it with
 `end_magic`, and the story shows that. Your hut ends when you go to another
 location. The rules are in [the spell notes](spell-cohort.md#story-spells).
 
+## Spells that take you to another place
+
+Teleport, Plane Shift, Transport via Plants, Word of Recall and Tree Stride work on
+the sheet too, in and out of a fight.
+
+1. Choose the spell. Pick a place from the story as the destination, or choose
+   **Another place** and describe it. Then pick who comes along.
+2. Choose **Ask the storyteller** (TUI: `/gm ask`). It says whether the place can be
+   reached, how well your character knows it and who is willing. When only your own
+   characters and summoned creatures come along, there is nothing to ask: answer and
+   save.
+3. Check the preview. It says where the spell goes, who goes and, for Teleport, the
+   chances of ending up elsewhere.
+4. Cast it. Everyone who goes is at the new place at once, and the next story turn
+   starts there.
+
+- **Teleport** can go wrong. A mishap hurts everyone and rolls again; other rolls end at
+  a place like the one you meant, or miles away from it.
+- **Plane Shift** needs a forked metal rod worth 250+ GP. The first casting attunes a new
+  rod to the plane you go to, and it takes you only there afterwards.
+- **Transport via Plants** opens a way for one minute. Step through it from the sheet.
+- **Word of Recall** needs a sanctuary: cast it once in the place you want to return to.
+- **Tree Stride** lasts while you concentrate. In a fight you can go from tree to tree
+  once on each of your turns, for 10 feet of movement.
+
+If you leave during a fight, the fight is over for you. The foes are not defeated, and
+weapons you threw stay behind. The rules are in
+[the spell notes](spell-cohort.md#travel-spells).
+
 ## Questions about the scene
 
 Some spells and powers need to know what only the story can say: who stands in

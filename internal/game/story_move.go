@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"slices"
 
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
@@ -32,34 +32,41 @@ func SettleStoryMove(ctx context.Context, database statedb.DBTX, campaign, actor
 	var members []uuid.UUID
 	if party != nil && from != nil && party.Location == *from && slices.Contains(party.Members, actor) {
 		members = party.Members
-	} else {
-		party = nil
 	}
 	travellers, err := storyTravellers(ctx, database, campaign, actor, from, members)
 	if err != nil {
 		return err
 	}
-	if _, err := database.Exec(ctx, `UPDATE player_characters SET current_location_id=$1,
- stats=jsonb_set(stats - ARRAY['srd521_story_here','srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'],
-  '{srd521_travel_visits}',COALESCE(stats->'srd521_travel_visits','{}'::jsonb) || jsonb_build_object($1::uuid::text,true)),
- updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=ANY($3)`, to, dbutil.ToPgtype(campaign), travellers); err != nil {
-		return fmt.Errorf("move travellers: %w", err)
+	if err := moveCharacters(ctx, database, campaign, to, travellers); err != nil {
+		return err
 	}
 	if from != nil {
 		if _, err := database.Exec(ctx, `UPDATE npcs n SET location_id=$1,updated_at=clock_timestamp()
  WHERE n.campaign_id=$2 AND n.location_id=$3 AND n.alive AND n.hp>0
   AND (n.properties->'`+srd521.SummonKey+`'->>'caster_id'=ANY($4::uuid[]::text[])
    OR EXISTS(SELECT 1 FROM srd521_travel_mount_bindings b WHERE b.campaign_id=n.campaign_id AND b.horse_id=n.id AND b.actor_id=ANY($4)))`,
-			to, dbutil.ToPgtype(campaign), *from, travellers); err != nil {
+			to, db.ToPgUUID(campaign), *from, travellers); err != nil {
 			return fmt.Errorf("move companions: %w", err)
 		}
 	}
-	if party != nil {
-		if _, err := database.Exec(ctx, `UPDATE srd521_travel_parties SET location_id=$1,revision=$2 WHERE campaign_id=$3`, to, uuid.New(), dbutil.ToPgtype(campaign)); err != nil {
-			return fmt.Errorf("move travel party: %w", err)
-		}
+	return nil
+}
+
+// moveCharacters puts characters at a place and marks it visited. It ends what
+// the place they leave holds, and takes an enrolled travel party along once every
+// member of it is there.
+func moveCharacters(ctx context.Context, database statedb.DBTX, campaign, to uuid.UUID, characters []uuid.UUID) error {
+	if _, err := database.Exec(ctx, `UPDATE player_characters SET current_location_id=$1,
+ stats=jsonb_set(stats - ARRAY['srd521_story_here','srd521_mage_hand','srd521_mage_hand_ruling','srd521_dancing_lights','srd521_dancing_lights_offset','srd521_dancing_lights_ruling'],
+  '{srd521_travel_visits}',COALESCE(stats->'srd521_travel_visits','{}'::jsonb) || jsonb_build_object($1::uuid::text,true)),
+ updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=ANY($3)`, to, db.ToPgUUID(campaign), characters); err != nil {
+		return fmt.Errorf("move travellers: %w", err)
 	}
-	if _, err := database.Exec(ctx, `UPDATE locations SET player_visited=true,player_known=true,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, to, dbutil.ToPgtype(campaign)); err != nil {
+	if _, err := database.Exec(ctx, `UPDATE srd521_travel_parties p SET location_id=$1,revision=$2 WHERE campaign_id=$3 AND location_id<>$1
+ AND NOT EXISTS(SELECT 1 FROM player_characters c WHERE c.campaign_id=$3 AND c.id=ANY(p.member_ids) AND c.current_location_id IS DISTINCT FROM $1)`, to, uuid.New(), db.ToPgUUID(campaign)); err != nil {
+		return fmt.Errorf("move travel party: %w", err)
+	}
+	if _, err := database.Exec(ctx, `UPDATE locations SET player_visited=true,player_known=true,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, to, db.ToPgUUID(campaign)); err != nil {
 		return fmt.Errorf("mark location visited: %w", err)
 	}
 	return nil
@@ -70,7 +77,7 @@ func SettleStoryMove(ctx context.Context, database statedb.DBTX, campaign, actor
 func storyTravellers(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, from *uuid.UUID, members []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := database.Query(ctx, `SELECT p.id,p.stats FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id
  WHERE p.campaign_id=$1 AND (p.id=$2 OR p.current_location_id=$3 AND p.user_id=c.created_by AND p.status='active' AND ($4::uuid[] IS NULL OR p.id=ANY($4)))
- ORDER BY p.id FOR UPDATE OF p`, dbutil.ToPgtype(campaign), actor, from, members)
+ ORDER BY p.id FOR UPDATE OF p`, db.ToPgUUID(campaign), actor, from, members)
 	if err != nil {
 		return nil, fmt.Errorf("read travellers: %w", err)
 	}

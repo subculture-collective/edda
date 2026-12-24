@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 204,
-   "unavailable": 62,
+   "supported": 209,
+   "unavailable": 57,
    "partial": 73
   },
   "mechanic_keys": {
-   "unavailable": 290,
-   "supported": 567,
+   "unavailable": 282,
+   "supported": 575,
    "partial": 263
   }
  },
@@ -747,16 +747,12 @@
   {
    "item": "F11",
    "title": "Resolve the travel and utility spells",
-   "scope": "Transport via Plants, Wind Walk and Word of Recall need travel and sanctuaries.",
+   "scope": "Wind Walk needs travel in another form.",
    "records": [
-    "srd-5.2.1:content/spells/transport-via-plants",
-    "srd-5.2.1:content/spells/wind-walk",
-    "srd-5.2.1:content/spells/word-of-recall"
+    "srd-5.2.1:content/spells/wind-walk"
    ],
    "pages": [
-    170,
-    174,
-    175
+    174
    ]
   }
  ],
@@ -8003,13 +7999,22 @@
     "teleport.plane-shift",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1381,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/travel_spells.go:Trip",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/engine/travel_spells.go:traveller.confirm"
+    ],
+    "tests": [
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells",
+     "internal/rules/srd521/travel_spells_test.go:TestPlanes"
+    ],
+    "integration": [
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationPlaneShift"
+    ]
+   },
+   "status": "supported",
    "source_page": 153
   },
   {
@@ -10450,21 +10455,30 @@
     "damage.teleport-mishap",
     "table.teleport-outcome"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1418,
-     "tracker": 2151
-    },
-    {
-     "issue": 1419,
-     "tracker": 2151
-    },
-    {
-     "issue": 1420,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/travel_spells.go:Trip",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/engine/travel_spells.go:traveller.confirm",
+     "internal/combat/depart.go:Encounter.Depart"
+    ],
+    "tests": [
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells",
+     "internal/rules/srd521/travel_spells_test.go:TestTeleportationOutcomeTable",
+     "internal/rules/srd521/travel_spells_test.go:TestTeleportOddsHideAFalseDestination",
+     "internal/rules/srd521/travel_spells_test.go:TestTeleportDice",
+     "internal/combat/depart_test.go:TestDepartEndsTheFightAndTheHold"
+    ],
+    "integration": [
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationTeleportTakesTheCompanyAlong",
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationTeleportOutcomes",
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationTeleportRefusals",
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationTeleportSendsAnObject",
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationTeleportLeavesAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 168
   },
   {
@@ -10645,13 +10659,23 @@
    "required_mechanics": [
     "teleport.transport-via-plants"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F11",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/travel_spells.go:Trip",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/engine/travel_spells.go:traveller.confirm",
+     "internal/combat/depart.go:Encounter.SpendPassage"
+    ],
+    "tests": [
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells",
+     "internal/combat/depart_test.go:TestSpendPassage"
+    ],
+    "integration": [
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationWaysThroughPlants"
+    ]
+   },
+   "status": "supported",
    "source_page": 170
   },
   {
@@ -10663,13 +10687,24 @@
     "movement.tree-stride",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 693,
-     "tracker": 2157
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/travel_spells.go:Trip",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/engine/travel_spells.go:traveller.confirm",
+     "internal/combat/depart.go:Encounter.SpendPassage"
+    ],
+    "tests": [
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells",
+     "internal/combat/depart_test.go:TestSpendPassage"
+    ],
+    "integration": [
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationWaysThroughPlants",
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationTreeStrideInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 170
   },
   {
@@ -11374,13 +11409,21 @@
     "teleport.word-of-recall",
     "knowledge.word-of-recall-sanctuary"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F11",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/travel_spells.go:Trip",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/engine/travel_spells.go:traveller.confirm"
+    ],
+    "tests": [
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells"
+    ],
+    "integration": [
+     "internal/handlers/travel_spells_integration_test.go:TestIntegrationWordOfRecall"
+    ]
+   },
+   "status": "supported",
    "source_page": 175
   },
   {
@@ -13305,7 +13348,6 @@
     1628,
     1629,
     1630,
-    1381,
     698,
     725,
     724,
@@ -13693,7 +13735,6 @@
     1415,
     1416,
     1417,
-    693,
     1638,
     1639,
     1640,
@@ -15940,15 +15981,11 @@
    ]
   },
   "damage.teleport-mishap": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "teleport"
    ],
-   "owners": [
-    1418,
-    1419,
-    1420
-   ]
+   "owners": []
   },
   "damage.thunderwave": {
    "status": "supported",
@@ -17840,13 +17877,11 @@
    ]
   },
   "knowledge.word-of-recall-sanctuary": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "word-of-recall"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "landing.feather-fall-no-damage-ends-for-creature": {
    "status": "supported",
@@ -18432,13 +18467,11 @@
    "owners": []
   },
   "movement.tree-stride": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tree-stride"
    ],
-   "owners": [
-    693
-   ]
+   "owners": []
   },
   "movement.tsunami-wall": {
    "status": "unavailable",
@@ -21253,15 +21286,11 @@
    ]
   },
   "table.teleport-outcome": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "teleport"
    ],
-   "owners": [
-    1418,
-    1419,
-    1420
-   ]
+   "owners": []
   },
   "table.temperature": {
    "status": "supported",
@@ -21527,24 +21556,18 @@
    "owners": []
   },
   "teleport.plane-shift": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "plane-shift"
    ],
-   "owners": [
-    1381
-   ]
+   "owners": []
   },
   "teleport.teleport": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "teleport"
    ],
-   "owners": [
-    1418,
-    1419,
-    1420
-   ]
+   "owners": []
   },
   "teleport.teleportation-circle": {
    "status": "partial",
@@ -21556,22 +21579,18 @@
    ]
   },
   "teleport.transport-via-plants": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "transport-via-plants"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "teleport.word-of-recall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "word-of-recall"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "temporary-hit-points.false-life": {
    "status": "supported",
