@@ -15,7 +15,7 @@ import (
 )
 
 const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
-	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn.\n" +
+	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn. When a charm or a suggestion holds everyone left: /fight stop.\n" +
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end.\n" +
@@ -46,6 +46,7 @@ var fightMoves = map[string]game.ActionIntent{
 	"stones-endurance": {Kind: combat.EncounterStonesEndurance},
 	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
 	"mist end":         {Kind: srd521.EndGaseousForm},
+	"stop":             {Kind: combat.EncounterStandDown},
 }
 
 // fightSpells are the reaction spells /fight casts with a slot or a scroll.

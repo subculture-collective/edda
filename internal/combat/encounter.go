@@ -88,6 +88,9 @@ const (
 	// EncounterEndPalm ends the Open Hand Monk's Quivering Palm harmlessly. It
 	// takes no action.
 	EncounterEndPalm = "combat-end-quivering-palm"
+	// EncounterStandDown ends a fight in which nobody left standing fights the
+	// player. It takes no action.
+	EncounterStandDown = "combat-stand-down"
 	// EncounterInnateSorcery is a Sorcerer's Innate Sorcery, a Bonus
 	// Action.
 	EncounterInnateSorcery = "combat-innate-sorcery"
@@ -555,11 +558,13 @@ type Encounter struct {
 	ID          uuid.UUID   `json:"id"`
 	Status      string      `json:"status"`
 	// Departed says the fight ended because magic took the player elsewhere.
-	Departed bool             `json:"departed,omitempty"`
-	Round    int              `json:"round"`
-	Turn     int              `json:"turn"`
-	Actors   []EncounterActor `json:"actors"`
-	Budget   TurnBudget       `json:"budget"`
+	Departed bool `json:"departed,omitempty"`
+	// StoodDown says it ended because nobody left standing fought the player.
+	StoodDown bool             `json:"stood_down,omitempty"`
+	Round     int              `json:"round"`
+	Turn      int              `json:"turn"`
+	Actors    []EncounterActor `json:"actors"`
+	Budget    TurnBudget       `json:"budget"`
 	// Delayed holds the durable damage events waiting for a turn to end.
 	Delayed []srd521.DelayedDamage `json:"delayed,omitempty"`
 	// Emanation is the active Spirit Guardians, if any.
@@ -1033,7 +1038,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("You already used Wild Resurgence this turn.")
 		}
 		e.Budget.ResurgenceUsed = true
-	case EncounterEndTurn, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterLargeFormFree, EncounterNimbusFree, EncounterPresenceFree:
+	case EncounterEndTurn, EncounterStandDown, EncounterSuperior, EncounterEndPalm, EncounterWingsFree, EncounterLargeFormFree, EncounterNimbusFree, EncounterPresenceFree:
 	case EncounterSacredFree:
 		// Part of taking the Attack action: it needs that action still to be taken
 		// or under way, and takes nothing of its own.
@@ -1058,14 +1063,14 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if swap && e.Active().Player {
 		e.Budget.WeaponSwap = true
 	}
-	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterLargeFormFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
+	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterStandDown && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterLargeFormFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
 	// Spends that take no action leave Blink Steps' window and Merge with
 	// Shadows alone: the end of the turn, a free ending, a window's answer and
 	// the activation itself. Blink Steps may only follow the Attack or Magic
 	// action just taken, so any other action, a move included, closes it.
-	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterLargeFormFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
+	free := freeHands || kind == EncounterDropProne || kind == EncounterEndTurn || kind == EncounterStandDown || kind == EncounterDamageChoice || kind == EncounterRollChoice || kind == EncounterSuperior || kind == EncounterEndPalm || kind == EncounterWingsFree || kind == EncounterLargeFormFree || kind == EncounterNimbusFree || kind == EncounterSacredFree || kind == EncounterPresenceFree || kind == srd521.WildResurgenceUse
 	if !free && kind != EncounterBlinkSteps {
 		e.Budget.BlinkWindow = e.Active().Player && (kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterWildShapeAttack || kind == EncounterBreathWeapon || kind == srd521.SpellCast)
 	}

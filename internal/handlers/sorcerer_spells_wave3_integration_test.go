@@ -100,7 +100,7 @@ func (f *featureTable) slotSpent(level int) int {
 func TestIntegrationDominatePersonCharmsAHumanoid(t *testing.T) {
 	f := newCoverage7Table(t, srd521.DominatePersonSpell)
 	dominate := func(slot int) game.ActionIntent { return castIntent(srd521.DominatePersonSpell, slot) }
-	f.refused(dominate(7), "active encounter")
+	f.refused(dominate(7), "No eligible")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(dominate(4), "level 5")
 	f.refused(castIntent(srd521.DominatePersonSpell+":attack", 7), "Choose one of your spells")
@@ -187,7 +187,6 @@ func TestIntegrationDominatePersonEndsWithConcentration(t *testing.T) {
 func TestIntegrationDominateMonsterCharmsAnyCreature(t *testing.T) {
 	f := newCoverage7Table(t, srd521.DominateMonsterSpell)
 	dominate := func(slot int) game.ActionIntent { return castIntent(srd521.DominateMonsterSpell, slot) }
-	f.refused(dominate(8), "active encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(dominate(7), "level 8")
 	// No type is needed: a Beast or a Humanoid is eligible, and a type left

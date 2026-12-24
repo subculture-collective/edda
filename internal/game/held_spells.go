@@ -387,3 +387,17 @@ func (m *StoryMagic) releaseHeld(which string) *HeldOne {
 	}
 	return nil
 }
+
+// prepareStandDown previews ending a fight in which nobody left standing fights.
+func prepareStandDown(intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
+	if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
+		p.Available, p.Reason = false, "Choose a supported encounter action."
+		return
+	}
+	if !encounter.AtPeace() {
+		p.Available, p.Reason = false, "Somebody still fights you. You can end the fight once a charm or a suggestion of yours holds everyone left standing."
+		return
+	}
+	p.Modifier, p.Targets, p.Costs = nil, []ActionTarget{}, []ActionCost{}
+	p.Options = []string{"End the fight. It takes no action. Whoever you charmed stays charmed for as long as the spell lasts."}
+}

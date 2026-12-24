@@ -174,9 +174,16 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *co
 	if err != nil {
 		return err
 	}
+	// The encounter is over, so encounterActor finds nobody in it any more.
+	in := func(id uuid.UUID) *combat.EncounterActor {
+		if i := slices.IndexFunc(encounter.Actors, func(actor combat.EncounterActor) bool { return actor.ID == id }); i >= 0 {
+			return &encounter.Actors[i]
+		}
+		return nil
+	}
 	grips := []*grip{}
 	for _, a := range encounter.Afflictions {
-		actor, caster := encounterActor(encounter, a.TargetID), encounterActor(encounter, a.CasterID)
+		actor, caster := in(a.TargetID), in(a.CasterID)
 		cast, err := uuid.Parse(a.CastID)
 		if err != nil || a.FoeCast || a.Spell == srd521.ModifyMemorySpell || !srd521.IsHeldSpell(a.Spell) || actor == nil || actor.HP <= 0 || caster == nil || !caster.Player {
 			continue

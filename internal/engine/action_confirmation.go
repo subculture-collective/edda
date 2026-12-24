@@ -1015,6 +1015,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = superior, "srd_encounter", "Superior Defense"
 		narrative = fmt.Sprintf("Superior Defense: you spend 3 Focus Points (%d to %d) and have Resistance to every damage type except Force for 1 minute, until round %d, or until you are Incapacitated.", superior.FocusBefore, superior.FocusAfter, superior.EndsRound)
+	} else if request.Intent.Kind == combat.EncounterStandDown {
+		if !encounter.AtPeace() {
+			return nil, ErrActionRefresh
+		}
+		encounter.StandDown()
+		tool, label, narrative = "srd_encounter", "End the fight", "Nobody left standing fights you. The fight is over."
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
 		var ended *srd521.PalmReceipt
 		var err error

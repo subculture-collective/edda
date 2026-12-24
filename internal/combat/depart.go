@@ -2,6 +2,7 @@ package combat
 
 import (
 	"errors"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -21,6 +22,31 @@ func (e *Encounter) Depart() {
 		}
 	}
 	e.Status, e.Departed = "completed", true
+	e.EndGrapples()
+}
+
+// AtPeace reports a fight in which every foe left standing is held by a charm or
+// a suggestion of the player's, and so doesn't fight.
+func (e *Encounter) AtPeace() bool {
+	foes := 0
+	for _, a := range e.Actors {
+		if a.Player || a.Ally || !a.Standing() {
+			continue
+		}
+		foes++
+		if !slices.ContainsFunc(e.Afflictions, func(x Affliction) bool {
+			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && srd521.IsHeldSpell(x.Spell)
+		}) {
+			return false
+		}
+	}
+	return e.Status == "active" && foes > 0
+}
+
+// StandDown ends a fight that is AtPeace. The foes left standing were not
+// defeated.
+func (e *Encounter) StandDown() {
+	e.Status, e.StoodDown = "completed", true
 	e.EndGrapples()
 }
 

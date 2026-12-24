@@ -110,7 +110,8 @@ func HeldAsks(spell, choice string) bool {
 
 // SuggestionValid reports a suggestion of no more than 25 words.
 func SuggestionValid(words string) bool {
-	return words != "" && len(strings.Fields(words)) <= SuggestionWords
+	n := len(strings.Fields(words))
+	return n > 0 && n <= SuggestionWords
 }
 
 // MemorySpan says how long ago the event a slot of Modify Memory reaches can
