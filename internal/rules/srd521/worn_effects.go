@@ -100,7 +100,7 @@ func init() {
 
 		AmuletOfHealthID: {attune: true, ability: "constitution", score: 19},
 		// readWornItems adds what the belt gives a wearer who is no dwarf.
-		BeltOfDwarvenkindID: {attune: true, ability: "constitution", raise: iounRaise, language: "Dwarvish", advantage: []string{InvolvesDwarves}, gives: "+2 to your Constitution, to a maximum of 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks to interact with dwarves and duergar while you wear it; if you aren't a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition; the beard it can grow is not played yet"},
+		BeltOfDwarvenkindID: {attune: true, ability: "constitution", raise: iounRaise, language: "Dwarvish", advantage: []string{InvolvesDwarves}, gives: "+2 to your Constitution, to a maximum of 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks to interact with dwarves and duergar while you wear it; if you aren't a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition; while you are attuned to it, there is a 50 percent chance at each dawn that it grows you a full beard, or a thicker one"},
 	} {
 		wornEffects[id] = effect
 	}

@@ -52,6 +52,7 @@ func TestPotionCatalogue(t *testing.T) {
 		{PotionOfClimbingID, "standard", "Potion of Climbing", nil, nil, 3600, "", "", "Climb Speed"},
 		{PotionOfDiminutionID, "standard", "Potion of Diminution", nil, []int{3}, 3 * 3600, EnlargeReduceSpell, ReduceChoice, "1d4 hours"},
 		{PotionOfFlyingID, "standard", "Potion of Flying", nil, nil, 3600, FlySpell, "", "hover"},
+		{PotionOfGaseousFormID, "standard", "Potion of Gaseous Form", nil, nil, 3600, GaseousFormSpell, "", "Bonus Action"},
 		{PotionOfGiantStrengthID, "hill", "Potion of Hill Giant Strength", nil, nil, 3600, "", "", "Strength of 21"},
 		{PotionOfGiantStrengthID, "frost-or-stone", "Potion of Frost or Stone Giant Strength", nil, nil, 3600, "", "", "Strength of 23"},
 		{PotionOfGiantStrengthID, "fire", "Potion of Fire Giant Strength", nil, nil, 3600, "", "", "Strength of 25"},
@@ -314,7 +315,7 @@ func TestPotionGifts(t *testing.T) {
 }
 
 func TestPotionSpells(t *testing.T) {
-	for spell, want := range map[string]bool{FlySpell: true, InvisibilitySpell: true, EnlargeReduceSpell: true, BlessSpell: false, HasteSpell: false} {
+	for spell, want := range map[string]bool{FlySpell: true, GaseousFormSpell: true, InvisibilitySpell: true, EnlargeReduceSpell: true, BlessSpell: false, HasteSpell: false} {
 		if PotionSpell(spell) != want {
 			t.Errorf("%s: %v", spell, !want)
 		}

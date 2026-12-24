@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 186,
-   "unavailable": 83,
+   "supported": 187,
+   "unavailable": 82,
    "partial": 70
   },
   "mechanic_keys": {
-   "unavailable": 368,
-   "supported": 500,
+   "unavailable": 364,
+   "supported": 504,
    "partial": 252
   }
  },
@@ -5178,21 +5178,25 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1340,
-     "tracker": 2151
-    },
-    {
-     "issue": 1341,
-     "tracker": 2151
-    },
-    {
-     "issue": 1342,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gaseous_form.go:GaseousFormResistances",
+     "internal/game/gaseous_form.go:mistRefuses",
+     "internal/engine/gaseous_form.go:leaveMist"
+    ],
+    "tests": [
+     "internal/rules/srd521/gaseous_form_test.go:TestGaseousFormWards",
+     "internal/rules/srd521/buff_state_test.go:TestBuffSpellsAreCohortSpellsOnTheirLists",
+     "internal/game/gaseous_form_test.go:TestMistRefuses"
+    ],
+    "integration": [
+     "internal/handlers/gaseous_form_integration_test.go:TestIntegrationGaseousForm",
+     "internal/handlers/gaseous_form_integration_test.go:TestIntegrationGaseousFormInAFight",
+     "internal/handlers/gaseous_form_integration_test.go:TestIntegrationStoryKnowsTheMist"
+    ]
+   },
+   "status": "supported",
    "source_page": 134
   },
   {
@@ -13220,9 +13224,6 @@
     1599,
     1600,
     1601,
-    1340,
-    1341,
-    1342,
     1343,
     1344,
     1345,
@@ -13246,7 +13247,6 @@
     1605,
     1606,
     "F09",
-    "F06",
     "F01",
     1614,
     1617,
@@ -13297,6 +13297,7 @@
     1950,
     1951,
     1952,
+    "F06",
     1954,
     1955,
     1956,
@@ -13613,6 +13614,7 @@
     1850,
     1851,
     1852,
+    "F03",
     1860,
     1861,
     1862,
@@ -13642,9 +13644,6 @@
     1599,
     1600,
     1601,
-    1340,
-    1341,
-    1342,
     1343,
     1344,
     184,
@@ -13685,7 +13684,6 @@
     1971,
     1080,
     1400,
-    "F03",
     1407,
     1408,
     1437,
@@ -16224,15 +16222,11 @@
    "owners": []
   },
   "defense.gaseous-form-resistances-and-advantage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gaseous-form"
    ],
-   "owners": [
-    1340,
-    1341,
-    1342
-   ]
+   "owners": []
   },
   "defense.haste-armor-class": {
    "status": "supported",
@@ -16952,15 +16946,11 @@
    "owners": []
   },
   "ending.gaseous-form-zero-hit-points-or-magic-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gaseous-form"
    ],
-   "owners": [
-    1340,
-    1341,
-    1342
-   ]
+   "owners": []
   },
   "ending.geas-listed-spells": {
    "status": "partial",
@@ -19232,15 +19222,11 @@
    ]
   },
   "restriction.gaseous-form-no-speech-objects-or-attacks": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gaseous-form"
    ],
-   "owners": [
-    1340,
-    1341,
-    1342
-   ]
+   "owners": []
   },
   "restriction.gate-planar-ruler-prevention": {
    "status": "unavailable",
@@ -20751,10 +20737,7 @@
     "F01",
     1310,
     1311,
-    1312,
-    1340,
-    1341,
-    1342
+    1312
    ]
   },
   "scaling.until-dispelled-by-slot": {
@@ -22025,15 +22008,11 @@
    ]
   },
   "transformation.gaseous-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gaseous-form"
    ],
-   "owners": [
-    1340,
-    1341,
-    1342
-   ]
+   "owners": []
   },
   "transformation.meld-into-stone": {
    "status": "supported",

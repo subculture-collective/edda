@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 239,
-   "supported": 196,
-   "partial": 78
+   "unavailable": 238,
+   "supported": 198,
+   "partial": 77
   },
   "mechanic_keys": {
-   "unavailable": 715,
-   "partial": 337,
-   "supported": 283
+   "unavailable": 713,
+   "partial": 330,
+   "supported": 292
   }
  },
  "deduplication": {
@@ -51,7 +51,6 @@
    "I12",
    "I13",
    "I15",
-   "I16",
    "I17",
    "I18",
    "I19",
@@ -67,7 +66,6 @@
    "I29",
    "I30",
    "I31",
-   "I32",
    "I33",
    "I34",
    "I35",
@@ -351,17 +349,6 @@
    ]
   },
   {
-   "item": "I16",
-   "title": "Ability-score items",
-   "scope": "Set or raise ability scores from worn items (Amulet of Health, Belts of Giant Strength, Headband of Intellect), the Belt of Dwarvenkind's traits, and the manuals and tomes after their study time.",
-   "records": [
-    "srd-5.2.1:content/items/belt-of-dwarvenkind/variant/standard"
-   ],
-   "pages": [
-    213
-   ]
-  },
-  {
    "item": "I17",
    "title": "Magic armor and shields with fixed bonuses",
    "scope": "Armor Class bonuses, removed Strength or Stealth drawbacks and critical-hit protection on worn magic armor and shields, and Bracers of Defense. Depends on I06.",
@@ -638,17 +625,6 @@
    ],
    "pages": [
     99
-   ]
-  },
-  {
-   "item": "I32",
-   "title": "Potions that change form or movement",
-   "scope": "Climbing, Diminution, Flying, Gaseous Form, Growth, Invisibility and Water Breathing for their durations.",
-   "records": [
-    "srd-5.2.1:content/items/potion-of-gaseous-form/variant/standard"
-   ],
-   "pages": [
-    235
    ]
   },
   {
@@ -1670,28 +1646,24 @@
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/magic_items.go:readWornItems",
      "internal/rules/srd521/ability_items.go:SettleItemMaximum",
-     "internal/engine/ability_items.go:settleItemMaximums"
+     "internal/engine/ability_items.go:settleItemMaximums",
+     "internal/rules/srd521/ability_items.go:GrowBeard",
+     "internal/engine/missile_recharge.go:passDawns"
     ],
     "tests": [
      "internal/rules/srd521/ability_items_test.go:TestBeltOfDwarvenkind",
      "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
+     "internal/rules/srd521/gaseous_form_test.go:TestGrowBeard",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
      "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
     ],
     "integration": [
-     "internal/handlers/ability_items_integration_test.go:TestIntegrationAmuletOfHealth"
+     "internal/handlers/ability_items_integration_test.go:TestIntegrationAmuletOfHealth",
+     "internal/handlers/item_dawns_integration_test.go:TestIntegrationBeltOfDwarvenkindBeard"
     ]
    },
-   "gaps": [
-    "The beard it can grow is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I16",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/belt-of-giant-strength/variant/hill",
@@ -6660,13 +6632,31 @@
     "action.bonus-end-effect",
     "spell.no-concentration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I32",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/gaseous_form.go:GaseousFormResistances",
+     "internal/game/gaseous_form.go:mistRefuses",
+     "internal/engine/gaseous_form.go:leaveMist",
+     "internal/engine/potions.go:endPotionSpell"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/potions_test.go:TestPotionSpells",
+     "internal/rules/srd521/gaseous_form_test.go:TestGaseousFormWards",
+     "internal/game/gaseous_form_test.go:TestMistRefuses"
+    ],
+    "integration": [
+     "internal/handlers/gaseous_form_integration_test.go:TestIntegrationPotionOfGaseousForm",
+     "internal/handlers/gaseous_form_integration_test.go:TestIntegrationStoryKnowsTheMist"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-giant-strength/variant/hill",
@@ -6933,7 +6923,7 @@
      "internal/engine/potions.go:confirmPotion",
      "internal/game/spell_cohort_effects.go:ReadCohortEffects",
      "internal/db/campaign_time.go:ExpirePotions",
-     "internal/engine/potions.go:endPotionInvisibility"
+     "internal/engine/potions.go:endPotionSpell"
     ],
     "tests": [
      "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
@@ -17467,13 +17457,11 @@
    ]
   },
   "ability.constitution-plus-2-maximum-20": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "ability.constitution-plus-2-maximum-30": {
    "status": "supported",
@@ -17782,13 +17770,11 @@
    ]
   },
   "action.bonus-end-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-gaseous-form/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "action.bonus-move-sphere": {
    "status": "unavailable",
@@ -19078,13 +19064,11 @@
    ]
   },
   "chance.daily-beard-50-percent": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "chance.pulled-inside-50-percent": {
    "status": "unavailable",
@@ -19112,13 +19096,11 @@
    "owners": []
   },
   "check.advantage-persuasion-with-dwarves-and-duergar": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "check.all-bonus-1": {
    "status": "supported",
@@ -22082,7 +22064,6 @@
     "cloak-of-arachnida/variant/standard"
    ],
    "owners": [
-    "I16",
     "I37"
    ]
   },
@@ -22224,7 +22205,6 @@
    ],
    "owners": [
     "I33",
-    "I32",
     "I25",
     "I41"
    ]
@@ -23388,7 +23368,6 @@
     "wings-of-flying/variant/standard"
    ],
    "owners": [
-    "I16",
     "I37",
     "I46",
     "I18",
@@ -23832,8 +23811,7 @@
    "owners": [
     "I39",
     "I31",
-    "I33",
-    "I32"
+    "I33"
    ]
   },
   "item.consumed-in-eldritch-flames": {
@@ -25510,7 +25488,6 @@
     "studded-leather-armor/variant/standard"
    ],
    "owners": [
-    "I16",
     "I37",
     "I46",
     "I36",
@@ -25634,13 +25611,11 @@
    ]
   },
   "language.dwarvish": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "light.bright-10-dim-10": {
    "status": "partial",
@@ -27323,13 +27298,11 @@
    ]
   },
   "save.advantage-against-poisoned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "save.advantage-against-spells": {
    "status": "unavailable",
@@ -27789,13 +27762,11 @@
    ]
   },
   "senses.darkvision-60-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "senses.truesight-120-feet": {
    "status": "partial",
@@ -27835,13 +27806,11 @@
    ]
   },
   "species.not-dwarf-or-duergar": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard"
    ],
-   "owners": [
-    "I16"
-   ]
+   "owners": []
   },
   "speed.becomes-30-feet-unless-higher": {
    "status": "supported",
@@ -28505,13 +28474,11 @@
    ]
   },
   "spell.effect-gaseous-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-gaseous-form/variant/standard"
    ],
-   "owners": [
-    "I32"
-   ]
+   "owners": []
   },
   "spell.effect-grease": {
    "status": "partial",
@@ -28642,8 +28609,7 @@
     "potion-of-speed/variant/standard"
    ],
    "owners": [
-    "I33",
-    "I32"
+    "I33"
    ]
   },
   "spell.no-lethargy": {

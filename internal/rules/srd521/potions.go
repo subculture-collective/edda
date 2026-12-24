@@ -22,6 +22,7 @@ const (
 	PotionOfClimbingID        = "potion-of-climbing"
 	PotionOfDiminutionID      = "potion-of-diminution"
 	PotionOfFlyingID          = "potion-of-flying"
+	PotionOfGaseousFormID     = "potion-of-gaseous-form"
 	PotionOfGiantStrengthID   = "potion-of-giant-strength"
 	PotionOfGrowthID          = "potion-of-growth"
 	PotionOfHeroismID         = "potion-of-heroism"
@@ -74,6 +75,7 @@ var potions = map[string]Potion{
 	PotionOfClimbingID:                          {Seconds: potionHour, gives: "a Climb Speed equal to your Speed and Advantage on Strength (Athletics) checks to climb, for 1 hour"},
 	PotionOfDiminutionID:                        {HoursDie: 4, Spell: EnlargeReduceSpell, Choice: ReduceChoice, gives: "the effect of Reduce for 1d4 hours, with no Concentration"},
 	PotionOfFlyingID:                            {Seconds: potionHour, Spell: FlySpell, gives: "a Fly Speed equal to your Speed for 1 hour, with which you can hover; if you are in the air when it wears off, you fall"},
+	PotionOfGaseousFormID:                       {Seconds: potionHour, Spell: GaseousFormSpell, gives: "the effect of Gaseous Form for 1 hour, with no Concentration, until you end it with a Bonus Action"},
 	PotionOfGiantStrengthID + "/hill":           {Seconds: potionHour, strength: 21},
 	PotionOfGiantStrengthID + "/frost-or-stone": {Seconds: potionHour, strength: 23},
 	PotionOfGiantStrengthID + "/fire":           {Seconds: potionHour, strength: 25},
@@ -366,5 +368,5 @@ func SharpenedKeys(properties []byte) (map[string]any, bool) {
 // PotionSpell reports a concentration spell whose effect a potion can give.
 // Bless has its own reader.
 func PotionSpell(spell string) bool {
-	return spell == FlySpell || spell == InvisibilitySpell || spell == EnlargeReduceSpell
+	return FlightSpell(spell) || spell == InvisibilitySpell || spell == EnlargeReduceSpell
 }

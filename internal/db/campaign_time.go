@@ -284,8 +284,8 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 // ExpireCastingEffects runs in the same transaction as spell replacement,
 // dismissal, concentration loss or clock advancement. When the last Fly ends,
 // promote the ruled landing to the existing fall/Feather Fall reaction flow.
-// A second caster can sustain flight, and so can a Potion of Flying, a flying item
-// or a Dragonborn's own Draconic Flight. Manifested Dragon Wings can stop a fall,
+// A second caster can sustain flight, and so can a Potion of Flying, Gaseous Form,
+// a flying item or a Dragonborn's own Draconic Flight. Manifested Dragon Wings can stop a fall,
 // and Winged Boots whose hour is over land their wearer.
 func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
@@ -302,10 +302,10 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
  AND COALESCE((p.stats#>>'{srd521,species,flight_until}')::bigint,0)<=clock.seconds
  AND NOT EXISTS (
  SELECT 1 FROM jsonb_array_elements(COALESCE(p.stats->'srd521_potions','[]'::jsonb)) e
- WHERE e->>'spell'='fly' AND (e->>'started_at')::bigint<=clock.seconds AND (e->>'expires_at')::bigint>clock.seconds)
+ WHERE e->>'spell' IN ('fly','gaseous-form') AND (e->>'started_at')::bigint<=clock.seconds AND (e->>'expires_at')::bigint>clock.seconds)
  AND NOT EXISTS (
  SELECT 1 FROM player_characters c WHERE c.campaign_id=p.campaign_id AND c.status='active' AND c.hp>0
- AND c.stats#>>'{srd521,casting,concentration,spell}'='fly'
+ AND c.stats#>>'{srd521,casting,concentration,spell}' IN ('fly','gaseous-form')
  AND c.stats#>'{srd521,casting,concentration,recipient_ids}' ? p.id::text
  AND (c.stats#>>'{srd521,casting,concentration,started_at}')::bigint<=clock.seconds
  AND (c.stats#>>'{srd521,casting,concentration,expires_at}')::bigint>clock.seconds)`, ToPgUUID(campaign))

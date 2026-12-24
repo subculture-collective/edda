@@ -575,7 +575,7 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		if err != nil {
 			return facts, nil, err
 		}
-		labels, from := wards.Advantage("")
+		labels, from := wards.Advantage("", "")
 		facts.Advantage, sources = append(facts.Advantage, labels...), append(sources, from...)
 	}
 	bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, now)

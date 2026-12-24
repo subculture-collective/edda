@@ -203,6 +203,13 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		for _, t := range targets {
 			result(t, "has a Fly Speed of 60 feet and can hover for up to 10 minutes while you concentrate")
 		}
+	case srd521.GaseousFormSpell:
+		for _, t := range targets {
+			if err := enterMist(ctx, tx, campaignID, t.ID, encounter); err != nil {
+				return err
+			}
+			result(t, "is a cloud of mist, with everything it wears and carries, for up to 1 hour while you concentrate: it drifts at a Fly Speed of 10 feet, and it can't talk, handle objects, attack or cast spells until it takes its own shape again")
+		}
 	case srd521.SpiderClimbSpell:
 		for _, t := range targets {
 			result(t, "climbs walls and ceilings with its hands free and has a Climb Speed equal to its Speed for up to 1 hour while you concentrate")
@@ -304,10 +311,16 @@ func dealtDamageWithoutRoll(receipt any) bool {
 // target ends its caster's Concentration.
 func endInvisibilityOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, actionID uuid.UUID, spells []string) error {
 	if slices.Contains(spells, srd521.InvisibilitySpell) {
-		if err := endPotionInvisibility(ctx, tx, campaignID, actorID); err != nil {
+		if err := endPotionSpell(ctx, tx, campaignID, actorID, srd521.InvisibilitySpell); err != nil {
 			return err
 		}
 	}
+	return endSpellsOn(ctx, tx, campaignID, actorID, actionID, spells)
+}
+
+// endSpellsOn ends every live cast of spells on actor, except one cast by the
+// action itself. A cast left with no target ends its caster's Concentration.
+func endSpellsOn(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, actionID uuid.UUID, spells []string) error {
 	rows, err := tx.Query(ctx, `SELECT id,stats#>'{srd521,casting,concentration}' FROM player_characters WHERE campaign_id=$1 AND stats#>>'{srd521,casting,concentration,spell}' =ANY($2) AND stats#>'{srd521,casting,concentration,recipient_ids}' ? $3 AND stats#>>'{srd521,casting,concentration,id}'<>$4 FOR UPDATE`, campaignID, spells, actorID.String(), actionID.String())
 	if err != nil {
 		return err

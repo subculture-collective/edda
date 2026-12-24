@@ -72,6 +72,10 @@ func confirmPotion(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		if hours == 1 {
 			outcome = "gets the effect of Reduce for 1 hour, with no Concentration"
 		}
+	case srd521.PotionOfGaseousFormID:
+		if err := enterMist(ctx, tx, campaignID, pc.ID, encounter); err != nil {
+			return err
+		}
 	case srd521.PotionOfResistanceID:
 		outcome = "gets Resistance to " + strings.ToUpper(effect.Choice[:1]) + effect.Choice[1:] + " damage for 1 hour"
 	case srd521.PotionOfHeroismID:
@@ -181,14 +185,15 @@ func storePotion(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 	return setStat(ctx, tx, campaignID, actorID, srd521.PotionsKey, encoded)
 }
 
-// endPotionInvisibility ends a Potion of Invisibility on a character that
-// attacked, dealt damage or cast a spell. An item's invisibility outlasts that.
-func endPotionInvisibility(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) error {
+// endPotionSpell ends the potions that give a character spell's effect, such as a
+// Potion of Invisibility after it attacks, deals damage or casts a spell. A worn
+// item's effect outlasts that.
+func endPotionSpell(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, spell string) error {
 	live, err := lockedPotions(ctx, tx, campaignID, actorID)
 	if err != nil {
 		return err
 	}
-	kept := slices.DeleteFunc(slices.Clone(live), func(e srd521.PotionEffect) bool { return e.Item == "" && e.Spell == srd521.InvisibilitySpell })
+	kept := slices.DeleteFunc(slices.Clone(live), func(e srd521.PotionEffect) bool { return e.Item == "" && e.Spell == spell })
 	if len(kept) == len(live) {
 		return nil
 	}

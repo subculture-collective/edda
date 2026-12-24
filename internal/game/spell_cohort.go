@@ -1142,7 +1142,7 @@ var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSte
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
 	srd521.BlackTentaclesSpell, srd521.DisintegrateSpell, srd521.EldritchBlastSpell, srd521.FingerOfDeathSpell, srd521.FreezingSphereSpell, srd521.HoldMonsterSpell, srd521.MagicMissileSpell,
 	srd521.PowerWordStunSpell, srd521.ScorchingRaySpell, srd521.ShatterSpell, srd521.SorcerousBurstSpell, srd521.SunburstSpell, srd521.VitriolicSphereSpell,
-	srd521.MisleadSpell, srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
+	srd521.MisleadSpell, srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BefuddlementSpell, srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
 	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
@@ -1340,7 +1340,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.SpiderClimbSpell, srd521.EnlargeReduceSpell, srd521.MindBlankSpell:
+		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.SpiderClimbSpell, srd521.EnlargeReduceSpell, srd521.MindBlankSpell:
 			return t.ID != pc.ID
 		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
 			return false // Read from the encounter: the caster and its allies.

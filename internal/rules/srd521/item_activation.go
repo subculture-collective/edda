@@ -32,6 +32,8 @@ const (
 	ItemRechargedKey = "srd521_recharged"
 	ItemCursedKey    = "srd521_cursed"
 	ItemScrollKey    = "srd521_scroll"
+	// ItemDawnsKey is the campaign second up to which an item has had its dawns.
+	ItemDawnsKey = "srd521_dawns_at"
 
 	// dawnSecond is the second of the day when dawn breaks: 06:00.
 	dawnSecond = 6 * 3600

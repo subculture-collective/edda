@@ -39,6 +39,9 @@ type GameState struct {
 	AskedPayment *AskedPayment
 	// GoodsOnOffer is what the storyteller put on offer at this location.
 	GoodsOnOffer *GoodsOnOffer
+	// SceneEffects are the magical effects on an SRD 5.2.1 character that the
+	// scene has to show, such as Invisibility.
+	SceneEffects []string
 }
 
 // CreateCampaignParams holds parameters for creating a new campaign.

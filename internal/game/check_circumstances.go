@@ -119,6 +119,11 @@ func checkGear(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	if srd521.ActiveWildShape(&stats.Build, now) != nil {
 		return gear, "the character is in a Wild Shape form and can't use " + name, nil
 	}
+	if mist, err := GaseousFormOn(ctx, database, campaign, pc.ID, now); err != nil {
+		return gear, "", err
+	} else if mist != nil {
+		return gear, "the character is a cloud of mist and can't use " + name, nil
+	}
 	rows, err := database.Query(ctx, `SELECT id,name,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY created_at,id`, db.ToPgUUID(campaign), pc.ID)
 	if err != nil {
 		return gear, "", fmt.Errorf("read the inventory: %w", err)

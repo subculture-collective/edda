@@ -14,8 +14,8 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
-// StoredWards reads the ward spells saved on a character. A creature that is
-// not a character has none.
+// StoredWards reads the ward spells saved on a character and its live Gaseous
+// Form. A creature that is not a character has none.
 func StoredWards(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) (srd521.Wards, error) {
 	var stats []byte
 	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
@@ -24,7 +24,15 @@ func StoredWards(ctx context.Context, database statedb.DBTX, campaign, actor uui
 		}
 		return srd521.Wards{}, err
 	}
-	return srd521.StoredWards(stats, actor.String(), now)
+	wards, err := srd521.StoredWards(stats, actor.String(), now)
+	if err != nil {
+		return wards, err
+	}
+	mist, err := GaseousFormOn(ctx, database, campaign, actor, now)
+	if err == nil && mist != nil {
+		wards.Mist = mist.Concentration.ID
+	}
+	return wards, err
 }
 
 // ReadWards reads every live ward spell on actor at campaign second now: those
@@ -182,6 +190,9 @@ func wardNotes(ctx context.Context, database statedb.DBTX, campaign, actor uuid.
 	}
 	if saves && wards.HolyAura != "" {
 		notes, casts = append(notes, "Holy Aura: Advantage on your saving throws, and attack rolls against you have Disadvantage."), append(casts, wards.HolyAura)
+	}
+	if saves && wards.Mist != "" {
+		notes, casts = append(notes, "Gaseous Form: Advantage on Strength, Dexterity and Constitution saving throws."), append(casts, wards.Mist)
 	}
 	return notes, casts, nil
 }

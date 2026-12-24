@@ -133,7 +133,8 @@ func feastGuest(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, t 
 }
 
 // wardSave gives s the Advantage of id's live wards on a saving throw of
-// ability: Beacon of Hope's on Wisdom, Foresight's and Holy Aura's on every one.
+// ability: Beacon of Hope's on Wisdom, Gaseous Form's on Strength, Dexterity and
+// Constitution, Foresight's and Holy Aura's on every one.
 func wardSave(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, ability string, encounter *combat.Encounter, s *areaSaver) error {
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
@@ -153,7 +154,7 @@ func wardSave(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, ability 
 	if err != nil {
 		return err
 	}
-	if labels, _ := wards.Advantage(srd521.SavingThrow); len(labels) > 0 {
+	if labels, _ := wards.Advantage(srd521.SavingThrow, ability); len(labels) > 0 {
 		s.Save.Advantage = true
 		s.Notes = append(s.Notes, labels...)
 	}

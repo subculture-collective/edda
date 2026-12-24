@@ -32,7 +32,7 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 		advantage = append(advantage, RemarkableAthleteAdvantage)
 	}
 	if sheet != nil {
-		warded, _ := sheet.Wards.Advantage("")
+		warded, _ := sheet.Wards.Advantage("", "dexterity")
 		advantage = append(advantage, warded...)
 		if item, has := sheet.itemAdvantage[AdvantageInitiative]; has {
 			advantage = append(advantage, item.Label)

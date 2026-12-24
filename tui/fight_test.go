@@ -11,6 +11,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/tui/narrative"
 )
 
@@ -85,6 +86,7 @@ func TestTUIFight(t *testing.T) {
 		"/fight jaunt":                     {Kind: combat.EncounterCloudsJaunt},
 		"/fight large-form":                {Kind: combat.EncounterLargeForm},
 		"/fight large-form end":            {Kind: combat.EncounterLargeForm, EntryID: "end"},
+		"/fight mist end":                  {Kind: srd521.EndGaseousForm},
 		"/fight stones-endurance":          {Kind: combat.EncounterStonesEndurance},
 		"/fight storms-thunder":            {Kind: combat.EncounterStormsThunder},
 		"/fight hide":                      {Kind: combat.EncounterHide},

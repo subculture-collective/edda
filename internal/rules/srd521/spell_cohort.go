@@ -655,7 +655,7 @@ func validCohortConcentration(c *Concentration) bool {
 		return c.Choice == "" && len(c.RecipientIDs) >= 1
 	case MisleadSpell:
 		return c.Choice == "" && len(c.RecipientIDs) <= 1
-	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell, SpiderClimbSpell:
+	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell, GaseousFormSpell, SpiderClimbSpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
 	case ProtectionFromEvilAndGoodSpell, ResilientSphereSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1

@@ -9,7 +9,8 @@ import (
 // PDF pp. 131, 138, 139-140, 149 and 168; adapted, see Attribution). Foresight
 // and Mind Blank are timed effects on their target, Heroes' Feast is a stored
 // Hit Point bonus like Aid's, and Holy Aura is the caster's Concentration with
-// an Emanation. Spider Climb is a buff spell (buff_state.go).
+// an Emanation. Spider Climb is a buff spell (buff_state.go), and so is Gaseous
+// Form (gaseous_form.go), whose mist is a ward too.
 const (
 	ForesightSpell   = "foresight"
 	ForesightSeconds = 8 * 3600
@@ -65,20 +66,25 @@ type Wards struct {
 	MindBlank string
 	Feast     string
 	HolyAura  string
+	// Mist is a live Gaseous Form or the potion's.
+	Mist string
 }
 
 // DeathSavingThrow is the Death Saving Throw as Wards.Advantage names it.
 const DeathSavingThrow = "death_save"
 
 // Advantage lists what gives the warded creature Advantage on a D20 Test of
-// kind (AbilityCheck, SavingThrow or DeathSavingThrow, or "" for any other),
-// with the rule of each.
-func (w Wards) Advantage(kind string) (labels, sources []string) {
+// kind (AbilityCheck, SavingThrow or DeathSavingThrow, or "" for any other)
+// with ability, with the rule of each.
+func (w Wards) Advantage(kind, ability string) (labels, sources []string) {
 	if w.Foresight != "" {
 		labels, sources = append(labels, ForesightAdvantage), append(sources, SourceID(ForesightSpell))
 	}
 	if w.HolyAura != "" && (kind == SavingThrow || kind == DeathSavingThrow) {
 		labels, sources = append(labels, HolyAuraAdvantage), append(sources, SourceID(HolyAuraSpell))
+	}
+	if w.Mist != "" && gaseousFormSave(kind, ability) {
+		labels, sources = append(labels, GaseousFormAdvantage), append(sources, SourceID(GaseousFormSpell))
 	}
 	return labels, sources
 }
@@ -103,12 +109,14 @@ func WardSource(label string) string {
 		return SourceID(ForesightSpell)
 	case HolyAuraAdvantage, HolyAuraDisadvantage:
 		return SourceID(HolyAuraSpell)
+	case GaseousFormAdvantage:
+		return SourceID(GaseousFormSpell)
 	}
 	return ""
 }
 
 // Immune names the ward that gives immunity to a condition, or "": Mind Blank
-// to Charmed, Heroes' Feast to Frightened and Poisoned.
+// to Charmed, Heroes' Feast to Frightened and Poisoned, Gaseous Form to Prone.
 func (w Wards) Immune(condition string) string {
 	switch condition {
 	case ConditionCharmed:
@@ -118,6 +126,10 @@ func (w Wards) Immune(condition string) string {
 	case ConditionFrightened, ConditionPoisoned:
 		if w.Feast != "" {
 			return HeroesFeastSpell
+		}
+	case ConditionProne:
+		if w.Mist != "" {
+			return GaseousFormSpell
 		}
 	}
 	return ""
@@ -136,16 +148,21 @@ func PsychicImmunity(amount int) *ResistanceReceipt {
 }
 
 // Resistances are the damage Resistances the wards give: Heroes' Feast's to
-// Poison.
+// Poison, and Gaseous Form's to weapons.
 func (w Wards) Resistances() []ResistanceSource {
-	if w.Feast == "" {
-		return nil
+	var out []ResistanceSource
+	if w.Feast != "" {
+		out = append(out, ResistanceSource{ID: "heroes-feast:" + w.Feast, DamageType: "poison", Name: "Heroes' Feast", Origin: SourceID(HeroesFeastSpell), Ends: "when the feast's 24 hours end"})
 	}
-	return []ResistanceSource{{ID: "heroes-feast:" + w.Feast, DamageType: "poison", Name: "Heroes' Feast", Origin: SourceID(HeroesFeastSpell), Ends: "when the feast's 24 hours end"}}
+	if w.Mist != "" {
+		out = append(out, GaseousFormResistances(w.Mist)...)
+	}
+	return out
 }
 
 // StoredWards reads the ward spells saved on a character that are live at
-// campaign second now. Holy Aura is not one: it is the caster's Concentration.
+// campaign second now. Holy Aura and Gaseous Form are not: they are the caster's
+// Concentration.
 func StoredWards(stats []byte, recipient string, now int) (Wards, error) {
 	effects, err := DecodeRangerEffects(stats)
 	if err != nil {
@@ -192,6 +209,7 @@ func (w Wards) Capabilities() []Capability {
 	add(w.Foresight, ForesightSpell, "Foresight: Advantage on D20 Tests, and other creatures have Disadvantage on attack rolls against you.")
 	add(w.MindBlank, MindBlankSpell, "Mind Blank: Immunity to Psychic damage and the Charmed condition. Nothing senses your emotions or alignment, reads your thoughts or finds you by magic; the narrator applies that part.")
 	add(w.Feast, HeroesFeastSpell, "Heroes' Feast: Resistance to Poison damage and Immunity to the Frightened and Poisoned conditions.")
+	add(w.Mist, GaseousFormSpell, "Gaseous Form: you are a cloud of mist. You only drift, at a Fly Speed of 10 feet, and can hover, pass through narrow openings and share another creature's space; liquids are solid to you. Resistance to Bludgeoning, Piercing and Slashing damage, Immunity to Prone, and Advantage on Strength, Dexterity and Constitution saving throws. You can't talk, attack, cast spells, or use or drop what you carry.")
 	add(w.HolyAura, HolyAuraSpell, "Holy Aura: Advantage on all saving throws, and other creatures have Disadvantage on attack rolls against you.")
 	return out
 }

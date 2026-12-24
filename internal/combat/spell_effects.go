@@ -381,7 +381,7 @@ func (e *Encounter) DenyOpportunity(target uuid.UUID) {
 // Attack, as far as spells decide it.
 func (e *Encounter) CanOpportunityAttack(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && !a.NoOpportunity && a.StaggeredBy == uuid.Nil && !e.Slowed(id) && !e.Confused(id)
+	return a != nil && !a.NoOpportunity && a.StaggeredBy == uuid.Nil && a.Wards.Mist == "" && !e.Slowed(id) && !e.Confused(id)
 }
 
 // Stagger records the player's Staggering Blow on target: Disadvantage on the
@@ -483,6 +483,16 @@ func (e *Encounter) StartSleep(target uuid.UUID, effect SleepEffect) error {
 	effect.TargetID, effect.Stage = target, SleepIncapacitated
 	e.Sleep = &effect
 	return nil
+}
+
+// FallProne gives the actor the Prone condition and reports whether it did: a
+// cloud of mist (Gaseous Form) is immune to it.
+func (a *EncounterActor) FallProne() bool {
+	if a.Wards.Immune(srd521.ConditionProne) != "" {
+		return false
+	}
+	a.Prone = true
+	return true
 }
 
 // FallAsleep replaces Sleep's Incapacitated instance with Unconscious, which

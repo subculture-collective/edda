@@ -241,9 +241,9 @@ func (i spellItem) daily() bool {
 func SpellItems() []string { return slices.Sorted(maps.Keys(spellItems)) }
 
 // ClockItems are the ids of the items that campaign time changes: those a dawn
-// recharges, and the Ring of Regeneration.
+// recharges, the Belt of Dwarvenkind and the Ring of Regeneration.
 func ClockItems() []string {
-	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, RingOfRegenerationID)
+	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, BeltOfDwarvenkindID, RingOfRegenerationID)
 	for _, id := range slices.Sorted(maps.Keys(wornEffects)) {
 		if wornEffects[id].charges.dawns() {
 			ids = append(ids, id)

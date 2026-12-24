@@ -256,8 +256,9 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened) && encounter.Calmed(creatureID) {
 		immunities = append(immunities, instance.Condition)
 	}
-	// Mind Blank: immune to Charmed; Heroes' Feast: to Frightened and Poisoned.
-	if player && (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened || instance.Condition == srd521.ConditionPoisoned) {
+	// Mind Blank: immune to Charmed; Heroes' Feast: to Frightened and Poisoned;
+	// Gaseous Form: to Prone.
+	if player && (instance.Condition == srd521.ConditionProne || instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened || instance.Condition == srd521.ConditionPoisoned) {
 		now, err := damageClock(ctx, tx, campaignID, encounter)
 		if err != nil {
 			return nil, err

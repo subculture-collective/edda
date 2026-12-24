@@ -294,3 +294,45 @@ func (m *ItemMaximum) Note() string {
 func bookGives(ability string) string {
 	return fmt.Sprintf("whoever studies it for %d hours within 6 days, in sessions of %d hours, raises their %s by %d for good, to a maximum of %d; its magic is then spent for a century", bookHours, BookSessionHours, abilityLabels[ability], bookRaise, bookHighest)
 }
+
+// beardChance is the percent chance, each day at dawn, that a Belt of Dwarvenkind
+// grows a beard on whoever is attuned to it.
+const beardChance = 50
+
+// BeardGrowth is a Belt of Dwarvenkind's roll at one dawn.
+type BeardGrowth struct {
+	Name    string `json:"name"`
+	ItemID  string `json:"item_id"`
+	EventID string `json:"event_id"`
+	Roll    int    `json:"roll"`
+	Grown   bool   `json:"grown"`
+}
+
+// GrowBeard rolls d100 for each dawn an attuned Belt of Dwarvenkind hasn't had.
+func GrowBeard(item *ItemFacts, events []WandRechargeEvent, dice Dice) ([]BeardGrowth, error) {
+	if item.ID != BeltOfDwarvenkindID || !item.Attuned {
+		return nil, nil
+	}
+	var out []BeardGrowth
+	for _, event := range events {
+		if slices.Contains(item.Recharged, event.ID) {
+			continue
+		}
+		roll := dice.Intn(100)
+		if roll < 0 || roll >= 100 {
+			return nil, fmt.Errorf("invalid beard roll")
+		}
+		item.Recharged = RecordRecharge(item.Recharged, event.ID)
+		out = append(out, BeardGrowth{ItemID: item.Instance, EventID: event.ID, Roll: roll + 1, Grown: roll < beardChance})
+	}
+	return out, nil
+}
+
+// BeardNote is the belt's line for the turn's narrative, or "". Whether the
+// character can grow a beard at all is the player's to say.
+func BeardNote(name string, growths []BeardGrowth) string {
+	if !slices.ContainsFunc(growths, func(g BeardGrowth) bool { return g.Grown }) {
+		return ""
+	}
+	return fmt.Sprintf(" By dawn the Belt of Dwarvenkind has grown %s a full beard, or a thicker one, if %s can grow one.", name, name)
+}

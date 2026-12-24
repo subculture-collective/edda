@@ -529,6 +529,9 @@ func scrollUseReason(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, it
 // the Bonus Action spends that, one that takes no action nothing, and every other
 // action spends its own kind.
 func (s *StoredAction) SpendKind(intent ActionIntent) string {
+	if s.EndsPotionMist {
+		return srd521.EndGaseousFormBonus
+	}
 	if s.Item != nil && s.Item.Bonus {
 		return srd521.ItemUseBonus
 	}

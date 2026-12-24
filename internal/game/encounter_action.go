@@ -202,6 +202,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = mistGate(ctx, database, campaign.ID, pc, intent); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		held = awayGate(encounter, result)
 	}
 	if held == "" {
@@ -535,6 +540,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.WarlockBookAction {
 		return prepareWarlockBook(ctx, database, campaign, pc, intent)
+	}
+	if intent.Kind == srd521.EndGaseousForm {
+		return prepareEndGaseousForm(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.TirelessKind {
 		return prepareTireless(ctx, database, campaign, pc, intent)
