@@ -68,7 +68,7 @@ func TestReadMagicItem(t *testing.T) {
 		}
 	}
 	// Edda names an item it doesn't play, and says it doesn't.
-	if m, ok := ReadMagicItem(magicProperties(t, "amulet-of-health", "", "", nil)); !ok || m.Playable() || m.Gives() != "" {
+	if m, ok := ReadMagicItem(magicProperties(t, "amulet-of-the-planes", "", "", nil)); !ok || m.Playable() || m.Gives() != "" {
 		t.Errorf("%v %+v", ok, m)
 	}
 	if m, ok := ReadMagicItem(magicProperties(t, "ring-of-resistance", "", "", nil)); !ok || m.Playable() {

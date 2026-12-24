@@ -42,6 +42,8 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Gauntlets of Ogre Power | yes | Strength 19, unless it is higher |
 | Belt of Giant Strength | yes | Strength 21 to 29 by its giant, unless it is higher |
 | Headband of Intellect | yes | Intelligence 19, unless it is higher |
+| Amulet of Health | yes | Constitution 19, unless it is higher ([Hit Points](#constitution-and-hit-points)) |
+| Belt of Dwarvenkind | yes | +2 to Constitution, up to 20, and you know Dwarvish. Unless you are a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition |
 | Ring of Resistance | no | Resistance to its damage type |
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
@@ -60,9 +62,11 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Goggles of Night | no | Darkvision out to 60 feet, or 60 feet farther |
 | Periapt of Proof against Poison | yes | Immunity to Poison damage and the Poisoned condition |
 | Brooch of Shielding, Boots of the Winterlands | yes | Resistance to Force, or to Cold damage |
-| Ioun Stone of Agility, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
+| Ioun Stone of Agility, Fortitude, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
 | Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
 | Ioun Stone of Protection | yes | +1 to Armor Class |
+| Ioun Stone of Regeneration | yes | 15 Hit Points at the end of each hour ([below](#rings-that-act-by-themselves)) |
+| Manuals and tomes that raise a score | no | [below](#manuals-and-tomes) |
 | Sentinel Shield | no | Advantage on Initiative rolls and Wisdom (Perception) checks |
 | Adamantine armor | no | a Critical Hit against you is a normal hit |
 | Mithral armor | no | no Strength requirement and no Disadvantage on Stealth |
@@ -91,6 +95,44 @@ An item can come from the story, a [purchase](coin-actions.md#magic-items) or
 sheet applies what is worn from `stats.srd521_worn`, which a database trigger
 (`migrations/00083_srd521_worn_items.sql`) copies from the item rows. So an item
 that is taken off, sold or lost stops working at once, whatever removed it.
+
+### Constitution and Hit Points
+
+A higher Constitution modifier adds to the Hit Point maximum for every level, as if
+you had always had it. Your current Hit Points stay the same. The extra goes again
+with the item, and takes any Hit Points above the new maximum with it.
+
+`player_characters.max_hp` includes that part, and `stats.srd521_item_hp` says how
+much it is. `settleItemMaximums` (`internal/engine/ability_items.go`) brings both
+into step after each confirmed action, because only a confirmed action puts an item
+on or off, changes an Attunement or gains a level. Previews state the change. A new
+level and a feat read your own Constitution, without the items. A Wild Shape form
+keeps your Hit Points, so nothing moves until the form ends.
+
+An item that raises a score applies before one that sets it: a Belt of Dwarvenkind
+adds nothing to an Amulet of Health's 19.
+
+### Manuals and tomes
+
+| Book | Score |
+|---|---|
+| Manual of Bodily Health | Constitution |
+| Manual of Gainful Exercise | Strength |
+| Manual of Quickness of Action | Dexterity |
+| Tome of Clear Thought | Intelligence |
+| Tome of Leadership and Influence | Charisma |
+| Tome of Understanding | Wisdom |
+
+Using one spends 8 hours studying it, outside a fight, and moves the campaign clock.
+The source asks for 48 hours over 6 days or fewer. Edda counts your sessions from
+the last 6 days, so six sessions finish it if the last ends within 6 days of the
+start of the first. Your score then rises by 2, to a maximum of 30, for good. The
+book loses its magic for a century, for everyone.
+
+The sessions (`srd521_study`) and the time the magic went
+(`srd521_magic_spent_at`) are saved on the item, and what you gained is in
+`stats.srd521_studied`. A later feat, or Primal Champion, counts what a book gave
+towards its own maximum.
 
 ### Named magic weapons
 
@@ -386,7 +428,8 @@ merged into a Wild Shape form.
   time. It stops at the Hit Point maximum. Time at 0 Hit Points, or while the wearer
   can't regain any, gives nothing. The ring's row keeps the campaign second it has
   paid up to (`srd521_regenerated_at`) while it is worn, so time it is off is never
-  paid.
+  paid. The Ioun Stone of Regeneration follows the same rules with 15 Hit Points for
+  each full hour.
 - **Warmth** rolls 2d8 for each instance of Cold damage and takes it before any
   Resistance halves the rest.
 

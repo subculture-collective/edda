@@ -1435,8 +1435,9 @@ func decodeHPBonus(stats []byte, key string) (*AidEffect, error) {
 	return &effect, nil
 }
 
-// MaximumBonus is what the live spells add to a character's saved Hit Point
-// maximum: Aid's bonus and Heroes' Feast's.
+// MaximumBonus is what the live spells and the character's magic items add to
+// its saved Hit Point maximum: Aid's bonus, Heroes' Feast's and a higher
+// Constitution's.
 func MaximumBonus(stats []byte) (int, error) {
 	aid, err := DecodeAid(stats)
 	if err != nil {
@@ -1446,7 +1447,10 @@ func MaximumBonus(stats []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	bonus := 0
+	bonus, err := DecodeItemHitPoints(stats)
+	if err != nil {
+		return 0, err
+	}
 	for _, e := range []*AidEffect{aid, feast} {
 		if e != nil {
 			bonus += e.Bonus

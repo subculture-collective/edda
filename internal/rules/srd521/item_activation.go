@@ -247,7 +247,8 @@ type ItemReceipt struct {
 	Item           string                `json:"item"`
 	RationStack    *UnpackedRationStack  `json:"ration_stack,omitempty"`
 	WaterskinStack *UnpackedRationStack  `json:"waterskin_stack,omitempty"`
-	// Action is the action the use took: utilize, magic, bonus or short-rest.
+	// Action is the action the use took: utilize, magic, bonus or short-rest, or
+	// study for a session with a magic book.
 	Action     string `json:"action"`
 	FastHands  bool   `json:"fast_hands,omitempty"`
 	TimeBefore int    `json:"time_before"`
@@ -260,6 +261,8 @@ type ItemReceipt struct {
 	// MagicSensed says whether a Detect Magic from the item senses magic.
 	MagicSensed *bool         `json:"magic_sensed,omitempty"`
 	Jump        *RangerEffect `json:"jump,omitempty"`
+	// Study is one session with a manual or tome that raises an ability score.
+	Study *StudyReceipt `json:"study,omitempty"`
 	// Lit says whether a Flame Tongue burns now.
 	Lit *bool `json:"lit,omitempty"`
 	// Recharges are the wand charges dawn gave back while the hour passed.

@@ -59,7 +59,23 @@ func TestWarmCold(t *testing.T) {
 	}
 }
 
-func TestRegenerate(t *testing.T) {
+func TestRegenerators(t *testing.T) {
+	f := resourceBuild(t, "fighter", 5, 10)
+	worn := func(attuned bool) map[string]Regenerator {
+		return Regenerators(f.wearingStats(magicRecord(t, RingOfRegenerationID, "standard", "", attuned), magicRecord(t, IounStoneID, "regeneration", "", attuned), magicRecord(t, IounStoneID, "strength", "", attuned)), 0)
+	}
+	both := worn(true)
+	ring, stone := both["item-0"], both["item-1"]
+	if len(both) != 2 || ring.Name != "Ring of Regeneration" || len(worn(false)) != 0 {
+		t.Fatalf("%+v", both)
+	}
+	// 15 at the end of each hour, with no dice.
+	for _, tc := range []struct{ now, hp, paid, after, hours int }{{3599, 5, 0, 0, 0}, {3600, 5, 3600, 20, 1}, {3 * 3600, 5, 3 * 3600, 35, 2}, {3 * 3600, 0, 3 * 3600, 0, 0}} {
+		paid, r, err := stone.Pay(0, tc.now, tc.hp, 35, false, nil)
+		if err != nil || paid != tc.paid || (r != nil) != (tc.after > 0) || r != nil && (r.HPAfter != tc.after || r.Hours != tc.hours || len(r.Dice) != 0) {
+			t.Errorf("%+v: paid to %d, %+v, %v", tc, paid, r, err)
+		}
+	}
 	for name, tc := range map[string]struct {
 		since, now, hp int
 		blocked        bool
@@ -76,7 +92,7 @@ func TestRegenerate(t *testing.T) {
 		"a clock set back": {since: 900, now: 100, hp: 5, paid: 100},
 	} {
 		faces := zeroFaces(tc.faces)
-		paid, r, err := Regenerate(tc.since, tc.now, tc.hp, 20, tc.blocked, &faces)
+		paid, r, err := ring.Pay(tc.since, tc.now, tc.hp, 20, tc.blocked, &faces)
 		if err != nil || paid != tc.paid || (r != nil) != (tc.after > 0) || r != nil && (r.HPAfter != tc.after || len(r.Dice) != len(tc.faces)) || len(faces) != 0 {
 			t.Errorf("%s: paid to %d, %+v, %v", name, paid, r, err)
 		}

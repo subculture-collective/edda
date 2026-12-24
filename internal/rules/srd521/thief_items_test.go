@@ -195,7 +195,7 @@ func TestAttunementCapsAndRefusals(t *testing.T) {
 	foreign.Owned = false
 	interrupted, none, identify := attuneRequest(CloakOfProtectionID), attuneRequest(CloakOfProtectionID), attuneRequest(CloakOfProtectionID)
 	interrupted.RestInterrupted, none.FocusedShortRest, identify.IdentifyRest = true, false, true
-	unknown := attuneRequest("amulet-of-health")
+	unknown := attuneRequest("amulet-of-the-planes")
 	noInstance := attuneRequest(CloakOfProtectionID)
 	noInstance.Instance = ""
 	for name, req := range map[string]AttuneRequest{

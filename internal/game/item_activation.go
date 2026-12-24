@@ -32,7 +32,9 @@ type ItemPlan struct {
 	Tool            *srd521.ToolRoll
 	Pack            *srd521.EquipmentPack
 	// Potion is the potion or oil the use drinks or applies.
-	Potion       *srd521.Potion
+	Potion *srd521.Potion
+	// Study is the session with a manual or tome the use spends.
+	Study        *srd521.StudyReceipt
 	MissileLevel int
 	ItemID       uuid.UUID
 	Record       srd521.ItemRecord
@@ -300,6 +302,13 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
 	preview.CostStatus = "fixture-only"
 	reason := ""
+	attuned := func(on bool) []string {
+		stats, err := srd521.WithAttuned(pc.Stats, itemID.String(), on)
+		if err != nil {
+			return nil
+		}
+		return maximumNote(pc, stats, result.Clock)
+	}
 	switch intent.Kind {
 	case srd521.ItemAttune:
 		reason = srd521.AttuneReason(sheet, plan.Attuned, srd521.AttuneRequest{ItemFacts: item.ItemFacts, FocusedShortRest: true})
@@ -307,11 +316,13 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			reason = "You are already attuned to that item."
 		}
 		preview.Options = []string{fmt.Sprintf("Attune: spend a Short Rest (one hour) focusing on the item. You can be attuned to at most %d items; you are attuned to %d others. The hour recovers nothing else; spend Hit Dice with a Short Rest.", srd521.AttunementLimit(sheet), len(plan.Attuned))}
+		preview.Options = append(preview.Options, attuned(true)...)
 		preview.Costs = []ActionCost{{ResourceID: "short-rest", Amount: 1}}
 		preview.SourceIDs = []string{"srd-5.2.1:content/magic-items/attunement", "srd-5.2.1:content/rules-glossary/short-rest"}
 	case srd521.ItemUnattune:
 		reason = srd521.UnattuneReason(item)
 		preview.Options = []string{"End attunement: spend a Short Rest (one hour) focusing on the item. The hour recovers nothing else."}
+		preview.Options = append(preview.Options, attuned(false)...)
 		preview.Costs = []ActionCost{{ResourceID: "short-rest", Amount: 1}}
 		preview.SourceIDs = []string{"srd-5.2.1:content/magic-items/attunement", "srd-5.2.1:content/rules-glossary/short-rest"}
 	case srd521.ItemUse:
@@ -367,6 +378,9 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 			p.Options = append(p.Options, "Fast Hands: Use an Object with your Bonus Action instead of an action.")
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/thief/fast-hands")
 		}
+	}
+	if book, ok := srd521.ReadAbilityBook(plan.Properties); ok {
+		return prepareStudy(pc, sheet, book, plan, result)
 	}
 	switch item.ID {
 	case srd521.SignalWhistleID:

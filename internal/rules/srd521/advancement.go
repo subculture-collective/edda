@@ -168,7 +168,7 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 			return nil, fmt.Errorf("invalid HP die")
 		}
 	}
-	a := &Advancement{Choice: choice, Die: die, HPGain: max(1, die+sheet.Abilities["constitution"].Modifier.Value)}
+	a := &Advancement{Choice: choice, Die: die, HPGain: max(1, die+abilityModifier(sheet.buildConstitutionScore()))}
 	var wizardChoices string
 	if t.Class == "wizard" {
 		if t.Entry || t.Raise {
@@ -244,9 +244,9 @@ func Advance(b *Build, sheet *CharacterSheet, level int, choice string, dice Dic
 		case 20:
 			// Reprice the previous 19 levels once, then apply the minimum
 			// to the latest die using the new Constitution modifier.
-			con := sheet.Abilities["constitution"]
-			after := abilityModifier(primalChampion("constitution", con.Score))
-			a.HPGain = level*(after-con.Modifier.Value) + max(1, die+after)
+			con := sheet.buildConstitutionScore()
+			after := abilityModifier(primalChampion("constitution", con))
+			a.HPGain = level*(after-abilityModifier(con)) + max(1, die+after)
 		}
 	}
 	class := t.Class

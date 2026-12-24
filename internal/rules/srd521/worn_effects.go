@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Magic items that work by being worn, carried or held (SRD 5.2.1 "Magic Items
@@ -75,12 +76,17 @@ func init() {
 		DwarvenPlateID:     {armorClass: 2, gives: "+2 to Armor Class while you wear it; its Reaction against being moved is not played yet"},
 		GlamouredLeatherID: {armorClass: 1, gives: "+1 to Armor Class while you wear it; its changing appearance is not played yet"},
 
-		IounStoneID + "/protection": {attune: true, armorClass: 1, gives: "+1 to Armor Class while it orbits your head"},
-		IounStoneID + "/awareness":  {attune: true, advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while it orbits your head"},
+		IounStoneID + "/protection":   {attune: true, armorClass: 1, gives: "+1 to Armor Class while it orbits your head"},
+		IounStoneID + "/regeneration": {attune: true, gives: "you regain 15 Hit Points at the end of each hour it orbits your head, if you have at least 1 Hit Point"},
+		IounStoneID + "/awareness":    {attune: true, advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while it orbits your head"},
+
+		AmuletOfHealthID: {attune: true, ability: "constitution", score: 19},
+		// readWornItems adds what the belt gives a wearer who is no dwarf.
+		BeltOfDwarvenkindID: {attune: true, ability: "constitution", raise: iounRaise, language: "Dwarvish", gives: "+2 to your Constitution, to a maximum of 20, and you know Dwarvish while you wear it; if you aren't a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition; its Advantage on Charisma (Persuasion) checks with dwarves and its beard are not played yet"},
 	} {
 		wornEffects[id] = effect
 	}
-	for variant, ability := range map[string]string{"agility": "dexterity", "insight": "wisdom", "intellect": "intelligence", "leadership": "charisma", "strength": "strength"} {
+	for variant, ability := range map[string]string{"agility": "dexterity", "fortitude": "constitution", "insight": "wisdom", "intellect": "intelligence", "leadership": "charisma", "strength": "strength"} {
 		wornEffects[IounStoneID+"/"+variant] = wornEffect{attune: true, ability: ability, raise: iounRaise, gives: "+2 to your " + abilityLabels[ability] + ", to a maximum of 20, while it orbits your head"}
 	}
 }
@@ -117,13 +123,20 @@ func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
 			sheet.PassivePerception.Value = derived(append(slices.Clone(sheet.PassivePerception.Derivation), Term{Label: "Advantage on Wisdom (Perception) checks: " + i.Name, Value: 5, SourceID: source})...)
 		}
 	}
-	if e.darkvision > 0 {
-		feet := e.darkvision
-		if at := slices.IndexFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == "darkvision" }); at >= 0 {
-			feet += sheet.Senses[at].Feet
-			sheet.Senses = slices.Delete(slices.Clone(sheet.Senses), at, at+1)
+	if e.darkvision+e.sight > 0 {
+		own, at := 0, slices.IndexFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == "darkvision" })
+		if at >= 0 {
+			own = sheet.Senses[at].Feet
 		}
-		sheet.Senses = append(sheet.Senses, SheetSense{ID: "darkvision", Label: "Darkvision", Feet: feet, Source: source})
+		if feet := max(own, e.sight) + e.darkvision; feet > own {
+			sheet.Senses = append(slices.DeleteFunc(slices.Clone(sheet.Senses), func(s SheetSense) bool { return s.ID == "darkvision" }), SheetSense{ID: "darkvision", Label: "Darkvision", Feet: feet, Source: source})
+		}
+	}
+	if e.saveAgainst != "" {
+		sheet.itemSave = map[string]Term{e.saveAgainst: {Label: i.Name, SourceID: source}}
+	}
+	if e.language != "" {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"item-language:" + strings.ToLower(e.language), "You know " + e.language + " (" + i.Name + ")", source, false})
 	}
 	sheet.SwimSpeed = max(sheet.SwimSpeed, e.swim)
 	if e.noCritical {
@@ -187,22 +200,23 @@ func Unhindered(stats []byte, now int) (free, byRing bool) {
 	return ring != "", ring != ""
 }
 
-// WornDarkvision is the feet worn items add to the character's Darkvision.
-func WornDarkvision(stats []byte) int {
+// WornDarkvision is the character's Darkvision in feet with what it wears, from
+// the feet it has without.
+func WornDarkvision(stats []byte, own int) int {
 	if !json.Valid(stats) {
-		return 0
+		return own
 	}
 	items, err := readWornItems(stats)
 	if err != nil {
-		return 0
+		return own
 	}
-	w, feet := readWearing(stats), 0
+	w, more := readWearing(stats), 0
 	for _, i := range items {
 		if i.on(w) {
-			feet = max(feet, i.effect.darkvision)
+			own, more = max(own, i.effect.sight), max(more, i.effect.darkvision)
 		}
 	}
-	return feet
+	return own + more
 }
 
 // ItemImmunity is the receipt of damage a worn item's wearer is immune to.

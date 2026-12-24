@@ -113,7 +113,7 @@ func TestWornEffects(t *testing.T) {
 		t.Errorf("gloves: %+v", gloves.Skills["sleight-of-hand"])
 	}
 	night := magicRecord(t, GogglesOfNightID, "standard", "", false)
-	if s := f.wornSheet(night); len(s.Senses) != 1 || s.Senses[0].Feet != 60 || WornDarkvision(f.wearingStats(night)) != 60 || WornDarkvision(f.stats(nil)) != 0 {
+	if s := f.wornSheet(night); len(s.Senses) != 1 || s.Senses[0].Feet != 60 || WornDarkvision(f.wearingStats(night), 0) != 60 || WornDarkvision(f.stats(nil), 0) != 0 {
 		t.Errorf("goggles: %+v", s.Senses)
 	}
 	if s := f.wornSheet(magicRecord(t, RingOfSwimmingID, "standard", "", false)); s.SwimSpeed != 40 {

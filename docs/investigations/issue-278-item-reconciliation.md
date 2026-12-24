@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 171 | 70 | 272 | 513 |
-| Mechanic keys | 230 | 307 | 798 | 1,335 |
+| Variants | 178 | 73 | 262 | 513 |
+| Mechanic keys | 246 | 315 | 774 | 1,335 |
 
 What runs today:
 
@@ -79,7 +79,8 @@ What runs today:
   - partial: Potion of Climbing, Oil of Sharpness and Oil of Slipperiness.
 - **Magic items** ([item-activation.md](../item-activation.md)):
   - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
-    Protection, Ring of Jumping, Headband of Intellect, Gauntlets of Ogre Power,
+    Protection, Ring of Jumping, Amulet of Health, the three Manuals and three
+    Tomes that raise an ability score, Headband of Intellect, Gauntlets of Ogre Power,
     the Belts of Giant Strength, Bracers of Defense, the Wands of Magic Missiles,
     Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
     Staffs of Fire and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
@@ -100,8 +101,10 @@ What runs today:
   - partial because they are worn and lack one of their properties: Dwarven Plate,
     Glamoured Studded Leather, Cloak of Elvenkind, Boots of the Winterlands, Brooch
     of Shielding, Periapt of Proof against Poison, Robe of Stars, and the Ioun
-    Stones of Agility, Awareness, Insight, Intellect, Leadership, Protection and
-    Strength;
+    Stones of Agility, Awareness, Fortitude, Insight, Intellect, Leadership,
+    Protection, Regeneration and Strength;
+  - partial: the Belt of Dwarvenkind, without its Advantage on Persuasion checks with
+    dwarves and duergar and without its beard;
   - partial because they are rings that miss a case: Evasion (declared saves outside
     encounters only), Free Action (not in overland travel), Regeneration (no lost
     body parts) and Warmth (no extreme cold);
