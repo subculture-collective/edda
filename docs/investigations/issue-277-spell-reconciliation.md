@@ -35,10 +35,10 @@ plays what the spell does.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 213 | 73 | 53 | 339 |
-| Mechanic keys | 589 | 263 | 268 | 1,120 |
+| Spell records | 222 | 66 | 51 | 339 |
+| Mechanic keys | 618 | 242 | 260 | 1,120 |
 
-Of the records that resolve, 285 go through the shared spell cohort
+Of the records that resolve, 287 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -50,16 +50,16 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 229 tracker items own records: mostly the `Resolve <spell> …` items in
+- 206 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
   #2051 and #184.
-- 50 records, which no open item owned, are owned by ten
+- 48 records, which no open item owned, are owned by ten
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
 | --- | --- |
-| F01 | Turn-tracked conditions outside encounters: Blindness/Deafness, Charm Person, Charm Monster, Hold Person, Hold Monster, Power Word Stun, Sleep, Irresistible Dance |
+| F01 | Turn-tracked conditions outside encounters: Blindness/Deafness, Hold Person, Hold Monster, Power Word Stun, Sleep, Irresistible Dance |
 | F02 | Riders and zone saves outside encounters: Chill Touch, Ray of Frost, Shocking Grasp, Ray of Sickness, Ice Storm, Stinking Cloud, Black Tentacles, Vitriolic Sphere, Spike Growth, Sunburst, Web |
 | F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Sleep, Ice Storm, Magic Missile, Shield of Faith, Conjure Minor Elementals |
 | F04 | Shield against an Opportunity Attack hit, Counterspell against a foe's other spells |

@@ -121,7 +121,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 					plan.Ongoing[held.ID] = append(plan.Ongoing[held.ID], one)
 				}
 				continue
-			case m.Location != *pc.CurrentLocationID && !(with && slices.Contains(storyFollows, m.Spell)):
+			case m.Location != *pc.CurrentLocationID && (!with || !slices.Contains(storyFollows, m.Spell)):
 				continue
 			}
 			if c.id != pc.ID {

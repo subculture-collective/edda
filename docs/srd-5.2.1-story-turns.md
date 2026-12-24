@@ -249,8 +249,9 @@ said of it. From there you can also:
 - change the weather or the ground again, once the last change is complete;
 - call your chest back and send it away.
 
-Dispel Magic can't end these spells yet. When something in the story ends one early,
-such as a blow that destroys the servant, the storyteller ends it with
+Dispel Magic ends most of them: cast it where the spell works and choose the spell as
+the target. A spell cast with a higher slot needs an ability check. When something in
+the story ends one early, such as a blow that destroys the servant, the storyteller ends it with
 `end_magic`, and the story shows that. Your hut ends when you go to another
 location. The rules are in [the spell notes](spell-cohort.md#story-spells).
 
@@ -302,6 +303,37 @@ weapons you threw stay behind. The rules are in
 
 The rules are in
 [the spell notes](spell-cohort.md#etherealness-blink-and-time-stop).
+
+## Spells that hold a creature
+
+Charm Person, Charm Monster, Dominate Beast, Person and Monster, Suggestion, Mass
+Suggestion, Modify Memory and Imprisonment work in the story as well as in a fight.
+
+1. Outside a fight, say first who is here with **Ask the storyteller**, as for any spell
+   that targets others.
+2. Suggestion, Mass Suggestion, Modify Memory and Imprisonment ask for your words: what
+   you suggest, the memory, or what ends the prison. The storyteller says whether that
+   can work. A no costs nothing.
+3. Cast it. The creature makes its Wisdom save.
+
+While the spell lasts, the sheet lists whom it holds, and the storyteller plays that
+creature accordingly. Tell a dominated creature what to do in the story. In a fight,
+command it from the sheet.
+
+- The hold goes along into a fight and out of it again.
+- When a charm or a suggestion holds everyone left in a fight, choose **End the fight**
+  (TUI: `/fight stop`). Nobody counts as defeated.
+- Damage from you or your allies ends a charm or a suggestion. A dominated creature saves
+  again each time it takes damage.
+- Once Charm Person or Charm Monster is over, the creature knows that you charmed it.
+- A creature that has done what you suggested is free. The storyteller ends the spell.
+- **Modify Memory** in a fight takes two turns: cast it, then end your concentration on a
+  later turn. Remove Curse or Greater Restoration gives the true memory back.
+- **Imprisonment** needs a statuette worth 5,000+ GP, which you keep. A creature that
+  saves is safe from the spell for 24 hours. The prison lasts until what you named
+  happens or somebody casts Dispel Magic with a level 9 slot.
+
+The rules are in [the spell notes](spell-cohort.md#held-spells).
 
 ## Questions about the scene
 
