@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 246,
-   "unavailable": 29,
+   "supported": 248,
+   "unavailable": 27,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 139,
-   "supported": 745,
+   "unavailable": 133,
+   "supported": 751,
    "partial": 236
   }
  },
@@ -6764,13 +6764,44 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1364,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/lift_spells.go:LiftChoice",
+     "internal/rules/srd521/lift_spells.go:LiftSave",
+     "internal/game/lift_spells.go:prepareLift",
+     "internal/game/lift_spells.go:prepareGrip",
+     "internal/game/lift_spells.go:prepareLiftStory",
+     "internal/engine/lift_spells.go:confirmLift",
+     "internal/engine/lift_spells.go:takeHold",
+     "internal/engine/lift_spells.go:liftInStory",
+     "internal/engine/lift_spells.go:emanationRun.syncLift",
+     "internal/combat/aloft.go:Encounter.TakeHold",
+     "internal/combat/aloft.go:Encounter.LetGo",
+     "internal/game/lift_spells.go:prepareFloat",
+     "internal/engine/lift_spells.go:floatTo",
+     "internal/combat/aloft.go:Encounter.Float",
+     "internal/rules/srd521/spell_coverage7.go:ResolveLevitate",
+     "internal/rules/srd521/spell_coverage7.go:LevitateAltitudeChange",
+     "internal/rules/srd521/spell_coverage7.go:LevitateEnds"
+    ],
+    "tests": [
+     "internal/rules/srd521/lift_spells_test.go:TestLiftChoices",
+     "internal/rules/srd521/spell_coverage7_test.go:TestResolveLevitate",
+     "internal/rules/srd521/spell_coverage7_test.go:TestLevitateAltitude",
+     "internal/combat/aloft_test.go:TestLettingGoOfACreature",
+     "internal/combat/aloft_test.go:TestFloatingUpAndDown",
+     "internal/combat/aloft_test.go:TestWalkingUnderACreatureInTheAir",
+     "internal/game/lift_spells_test.go:TestWhatLevitateHoldsDecidesItsLaterUses",
+     "internal/game/lift_spells_test.go:TestTheHeightsThatLevitateOffers"
+    ],
+    "integration": [
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationLevitateLiftsACreature",
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationLevitateLiftsTheCaster",
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationLevitateInTheStory"
+    ]
+   },
+   "status": "supported",
    "source_page": 144
   },
   {
@@ -10377,25 +10408,49 @@
     "save.strength-telekinesis",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1414,
-     "tracker": 2151
-    },
-    {
-     "issue": 1415,
-     "tracker": 2151
-    },
-    {
-     "issue": 1416,
-     "tracker": 2151
-    },
-    {
-     "issue": 1417,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/lift_spells.go:LiftChoice",
+     "internal/rules/srd521/lift_spells.go:LiftSave",
+     "internal/game/lift_spells.go:prepareLift",
+     "internal/game/lift_spells.go:prepareGrip",
+     "internal/game/lift_spells.go:prepareLiftStory",
+     "internal/engine/lift_spells.go:confirmLift",
+     "internal/engine/lift_spells.go:takeHold",
+     "internal/engine/lift_spells.go:liftInStory",
+     "internal/engine/lift_spells.go:emanationRun.syncLift",
+     "internal/combat/aloft.go:Encounter.TakeHold",
+     "internal/combat/aloft.go:Encounter.LetGo",
+     "internal/rules/srd521/lift_spells.go:TelekinesisTooBig",
+     "internal/rules/srd521/lift_spells.go:TelekinesisLift",
+     "internal/rules/srd521/lift_spells.go:TelekinesisPush",
+     "internal/rules/srd521/lift_spells.go:TelekinesisHold",
+     "internal/engine/lift_spells.go:emanationRun.liftTurnEnd",
+     "internal/engine/lift_spells.go:settleFalls",
+     "internal/combat/aloft.go:Encounter.Shove",
+     "internal/combat/aloft.go:Encounter.Wrest",
+     "internal/combat/aloft.go:Encounter.Fetches"
+    ],
+    "tests": [
+     "internal/rules/srd521/lift_spells_test.go:TestLiftChoices",
+     "internal/rules/srd521/lift_spells_test.go:TestTelekinesisReach",
+     "internal/rules/srd521/lift_spells_test.go:TestTelekinesisHoldIsACondition",
+     "internal/combat/aloft_test.go:TestACreatureInTheAirIsFartherAway",
+     "internal/combat/aloft_test.go:TestLettingGoOfACreature",
+     "internal/combat/aloft_test.go:TestLiftingEndsAGrapple",
+     "internal/combat/aloft_test.go:TestShoveStopsAtTheCreature",
+     "internal/combat/aloft_test.go:TestAFoeFetchesItsWeapon",
+     "internal/game/lift_spells_test.go:TestTheSpaceAboveAFightIsRuledForThatFight"
+    ],
+    "integration": [
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationTelekinesisLiftsACreature",
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationTelekinesisMovesCreatures",
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationTelekinesisTakesAWeapon",
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationTelekinesisMovesAnObject"
+    ]
+   },
+   "status": "supported",
    "source_page": 167
   },
   {
@@ -13109,7 +13164,6 @@
     "F01",
     1614,
     1894,
-    1364,
     1898,
     1899,
     1900,
@@ -13398,7 +13452,6 @@
     184,
     1061,
     "F01",
-    1364,
     1369,
     1370,
     1371,
@@ -13421,10 +13474,6 @@
     1441,
     1442,
     1443,
-    1414,
-    1415,
-    1416,
-    1417,
     1638,
     1639,
     1640,
@@ -14131,13 +14180,11 @@
    ]
   },
   "control.levitate-altitude": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "levitate"
    ],
-   "owners": [
-    1364
-   ]
+   "owners": []
   },
   "control.mage-hand-magic-action": {
    "status": "supported",
@@ -14188,28 +14235,18 @@
    "owners": []
   },
   "control.telekinesis-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "telekinesis"
    ],
-   "owners": [
-    1414,
-    1415,
-    1416,
-    1417
-   ]
+   "owners": []
   },
   "control.telekinesis-object": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "telekinesis"
    ],
-   "owners": [
-    1414,
-    1415,
-    1416,
-    1417
-   ]
+   "owners": []
   },
   "cost.wasted-on-failed-save": {
    "status": "partial",
@@ -17559,22 +17596,18 @@
    "owners": []
   },
   "movement.levitate-gentle-descent": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "levitate"
    ],
-   "owners": [
-    1364
-   ]
+   "owners": []
   },
   "movement.levitate-rise": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "levitate"
    ],
-   "owners": [
-    1364
-   ]
+   "owners": []
   },
   "movement.moonbeam-magic-action": {
    "status": "supported",
@@ -18624,7 +18657,6 @@
     "stinking-cloud"
    ],
    "owners": [
-    1364,
     "F02"
    ]
   },
@@ -19081,16 +19113,11 @@
    ]
   },
   "save.strength-telekinesis": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "telekinesis"
    ],
-   "owners": [
-    1414,
-    1415,
-    1416,
-    1417
-   ]
+   "owners": []
   },
   "save.strength-tsunami": {
    "status": "unavailable",

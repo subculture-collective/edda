@@ -84,6 +84,9 @@ func (e *Encounter) passage() (*Passage, string) {
 	if reason := srd521.LargerReason(c.Name, e.between.OwnSize, e.between.Size); reason != "" {
 		return nil, fmt.Sprintf("%s stands in the way. Halfling Nimbleness can't take you through its space: %s", c.Name, reason)
 	}
+	if e.Space != nil && e.Space.Rise > 0 {
+		return nil, ""
+	}
 	if e.dragging() || e.Mount != nil {
 		return nil, "Moving through a creature's space while mounted or dragging a creature isn't supported."
 	}

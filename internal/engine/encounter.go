@@ -259,6 +259,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if err := encounter.Space.Validate(); err != nil {
 		return nil, nil, ErrActionRefresh
 	}
+	// One whose weapon was pulled out of its hands goes after it first.
+	if resume == nil {
+		waits, err := emanation.fetchWeapon(ctx, encounter)
+		if err != nil {
+			return nil, nil, err
+		}
+		if waits || !activeEncounter(encounter) {
+			return receipts, effects, nil
+		}
+	}
 	// A foe engaged with an ally while the player is out of its reach attacks
 	// the ally where it stands.
 	if resume == nil {

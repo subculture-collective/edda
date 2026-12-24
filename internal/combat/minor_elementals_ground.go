@@ -43,7 +43,7 @@ func (e *Encounter) minorElementalsGroundFeet(kind string) int {
 		return 0
 	}
 	s := e.Space
-	if s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover != "none" || s.GroundPath == nil || !*s.GroundPath {
+	if s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover != "none" || s.GroundPath == nil || !*s.GroundPath || s.Rise > 0 {
 		return 0
 	}
 	start := *s.DistanceFeet

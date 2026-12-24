@@ -32,7 +32,7 @@ func (e *Encounter) HoundPosts(cast uuid.UUID) []uuid.UUID {
 		out = append(out, e.player().ID)
 	}
 	for _, foe := range e.Foes() {
-		if d := e.DistanceTo(foe.ID); d >= 0 && e.Living(foe.ID) && reach(d) {
+		if d := e.GroundTo(foe.ID); d >= 0 && e.Living(foe.ID) && reach(d) {
 			out = append(out, foe.ID)
 		}
 	}
@@ -49,7 +49,7 @@ func (e *Encounter) PostHound(cast, beside uuid.UUID) error {
 	if beside == e.player().ID {
 		e.place(&b)
 	} else {
-		middle := max(0, e.DistanceTo(beside)-srd521.HoundReach)
+		middle := max(0, e.GroundTo(beside)-srd521.HoundReach)
 		b.Middle, b.Inside = &middle, []uuid.UUID{beside}
 		b.put(e.player().ID, b.reaches(middle))
 	}
@@ -80,7 +80,7 @@ func (e *Encounter) HoundBites() []HoundBite {
 		if b.Spell != srd521.FaithfulHoundSpell {
 			continue
 		}
-		if i := slices.IndexFunc(b.Inside, e.standing); i >= 0 {
+		if i := slices.IndexFunc(b.Inside, func(id uuid.UUID) bool { return e.standing(id) && e.HeightOf(id) <= 5 }); i >= 0 {
 			out = append(out, HoundBite{Cast: b.CastID, Foe: b.Inside[i]})
 		}
 	}

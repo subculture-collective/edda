@@ -185,6 +185,10 @@ type EncounterActor struct {
 	Speed int `json:"speed,omitempty"`
 	// Beside is the foe that an ally went to (closing.go).
 	Beside uuid.UUID `json:"beside,omitzero"`
+	// Height is how high up in the air the actor is, in feet (aloft.go).
+	Height int `json:"height_feet,omitempty"`
+	// Wrested is the weapon that a spell took away from this foe.
+	Wrested *Wrested `json:"wrested,omitempty"`
 	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
 	// supplies the turn budget. Zero keeps the legacy walking-only model.
 	WalkBeforeFlight int `json:"walk_before_flight,omitempty"`
@@ -401,6 +405,8 @@ type TurnBudget struct {
 	JumpUsed bool `json:"jump_used,omitempty"`
 	// StrideUsed says Tree Stride took the caster through its trees this turn.
 	StrideUsed bool `json:"stride_used,omitempty"`
+	// Floated is how far Levitate took the player up or down this turn.
+	Floated int `json:"floated,omitempty"`
 	// Returned says Blink brought the player back as this turn started, and they
 	// can still choose the space.
 	Returned bool `json:"returned,omitempty"`
@@ -548,6 +554,8 @@ type Encounter struct {
 	Barriers []Barrier `json:"barriers,omitempty"`
 	// Hand is the player's Arcane Hand.
 	Hand *Hand `json:"hand,omitempty"`
+	// Lift is the creature that the player's Telekinesis or Levitate holds (aloft.go).
+	Lift *Lift `json:"lift,omitempty"`
 	// barred names the barrier that stopped the active creature. It is never saved.
 	barred string
 	// Merged is the caster Meld into Stone hides, or nil.
@@ -974,6 +982,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if e.Active().WalkBeforeFlight > 0 && e.Budget.Righted {
 			return fmt.Errorf("Using a special speed after standing isn't supported this turn.")
 		}
+		if reason := e.adrift(e.Active()); reason != "" {
+			return fmt.Errorf("%s", reason)
+		}
 		if err := e.penned(actor, e.other().ID, kind, e.Space); err != nil {
 			return err
 		}
@@ -1018,21 +1029,25 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return fmt.Errorf("Clarify spatial facts before moving.")
 			}
 			space := *e.Space
+			height := -1
 			if passage != nil {
 				err = space.pass(passage)
-			} else {
+			} else if height, err = e.climb(e.Active(), kind, &space); err == nil && height < 0 {
 				err = space.Move(kind)
 			}
 			if err != nil {
 				return err
 			}
-			if err := e.step(actor, e.npc().ID, e.Space.DistanceFeet, &space, false); err != nil {
+			if err := e.step(actor, e.npc().ID, e.Space.along(), &space, false); err != nil {
 				return err
 			}
 			if e.Active().Player {
-				e.follow(e.npc().ID, *space.DistanceFeet-*e.Space.DistanceFeet)
+				e.follow(e.npc().ID, space.along()-e.Space.along())
 			}
 			e.Space = &space
+			if height >= 0 {
+				e.setHeight(actor, height)
+			}
 			if kind == EncounterApproach {
 				e.cross(actor, e.other().ID)
 			}
@@ -1174,11 +1189,11 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 	if err := e.Space.Validate(); err != nil {
 		return 0, false, err
 	}
-	start := *e.Space.DistanceFeet
+	start := *e.Space
 	for e.Status == "active" && *e.Space.DistanceFeet > within {
 		// A blocked path, an unseen target or spent movement ends the approach.
 		if e.Spend(e.Active().ID, EncounterApproach) != nil {
-			if d := *e.Space.DistanceFeet; !e.Active().Player {
+			if d := e.Space.along(); !e.Active().Player {
 				for _, b := range e.Barriers {
 					if _, err := e.pass([]Barrier{b}, e.Active().ID, e.Active().ID, d, d-5, false); err != nil {
 						e.barred = b.Label
@@ -1193,7 +1208,7 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 			}
 		}
 	}
-	return start - *e.Space.DistanceFeet, *e.Space.DistanceFeet <= within, nil
+	return max(start.along()-e.Space.along(), start.Rise-e.Space.Rise), *e.Space.DistanceFeet <= within, nil
 }
 
 // Travel is one creature's own movement in feet.
@@ -1333,6 +1348,9 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 			return fmt.Errorf("%s", reason)
 		}
 	}
+	if reason := e.adrift(a); reason != "" {
+		return fmt.Errorf("%s", reason)
+	}
 	if e.dragging() {
 		return fmt.Errorf("Moving while you grapple the creature doesn't change the distance.")
 	}
@@ -1356,10 +1374,10 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 			return err
 		}
 	}
-	if err := e.step(a.ID, e.npc().ID, e.Space.DistanceFeet, &space, false); err != nil {
+	if err := e.step(a.ID, e.npc().ID, e.Space.along(), &space, false); err != nil {
 		return err
 	}
-	e.follow(e.npc().ID, *space.DistanceFeet-*e.Space.DistanceFeet)
+	e.follow(e.npc().ID, space.along()-e.Space.along())
 	e.Space = &space
 	if kind == EncounterApproach {
 		e.cross(a.ID, e.other().ID)
@@ -1388,7 +1406,7 @@ func (e *Encounter) ForcefulPush(feet int) error {
 			return err
 		}
 	}
-	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, &space, true); err != nil {
+	if err := e.step(e.other().ID, e.npc().ID, e.Space.along(), &space, true); err != nil {
 		return err
 	}
 	e.Space = &space
@@ -1710,7 +1728,7 @@ func (e *Encounter) Push() error {
 	if err := space.Move(EncounterRetreat); err != nil {
 		return err
 	}
-	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, &space, true); err != nil {
+	if err := e.step(e.other().ID, e.npc().ID, e.Space.along(), &space, true); err != nil {
 		return err
 	}
 	e.Space = &space

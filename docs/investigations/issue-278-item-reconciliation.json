@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 237,
-   "supported": 200,
+   "unavailable": 235,
+   "supported": 202,
    "partial": 76
   },
   "mechanic_keys": {
-   "unavailable": 711,
+   "unavailable": 709,
    "partial": 330,
-   "supported": 294
+   "supported": 296
   }
  },
  "deduplication": {
@@ -584,7 +584,6 @@
    "scope": "Ring of Invisibility, X-Ray Vision, Telekinesis, Animal Influence, the Ram and Shooting Stars, with their charges and uses.",
    "records": [
     "srd-5.2.1:content/items/ring-of-shooting-stars/variant/standard",
-    "srd-5.2.1:content/items/ring-of-telekinesis/variant/standard",
     "srd-5.2.1:content/items/ring-of-x-ray-vision/variant/standard",
     "srd-5.2.1:content/items/ring-of-the-ram/variant/standard"
    ],
@@ -653,13 +652,11 @@
    "title": "Boots and gloves of movement",
    "scope": "Levitation, Speed, Striding and Springing, the Winterlands, Winged Boots, Slippers of Spider Climbing, Gloves of Swimming and Climbing and Wings of Flying.",
    "records": [
-    "srd-5.2.1:content/items/boots-of-levitation/variant/standard",
     "srd-5.2.1:content/items/boots-of-speed/variant/standard",
     "srd-5.2.1:content/items/boots-of-the-winterlands/variant/standard",
     "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard"
    ],
    "pages": [
-    213,
     214,
     244
    ]
@@ -1885,13 +1882,24 @@
     "item.wear",
     "spell.cast-levitate-on-self"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationLiftItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/boots-of-speed/variant/standard",
@@ -7810,13 +7818,24 @@
     "item.wear",
     "spell.cast-telekinesis"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I29",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems"
+    ],
+    "integration": [
+     "internal/handlers/lift_spells_integration_test.go:TestIntegrationLiftItems"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-three-wishes/variant/standard",
@@ -28119,13 +28138,11 @@
    "owners": []
   },
   "spell.cast-levitate-on-self": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-levitation/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "spell.cast-light": {
    "status": "unavailable",
@@ -28274,13 +28291,11 @@
    ]
   },
   "spell.cast-telekinesis": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-telekinesis/variant/standard"
    ],
-   "owners": [
-    "I29"
-   ]
+   "owners": []
   },
   "spell.cast-teleport": {
    "status": "supported",

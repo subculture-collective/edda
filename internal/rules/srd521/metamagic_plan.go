@@ -104,6 +104,10 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 			return "You cast a level 1 or higher spell this turn."
 		}
 	case "distant-spell":
+		// The storyteller rules on these with the printed range.
+		if _, story := StorySpellByID(spell.ID); story {
+			return "Distant Spell is not played on " + spell.Label + " yet."
+		}
 		if _, supported := DistantSpellRange(spell, spell.RangeFeet); !supported {
 			return spell.Label + " has no Touch or distance range that Distant Spell can change."
 		}

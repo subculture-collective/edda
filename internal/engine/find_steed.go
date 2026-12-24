@@ -238,9 +238,7 @@ func confirmSteedBonus(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if rider {
 				feet = 0
 			}
-			space := *actor.Foe.Space
-			space.DistanceFeet = &feet
-			actor.Foe.Space = &space
+			encounter.Place(actor.ID, feet)
 		}
 		result = srd521.CohortResult{TargetID: steed.Target.ID.String(), Target: steed.Target.Name, Outcome: fmt.Sprintf("%s: teleports %d feet to an unoccupied space", ability.Name, step.Feet)}
 		if rider {

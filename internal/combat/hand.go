@@ -72,7 +72,7 @@ func (e *Encounter) HandHolds() uuid.UUID {
 // beside the foe, or beside the player when it is to shield them. A new hand first
 // appears anywhere within the spell's range.
 func (e *Encounter) handGoal(foe uuid.UUID, does string, cast bool) (int, bool) {
-	feet := e.DistanceTo(foe)
+	feet := e.GroundTo(foe)
 	if feet < 0 || !cast && e.Hand == nil {
 		return 0, false
 	}
@@ -114,7 +114,7 @@ func (e *Encounter) HandPushes(feet int) int {
 	moved := e.MasteryPush(feet)
 	if e.Hand != nil {
 		hand := *e.Hand
-		hand.At = handBeside(e.DistanceTo(hand.By))
+		hand.At = handBeside(e.GroundTo(hand.By))
 		e.Hand = &hand
 	}
 	return moved
@@ -144,7 +144,7 @@ func (e *Encounter) CoverFrom(attacker, target uuid.UUID, declared string) strin
 // handBetween reports an Interposing Hand that a line from foe to the player starts in
 // or goes through.
 func (e *Encounter) handBetween(foe uuid.UUID) bool {
-	return e.Hand != nil && e.Hand.By == foe && e.Hand.Does == srd521.HandInterpose && e.Hand.At >= 0 && e.Hand.At <= e.DistanceTo(foe)
+	return e.Hand != nil && e.Hand.By == foe && e.Hand.Does == srd521.HandInterpose && e.Hand.At >= 0 && e.Hand.At <= e.GroundTo(foe)
 }
 
 // handGround is what a foe's next step to feet from the player costs more: the space
@@ -162,7 +162,7 @@ func (e *Encounter) handGroundFeet(kind string) int {
 	if e.Status != "active" || kind != EncounterApproach && kind != EncounterRetreat || e.Multi() && e.Focus != e.Active().ID {
 		return 0
 	}
-	feet := e.DistanceTo(e.Active().ID)
+	feet := e.GroundTo(e.Active().ID)
 	if feet < 0 {
 		return 0
 	}
@@ -178,7 +178,7 @@ func (e *Encounter) handGrip(held uuid.UUID) (srd521.Conditions, int, bool) {
 	if e.Hand.By != held || !e.Living(held) {
 		return srd521.Conditions{}, 0, false
 	}
-	return srd521.Conditions{}, e.Hand.gap(e.DistanceTo(held)), true
+	return srd521.Conditions{}, max(e.Hand.gap(e.GroundTo(held)), e.HeightOf(held)-5), true
 }
 
 // HandStops reports that the hand keeps the active foe where it is and that the foe

@@ -60,6 +60,9 @@ func (e *Encounter) FoeAttackNow() string {
 	}
 	held := e.player().Conditions
 	for _, id := range e.Foe.Attacks() {
+		if !e.armed(e.npc().ID, id) {
+			continue
+		}
 		// An attack whose save rider gives a condition the player already has
 		// adds nothing: the Ghoul bites instead of clawing a Paralyzed target.
 		if rider, _ := e.Foe.Rider(id); rider != nil && held.Has(rider.Condition) {

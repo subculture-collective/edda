@@ -608,7 +608,7 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 			return fmt.Errorf("Clarify spatial facts before teleporting.")
 		}
 		space := *old
-		space.DistanceFeet = &d
+		space.put(d, space.Rise)
 		if err := space.Validate(); err != nil {
 			return err
 		}

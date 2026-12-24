@@ -1699,6 +1699,62 @@ Limits:
 Tests: `arcane_hand_test.go` in `internal/rules/srd521` and `internal/game`, `hand_test.go`
 in `internal/combat` and `arcane_hand_integration_test.go`.
 
+### Telekinesis and Levitate
+
+Telekinesis (level 5, Sorcerer and Wizard) and Levitate (level 2, Sorcerer and Wizard) hold
+one creature or object by magic for up to 10 minutes of Concentration. Source: SRD 5.2.1 PDF
+pp. 167–168 and 144–145. Items: #1414–#1417 and #1364. Code: `lift_spells.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`internal/combat/aloft.go`.
+
+| Choice | Does |
+|---|---|
+| `grip-lift` | Strength save, or the creature goes up to 30 feet into the air and is Restrained until the end of the caster's next turn. |
+| `grip-push`, `grip-pull` | The same save. The creature moves up to 30 feet away from the caster, as far as 60 feet, or toward them, and is Restrained. |
+| `grip-wrest` | Strength save, or the creature loses the weapon it holds. It lands up to 30 feet beyond it. |
+| `grip-story` | An object, or a creature outside a fight. The player says what happens, and the storyteller rules on it. |
+| `float-self` | The caster rises up to 20 feet. |
+| `float-creature` | Constitution save, or a creature of the fight rises up to 20 feet. |
+| `float-story` | A loose object of up to 500 pounds, or a creature outside a fight. |
+
+On later turns `again-<choice>` uses Telekinesis again as a Magic action, on the same
+target or another one. `float-shift` and `again-float-story` take what Levitate holds up or
+down by up to 20 feet as a Magic action. `float-rise` takes the caster up or down as part of
+their move.
+
+- **Height.** An actor of a fight has `height_feet`. How far two creatures are apart is the
+  longer of the way along the ground and the difference in height, as on a grid. A creature
+  in the air that doesn't fly can't walk, and one on the ground can walk under it.
+- **The ceiling.** `stats.srd521_headroom` holds how much open space is above a fight. The
+  storyteller is asked once in each fight.
+- **A fall.** Telekinesis lets go at the end of the caster's next turn unless another save
+  fails before then, when it takes another target, and when it ends. The creature falls for
+  1d6 Bludgeoning damage per 10 feet and lands Prone. Under Levitate it floats down unharmed.
+- **A lost weapon.** The foe goes after it first on its turn, which can give the player an
+  Opportunity Attack, and attacks with what it has left until then.
+- **Too big.** Telekinesis refuses a Gargantuan creature.
+- **Outside a fight** the storyteller's answer names who resists: the creature, or whoever
+  wears or carries the object. That one makes the saving throw, and on a success nothing
+  moves. The storyteller is told what Levitate holds and how high.
+- **Items.** The Ring of Telekinesis and the Boots of Levitation cast them at will.
+
+Limits:
+
+- Telekinesis moves a creature straight up, away or toward the caster, and Levitate takes
+  one as high as it can. In a fight both take hold of foes only, and Levitate of the caster
+  too, not of allies.
+- Edda takes away only a weapon that the stat block lists as gear and that its foe attacks
+  with: the Skeleton's and the Bandit's.
+- Nobody in the air can push off a wall or a ceiling to move.
+- Rising by Levitate out of a foe's reach gives it no Opportunity Attack.
+- Walls and barriers count everyone as standing on the ground.
+- What happens to an object in a fight changes the story and not the fight's own rules.
+- Of Metamagic only Quickened and Subtle Spell work on them. A Sorcerer can't take Distant
+  Spell for any spell on which the storyteller rules.
+
+Tests: `lift_spells_test.go` in `internal/rules/srd521` and `internal/game`, `aloft_test.go`
+in `internal/combat`, `lift_spells_integration_test.go` and `EncounterWalls.test.tsx`.
+
 ### Dispel Magic on lasting spells
 
 Outside a fight Dispel Magic lists the lasting spells of the owner's characters that

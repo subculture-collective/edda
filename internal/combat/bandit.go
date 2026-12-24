@@ -58,7 +58,7 @@ func (e *Encounter) banditWeapon() *srd521.BanditProfile {
 	for _, id := range []string{"scimitar", "light-crossbow"} {
 		profile := *e.Bandit
 		profile.ActionID = id
-		if BanditAttack(&profile, e.Space) == nil {
+		if e.armed(e.npc().ID, id) && BanditAttack(&profile, e.Space) == nil {
 			return &profile
 		}
 	}

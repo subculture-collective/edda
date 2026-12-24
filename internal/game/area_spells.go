@@ -574,6 +574,9 @@ func ScenePose(location *uuid.UUID, enc *combat.Encounter) string {
 	if enc != nil && enc.Status == "active" {
 		pose = append(pose, enc.ID)
 		for _, a := range enc.Actors {
+			if a.Height > 0 {
+				pose = append(pose, a.ID, a.Height)
+			}
 			if a.Player {
 				continue
 			}

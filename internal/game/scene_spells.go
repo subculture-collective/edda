@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -143,6 +144,9 @@ func (b *sceneBuilder) creatures(feet int) ([]CohortTarget, []SceneOption, map[u
 			o.Label = t.Name + " (you)"
 		} else if d >= 0 {
 			o.Detail = fmt.Sprintf("%d feet from you", d)
+		}
+		if b.fighting() && b.enc.HeightOf(t.ID) > 0 {
+			o.Detail = strings.TrimPrefix(o.Detail+", "+aloft(b.enc.HeightOf(t.ID)), ", ")
 		}
 		if d >= 0 {
 			distances[t.ID] = d

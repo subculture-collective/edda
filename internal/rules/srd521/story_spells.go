@@ -98,12 +98,14 @@ type StorySpell struct {
 	// Wall marks a spell that shuts creatures in or off (wall_spells.go), and Barrier
 	// one that stops only some creatures or spells (barrier_spells.go).
 	Wall, Barrier bool
+	// Lift marks a spell that holds a creature or an object by magic (lift_spells.go).
+	Lift bool
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
-// take the caster out of the world, Dream, the wards on places, the walls, the barriers
-// and the spells that the caster directs.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells)
+// take the caster out of the world, Dream, the wards on places, the walls, the barriers,
+// the spells that the caster directs and the ones that lift.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -232,7 +234,7 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id))
+	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id))
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
@@ -276,6 +278,9 @@ func (s StorySpell) CheckFor(choice string, slot int) string {
 		return fmt.Sprintf(s.Check, sanctumSide(slot))
 	case ControlWaterSpell:
 		return waterCheck(choice)
+	}
+	if s.Lift {
+		return liftCheck(s.ID, choice)
 	}
 	return s.Check
 }
@@ -326,6 +331,9 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 	if s.Barrier && s.Effect == "" {
 		return barrierEffect(s.ID, choice, slot)
 	}
+	if s.Lift {
+		return liftEffect(s.ID)
+	}
 	return s.Effect
 }
 
@@ -366,6 +374,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryImage, "Direct your image (Magic action)")
 	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
 		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
+	case TelekinesisSpell, LevitateSpell:
+		out = append(out, liftUses(s.ID)...)
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -381,12 +391,12 @@ func StoryUse(choice string) bool {
 	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage:
 		return true
 	}
-	return WaterAgain(choice) != ""
+	return WaterAgain(choice) != "" || liftLater(choice)
 }
 
 // StoryAgain reports a use that changes what a live concentration spell does.
 func StoryAgain(choice string) bool {
-	return choice == StoryWeather || choice == StoryArea || WaterAgain(choice) != ""
+	return choice == StoryWeather || choice == StoryArea || WaterAgain(choice) != "" || liftLater(choice)
 }
 
 // storyUseOf reports a later use this spell has.
@@ -400,6 +410,9 @@ func (s StorySpell) StoryAsks(choice string) bool {
 	// The caster looks for trees when they stride, not when they cast.
 	if s.ID == TreeStrideSpell {
 		return choice == StoryStride
+	}
+	if s.Lift {
+		return LiftTells(choice)
 	}
 	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice))
 }

@@ -537,6 +537,8 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 			return b.dream(s)
 		case s.Choice == srd521.StorySpring:
 			return b.spring(s)
+		case srd521.LiftRaises(s.Choice) && b.fighting():
+			return b.headroom(), nil
 		}
 		return b.story(s)
 	}

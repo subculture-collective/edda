@@ -73,6 +73,9 @@ type npcAlly struct {
 
 func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, ally npcAlly, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
+	if encounter.Disarmed(attacker) {
+		return receipts, nil
+	}
 	targetFacts := encounter.AllyFacts(target)
 	if targetFacts == nil {
 		bandit, beast := encounter.FoeProfile(target)
@@ -495,7 +498,7 @@ func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		return nil, false, nil
 	}
 	ally := encounter.EngagedAlly(foe.ID)
-	if ally == nil {
+	if ally == nil || encounter.Disarmed(foe.ID) {
 		return nil, false, nil
 	}
 	if err := encounter.Spend(foe.ID, srd521.MartialAttack); err != nil {

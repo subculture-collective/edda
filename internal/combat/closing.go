@@ -14,7 +14,7 @@ import (
 // gap is how far creature a stands from creature b on that line, or -1 when nobody ruled
 // where one of them is.
 func (e *Encounter) gap(a, b uuid.UUID) int {
-	x, y := e.DistanceTo(a), e.DistanceTo(b)
+	x, y := e.GroundTo(a), e.GroundTo(b)
 	if x < 0 || y < 0 {
 		return -1
 	}
@@ -28,7 +28,7 @@ func (e *Encounter) Paired(a, b uuid.UUID) bool {
 		return false
 	}
 	feet := e.gap(a, b)
-	return feet >= 0 && feet <= 5
+	return feet >= 0 && feet <= 5 && e.rise(a, b) <= 5
 }
 
 // follow has the allies beside creature id keep their place there when the player moves
@@ -39,7 +39,7 @@ func (e *Encounter) follow(id uuid.UUID, feet int) {
 		if feet == 0 || !a.Ally || a.Beside != id || !e.Paired(a.ID, id) {
 			continue
 		}
-		e.setDistance(a, max(0, e.DistanceTo(a.ID)+feet))
+		e.setDistance(a, max(0, e.GroundTo(a.ID)+feet))
 	}
 }
 
@@ -56,13 +56,14 @@ func (e *Encounter) drag(id uuid.UUID) {
 // can share the ally's facts, so it gets its own.
 func (e *Encounter) setDistance(a *EncounterActor, feet int) {
 	facts, space := *a.Foe, *a.Foe.Space
-	space.DistanceFeet = &feet
+	space.put(feet, space.Rise)
 	facts.Space = &space
 	a.Foe = &facts
 }
 
 // way is how far ally a has to go to stand within 5 feet of foe, or -1 when it can't:
-// it can't see the foe, something stands between them, or the foe frightens it.
+// it can't see the foe, something stands between them, the foe frightens it, or one of
+// them is up in the air and the ally doesn't fly.
 func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
 	feet := e.gap(a.ID, foe.ID)
 	if w := e.Enclosing(a.ID); w != nil && w.Facts().Rolls {
@@ -73,7 +74,11 @@ func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
 		e.conditionsOf(*a).CanApproach(foe.ID.String()) != "" {
 		return -1
 	}
-	return max(0, (feet-5+4)/5*5)
+	rise := e.rise(a.ID, foe.ID)
+	if rise > 5 && !e.flies(a) || e.adrift(a) != "" {
+		return -1
+	}
+	return max(0, (feet-5+4)/5*5, rise-5)
 }
 
 // Quarry is the foe that an ally with nobody to fight beside it goes to, and how far that
@@ -157,19 +162,28 @@ func (e *Encounter) CloseIn(dash bool) Closing {
 // advance moves an ally 5 feet along the line toward foe, or reports that a barrier stops
 // it.
 func (e *Encounter) advance(a *EncounterActor, foe uuid.UUID) bool {
-	from, to := e.DistanceTo(a.ID), e.DistanceTo(foe)
-	next := from + 5
-	if to < from {
+	from, to := e.GroundTo(a.ID), e.GroundTo(foe)
+	next := from
+	switch {
+	case e.gap(a.ID, foe) <= 5:
+	case to < from:
 		next = max(0, from-5)
+	default:
+		next = from + 5
 	}
 	space := *a.Foe.Space
-	space.DistanceFeet = &next
-	if e.step(a.ID, a.ID, &from, &space, false) != nil {
+	space.put(next, space.Rise)
+	if e.step(a.ID, a.ID, from, &space, false) != nil {
 		return false
 	}
 	facts := *a.Foe
 	facts.Space = &space
 	a.Foe = &facts
+	if up := e.HeightOf(foe) - a.Height; up > 5 {
+		e.setHeight(a.ID, a.Height+5)
+	} else if up < -5 {
+		e.setHeight(a.ID, a.Height-5)
+	}
 	return true
 }
 

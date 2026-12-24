@@ -182,7 +182,7 @@ func (e *Encounter) WalksThrough() bool {
 // Glaring is the Prismatic Wall that creature id is so near that its light can blind it,
 // or nil. Whether the creature sees it is not the wall's to say.
 func (e *Encounter) Glaring(id uuid.UUID) *Wall {
-	feet := e.DistanceTo(id)
+	feet := e.GroundTo(id)
 	if id == e.player().ID {
 		feet = 0
 	}
@@ -197,7 +197,7 @@ func (e *Encounter) Glaring(id uuid.UUID) *Wall {
 // LayersFrom is how far creature id is at most from the nearest Prismatic Wall in the
 // fight, or -1 when there is none.
 func (e *Encounter) LayersFrom(id uuid.UUID) int {
-	feet, least := max(0, e.DistanceTo(id)), -1
+	feet, least := max(0, e.GroundTo(id)), -1
 	if id == e.player().ID {
 		feet = 0
 	}

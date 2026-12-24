@@ -267,6 +267,8 @@ func brokenWall(m game.StoryMagic) string {
 // it.
 func wallBlows(encounter *combat.Encounter) []string {
 	switch {
+	case encounter.Disarmed(encounter.Active().ID):
+		return nil
 	case encounter.Foe != nil:
 		if id := combat.MeleeAttack(encounter.Foe); id != "" {
 			return encounter.Foe.ActionSequence(id, false)

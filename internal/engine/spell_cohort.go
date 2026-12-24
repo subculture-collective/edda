@@ -622,6 +622,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmDream(ctx, tx, campaignID, pc, plan, encounter, request.ActionID, r, srd521.SpellSaveDC(sheet), dice); err != nil {
 			return nil, err
 		}
+	case plan.Story != nil && plan.Story.Lift != nil:
+		ended, err := confirmLift(ctx, tx, campaignID, pc, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice)
+		if err != nil {
+			return nil, err
+		}
+		if ended {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
+		}
 	case plan.Story != nil:
 		if err := confirmStory(ctx, tx, campaignID, pc, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
 			return nil, err
