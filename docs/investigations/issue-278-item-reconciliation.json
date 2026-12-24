@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 277,
-   "supported": 170,
-   "partial": 66
+   "unavailable": 272,
+   "supported": 171,
+   "partial": 70
   },
   "mechanic_keys": {
-   "unavailable": 809,
-   "partial": 298,
-   "supported": 228
+   "unavailable": 798,
+   "partial": 307,
+   "supported": 230
   }
  },
  "deduplication": {
@@ -601,7 +601,6 @@
    "scope": "Evasion, Feather Falling, Free Action, Mind Shielding, Resistance, Warmth, Water Walking, Swimming and Regeneration on a worn, attuned ring.",
    "records": [
     "srd-5.2.1:content/items/ring-of-evasion/variant/standard",
-    "srd-5.2.1:content/items/ring-of-feather-falling/variant/standard",
     "srd-5.2.1:content/items/ring-of-free-action/variant/standard",
     "srd-5.2.1:content/items/ring-of-mind-shielding/variant/standard",
     "srd-5.2.1:content/items/ring-of-regeneration/variant/standard",
@@ -7216,7 +7215,29 @@
     "action.reaction",
     "save.dexterity-failure-becomes-success"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:WornRing",
+     "internal/rules/srd521/failed_save.go:ResolveFailedSave",
+     "internal/game/failed_save.go:EvasionRing",
+     "internal/engine/save_damage.go:resolveFailedSave"
+    ],
+    "tests": [
+     "internal/rules/srd521/rings_test.go:TestRingOfEvasionOnAFailedSave",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfEvasion"
+    ]
+   },
+   "gaps": [
+    "It answers only a declared save with a known DC outside encounters."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I28",
@@ -7237,13 +7258,27 @@
     "movement.fall-60-feet-per-round",
     "damage.no-falling-damage"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:WornRing",
+     "internal/rules/srd521/falling.go:ResolveFall",
+     "internal/game/fall.go:softLanding",
+     "internal/engine/fall.go:resolveDeclaredFall"
+    ],
+    "tests": [
+     "internal/rules/srd521/rings_test.go:TestRingOfFeatherFallingFall",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfFeatherFalling"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-free-action/variant/standard",
@@ -7259,7 +7294,28 @@
     "defense.magic-cannot-reduce-speed",
     "defense.magic-cannot-paralyze-or-restrain"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:WornRing",
+     "internal/rules/srd521/worn_effects.go:Unhindered",
+     "internal/engine/conditions.go:unhinderedNow"
+    ],
+    "tests": [
+     "internal/rules/srd521/rings_test.go:TestWornRing",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfFreeAction"
+    ]
+   },
+   "gaps": [
+    "It does not change overland travel through Difficult Terrain."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I28",
@@ -7392,7 +7448,28 @@
     "healing.regrow-body-part",
     "healing.requires-1-hit-point"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:WornRing",
+     "internal/rules/srd521/regeneration.go:Regenerate",
+     "internal/engine/regeneration.go:regenerate"
+    ],
+    "tests": [
+     "internal/rules/srd521/rings_test.go:TestRegenerate",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfRegeneration"
+    ]
+   },
+   "gaps": [
+    "Regrowing a lost body part is not played: Edda has no lost body parts."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I28",
@@ -7589,7 +7666,28 @@
     "damage.reduce-cold-by-2d8",
     "defense.unharmed-at-0-degrees-fahrenheit-or-lower"
    ],
-   "status": "unavailable",
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:WornRing",
+     "internal/rules/srd521/resistance.go:WarmCold",
+     "internal/engine/zero_hp.go:applyPlayerDamageWithMitigation"
+    ],
+    "tests": [
+     "internal/rules/srd521/rings_test.go:TestWarmCold",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfWarmth"
+    ]
+   },
+   "gaps": [
+    "Its comfort in extreme cold is not played: Edda has no extreme cold."
+   ],
+   "status": "partial",
    "owners": [
     {
      "item": "I28",
@@ -21090,13 +21188,11 @@
    ]
   },
   "damage.no-falling-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-feather-falling/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "damage.poison-2d10": {
    "status": "unavailable",
@@ -21180,7 +21276,7 @@
    ]
   },
   "damage.reduce-cold-by-2d8": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-warmth/variant/standard"
    ],
@@ -21455,7 +21551,7 @@
    ]
   },
   "defense.magic-cannot-paralyze-or-restrain": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-free-action/variant/standard"
    ],
@@ -21464,7 +21560,7 @@
    ]
   },
   "defense.magic-cannot-reduce-speed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-free-action/variant/standard"
    ],
@@ -21606,7 +21702,7 @@
    ]
   },
   "defense.unharmed-at-0-degrees-fahrenheit-or-lower": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-warmth/variant/standard"
    ],
@@ -22439,7 +22535,7 @@
    ]
   },
   "healing.1d6-every-10-minutes": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-regeneration/variant/standard"
    ],
@@ -22487,7 +22583,7 @@
    ]
   },
   "healing.regrow-body-part": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-regeneration/variant/standard"
    ],
@@ -22496,7 +22592,7 @@
    ]
   },
   "healing.requires-1-hit-point": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-regeneration/variant/standard"
    ],
@@ -26191,13 +26287,11 @@
    ]
   },
   "movement.fall-60-feet-per-round": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-feather-falling/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "movement.fall-when-ends-in-air": {
    "status": "supported",
@@ -26277,7 +26371,7 @@
    ]
   },
   "movement.ignore-difficult-terrain-cost": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-free-action/variant/standard"
    ],
@@ -27085,7 +27179,7 @@
    ]
   },
   "save.dexterity-failure-becomes-success": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ring-of-evasion/variant/standard"
    ],

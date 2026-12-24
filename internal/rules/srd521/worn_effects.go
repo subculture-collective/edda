@@ -26,7 +26,12 @@ const (
 	LuckstoneID          = "stone-of-good-luck-luckstone"
 	MithralArmorID       = "mithral-armor"
 	PeriaptAgainstPoison = "periapt-of-proof-against-poison"
+	RingOfEvasionID      = "ring-of-evasion"
+	RingOfFeatherFallID  = "ring-of-feather-falling"
+	RingOfFreeActionID   = "ring-of-free-action"
+	RingOfRegenerationID = "ring-of-regeneration"
 	RingOfSwimmingID     = "ring-of-swimming"
+	RingOfWarmthID       = "ring-of-warmth"
 	RobeOfStarsID        = "robe-of-stars"
 	SentinelShieldID     = "sentinel-shield"
 
@@ -56,6 +61,12 @@ func init() {
 		BroochOfShieldingID:  {attune: true, damage: "force", gives: "Resistance to Force damage while you wear it"},
 		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", gives: "Resistance to Cold damage while you wear them; walking on ice and bearing extreme cold are not played yet"},
 		RobeOfStarsID:        {attune: true, saves: 1, gives: "+1 to saving throws while you wear it; its stars and its way to the Astral Plane are not played yet"},
+
+		RingOfEvasionID:      {attune: true, charges: recharge{max: 3, die: 3}, gives: "when you fail a Dexterity saving throw while you wear it, you can take a Reaction and spend 1 of its 3 charges to succeed instead; it regains 1d3 each dawn"},
+		RingOfFeatherFallID:  {attune: true, gives: "you take no damage from falling while you wear it: you descend 60 feet each round"},
+		RingOfFreeActionID:   {attune: true, gives: "Difficult Terrain costs you no extra movement while you wear it, and magic can neither reduce your Speeds nor give you the Paralyzed or Restrained condition"},
+		RingOfRegenerationID: {attune: true, gives: "you regain 1d6 Hit Points every 10 minutes while you wear it, if you have at least 1 Hit Point; regrowing a lost body part is not played yet"},
+		RingOfWarmthID:       {attune: true, gives: "it takes 2d8 from any Cold damage dealt to you while you wear it; bearing extreme cold is not played yet"},
 
 		SentinelShieldID:   {advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while you hold it"},
 		ElvenChainID:       {armorClass: 1, trained: true, gives: "+1 to Armor Class while you wear it, and you count as trained with it"},
@@ -132,20 +143,48 @@ func (s *CharacterSheet) ItemAdvantage(roll string) (Term, bool) {
 // character into a normal hit, or "".
 func (s *CharacterSheet) NoCriticalHits() string { return s.noCritical }
 
-// WornImmunity names the worn item that makes the character immune to a damage
-// type or a condition, or "". What merged into a Wild Shape form has no effect.
-func WornImmunity(stats []byte, to string, now int) string {
+// wornNow is the first worn item that matches and gives its benefit at campaign
+// second now. What merged into a Wild Shape form has no effect.
+func wornNow(stats []byte, now int, matches func(wornItem) bool) (wornItem, bool) {
+	if !json.Valid(stats) {
+		return wornItem{}, false
+	}
 	items, err := readWornItems(stats)
 	if err != nil || len(items) == 0 || ActiveWildShape(readBuild(stats), now) != nil {
-		return ""
+		return wornItem{}, false
 	}
 	w := readWearing(stats)
-	for _, i := range items {
-		if i.on(w) && slices.Contains(i.effect.immune, to) {
-			return i.Name
-		}
+	if at := slices.IndexFunc(items, func(i wornItem) bool { return i.on(w) && matches(i) }); at >= 0 {
+		return items[at], true
 	}
-	return ""
+	return wornItem{}, false
+}
+
+// WornImmunity names the worn item that makes the character immune to a damage
+// type or a condition, or "".
+func WornImmunity(stats []byte, to string, now int) string {
+	item, _ := wornNow(stats, now, func(i wornItem) bool { return slices.Contains(i.effect.immune, to) })
+	return item.Name
+}
+
+// WornRing is the item record and the name of a worn ring of the family that
+// works now, or "".
+func WornRing(stats []byte, family string, now int) (id, name string) {
+	item, _ := wornNow(stats, now, func(i wornItem) bool { return i.Family == family })
+	return item.id, item.Name
+}
+
+// Unhindered reports a character whom Difficult Terrain doesn't slow, whose
+// Speeds no magic reduces and whom no magic paralyzes or restrains: one under a
+// live Freedom of Movement, or with a Ring of Free Action on. byRing says only
+// the ring does it, which gives neither the spell's Swim Speed nor its escape
+// from a nonmagical restraint.
+func Unhindered(stats []byte, now int) (free, byRing bool) {
+	if spell, err := DecodeFreedomOfMovement(stats); err == nil && spell.Live(now) {
+		return true, false
+	}
+	ring, _ := WornRing(stats, RingOfFreeActionID, now)
+	return ring != "", ring != ""
 }
 
 // WornDarkvision is the feet worn items add to the character's Darkvision.

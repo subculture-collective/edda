@@ -38,10 +38,10 @@ type MissileClock struct {
 	Ruling MissileDawn
 }
 
-// RechargingItems are the ids and the catalogue identities of the items that
-// regain charges at dawn.
-func RechargingItems() (ids, identities []string) {
-	ids = srd521.RechargingItems()
+// ClockItems are the ids and the catalogue identities of the items that change
+// as campaign time passes.
+func ClockItems() (ids, identities []string) {
+	ids = srd521.ClockItems()
 	for _, id := range ids {
 		identities = append(identities, srd521.EquipmentIdentityForSlug(id))
 	}
@@ -56,7 +56,7 @@ func bindMissileClock(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, 
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	ids, identities := RechargingItems()
+	ids, identities := ClockItems()
 	rows, err := db.Query(ctx, `SELECT id,player_character_id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity=1 AND (properties->>'srd521_id'=ANY($2) OR properties->>'srd521_item'=ANY($3)) ORDER BY id`+suffix, campaign, ids, identities)
 	if err != nil {
 		return err

@@ -587,7 +587,7 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 // applied. A web or another magical effect is not one.
 func (e *Encounter) FreeEscapable() *srd521.ConditionInstance {
 	a := e.Active()
-	if !a.FreeMovement {
+	if !a.FreeMovement || a.RingFree {
 		return nil
 	}
 	for _, i := range a.Instances {

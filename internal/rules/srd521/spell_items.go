@@ -219,11 +219,15 @@ func IsItemPower(id string) bool { _, ok := itemPowers[id]; return ok }
 // IsSpellItem reports an item that casts spells.
 func IsSpellItem(id string) bool { _, ok := spellItems[id]; return ok }
 
-// rechargeOf is what the item holds and regains: a spell item, or the Wand of
-// Magic Missiles, whose charges nobody is attuned to know.
+// rechargeOf is what the item holds and regains: a spell item, a Ring of
+// Evasion, or the Wand of Magic Missiles, whose charges nobody is attuned to
+// know.
 func rechargeOf(id string) recharge {
 	if id == MissileWandID {
 		return wandCharges
+	}
+	if worn := wornEffects[id].charges; worn.max > 0 {
+		return worn
 	}
 	return spellItems[id].recharge
 }
@@ -236,9 +240,10 @@ func (i spellItem) daily() bool {
 // SpellItems are the ids of the items that cast spells.
 func SpellItems() []string { return slices.Sorted(maps.Keys(spellItems)) }
 
-// RechargingItems are the ids of the items a dawn changes the same way.
-func RechargingItems() []string {
-	return append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID)
+// ClockItems are the ids of the items that campaign time changes: those a dawn
+// recharges, and the Ring of Regeneration.
+func ClockItems() []string {
+	return append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, RingOfEvasionID, RingOfRegenerationID)
 }
 
 // MaxCharges is how many charges the item holds, or 0 for an item with none.
@@ -248,7 +253,7 @@ func MaxCharges(id string) int { return rechargeOf(id).max }
 // attuned to it. Nobody else knows: most is then 0.
 func KnownCharges(properties []byte) (charges *int, most int) {
 	item, ok := ReadMagicItem(properties)
-	if !ok || !item.Attuned || !IsSpellItem(item.Family) || MaxCharges(item.Family) == 0 {
+	if !ok || !item.Attuned || item.Family == MissileWandID || MaxCharges(item.Family) == 0 {
 		return nil, 0
 	}
 	record, ok := DecodeItemRecord("", properties, true, false)

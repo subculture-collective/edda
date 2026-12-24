@@ -196,7 +196,7 @@ func ApplyMovementRuling(pc domain.PlayerCharacter, e *combat.Encounter, intent 
 		matching = speed
 	case "swim":
 		matching = sheet.SwimSpeed
-		if form := ActiveAlterSelf(pc.Stats, pc.ID, now); actor.FreeMovement || (form != nil && form.Choice == srd521.AlterSelfAquatic) {
+		if form := ActiveAlterSelf(pc.Stats, pc.ID, now); actor.FreeMovement && !actor.RingFree || (form != nil && form.Choice == srd521.AlterSelfAquatic) {
 			matching = speed
 		}
 	}

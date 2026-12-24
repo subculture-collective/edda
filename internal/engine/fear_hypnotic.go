@@ -232,7 +232,7 @@ func confirmSlow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			encounter.AddTurnEffect(combat.TurnEffect{ID: cast, Kind: combat.TurnEffectSlow, Spell: srd521.SlowSpell, CasterID: pc.ID, TargetID: t.ID, At: combat.TurnEnd, Ability: "wisdom", DC: dc, Concentration: true}, srd521.EncounterRoundsPerMinute)
 			outcome = saveWord(false, "wisdom") + ": it takes a -2 penalty to Armor Class and Dexterity saving throws, can't take Reactions and can make only one attack with its Attack action while you concentrate, up to 1 minute"
 			if a.FreeMovement {
-				outcome += "; Freedom of Movement keeps its Speed from being reduced"
+				outcome += "; magic can't reduce its Speed"
 			} else {
 				a.SlowSpell = true
 				outcome += "; its Speed is halved"

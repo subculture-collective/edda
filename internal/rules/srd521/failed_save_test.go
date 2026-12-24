@@ -13,18 +13,18 @@ func TestBardicInspirationDieOnAFailedSave(t *testing.T) {
 	effect := SaveDamage{Ability: "dexterity", DC: 15, DCKnown: true, DamageType: "fire", DiceCount: 2, DieSides: 6}
 	sheet := resourceBuild(t, "bard", 3, 10).sheet()
 	held := &HeldInspiration{Die: 8, GivenBy: "bard-1", GivenAt: 100, ExpiresAt: 100 + BardicInspirationSeconds}
-	if got := FailedSaveOptions(sheet, held, 200); !slices.Equal(got, []string{FailedSaveInspiration, FailedSaveAccept}) {
+	if got := FailedSaveOptions(sheet, held, 200, nil); !slices.Equal(got, []string{FailedSaveInspiration, FailedSaveAccept}) {
 		t.Fatalf("options: %v", got)
 	}
 	r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{6, 5, 8})
 	if err != nil || r.Check.Total != 12 {
 		t.Fatalf("save: %+v %v", r, err)
 	}
-	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, held, 200))
+	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, held, 200, nil))
 	if !ok {
 		t.Fatal("no window")
 	}
-	got, err := ResolveFailedSave(sheet, *w, FailedSaveInspiration, Conditions{}, "", held, 200, &zeroFaces{5})
+	got, err := ResolveFailedSave(sheet, *w, FailedSaveInspiration, Conditions{}, "", held, 200, nil, &zeroFaces{5})
 	if err != nil || got.Outcome != "success" || got.Check.Total != 17 || got.Inspiration == nil || got.Inspiration.Roll != 5 || got.Inspiration.Original != 12 || got.Inspiration.Die != 8 || got.SaveDamage != 5 {
 		t.Fatalf("success: %+v %+v %v", got, got.Inspiration, err)
 	}
@@ -32,22 +32,22 @@ func TestBardicInspirationDieOnAFailedSave(t *testing.T) {
 		t.Errorf("narrative: %s", got.Narrative("Mira"))
 	}
 	// A die that leaves the total short keeps the failure; it is still spent.
-	if got, err = ResolveFailedSave(sheet, *w, FailedSaveInspiration, Conditions{}, "", held, 200, &zeroFaces{2}); err != nil || got.Outcome != "failure" || got.Check.Total != 14 || got.SaveDamage != 11 {
+	if got, err = ResolveFailedSave(sheet, *w, FailedSaveInspiration, Conditions{}, "", held, 200, nil, &zeroFaces{2}); err != nil || got.Outcome != "failure" || got.Check.Total != 14 || got.SaveDamage != 11 {
 		t.Fatalf("short: %+v %v", got, err)
 	}
 	// An expired die is gone: no option, and only accepting remains.
 	expired := held.ExpiresAt
-	if FailedSaveOptions(sheet, held, expired) != nil {
+	if FailedSaveOptions(sheet, held, expired, nil) != nil {
 		t.Fatal("an expired die offered")
 	}
-	if _, err := ResolveFailedSave(sheet, *w, FailedSaveInspiration, Conditions{}, "", held, expired, &zeroFaces{5}); err == nil {
+	if _, err := ResolveFailedSave(sheet, *w, FailedSaveInspiration, Conditions{}, "", held, expired, nil, &zeroFaces{5}); err == nil {
 		t.Fatal("an expired die rolled")
 	}
-	if got, err = ResolveFailedSave(sheet, *w, FailedSaveAccept, Conditions{}, "", nil, expired, nil); err != nil || got.Outcome != "failure" || got.SaveDamage != 11 {
+	if got, err = ResolveFailedSave(sheet, *w, FailedSaveAccept, Conditions{}, "", nil, expired, nil, nil); err != nil || got.Outcome != "failure" || got.SaveDamage != 11 {
 		t.Fatalf("accept: %+v %v", got, err)
 	}
 	// No die held, no other feature: no window opens, so damage applies at once.
-	if FailedSaveOptions(sheet, nil, 200) != nil {
+	if FailedSaveOptions(sheet, nil, 200, nil) != nil {
 		t.Fatal("a window without a feature")
 	}
 	if _, ok := OpenFailedSave(r, "c1", "s1", nil); ok {
@@ -62,7 +62,7 @@ func TestDecodeFailedSaveIsStrict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, nil, 0))
+	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, nil, 0, nil))
 	if !ok {
 		t.Fatal("no window")
 	}

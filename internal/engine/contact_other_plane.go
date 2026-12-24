@@ -84,7 +84,7 @@ func confirmContactOtherPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID
 	} else {
 		held, err := srd521.DecodeHeldInspiration(row.Stats)
 		heroic, heroicErr := srd521.DecodeHeroicInspiration(row.Stats)
-		if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, r.TimeAfter)) > 0 {
+		if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, r.TimeAfter, nil)) > 0 {
 			return ErrActionRefresh
 		}
 		bless, err := game.BlessCastID(ctx, tx, campaign, pc.ID, r.TimeAfter)

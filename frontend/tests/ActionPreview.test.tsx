@@ -820,6 +820,14 @@ it('offers Improve Fate, not a Reaction, for a hit waiting for Boon of Fate', as
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-improve-fate', entry_id: 'penalty' });
 });
+it('offers a worn Ring of Evasion on the failed save it can answer', () => {
+  const save = (ring?: string) => ({ ...sheet, failed_save: { ability: 'dexterity', total: 9, dc: 15, ring } }) as unknown as CharacterSheetProjection;
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="ring-save" actorId="hero" sheet={save('Ring of Evasion')} /></QueryClientProvider>);
+  expect(screen.getByRole('option', { name: 'Succeed with my Ring of Evasion (Reaction, 1 charge)' })).toHaveValue('failed-save-choice:ring-of-evasion');
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="no-ring-save" actorId="hero" sheet={save()} /></QueryClientProvider>);
+  expect(screen.queryByRole('option', { name: /Ring of Evasion/ })).not.toBeInTheDocument();
+});
 it('offers Improve Fate on a failed save only while its use is left', () => {
   const failed = { failed_save: { ability: 'constitution', total: 14, dc: 19 } };
   const left = { ...sheet, ...failed, resources: [{ id: 'improve-fate', label: 'Improve Fate', current: 1, maximum: 1, source_id: 's' }] } as unknown as CharacterSheetProjection;

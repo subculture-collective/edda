@@ -47,6 +47,9 @@ type Fall struct {
 	// FeatherFall is a live Feather Fall: the faller lands without damage.
 	FeatherFall         bool
 	ExtendedFeatherFall bool
+	// Ring names the worn Ring of Feather Falling, which softens a fall from any
+	// height.
+	Ring string
 }
 
 // FallReceipt is the player-visible, inspectable result of one fall.
@@ -60,6 +63,8 @@ type FallReceipt struct {
 	Halved       bool   `json:"halved"`
 	// FeatherFall marks a fall a live Feather Fall softened: no dice are rolled.
 	FeatherFall bool `json:"feather_fall,omitempty"`
+	// Ring names the worn ring that softened it instead.
+	Ring string `json:"ring,omitempty"`
 	// SlowFall is the damage Slow Fall\'s Reaction took away, before Resistance.
 	SlowFall int `json:"slow_fall,omitempty"`
 	// Damage is what the faller takes, after halving and any Resistance.
@@ -86,6 +91,14 @@ func ResolveFall(f Fall, dice Dice) (*FallReceipt, error) {
 		return nil, fmt.Errorf("unsupported fall")
 	}
 	r := &FallReceipt{RulesVersion: "srd-5.2.1", HeightFeet: f.HeightFeet, Landing: f.Landing, DiceCount: FallDice(f.HeightFeet), Dice: []int{}, Halved: f.Halved, DamageType: "bludgeoning", HPBefore: f.HP, ProneBefore: f.ProneBefore, SourceIDs: []string{fallSourceID}}
+	if f.Ring != "" {
+		if f.Halved || f.SlowFall > 0 {
+			return nil, fmt.Errorf("unsupported fall")
+		}
+		r.Ring, r.HPAfter, r.ProneAfter = f.Ring, f.HP, f.ProneBefore
+		r.SourceIDs = append(r.SourceIDs, itemIdentityPrefix+RingOfFeatherFallID)
+		return r, nil
+	}
 	if f.FeatherFall {
 		// The faller descends 60 feet each round and lands before the spell
 		// ends: no falling damage, so no dice and no Prone from the fall.

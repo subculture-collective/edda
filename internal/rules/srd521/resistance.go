@@ -156,9 +156,11 @@ type ResistanceReceipt struct {
 	SourceIDs    []string         `json:"source_ids"`
 	// Reduced is the Resistance cantrip's reduction of this instance, and
 	// Shared the account of Warding Bond dealing it to the bond's caster.
-	Reduced  *DamageReduction `json:"reduced,omitempty"`
-	Shared   string           `json:"shared,omitempty"`
-	OilExtra int              `json:"oil_extra,omitempty"`
+	Reduced *DamageReduction `json:"reduced,omitempty"`
+	// Warmed is what a Ring of Warmth took from the Cold damage.
+	Warmed   *RingReduction `json:"warmed,omitempty"`
+	Shared   string         `json:"shared,omitempty"`
+	OilExtra int            `json:"oil_extra,omitempty"`
 }
 
 // DamageReduction is the 1d4 the Resistance cantrip took from damage of its
@@ -169,6 +171,56 @@ type DamageReduction struct {
 	Die        int    `json:"die"`
 	Before     int    `json:"before"`
 	After      int    `json:"after"`
+}
+
+// RingReduction is the 2d8 a Ring of Warmth took from Cold damage, before any
+// halving.
+type RingReduction struct {
+	Item   string `json:"item"`
+	Dice   []int  `json:"dice"`
+	Before int    `json:"before"`
+	After  int    `json:"after"`
+}
+
+// WarmCold rolls what the worn Ring of Warmth takes from the Cold damage among
+// the parts of one instance and takes it. With no Cold damage it rolls nothing.
+func WarmCold(ring string, parts []DamagePart, dice Dice) (*RingReduction, error) {
+	cold := 0
+	for _, p := range parts {
+		if p.Type == "cold" {
+			cold += p.Amount
+		}
+	}
+	if ring == "" || cold <= 0 {
+		return nil, nil
+	}
+	rolls, total, err := RollCohortDice(2, 8, dice)
+	if err != nil {
+		return nil, err
+	}
+	for i := range parts {
+		if parts[i].Type == "cold" {
+			taken := min(total, parts[i].Amount)
+			parts[i].Amount, total = parts[i].Amount-taken, total-taken
+		}
+	}
+	return &RingReduction{Item: ring, Dice: rolls, Before: cold, After: max(0, cold-rolls[0]-rolls[1])}, nil
+}
+
+// WithWarmth records a Ring of Warmth's reduction on the damage receipt, making
+// one when nothing was halved. after is the damage finally taken.
+func WithWarmth(r *ResistanceReceipt, warmed *RingReduction, after int) *ResistanceReceipt {
+	if warmed == nil {
+		return r
+	}
+	if r == nil {
+		r = &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: after, After: after, Applied: []ResistedDamage{}}
+	}
+	r.Before += warmed.Before - warmed.After
+	r.Warmed = warmed
+	r.Reason = strings.TrimSpace(fmt.Sprintf("%s takes %d (2d8) from Cold damage, %d to %d. %s", warmed.Item, warmed.Dice[0]+warmed.Dice[1], warmed.Before, warmed.After, r.Reason))
+	r.SourceIDs = append(r.SourceIDs, itemIdentityPrefix+RingOfWarmthID)
+	return r
 }
 
 // WithReduction records a reduction on the damage receipt, making one when

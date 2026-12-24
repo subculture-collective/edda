@@ -87,6 +87,7 @@ export interface ResistanceReceipt {
   rules_version: string; before: number; after: number; reason: string; source_ids: string[];
   reduced?: { cast_id: string; damage_type: string; die: number; before: number; after: number };
   shared?: string;
+  warmed?: { item: string; dice: number[]; before: number; after: number };
   applied: { damage_type: string; before: number; after: number; resistance_id: string; source: string; origin: string }[];
 }
 // A server-declared saving throw for half damage. dc is absent when unknown to the player.
@@ -103,6 +104,8 @@ export interface SaveDamageReceipt {
   stroke_of_luck?: { original: CheckReceipt };
   /** A Bardic Inspiration die added to the failed save; `check` holds the new total. */
   bardic_inspiration?: { die: number; roll: number; original: number; total: number };
+  /** A failed save a worn Ring of Evasion turned into a success. */
+  ring?: { item: string; charge: { conserved?: boolean }; before: number; after: number };
   /** The choices of a failed save whose damage waits; no damage applied yet. */
   waiting?: string[];
   concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
@@ -209,7 +212,9 @@ export interface ZeroHPReceipt {
 }
 export interface FallReceipt {
  rules_version: string; height_feet: number; landing: 'solid' | 'water';
- dice_count: number; dice: number[]; rolled: number; halved: boolean; slow_fall?: number; damage: number; damage_type: string;
+ dice_count: number; dice: number[]; rolled: number; halved: boolean; slow_fall?: number; feather_fall?: boolean;
+ /** The worn Ring of Feather Falling that softened the fall. */
+ ring?: string; damage: number; damage_type: string;
  hp_before: number; hp_after: number; prone_before: boolean; prone_after: boolean;
  resistance?: ResistanceReceipt;
  water_check?: CheckReceipt; concentration?: EffectReceipt; zero_hp?: ZeroHPReceipt; source_ids: string[];
@@ -304,7 +309,7 @@ export interface CharacterSheetProjection {
   temporary_hp?: number;
   exhaustion?: number;
   temporary_hp_offer?: number;
-  failed_save?: { ability: string; total: number; dc: number };
+  failed_save?: { ability: string; total: number; dc: number; ring?: string };
   fly_speed?: number;
   // Trusted size, one category larger while an Enlarge lasts; the live Enlarge cast.
   size?: string;

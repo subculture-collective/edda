@@ -75,6 +75,13 @@ func TestSlowHalvesSpeedTakesArmorAndDropsReactions(t *testing.T) {
 	if !e.Slowed(n) || e.ArmorPenalty(n) != srd521.SlowArmorPenalty || e.CanOpportunityAttack(n) || actorSpeed(*foe) != 15 {
 		t.Fatalf("slowed: %v %d %v %d", e.Slowed(n), e.ArmorPenalty(n), e.CanOpportunityAttack(n), actorSpeed(*foe))
 	}
+	// Magic can't reduce the Speed of a creature under Freedom of Movement or
+	// with a Ring of Free Action on.
+	foe.FreeMovement = true
+	if actorSpeed(*foe) != 30 {
+		t.Fatalf("unhindered, but at %d feet", actorSpeed(*foe))
+	}
+	foe.FreeMovement = false
 	// The player is not slowed by a record on the foe.
 	if e.Slowed(p) || e.ArmorPenalty(p) != 0 {
 		t.Fatal("Slow leaked to the caster")

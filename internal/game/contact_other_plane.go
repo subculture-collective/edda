@@ -106,7 +106,7 @@ func prepareContact(pc domain.PlayerCharacter, plan *CohortPlan, now int) (strin
 	}
 	held, err := srd521.DecodeHeldInspiration(pc.Stats)
 	heroic, heroicErr := srd521.DecodeHeroicInspiration(pc.Stats)
-	if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, now+contactCastSeconds(plan.Choice))) > 0 {
+	if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, now+contactCastSeconds(plan.Choice), nil)) > 0 {
 		return "Contact Other Plane is unavailable with unresolved optional failed-save features.", nil
 	}
 	return "", nil

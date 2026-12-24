@@ -264,6 +264,14 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if err != nil {
 		return nil, err
 	}
+	parts := append([]srd521.DamagePart{part}, extra...)
+	var warmed *srd521.RingReduction
+	if !shared {
+		_, ring := srd521.WornRing(stats, srd521.RingOfWarmthID, now)
+		if warmed, err = srd521.WarmCold(ring, parts, dice); err != nil {
+			return nil, err
+		}
+	}
 	var resistances []srd521.ResistanceSource
 	// An Aura of Life keeps the maximum, so a drain cannot take it to 0.
 	auraKeepsMaximum := false
@@ -343,11 +351,11 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if srd521.IgnoresResistance(source) {
 		resistances = nil
 	}
-	damage, resisted, err := srd521.ApplyResistance(resistances, append([]srd521.DamagePart{part}, extra...)...)
+	damage, resisted, err := srd521.ApplyResistance(resistances, parts...)
 	if err != nil {
 		return nil, err
 	}
-	resisted = srd521.WithReduction(resisted, reduction, damage)
+	resisted = srd521.WithReduction(srd521.WithWarmth(resisted, warmed, damage), reduction, damage)
 	for _, i := range immune {
 		if resisted == nil {
 			resisted = i

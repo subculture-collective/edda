@@ -627,7 +627,7 @@ func TestRechargeItems(t *testing.T) {
 			t.Errorf("%s: %v %+v", name, err, got)
 		}
 	}
-	if ids := RechargingItems(); slices.Contains(ids, ChimeOfOpeningID) || slices.Contains(ids, CrystalBallID) || !slices.Contains(ids, CircletOfBlastingID) || !slices.Contains(ids, MissileWandID) {
+	if ids := ClockItems(); slices.Contains(ids, ChimeOfOpeningID) || slices.Contains(ids, CrystalBallID) || !slices.Contains(ids, CircletOfBlastingID) || !slices.Contains(ids, MissileWandID) {
 		t.Errorf("a dawn changes %v", ids)
 	}
 }

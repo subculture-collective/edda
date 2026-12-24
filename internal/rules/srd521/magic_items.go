@@ -79,6 +79,8 @@ type wornEffect struct {
 	// light armor asks for no Strength and is quiet, trained armor needs no
 	// training, and noCritical armor turns a Critical Hit into a normal one.
 	light, trained, noCritical bool
+	// charges are what it holds for what it does.
+	charges recharge
 	// gives says what it does, where the rest of this record doesn't.
 	gives string
 }

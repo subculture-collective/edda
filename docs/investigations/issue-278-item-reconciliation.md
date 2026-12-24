@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 170 | 66 | 277 | 513 |
-| Mechanic keys | 228 | 298 | 809 | 1,335 |
+| Variants | 171 | 70 | 272 | 513 |
+| Mechanic keys | 230 | 307 | 798 | 1,335 |
 
 What runs today:
 
@@ -84,8 +84,8 @@ What runs today:
     Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
     Staffs of Fire and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helm of Comprehending
-    Languages, Medallion of Thoughts, Rings of Animal Influence, Swimming and Water
-    Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
+    Languages, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,
+    Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
     Elvenkind, Eyes of the Eagle, Gloves of Thievery, Goggles of Night, the
     Luckstone, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
     Nine Lives Stealer, Scimitar of Speed, the Swords of Life Stealing and Wounding,
@@ -102,6 +102,9 @@ What runs today:
     of Shielding, Periapt of Proof against Poison, Robe of Stars, and the Ioun
     Stones of Agility, Awareness, Insight, Intellect, Leadership, Protection and
     Strength;
+  - partial because they are rings that miss a case: Evasion (declared saves outside
+    encounters only), Free Action (not in overland travel), Regeneration (no lost
+    body parts) and Warmth (no extreme cold);
   - partial because they are weapons that lack one of their properties: Defender,
     Flame Tongue, Frost Brand, Holy Avenger, Mace of Disruption, Sword of Sharpness,
     Vorpal Sword and Weapon of Warning;

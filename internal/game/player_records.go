@@ -65,6 +65,7 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.InstantSummonsObjectKey)
 	delete(fields, srd521.InstantSummonsGemKey)
 	delete(fields, srd521.ScriptItemKey)
+	delete(fields, srd521.ItemRegeneratedKey)
 	// Only whoever is attuned to an item knows its charges.
 	if item, ok := srd521.ReadMagicItem(raw); ok && (srd521.MaxCharges(item.Family) > 0 || srd521.IsSpellItem(item.Family)) {
 		if !item.Attuned {

@@ -2989,6 +2989,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(recharges) > 0 && !(prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
 			payload["missile_recharges"] = recharges
 		}
+		regenerated, err := regenerate(ctx, tx, campaignID, encounter, dice)
+		if err != nil {
+			return nil, err
+		}
+		if len(regenerated) > 0 {
+			payload["regeneration"] = regenerated
+			for _, r := range regenerated {
+				narrative += r.Note()
+			}
+		}
 	}
 	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell {
 		r, ok := receipt.(*srd521.CohortCastReceipt)
