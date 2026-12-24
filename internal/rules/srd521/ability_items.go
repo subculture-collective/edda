@@ -169,7 +169,7 @@ func DecodeStudied(stats []byte) ([]Studied, error) {
 		return nil, nil
 	}
 	if err := json.Unmarshal(stats, &envelope); err != nil {
-		return nil, fmt.Errorf("invalid studied books")
+		return nil, fmt.Errorf("invalid SRD build data")
 	}
 	for _, s := range envelope.Studied {
 		if abilityBooks[s.Item] == "" || s.Raised < 1 || s.Raised > bookRaise {
