@@ -60,6 +60,13 @@ var spellComponents = []SpellComponent{
 	{ID: PlatinumRingID, Name: "Platinum ring", MinGP: PlatinumRingMinGP, Valuable: true},
 	{ID: ClairvoyanceEyeID, Name: "Glass eye", MinGP: ClairvoyanceFocusGP, Valuable: true, Single: true},
 	{ID: ClairvoyanceHornID, Name: "Jeweled horn", MinGP: ClairvoyanceFocusGP, Valuable: true, Single: true},
+	{ID: GoldDustID, Name: "Gold dust", MinGP: ArcaneLockDustMinGP, Valuable: true, aliases: []string{"Powdered gold"}},
+	{ID: GemDustID, Name: "Gem dust", MinGP: SequesterDustMinGP, Valuable: true, aliases: []string{"Powdered gems"}},
+	{ID: MiniatureDoorID, Name: "Miniature door", MinGP: MansionDoorMinGP, Valuable: true},
+	{ID: AgateID, Name: "Agate", MinGP: AwakenAgateMinGP, Valuable: true},
+	{ID: DivinationToolsID, Name: "Divination tools", MinGP: FindPathToolsMinGP, aliases: []string{"Set of divination tools", "Divination runes"}},
+	{ID: RareChestID, Name: "Rare chest", MinGP: SecretChestMinGP, Valuable: true, Single: true, aliases: []string{"Exquisite chest", "Chest of rare materials"}},
+	{ID: ChestReplicaID, Name: "Miniature chest", MinGP: SecretChestReplicaGP, Valuable: true, Single: true, aliases: []string{"Replica chest", "Chest replica", "Tiny replica chest"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
 
@@ -103,6 +110,12 @@ var spellComponentNeeds = map[string][]componentNeed{
 	WardingBondSpell:        {{PlatinumRingID, PlatinumRingMinGP, 2}},
 	ClairvoyanceSpell:       {{ClairvoyanceEyeID, ClairvoyanceFocusGP, 1}, {ClairvoyanceHornID, ClairvoyanceFocusGP, 1}},
 	ScryingSpell:            {{ScryingFocusID, ScryingFocusGP, 1}},
+	ArcaneLockSpell:         {{GoldDustID, ArcaneLockDustMinGP, 1}},
+	SequesterSpell:          {{GemDustID, SequesterDustMinGP, 1}},
+	MagnificentMansion:      {{MiniatureDoorID, MansionDoorMinGP, 1}},
+	AwakenSpell:             {{AgateID, AwakenAgateMinGP, 1}},
+	FindThePathSpell:        {{DivinationToolsID, FindPathToolsMinGP, 1}},
+	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 
 func spellComponent(id string) (SpellComponent, bool) {

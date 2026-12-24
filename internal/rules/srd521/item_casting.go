@@ -321,9 +321,14 @@ func addFollowUps(casting *Spellcasting, id string) {
 	if !ok || !HasLaterUses(spell) {
 		return
 	}
-	later := slices.DeleteFunc(slices.Clone(spell.Choices()), func(o SpellChoice) bool { return !laterChoice(o.ID) })
+	listFollowUps(casting, spell, slices.DeleteFunc(slices.Clone(spell.Choices()), func(o SpellChoice) bool { return !laterChoice(o.ID) }))
+}
+
+// listFollowUps adds later uses to the spell on the sheet, or lists the spell
+// with nothing but them.
+func listFollowUps(casting *Spellcasting, spell CohortSpell, later []SpellChoice) {
 	for i, listed := range casting.Spells {
-		if listed.ID != id {
+		if listed.ID != spell.ID {
 			continue
 		}
 		choices := slices.Clone(listed.Choices)

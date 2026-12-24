@@ -132,7 +132,7 @@ func metamagicEligible(option string, cast MetamagicCast) string {
 // encounter timers; a catalogue duration alone must not authorize extension.
 func extendedConcentrationOwned(spell CohortSpell) bool {
 	switch spell.ID {
-	case BlurSpell, FogCloudSpell:
+	case BlurSpell, FogCloudSpell, ControlWeatherSpell, MoveEarthSpell, FindThePathSpell:
 		return spell.Concentration >= 60
 	}
 	return false

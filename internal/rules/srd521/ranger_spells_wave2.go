@@ -160,10 +160,13 @@ func (s CohortSpell) CastingFor(choice string) string {
 	if (s.ID == SpiritualWeaponSpell || s.ID == HeatMetalSpell) && choice == CohortRepeat || Compels(choice) {
 		return CastingBonusAction
 	}
+	if choice == StoryRecall || choice == StoryHide {
+		return CastingAction
+	}
 	if (s.ID == ProduceFlameSpell && choice == FlameAttack) || choice == CohortRepeat || choice == CohortFamiliarDismiss || choice == CohortFamiliarDismissForever || choice == CohortFamiliarReappear {
 		return CastingAction
 	}
-	if choice == CohortFamiliarSenses || choice == ArcaneSwordRepeat || choice == DancingLightsMove || choice == ClairvoyanceSwitch || choice == ArcaneEyeMove {
+	if choice == CohortFamiliarSenses || choice == ArcaneSwordRepeat || choice == DancingLightsMove || choice == ClairvoyanceSwitch || choice == ArcaneEyeMove || choice == StoryCommand {
 		return CastingBonusAction
 	}
 	return s.Casting
