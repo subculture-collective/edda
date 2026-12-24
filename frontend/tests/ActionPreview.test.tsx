@@ -213,6 +213,23 @@ it('offers magic item use and attunement and confirms without a target', async (
  expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({intent:{kind:'item-use',entry_id:'wand'}});
 });
 
+it('asks which weapon an Oil of Sharpness coats', async () => {
+  const oil = { id: 'oil', campaign_id: 'healing', name: 'Oil of Sharpness', description: '', rarity: 'very rare', item_type: 'consumable', properties: {}, magic_item: { id: 'oil-of-sharpness', gives: 'a +3 weapon', usable: true }, equipped: false, quantity: 1 } as unknown as ItemResponse;
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([oil]);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'item-use', entry_id: 'oil' }, source_ids: ['srd-5.2.1:content/items/oil-of-sharpness'], modifier: undefined, targets: [{ id: 'spear', label: 'Spear' }, { id: 'sword', label: 'Longsword' }], options: ['Coat a weapon with the Oil of Sharpness, which takes 1 minute.'], costs: [{ resource_id: 'campaign-minute', amount: 1 }], cost_status: 'fixture-only' });
+  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'saved', turn_number: 2, narrative: 'The Longsword is now a +3 weapon.', state_changes: [], resolution_events: [], combat_active: false });
+  mount('healing');
+  await screen.findByRole('option', { name: 'Use Oil of Sharpness' });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'item-use:oil');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  const weapon = await screen.findByLabelText('Weapon to coat');
+  expect(screen.getByRole('button', { name: 'Confirm action' })).toBeDisabled();
+  await userEvent.selectOptions(weapon, 'sword');
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm action' }));
+  expect(await screen.findByText('Action saved.')).toBeVisible();
+  expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({ intent: { kind: 'item-use', entry_id: 'oil' }, target_id: 'sword' });
+});
+
 it('requires an explicit encounter target and shows the durable budget', async () => {
  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([{ id:'sword',campaign_id:'turns',name:'Longsword',description:'',rarity:'common',item_type:'weapon',properties:{srd521_id:'longsword'},equipped:true,quantity:1 }]);
  vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'combat-start',entry_id:'sword'},targets:[{id:'foe',label:'Practice foe'}],costs:[],cost_status:'encounter'}).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'combat-end-turn'},costs:[],cost_status:'encounter',encounter:{id:'encounter',status:'active',round:2,turn:0,actors:[{id:'hero',name:'Mira',player:true,hp:11,max_hp:12,initiative:20,initiative_die:19},{id:'foe',name:'Practice foe',player:false,hp:18,max_hp:20,initiative:19,initiative_die:19}],budget:{action:false,bonus_action:true,movement:15}}});

@@ -53,6 +53,9 @@ func AdvanceCampaignTime(ctx context.Context, database DBTX, campaignID uuid.UUI
 	if err = ExpireTimedConditions(ctx, database, campaignID); err != nil {
 		return day, hour, minute, err
 	}
+	if err = ExpirePotions(ctx, database, campaignID); err != nil {
+		return day, hour, minute, err
+	}
 	return day, hour, minute, ExpireCastingEffects(ctx, database, campaignID)
 }
 
@@ -104,6 +107,39 @@ func ExpireAid(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
 		return err
 	}
 	_, err := database.Exec(ctx, expireFeastSQL, ToPgUUID(campaignID))
+	return err
+}
+
+// expirePotionsSQL takes every potion the campaign clock has passed out of its
+// drinker's list (srd521.PotionsKey). A Potion of Heroism's Temporary Hit Points
+// end with it, held or still on offer.
+const expirePotionsSQL = `
+WITH now AS (
+  SELECT (t.day-1)::bigint*86400 + t.hour*3600 + t.minute*60 + t.second AS s
+  FROM campaign_time t WHERE t.campaign_id = $1
+), kept AS (
+  SELECT p.id, jsonb_agg(e.value ORDER BY e.n) FILTER (WHERE (e.value->>'expires_at')::bigint > now.s) AS live,
+         bool_or((e.value->>'expires_at')::bigint <= now.s AND e.value->>'potion' = 'potion-of-heroism') AS heroism
+  FROM player_characters p CROSS JOIN now
+  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.stats->'srd521_potions') = 'array'
+    THEN p.stats->'srd521_potions' ELSE '[]'::jsonb END) WITH ORDINALITY e(value, n)
+  WHERE p.campaign_id = $1
+  GROUP BY p.id
+  HAVING bool_or((e.value->>'expires_at')::bigint <= now.s)
+)
+UPDATE player_characters p
+SET stats = CASE WHEN kept.live IS NULL THEN p.stats - 'srd521_potions' ELSE jsonb_set(p.stats, '{srd521_potions}', kept.live) END
+      - ARRAY(SELECT pool FROM unnest(ARRAY['srd521_temp_hp', 'srd521_temp_hp_offer']) pool
+              WHERE kept.heroism AND p.stats#>>ARRAY[pool, 'source'] = 'srd-5.2.1:content/items/potion-of-heroism'),
+    updated_at = clock_timestamp()
+FROM kept
+WHERE p.id = kept.id AND p.campaign_id = $1
+`
+
+// ExpirePotions ends the potions the saved campaign clock has passed. Every
+// writer of that clock calls it in the same transaction.
+func ExpirePotions(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
+	_, err := database.Exec(ctx, expirePotionsSQL, ToPgUUID(campaignID))
 	return err
 }
 
@@ -242,8 +278,8 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 // ExpireCastingEffects runs in the same transaction as spell replacement,
 // dismissal, concentration loss or clock advancement. When the last Fly ends,
 // promote the ruled landing to the existing fall/Feather Fall reaction flow.
-// A second caster can sustain flight, and so can a Dragonborn's own Draconic
-// Flight. Manifested Dragon Wings can stop a fall.
+// A second caster can sustain flight, and so can a Potion of Flying or a
+// Dragonborn's own Draconic Flight. Manifested Dragon Wings can stop a fall.
 func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
 		return err
@@ -257,6 +293,9 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
  FROM clock
  WHERE p.campaign_id=$1 AND p.stats ? 'srd521_fly_landing' AND NOT p.stats ? 'srd521_fall'
  AND COALESCE((p.stats#>>'{srd521,species,flight_until}')::bigint,0)<=clock.seconds
+ AND NOT EXISTS (
+ SELECT 1 FROM jsonb_array_elements(COALESCE(p.stats->'srd521_potions','[]'::jsonb)) e
+ WHERE e->>'spell'='fly' AND (e->>'started_at')::bigint<=clock.seconds AND (e->>'expires_at')::bigint>clock.seconds)
  AND NOT EXISTS (
  SELECT 1 FROM player_characters c WHERE c.campaign_id=p.campaign_id AND c.status='active' AND c.hp>0
  AND c.stats#>>'{srd521,casting,concentration,spell}'='fly'

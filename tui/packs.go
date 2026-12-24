@@ -5,6 +5,7 @@ import (
 	"errors"
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -186,6 +187,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if m.p.Intent.Kind == srd521.ConsumableUse {
 			command, what, usage = "drink", "potion", "/drink POTION-ID TARGET-ID"
+		}
+		if m.p.Intent.Kind == srd521.ItemUse && !strings.HasSuffix(m.p.Intent.EntryID, ":give") {
+			command, usage = "item", "/item OIL-ID WEAPON-ID"
 		}
 		if m.p.Intent.Kind == srd521.OilDouse {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
@@ -841,20 +845,29 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				return packPreparedMsg{campaign, p, err}
 			}, true
 		}
-		if f[0] == "/item" && len(f) == 2 {
+		if f[0] == "/item" && (len(f) == 2 || len(f) == 3) {
 			if service, ok := a.engine.(interface {
 				PreviewItemUse(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error)
 			}); ok {
-				if id, err := uuid.Parse(f[1]); err == nil {
+				id, err := uuid.Parse(f[1])
+				target := uuid.Nil
+				if err == nil && len(f) == 3 {
+					target, err = uuid.Parse(f[2])
+				}
+				if err == nil {
 					a.turnBusy = true
 					return func() tea.Msg {
 						p, err := service.PreviewItemUse(ctx, campaign, id)
+						// An Oil of Sharpness coats one of the weapons its preview offers.
+						if err == nil && p != nil && slices.Contains(p.SourceIDs, srd521.OilOfSharpnessSource) {
+							return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, nil}, target}
+						}
 						return packPreparedMsg{campaign, p, err}
 					}, true
 				}
 			}
 		}
-		a.systemSay("Use /item ITEM-ID, /unpack ITEM-ID or /utilize ITEM-ID TASK-NUMBER from inventory.")
+		a.systemSay("Use /item ITEM-ID, /item OIL-ID WEAPON-ID, /unpack ITEM-ID or /utilize ITEM-ID TASK-NUMBER from inventory.")
 	default:
 		return nil, false
 	}

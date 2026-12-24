@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -174,8 +175,13 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if err != nil {
 		return err
 	}
-	if len(fly) > 0 {
-		sheet.FlySpeed = srd521.FlySpeedFeet
+	// A Potion of Flying gives the character's own Speed, the spell 60 feet.
+	for _, f := range fly {
+		feet := srd521.FlySpeedFeet
+		if f.Potion {
+			feet = sheet.WalkingSpeed()
+		}
+		sheet.FlySpeed = max(sheet.FlySpeed, feet)
 	}
 	climb, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.SpiderClimbSpell, now)
 	if err != nil {
@@ -184,6 +190,11 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if len(climb) > 0 {
 		sheet.ClimbSpeed = max(sheet.ClimbSpeed, sheet.WalkingSpeed())
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.SpiderClimbSpell, Label: "Spider Climb: move on walls and ceilings with your hands free", SourceID: srd521.SourceID(srd521.SpiderClimbSpell)})
+	}
+	if potions, err := ReadPotions(ctx, database, campaign, actor, now); err != nil {
+		return err
+	} else if slices.ContainsFunc(potions, func(p srd521.PotionEffect) bool { return p.Potion == srd521.PotionOfClimbingID }) {
+		sheet.ClimbSpeed = max(sheet.ClimbSpeed, sheet.WalkingSpeed())
 	}
 	var stored []byte
 	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stored); err != nil && !errors.Is(err, pgx.ErrNoRows) {

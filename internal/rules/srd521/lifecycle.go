@@ -209,7 +209,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 			if b.HitDice < 1 || dice == nil {
 				return nil, fmt.Errorf("no Hit Die available")
 			}
-			v := dice.Intn(8)
+			v := sheet.HitDice(dice).Intn(8)
 			if v < 0 || v >= 8 {
 				return nil, fmt.Errorf("invalid d8")
 			}

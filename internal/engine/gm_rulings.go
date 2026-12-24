@@ -222,7 +222,7 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 				return nil, RulingRefusal{Reason: "This character's flight can't be read."}
 			}
 			if _, out := srd521.DraconicFlightUntil(envelope.Build, now); !out {
-				return nil, RulingRefusal{Reason: "Flight without an active Fly spell or Draconic Flight needs a GM ruling."}
+				return nil, RulingRefusal{Reason: "Flight without an active Fly spell, Potion of Flying or Draconic Flight needs a GM ruling."}
 			}
 			means = "Draconic Flight"
 		}

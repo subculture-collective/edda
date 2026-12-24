@@ -1,11 +1,13 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -14,15 +16,18 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// CohortEffect is one live Guidance or Resistance on a character.
+// CohortEffect is one live effect of a concentration spell on a character.
 type CohortEffect struct {
 	CasterID      uuid.UUID
 	Concentration srd521.Concentration
+	// Potion says a potion gives it: nobody concentrates on it.
+	Potion bool
 }
 
 // ReadCohortEffects returns the live casts of a concentration spell on
-// recipient, latest first. The caster's saved Concentration is the authority;
-// equal casts never stack.
+// recipient, latest first. The caster's saved Concentration is the authority,
+// and for a potion that gives the spell's effect the recipient's own list of
+// potions; equal casts never stack.
 func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, spell string, now int) ([]CohortEffect, error) {
 	const castID = `p.stats#>>'{srd521,casting,concentration,id}'`
 	query := `SELECT p.id,p.stats#>'{srd521,casting,concentration}'
@@ -46,20 +51,35 @@ func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, rec
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []CohortEffect
 	for rows.Next() {
 		var e CohortEffect
 		var raw []byte
 		if err := rows.Scan(&e.CasterID, &raw); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		if err := json.Unmarshal(raw, &e.Concentration); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil || !srd521.PotionSpell(spell) {
+		return out, err
+	}
+	potions, err := ReadPotions(ctx, database, campaign, recipient, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range potions {
+		if p.Spell == spell {
+			out = append(out, CohortEffect{CasterID: recipient, Concentration: p.Cast(recipient.String()), Potion: true})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b CohortEffect) int { return cmp.Compare(b.Concentration.StartedAt, a.Concentration.StartedAt) })
+	return out, nil
 }
 
 // GuidanceCastID names the live Guidance whose d4 an ability check using skill

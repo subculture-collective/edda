@@ -31,11 +31,13 @@ type ItemPlan struct {
 	Writing         *WritingPlan
 	Tool            *srd521.ToolRoll
 	Pack            *srd521.EquipmentPack
-	MissileLevel    int
-	ItemID          uuid.UUID
-	Record          srd521.ItemRecord
-	Properties      []byte
-	Quantity        int
+	// Potion is the potion or oil the use drinks or applies.
+	Potion       *srd521.Potion
+	MissileLevel int
+	ItemID       uuid.UUID
+	Record       srd521.ItemRecord
+	Properties   []byte
+	Quantity     int
 	// Attuned are the actor's attunements to its other items.
 	Attuned []srd521.Attunement
 	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
@@ -115,7 +117,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,properties,equipped,quantity,updated_at,item_type,rarity FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY id`+locking, dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
+	rows, err := database.Query(ctx, `SELECT id,properties,equipped,quantity,updated_at,item_type,rarity,name FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY id`+locking, dbutil.ToPgtype(campaign.ID), dbutil.ToPgtype(pc.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -131,14 +133,15 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		plan.Writing = &WritingPlan{Pages: pages}
 	}
 	found := false
+	var weapons []potionWeapon
 	for rows.Next() {
 		var id uuid.UUID
 		var properties []byte
 		var equipped bool
 		var quantity int
 		var updated time.Time
-		var kind, rarity string
-		if err := rows.Scan(&id, &properties, &equipped, &quantity, &updated, &kind, &rarity); err != nil {
+		var kind, rarity, name string
+		if err := rows.Scan(&id, &properties, &equipped, &quantity, &updated, &kind, &rarity, &name); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -152,6 +155,9 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			if identity != "" {
 				supplies = append(supplies, writingItem{id, identity, quantity, used})
 			}
+		}
+		if srd521.Coatable(properties) {
+			weapons = append(weapons, potionWeapon{ID: id, Name: name, Stack: quantity != 1})
 		}
 		if id == itemID {
 			if intent == (ActionIntent{Kind: srd521.ItemUse, ActorID: pc.ID, EntryID: itemID.String()}) &&
@@ -309,6 +315,18 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		preview.Costs = []ActionCost{{ResourceID: "short-rest", Amount: 1}}
 		preview.SourceIDs = []string{"srd-5.2.1:content/magic-items/attunement", "srd-5.2.1:content/rules-glossary/short-rest"}
 	case srd521.ItemUse:
+		if potion, ok := srd521.ReadPotion(plan.Properties); ok && !fastHands {
+			encounter, err := ReadEncounter(ctx, database, campaign.ID)
+			if err != nil {
+				return nil, err
+			}
+			size, err := resizedNow(ctx, database, campaign.ID, pc.ID, srd521.CharacterSize(pc.Stats), result.Clock)
+			if err != nil {
+				return nil, err
+			}
+			reason = preparePotion(sheet, potion, weapons, size, encounter, plan, preview)
+			break
+		}
 		reason = prepareItemUse(pc, sheet, plan, result)
 	default:
 		return result, nil
@@ -327,8 +345,12 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 	p, item := result.Preview, plan.Record
 	action := srd521.ItemActivation(item.ID)
 	if plan.FastHands {
-		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID {
+		potion, isPotion := srd521.ReadPotion(plan.Properties)
+		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID || isPotion && potion.Apply == 0 {
 			return "It already takes a Bonus Action."
+		}
+		if isPotion {
+			return "Applying an oil takes the time its description gives."
 		}
 		if reason := srd521.FastHandsObjectReason(sheet, true, item.ID, action); reason != "" {
 			return reason

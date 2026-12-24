@@ -15,7 +15,7 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 |---|---|
 | `srd521_item` | the catalogue identity of a magic item, such as `srd-5.2.1:content/items/armor-1-2-or-3/variant/plus-1` |
 | `srd521_base` | the identity of the weapon, armor or Shield a magic item is made from |
-| `srd521_resistance` | the damage type of a Ring or Armor of Resistance |
+| `srd521_resistance` | the damage type of a Ring, an Armor or a Potion of Resistance |
 | `srd521_attuned` | the owner is attuned to the item |
 | `srd521_charges` | a wand's charges. Missing means full, so wands saved earlier load unchanged |
 | `srd521_recharged` | the last 8 dawn events that recharged the item |
@@ -126,6 +126,42 @@ foe Edda plays has Legendary Resistance, which would let it keep its head.
 The Scimitar of Speed's extra attack is `+speed` on a weapon attack. It needs no
 earlier attack and doesn't count against the Attack action. It can't be thrown, or
 joined with the Light property's extra attack or Nick.
+
+### Potions and oils
+
+A potion takes a Bonus Action to drink, in or out of a fight, and is used up. An
+oil takes the time its description gives, which no fight leaves. `potions`
+(`internal/rules/srd521/potions.go`) says what each does, and
+`internal/engine/potions.go` plays it. The
+[Potion of Healing](consumable-actions.md) has its own action.
+
+| Potion or oil | What it gives | How long |
+|---|---|---|
+| Potion of Climbing | a Climb Speed equal to your Speed | 1 hour |
+| Potion of Diminution | Reduce | 1d4 hours |
+| Potion of Growth | Enlarge | 10 minutes |
+| Potion of Flying | a Fly Speed equal to your Speed. A creature ruled to be in the air when it ends falls | 1 hour |
+| Potion of Giant Strength | Strength 21, 23, 25, 27 or 29 by its giant. It is refused if yours is already as high | 1 hour |
+| Potion of Heroism | 10 Temporary Hit Points and Bless | 1 hour |
+| Potion of Invisibility | the Invisible condition. An attack roll, damage dealt or a spell cast ends it | 1 hour |
+| Potion of Invulnerability | Resistance to all damage | 1 minute |
+| Potion of Resistance | Resistance to one damage type, rolled on a d10 unless the item names it | 1 hour |
+| Potion of Speed | Haste, without the lethargy. Only in an encounter | 1 minute |
+| Potion of Vitality | ends Exhaustion and the Poisoned condition. Each Hit Point Die you spend gives its maximum | 24 hours |
+| Potion of Water Breathing | Water Breathing | 24 hours |
+| Elixir of Health | ends Contagion and the Blinded, Deafened, Paralyzed and Poisoned conditions | at once |
+| Oil of Sharpness | one nonmagical Melee weapon you own that deals Slashing or Piercing damage becomes a +3 weapon. Applying it takes 1 minute | for good |
+| Oil of Slipperiness | Freedom of Movement. Applying it takes 10 minutes | 8 hours |
+
+None needs Concentration, so nothing that breaks Concentration ends one. The
+effects are saved on the drinker as `srd521_potions`, each with the action that
+drank it and its start and end on the campaign clock. Every change to that clock
+removes the ones it has passed. The spell potions are read where the spell's own
+effect is, so a creature under both gets the effect once. The same potion drunk
+again starts its time over.
+
+The storyteller can give all of these with `give_item`, by the item's name. A Potion
+of Resistance can name its damage type, such as "Potion of Fire Resistance".
 
 ## Actions
 
@@ -364,6 +400,17 @@ after any confirmed action. The receipt lists the recharges (`item_recharges` or
 - A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
   [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.
+- You can drink a potion or apply an oil to yourself only. Giving one to another
+  creature isn't played, except a Potion of Healing.
+- Drinking a second potion while the first still works doesn't roll on the Potion
+  Miscibility table.
+- A Potion of Climbing's Advantage on checks to climb is told and not applied: Edda
+  has no check for climbing.
+- An Oil of Sharpness coats a single weapon. A stack of weapons and ammunition can't
+  be coated. An Oil of Slipperiness can't be poured on the ground.
+- A Potion of Giant Strength does nothing for a Druid's Wild Shape form.
+- The Potions of Animal Friendship, Clairvoyance, Gaseous Form, Longevity, Mind
+  Reading and Poison, the Philter of Love and the Oil of Etherealness aren't played.
 - A failed reading takes no campaign time outside an encounter.
 - A scroll bought through the GM's magic item trade names no spell, so it can't be
   read.
@@ -381,7 +428,9 @@ In the terminal, the inventory lists the command for each item: `/don ITEM-ID`,
 `/confirm-attune` or `/cancel-attune`.
 
 To use an item, open **Magic items** in the web action menu. In the terminal, use
-`/item <id>` for the ring or a Flame Tongue, then `/confirm-item` or `/cancel-item`.
+`/item <id>` for the ring, a Flame Tongue, a potion or an oil, then `/confirm-item` or
+`/cancel-item`. An Oil of Sharpness asks which weapon to coat: choose it under
+**Weapon to coat** on the web, or name it with `/item <oil id> <weapon id>`.
 
 A caster's scroll is under **Spells from items** in the web action menu. In the
 terminal, the inventory lists its command: `/spell scroll:<item UUID>` lists the

@@ -97,7 +97,9 @@ type CharacterSheet struct {
 	// species is the character's species record (species.go), nil on an
 	// isolated record that names none.
 	species *SpeciesRecord
-	// ownScores are the scores that a worn magic item sets, without the item
+	// fullHitDice says each Hit Point Die spent gives its maximum.
+	fullHitDice bool
+	// ownScores are the scores that a worn magic item or a potion sets, without it
 	// (magic_items.go).
 	ownScores map[string]int
 	// spellAttack are the bonuses held magic items add to spell attack rolls, and
@@ -424,6 +426,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	}
 	sheet.Resistances = append(sheet.Resistances, derivedResistances...)
 	if err := applyWornItems(sheet, stats); err != nil {
+		return nil, err
+	}
+	if err := applyPotions(sheet, stats); err != nil {
 		return nil, err
 	}
 	applyArmorPenalties(sheet, stats)

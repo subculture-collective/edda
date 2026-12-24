@@ -75,6 +75,12 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if plan.Pack != nil {
 		return unpackEquipment(ctx, tx, campaignID, pc.ID, plan, request, r)
 	}
+	if plan.Potion != nil {
+		if r.Action = "minutes"; plan.Bonus {
+			r.Action = "bonus"
+		}
+		return r, confirmPotion(ctx, tx, campaignID, pc, sheet, prepared, request, r, dice)
+	}
 	actionID := request.ActionID.String()
 	switch request.Intent.Kind {
 	case srd521.ItemAttune, srd521.ItemUnattune:

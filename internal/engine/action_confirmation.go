@@ -179,7 +179,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(prepared.JumpCasts[request.TargetID]) == 0 {
 			return nil, ErrActionRefresh
 		}
-	} else if prepared.Item != nil && prepared.Item.Goodberry != nil && prepared.Item.Goodberry.Give {
+	} else if prepared.Item != nil && (prepared.Item.Goodberry != nil && prepared.Item.Goodberry.Give || prepared.Item.Potion != nil && prepared.Item.Potion.ID == srd521.OilOfSharpnessID) {
 		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID && t.UnavailableReason == "" }) {
 			return nil, ErrActionRefresh
 		}
@@ -486,7 +486,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, len(fly) > 0)
+		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, slices.ContainsFunc(fly, func(f game.CohortEffect) bool { return !f.Potion }))
 		large, size := largeFormFeet(pc.Stats, prepared.Clock) > 0, ""
 		if large {
 			size = "large"
