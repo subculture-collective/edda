@@ -67,7 +67,10 @@ type ItemRecord struct {
 	// Name is what players call the item.
 	Name   string
 	Cursed bool
-	Scroll *ScrollFacts
+	// ReadyAt is the campaign second from which Wings of Flying can be used again,
+	// or 0.
+	ReadyAt int
+	Scroll  *ScrollFacts
 	// Scribe is what a scribed scroll saved of its scribe. A found scroll has
 	// none.
 	Scribe *ScribeValues
@@ -86,6 +89,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		Recharged []string `json:"srd521_recharged"`
 		Spent     []string `json:"srd521_spent"`
 		Cursed    bool     `json:"srd521_cursed"`
+		ReadyAt   int      `json:"srd521_ready_at"`
 		Scroll    *struct {
 			Spell string `json:"spell"`
 			Level *int   `json:"level"`
@@ -98,7 +102,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	// A magic item is known by its own family, also when its record names the
 	// armor or weapon it is made from.
 	magic, isMagic := ReadMagicItem(properties)
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed}
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed, ReadyAt: p.ReadyAt}
 	if isMagic && magic.Playable() {
 		r.ID, r.Name = magic.Family, magic.Name
 	}
@@ -257,7 +261,9 @@ type ItemReceipt struct {
 	AttunedBefore int                  `json:"attuned_before"`
 	AttunedAfter  int                  `json:"attuned_after"`
 	Whistle       *SignalWhistleResult `json:"whistle,omitempty"`
-	Wand          *WandCast            `json:"wand,omitempty"`
+	// Effect is the lasting effect of a worn item that the use started or ended.
+	Effect *PotionEffect `json:"effect,omitempty"`
+	Wand   *WandCast     `json:"wand,omitempty"`
 	// MagicSensed says whether a Detect Magic from the item senses magic.
 	MagicSensed *bool         `json:"magic_sensed,omitempty"`
 	Jump        *RangerEffect `json:"jump,omitempty"`

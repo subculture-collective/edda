@@ -456,7 +456,7 @@ func (s *StoryService) carriedItems(ctx context.Context, campaign, actor uuid.UU
 // are the further ones of a magic item Edda plays.
 var (
 	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", AmmunitionUnitKey, StoryItemKey}
-	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemRegeneratedKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey}
+	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey}
 )
 
 // TakeItem removes an item the character gave away, used up or dropped.

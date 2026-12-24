@@ -731,7 +731,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if w := e.Active().Roll; w != nil && kind != EncounterRollChoice {
 		return fmt.Errorf("%s", RollWaitingReason)
 	}
-	if kind == EncounterCommandDragon {
+	if kind == EncounterCommandDragon || kind == srd521.ItemUseFree {
 		return nil
 	}
 	// Anything but a Bonus Action spell closes a smite window: the smite must

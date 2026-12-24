@@ -125,6 +125,12 @@ func (e *Encounter) changeSpeed(id uuid.UUID, change func(*EncounterActor)) {
 	}
 }
 
+// SetFlight gives the actor a movement budget of speed feet, with the walking
+// allowance it keeps under a higher Fly Speed, or 0.
+func (e *Encounter) SetFlight(id uuid.UUID, speed, walkBeforeFlight int) {
+	e.changeSpeed(id, func(a *EncounterActor) { a.Speed, a.WalkBeforeFlight = speed, walkBeforeFlight })
+}
+
 // SetLargeForm starts or ends the player's Large Form. A Wild Shape form keeps
 // its own Speed.
 func (e *Encounter) SetLargeForm(on, wildShaped bool) {

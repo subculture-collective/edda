@@ -122,6 +122,9 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if plan.Bonus {
 		r.Action = "bonus"
 	}
+	if _, ok := srd521.WornPowerOf(item.ID); ok {
+		return r, useWornPower(ctx, tx, campaignID, pc, sheet, prepared, r, actionID, dice)
+	}
 	switch {
 	case item.ID == srd521.SignalWhistleID:
 		distance := srd521.SignalWhistleFeet

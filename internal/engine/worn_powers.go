@@ -1,0 +1,146 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// useWornPower starts the lasting effect of a worn item's Magic action, such as
+// the flight of Winged Boots, or ends one that is live.
+func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, r *srd521.ItemReceipt, actionID string, dice srd521.Dice) error {
+	item, now := prepared.Item.Record, prepared.Clock
+	power, ok := srd521.WornPowerOf(item.ID)
+	if !ok || srd521.WornPowerReason(sheet, pc.Stats, item, now) != "" {
+		return ErrActionRefresh
+	}
+	r.SourceIDs = []string{power.Source()}
+	if live := srd521.LiveWornPower(pc.Stats, item.Instance, now); live != nil && power.End != "" {
+		if prepared.Item.Free {
+			r.Action = srd521.EndsFreely
+		}
+		r.Effect = live
+		r.Reason = fmt.Sprintf("%s ends the effect of the %s: %s.", pc.Name, item.Name, power.Ends())
+		falls, err := endWornPowers(ctx, tx, campaignID, pc.ID, []srd521.PotionEffect{*live}, now)
+		live.ExpiresAt = now
+		if falls {
+			r.Reason += " Nothing else holds you up: resolve the fall."
+		}
+		return err
+	}
+	keys := map[string]any{}
+	if item.Charges != nil {
+		keys[srd521.ItemChargesKey] = *item.Charges - 1
+	}
+	effect := power.Start(actionID, item.Instance, now)
+	if power.RestDie > 0 {
+		// Rolled now, because a wing that disappears on the clock rolls nothing.
+		// endWornPowers brings it forward with the end.
+		hours, _, err := srd521.RollCohortDice(1, power.RestDie, dice)
+		if err != nil {
+			return err
+		}
+		keys[srd521.ItemReadyKey] = effect.ExpiresAt + hours[0]*3600
+	}
+	if len(keys) > 0 {
+		if err := setItemProperties(ctx, tx, campaignID, pc.ID, prepared.Item.ItemID, keys); err != nil {
+			return err
+		}
+	}
+	r.Effect = &effect
+	r.Reason = fmt.Sprintf("%s uses the %s: %s.", pc.Name, item.Name, power.Does())
+	if left, spent := keys[srd521.ItemChargesKey]; spent {
+		r.Reason += fmt.Sprintf(" Charges left: %d.", left)
+	}
+	return storePotion(ctx, tx, campaignID, pc.ID, effect)
+}
+
+// endWornPowers ends the given live effects of worn items at campaign second now.
+// falls reports a character left in the air by it.
+func endWornPowers(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, ended []srd521.PotionEffect, now int) (falls bool, err error) {
+	live, err := lockedPotions(ctx, tx, campaignID, actorID)
+	if err != nil {
+		return false, err
+	}
+	kept := slices.DeleteFunc(live, func(e srd521.PotionEffect) bool {
+		return slices.ContainsFunc(ended, func(o srd521.PotionEffect) bool { return o.ID == e.ID })
+	})
+	encoded, err := json.Marshal(kept)
+	if err != nil {
+		return false, err
+	}
+	if err := setStat(ctx, tx, campaignID, actorID, srd521.PotionsKey, encoded); err != nil {
+		return false, err
+	}
+	for _, e := range ended {
+		// The item may be gone, and only Wings of Flying have hours to wait.
+		if _, err := tx.Exec(ctx, `UPDATE items SET properties=jsonb_set(properties,ARRAY[$1::text],to_jsonb((properties->>$1::text)::bigint-$2::bigint)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND properties ? $1::text`, srd521.ItemReadyKey, e.ExpiresAt-now, e.Item, campaignID); err != nil {
+			return false, err
+		}
+	}
+	return flightLost(ctx, tx, campaignID, actorID)
+}
+
+// flightLost turns the height the GM ruled for a flying character into a fall to
+// resolve once nothing keeps it aloft, and reports whether it did.
+func flightLost(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (bool, error) {
+	var aloft, falls bool
+	if err := tx.QueryRow(ctx, `SELECT stats ? 'srd521_fly_landing' AND NOT stats ? 'srd521_fall' FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&aloft); err != nil || !aloft {
+		return false, err
+	}
+	if err := db.ExpireCastingEffects(ctx, tx, campaignID); err != nil {
+		return false, err
+	}
+	err := tx.QueryRow(ctx, `SELECT stats ? 'srd521_fall' FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&falls)
+	return falls, err
+}
+
+// settleWornPowers ends the effect of every item that is no longer worn and
+// attuned, or that merged into a Wild Shape form. It runs with settleItemMaximums.
+// The note says what ended.
+func settleWornPowers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID) (string, error) {
+	rows, err := tx.Query(ctx, `SELECT id,name,stats FROM player_characters WHERE campaign_id=$1 AND jsonb_path_exists(stats,'$.srd521_potions[*].item') ORDER BY id FOR UPDATE`, campaignID)
+	if err != nil {
+		return "", err
+	}
+	type character struct {
+		ID    uuid.UUID
+		Name  string
+		Stats []byte
+	}
+	characters, err := pgx.CollectRows(rows, pgx.RowToStructByPos[character])
+	if err != nil || len(characters) == 0 {
+		return "", err
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return "", err
+	}
+	note := ""
+	for _, c := range characters {
+		ended := srd521.EndedWornPowers(c.Stats, now)
+		if len(ended) == 0 {
+			continue
+		}
+		falls, err := endWornPowers(ctx, tx, campaignID, c.ID, ended, now)
+		if err != nil {
+			return "", err
+		}
+		for _, e := range ended {
+			power, _ := e.Power()
+			note += fmt.Sprintf(" The effect of the %s on %s ends.", power.Name, c.Name)
+		}
+		if falls {
+			note += fmt.Sprintf(" Nothing else holds %s up: resolve the fall.", c.Name)
+		}
+	}
+	return note, nil
+}

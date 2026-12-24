@@ -482,11 +482,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			initiative.Instances = append(slices.Clone(initiative.Instances), srd521.SpellInvisibleInstance(invisible))
 		}
 		advantage, disadvantage := srd521.InitiativeCircumstances(sheet, initiative)
-		fly, err := game.ReadCohortEffects(ctx, tx, campaignID, pc.ID, srd521.FlySpell, prepared.Clock)
+		flight, err := flightFeet(ctx, tx, campaignID, pc.ID, sheet, pc.Stats, prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
-		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, slices.ContainsFunc(fly, func(f game.CohortEffect) bool { return !f.Potion }))
+		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, flight)
 		large, size := largeFormFeet(pc.Stats, prepared.Clock) > 0, ""
 		if large {
 			size = "large"
@@ -3009,6 +3009,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		for _, m := range maximums {
 			narrative += m.Note()
 		}
+	}
+	ended, err := settleWornPowers(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	narrative += ended
+	if err := settleFlight(ctx, tx, campaignID, pc.ID, sheet, encounter); err != nil {
+		return nil, err
 	}
 	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell {
 		r, ok := receipt.(*srd521.CohortCastReceipt)

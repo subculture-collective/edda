@@ -182,13 +182,13 @@ func storePotion(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 }
 
 // endPotionInvisibility ends a Potion of Invisibility on a character that
-// attacked, dealt damage or cast a spell.
+// attacked, dealt damage or cast a spell. An item's invisibility outlasts that.
 func endPotionInvisibility(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) error {
 	live, err := lockedPotions(ctx, tx, campaignID, actorID)
 	if err != nil {
 		return err
 	}
-	kept := slices.DeleteFunc(slices.Clone(live), func(e srd521.PotionEffect) bool { return e.Spell == srd521.InvisibilitySpell })
+	kept := slices.DeleteFunc(slices.Clone(live), func(e srd521.PotionEffect) bool { return e.Item == "" && e.Spell == srd521.InvisibilitySpell })
 	if len(kept) == len(live) {
 		return nil
 	}

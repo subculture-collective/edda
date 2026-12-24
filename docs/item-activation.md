@@ -23,6 +23,7 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 | `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
 | `srd521_lives` | a Nine Lives Stealer's charges. Missing means not rolled yet |
 | `srd521_lit` | a Flame Tongue is burning. The database removes it when the weapon leaves the hand or changes owner |
+| `srd521_ready_at` | the campaign second from which Wings of Flying can be used again. Only the server sees it |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
 | `srd521_scroll_scribe` | a scribed scroll's saved `{spell, class, character_level, save_dc, attack_bonus}`. A found scroll has none |
 
@@ -60,6 +61,8 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Boots of Striding and Springing | yes | no armor reduces your Speed, and one jump each turn ([below](#items-that-move-you)) |
 | Slippers of Spider Climbing | yes | a Climb Speed equal to your Speed, also on walls and ceilings |
 | Gloves of Swimming and Climbing | yes | a Climb Speed and a Swim Speed equal to your Speed |
+| Winged Boots, Wings of Flying | yes | a Fly Speed for up to an hour ([below](#items-with-a-lasting-effect)) |
+| Cloak of Invisibility, Ring of Invisibility | yes | the Invisible condition ([below](#items-with-a-lasting-effect)) |
 | Bracers of Archery | yes | proficiency with the Longbow and Shortbow, and +2 to damage rolls made with them |
 | Robe of Eyes | yes | Darkvision and Truesight out to 120 feet, and Advantage on Wisdom (Perception) checks that rely on sight |
 | Eyes of the Eagle | no | Advantage on Wisdom (Perception) checks that rely on sight |
@@ -242,14 +245,18 @@ of Resistance can name its damage type, such as "Potion of Fire Resistance".
   back one expended spell slot, the highest of level 3 or lower, and can't be used
   again until the next dawn. A Warlock's Pact Magic slot counts at its own level, so
   from level 7 on the pearl gives a Warlock nothing.
+- **Winged Boots, Wings of Flying, Cloak of Invisibility and Ring of Invisibility**:
+  the Magic action, worn and attuned, starts [what they do](#items-with-a-lasting-effect).
+  The same action ends it, for what the table there says.
 - **Spell Scroll**: a scroll is no item action. Its spell is cast from it, as the
   [next section](#casting-from-a-spell-scroll) says. Using the scroll itself shows
   its save DC and attack bonus, and why the character can't cast it.
-- **Fast Hands** (`:fast-hands`): a Thief uses the whistle, the wand, the periapt or
-  the pearl with the Bonus Action instead.
+- **Fast Hands** (`:fast-hands`): a Thief uses the whistle, the wand, the periapt, the
+  pearl or an item with a lasting effect with the Bonus Action instead.
 
 In an encounter, `item-use` spends from the turn budget. The whistle, the periapt
-and the pearl spend the action, and Fast Hands or the ring spends the Bonus Action.
+and the pearl spend the action, and Fast Hands or the Ring of Jumping spends the
+Bonus Action.
 
 ### Casting from a Spell Scroll
 
@@ -423,7 +430,8 @@ response lists what a copy takes under `spellbook_copy`.
 Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
 passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
 event. The other wands [regain theirs](#casting-from-an-item)
-after any confirmed action, and so do the periapt and the pearl. The receipt lists the recharges (`item_recharges` or `recharges`).
+after any confirmed action, and so do the periapt, the pearl, the Winged Boots and the
+Cloak of Invisibility. The receipt lists the recharges (`item_recharges` or `recharges`).
 
 ## Rings that act by themselves
 
@@ -459,11 +467,42 @@ merged into a Wild Shape form.
 - The slippers' walls and ceilings are told on the sheet. Edda has no heights in a
   room, so nothing checks them.
 
+## Items with a lasting effect
+
+`worn_powers.go` (`internal/rules/srd521` and `internal/engine`) plays them.
+
+| Item | What it gives | Charges | How it ends |
+|---|---|---|---|
+| Winged Boots | a Fly Speed of 30 feet | 4, and regains 1d4 at dawn | after 1 hour |
+| Wings of Flying | a Fly Speed of 60 feet | none | after 1 hour, or with a Magic action. They can't be used again for 1d12 hours |
+| Cloak of Invisibility | the Invisible condition | 3, and regains 1d3 at dawn | after 1 hour, or when you pull the hood down, which takes no action |
+| Ring of Invisibility | the Invisible condition | none | with a Bonus Action |
+
+- The effect also ends when the item comes off or loses its Attunement, and when it
+  merges into a Wild Shape form. `settleWornPowers` checks this after each confirmed
+  action, and the narrative says what ended. Attacks and spells don't end the
+  invisibility.
+- The live effect is saved with the potions (`srd521_potions`), with the item's id as
+  `item`. Speeds, attack rolls and falls read it where they read the spell or the
+  potion.
+- In a fight, a Fly Speed above your Speed becomes your movement on the turn it
+  starts, and goes again on the turn it ends. A Fly spell cast or ended in a fight does
+  the same (`settleFlight`, `internal/engine/dragon_wings.go`).
+- Flight and falls: once the GM has ruled how high you are, a flying item can't be
+  taken off in the air. When the Wings of Flying end up there, you have a fall to
+  resolve. The Winged Boots set you down unharmed when their hour is over. Neither
+  item lets you hover.
+- The 1d12 hours of the Wings of Flying are rolled when they start, because their end
+  can come from the clock alone. The receipt doesn't tell the roll. Ending them early
+  brings the wait forward.
+
 ## Limits
 
 - The Gloves of Swimming and Climbing's +5 to Strength (Athletics) checks isn't
   played, because Edda has no check for climbing or swimming. A Light or a Daylight
   spell doesn't blind the wearer of a Robe of Eyes.
+- The GM can rule a character's height only outside encounters, so a flight that ends
+  in a fight makes nobody fall.
 - The Ring of Evasion isn't offered on saves in an encounter, on saves whose DC you
   don't know, or on a condition's automatic failure.
 - The Ring of Free Action doesn't change overland travel. The Ring of Regeneration

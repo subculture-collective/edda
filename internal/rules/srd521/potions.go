@@ -168,11 +168,15 @@ func (p Potion) kept() bool {
 	return p.Seconds > 0 || p.HoursDie > 0
 }
 
-// PotionEffect is one live potion on the character that drank it.
+// PotionEffect is one live potion on the character that drank it, or the live
+// effect of an item it wears.
 type PotionEffect struct {
 	// ID is the action that drank it.
 	ID     string `json:"id"`
 	Potion string `json:"potion"`
+	// Item is the record of the worn item that gives the effect instead of a
+	// potion, and Potion then its family (worn_powers.go).
+	Item   string `json:"item,omitempty"`
 	Spell  string `json:"spell,omitempty"`
 	Choice string `json:"choice,omitempty"`
 	// StartedAt and ExpiresAt are campaign seconds.
@@ -204,7 +208,7 @@ func (p Potion) Drink(actionID string, now int, dice Dice) (*PotionEffect, error
 	return e, nil
 }
 
-// potion is the catalogue's record of a live effect.
+// potion is the catalogue's record of a live potion.
 func (e PotionEffect) potion() (Potion, bool) {
 	family, variant, _ := strings.Cut(e.Potion, "/")
 	return MagicItem{Family: family, Variant: variant, Resistance: e.resistance(), Name: potionName(family, variant, e.resistance())}.potion()
@@ -218,8 +222,12 @@ func (e PotionEffect) resistance() string {
 }
 
 func (e PotionEffect) valid() bool {
-	p, ok := e.potion()
 	_, err := uuid.Parse(e.ID)
+	if e.Item != "" {
+		power, ok := e.Power()
+		return ok && err == nil && e.Spell == power.Spell && e.Choice == "" && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
+	}
+	p, ok := e.potion()
 	return ok && err == nil && p.kept() && e.Spell == p.Spell && e.Choice == p.Choice && (p.ID != PotionOfResistanceID || p.Choice != "") && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
 }
 
@@ -288,6 +296,12 @@ func applyPotions(sheet *CharacterSheet, stats []byte) error {
 		return err
 	}
 	for _, e := range live {
+		if power, worn := e.Power(); worn {
+			if e.WornStill(stats) {
+				sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "worn-power:" + e.Potion, Label: power.Name + " in use: " + power.lasts(), SourceID: power.Source()})
+			}
+			continue
+		}
 		p, _ := e.potion()
 		source := itemIdentityPrefix + p.ID
 		sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "potion:" + e.Potion, Label: p.Name + ": " + p.Gives(), SourceID: source})

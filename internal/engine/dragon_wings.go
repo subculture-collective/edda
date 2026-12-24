@@ -7,6 +7,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -67,33 +68,105 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	return r, nil
 }
 
-// encounterSpeeds preserves the walking allowance when Fly or Dragon Wings
-// supplies a larger movement budget. Wild Shape replaces the walking form.
-func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int, fly bool) (speed, walkBeforeFlight int) {
+// encounterSpeeds is the Speed a character starts a fight with and, when flight
+// supplies the larger movement budget, the walking allowance under it. Wild Shape
+// replaces the walking form.
+func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now, flight int) (speed, walkBeforeFlight int) {
+	walk := sheet.WalkingSpeed()
+	if form := wildShapeForm(pc.Stats, now); form != nil {
+		walk = form.Speeds["walk"]
+	}
+	return flyingSpeed(walk, flight)
+}
+
+// flyingSpeed is the movement budget of a creature with a Speed of walk feet, or 0
+// for the usual 30, and a Fly Speed of flight feet, and the walking allowance it
+// keeps under a higher Fly Speed.
+func flyingSpeed(walk, flight int) (speed, walkBeforeFlight int) {
+	feet := walk
+	if feet == 0 {
+		feet = 30
+	}
+	if flight <= feet {
+		return walk, 0
+	}
+	return flight, feet
+}
+
+// flightFeet is the greatest Fly Speed a character has from a Fly spell, a flying
+// item it uses or Dragon Wings, or 0. A Potion of Flying gives no more than the
+// character's own Speed, so it changes no budget.
+func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, stats []byte, now int) (int, error) {
+	live, err := game.ReadCohortEffects(ctx, tx, campaignID, actorID, srd521.FlySpell, now)
+	if err != nil {
+		return 0, err
+	}
+	flight := 0
+	for _, e := range live {
+		if !e.Potion {
+			flight = max(flight, e.FlyFeet(0))
+		}
+	}
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	walk := sheet.WalkingSpeed()
-	flight := 0
-	if json.Unmarshal(pc.Stats, &envelope) == nil {
-		flight = srd521.DragonWingsFlyAt(envelope.Build, sheet, now)
-		if shape := srd521.ActiveWildShape(envelope.Build, now); shape != nil {
-			if form, _, err := srd521.WildShapeRecord(shape.Form); err == nil {
-				walk, flight = form.Speeds["walk"], 0
-			}
-		}
-	}
-	if fly {
-		flight = max(flight, srd521.FlySpeedFeet)
+	if json.Unmarshal(stats, &envelope) == nil && wildShapeForm(stats, now) == nil {
+		flight = max(flight, srd521.DragonWingsFlyAt(envelope.Build, sheet, now))
 	}
 	if flight > 0 {
-		flight += largeFormFeet(pc.Stats, now)
+		flight += largeFormFeet(stats, now)
 	}
-	if flight <= walk {
-		return walk, 0
+	return flight, nil
+}
+
+// settleFlight brings the acting character's Speed in the fight into step with the
+// flight it has now. A Fly spell or a flying item that starts or ends changes the
+// encounter's Speed as it would have at the start.
+func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, encounter *combat.Encounter) error {
+	if !activeEncounter(encounter) {
+		return nil
 	}
-	if walk == 0 {
-		walk = 30
+	a := encounterActor(encounter, actorID)
+	if a == nil {
+		return nil
 	}
-	return flight, walk
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return err
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats); err != nil {
+		return err
+	}
+	flight, err := flightFeet(ctx, tx, campaignID, actorID, sheet, stats, now)
+	if err != nil {
+		return err
+	}
+	walk := a.Speed
+	if a.WalkBeforeFlight > 0 {
+		walk = a.WalkBeforeFlight
+	}
+	if speed, before := flyingSpeed(walk, flight); speed != a.Speed || before != a.WalkBeforeFlight {
+		encounter.SetFlight(actorID, speed, before)
+	}
+	return nil
+}
+
+// wildShapeForm is the form of the character's live Wild Shape, or nil.
+func wildShapeForm(stats []byte, now int) *srd521.Monster {
+	var envelope struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(stats, &envelope) != nil {
+		return nil
+	}
+	shape := srd521.ActiveWildShape(envelope.Build, now)
+	if shape == nil {
+		return nil
+	}
+	form, _, err := srd521.WildShapeRecord(shape.Form)
+	if err != nil {
+		return nil
+	}
+	return &form
 }

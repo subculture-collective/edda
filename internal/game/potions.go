@@ -15,17 +15,20 @@ import (
 )
 
 // ReadPotions reads the potions still working on a character at campaign second
-// now. A creature that is no character has none.
+// now, and the effects of the items it wears. A creature that is no character has
+// none.
 func ReadPotions(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]srd521.PotionEffect, error) {
 	var stats []byte
-	if err := database.QueryRow(ctx, `SELECT jsonb_build_object($3::text,stats->$3::text) FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign, srd521.PotionsKey).Scan(&stats); err != nil {
+	if err := database.QueryRow(ctx, `SELECT CASE WHEN stats ? $3::text THEN stats ELSE '{}'::jsonb END FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign, srd521.PotionsKey).Scan(&stats); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err
 	}
 	live, err := srd521.DecodePotionEffects(stats)
-	return slices.DeleteFunc(live, func(e srd521.PotionEffect) bool { return e.StartedAt > now || e.ExpiresAt <= now }), err
+	return slices.DeleteFunc(live, func(e srd521.PotionEffect) bool {
+		return e.StartedAt > now || e.ExpiresAt <= now || !e.WornStill(stats)
+	}), err
 }
 
 // potionWeapon is a weapon an Oil of Sharpness can coat.

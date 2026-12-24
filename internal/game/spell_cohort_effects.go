@@ -20,14 +20,29 @@ import (
 type CohortEffect struct {
 	CasterID      uuid.UUID
 	Concentration srd521.Concentration
-	// Potion says a potion gives it: nobody concentrates on it.
+	// Potion says a potion gives it: nobody concentrates on it. Item is the worn
+	// item that gives it instead, without Concentration either.
 	Potion bool
+	Item   *srd521.WornPower
+}
+
+// FlyFeet is the Fly Speed the effect gives a creature with a Speed of walk feet:
+// the spell gives 60 feet, a Potion of Flying the creature's own Speed and an item
+// what it says.
+func (e CohortEffect) FlyFeet(walk int) int {
+	switch {
+	case e.Item != nil:
+		return e.Item.Feet
+	case e.Potion:
+		return walk
+	}
+	return srd521.FlySpeedFeet
 }
 
 // ReadCohortEffects returns the live casts of a concentration spell on
 // recipient, latest first. The caster's saved Concentration is the authority,
-// and for a potion that gives the spell's effect the recipient's own list of
-// potions; equal casts never stack.
+// and for a potion or a worn item that gives the spell's effect the recipient's
+// own list of them; equal casts never stack.
 func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, spell string, now int) ([]CohortEffect, error) {
 	const castID = `p.stats#>>'{srd521,casting,concentration,id}'`
 	query := `SELECT p.id,p.stats#>'{srd521,casting,concentration}'
@@ -75,7 +90,13 @@ func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, rec
 	}
 	for _, p := range potions {
 		if p.Spell == spell {
-			out = append(out, CohortEffect{CasterID: recipient, Concentration: p.Cast(recipient.String()), Potion: true})
+			e := CohortEffect{CasterID: recipient, Concentration: p.Cast(recipient.String())}
+			if power, worn := p.Power(); worn {
+				e.Item = &power
+			} else {
+				e.Potion = true
+			}
+			out = append(out, e)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b CohortEffect) int { return cmp.Compare(b.Concentration.StartedAt, a.Concentration.StartedAt) })

@@ -84,6 +84,11 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if srd521.ActiveWildShape(&envelope.Build, now) != nil {
 		return refuse("In a Wild Shape form you can't change what you wear: leave the form first.")
 	}
+	power, _ := srd521.WornPowerOf(item.Family)
+	live := srd521.LiveWornPower(pc.Stats, id.String(), now)
+	if !on && live != nil && power.Spell == srd521.FlySpell && HasFlyLanding(pc.Stats) {
+		return refuse(fmt.Sprintf("The %s holds you in the air: land before you take it off.", item.Name))
+	}
 	if on {
 		stones := 0
 		for _, other := range records {
@@ -130,6 +135,9 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 			p.Options = append(p.Options, "You aren't attuned to it yet, so it gives you nothing until you are: spend a Short Rest attuning to it.")
 		}
 	} else if item.Attuned {
+		if live != nil {
+			p.Options = append(p.Options, "What it does now ends.")
+		}
 		p.Options = append(p.Options, "You stay attuned to it, but it gives you nothing while you don't wear it.")
 	}
 	return r, nil

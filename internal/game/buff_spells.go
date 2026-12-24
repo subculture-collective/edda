@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -104,6 +105,10 @@ func ReadTempHPOffer(ctx context.Context, database statedb.DBTX, campaign, actor
 func SpellInvisibility(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) (string, error) {
 	for _, spell := range []string{srd521.GreaterInvisibilitySpell, srd521.InvisibilitySpell, srd521.MisleadSpell} {
 		live, err := ReadCohortEffects(ctx, database, campaign, actor, spell, now)
+		// An item's outlasts what ends the spell.
+		if i := slices.IndexFunc(live, func(e CohortEffect) bool { return e.Item != nil }); i >= 0 {
+			return live[i].Item.Source(), nil
+		}
 		if err != nil || len(live) > 0 {
 			return srd521.InvisibilitySourceOf(spell), err
 		}
@@ -175,13 +180,8 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if err != nil {
 		return err
 	}
-	// A Potion of Flying gives the character's own Speed, the spell 60 feet.
 	for _, f := range fly {
-		feet := srd521.FlySpeedFeet
-		if f.Potion {
-			feet = sheet.WalkingSpeed()
-		}
-		sheet.FlySpeed = max(sheet.FlySpeed, feet)
+		sheet.FlySpeed = max(sheet.FlySpeed, f.FlyFeet(sheet.WalkingSpeed()))
 	}
 	climb, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.SpiderClimbSpell, now)
 	if err != nil {
@@ -252,6 +252,8 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 			label = "Invisible (Mislead; ends after you attack, deal damage or cast a spell)"
 		} else if source == srd521.GreaterInvisibilitySource {
 			label = "Invisible (Greater Invisibility)"
+		} else if source != srd521.InvisibilitySource {
+			label = "Invisible (" + srd521.ItemLabel(strings.TrimPrefix(source, "srd-5.2.1:content/items/")) + ")"
 		}
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "spell-invisible", Label: label, SourceID: source})
 	}

@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 183 | 76 | 254 | 513 |
-| Mechanic keys | 256 | 324 | 755 | 1,335 |
+| Variants | 187 | 76 | 250 | 513 |
+| Mechanic keys | 263 | 325 | 747 | 1,335 |
 
 What runs today:
 
@@ -89,7 +89,8 @@ What runs today:
     Swimming and Water Walking, Adamantine and Mithral Armor, Elven Chain, the Sentinel Shield, Boots of
     Elvenkind, Eyes of the Eagle, Gloves of Thievery, Goggles of Night, the
     Luckstone, the Boots of Striding and Springing, Bracers of Archery, Pearl of
-    Power, the Periapts of Health and Wound Closure, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
+    Power, the Periapts of Health and Wound Closure, Winged Boots, Wings of Flying,
+    the Cloak and the Ring of Invisibility, the Vicious Weapon, Dragon Slayer, Giant Slayer, Mace of Smiting,
     Nine Lives Stealer, Scimitar of Speed, the Swords of Life Stealing and Wounding,
     and all ten Spell Scrolls. A scroll casts every spell Edda plays, and a Wizard
     can copy it into a spellbook. A spell Edda doesn't play yet stays with that

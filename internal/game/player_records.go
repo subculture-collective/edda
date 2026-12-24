@@ -66,6 +66,7 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.InstantSummonsGemKey)
 	delete(fields, srd521.ScriptItemKey)
 	delete(fields, srd521.ItemRegeneratedKey)
+	delete(fields, srd521.ItemReadyKey)
 	delete(fields, srd521.BookStudyKey)
 	delete(fields, srd521.BookSpentKey)
 	// Only whoever is attuned to an item knows its charges.

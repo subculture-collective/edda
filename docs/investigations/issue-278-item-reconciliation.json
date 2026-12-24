@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 254,
-   "supported": 183,
+   "unavailable": 250,
+   "supported": 187,
    "partial": 76
   },
   "mechanic_keys": {
-   "unavailable": 755,
-   "partial": 324,
-   "supported": 256
+   "unavailable": 747,
+   "partial": 325,
+   "supported": 263
   }
  },
  "deduplication": {
@@ -605,7 +605,6 @@
    "title": "Rings with activations",
    "scope": "Ring of Invisibility, X-Ray Vision, Telekinesis, Animal Influence, the Ram and Shooting Stars, with their charges and uses.",
    "records": [
-    "srd-5.2.1:content/items/ring-of-invisibility/variant/standard",
     "srd-5.2.1:content/items/ring-of-shooting-stars/variant/standard",
     "srd-5.2.1:content/items/ring-of-telekinesis/variant/standard",
     "srd-5.2.1:content/items/ring-of-x-ray-vision/variant/standard",
@@ -692,16 +691,13 @@
     "srd-5.2.1:content/items/boots-of-speed/variant/standard",
     "srd-5.2.1:content/items/boots-of-the-winterlands/variant/standard",
     "srd-5.2.1:content/items/gloves-of-swimming-and-climbing/variant/standard",
-    "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard",
-    "srd-5.2.1:content/items/winged-boots/variant/standard",
-    "srd-5.2.1:content/items/wings-of-flying/variant/standard"
+    "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard"
    ],
    "pages": [
     213,
     214,
     224,
-    244,
-    253
+    244
    ]
   },
   {
@@ -778,7 +774,6 @@
    "title": "Invisibility, illusion and obscuring items",
    "scope": "Cloak of Invisibility, Dust of Disappearance, Cape of the Mountebank, Robe of Scintillating Colors, Deck of Illusions, Eversmoking Bottle, Dust of Sneezing and Choking and Dust of Dryness.",
    "records": [
-    "srd-5.2.1:content/items/cloak-of-invisibility/variant/standard",
     "srd-5.2.1:content/items/deck-of-illusions/variant/standard",
     "srd-5.2.1:content/items/dust-of-disappearance/variant/standard",
     "srd-5.2.1:content/items/dust-of-dryness/variant/standard",
@@ -787,7 +782,6 @@
     "srd-5.2.1:content/items/robe-of-scintillating-colors/variant/standard"
    ],
    "pages": [
-    215,
     217,
     219,
     220,
@@ -2480,13 +2474,29 @@
     "duration.one-hour",
     "effect.ends-when-hood-down-or-cloak-removed"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I38",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:EndedWornPowers",
+     "internal/engine/worn_powers.go:useWornPower",
+     "internal/engine/worn_powers.go:settleWornPowers",
+     "internal/game/buff_spells.go:SpellInvisibility"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowersEndInWildShape",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_powers_integration_test.go:TestIntegrationCloakOfInvisibility"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/cloak-of-protection/variant/standard",
@@ -7512,13 +7522,30 @@
     "condition.invisible",
     "effect.ends-on-removal-or-bonus-action"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I29",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:EndedWornPowers",
+     "internal/engine/worn_powers.go:useWornPower",
+     "internal/engine/worn_powers.go:settleWornPowers",
+     "internal/game/buff_spells.go:SpellInvisibility"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowersEndInWildShape",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_powers_integration_test.go:TestIntegrationRingOfInvisibility",
+     "internal/handlers/worn_powers_integration_test.go:TestIntegrationWornPowerMergesIntoWildShape"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-jumping/variant/standard",
@@ -10762,13 +10789,30 @@
     "duration.1-hour",
     "movement.gentle-descent-30-feet-per-round"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:EndedWornPowers",
+     "internal/engine/worn_powers.go:useWornPower",
+     "internal/engine/worn_powers.go:settleWornPowers",
+     "internal/engine/dragon_wings.go:settleFlight",
+     "internal/db/campaign_time.go:ExpirePotions"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowersEndInWildShape",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_powers_integration_test.go:TestIntegrationWingedBoots"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wings-of-flying/variant/standard",
@@ -10786,13 +10830,31 @@
     "action.magic-end-early",
     "item.1d12-hour-reuse"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:EndedWornPowers",
+     "internal/engine/worn_powers.go:useWornPower",
+     "internal/engine/worn_powers.go:settleWornPowers",
+     "internal/engine/dragon_wings.go:settleFlight",
+     "internal/engine/worn_powers.go:flightLost"
+    ],
+    "tests": [
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowersEndInWildShape",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+    ],
+    "integration": [
+     "internal/handlers/worn_powers_integration_test.go:TestIntegrationWingsOfFlying",
+     "internal/handlers/worn_powers_integration_test.go:TestIntegrationFlyingItemInAFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/battleaxe/variant/standard",
@@ -17782,8 +17844,7 @@
     "I30",
     "I29",
     "I27",
-    "I24",
-    "I34"
+    "I24"
    ]
   },
   "action.magic-clap-of-thunder": {
@@ -17826,13 +17887,11 @@
    ]
   },
   "action.magic-end-early": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wings-of-flying/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "action.magic-insect-cloud": {
    "status": "partial",
@@ -19350,8 +19409,7 @@
     "ring-of-invisibility/variant/standard"
    ],
    "owners": [
-    "I38",
-    "I29"
+    "I38"
    ]
   },
   "condition.paralyzed": {
@@ -22039,8 +22097,7 @@
     "I33",
     "I32",
     "I25",
-    "I41",
-    "I34"
+    "I41"
    ]
   },
   "duration.1-minute": {
@@ -22134,7 +22191,7 @@
    ]
   },
   "duration.one-hour": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "censer-of-controlling-air-elementals/variant/standard",
     "cloak-of-invisibility/variant/standard",
@@ -22144,8 +22201,7 @@
     "elemental-gem/variant/yellow-diamond"
    ],
    "owners": [
-    "I41",
-    "I38"
+    "I41"
    ]
   },
   "duration.one-hour-death-or-dismissal": {
@@ -22332,22 +22388,18 @@
    "owners": []
   },
   "effect.ends-on-removal-or-bonus-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-invisibility/variant/standard"
    ],
-   "owners": [
-    "I29"
-   ]
+   "owners": []
   },
   "effect.ends-when-hood-down-or-cloak-removed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloak-of-invisibility/variant/standard"
    ],
-   "owners": [
-    "I38"
-   ]
+   "owners": []
   },
   "effect.ends-with-lesser-restoration": {
    "status": "unavailable",
@@ -22931,13 +22983,11 @@
    ]
   },
   "item.1d12-hour-reuse": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wings-of-flying/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "item.1d8-hour-reuse": {
    "status": "unavailable",
@@ -23531,8 +23581,7 @@
     "I44",
     "I22",
     "I23",
-    "I24",
-    "I34"
+    "I24"
    ]
   },
   "item.charges-1d3": {
@@ -26517,13 +26566,11 @@
    ]
   },
   "movement.fly-speed-30": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "winged-boots/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.fly-speed-30-feet-over-200-pounds": {
    "status": "unavailable",
@@ -26544,22 +26591,18 @@
    ]
   },
   "movement.fly-speed-60": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wings-of-flying/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.gentle-descent-30-feet-per-round": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "winged-boots/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.hover": {
    "status": "supported",
