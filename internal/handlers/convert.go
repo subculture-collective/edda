@@ -123,6 +123,9 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.MagicMouthRulingKey)
 	delete(stats, srd521.MagicMouthObserveKey)
 	delete(stats, srd521.GeasViolationKey)
+	delete(stats, "srd521_held_ruling")
+	// The records of creatures that a spell holds have their saving throws.
+	delete(stats, game.StoryMagicKey)
 	delete(stats, srd521.MinorIllusionRulingKey)
 	delete(stats, srd521.MinorIllusionMarkKey)
 	delete(stats, srd521.MajorImageRulingKey)
@@ -237,6 +240,8 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.ResistancesKey)
 	// Who charmed this NPC is knowledge held by that creature, not the party.
 	delete(properties, srd521.CharmAwareKey)
+	// Nor is what a spell made it remember.
+	delete(properties, srd521.MemoryKey)
 	delete(properties, srd521.OilCoatingKey)
 	delete(properties, "srd521_prismatic_indigo")
 	delete(properties, "srd521_conditions")

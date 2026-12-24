@@ -20,10 +20,13 @@ type CreatureCurses struct {
 	Geas   string
 	Hexes  []CohortEffect
 	Bestow []combat.TurnEffect
+	// Memory says that Modify Memory changed what it remembers, which is no
+	// curse but which Remove Curse restores all the same.
+	Memory bool
 }
 
-// Any reports a creature that is under a curse.
-func (c CreatureCurses) Any() bool { return c.Geas != "" || len(c.Hexes)+len(c.Bestow) > 0 }
+// Any reports a creature that Remove Curse does something for.
+func (c CreatureCurses) Any() bool { return c.Geas != "" || c.Memory || len(c.Hexes)+len(c.Bestow) > 0 }
 
 // readCreatureCurses reads what curses a creature now.
 func readCreatureCurses(ctx context.Context, database statedb.DBTX, campaignID, id uuid.UUID, encounter *combat.Encounter, now int) (CreatureCurses, error) {
@@ -35,6 +38,7 @@ func readCreatureCurses(ctx context.Context, database statedb.DBTX, campaignID, 
 	if geas, ok := srd521.LiveGeas(properties, now); ok {
 		c.Geas = geas.CastID
 	}
+	c.Memory = len(srd521.AlteredMemories(properties)) > 0
 	var err error
 	if c.Hexes, err = ReadCohortEffects(ctx, database, campaignID, id, srd521.HexSpell, now); err != nil {
 		return c, err

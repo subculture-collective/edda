@@ -53,6 +53,11 @@ type Affliction struct {
 	Petrified string `json:"petrified,omitempty"`
 	// Choice is the caster's choice, such as Contagion's ability.
 	Choice string `json:"choice,omitempty"`
+	// What are the caster's own words, such as a suggestion, and SaveModifier
+	// the target's Wisdom saving throw modifier. A spell that outlasts the fight
+	// takes them with it.
+	What         string `json:"what,omitempty"`
+	SaveModifier int    `json:"save_modifier,omitempty"`
 	// Exile marks an extraplanar creature under Banishment: it doesn't return
 	// when the spell lasts its whole span.
 	Exile bool `json:"exile,omitempty"`

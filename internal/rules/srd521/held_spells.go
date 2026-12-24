@@ -105,7 +105,7 @@ func heldChoices(id string) []SpellChoice {
 // HeldAsks reports a casting that needs the player's words and the
 // storyteller's answer: a suggestion in the player's own words, and a memory.
 func HeldAsks(spell, choice string) bool {
-	return choice == SuggestWords && IsSuggestionSpell(spell) || spell == ModifyMemorySpell
+	return choice == SuggestWords && IsSuggestionSpell(spell) || slices.ContainsFunc(heldChoices(spell), func(c SpellChoice) bool { return c.ID == choice })
 }
 
 // SuggestionValid reports a suggestion of no more than 25 words.

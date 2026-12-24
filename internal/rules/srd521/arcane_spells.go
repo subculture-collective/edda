@@ -167,7 +167,7 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell, ModifyMemorySpell:
 		return ConditionCharmed
 	case BanishmentSpell:
 		return ConditionIncapacitated
@@ -206,6 +206,9 @@ func AfflictionInstance(spell, choice, castID, caster string) (ConditionInstance
 
 // AfflictionLine words what a failed save did.
 func AfflictionLine(spell, choice string) string {
+	if line := heldLine(spell, choice); line != "" {
+		return line
+	}
 	switch spell {
 	case BlindnessDeafnessSpell:
 		return fmt.Sprintf("is %s for up to 1 minute and saves again at the end of each of its turns", choice)
@@ -315,9 +318,12 @@ func ChainSave(total int, success bool) int {
 // on it ended: who charmed it. Nothing else reads it back into a receipt.
 const CharmAwareKey = "srd521_charm_aware"
 
-// CharmAwareness is a creature's knowledge that the caster charmed it.
+// CharmAwareness is a creature's knowledge that the caster charmed it. From is
+// the campaign second it knows it from, when the charm runs out by itself, or 0
+// for a charm that is over.
 type CharmAwareness struct {
 	CastID   string `json:"cast_id"`
 	CasterID string `json:"caster_id"`
 	Spell    string `json:"spell"`
+	From     int    `json:"from,omitempty"`
 }

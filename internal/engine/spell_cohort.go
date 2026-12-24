@@ -603,6 +603,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmCircle(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+		if plan.HoldsNobody && spell.Concentration > 0 {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
+		}
 	case spell.ID == srd521.DetectMagicID:
 		outcome := "no magic the GM has recorded is sensed within 30 feet; this does not establish that none is present"
 		if len(srd521.SensedDetectMagic(prepared.Magic)) > 0 {
@@ -1131,6 +1137,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, ErrActionRefresh
 			}
 			outcome = "is no longer Charmed; other conditions remain"
+		case srd521.GreaterRestorationMemory:
+			if err := restoreMemory(ctx, tx, campaignID, first.ID); err != nil {
+				return nil, err
+			}
+			outcome = "remembers what truly happened: what Modify Memory did is undone"
 		case srd521.ConditionPetrified:
 			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, enc, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionPetrified}})
 			if err != nil {

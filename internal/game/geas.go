@@ -160,10 +160,11 @@ func GeasViolated(ctx context.Context, database statedb.DBTX, campaignID, caster
 	return &target, &effect, "", nil
 }
 
-// geasCreatures lists the creatures within reach that Greater Restoration can
-// free from a Geas. An encounter keeps its own copy of a creature's conditions,
-// so this is played between encounters only.
-func geasCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, rangeFeet, now int, lock bool) ([]CohortTarget, error) {
+// restorableCreatures lists the creatures within reach that Greater Restoration
+// can free from a Geas, or whose true memory it can restore. An encounter keeps
+// its own copy of a creature's conditions, so this is played between encounters
+// only.
+func restorableCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, choice string, rangeFeet, now int, lock bool) ([]CohortTarget, error) {
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil || (encounter != nil && encounter.Status == "active") {
 		return nil, err
@@ -174,11 +175,11 @@ func geasCreatures(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	var out []CohortTarget
 	for _, t := range found {
-		held, _, err := geasFacts(ctx, database, campaign.ID, t.ID, now)
+		curses, err := readCreatureCurses(ctx, database, campaign.ID, t.ID, nil, now)
 		if err != nil {
 			return nil, err
 		}
-		if held {
+		if choice == srd521.GreaterRestorationMemory && curses.Memory || choice == srd521.ConditionCharmed && curses.Geas != "" {
 			out = append(out, t)
 		}
 	}

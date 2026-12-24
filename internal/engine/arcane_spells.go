@@ -95,18 +95,19 @@ func confirmChainLightning(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 // gets the spell's source-bound condition through the shared adapter, and the
 // encounter records what ends it.
 func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
-	if !activeEncounter(encounter) {
+	spell, fight := plan.Spell, activeEncounter(encounter)
+	if !fight && !srd521.IsHeldSpell(spell.ID) {
 		return ErrActionRefresh
 	}
-	spell := plan.Spell
 	a, _ := srd521.AfflictionByID(spell.ID)
+	holds := heldGrip(plan, pc.ID, request.ActionID, r.SlotLevel, dc, r.TimeAfter)
 	instance, ok := srd521.AfflictionInstance(spell.ID, plan.Choice, request.ActionID.String(), pc.ID.String())
 	// Maze takes a creature away without giving it a condition.
 	if !ok && spell.ID != srd521.MazeSpell {
 		return ErrActionRefresh
 	}
 	for _, t := range targets {
-		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
+		if t.Kind != "creature" || fight && encounterActor(encounter, t.ID) == nil || t.Defense == nil {
 			return ErrActionRefresh
 		}
 		if a.Humanoid || a.Beast {
@@ -140,7 +141,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
-			saver.Save.Advantage = saver.Save.Advantage || (a.DamageEnds && !a.PlainSave) || a.FightAdvantage
+			saver.Save.Advantage = saver.Save.Advantage || fight && (a.DamageEnds && !a.PlainSave || a.FightAdvantage)
 			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct
 			if saved, err = saver.Save.Resolve(dice); err != nil {
 				return err
@@ -168,6 +169,28 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		outcome := "needs no saving throw"
 		if !noSave {
 			outcome = saveWord(false, a.Ability)
+		}
+		one := game.HeldOne{ID: t.ID, Name: t.Name, Save: t.Defense.Wisdom}
+		if !fight {
+			immune, err := game.CharmImmune(ctx, tx, campaignID, t.ID)
+			if err != nil {
+				return err
+			}
+			switch {
+			case immune:
+				outcome += ": it is immune to the Charmed condition"
+			case spell.ID == srd521.ModifyMemorySpell:
+				// Nothing interrupts the caster, who describes the memory at once.
+				if err := modifyMemory(ctx, tx, campaignID, t.ID, pc.ID, holds.StoryMagic, r.TimeAfter); err != nil {
+					return err
+				}
+				outcome += ": it " + srd521.AlteredMemory{Choice: plan.Choice, What: holds.What}.Line()
+			default:
+				holds.Held = append(holds.Held, one)
+				outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
+			}
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+			continue
 		}
 		harm := &hurt{}
 		if spell.ID == srd521.ContagionSpell {
@@ -201,23 +224,44 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if a.DamageSave {
 				damageSave = a.Ability
 			}
-			order := ""
-			if srd521.Suggested(plan.Choice) {
-				order = plan.Choice
-			}
-			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: order}
-			if spell.ID == srd521.ContagionSpell {
+			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: holds.Order, What: holds.What}
+			if spell.ID == srd521.ContagionSpell || srd521.IsHeldSpell(spell.ID) {
 				record.Choice = plan.Choice
+			}
+			if a.DamageSave {
+				record.SaveModifier = one.Save
 			}
 			record.Exile = spell.ID == srd521.BanishmentSpell && srd521.Extraplanar(creatureKind(encounter, t))
 			encounter.StartAffliction(record, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
 			if sent {
 				encounter.Banish(t.ID, record.CastID)
 			}
+			if spell.ID == srd521.ModifyMemorySpell {
+				if err := stunByMemory(ctx, tx, campaignID, encounter, record, dice); err != nil {
+					return err
+				}
+				holds.Held = append(holds.Held, one)
+			}
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
+	plan.HoldsNobody = !fight && len(holds.Held) == 0
+	return holds.keep(ctx, tx, campaignID)
+}
+
+// stunByMemory gives a creature under Modify Memory its second condition. The
+// record ends with the first one.
+func stunByMemory(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, first combat.Affliction, dice srd521.Dice) error {
+	second := first
+	second.CastID += ":" + srd521.ConditionIncapacitated
+	second.InstanceID += ":" + srd521.ConditionIncapacitated
+	instance := srd521.ConditionInstance{ID: second.InstanceID, Condition: srd521.ConditionIncapacitated, Source: first.Source}
+	applied, err := ApplyConditionInstance(ctx, tx, campaignID, first.TargetID, encounter, instance, dice)
+	if err != nil || !applied.Applied {
+		return err
+	}
+	encounter.StartAffliction(second, srd521.AfflictionSeconds(first.Spell, 0)/6)
 	return nil
 }
 

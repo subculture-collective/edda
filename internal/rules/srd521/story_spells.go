@@ -342,7 +342,7 @@ func StoryAgain(choice string) bool { return choice == StoryWeather || choice ==
 
 // storyUseOf reports a later use this spell has.
 func storyUseOf(id, choice string) bool {
-	s, ok := StorySpellByID(id)
+	s, ok := LastingSpellByID(id)
 	return ok && StoryUse(choice) && slices.ContainsFunc(append(s.Uses(true), s.Uses(false)...), func(c SpellChoice) bool { return c.ID == choice })
 }
 
@@ -381,7 +381,7 @@ func SecretChestEnds(dice Dice) (int, error) {
 // ProjectStoryUse lists later uses of a live story spell with the caster's
 // spells, also for one they no longer have.
 func ProjectStoryUse(sheet *CharacterSheet, id string, uses []SpellChoice) {
-	if spell, ok := StorySpellByID(id); ok && sheet.Spellcasting != nil && len(uses) > 0 {
+	if spell, ok := LastingSpellByID(id); ok && sheet.Spellcasting != nil && len(uses) > 0 {
 		listFollowUps(sheet.Spellcasting, spell.CohortSpell, uses)
 	}
 }

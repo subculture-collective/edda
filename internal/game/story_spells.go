@@ -86,11 +86,16 @@ type StoryMagic struct {
 	// Ethereal are the creatures Etherealness holds on the Ethereal Plane, the
 	// caster among them.
 	Ethereal []EtherealOne `json:"ethereal,omitempty"`
+	// Held are the creatures a held spell has a grip on, DC the save against it
+	// and Order what they do on their turns in a fight.
+	Held  []HeldOne `json:"held,omitempty"`
+	DC    int       `json:"dc,omitempty"`
+	Order string    `json:"order,omitempty"`
 }
 
 // Contract is the spell's contract.
 func (m StoryMagic) Contract() srd521.StorySpell {
-	spell, _ := srd521.StorySpellByID(m.Spell)
+	spell, _ := srd521.LastingSpellByID(m.Spell)
 	return spell
 }
 
@@ -127,6 +132,9 @@ func (m StoryMagic) label(now int) string {
 	if m.To != nil {
 		out += " (to " + m.To.Name + ")"
 	}
+	if on := m.heldNames(); on != "" {
+		out += ", on " + on
+	}
 	if with := m.company(); with != "" {
 		out += ", with " + with
 	}
@@ -162,6 +170,9 @@ func (m StoryMagic) line(now int, here bool) string {
 	}
 	if m.To != nil {
 		out += ", which leads to " + m.To.Name
+	}
+	if on := m.heldNames(); on != "" {
+		out += ". It holds " + on
 	}
 	if m.Tells != "" {
 		out += ". " + spell.Tells + ": “" + m.Tells + "”"
@@ -204,8 +215,8 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 	}
 	var out []StoryMagic
 	for _, m := range append(stored.Magic, stored.Here...) {
-		spell, ok := srd521.StorySpellByID(m.Spell)
-		if !ok || !spell.Lasts() || m.At > now {
+		spell, ok := srd521.LastingSpellByID(m.Spell)
+		if !ok || !spell.Lasts() || m.At > now || srd521.IsHeldSpell(m.Spell) && len(m.Held) == 0 {
 			continue
 		}
 		switch {
@@ -465,7 +476,7 @@ var storyMaterials = map[string]struct {
 // prepareStory prepares a casting of a story spell, or a later use of a live
 // one. It returns why that can't be done, or "".
 func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, self CohortTarget, slot, now int, lock bool) (string, error) {
-	spell, ok := srd521.StorySpellByID(plan.Spell.ID)
+	spell, ok := srd521.LastingSpellByID(plan.Spell.ID)
 	if !ok || pc.CurrentLocationID == nil {
 		return plan.Spell.Label + " needs a current location.", nil
 	}
@@ -614,7 +625,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	for _, m := range live {
 		// The disk, the servant, the steed, the chest and the sense of the way go
 		// where the character goes.
-		here := location != nil && *location == m.Location || slices.Contains(storyFollows, m.Spell)
+		here := location != nil && *location == m.Location || len(m.Held) > 0 || slices.Contains(storyFollows, m.Spell)
 		if !here && m.Contract().Dispelled {
 			continue
 		}
@@ -623,7 +634,8 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	if sanctuary := readSanctuary(stats); sanctuary != nil {
 		out = append(out, "has a sanctuary for Word of Recall at "+sanctuary.Name)
 	}
-	return out, nil
+	bound, err := boundLines(ctx, database, campaign, actor, now)
+	return append(out, bound...), err
 }
 
 // storyFollows are the story spells that stay with the caster.
@@ -663,18 +675,20 @@ func SaveStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor 
 			lasting = append(lasting, m)
 		}
 	}
-	for key, value := range map[string][]StoryMagic{StoryMagicKey: lasting, StoryHereKey: here} {
-		raw, err := json.Marshal(value)
-		if err != nil {
-			return err
-		}
-		change, args := `stats-$3::text`, []any{actor, campaign, key}
-		if len(value) > 0 {
-			change, args = `jsonb_set(stats,ARRAY[$3::text],$4::jsonb)`, append(args, raw)
-		}
-		if _, err := database.Exec(ctx, `UPDATE player_characters SET stats=`+change+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, args...); err != nil {
-			return fmt.Errorf("save the character's story spells: %w", err)
-		}
+	return errors.Join(saveMagic(ctx, database, campaign, actor, StoryMagicKey, lasting), saveMagic(ctx, database, campaign, actor, StoryHereKey, here))
+}
+
+func saveMagic(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, key string, value []StoryMagic) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	change, args := `stats-$3::text`, []any{actor, campaign, key}
+	if len(value) > 0 {
+		change, args = `jsonb_set(stats,ARRAY[$3::text],$4::jsonb)`, append(args, raw)
+	}
+	if _, err := database.Exec(ctx, `UPDATE player_characters SET stats=`+change+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, args...); err != nil {
+		return fmt.Errorf("save the character's story spells: %w", err)
 	}
 	return nil
 }
@@ -721,22 +735,44 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	}
 	if len(found) > 1 {
 		said := []string{}
+		tells := func(m StoryMagic) string { return strings.TrimSpace(m.What + " " + m.heldNames()) }
 		same := slices.DeleteFunc(slices.Clone(found), func(i int) bool {
-			said = append(said, "“"+live[i].What+"”")
-			return end.Which == "" || !strings.Contains(strings.ToLower(live[i].What), strings.ToLower(end.Which))
+			said = append(said, "“"+tells(live[i])+"”")
+			return end.Which == "" || !strings.Contains(strings.ToLower(tells(live[i])), strings.ToLower(end.Which))
 		})
 		// Two servants are the same to the story.
-		if named := slices.ContainsFunc(found, func(i int) bool { return live[i].What != "" }); named && len(same) != 1 {
+		if named := slices.ContainsFunc(found, func(i int) bool { return tells(live[i]) != "" }); named && len(same) != 1 {
 			return nil, fmt.Errorf("the character has cast %s %d times; say in which one of them ends: %s", end.Spell, len(found), strings.Join(said, ", "))
 		} else if named {
 			found = same
 		}
 	}
 	ended := live[found[0]]
-	if ended.Contract().Concentration > 0 {
-		if _, err := s.db.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,casting,concentration}',updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3`, campaign, actor, ended.Cast.String()); err != nil {
-			return nil, fmt.Errorf("end the concentration: %w", err)
+	if len(ended.Held) > 0 {
+		encounter, err := ReadEncounter(ctx, s.db, campaign)
+		if err != nil {
+			return nil, err
 		}
+		if inFight(encounter, ended.Cast) {
+			return nil, fmt.Errorf("the fight's own rules decide when %s ends", end.Spell)
+		}
+	}
+	if one := live[found[0]].releaseHeld(end.Which); one != nil {
+		if err := RecordCharmOver(ctx, s.db, campaign, actor, ended, []HeldOne{*one}, 0); err != nil {
+			return nil, err
+		}
+		if err := SaveStoryMagic(ctx, s.db, campaign, actor, live); err != nil {
+			return nil, err
+		}
+		return map[string]any{"name": ended.Contract().Label, "reason": end.Reason, "what": "its hold on " + one.Name}, nil
+	}
+	if ended.Contract().Concentration > 0 {
+		if err := EndCast(ctx, s.db, campaign, actor, ended.Cast); err != nil {
+			return nil, err
+		}
+	}
+	if err := RecordCharmOver(ctx, s.db, campaign, actor, ended, ended.Held, 0); err != nil {
+		return nil, err
 	}
 	if err := LoseChest(ctx, s.db, campaign, actor, ended); err != nil {
 		return nil, err

@@ -177,6 +177,9 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 			over := *m
 			return comeBack(ctx, tx, campaign, pc.ID, plan, over, slices.Delete(live, i, i+1), encounter, action, r, dice)
 		}
+		if err := game.RecordCharmOver(ctx, tx, campaign, pc.ID, *m, m.Held, 0); err != nil {
+			return err
+		}
 		live = slices.Delete(live, i, i+1)
 	case srd521.StoryBlinkBack:
 		feet := plan.Story.Landing.FeetFrom(encounter)

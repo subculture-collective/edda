@@ -519,7 +519,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	spell.AreaFeet = feet
 	area, isArea := srd521.AreaSpellByID(spell.ID)
 	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation"
-	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) {
+	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) || srd521.HeldAsks(spell.ID, s.Choice) {
 		if form, err := b.companyFirst(); form != nil || err != nil {
 			return form, err
 		}

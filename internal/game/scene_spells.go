@@ -62,6 +62,9 @@ func SpentScene(spell, choice string) string {
 	case srd521.FindSteedSpell:
 		return srd521.SteedSceneKey
 	}
+	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {
+		return heldRulingKey
+	}
 	if story, ok := srd521.StorySpellByID(spell); ok {
 		if _, travels := story.Trip(storyChoice(choice), 0); travels {
 			return travelKey
@@ -170,6 +173,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.steed(s.Choice)
 	case spell.ID == srd521.GeasSpell && s.Choice != srd521.GeasDisobeyed:
 		return b.geas()
+	case srd521.HeldAsks(spell.ID, s.Choice):
+		return b.heldForm(s, spell)
 	case spell.ID == srd521.MeldStoneSpell:
 		return b.stone(s.Choice), nil
 	case spell.ID == srd521.LocateAnimalsOrPlants && s.Choice != "":
