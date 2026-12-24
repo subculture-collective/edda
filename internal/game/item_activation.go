@@ -45,6 +45,8 @@ type ItemPlan struct {
 	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
 	// Fast Hands makes it one.
 	Bonus, FastHands bool
+	// Free says the use takes no action.
+	Free bool
 	// Encounter says the use is open in an active encounter.
 	Encounter bool
 }
@@ -357,8 +359,13 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 	action := srd521.ItemActivation(item.ID)
 	if plan.FastHands {
 		potion, isPotion := srd521.ReadPotion(plan.Properties)
-		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID || isPotion && potion.Apply == 0 {
+		power, _ := srd521.WornPowerOf(item.ID)
+		ending := srd521.LiveWornPower(pc.Stats, item.Instance, result.Clock) != nil
+		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID || isPotion && potion.Apply == 0 || ending && power.End == srd521.EndsWithBonus {
 			return "It already takes a Bonus Action."
+		}
+		if ending && power.End == srd521.EndsFreely {
+			return "It takes no action."
 		}
 		if isPotion {
 			return "Applying an oil takes the time its description gives."
@@ -381,6 +388,35 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 	}
 	if book, ok := srd521.ReadAbilityBook(plan.Properties); ok {
 		return prepareStudy(pc, sheet, book, plan, result)
+	}
+	if power, ok := srd521.WornPowerOf(item.ID); ok {
+		if reason := srd521.WornPowerReason(sheet, pc.Stats, item, result.Clock); reason != "" {
+			return reason
+		}
+		plan.Encounter = true
+		p.SourceIDs = []string{power.Source()}
+		if power.End == "" || srd521.LiveWornPower(pc.Stats, item.Instance, result.Clock) == nil {
+			p.Options = []string{fmt.Sprintf("%s: %s.", item.Name, power.Does())}
+			if item.Charges != nil {
+				p.Costs = []ActionCost{{ResourceID: "item-charge:" + plan.ItemID.String(), Amount: 1}}
+			}
+			cost(srd521.ActionMagic)
+			return ""
+		}
+		p.Options = []string{fmt.Sprintf("%s: %s.", item.Name, power.Ends())}
+		if power.Spell == srd521.FlySpell && HasFlyLanding(pc.Stats) {
+			p.Options = append(p.Options, "You are in the air: unless something else holds you up, you fall.")
+		}
+		switch power.End {
+		case srd521.EndsFreely:
+			plan.Free, p.Costs = true, []ActionCost{}
+		case srd521.EndsWithBonus:
+			plan.Bonus = true
+			cost("bonus")
+		default:
+			cost(power.End)
+		}
+		return ""
 	}
 	switch item.ID {
 	case srd521.SignalWhistleID:
@@ -490,10 +526,14 @@ func scrollUseReason(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, it
 }
 
 // SpendKind is what the action spends in an encounter: an item use that takes
-// the Bonus Action spends that, and every other action spends its own kind.
+// the Bonus Action spends that, one that takes no action nothing, and every other
+// action spends its own kind.
 func (s *StoredAction) SpendKind(intent ActionIntent) string {
 	if s.Item != nil && s.Item.Bonus {
 		return srd521.ItemUseBonus
+	}
+	if s.Item != nil && s.Item.Free {
+		return srd521.ItemUseFree
 	}
 	// A Utilize may be paid for with Haste's extra action.
 	if s.Item != nil && intent.Kind == srd521.ItemUse && (s.Item.Lamp != nil || s.Item.OilSquare != nil || srd521.ItemActivation(s.Item.Record.ID) == srd521.ActionUtilize) {

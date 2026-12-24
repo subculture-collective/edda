@@ -113,21 +113,11 @@ func endDraconicFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	if err != nil || tag.RowsAffected() == 0 {
 		return "", err
 	}
-	var aloft, falling bool
-	const read = `SELECT stats ? 'srd521_fly_landing' FROM player_characters WHERE id=$1 AND campaign_id=$2`
-	if err := tx.QueryRow(ctx, read, db.ToPgUUID(actorID), db.ToPgUUID(campaignID)).Scan(&aloft); err != nil {
+	falls, err := flightLost(ctx, tx, campaignID, actorID)
+	if err != nil {
 		return "", err
 	}
-	if aloft {
-		if err := db.ExpireCastingEffects(ctx, tx, campaignID); err != nil {
-			return "", err
-		}
-		if err := tx.QueryRow(ctx, read, db.ToPgUUID(actorID), db.ToPgUUID(campaignID)).Scan(&aloft); err != nil {
-			return "", err
-		}
-		falling = !aloft
-	}
-	if falling {
+	if falls {
 		return " Draconic Flight ends, and nothing else holds you up: resolve the fall.", nil
 	}
 	return " Draconic Flight ends.", nil

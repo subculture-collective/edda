@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -11,8 +12,8 @@ import (
 // FlyingSource is the Flying rule's content ID.
 const FlyingSource = "srd-5.2.1:content/rules-glossary/flying"
 
-// ReadFlight reads the actor's trusted flight. A live Fly spell lets its
-// creature hover.
+// ReadFlight reads the actor's trusted flight. A live Fly spell or Potion of
+// Flying lets its creature hover; a flying item does not.
 func ReadFlight(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, stats []byte) (*srd521.Flight, error) {
 	flight, err := srd521.DecodeFlight(stats)
 	if err != nil || flight == nil || flight.Hover {
@@ -26,6 +27,6 @@ func ReadFlight(ctx context.Context, database statedb.DBTX, campaignID, actorID 
 	if err != nil {
 		return nil, err
 	}
-	flight.Hover = len(fly) > 0
+	flight.Hover = slices.ContainsFunc(fly, func(e CohortEffect) bool { return e.Item == nil })
 	return flight, nil
 }
