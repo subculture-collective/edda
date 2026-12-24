@@ -75,7 +75,7 @@ func OfferGoodsTool() llm.Tool {
 	}
 	return llm.Tool{
 		Name:        domain.OfferGoodsTool,
-		Description: "Set what the people at the character's location sell and buy. The player buys and sells on their character sheet, at the price in the equipment list, or half of it for what the character sells. A spell component with a price can be sold too, named with its worth, such as Diamond (300 GP): a gem or art object keeps its full value. The offer stays at this location until you change it: each call replaces the whole list, and two empty lists close the shop. Magic items can't be offered.",
+		Description: "Set what the people at the character's location sell and buy. The player buys and sells on their character sheet, at the price in the equipment list, or half of it for what the character sells. A spell component with a price can be sold too, named with its worth, such as Diamond (300 GP). The character sells a gem or art object, such as a pearl, for its full value. The offer stays at this location until you change it: each call replaces the whole list, and two empty lists close the shop. Magic items can't be offered.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
