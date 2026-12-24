@@ -3001,7 +3001,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if len(dawns.Recharges) > 0 && !(prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.IdentifySpell) {
+		if len(dawns.Recharges) > 0 && (prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.IdentifySpell) {
 			payload["missile_recharges"] = dawns.Recharges
 		}
 		if len(dawns.Beards) > 0 {

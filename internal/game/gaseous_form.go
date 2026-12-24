@@ -153,7 +153,7 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		return nil, err
 	}
 	if mist != nil {
-		out = append(out, "is a cloud of mist (Gaseous Form): it drifts at 10 feet a turn, hovers and slips through narrow openings, but can't talk, handle objects, attack or cast spells until it takes its own shape again")
+		out = append(out, "is a cloud of mist (Gaseous Form): it drifts at 10 feet a turn, hovers, slips through narrow openings and through a space another creature fills, and floats over liquids but not into them, but it can't talk, handle objects, attack or cast spells until it takes its own shape again")
 	}
 	source, err := SpellInvisibility(ctx, database, campaign, actor, now)
 	if err != nil {

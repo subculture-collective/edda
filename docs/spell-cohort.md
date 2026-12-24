@@ -420,6 +420,7 @@ target the caster and the owner's other living characters within touch
 | Invisibility (2) | Concentration up to 1 hour; one creature, one more for each slot level above 2. The caster's Concentration lists the recipients, and the Invisible condition is read from it (`game.SpellInvisibility`), never saved on the creature, so it ends with the Concentration. Right after a recipient confirms an attack roll (weapon attack, Unarmed Strike, Opportunity Attack, Quivering Palm detonation) or casts a spell, the spell ends on that recipient only; a cast left with no recipient ends the caster's Concentration. The cast that grants it doesn't end it. A reaction cast (Hellish Rebuke), a Deflect Attacks redirect whose target took damage and a Channel Divinity use that damaged a creature (Divine Spark, Sear Undead) end it too. |
 | Greater Invisibility (4) | Concentration up to 1 minute; one creature. The same Invisible condition, which attacks and spells don't end. |
 | Fly (3) | Concentration up to 10 minutes; one willing creature, one more for each slot level above 3. The sheet's `fly_speed` is 60 while it lasts, and an encounter started under it gives the larger of the walking and Fly Speed as movement. |
+| Gaseous Form (3) | Concentration up to 1 hour; one willing creature, one more for each slot level above 3. The creature is a cloud of mist: see [below](#gaseous-form). |
 
 In an encounter the player actor's `SpellInvisible` is filled from the live
 spell each time the encounter is read and before each NPC attack. The shared
@@ -434,6 +435,35 @@ Creatures can't be targeted, and the invisible creature's gear is not tracked.
 Damage that a spell cast before the Invisibility deals later (Acid Arrow's
 second damage) is that earlier cast's, so it ends nothing: an Edda reading of
 "deals damage", which the source leaves open.
+
+### Gaseous Form
+
+Part of #2151 (#1340, #1341, #1342). SRD 5.2.1 PDF pp. 134-135, adapted. The spell and the
+[Potion of Gaseous Form](item-activation.md#potions-and-oils) turn a character into a
+cloud of mist. The rules are in `internal/rules/srd521/gaseous_form.go`, and Edda reads
+everything below from the live spell or potion, so it stops when the mist does.
+
+- **Movement.** A Fly Speed of 10 feet replaces every other way to move, also under a
+  faster Fly spell or flying item. In a fight the Speed changes at once and comes back
+  with the character's own shape. Travel, swimming, jumping, mounting, dropping Prone and
+  standing up are refused.
+- **Defenses.** Resistance to Bludgeoning, Piercing and Slashing damage, Immunity to
+  Prone and Advantage on Strength, Dexterity and Constitution saving throws. A creature
+  that was Prone no longer is. Armor Class stays the same, because the armor changes with
+  its wearer.
+- **What the mist can't do.** Attack, cast, speak or use anything it carries. `mistRefuses`
+  (`internal/game/gaseous_form.go`) lists the refused actions, and no window opens for a
+  Reaction the mist can't take, such as Shield or an Opportunity Attack. It can still
+  direct a spell it cast earlier when that takes no words, gestures or attack.
+- **How it ends.** With the caster's Concentration, on a target that drops to 0 Hit
+  Points, and on a target that ends it on itself (`end-gaseous-form`): a Magic action for
+  the spell, a Bonus Action for the potion. A creature with a
+  [recorded height](declared-fall.md#record-height-during-fly-1336) falls then.
+- **The story.** The storyteller is told that the character is mist, that it passes
+  through narrow openings and other creatures' spaces, and that liquids are solid to it.
+  A fight tracks distances, not spaces, so these matter only in the story. A check the
+  storyteller asks for can't use the character's gear.
+
 ## Third wave of Sorcerer and Wizard spells
 
 Part of the Sorcerer and Wizard trackers (#2151, #2153). Thunderwave, Sunbeam,

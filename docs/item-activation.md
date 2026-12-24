@@ -20,6 +20,7 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 | `srd521_charges` | a wand's charges. Missing means full, so wands saved earlier load unchanged |
 | `srd521_recharged` | the last 8 dawn events that recharged the item |
 | `srd521_spent` | the spells the item can't cast again until the next dawn |
+| `srd521_dawns_at` | the campaign second up to which the item has had its dawns. Only the server sees it |
 | `srd521_cursed` | a Short Rest can't end the attunement; [Remove Curse and Greater Restoration](curses.md#cursed-magic-items) can |
 | `srd521_lives` | a Nine Lives Stealer's charges. Missing means not rolled yet |
 | `srd521_lit` | a Flame Tongue is burning. The database removes it when the weapon leaves the hand or changes owner |
@@ -44,7 +45,7 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Belt of Giant Strength | yes | Strength 21 to 29 by its giant, unless it is higher |
 | Headband of Intellect | yes | Intelligence 19, unless it is higher |
 | Amulet of Health | yes | Constitution 19, unless it is higher ([Hit Points](#constitution-and-hit-points)) |
-| Belt of Dwarvenkind | yes | +2 to Constitution, up to 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks with dwarves and duergar when the story asks for one. Unless you are a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition |
+| Belt of Dwarvenkind | yes | +2 to Constitution, up to 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks with dwarves and duergar when the story asks for one. Unless you are a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition. At each dawn a d100 roll of 50 or lower grows you a full beard, or a thicker one, if you can grow one |
 | Ring of Resistance | no | Resistance to its damage type |
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
@@ -200,6 +201,7 @@ oil takes the time its description gives, which no fight leaves. `potions`
 | Potion of Diminution | Reduce | 1d4 hours |
 | Potion of Growth | Enlarge | 10 minutes |
 | Potion of Flying | a Fly Speed equal to your Speed. A creature ruled to be in the air when it ends falls | 1 hour |
+| Potion of Gaseous Form | [Gaseous Form](spell-cohort.md#gaseous-form). You can end it as a Bonus Action | 1 hour |
 | Potion of Giant Strength | Strength 21, 23, 25, 27 or 29 by its giant. It is refused if yours is already as high | 1 hour |
 | Potion of Heroism | 10 Temporary Hit Points and Bless | 1 hour |
 | Potion of Invisibility | the Invisible condition. An attack roll, damage dealt or a spell cast ends it | 1 hour |
@@ -430,9 +432,17 @@ response lists what a copy takes under `spellbook_copy`.
 
 Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
 passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
-event. The other wands [regain theirs](#casting-from-an-item)
-after any confirmed action, and so do the periapt, the pearl, the Winged Boots and the
-Cloak of Invisibility. The receipt lists the recharges (`item_recharges` or `recharges`).
+event. The receipt lists its recharges (`item_recharges` or `recharges`).
+
+Every other item that a dawn changes gets its dawns with your next confirmed action:
+the [wands, staffs and other items that cast](#casting-from-an-item), the periapt, the
+pearl, the Winged Boots, the Cloak of Invisibility and the Belt of Dwarvenkind. That
+includes the dawns the storyteller passes while you travel or wait. Each item
+saves the time up to which it has had them (`srd521_dawns_at`), and an item that is new
+to you starts with the action in which you first carry it. `passDawns`
+(`internal/engine/missile_recharge.go`) does this. The turn's payload lists
+`missile_recharges` and `beards`, and the turn's text tells you when the belt has grown
+a beard.
 
 ## Rings that act by themselves
 
@@ -502,8 +512,7 @@ merged into a Wild Shape form.
 - What an item gives to checks of one purpose, such as climbing or dealing with
   dwarves, counts only for a check
   [the story asks for](srd-5.2.1-story-turns.md#checks-the-story-asks-for). A check
-  you make from the sheet by yourself has no purpose Edda knows. The beard of a Belt
-  of Dwarvenkind isn't played.
+  you make from the sheet by yourself has no purpose Edda knows.
 - A Light or a Daylight spell doesn't blind the wearer of a Robe of Eyes.
 - The GM can rule a character's height only outside encounters, so a flight that ends
   in a fight makes nobody fall.
@@ -541,7 +550,7 @@ merged into a Wild Shape form.
   encounter.
 - A Flame Tongue keeps burning when its wielder has the Unconscious condition.
 - Clock changes from travel, crafting and other actions don't recharge the Wand of
-  Magic Detection. A ship's repair recharges no wand.
+  Magic Detection.
 - Signal Whistle range isn't checked against a listener's position.
 - A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
@@ -553,8 +562,7 @@ merged into a Wild Shape form.
 - An Oil of Sharpness coats a single weapon. A stack of weapons and ammunition can't
   be coated. An Oil of Slipperiness can't be poured on the ground.
 - A Potion of Giant Strength does nothing for a Druid's Wild Shape form.
-- The Potions of Animal Friendship, Clairvoyance, Gaseous Form, Longevity, Mind
-  Reading and Poison, the Philter of Love and the Oil of Etherealness aren't played.
+- The Potions of Animal Friendship, Clairvoyance, Longevity, Mind Reading and Poison, the Philter of Love and the Oil of Etherealness aren't played.
 - A failed reading takes no campaign time outside an encounter.
 - A scroll bought through the GM's magic item trade names no spell, so it can't be
   read.

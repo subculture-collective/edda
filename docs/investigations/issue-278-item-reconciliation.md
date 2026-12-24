@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 196 | 78 | 239 | 513 |
-| Mechanic keys | 283 | 337 | 715 | 1,335 |
+| Variants | 198 | 77 | 238 | 513 |
+| Mechanic keys | 292 | 330 | 713 | 1,335 |
 
 What runs today:
 
@@ -78,7 +78,7 @@ What runs today:
   encounter, and a bought Superior or Supreme potion can't be drunk.
 - **Potions and oils** (I31–I33,
   [item-activation.md](../item-activation.md#potions-and-oils)):
-  - supported: Elixir of Health and the Potions of Climbing, Diminution, Flying, Giant
+  - supported: Elixir of Health and the Potions of Climbing, Diminution, Flying, Gaseous Form, Giant
     Strength (all five), Growth, Heroism, Invisibility, Invulnerability, Resistance,
     Speed, Vitality and Water Breathing;
   - partial: Oil of Sharpness and Oil of Slipperiness.
@@ -86,7 +86,7 @@ What runs today:
   - supported: Weapon, Armor and Shield +1 to +3, Cloak of Protection, Ring of
     Protection, Ring of Jumping, Amulet of Health, the three Manuals and three
     Tomes that raise an ability score, Headband of Intellect, Gauntlets of Ogre Power,
-    the Belts of Giant Strength, Bracers of Defense, the Wands of Magic Missiles,
+    the Belts of Giant Strength, the Belt of Dwarvenkind, Bracers of Defense, the Wands of Magic Missiles,
     Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
     Staffs of Fire and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helm of Comprehending
@@ -112,7 +112,6 @@ What runs today:
     Slippers of Spider Climbing, the Rope of Climbing, and the Ioun
     Stones of Agility, Awareness, Fortitude, Insight, Intellect, Leadership,
     Protection, Regeneration and Strength;
-  - partial: the Belt of Dwarvenkind, without its beard;
   - partial because they are rings that miss a case: Evasion (declared saves outside
     encounters only), Free Action (not in overland travel), Regeneration (no lost
     body parts) and Warmth (no extreme cold);
@@ -136,7 +135,7 @@ tracker items come first:
   Glass Bottle), all under gate #1747;
 - the Druidic Focus item #984 and #2121 for every tool's Craft entries.
 
-35 unsupported records have an existing owner. The Backpack, Lamp, Oil and
+34 partial or unavailable records have an existing owner. The Backpack, Lamp, Oil and
 Tinderbox records are still marked unavailable although
 [item-activation.md](../item-activation.md) describes what plays today; refresh
 them with the next change to that gear. The rest, and the gaps the

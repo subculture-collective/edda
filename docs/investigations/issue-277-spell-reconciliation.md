@@ -32,8 +32,8 @@ and the cohort document lists no gap for it.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 186 | 70 | 83 | 339 |
-| Mechanic keys | 500 | 252 | 368 | 1,120 |
+| Spell records | 187 | 70 | 82 | 339 |
+| Mechanic keys | 504 | 252 | 364 | 1,120 |
 
 Of the records that resolve, 255 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
