@@ -114,7 +114,7 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 		if e.penned(id, e.player().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
 			break
 		}
-		if e.step(id, id, from, space.DistanceFeet, false) != nil {
+		if e.step(id, id, from, &space, false) != nil {
 			space.DistanceFeet = from
 			break
 		}

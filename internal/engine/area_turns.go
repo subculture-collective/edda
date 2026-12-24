@@ -799,7 +799,14 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends, and %s stays Petrified.", label, actorName(encounter, a.TargetID)))
 			continue
 		}
+		if a.Spell == srd521.PrismaticWallSpell {
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The light of the Prismatic Wall no longer blinds %s.", actorName(encounter, a.TargetID)))
+			continue
+		}
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its time has run out.", label, actorName(encounter, a.TargetID)))
+	}
+	if err := r.glareTurn(ctx, encounter); err != nil {
+		return err
 	}
 	// Turn Undead ends on every creature when the Cleric is Incapacitated or
 	// dies; an Undead it still holds moves away on its turn.

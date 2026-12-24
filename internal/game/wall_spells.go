@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -36,6 +37,11 @@ type WallRecord struct {
 	// Stays marks a Wall of Stone that its caster concentrated on for the whole
 	// duration.
 	Stays bool `json:"stays,omitempty"`
+	// Free are the creatures that a Prismatic Wall never harms, the caster among them.
+	// Gone is how many of its layers are destroyed, and HP then what is left of the
+	// next one.
+	Free []WallOne `json:"free,omitempty"`
+	Gone int       `json:"gone,omitempty"`
 }
 
 // WallOne is one creature that a wall keeps apart.
@@ -110,9 +116,51 @@ func Walls(live []StoryMagic, location *uuid.UUID) []combat.Wall {
 		for _, one := range m.Wall.Shut {
 			w.Shut = append(w.Shut, one.ID)
 		}
+		for _, one := range m.Wall.Free {
+			w.Free = append(w.Free, one.ID)
+		}
 		out = append(out, w)
 	}
 	return out
+}
+
+// Spares reports a creature that a Prismatic Wall never harms.
+func (w *WallRecord) Spares(id uuid.UUID) bool {
+	return slices.ContainsFunc(w.Free, func(one WallOne) bool { return one.ID == id })
+}
+
+// StrikeLayer has damage of a type, or another means, work on the next layer of a
+// Prismatic Wall. It reports the layer, whether that does anything to it, and whether
+// it is destroyed.
+func (m *StoryMagic) StrikeLayer(amount int, damage, means string) (layer srd521.PrismaticLayer, does, breaks bool) {
+	left := srd521.PrismaticLeft(m.Wall.Gone)
+	if len(left) == 0 {
+		return layer, false, false
+	}
+	layer = left[0]
+	if means != "" {
+		does, breaks = layer.Means == means, layer.Means == means
+	} else if does = layer.Breaks != "" && layer.Breaks == strings.ToLower(damage); does {
+		breaks = m.layerHP(layer) <= amount
+	}
+	if !does {
+		return layer, false, false
+	}
+	wall := *m.Wall
+	if wall.HP = m.layerHP(layer) - amount; breaks {
+		wall.HP = 0
+		wall.Gone++
+	}
+	m.Wall = &wall
+	return layer, true, breaks
+}
+
+// layerHP is how much more of its damage destroys the next layer.
+func (m StoryMagic) layerHP(layer srd521.PrismaticLayer) int {
+	if m.Wall.HP > 0 {
+		return m.Wall.HP
+	}
+	return layer.At
 }
 
 // shutNames names whom the wall keeps apart, or is "".
@@ -138,13 +186,54 @@ func (m StoryMagic) wallNotes() []string {
 	} else if names != "" {
 		notes = append(notes, "between "+names+" and the others")
 	}
+	if free := (&WallRecord{Shut: m.Wall.others()}).shutNames(); free != "" {
+		notes = append(notes, "harmless to "+free+" too")
+	}
 	switch {
+	case m.WallFacts().Layered && m.Wall.Gone > 0:
+		notes = append(notes, "layers left: "+layerNames(m.Wall.Gone))
+	case m.WallFacts().Layered:
 	case m.Wall.Open:
 		notes = append(notes, "a section is broken")
 	case m.Wall.HP > 0:
 		notes = append(notes, fmt.Sprintf("a section has %d Hit Points left", m.Wall.HP))
 	}
 	return notes
+}
+
+// others are the creatures besides the caster that a Prismatic Wall never harms.
+func (w *WallRecord) others() []WallOne {
+	return slices.DeleteFunc(slices.Clone(w.Free), func(one WallOne) bool { return one.Caster })
+}
+
+// layerNames names the layers left of a Prismatic Wall that lost the first gone.
+func layerNames(gone int) string {
+	names := []string{}
+	for _, l := range srd521.PrismaticLeft(gone) {
+		names = append(names, l.Color)
+	}
+	return joinNames(names)
+}
+
+// layersLine tells the storyteller how to play a Prismatic Wall.
+func (m StoryMagic) layersLine() string {
+	free := "The character passes"
+	if others := (&WallRecord{Shut: m.Wall.others()}).shutNames(); others != "" {
+		free = "The character and " + others + " pass"
+	}
+	out := " " + free + " through it and near it without harm."
+	left := srd521.PrismaticLeft(m.Wall.Gone)
+	if m.Wall.Gone > 0 {
+		out += " Layers left, in order: " + layerNames(m.Wall.Gone) + "."
+	}
+	if len(left) > 0 {
+		needs := left[0].Needs()
+		if m.Wall.HP > 0 {
+			needs = fmt.Sprintf("%d more %s damage", m.Wall.HP, capitalized(left[0].Breaks))
+		}
+		out += fmt.Sprintf(" The next layer is the %s one (AC %d), and only this destroys it: %s.", left[0].Color, m.WallFacts().AC, needs)
+	}
+	return out + fmt.Sprintf(" Call %s when that happens, when any other creature goes through the wall, and when one that can see it comes within %d feet of it or stays there.", domain.HarmWallTool, srd521.PrismaticNear)
 }
 
 // wallLine tells the storyteller how to play a wall, or is "".
@@ -157,6 +246,9 @@ func (m StoryMagic) wallLine() string {
 		out += " Inside it: " + names + "."
 	} else if names != "" {
 		out += " On its other side, apart from everybody else: " + names + "."
+	}
+	if facts.Layered {
+		return out + m.layersLine()
 	}
 	tool, too := domain.HarmWallTool, ""
 	if m.Wall.Open {
@@ -208,7 +300,9 @@ func (b *sceneBuilder) wallsBefore(key string) []SceneOption {
 type wallRuling struct {
 	Who []uuid.UUID `json:"who"`
 	// Cuts are the creatures whose space a Wall of Ice cuts through.
-	Cuts   []uuid.UUID `json:"cuts"`
+	Cuts []uuid.UUID `json:"cuts"`
+	// Free are those that a Prismatic Wall doesn't harm, besides the caster.
+	Free   []uuid.UUID `json:"free,omitempty"`
 	Around bool        `json:"around"`
 	Pose   string      `json:"pose"`
 }
@@ -218,10 +312,16 @@ func (w wallRuling) stands(location *uuid.UUID, enc *combat.Encounter) bool {
 	return w.Pose == ScenePose(location, enc)
 }
 
+// prismaticHalf is how far a Prismatic Wall reaches from its middle.
+const prismaticHalf = 45
+
 // wallCreatures are the creatures that a wall of spell can keep apart: everybody
-// here within its range, the caster among them.
+// here within its range, the caster among them. A Prismatic Wall reaches farther.
 func wallCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, enc *combat.Encounter, spell srd521.StorySpell, lock bool) ([]WallOne, error) {
 	out := []WallOne{}
+	if spell.ID == srd521.PrismaticWallSpell {
+		spell.RangeFeet += prismaticHalf
+	}
 	if enc != nil && enc.Status == "active" {
 		for _, a := range enc.Actors {
 			if a.HP <= 0 && !a.Player || enc.Away(a.ID) {
@@ -283,6 +383,13 @@ func (b *sceneBuilder) wallFields(spell srd521.StorySpell, choice string, now *s
 			cuts.Value = idStrings(now.Wall.Cuts)
 		}
 		fields = append(fields, cuts)
+	case srd521.PrismaticWallSpell:
+		free := SceneField{ID: "free", Player: true, Label: "Who besides you can pass through it and be near it without harm", Kind: SceneMany, Optional: true}
+		free.Options = slices.DeleteFunc(slices.Clone(who.Options), func(o SceneOption) bool { return o.ID == b.pc.ID.String() })
+		if now != nil {
+			free.Value = idStrings(now.Wall.Free)
+		}
+		fields = append(fields, free)
 	}
 	return fields, nil
 }
@@ -290,7 +397,7 @@ func (b *sceneBuilder) wallFields(spell srd521.StorySpell, choice string, now *s
 // wallAnswers reads the player's answers to wallFields.
 func (b *sceneBuilder) wallAnswers(spell srd521.StorySpell, choice string, v SceneAnswers) wallRuling {
 	facts, _ := srd521.WallByID(spell.ID, choice)
-	return wallRuling{Who: append([]uuid.UUID{}, v.ids("who")...), Cuts: append([]uuid.UUID{}, v.ids("cuts")...), Around: facts.Around || v.one("around") == wallAround, Pose: ScenePose(b.pc.CurrentLocationID, b.enc)}
+	return wallRuling{Who: append([]uuid.UUID{}, v.ids("who")...), Cuts: append([]uuid.UUID{}, v.ids("cuts")...), Free: v.ids("free"), Around: facts.Around || v.one("around") == wallAround, Pose: ScenePose(b.pc.CurrentLocationID, b.enc)}
 }
 
 // WallPlan is the wall that a prepared casting makes.
@@ -328,10 +435,15 @@ func prepareWall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	}
 	shut, here := named(ruling.Who)
 	cuts, there := named(ruling.Cuts)
-	if !here || !there {
+	free, near := named(ruling.Free)
+	if !here || !there || !near {
 		return again, nil
 	}
-	plan.Story.Wall = &WallPlan{Record: WallRecord{Shut: shut, Around: ruling.Around}, Cuts: cuts}
+	record := WallRecord{Shut: shut, Around: ruling.Around}
+	if plan.Story.Spell.ID == srd521.PrismaticWallSpell {
+		record.Free = append([]WallOne{{ID: pc.ID, Name: pc.Name, Character: true, Caster: true}}, free...)
+	}
+	plan.Story.Wall = &WallPlan{Record: record, Cuts: cuts}
 	return "", nil
 }
 
@@ -351,6 +463,9 @@ func (p *StoryPlan) wallRules() string {
 	}
 	if cuts := (&WallRecord{Shut: p.Wall.Cuts}).shutNames(); cuts != "" {
 		out += " It cuts through the space of " + cuts + "."
+	}
+	if free := (&WallRecord{Shut: p.Wall.Record.others()}).shutNames(); free != "" {
+		out += " It doesn't harm " + free + "."
 	}
 	return out
 }
@@ -497,7 +612,8 @@ func SaveWall(ctx context.Context, database statedb.DBTX, campaign, caster uuid.
 	})
 }
 
-// Enclosed is the wall in the campaign that closes around a creature, or nil.
+// Enclosed is the wall in the campaign that closes around a creature and holds it, or
+// nil. A creature can walk through a Prismatic Wall, so that one holds nobody.
 func Enclosed(ctx context.Context, database statedb.DBTX, campaign, creature uuid.UUID, now int) (*StoryMagic, error) {
 	casters, err := readMagicWith(ctx, database, campaign, "wall", false)
 	if err != nil {
@@ -505,7 +621,7 @@ func Enclosed(ctx context.Context, database statedb.DBTX, campaign, creature uui
 	}
 	for _, h := range casters {
 		for _, m := range h.Magic {
-			if m.Wall.Holds(creature) && m.Live(h.Concentration, now) {
+			if m.Wall.Holds(creature) && !m.WallFacts().Layered && m.Live(h.Concentration, now) {
 				return &m, nil
 			}
 		}
@@ -566,6 +682,10 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 	wall, facts := ready.Magic.Wall, ready.Magic.WallFacts()
 	label := ready.Magic.Contract().Label
 	switch {
+	case (plan.Means != "" || plan.Near) && !facts.Layered:
+		return nil, fmt.Errorf("only a Prismatic Wall has layers, and only it harms creatures near it. This is the %s", label)
+	case plan.Means != "" || facts.Layered && plan.Damage > 0:
+		return ready, nil
 	case ready.Magic.Barrier != nil && (plan.Damage > 0 || plan.Collapses):
 		return nil, fmt.Errorf("nothing damages the %s", label)
 	case ready.Magic.Barrier != nil:
@@ -577,6 +697,7 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 		return nil, errors.New("only a Wall of Stone with a destroyed section can fall down")
 	case plan.Collapses:
 		return ready, nil
+	case facts.Layered:
 	case facts.Rolls:
 		return nil, fmt.Errorf("nothing gets through the %s, in or out", label)
 	case !plan.Teleports && !wall.Open:
@@ -597,4 +718,11 @@ func (s *StoryService) ReadyWall(ctx context.Context, campaign, actor uuid.UUID,
 		ready.Creatures = append(ready.Creatures, WardCreature{ID: pc.ID, Name: pc.Name})
 	}
 	return ready, nil
+}
+
+// lastingWall reports a wall that Dispel Magic can't end now. It ends a Prismatic Wall
+// only once nothing but the violet layer is left.
+func (m StoryMagic) lastingWall() bool {
+	facts := m.WallFacts()
+	return facts.Lasts || m.Wall.Stays || facts.Layered && len(srd521.PrismaticLeft(m.Wall.Gone)) > 1
 }

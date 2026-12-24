@@ -1523,6 +1523,58 @@ Limits:
 Tests: `barrier_spells_test.go` in `internal/rules/srd521`, `barriers_test.go` in
 `internal/combat` and `barrier_spells_integration_test.go`.
 
+### Prismatic Wall
+
+Prismatic Wall is a story spell that raises seven layers of light, one behind another
+([for players](srd-5.2.1-story-turns.md#walls)). Source: SRD 5.2.1 PDF pp. 155–156. Items:
+#1932–#1942. Code: `prismatic_wall.go` and `wall_spells.go` in `internal/rules/srd521` and
+`internal/engine`, `internal/game/wall_spells.go`, `internal/combat/layers.go` and
+`internal/tools/harm_wall.go`.
+
+It is level 9, for the Bard and the Wizard, and lasts 10 minutes without Concentration. The caster picks a flat wall
+(`flat`) or a globe (`globe`), and names those that it spares. It sheds Bright Light for
+100 feet and Dim Light for 100 more.
+
+| Layer | To who goes through | Destroyed by |
+|---|---|---|
+| Red | 12d6 Fire | 25 Cold damage |
+| Orange | 12d6 Acid | A strong wind |
+| Yellow | 12d6 Lightning | 60 Force damage |
+| Green | 12d6 Poison | Passwall, or another portal spell of level 5 or higher |
+| Blue | 12d6 Cold | 25 Fire damage |
+| Indigo | Restrained, then stone after three failed Constitution saves | The Daylight spell |
+| Violet | Blinded, then another plane after a failed Wisdom save | Dispel Magic |
+
+- **The light.** Someone who sees the wall and comes within 20 feet of it, or starts a turn
+  there, makes a Constitution save or is Blinded for 1 minute.
+- **Going through.** A creature makes one Dexterity save for each layer that is left, in
+  order. The first five deal half damage on a success.
+- **The layers.** The live casting's `wall` record counts the layers that are gone and the
+  damage that the next one has taken. Only the next layer can be harmed. The spell ends
+  when none is left.
+- **In a fight** nobody sees, attacks or casts through the wall. A foe that isn't spared
+  waits on its side, unless its Intelligence is 4 or lower: that one walks into the light. A
+  creature that is pushed into the wall goes through it. The caster walks through freely.
+- **Outside a fight** the storyteller calls `harm_wall` with damage or another means
+  (`strong-wind`, `passage`, `daylight` or `dispel-magic`) for the next layer, with `near`
+  for those who come close, and with the creatures that go through. Edda rolls the saves.
+- **Indigo and violet** work as in Prismatic Spray. Outside a fight Edda settles the saves
+  after the first one at once, and the storyteller says which plane it is.
+
+Limits:
+
+- In a fight nobody breaks layers, and nothing is shot or cast through the wall, however
+  many layers are left.
+- Positions in a fight are on one line. A flat wall with nobody on its far side has no known
+  place, so nobody goes through it and its light blinds nobody.
+- A flat wall leaves the nearest creature behind it 5 feet of room. When that creature stands
+  next to the caster, the caster can't walk through to it.
+- The damage that a layer has taken stays until the wall ends.
+
+Tests: `prismatic_wall_test.go` in `internal/rules/srd521`, `layers_test.go` in
+`internal/combat`, `harm_wall_test.go` in `internal/tools` and
+`prismatic_wall_integration_test.go`.
+
 ### Dispel Magic on lasting spells
 
 Outside a fight Dispel Magic lists the lasting spells of the owner's characters that

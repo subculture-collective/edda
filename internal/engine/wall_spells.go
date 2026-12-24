@@ -39,33 +39,46 @@ func (r *emanationRun) syncWalls(ctx context.Context, encounter *combat.Encounte
 
 // crossWalls follows the creatures that went through the place where a Wall of Ice
 // is broken: they are on its other side now, and the air there harms each once in a
-// turn.
+// turn. The layers of a Prismatic Wall harm a creature each time it goes through, and
+// its light can blind one that comes near.
 func (r *emanationRun) crossWalls(ctx context.Context, encounter *combat.Encounter) error {
 	for _, x := range encounter.TakeCrossings() {
-		caster, err := r.readAreaCaster(ctx, encounter)
+		w, err := r.wallSpring(ctx, encounter, x.Wall)
 		if err != nil {
 			return err
 		}
-		now, err := r.now(ctx, encounter)
-		if err != nil {
-			return err
-		}
-		live := game.StoryMagicOn(caster.Stats, caster.Location, now)
-		i := slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == x.Wall && m.Wall != nil })
 		actor := encounterActor(encounter, x.Creature)
-		if i < 0 || actor == nil || actor.HP <= 0 && !actor.Player {
+		if w == nil || actor == nil || actor.HP <= 0 && !actor.Player {
 			continue
 		}
-		m, one := live[i], wardCreature{ID: actor.ID, Name: actor.Name, Character: actor.Player}
-		m.Cross(game.WallOne{ID: actor.ID, Name: actor.Name, Character: actor.Player, Caster: actor.ID == caster.ID})
-		if err := game.SaveWall(ctx, r.tx, r.campaignID, caster.ID, m); err != nil {
+		m, one := &w.ward, wardCreature{ID: actor.ID, Name: actor.Name, Character: actor.Player}
+		if x.Near {
+			if seesGlare(actor) {
+				if err := r.glare(w, one); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		m.Cross(game.WallOne{ID: actor.ID, Name: actor.Name, Character: actor.Player, Caster: actor.ID == w.caster})
+		if err := game.SaveWall(ctx, r.tx, r.campaignID, w.caster, *m); err != nil {
 			return err
+		}
+		if m.WallFacts().Layered {
+			if m.Wall.Spares(actor.ID) {
+				continue
+			}
+			outcome, err := w.layers(one)
+			if err != nil {
+				return err
+			}
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s goes through the Prismatic Wall. %s", actor.Name, outcome))
+			continue
 		}
 		if slices.Contains(encounter.Chilled, x.Creature) {
 			continue
 		}
 		encounter.Chilled = append(encounter.Chilled, x.Creature)
-		w := &wardSpring{ctx: ctx, tx: r.tx, campaign: r.campaignID, caster: caster.ID, location: m.Location, ward: m, encounter: encounter, now: now, dice: r.dice}
 		results, err := w.burst(srd521.FrigidAir(m.Slot), []wardCreature{one})
 		if err != nil {
 			return err
@@ -108,6 +121,7 @@ func (w *wardSpring) saves(c wardCreature) (bool, string, error) {
 	if err != nil {
 		return false, "", err
 	}
+	saver.against(w.strike.Condition)
 	w.last = saver
 	saved, err := saver.Save.Resolve(w.dice)
 	if err != nil {
@@ -171,7 +185,7 @@ func (w *wardSpring) surround(cast *game.StoryMagic) ([]srd521.CohortResult, err
 // decided the turn.
 func (r *emanationRun) walledTurn(ctx context.Context, encounter *combat.Encounter) ([]*srd521.AttackReceipt, bool, error) {
 	npc, space := encounter.Active(), encounter.Space
-	if space.Behind == nil || space.Behind.Bars {
+	if space.Behind == nil || space.Behind.Bars || space.Behind.Layers && encounter.WalksThrough() {
 		return nil, false, nil
 	}
 	hold := func() ([]*srd521.AttackReceipt, bool, error) {
@@ -448,7 +462,21 @@ func HarmWall(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan to
 	}
 	m, label := ready.Magic, ready.Magic.Contract().Label
 	out := []string{}
+	w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: actor, location: m.Location, ward: m, now: ready.Now, dice: dice}
+	ends := func(said string) (map[string]any, error) {
+		over := game.OngoingSpell{Caster: actor, Cast: m.Cast.String(), Spell: m.Spell}
+		if _, err := game.DispelStoryMagic(ctx, tx, campaign, over, uuid.Nil, ready.Now); err != nil {
+			return nil, err
+		}
+		return map[string]any{"name": label, "reason": plan.Reason, "results": []string{said}}, nil
+	}
 	switch {
+	case m.Wall != nil && m.WallFacts().Layered && (plan.Damage > 0 || plan.Means != ""):
+		said, gone := strikeLayer(&m, plan.Damage, plan.DamageType, plan.Means)
+		if gone {
+			return ends(said)
+		}
+		out = append(out, said)
 	case plan.Damage > 0:
 		takes, breaks := m.StrikeWall(plan.Damage, plan.DamageType)
 		said := fmt.Sprintf("A section of the %s takes %d damage", label, takes)
@@ -459,20 +487,20 @@ func HarmWall(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan to
 		}
 		out = append(out, said)
 	case plan.Collapses:
-		over := game.OngoingSpell{Caster: actor, Cast: m.Cast.String(), Spell: m.Spell}
-		if _, err := game.DispelStoryMagic(ctx, tx, campaign, over, uuid.Nil, ready.Now); err != nil {
-			return nil, err
-		}
-		return map[string]any{"name": label, "reason": plan.Reason, "results": []string{"The rest of the wall falls down."}}, nil
+		return ends("The rest of the wall falls down.")
 	default:
-		w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: actor, location: m.Location, ward: m, now: ready.Now, dice: dice}
 		if m.Barrier != nil {
 			if out, err = w.passCircle(&m, ready.Creatures, plan.Teleports); err != nil {
 				return nil, err
 			}
 			return map[string]any{"name": label, "reason": plan.Reason, "results": out}, game.SaveBarrier(ctx, tx, campaign, actor, m)
 		}
-		if out, err = w.goThrough(&m, ready.Creatures, plan.Teleports); err != nil {
+		if plan.Near {
+			out, err = w.near(ready.Creatures)
+		} else {
+			out, err = w.goThrough(&m, ready.Creatures, plan.Teleports)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -492,7 +520,8 @@ func HarmWall(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan to
 
 // goThrough takes creatures to the other side of the wall m outside a fight, on foot
 // where a section is destroyed or by teleportation. A Forcecage asks a saving throw of
-// the ones who teleport, and the frigid air of a Wall of Ice of the ones on foot.
+// the ones who teleport, and the frigid air of a Wall of Ice of the ones on foot. The
+// layers of a Prismatic Wall work on those on foot whom it can harm.
 func (w *wardSpring) goThrough(m *game.StoryMagic, creatures []game.WardCreature, teleports bool) ([]string, error) {
 	out := []string{}
 	for _, c := range creatures {
@@ -516,9 +545,37 @@ func (w *wardSpring) goThrough(m *game.StoryMagic, creatures []game.WardCreature
 				return nil, err
 			}
 			said = "goes through the frigid air, " + results[0].Outcome
+		case m.WallFacts().Layered && !teleports && !m.Wall.Spares(c.ID):
+			outcome, err := w.layers(one)
+			if err != nil {
+				return nil, err
+			}
+			m.Cross(game.WallOne{ID: c.ID, Name: c.Name, Character: c.Block == nil, Caster: c.ID == w.caster})
+			out = append(out, c.Name+" goes through the light. "+outcome)
+			continue
+		case m.WallFacts().Layered:
+			said += " unharmed"
 		}
 		m.Cross(game.WallOne{ID: c.ID, Name: c.Name, Character: c.Block == nil, Caster: c.ID == w.caster})
 		out = append(out, c.Name+" "+said+".")
+	}
+	return out, nil
+}
+
+// near has the light of a Prismatic Wall work on creatures that see it from near outside
+// a fight.
+func (w *wardSpring) near(creatures []game.WardCreature) ([]string, error) {
+	out := []string{}
+	for _, c := range creatures {
+		if w.ward.Wall.Spares(c.ID) {
+			out = append(out, c.Name+" is near the light without harm.")
+			continue
+		}
+		outcome, err := w.glares(wardCreature{ID: c.ID, Name: c.Name, Character: c.Block == nil, Block: c.Block})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c.Name+" "+outcome+".")
 	}
 	return out, nil
 }

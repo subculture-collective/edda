@@ -384,8 +384,8 @@ The rules are in [the spell notes](spell-cohort.md#wards-on-places).
 
 ## Walls
 
-Wall of Force, Forcecage, Wall of Stone, Wall of Ice and Resilient Sphere keep creatures
-apart, in a fight and in the story.
+Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall
+keep creatures apart, in a fight and in the story.
 
 1. Choose the spell and its shape. Say where the wall stands and who is inside it or on
    its far side.
@@ -402,6 +402,10 @@ apart, in a fight and in the story.
 - **Wall of Stone** stays for good if you concentrate on it for the full 10 minutes.
 - **Disintegrate** destroys a wall of force or a part of a stone one. Choose the wall as its
   target.
+- **Prismatic Wall** lets creatures through, but each of its seven layers harms them on the
+  way. You and the creatures that you name pass freely. In the story, layers fall in order
+  to the damage or the magic that each one names. In a fight they all stay up, and few foes
+  dare to walk in.
 
 Three spells put a barrier 10 feet around a point instead:
 

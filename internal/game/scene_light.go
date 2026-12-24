@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -43,7 +44,7 @@ func ReadSceneLight(stats []byte, location *uuid.UUID) (map[uuid.UUID]string, bo
 }
 
 // PlayerLight is the light at the character's own space: the trusted scene
-// ruling for its current location, raised by a Light it carries. It is
+// ruling for its current location, raised by a Light it carries or a Prismatic Wall. It is
 // not ruled, and unknown, when the ruling doesn't name the character's space.
 func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, stats []byte, location *uuid.UUID, now int) (string, bool, error) {
 	levels, ok := ReadSceneLight(stats, location)
@@ -60,6 +61,10 @@ func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID
 		if lit, raised := (combat.Space{DistanceFeet: &distance, Light: level}).Illuminated(emitter.BrightFeet, emitter.DimFeet); raised {
 			level = lit.Light
 		}
+	}
+	// Whoever cast a Prismatic Wall was within 60 feet of it.
+	if slices.ContainsFunc(StoryMagicOn(stats, location, now), func(m StoryMagic) bool { return m.Wall != nil && m.WallFacts().Layered }) {
+		level = combat.LightBright
 	}
 	return DaylightOn(stats, location, now, actorID, level), true, nil
 }

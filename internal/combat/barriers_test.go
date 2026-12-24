@@ -27,6 +27,9 @@ func apart(t *testing.T, feet int) (*Encounter, uuid.UUID, uuid.UUID) {
 	return e, p, n
 }
 
+// gap is a space whose creatures are feet apart.
+func gap(feet int) *Space { return &Space{DistanceFeet: &feet} }
+
 func TestBarriersFindTheirMiddle(t *testing.T) {
 	for name, tc := range map[string]struct {
 		spell           string
@@ -83,17 +86,17 @@ func TestMagicCircleStopsWhoItNames(t *testing.T) {
 	}
 	// Something else can move the creature through it.
 	space := *e.Space
-	if err := e.step(n, n, ptr(15), ptr(10), true); err != nil || !e.Barriers[0].has(n) {
+	if err := e.step(n, n, ptr(15), gap(10), true); err != nil || !e.Barriers[0].has(n) {
 		t.Fatalf("a pull: %v %+v", err, e.Barriers)
 	}
 	e.Space = &space
 	// The caster steps out of it, away from the creature.
 	for _, to := range []int{20, 25} {
-		if err := e.step(p, n, ptr(to-5), ptr(to), false); err != nil || !e.Barriers[0].has(p) {
+		if err := e.step(p, n, ptr(to-5), gap(to), false); err != nil || !e.Barriers[0].has(p) {
 			t.Fatalf("still inside: %v %+v", err, e.Barriers)
 		}
 	}
-	if err := e.step(p, n, ptr(25), ptr(30), false); err != nil || e.Barriers[0].has(p) || e.CircleAgainst(n, p) {
+	if err := e.step(p, n, ptr(25), gap(30), false); err != nil || e.Barriers[0].has(p) || e.CircleAgainst(n, p) {
 		t.Fatalf("outside: %v %+v", err, e.Barriers)
 	}
 }
@@ -105,16 +108,16 @@ func TestMagicCircleKeepsCreaturesIn(t *testing.T) {
 	if m := e.Barriers[0].Middle; m == nil || *m != 15 {
 		t.Fatalf("middle=%v", m)
 	}
-	if err := e.step(n, n, ptr(15), ptr(10), false); err != nil {
+	if err := e.step(n, n, ptr(15), gap(10), false); err != nil {
 		t.Fatalf("it moves about inside: %v", err)
 	}
-	if err := e.step(n, n, ptr(5), ptr(0), false); err == nil {
+	if err := e.step(n, n, ptr(5), gap(0), false); err == nil {
 		t.Fatal("it can't leave")
 	}
 	if !e.CircleAgainst(n, p) {
 		t.Fatal("the circle guards who is outside")
 	}
-	if err := e.step(n, n, ptr(5), ptr(0), true); err != nil || e.Barriers[0].has(n) {
+	if err := e.step(n, n, ptr(5), gap(0), true); err != nil || e.Barriers[0].has(n) {
 		t.Fatalf("a push takes it out: %v", err)
 	}
 }
@@ -124,26 +127,26 @@ func TestAntilifeShellMovesWithItsCaster(t *testing.T) {
 	e.Barriers = nil
 	shell := Barrier{CastID: uuid.New(), Label: "Antilife Shell", Spell: srd521.AntilifeShellSpell, Stops: []uuid.UUID{n}, Inside: []uuid.UUID{p}}
 	e.SetBarriers([]Barrier{shell})
-	if err := e.step(n, n, ptr(15), ptr(10), false); err == nil {
+	if err := e.step(n, n, ptr(15), gap(10), false); err == nil {
 		t.Fatal("the creature passed the shell")
 	}
-	if err := e.step(n, n, ptr(15), ptr(10), true); err == nil {
+	if err := e.step(n, n, ptr(15), gap(10), true); err == nil {
 		t.Fatal("a pull took it through the shell")
 	}
 	if !e.shelled(p, n) {
 		t.Fatal("the shell is between them")
 	}
-	if err := e.step(p, n, ptr(20), ptr(15), false); err != nil || e.Barriers[0].Broken {
+	if err := e.step(p, n, ptr(20), gap(15), false); err != nil || e.Barriers[0].Broken {
 		t.Fatalf("the shell moves with its caster: %v %+v", err, e.Barriers)
 	}
-	if err := e.step(p, n, ptr(15), ptr(10), false); err != nil || !e.Barriers[0].Broken {
+	if err := e.step(p, n, ptr(15), gap(10), false); err != nil || !e.Barriers[0].Broken {
 		t.Fatalf("the caster forced the creature through: %v %+v", err, e.Barriers)
 	}
 	// One that it doesn't stop walks through.
 	e.Barriers = nil
 	shell.Stops = nil
 	e.SetBarriers([]Barrier{shell})
-	if err := e.step(n, n, ptr(15), ptr(10), false); err != nil || !e.Barriers[0].has(n) {
+	if err := e.step(n, n, ptr(15), gap(10), false); err != nil || !e.Barriers[0].has(n) {
 		t.Fatalf("an Undead passes: %v %+v", err, e.Barriers)
 	}
 }
@@ -161,7 +164,7 @@ func TestGlobeStopsSpellsFromOutside(t *testing.T) {
 	if b := e.Barriers[0]; b.has(p) || *b.Middle != 25 || e.Globed(n, p, 1) {
 		t.Fatalf("after the teleport: %+v", b)
 	}
-	if err := e.step(n, n, ptr(40), ptr(35), false); err != nil || !slices.Contains(e.Barriers[0].Inside, n) || !e.Globed(p, n, 1) {
+	if err := e.step(n, n, ptr(40), gap(35), false); err != nil || !slices.Contains(e.Barriers[0].Inside, n) || !e.Globed(p, n, 1) {
 		t.Fatalf("%v %+v", err, e.Barriers)
 	}
 }

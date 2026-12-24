@@ -1019,7 +1019,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if err != nil {
 				return err
 			}
-			if err := e.step(actor, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, false); err != nil {
+			if err := e.step(actor, e.npc().ID, e.Space.DistanceFeet, &space, false); err != nil {
 				return err
 			}
 			e.Space = &space
@@ -1345,7 +1345,7 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 			return err
 		}
 	}
-	if err := e.step(a.ID, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, false); err != nil {
+	if err := e.step(a.ID, e.npc().ID, e.Space.DistanceFeet, &space, false); err != nil {
 		return err
 	}
 	e.Space = &space
@@ -1376,7 +1376,7 @@ func (e *Encounter) ForcefulPush(feet int) error {
 			return err
 		}
 	}
-	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, true); err != nil {
+	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, &space, true); err != nil {
 		return err
 	}
 	e.Space = &space
@@ -1693,7 +1693,7 @@ func (e *Encounter) Push() error {
 	if err := space.Move(EncounterRetreat); err != nil {
 		return err
 	}
-	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, space.DistanceFeet, true); err != nil {
+	if err := e.step(e.other().ID, e.npc().ID, e.Space.DistanceFeet, &space, true); err != nil {
 		return err
 	}
 	e.Space = &space

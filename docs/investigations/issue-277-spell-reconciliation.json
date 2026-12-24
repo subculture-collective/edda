@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 237,
-   "unavailable": 38,
+   "supported": 238,
+   "unavailable": 37,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 202,
-   "supported": 681,
+   "unavailable": 189,
+   "supported": 694,
    "partial": 237
   }
  },
@@ -8285,53 +8285,42 @@
     "save.dexterity-prismatic-wall-layers",
     "destruction.prismatic-wall-layers"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1932,
-     "tracker": 2153
-    },
-    {
-     "issue": 1933,
-     "tracker": 2153
-    },
-    {
-     "issue": 1934,
-     "tracker": 2153
-    },
-    {
-     "issue": 1935,
-     "tracker": 2153
-    },
-    {
-     "issue": 1936,
-     "tracker": 2153
-    },
-    {
-     "issue": 1937,
-     "tracker": 2153
-    },
-    {
-     "issue": 1938,
-     "tracker": 2153
-    },
-    {
-     "issue": 1939,
-     "tracker": 2153
-    },
-    {
-     "issue": 1940,
-     "tracker": 2153
-    },
-    {
-     "issue": 1941,
-     "tracker": 2153
-    },
-    {
-     "issue": 1942,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/prismatic_wall.go:PrismaticLayers",
+     "internal/rules/srd521/prismatic_wall.go:PrismaticGlare",
+     "internal/rules/srd521/wall_spells.go:WallByID",
+     "internal/game/wall_spells.go:prepareWall",
+     "internal/game/wall_spells.go:StoryMagic.StrikeLayer",
+     "internal/combat/layers.go:Encounter.passLayers",
+     "internal/combat/layers.go:Encounter.Glaring",
+     "internal/engine/prismatic_wall.go:wardSpring.layers",
+     "internal/engine/prismatic_wall.go:emanationRun.glareTurn",
+     "internal/engine/wall_spells.go:emanationRun.crossWalls",
+     "internal/tools/harm_wall.go:HarmWallTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/prismatic_wall_test.go:TestPrismaticWallAgreesWithSourceRecord",
+     "internal/rules/srd521/prismatic_wall_test.go:TestPrismaticLayersFallInOrder",
+     "internal/rules/srd521/prismatic_wall_test.go:TestPrismaticWallEffect",
+     "internal/combat/layers_test.go:TestPrismaticWallStandsBeforeTheFoe",
+     "internal/combat/layers_test.go:TestPrismaticWallLetsItsCasterThrough",
+     "internal/combat/layers_test.go:TestMindlessCreaturesWalkIntoTheLight",
+     "internal/combat/layers_test.go:TestPrismaticWallTakesWhoIsPushed",
+     "internal/combat/layers_test.go:TestPrismaticGlobeAroundItsCaster",
+     "internal/combat/layers_test.go:TestTeleportPastThePrismaticWall",
+     "internal/tools/harm_wall_test.go:TestParseWallHarm"
+    ],
+    "integration": [
+     "internal/handlers/prismatic_wall_integration_test.go:TestIntegrationPrismaticWallInAFight",
+     "internal/handlers/prismatic_wall_integration_test.go:TestIntegrationPrismaticWallTakesABear",
+     "internal/handlers/prismatic_wall_integration_test.go:TestIntegrationPrismaticWallInTheStory",
+     "internal/handlers/prismatic_wall_integration_test.go:TestIntegrationPrismaticGlobe",
+     "internal/handlers/prismatic_wall_integration_test.go:TestIntegrationPrismaticWallEnds"
+    ]
+   },
+   "status": "supported",
    "source_page": 155
   },
   {
@@ -12082,23 +12071,11 @@
    "owners": []
   },
   "barrier.prismatic-wall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "barrier.resilient-sphere": {
    "status": "supported",
@@ -13889,61 +13866,25 @@
    "owners": []
   },
   "condition.prismatic-wall-blinded": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "condition.prismatic-wall-indigo": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "condition.prismatic-wall-violet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "condition.prone-on-shunt": {
    "status": "supported",
@@ -15363,99 +15304,39 @@
    "owners": []
   },
   "damage.prismatic-wall-blue": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "damage.prismatic-wall-green": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "damage.prismatic-wall-orange": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "damage.prismatic-wall-red": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "damage.prismatic-wall-yellow": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "damage.produce-flame": {
    "status": "supported",
@@ -16029,23 +15910,11 @@
    "owners": []
   },
   "destruction.prismatic-wall-layers": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "detect.locate-animals-or-plants": {
    "status": "supported",
@@ -17537,23 +17406,11 @@
    "owners": []
   },
   "light.prismatic-wall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "light.produce-flame": {
    "status": "supported",
@@ -18983,23 +18840,11 @@
    ]
   },
   "save.constitution-prismatic-wall-blindness": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "save.constitution-ray-of-enfeeblement": {
    "status": "supported",
@@ -19153,23 +18998,11 @@
    "owners": []
   },
   "save.dexterity-prismatic-wall-layers": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "prismatic-wall"
    ],
-   "owners": [
-    1932,
-    1933,
-    1934,
-    1935,
-    1936,
-    1937,
-    1938,
-    1939,
-    1940,
-    1941,
-    1942
-   ]
+   "owners": []
   },
   "save.dexterity-reverse-gravity-grab": {
    "status": "unavailable",

@@ -595,6 +595,9 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 			e.Space = &space
 		}
 	}
+	if len(e.Walls) > 0 {
+		e.SetWalls(e.Walls)
+	}
 	e.noteGhastStenchMove(e.player().ID, true)
 	e.clearEyebiteFlightRoutes()
 	e.EndGrapples()

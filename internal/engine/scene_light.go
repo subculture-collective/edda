@@ -12,7 +12,7 @@ import (
 
 // sceneLight builds the encounter's light from the caster's trusted scene
 // ruling: the ruled light at each creature's space, raised by a Light the
-// player carries, the player's Darkvision and Devil's Sight, and each foe's
+// player carries or a Prismatic Wall, the player's Darkvision and Devil's Sight, and each foe's
 // stat block Darkvision. Without a ruling the encounter reads no light.
 func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, now int) (*combat.SceneLight, error) {
 	levels, ruled := game.ReadSceneLight(caster.Stats, caster.Location)
@@ -39,6 +39,13 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		}
 		if lit, raised := (combat.Space{DistanceFeet: &distance, Light: level}).Illuminated(emitter.BrightFeet, emitter.DimFeet); raised {
 			light.Levels[id] = lit.Light
+		}
+	}
+	for id, level := range light.Levels {
+		if feet := encounter.LayersFrom(id); feet >= 0 {
+			if lit, raised := (combat.Space{DistanceFeet: &feet, Light: level}).Illuminated(srd521.PrismaticBright, srd521.PrismaticDim); raised {
+				light.Levels[id] = lit.Light
+			}
 		}
 	}
 	for id, level := range light.Levels {

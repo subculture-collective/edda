@@ -31,7 +31,7 @@ func (e *Encounter) MasteryPush(feet int) int {
 		if e.penned(e.other().ID, e.Active().ID, EncounterRetreat, &space) != nil || space.Move(EncounterRetreat) != nil {
 			break
 		}
-		if e.step(e.other().ID, e.npc().ID, from, space.DistanceFeet, true) != nil {
+		if e.step(e.other().ID, e.npc().ID, from, &space, true) != nil {
 			space.DistanceFeet = from
 			break
 		}

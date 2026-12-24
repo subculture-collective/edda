@@ -368,7 +368,7 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		r.contagionRepeat(encounter, a, receipt, saver, ok)
 		return nil
 	}
-	if a.Spell == srd521.PrismaticSpraySpell {
+	if a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell {
 		receipt.Dice = save.Dice
 		return r.prismaticIndigoRepeat(ctx, encounter, a, receipt, ok)
 	}

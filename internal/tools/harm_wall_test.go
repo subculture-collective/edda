@@ -30,6 +30,8 @@ func TestParseWallHarm(t *testing.T) {
 		"damage":    {base(map[string]any{"damage": 12, "damage_type": "bludgeoning", "which": " the pass "}), plan(func(p *WallHarm) { p.Damage, p.DamageType, p.Which = 12, "bludgeoning", "the pass" })},
 		"collapses": {base(map[string]any{"collapses": true}), plan(func(p *WallHarm) { p.Collapses = true })},
 		"creatures": {base(map[string]any{"creatures": creatures, "teleports": true}), plan(func(p *WallHarm) { p.Creatures, p.Teleports = []WardedCreature{{NPCID: wolf}}, true })},
+		"means":     {base(map[string]any{"means": "daylight"}), plan(func(p *WallHarm) { p.Means = "daylight" })},
+		"near":      {base(map[string]any{"creatures": creatures, "near": true}), plan(func(p *WallHarm) { p.Creatures, p.Near = []WardedCreature{{NPCID: wolf}}, true })},
 		"character": {base(map[string]any{"character": true}), plan(func(p *WallHarm) { p.Character = true })},
 	} {
 		if got, err := parseWallHarm(tc.args); err != nil || !reflect.DeepEqual(got, tc.want) {
@@ -41,6 +43,9 @@ func TestParseWallHarm(t *testing.T) {
 		"reason":                     {"spell": "Wall of Ice"},
 		"damage must be from 1":      base(map[string]any{"damage": 0, "damage_type": "fire"}),
 		"damage_type must be one of": base(map[string]any{"damage": 5}),
+		"means must be one of":       base(map[string]any{"means": "a stern look"}),
+		"near needs the creatures":   base(map[string]any{"character": true, "near": true}),
+		"they don't go through":      base(map[string]any{"creatures": creatures, "near": true, "teleports": true}),
 		"say one thing":              base(nil),
 		"one thing about":            base(map[string]any{"damage": 5, "damage_type": "fire", "character": true}),
 	} {

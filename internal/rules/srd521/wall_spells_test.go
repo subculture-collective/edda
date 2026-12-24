@@ -20,6 +20,8 @@ func TestWallFacts(t *testing.T) {
 		{WallOfStoneSpell, StoneThin, WallFacts{Opaque: true, Huge: true, Room: 20, AC: 15, HP: 90, Immune: []string{"poison", "psychic"}, Stays: true}},
 		{WallOfIceSpell, WallDome, WallFacts{Around: true, Opaque: true, Room: 20, AC: 12, HP: 30, Immune: []string{"cold", "poison", "psychic"}, Vulnerable: "fire"}},
 		{ResilientSphereSpell, "", WallFacts{Around: true, Rolls: true, Force: true}},
+		{PrismaticWallSpell, WallFlat, WallFacts{Opaque: true, Layered: true, Room: 30, AC: 10}},
+		{PrismaticWallSpell, WallGlobe, WallFacts{Around: true, Opaque: true, Layered: true, Room: 30, AC: 10}},
 	} {
 		got, ok := WallByID(tc.spell, tc.choice)
 		immune := slices.Equal(got.Immune, tc.want.Immune)
@@ -42,7 +44,7 @@ func TestWallFacts(t *testing.T) {
 
 func equalWalls(a, b WallFacts) bool {
 	return a.Around == b.Around && a.Bars == b.Bars && a.Rolls == b.Rolls && a.Opaque == b.Opaque && a.Room == b.Room && a.AC == b.AC && a.HP == b.HP &&
-		a.Vulnerable == b.Vulnerable && a.Force == b.Force && a.Lasts == b.Lasts && a.Huge == b.Huge && a.Stays == b.Stays
+		a.Vulnerable == b.Vulnerable && a.Force == b.Force && a.Lasts == b.Lasts && a.Huge == b.Huge && a.Stays == b.Stays && a.Layered == b.Layered
 }
 
 func TestWallTakesDamage(t *testing.T) {
@@ -91,7 +93,7 @@ func TestWallChoices(t *testing.T) {
 			checks[spell.WallCheck(c.ID)] = true
 		}
 	}
-	if len(checks) != 7 {
+	if len(checks) != 9 {
 		t.Errorf("%d questions; only the thicknesses of a Wall of Stone share one", len(checks))
 	}
 }
