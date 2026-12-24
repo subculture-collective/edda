@@ -1252,7 +1252,9 @@ Limits:
 - There are no fights on the Ethereal Plane, and the storyteller can't stage one.
 - Outside a fight Blink isn't rolled, and Time Stop only says how many turns there are.
 - An attack that misses, or a saving throw that succeeds against an effect that then
-  does nothing, doesn't end Time Stop. Edda doesn't measure the 1,000 feet.
+  does nothing, doesn't end Time Stop.
+- Edda doesn't measure Time Stop's 1,000 feet. A spell that takes the caster farther
+  away also takes them out of the fight, and the extra turns with it.
 
 Tests: `ethereal_spells_test.go`, `internal/combat/ethereal_test.go` and
 `ethereal_integration_test.go`.

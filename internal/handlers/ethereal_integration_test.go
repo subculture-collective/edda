@@ -103,21 +103,22 @@ func TestIntegrationEtherealness(t *testing.T) {
 		t.Fatalf("the form: %+v", form)
 	}
 	s.mustRefuse(form, game.SceneAnswers{"where": {"Inside the vault"}, "free": {"no"}}, "")
-	teller := &sceneTeller{replies: []map[string]any{{"free": "no", "feet": 15}}}
+	teller := &sceneTeller{replies: []map[string]any{{"free": "no", "feet": 5}}}
 	s.must(s.asks(teller, form, game.SceneAnswers{"where": {"Inside the vault"}}, ""))
 	if q := teller.question(); !strings.Contains(q, "Inside the vault") {
 		t.Fatalf("the storyteller was asked:\n%s", q)
 	}
-	if p := s.previewIntent(end); !strings.Contains(strings.Join(p.Options, " "), "is put 15 feet away and takes 30 Force damage") {
+	if p := s.previewIntent(end); !strings.Contains(strings.Join(p.Options, " "), "is put 5 feet away and takes 10 Force damage") {
 		t.Fatalf("preview: %+v", p.Options)
 	}
+	s.exec(`UPDATE player_characters SET hp=max_hp WHERE id=$1`, s.actor)
 	hp := s.characterHP("me")
 	p = s.previewIntent(end)
 	r = receiptAs[srd521.CohortCastReceipt](t, s.roll(s.request(p, p.Targets[0].ID)))
-	if got := outcomes(r); got != "Etherealness: is over. You come back here: “Inside the vault”; "+s.name()+": the space isn't free. Put 15 feet away, takes 30 Force damage" {
+	if got := outcomes(r); got != "Etherealness: is over. You come back here: “Inside the vault”; "+s.name()+": the space isn't free. Put 5 feet away, takes 10 Force damage" {
 		t.Fatalf("back: %s", got)
 	}
-	if s.characterHP("me") != hp-30 || len(s.storyMagic()) != 0 {
+	if s.characterHP("me") != hp-10 || len(s.storyMagic()) != 0 {
 		t.Fatalf("%d Hit Points of %d, %+v", s.characterHP("me"), hp, s.storyMagic())
 	}
 	if got := reaches(); got != [2]bool{true, true} {
