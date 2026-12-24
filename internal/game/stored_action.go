@@ -65,7 +65,7 @@ type StoredAction struct {
 	// apart are the creatures that the Ethereal Plane's border keeps from the
 	// actor.
 	apart map[uuid.UUID]bool
-	Burst *BurstPlan    `json:"-"`
+	Burst *BurstPlan `json:"-"`
 	// Breath is who stands in the area of a Dragonborn's Breath Weapon.
 	Breath               *CohortArea           `json:"-"`
 	HealersKit           *HealersKitPlan       `json:"-"`
