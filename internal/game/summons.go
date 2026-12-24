@@ -299,7 +299,7 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string)
 
 // prepareSummonCommand previews commanding the undead the player raised with one
 // spell, with a Bonus Action: every one within the spell's reach follows the same
-// command, "attack" (a foe ruled within 5 feet of it, on its turn) or "dodge".
+// command, "attack" (go to the nearest foe and attack it, on its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p.Available, p.Modifier = false, nil
 	p.Targets = []ActionTarget{}
@@ -322,7 +322,7 @@ func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *comb
 		for i, a := range undead {
 			names[i] = a.Name
 		}
-		what := "attacks a foe ruled within 5 feet of it, or holds when none is"
+		what := "goes to the nearest foe and attacks it"
 		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action"
 		}

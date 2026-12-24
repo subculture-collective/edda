@@ -420,8 +420,9 @@ func TestIntegrationLayOnHandsOnAnAlly(t *testing.T) {
 		t.Fatalf("receipt: %+v hp %d %s", laid, allyHP(), result.Narrative)
 	}
 	f.replays(request, result)
-	// The out-of-touch ally and a foe are refused at confirmation too.
-	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
+	// The out-of-touch ally and a foe are refused at confirmation too. Both allies and
+	// the foe attack, and miss.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1, 1)
 	for _, id := range []uuid.UUID{far, f.target} {
 		r := f.request(f.previewIntent(f.layOnHands("heal-1")), id)
 		if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, r); err == nil {

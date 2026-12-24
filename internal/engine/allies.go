@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -13,8 +14,8 @@ import (
 )
 
 // Allies and foes fighting each other (docs/multi-creature-encounters.md).
-// An ally attacks a foe ruled within 5 feet of it; a foe that is not within 5
-// feet of the player attacks an ally ruled within 5 feet of it. Each uses its
+// An ally goes to a foe and attacks it; a foe that is not within 5 feet of the
+// player attacks an ally within 5 feet of it. Each uses its
 // declared stat block's action against the other's Armor Class. Edda keeps no
 // ruling of cover between two NPCs, so only the Half Cover of Nature's
 // Sanctuary and Smite of Protection applies. A foe beast's Pack
@@ -392,14 +393,14 @@ func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUI
 	return hp, nil
 }
 
-// resolveAllyTurn runs the active ally's turn: it attacks the first living foe
-// ruled within 5 feet of it, or holds. It returns the attacks and a note for
-// a turn without one.
-func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, emanation *emanationRun) ([]*srd521.AttackReceipt, string, error) {
+// resolveAllyTurn runs the active ally's turn: it attacks a foe within 5 feet of it, or
+// goes to the nearest one first. It returns the attacks, how it got there and a note for a
+// turn without an attack.
+func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, emanation *emanationRun) ([]*srd521.AttackReceipt, string, string, error) {
 	ally := encounter.Active()
 	receipts := []*srd521.AttackReceipt{}
-	note := ""
-	switch foe := steedQuarry(encounter, ally, encounter.EngagedFoe(ally.ID)); {
+	way, note := "", ""
+	switch {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
 	case encounter.WakeByAlly(ally.ID):
@@ -408,29 +409,38 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		var err error
 		receipts, note, err = resolveDragonTurn(ctx, tx, campaignID, encounter, dice)
 		if err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 	case ally.Foe != nil && ally.Foe.Summon != nil && !ally.IsSteed() && !ally.Foe.Summon.Attacks():
 		// A raised undead with no command, or told to, dodges, as does a
 		// familiar with none.
 		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {
-			return nil, "", ErrActionRefresh
+			return nil, "", "", ErrActionRefresh
 		}
 		note = " " + ally.Name + " takes the Dodge action."
-	case foe == nil:
-		note = " " + ally.Name + " holds its turn: no foe is ruled within 5 feet of it."
-	case ally.Foe == nil:
-		return nil, "", ErrActionRefresh
 	default:
+		foe := steedQuarry(encounter, ally, encounter.EngagedFoe(ally.ID))
+		if foe == nil {
+			var err error
+			if foe, way, note, err = allyClosesIn(ctx, encounter, ally, emanation); err != nil {
+				return nil, "", "", err
+			}
+		}
+		if foe == nil {
+			break
+		}
+		if ally.Foe == nil {
+			return nil, "", "", ErrActionRefresh
+		}
 		var err error
 		if receipts, err = npcStrike(ctx, tx, campaignID, encounter, ally.ID, *ally.Foe, foe.ID, dice); err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 		// A Mummy's Multiattack also uses Dreadful Glare, which one attack alone
 		// is not.
 		if stat := ally.Foe.Foe; stat != nil && stat.Slug == srd521.FoeMummy && !encounter.Slowed(ally.ID) {
 			if err := emanation.allyGlare(ctx, encounter, ally.ID, foe.ID); err != nil {
-				return nil, "", err
+				return nil, "", "", err
 			}
 		}
 	}
@@ -439,7 +449,45 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	if ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar() && ally.Foe.Summon.Command != "" {
 		encounter.Command([]uuid.UUID{ally.ID}, "")
 	}
-	return receipts, note, emanation.endTurn(ctx, encounter)
+	return receipts, way, note, emanation.endTurn(ctx, encounter)
+}
+
+// allyClosesIn has an ally with no foe beside it go to the nearest one. It returns that
+// foe when the ally can still attack it, what the ally did on the way, and otherwise why
+// it makes no attack.
+func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat.EncounterActor, emanation *emanationRun) (*combat.EncounterActor, string, string, error) {
+	if ally.Conditions.Has(srd521.ConditionProne) {
+		_ = encounter.Spend(ally.ID, combat.EncounterStand)
+	}
+	// A familiar is told to attack, which leaves it no action to Dash with. One that is
+	// Dazed moves or acts.
+	familiar := ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar()
+	dazed := encounter.Budget.Dazed
+	went := encounter.CloseIn(!familiar && !dazed)
+	switch {
+	case went.Foe == nil:
+		return nil, "", " " + ally.Name + " holds its turn: it can't get to a foe.", nil
+	case went.Feet == 0 && !went.Beside:
+		return nil, "", fmt.Sprintf(" %s holds its turn: it can't get closer to %s.", ally.Name, went.Foe.Name), nil
+	}
+	way := ""
+	if went.Feet > 0 {
+		verb, to := "moves", "toward"
+		if went.Dashed {
+			verb = "dashes"
+		}
+		if went.Beside {
+			to = "to"
+		}
+		way = fmt.Sprintf(" %s %s %d feet %s %s.", ally.Name, verb, went.Feet, to, went.Foe.Name)
+	}
+	if err := emanation.thorns(ctx, encounter); err != nil {
+		return nil, "", "", err
+	}
+	if !went.Beside || went.Dashed || dazed && went.Feet > 0 || !activeEncounter(encounter) || ally.HP <= 0 || ally.IsIncapacitated() {
+		return nil, way, "", nil
+	}
+	return went.Foe, way, "", nil
 }
 
 // foeAttacksAlly runs the active foe's turn against an ally when the player is

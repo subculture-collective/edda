@@ -37,8 +37,9 @@ more of them share the group `srd521-admitted-foes`.
 - Distances stay trusted rulings: one per foe, between that foe and the
   player. Edda still keeps no map. `Space.Near` (`"within_5_feet"`) is the
   declared list of the other creatures (foes and allies) within 5 feet of a
-  creature; Cleave, Sneak Attack and ally engagement read it. Creatures have
-  no declared distance between them otherwise.
+  creature; Cleave, Sneak Attack and ally engagement read it. An ally that went
+  to a foe is `EncounterActor.Beside` it and needs no ruling. Creatures have no
+  declared distance between them otherwise.
 - A two-actor encounter never moves its focus and saves no `focus`, `target`,
   `foe` or `within_5_feet` key, so stored encounters load and play unchanged.
   `ReadEncounter` now accepts two or more actors with exactly one player.
@@ -54,18 +55,33 @@ more of them share the group `srd521-admitted-foes`.
   does not join: Edda would need a way for the player to act for it, and
   holding its turn would add nothing.
 - On its turn an ally attacks the first living foe, in initiative order,
-  ruled within 5 feet of it, with its stat block's whole action against that
-  foe's Armor Class. With no foe that close, or when it can't act, it holds
-  its turn. It never moves.
+  within 5 feet of it, with its stat block's whole action against that foe's
+  Armor Class. With no foe that close it goes to one first (below). When it
+  can't act it holds its turn.
 - A foe whose ruled distance to the player is more than 5 feet attacks the
-  first living ally ruled within 5 feet of it, where it stands, instead of
+  first living ally within 5 feet of it, where it stands, instead of
   approaching the player. Otherwise it acts as before.
+- **Closing in** (`internal/combat/closing.go`). Everyone stands on one line that
+  starts at the player, at the distance that is ruled for them. An ally goes along it
+  to the nearest foe, 5 feet at a time, and stops within 5 feet. It takes the Dash
+  action when its Speed isn't enough; then it doesn't attack this turn. A Prone ally
+  stands up first. Difficult terrain costs it extra, Spike Growth hurts it and walls
+  stop it.
+  - It holds its turn when it can't see the foe, a wall or a sphere is between them, or
+    the foe frightens it.
+  - It keeps its place beside the foe when the player moves. It loses it when the foe
+    moves away or is dragged off, and follows on its next turn.
+  - Any ruling of who stood near the ally ends when it moves.
+  - A Draconic Spirit, a Riding Horse and the mount you ride go nowhere by themselves.
+- Limits of closing in: foes don't turn aside for an ally they pass, allies make no
+  ranged attack, and an ally that walks into or out of a spell's area doesn't change who
+  the storyteller ruled inside it.
 - No cover ruling exists between two NPCs, so it does not apply to these
   attacks. A foe beast's Pack Tactics reads another living foe ruled within 5
   feet of its target. Conditions apply as for any attack.
 - Spirit Guardians leaves allies unaffected.
 - Sneak Attack (#1104) uses the ally route: a hit without Disadvantage on a
-  foe that a living ally, not Incapacitated, is ruled within 5 feet of.
+  foe that a living ally, not Incapacitated, is within 5 feet of.
 - Sundering Blow (#456) marks the foe (`sundered_by`). The next attack roll
   another creature makes against it, an ally's in practice, adds +5 and
   spends the mark, hit or miss. The mark ends when the Barbarian's next turn

@@ -1127,7 +1127,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		for _, ally := range result.Allies {
 			if ally.Summon != nil && ally.Summon.Steed() {
-				p.Options = append(p.Options, fmt.Sprintf("%s, your steed, fights on your side: it shares your Initiative and takes its turn right after yours, attacking a foe ruled within 5 feet of it. Mount it with the mount choices.", ally.Name))
+				p.Options = append(p.Options, fmt.Sprintf("%s, your steed, fights on your side: it shares your Initiative and takes its turn right after yours, going to the nearest foe and attacking it. Mount it with the mount choices.", ally.Name))
 				continue
 			}
 			if ally.Summon != nil && ally.Summon.Familiar() {
@@ -1144,7 +1144,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				continue
 			}
 			if groups[ally.Group] != nil {
-				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side with %s's group: on its turn it attacks a foe ruled within 5 feet of it, or holds; a foe engaged with it and not within 5 feet of you attacks it.", ally.Name, groups[ally.Group][0]))
+				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side with %s's group: on its turn it goes to the nearest foe and attacks it; a foe beside it and not within 5 feet of you attacks it.", ally.Name, groups[ally.Group][0]))
 			}
 		}
 		for _, g := range order {

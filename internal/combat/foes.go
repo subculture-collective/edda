@@ -267,12 +267,15 @@ func (e *Encounter) spaceBetween(a, b string) *Space {
 	return nil
 }
 
-// Within5 reports whether foes a and b stand within 5 feet of each other by a
-// declared ruling (Space.Near) on either of them. An unresolved ruling
-// returns an error.
+// Within5 reports whether creatures a and b stand within 5 feet of each other:
+// by a declared ruling (Space.Near) on either of them, or because one is an ally
+// that went to the other. An unresolved ruling returns an error.
 func (e *Encounter) Within5(a, b uuid.UUID) (bool, error) {
 	if e.Parted(a, b) || e.shelled(a, b) {
 		return false, nil
+	}
+	if e.Paired(a, b) {
+		return true, nil
 	}
 	sa, sb := e.SpaceOf(a), e.SpaceOf(b)
 	if sa == nil || sb == nil || (sa.Near == nil && sb.Near == nil) {

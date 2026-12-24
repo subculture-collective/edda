@@ -957,7 +957,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		encounter.Command(ids, command)
 		tool, label = "srd_encounter", spell.Label+" command"
-		what := "attacks a foe ruled within 5 feet of it on each of its turns"
+		what := "goes to the nearest foe and attacks it on each of its turns"
 		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action on each of its turns"
 		}

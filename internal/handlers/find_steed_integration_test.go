@@ -295,18 +295,19 @@ func TestIntegrationFindSteedFellGlare(t *testing.T) {
 		t.Fatalf("glare: %+v", got)
 	}
 	// It lasts past this turn and ends when your next one does.
-	// Frightened, the Wolf bites with Disadvantage.
-	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 1, 1)
+	// The steed goes up to the Wolf and misses. Frightened, the Wolf bites with
+	// Disadvantage.
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 1, 1, 1)
 	if !frightened() {
 		t.Fatal("ended too soon")
 	}
-	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 1)
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 1, 1)
 	if frightened() {
 		t.Fatal("outlasted your next turn")
 	}
 }
 
-// On its turn the steed attacks a foe ruled within 5 feet of it (#919):
+// On its turn the steed attacks a foe within 5 feet of it (#919):
 // Otherworldly Slam with your spell attack, 1d8 plus the slot level.
 func TestIntegrationFindSteedSlam(t *testing.T) {
 	f := newSteedPaladin(t)

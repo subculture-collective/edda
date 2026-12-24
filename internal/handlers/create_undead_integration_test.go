@@ -248,8 +248,9 @@ func TestIntegrationCreateUndeadMummiesObeyInAFight(t *testing.T) {
 	first, second := s.order("Ada", "Bo")
 	s.stand(first)
 	s.featureTable.act(combat.EncounterCommandUndead, createUndead+":attack", uuid.Nil)
-	has(t, s.ends(15, 1, 1, 1, 1, 15, 1, 1, 1, 1, 2, 2, 2, 2, 2), first+" (Mummy) attacks Foe: Rotting Fist: hit (d20 15 + 5 = 20), 7 damage total", "Foe is cursed by Rotting Fist", "Foe is already cursed by a Rotting Fist",
-		second+" (Mummy) holds its turn", "Dreadful Glare on Foe: Wisdom saving throw 3 against DC 11. Failure: Frightened until the end of the Mummy’s next turn", "Foe attacks "+first+" (Mummy): Bite: miss", "attacker is Frightened and can see the source of its fear")
+	// The other shambles up to the foe and misses with both fists.
+	has(t, s.ends(15, 1, 1, 1, 1, 15, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2), first+" (Mummy) attacks Foe: Rotting Fist: hit (d20 15 + 5 = 20), 7 damage total", "Foe is cursed by Rotting Fist", "Foe is already cursed by a Rotting Fist",
+		second+" (Mummy) moves 20 feet to Foe", second+" (Mummy) attacks Foe: Rotting Fist: miss", "Dreadful Glare on Foe: Wisdom saving throw 3 against DC 11. Failure: Frightened until the end of the Mummy’s next turn", "Foe attacks "+first+" (Mummy): Bite: miss", "attacker is Frightened and can see the source of its fear")
 	e := s.encounter()
 	if !e.HealingBlocked(s.names["Foe"]) || s.hp(s.names["Foe"]) != 22-14 {
 		t.Fatalf("the curse: %+v", e.TurnEffects)
@@ -274,4 +275,24 @@ func TestIntegrationCreateUndeadMummiesObeyInAFight(t *testing.T) {
 	request := s.request(p, uuid.Nil)
 	request.TargetIDs = []uuid.UUID{s.names["Cy"]}
 	has(t, s.confirm(request, 3).Narrative, "Cy: rises as a Ghoul")
+}
+
+// Nobody has to rule an ally beside a foe: on its turn it goes to the nearest one. A
+// Ghast has 30 feet of Speed, so it needs the Dash action for 55. It reeks there, keeps
+// its place when the Wizard steps back, and strikes on its next turn.
+func TestIntegrationRaisedUndeadGoToTheFoe(t *testing.T) {
+	s := undeadTable(t, 2, "Ada")
+	has(t, s.raises(createUndead+":"+srd521.RaiseGhasts, 8, "Ada"), "Ada: rises as a Ghast")
+	s.besets("brown-bear", 60, 20, 1, 10, 9)
+	s.featureTable.act(combat.EncounterCommandUndead, createUndead+":attack", uuid.Nil)
+	has(t, s.ends(3, 2, 2, 2, 2), "Ada (Ghast) dashes 50 feet to Foe.", "Ghast Stench: Foe rolled 5 against", "Foe attacks Ada (Ghast): Bite: miss")
+	s.featureTable.act(combat.EncounterRetreat, "", uuid.Nil)
+	if ada, foe := s.encounter().DistanceTo(s.names["Ada"]), s.encounter().DistanceTo(s.names["Foe"]); ada != 60 || foe != 65 {
+		t.Fatalf("Ada stands at %d feet and the foe at %d", ada, foe)
+	}
+	told := s.ends(15, 1, 1, 1, 1)
+	has(t, told, "Ada (Ghast) attacks Foe: Claw: hit (d20 15 + 5 = 20)", "Foe has the paralyzed condition")
+	if strings.Contains(told, "Ada (Ghast) moves") {
+		t.Fatal(told)
+	}
 }

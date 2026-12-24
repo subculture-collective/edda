@@ -33,8 +33,8 @@ SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-3
   player still controls, whatever the foes' `encounter_group`. It rolls its own
   initiative with its stat block's modifier.
 - It uses the ally route of [multi-creature encounters](multi-creature-encounters.md):
-  never a target or the focus, and it attacks only a foe ruled within 5 feet of
-  it. It attacks with its own melee attack: the Skeleton's Shortsword, the
+  never a target or the focus. It goes to the nearest foe and attacks it
+  with its own melee attack: the Skeleton's Shortsword, the
   Zombie's Slam, an [invested familiar's](#investment-of-the-chain-master-1546-1548-1550)
   attack, or the attacks of an undead that [Create Undead](#create-undead-1586-1589) made.
 - With no command it takes the Dodge action. Attacks against a Dodging ally
@@ -107,7 +107,7 @@ SRD 5.2.1 PDF pp. 108, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-3
   - A Ghast's [Stench](ghast-stench.md) reaches everyone who starts a turn beside it, its
     own master included.
 
-Limits: an ally attacks only within 5 feet. A Wight makes no Life Drain or Longbow attack.
+Limits: an ally makes no ranged attack. A Wight makes no Life Drain or Longbow attack.
 Rotting Fist doesn't lower a foe's Hit Point maximum. A general command, such as guarding a
 corridor, isn't modelled.
 
@@ -195,12 +195,12 @@ Rest.
   per level, Speed 60 feet and Fly 60 feet from a level 4 slot. Otherworldly
   Slam uses the caster's spell attack bonus, reaches 5 feet and deals 1d8 plus
   the slot level: Radiant (Celestial), Psychic (Fey) or Necrotic (Fiend).
-  Encounter movement uses the walking Speed.
+  In a fight it uses the faster of its Speeds when it moves by itself.
 - **One steed.** A cast while you have one moves it to the new space at full Hit
   Points. A `new-` choice (`new-fiend`) replaces it with a different steed.
 - **Encounters.** It shares your initiative, takes its turn right after yours
-  and attacks a foe ruled within 5 feet of it. While you are Incapacitated it
-  picks a foe engaged with it that is also beside you. You can ride it with the
+  and goes to the nearest foe and attacks it. While you are Incapacitated it
+  picks a foe that is beside you. You can ride it with the
   [mount choices](mounted-combat.md), as a controlled or an independent mount.
 - **Life Bond.** Hit Points a spell of level 1 or higher restores to you also
   go to the steed while it is within 5 feet.
@@ -243,8 +243,8 @@ the invocation gets nothing until it is cast again.
 
 - **Command.** `combat-command-familiar` with entry `attack`, `attack-necrotic`
   or `attack-radiant` is a Bonus Action on the player's turn. It needs a foe
-  ruled within 5 feet of the familiar. The familiar makes one attack on its
-  turn, and the command is then over. The two changed entries replace only
+  that the familiar can get to in one turn. The familiar goes there and makes one
+  attack on its turn, and the command is then over. The two changed entries replace only
   Bludgeoning, Piercing or Slashing damage; a second damage part, such as
   Rend's Radiant damage, keeps its type. A Seahorse has no attack. Pack Tactics
   and other attack traits of the Beast forms are not applied.
@@ -267,8 +267,7 @@ uses it: no offered form forces a saving throw.
   Pseudodragon's Sting run only for a
   [roster foe](familiar-creature-actions.md), not for a familiar.
 - Concentration-bound summons: no supported spell makes one yet.
-- The Skeleton's Shortbow is a rule function only: Edda has no ruled distance
-  between two NPCs, so an ally attacks only within 5 feet.
+- The Skeleton's Shortbow is a rule function only: allies make no ranged attack.
 - The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
   the invocation. Both command raised undead: the web's action list, and
   `/fight animate-dead attack|dodge` and `/fight create-undead attack|dodge`.
