@@ -22,8 +22,9 @@ func travelTable(t *testing.T, class string, spells ...string) sceneTable {
 		s.hold(id)
 	}
 	s.party("Ash", 40, 40)
-	// The sheet is the last-made character's.
-	s.exec(`UPDATE player_characters SET created_at=created_at-interval '1 day' WHERE id=$1`, s.names["Ash"])
+	// Ash has a whole sheet, for the damage of a mishap. The one the tests act
+	// with is the last-made character's.
+	s.exec(`UPDATE player_characters a SET stats=p.stats,max_hp=p.max_hp,created_at=a.created_at-interval '1 day' FROM player_characters p WHERE a.id=$1 AND p.id=$2`, s.names["Ash"], s.actor)
 	s.meets("Hound", "Bram")
 	s.exec(`UPDATE npcs SET hp=11,properties=jsonb_build_object('srd521_summon',jsonb_build_object('caster_id',$2::text)) WHERE id=$1`, s.names["Hound"], s.actor.String())
 	return s
