@@ -134,6 +134,9 @@ func WeaponSpace(space combat.Space, w srd521.Weapon, foeThreatens bool) (srd521
 	if !*space.LineOfSight {
 		return srd521.WeaponRange{}, fmt.Errorf("No clear line of sight; unseen attacks need a GM ruling.")
 	}
+	if space.Behind != nil && (!space.Behind.Bars || !w.Ranged() && !w.Thrown) {
+		return srd521.WeaponRange{}, fmt.Errorf("The %s stands in the way.", space.Behind.Label)
+	}
 	if space.Cover == "total" {
 		return srd521.WeaponRange{}, fmt.Errorf("Total cover blocks this attack.")
 	}

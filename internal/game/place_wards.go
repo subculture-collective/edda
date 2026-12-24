@@ -77,9 +77,10 @@ func (m StoryMagic) Waits(now int) bool {
 	return m.Ward.Sprung == 0 || now < m.Ward.Sprung+m.Contract().WardWorksOn(m.Ward.Stored)
 }
 
-// permanent reports a renewed ward that lasts until something dispels it.
+// permanent reports a renewed ward that lasts until something dispels it, and a
+// Wall of Stone that stands for good.
 func (m StoryMagic) permanent() bool {
-	return m.Ward != nil && m.Until == 0 && srd521.WardDays{Days: m.Ward.Days}.Permanent()
+	return m.Wall != nil && m.Wall.Stays || m.Ward != nil && m.Until == 0 && srd521.WardDays{Days: m.Ward.Days}.Permanent()
 }
 
 // HoldsUntil is the campaign second at which a hold that strike takes now ends, or
@@ -854,12 +855,12 @@ func (s *StoryService) wardCreature(ctx context.Context, campaign uuid.UUID, pla
 	var target []byte
 	if err := s.db.QueryRow(ctx, `SELECT name,alive AND COALESCE(hp,1)>0,properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2 AND location_id=ANY($3) FOR UPDATE`, c.NPCID, campaign, places).Scan(&out.Name, &alive, &target); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return out, fmt.Errorf("no creature with the npc_id %s is where the ward is", c.NPCID)
+			return out, fmt.Errorf("no creature with the npc_id %s is there", c.NPCID)
 		}
 		return out, fmt.Errorf("read the creature: %w", err)
 	}
 	if !alive {
-		return out, fmt.Errorf("%s is dead, and sets off nothing", out.Name)
+		return out, fmt.Errorf("%s is dead", out.Name)
 	}
 	var err error
 	if out.Block, err = creatureBlock(ctx, s.db, campaign, c.NPCID, target); err != nil {

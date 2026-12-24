@@ -763,9 +763,7 @@ func readCohortCharacters(ctx context.Context, database statedb.DBTX, campaign d
 // readCohortCreatures offers living, already encountered creatures in the
 // caster's scene whose ruling names this caster.
 func readCohortCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, needs cohortNeeds, lock bool) ([]CohortTarget, error) {
-	if look, ok := ctx.Value(companyLookKey{}).(*companyLook); ok {
-		look.creatures = true
-	}
+	looksForCreatures(ctx)
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -1312,6 +1310,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		p.Available, p.Reason = false, reason
 		return
 	}
+	if plan.Teleport != nil {
+		if after, err := plan.Teleport.Preview(encounter); err == nil {
+			p.Options = append(p.Options, fmt.Sprintf("The space is %d feet away; %s.", plan.Teleport.Distance, after))
+		}
+	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
 		if srd521.IsCircleSpell(plan.Spell.ID) {
@@ -1377,6 +1380,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The encounter holds one player character, so a buff touches only it.
 		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.SpiderClimbSpell, srd521.EnlargeReduceSpell, srd521.MindBlankSpell:
 			return t.ID != pc.ID
+		case srd521.ResilientSphereSpell:
+			s := encounter.SpaceOf(t.ID)
+			return t.ID != pc.ID && t.Kind != "object" && (!other || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
 		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
 			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
@@ -1511,7 +1517,7 @@ var cohortRules = map[string]string{
 	srd521.ChainLightningSpell:            "A creature or object you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success; an object has no Dexterity score and takes the whole roll. +1 other target for each slot level above 6. Each target is hit once.",
 	srd521.CircleOfDeathSpell:             "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
 	srd521.BlackTentaclesSpell:            "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only.",
-	srd521.DisintegrateSpell:              "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. Creatures only; objects and force constructs are not offered.",
+	srd521.DisintegrateSpell:              "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. The ray can hit a creation of magical force instead, such as a Wall of Force, or a nonmagical object: one that is Large or smaller turns to dust, and a 10-foot Cube of a bigger one.",
 	srd521.EldritchBlastSpell:             "A beam of crackling energy: a ranged spell attack against a creature you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one creature to send every beam at it, or one entry for each beam. Objects are not offered.",
 	srd521.FingerOfDeathSpell:             "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. The Humanoid it kills does not rise as a zombie here.",
 	srd521.FreezingSphereSpell:            "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Water is not frozen and the sphere is not held.",
@@ -1525,7 +1531,7 @@ var cohortRules = map[string]string{
 	srd521.VitriolicSphereSpell:           "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. The later damage waits only for a creature in the encounter.",
 	srd521.ProtectionFromEvilAndGoodSpell: "A willing creature you touch, concentration up to 10 minutes: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. Consumes a flask of Holy Water you own recorded at 25 GP or more. Edda’s limit: yourself and your own characters. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
 	srd521.DispelEvilAndGoodSpell:         "Self, concentration up to 1 minute: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you. Its Magic actions that break an enchantment or dismiss a creature are not modelled. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
-	srd521.ResilientSphereSpell:           "Enclose one Large or smaller creature or object within 30 feet. A willing creature or object is enclosed without a roll; an unwilling creature makes a Dexterity save. Concentration up to one minute. Barrier and movement effects are not played.",
+	srd521.ResilientSphereSpell:           "Enclose one Large or smaller creature or object within 30 feet. A willing creature or object is enclosed without a roll; an unwilling creature makes a Dexterity save. Concentration up to one minute. Nothing passes through the sphere, in or out, and nothing damages it. The creature inside can take an action to roll it at up to half its Speed.",
 	srd521.PrayerOfHealingSpell:           "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. Eligible recipients gain the Short Rest benefit and may choose to spend their Hit Dice afterward. Outside encounters only.",
 	srd521.RaiseDeadSpell:                 "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
 	srd521.RemoveCurseSpell:               "A creature you touch is freed from every curse on it: a curse one of your characters carries, a creature's Geas, Bestow Curse or Hex. Or touch a cursed magic item its owner is attuned to: the Attunement ends, so the item can be taken off or discarded, and the item keeps its curse. Only a curse with a recorded source counts; no other spell is a curse. It also restores what Modify Memory changed.",
@@ -1945,7 +1951,7 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		blocked, err = prepareMageHand(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.FlamingSphereSpell:
 		blocked, err = prepareFlamingSphere(ctx, database, campaign, pc, plan, now, lock)
-	case srd521.IsStorySpell(spell.ID):
+	case srd521.IsStorySpell(spell.ID) || spell.ID == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject:
 		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
 		blocked, err = prepareUtility(ctx, database, campaign, pc, plan, casting, rangeFeet, now, intent.SlotLevel, lock)

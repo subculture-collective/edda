@@ -82,7 +82,7 @@ func (s *Space) nextEyebiteFlightStep() (Space, bool) {
 	step := route.Steps[0]
 	next := *s
 	next.DistanceFeet, next.LineOfSight, next.Cover = &step.DistanceFeet, step.LineOfSight, step.Cover
-	next.GroundPath, next.PackAlly, next.Near, next.Within30 = nil, nil, nil, nil
+	next.GroundPath, next.PackAlly, next.Near, next.Within30, next.Behind = nil, nil, nil, nil, nil
 	rest := *route
 	rest.Steps = route.Steps[1:]
 	next.EyebiteFlight = &rest
@@ -92,7 +92,7 @@ func (s *Space) nextEyebiteFlightStep() (Space, bool) {
 // EyebiteFlightReady checks the route and the ordinary movement budget before
 // offering a Reaction against a step that might not actually happen.
 func (e *Encounter) EyebiteFlightReady() bool {
-	if _, ok := e.EyebitePanicked(); !ok || e.IceTracked() || e.dragging() || e.Active().WalkBeforeFlight > 0 {
+	if _, ok := e.EyebitePanicked(); !ok || e.IceTracked() || e.dragging() || e.Active().WalkBeforeFlight > 0 || e.Enclosing(e.Active().ID) != nil {
 		return false
 	}
 	if _, ok := e.Space.nextEyebiteFlightStep(); !ok {
@@ -114,6 +114,7 @@ func (e *Encounter) StepEyebiteFlight() (ended bool, err error) {
 	if err := e.Spend(t.TargetID, EncounterMove); err != nil {
 		return false, err
 	}
+	next = e.walled(t.TargetID, next)
 	e.Space = &next
 	// The committed destination reestablishes the player's distance to
 	// this mover, but no other creature pair along that route.

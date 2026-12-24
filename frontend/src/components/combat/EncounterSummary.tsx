@@ -22,6 +22,12 @@ function initiativeText({ name, initiative_die, initiative_roll: roll }: Actor) 
  return `${name} rolled Initiative with ${roll.mode === 'advantage' ? 'Advantage' : 'Disadvantage'} (${sources}): d20 ${dice}, kept ${initiative_die}.${luck}`;
 }
 
+function wallText(encounter: Encounter, wall: NonNullable<Encounter['walls']>[number]) {
+ const hp = wall.hp ? ` The part that is being broken has ${wall.hp} Hit Points left.` : '';
+ if (wall.open) return `${wall.label}: a part is broken, so creatures can go through.`;
+ return `${wall.label}: ${wall.around ? 'inside it' : 'on its far side'}: ${names(encounter, wall.shut ?? [])}.${hp}`;
+}
+
 /** Public, server-derived initiative and the active actor's remaining budget. */
 export function EncounterSummary({ encounter }: { readonly encounter: Encounter }) {
  const actor = encounter.actors[encounter.turn];
@@ -37,6 +43,7 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    {encounter.emanation && <p className="wrap-break-word">Spirit Guardians: DC {encounter.emanation.save_dc} Wisdom · {encounter.emanation.damage_dice}d8 {encounter.emanation.damage_type} · Inside: {names(encounter, encounter.emanation.inside)} · Unaffected by choice: {names(encounter, encounter.emanation.unaffected_ids)}</p>}
    {encounter.actors.filter(a => a.rage).map(a => <p key={a.id}>{a.name} is raging until the end of their turn in round {a.rage!.round + 1}.</p>)}
    {encounter.rage_ended && <p>Rage ended: {encounter.rage_ended}.</p>}
+   {encounter.walls?.map(wall => <p key={wall.cast_id} className="wrap-break-word">{wallText(encounter, wall)}</p>)}
    {encounter.time_stop && <p>{encounter.time_stop.running ? 'Time stands still for the others.' : 'Time stops when this turn ends.'} Turns that follow this one: {encounter.time_stop.left}.</p>}
    {encounter.status === 'active' && encounter.budget.returned && <p>Back from the Ethereal Plane: under Blink you can come back in another space first.</p>}
    {encounter.actors.filter(a => a.reckless).map(a => <p key={a.id}>{a.name} is attacking recklessly until their next turn starts: attack rolls against them have Advantage.</p>)}

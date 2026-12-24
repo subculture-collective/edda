@@ -41,6 +41,8 @@ func (e *Encounter) hideReason(foe EncounterActor, space *Space) string {
 	if space == nil {
 		return "Clarify the line of sight and cover before hiding."
 	}
+	seen := space.sighted()
+	space = &seen
 	return srd521.HideReason(srd521.HideScene{Obscurement: e.Obscurement(e.player().ID), Cover: space.Cover, LineOfSight: space.LineOfSight, EnemyBlinded: foe.Has(srd521.ConditionBlinded)})
 }
 

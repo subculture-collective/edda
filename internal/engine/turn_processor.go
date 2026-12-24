@@ -336,6 +336,11 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 			return fmt.Sprintf("Your ward goes off: %s.", name)
 		}
 		return "Your ward goes off."
+	case domain.HarmWallTool:
+		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
+			return fmt.Sprintf("Something happens to your %s.", name)
+		}
+		return "Something happens to your wall."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)

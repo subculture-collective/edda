@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 227,
-   "unavailable": 46,
-   "partial": 66
+   "supported": 233,
+   "unavailable": 42,
+   "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 229,
-   "supported": 650,
-   "partial": 241
+   "unavailable": 215,
+   "supported": 668,
+   "partial": 237
   }
  },
  "deduplication": {
@@ -3575,7 +3575,10 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:DisintegrateSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:DisintegrateSpell",
+     "internal/game/disintegrate.go:DisintegrateMagic",
+     "internal/engine/wall_spells.go:disintegrateMagic",
+     "internal/engine/wall_spells.go:dustCreature"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestSingleCreatureSaveSpells",
@@ -3583,19 +3586,13 @@
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationDisintegrateAndFingerOfDeath",
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationStaggeringBlowGivesASpellSaveDisadvantage"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationStaggeringBlowGivesASpellSaveDisadvantage",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationDisintegrateObject",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfForce",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfStone"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Disintegrate's dust of worn and carried gear and its object and force-construct case are receipt text or absent, and Finger of Death makes no zombie."
-   ],
-   "owners": [
-    {
-     "issue": 1295,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 124
   },
   {
@@ -4692,7 +4689,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Disintegrate's dust of worn and carried gear and its object and force-construct case are receipt text or absent, and Finger of Death makes no zombie."
+    "Finger of Death makes no zombie."
    ],
    "owners": [
     {
@@ -5078,25 +5075,32 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1598,
-     "tracker": 2154
-    },
-    {
-     "issue": 1599,
-     "tracker": 2154
-    },
-    {
-     "issue": 1600,
-     "tracker": 2154
-    },
-    {
-     "issue": 1601,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wall_spells.go:WallByID",
+     "internal/game/wall_spells.go:prepareWall",
+     "internal/combat/walls.go:Encounter.SetWalls",
+     "internal/engine/wall_spells.go:raiseWall",
+     "internal/engine/wall_spells.go:HarmWall",
+     "internal/tools/harm_wall.go:HarmWallTool",
+     "internal/combat/walls.go:Encounter.CageAround",
+     "internal/engine/wall_spells.go:cagedTraveller",
+     "internal/game/wall_spells.go:Enclosed"
+    ],
+    "tests": [
+     "internal/rules/srd521/wall_spells_test.go:TestWallFacts",
+     "internal/rules/srd521/wall_spells_test.go:TestWallChoices",
+     "internal/combat/walls_test.go:TestWallsPartTheFight",
+     "internal/combat/walls_test.go:TestWallsStopWhoMoves",
+     "internal/tools/harm_wall_test.go:TestParseWallHarm"
+    ],
+    "integration": [
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationForcecage",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallsHoldATraveller"
+    ]
+   },
+   "status": "supported",
    "source_page": 134
   },
   {
@@ -8758,32 +8762,23 @@
     "code": [
      "internal/rules/srd521/spell_cohort.go:ResilientSphereSpell",
      "internal/game/resilient_sphere.go:KnownSphereObject",
-     "internal/game/resilient_sphere.go:sphereFits"
+     "internal/game/resilient_sphere.go:sphereFits",
+     "internal/engine/wall_spells.go:encloseInSphere",
+     "internal/combat/walls.go:Encounter.RollSphere",
+     "internal/game/wall_spells.go:Enclosed"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/wall_spells_test.go:TestWallFacts",
+     "internal/combat/walls_test.go:TestRollSphere",
+     "internal/combat/walls_test.go:TestWallsStopWhoMoves"
+    ],
     "integration": [
-     "internal/handlers/resilient_sphere_integration_test.go:TestIntegrationResilientSphereAdmission"
+     "internal/handlers/resilient_sphere_integration_test.go:TestIntegrationResilientSphereAdmission",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationResilientSphereInAFight",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallsHoldATraveller"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The sphere's barrier is not played.",
-    "Moving the sphere is not played."
-   ],
-   "owners": [
-    {
-     "issue": 1954,
-     "tracker": 2153
-    },
-    {
-     "issue": 1955,
-     "tracker": 2153
-    },
-    {
-     "issue": 1956,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 158
   },
   {
@@ -10952,17 +10947,30 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1992,
-     "tracker": 2153
-    },
-    {
-     "issue": 1993,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wall_spells.go:WallByID",
+     "internal/game/wall_spells.go:prepareWall",
+     "internal/combat/walls.go:Encounter.SetWalls",
+     "internal/engine/wall_spells.go:raiseWall",
+     "internal/engine/wall_spells.go:HarmWall",
+     "internal/tools/harm_wall.go:HarmWallTool",
+     "internal/game/disintegrate.go:DisintegrateMagic"
+    ],
+    "tests": [
+     "internal/rules/srd521/wall_spells_test.go:TestWallFacts",
+     "internal/rules/srd521/wall_spells_test.go:TestWallChoices",
+     "internal/combat/walls_test.go:TestWallsPartTheFight",
+     "internal/combat/walls_test.go:TestWallsStopWhoMoves",
+     "internal/tools/harm_wall_test.go:TestParseWallHarm"
+    ],
+    "integration": [
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfForce",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationDomeOfForce"
+    ]
+   },
+   "status": "supported",
    "source_page": 172
   },
   {
@@ -10980,29 +10988,36 @@
     "scaling.per-slot-by-effect",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1994,
-     "tracker": 2153
-    },
-    {
-     "issue": 1995,
-     "tracker": 2153
-    },
-    {
-     "issue": 1996,
-     "tracker": 2153
-    },
-    {
-     "issue": 1997,
-     "tracker": 2153
-    },
-    {
-     "issue": 1998,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wall_spells.go:WallByID",
+     "internal/game/wall_spells.go:prepareWall",
+     "internal/combat/walls.go:Encounter.SetWalls",
+     "internal/engine/wall_spells.go:raiseWall",
+     "internal/engine/wall_spells.go:HarmWall",
+     "internal/tools/harm_wall.go:HarmWallTool",
+     "internal/rules/srd521/wall_spells.go:WallCuts",
+     "internal/rules/srd521/wall_spells.go:FrigidAir",
+     "internal/engine/wall_spells.go:emanationRun.walledTurn",
+     "internal/engine/wall_spells.go:emanationRun.crossWalls"
+    ],
+    "tests": [
+     "internal/rules/srd521/wall_spells_test.go:TestWallFacts",
+     "internal/rules/srd521/wall_spells_test.go:TestWallChoices",
+     "internal/combat/walls_test.go:TestWallsPartTheFight",
+     "internal/combat/walls_test.go:TestWallsStopWhoMoves",
+     "internal/tools/harm_wall_test.go:TestParseWallHarm",
+     "internal/rules/srd521/wall_spells_test.go:TestWallTakesDamage",
+     "internal/rules/srd521/wall_spells_test.go:TestWallOfIceDamage",
+     "internal/combat/walls_test.go:TestCrossABrokenWall"
+    ],
+    "integration": [
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfIce",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfIceGap"
+    ]
+   },
+   "status": "supported",
    "source_page": 172
   },
   {
@@ -11017,17 +11032,35 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 722,
-     "tracker": 2157
-    },
-    {
-     "issue": 723,
-     "tracker": 2157
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wall_spells.go:WallByID",
+     "internal/game/wall_spells.go:prepareWall",
+     "internal/combat/walls.go:Encounter.SetWalls",
+     "internal/engine/wall_spells.go:raiseWall",
+     "internal/engine/wall_spells.go:HarmWall",
+     "internal/tools/harm_wall.go:HarmWallTool",
+     "internal/engine/wall_spells.go:wardSpring.surround",
+     "internal/engine/wall_spells.go:emanationRun.walledTurn",
+     "internal/game/wall_spells.go:KeepStone"
+    ],
+    "tests": [
+     "internal/rules/srd521/wall_spells_test.go:TestWallFacts",
+     "internal/rules/srd521/wall_spells_test.go:TestWallChoices",
+     "internal/combat/walls_test.go:TestWallsPartTheFight",
+     "internal/combat/walls_test.go:TestWallsStopWhoMoves",
+     "internal/tools/harm_wall_test.go:TestParseWallHarm",
+     "internal/rules/srd521/wall_spells_test.go:TestWallTakesDamage",
+     "internal/combat/walls_test.go:TestStepAside"
+    ],
+    "integration": [
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfStone",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationWallOfStoneInAFight",
+     "internal/handlers/wall_spells_integration_test.go:TestIntegrationStoryHarmsAWall"
+    ]
+   },
+   "status": "supported",
    "source_page": 173
   },
   {
@@ -11717,16 +11750,11 @@
    "owners": []
   },
   "area.forcecage-prison-cage-or-box": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forcecage"
    ],
-   "owners": [
-    1598,
-    1599,
-    1600,
-    1601
-   ]
+   "owners": []
   },
   "area.guards-and-wards-corridors": {
    "status": "supported",
@@ -12042,15 +12070,11 @@
    ]
   },
   "barrier.resilient-sphere": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "resilient-sphere"
    ],
-   "owners": [
-    1954,
-    1955,
-    1956
-   ]
+   "owners": []
   },
   "barrier.tiny-hut": {
    "status": "supported",
@@ -12060,37 +12084,25 @@
    "owners": []
   },
   "barrier.wall-of-force": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-force"
    ],
-   "owners": [
-    1992,
-    1993
-   ]
+   "owners": []
   },
   "barrier.wall-of-ice": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-ice"
    ],
-   "owners": [
-    1994,
-    1995,
-    1996,
-    1997,
-    1998
-   ]
+   "owners": []
   },
   "barrier.wall-of-stone": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-stone"
    ],
-   "owners": [
-    722,
-    723
-   ]
+   "owners": []
   },
   "barrier.wind-wall": {
    "status": "supported",
@@ -12111,16 +12123,11 @@
    ]
   },
   "block.forcecage-ethereal-travel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forcecage"
    ],
-   "owners": [
-    1598,
-    1599,
-    1600,
-    1601
-   ]
+   "owners": []
   },
   "blocker.detection-barriers": {
    "status": "supported",
@@ -13110,7 +13117,6 @@
     1283,
     1284,
     1285,
-    1295,
     944,
     1304,
     1305,
@@ -13122,10 +13128,6 @@
     1876,
     1330,
     "F07",
-    1598,
-    1599,
-    1600,
-    1601,
     1343,
     1344,
     1345,
@@ -13166,9 +13168,6 @@
     1951,
     1952,
     "F06",
-    1954,
-    1955,
-    1956,
     1391,
     1392,
     1393,
@@ -13197,15 +13196,6 @@
     1642,
     1429,
     1430,
-    1992,
-    1993,
-    1994,
-    1995,
-    1996,
-    1997,
-    1998,
-    722,
-    723,
     "F11"
    ]
   },
@@ -13265,10 +13255,6 @@
     1588,
     1589,
     "F07",
-    1598,
-    1599,
-    1600,
-    1601,
     1343,
     1344
    ]
@@ -13469,10 +13455,6 @@
     1309,
     1594,
     1330,
-    1598,
-    1599,
-    1600,
-    1601,
     1343,
     1344,
     184,
@@ -13490,9 +13472,6 @@
     1950,
     1951,
     1952,
-    1954,
-    1955,
-    1956,
     1391,
     1392,
     1393,
@@ -13517,16 +13496,7 @@
     1639,
     1640,
     1641,
-    1642,
-    1992,
-    1993,
-    1994,
-    1995,
-    1996,
-    1997,
-    1998,
-    722,
-    723
+    1642
    ]
   },
   "condition.antipathy-frightened-flee": {
@@ -14874,13 +14844,11 @@
    "owners": []
   },
   "damage.disintegrate": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "disintegrate"
    ],
-   "owners": [
-    1295
-   ]
+   "owners": []
   },
   "damage.dissonant-whispers": {
    "status": "partial",
@@ -15751,30 +15719,18 @@
    "owners": []
   },
   "damage.wall-of-ice-appear": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-ice"
    ],
-   "owners": [
-    1994,
-    1995,
-    1996,
-    1997,
-    1998
-   ]
+   "owners": []
   },
   "damage.wall-of-ice-frigid-air": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-ice"
    ],
-   "owners": [
-    1994,
-    1995,
-    1996,
-    1997,
-    1998
-   ]
+   "owners": []
   },
   "damage.wall-of-thorns-appear": {
    "status": "supported",
@@ -16154,22 +16110,18 @@
    "owners": []
   },
   "disintegrate.automatic-object-or-force-creation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "disintegrate"
    ],
-   "owners": [
-    1295
-   ]
+   "owners": []
   },
   "disintegrate.zero-hit-points-gray-dust": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "disintegrate"
    ],
-   "owners": [
-    1295
-   ]
+   "owners": []
   },
   "dispel.guards-and-wards-effects": {
    "status": "supported",
@@ -16389,14 +16341,11 @@
    "owners": []
   },
   "duration.wall-of-stone-becomes-permanent": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-stone"
    ],
-   "owners": [
-    722,
-    723
-   ]
+   "owners": []
   },
   "effect.divine-word-hit-point-table": {
    "status": "supported",
@@ -17338,16 +17287,11 @@
    ]
   },
   "immunity.forcecage-dispel-magic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forcecage"
    ],
-   "owners": [
-    1598,
-    1599,
-    1600,
-    1601
-   ]
+   "owners": []
   },
   "immunity.heroes-feast-frightened-poisoned": {
    "status": "supported",
@@ -17388,14 +17332,11 @@
    ]
   },
   "immunity.wall-of-force": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-force"
    ],
-   "owners": [
-    1992,
-    1993
-   ]
+   "owners": []
   },
   "increase.heroes-feast-hit-point-maximum": {
    "status": "supported",
@@ -17999,15 +17940,11 @@
    ]
   },
   "movement.resilient-sphere-roll": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "resilient-sphere"
    ],
-   "owners": [
-    1954,
-    1955,
-    1956
-   ]
+   "owners": []
   },
   "movement.spider-climb": {
    "status": "supported",
@@ -19015,11 +18952,6 @@
    "owners": [
     "F03",
     1323,
-    1994,
-    1995,
-    1996,
-    1997,
-    1998,
     "F02"
    ]
   },
@@ -19133,7 +19065,6 @@
     1252,
     1253,
     1254,
-    1295,
     1873,
     1874,
     1875,
@@ -19172,12 +19103,7 @@
     1284,
     1285,
     1330,
-    "F02",
-    1994,
-    1995,
-    1996,
-    1997,
-    1998
+    "F02"
    ]
   },
   "save.dexterity-half-once-per-turn": {
@@ -19201,9 +19127,6 @@
     1850,
     1851,
     1852,
-    1954,
-    1955,
-    1956,
     "F02"
    ]
   },
@@ -19339,16 +19262,11 @@
    "owners": []
   },
   "save.forcecage-teleport-or-planar-exit": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forcecage"
    ],
-   "owners": [
-    1598,
-    1599,
-    1600,
-    1601
-   ]
+   "owners": []
   },
   "save.grease-dexterity-prone": {
    "status": "supported",
@@ -19599,14 +19517,11 @@
    ]
   },
   "save.wall-of-stone-escape": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wall-of-stone"
    ],
-   "owners": [
-    722,
-    723
-   ]
+   "owners": []
   },
   "save.weird-repeat": {
    "status": "supported",
@@ -19969,7 +19884,6 @@
     1283,
     1284,
     1285,
-    1295,
     "F10",
     1330,
     1880,
@@ -19986,7 +19900,7 @@
    ]
   },
   "scaling.per-slot-by-effect": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "arcane-hand",
     "wall-of-ice"
@@ -19997,12 +19911,7 @@
     1251,
     1252,
     1253,
-    1254,
-    1994,
-    1995,
-    1996,
-    1997,
-    1998
+    1254
    ]
   },
   "scaling.per-slot-by-size": {
@@ -21422,16 +21331,11 @@
    ]
   },
   "trap.forcecage-creatures-inside-or-pushed-out": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forcecage"
    ],
-   "owners": [
-    1598,
-    1599,
-    1600,
-    1601
-   ]
+   "owners": []
   },
   "trap.symbol-glyph": {
    "status": "supported",

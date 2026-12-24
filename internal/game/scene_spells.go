@@ -62,6 +62,9 @@ func SpentScene(spell, choice string) string {
 	case srd521.FindSteedSpell:
 		return srd521.SteedSceneKey
 	}
+	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject {
+		return storyRulingKey
+	}
 	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {
 		return heldRulingKey
 	}
@@ -255,6 +258,13 @@ func (b *sceneBuilder) landing(key string, most int, help, text string) *SceneFo
 			f := feetField("from:"+a.ID.String(), "Distance from the space to "+a.Name+", in feet", 0, 1000, value)
 			form.Fields = append(form.Fields, f)
 		}
+		if between := b.wallsBefore(key); len(between) > 0 {
+			f := SceneField{ID: "crosses", Label: "Walls between you and that space", Kind: SceneMany, Optional: true, Options: between}
+			if ok {
+				f.Value = idStrings(now.Crosses)
+			}
+			form.Fields = append(form.Fields, f)
+		}
 	}
 	open := func(stats []byte) bool {
 		t, ok := readLanding(stats, b.pc.CurrentLocationID, key, most)
@@ -268,7 +278,7 @@ func (b *sceneBuilder) landing(key string, most int, help, text string) *SceneFo
 			return nil, errors.New("Give the distance in steps of 5 feet.")
 		}
 		if b.fighting() {
-			f.Pose = ScenePose(b.pc.CurrentLocationID, b.enc)
+			f.Pose, f.Crosses = ScenePose(b.pc.CurrentLocationID, b.enc), v.ids("crosses")
 		}
 		for _, id := range others {
 			d := v.number("from:" + id.String())

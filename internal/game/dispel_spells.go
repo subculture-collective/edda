@@ -34,7 +34,8 @@ type OngoingSpell struct {
 }
 
 // undispelled are the lasting spells Dispel Magic can't reach here: those whose
-// caster or chest is on another plane, and the one that has happened already.
+// caster or chest is on another plane, and the one that has happened already. A wall
+// says so itself.
 var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell}
 
 // ongoingLevel is the level a spell was cast at: the slot, or its own level when
@@ -42,6 +43,36 @@ var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.S
 func ongoingLevel(spell string, slot int) int {
 	printed, _ := srd521.CohortSpellByID(spell)
 	return cmp.Or(slot, printed.Level)
+}
+
+// magicCaster is a character of the campaign with the spells it has cast.
+type magicCaster struct {
+	id       uuid.UUID
+	name     string
+	stats    json.RawMessage
+	location *uuid.UUID
+}
+
+// magicCasters reads the campaign's characters, and locks them when lock says so.
+func magicCasters(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, lock bool) ([]magicCaster, error) {
+	query := `SELECT id,name,stats,current_location_id FROM player_characters WHERE campaign_id=$1 ORDER BY id`
+	if lock {
+		query += ` FOR UPDATE`
+	}
+	rows, err := database.Query(ctx, query, campaign)
+	if err != nil {
+		return nil, fmt.Errorf("read the lasting spells: %w", err)
+	}
+	defer rows.Close()
+	casters := []magicCaster{}
+	for rows.Next() {
+		var c magicCaster
+		if err := rows.Scan(&c.id, &c.name, &c.stats, &c.location); err != nil {
+			return nil, err
+		}
+		casters = append(casters, c)
+	}
+	return casters, rows.Err()
 }
 
 // prepareOngoing finds the spells that Dispel Magic can end on the plan's
@@ -68,40 +99,17 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	if pc.CurrentLocationID == nil {
 		return nil
 	}
-	query := `SELECT id,name,stats,current_location_id FROM player_characters WHERE campaign_id=$1 ORDER BY id`
-	if lock {
-		query += ` FOR UPDATE`
-	}
-	rows, err := database.Query(ctx, query, campaign.ID)
+	casters, err := magicCasters(ctx, database, campaign.ID, lock)
 	if err != nil {
-		return fmt.Errorf("read the lasting spells: %w", err)
-	}
-	defer rows.Close()
-	type caster struct {
-		id       uuid.UUID
-		name     string
-		stats    json.RawMessage
-		location *uuid.UUID
-	}
-	casters := []caster{}
-	for rows.Next() {
-		var c caster
-		if err := rows.Scan(&c.id, &c.name, &c.stats, &c.location); err != nil {
-			return err
-		}
-		casters = append(casters, c)
-	}
-	if err := rows.Err(); err != nil {
 		return err
 	}
-	rows.Close()
 	for _, c := range casters {
 		with := c.location != nil && *c.location == *pc.CurrentLocationID
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {
 			one := OngoingSpell{Caster: c.id, Cast: m.Cast.String(), Spell: m.Spell, Level: ongoingLevel(m.Spell, m.Slot)}
 			name := m.label(now)
 			switch {
-			case slices.Contains(undispelled, m.Spell):
+			case slices.Contains(undispelled, m.Spell) || m.Wall != nil && (m.WallFacts().Lasts || m.Wall.Stays):
 				continue
 			case m.Spell == srd521.ImprisonmentSpell:
 				// Only the prison or the statuette will do.

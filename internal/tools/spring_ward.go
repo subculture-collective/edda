@@ -49,22 +49,10 @@ func SpringWardTool() llm.Tool {
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Glyph of Warding."},
-				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once."},
-				"effect": map[string]any{"type": "string", "enum": wardEffects, "description": "Only for Guards and Wards: the corridors when a creature chooses a way there, the stairs when it is in their webs, or the other effect."},
-				"creatures": map[string]any{
-					"type": "array", "maxItems": maxWardedCreatures,
-					"description": "The creatures it takes in, the one that set it off first.",
-					"items": map[string]any{
-						"type": "object",
-						"properties": map[string]any{
-							"npc_id":     map[string]any{"type": "string", "description": "UUID of a creature where the ward is."},
-							"stat_block": map[string]any{"type": "string", "description": "What it is, by the name of a stat block in the SRD, such as Commoner, Guard, Bandit or Wolf."},
-						},
-						"required":             []string{"npc_id", "stat_block"},
-						"additionalProperties": false,
-					},
-				},
+				"spell":     map[string]any{"type": "string", "description": "The spell's name, such as Glyph of Warding."},
+				"which":     map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once."},
+				"effect":    map[string]any{"type": "string", "enum": wardEffects, "description": "Only for Guards and Wards: the corridors when a creature chooses a way there, the stairs when it is in their webs, or the other effect."},
+				"creatures": storyCreatures("The creatures it takes in, the one that set it off first.", "UUID of a creature where the ward is."),
 				"character": map[string]any{"type": "boolean", "description": "Whether it takes in the player's character too."},
 				"reason":    map[string]any{"type": "string", "description": "What set it off, in a few words. The player sees it."},
 			},
@@ -108,32 +96,67 @@ func parseWardSpring(args map[string]any) (WardSpring, error) {
 	if plan.Effect != "" && !slices.Contains(wardEffects, plan.Effect) {
 		return plan, fmt.Errorf("effect must be one of %s", strings.Join(wardEffects, ", "))
 	}
-	if value, given := args["character"]; given && value != nil {
-		var ok bool
-		if plan.Character, ok = value.(bool); !ok {
-			return plan, errors.New("character must be true or false")
-		}
+	if plan.Character, err = parseFlag(args, "character"); err != nil {
+		return plan, err
 	}
-	raw, ok := args["creatures"].([]any)
-	if !ok && args["creatures"] != nil || len(raw) > maxWardedCreatures {
-		return plan, fmt.Errorf("creatures must be a list of at most %d creatures", maxWardedCreatures)
-	}
-	for i, item := range raw {
-		fields, ok := item.(map[string]any)
-		if !ok {
-			return plan, fmt.Errorf("creatures[%d] must be an object", i)
-		}
-		id, err := uuid.Parse(optionalText(fields, "npc_id"))
-		if err != nil || id == uuid.Nil {
-			return plan, fmt.Errorf("creatures[%d].npc_id must be a valid UUID", i)
-		}
-		if slices.ContainsFunc(plan.Creatures, func(other WardedCreature) bool { return other.NPCID == id }) {
-			return plan, fmt.Errorf("creatures[%d] names the same creature twice", i)
-		}
-		plan.Creatures = append(plan.Creatures, WardedCreature{NPCID: id, StatBlock: strings.TrimSpace(optionalText(fields, "stat_block"))})
+	if plan.Creatures, err = parseStoryCreatures(args); err != nil {
+		return plan, err
 	}
 	if len(plan.Creatures) == 0 && !plan.Character {
 		return plan, errors.New("say in creatures who set the ward off, or set character")
 	}
 	return plan, nil
+}
+
+// storyCreatures is the schema of a list of creatures in the story.
+func storyCreatures(list, id string) map[string]any {
+	return map[string]any{
+		"type": "array", "maxItems": maxWardedCreatures, "description": list,
+		"items": map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"npc_id":     map[string]any{"type": "string", "description": id},
+				"stat_block": map[string]any{"type": "string", "description": "What it is, by the name of a stat block in the SRD, such as Commoner, Guard, Bandit or Wolf."},
+			},
+			"required":             []string{"npc_id", "stat_block"},
+			"additionalProperties": false,
+		},
+	}
+}
+
+// parseStoryCreatures reads the argument creatures.
+func parseStoryCreatures(args map[string]any) ([]WardedCreature, error) {
+	raw, ok := args["creatures"].([]any)
+	if !ok && args["creatures"] != nil || len(raw) > maxWardedCreatures {
+		return nil, fmt.Errorf("creatures must be a list of at most %d creatures", maxWardedCreatures)
+	}
+	var out []WardedCreature
+	for i, item := range raw {
+		fields, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("creatures[%d] must be an object", i)
+		}
+		id, err := uuid.Parse(optionalText(fields, "npc_id"))
+		if err != nil || id == uuid.Nil {
+			return nil, fmt.Errorf("creatures[%d].npc_id must be a valid UUID", i)
+		}
+		if slices.ContainsFunc(out, func(other WardedCreature) bool { return other.NPCID == id }) {
+			return nil, fmt.Errorf("creatures[%d] names the same creature twice", i)
+		}
+		out = append(out, WardedCreature{NPCID: id, StatBlock: strings.TrimSpace(optionalText(fields, "stat_block"))})
+	}
+	return out, nil
+}
+
+// parseFlag reads an optional true or false.
+func parseFlag(args map[string]any, name string) (bool, error) {
+	value, given := args[name]
+	if !given || value == nil {
+		return false, nil
+	}
+	flag, ok := value.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be true or false", name)
+	}
+	return flag, nil
 }

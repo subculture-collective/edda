@@ -454,6 +454,7 @@ A story turn can have these resolution events:
 | `give_item`, `take_item` | the item's name, and `× 3` when there are several | `reason` |
 | `end_magic` | the name of the character's spell that ended | `reason` |
 | `spring_ward` | the name of the character's ward that went off | `reason`, `results` (a sentence for each creature: its save, damage and conditions) |
+| `harm_wall` | the name of the character's wall that changed | `reason`, `results` (what a section has left, or a sentence for each creature that got to its other side) |
 
 A turn that gives or takes coins or items also has an `inventory_item` state
 change.

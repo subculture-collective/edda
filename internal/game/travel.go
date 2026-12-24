@@ -241,6 +241,10 @@ func prepareTravel(ctx context.Context, database statedb.DBTX, campaign domain.C
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
 		return nil, err
 	}
+	if held, err := EnclosedRefusal(ctx, database, campaign.ID, pc.ID, result.Clock); err != nil || held != "" {
+		p.Reason = held
+		return result, err
+	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, err

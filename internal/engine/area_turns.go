@@ -80,6 +80,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err := r.syncOilSquare(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
+	if err := r.crossWalls(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	// Damage since the last settling owes Hideous Laughter's saves.
 	if err := r.laughterDamageSaves(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
@@ -104,6 +107,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	// ruling's to say.
 	encounter.Overgrown, encounter.Tangled = game.ReadPlantState(caster.Stats, caster.Location, now).Occupants()
 	syncSanctuary(encounter, caster)
+	if err := r.syncWalls(ctx, encounter, caster, now); err != nil {
+		return err
+	}
 	// A caster merged with stone can't be found by the creatures outside it.
 	encounter.Merged = uuid.Nil
 	if srd521.DecodeMelded(caster.Stats, now) != nil {
@@ -310,6 +316,9 @@ func (r *emanationRun) deafen(ctx context.Context, encounter *combat.Encounter, 
 // damage for every 5 feet it has just traveled. Standing there, or being ruled
 // inside, takes nothing.
 func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) error {
+	if err := r.crossWalls(ctx, encounter); err != nil {
+		return err
+	}
 	for _, step := range encounter.TakeTravel() {
 		for range step.Feet / 5 {
 			zone := encounter.Zone

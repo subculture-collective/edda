@@ -247,7 +247,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 // #2357 I25: the staffs match their catalogue records. What Edda doesn't play is
 // named here.
 func TestStaffsMatchTheCatalogue(t *testing.T) {
-	unplayed := map[string][]string{StaffOfFrostID: {"wall-of-ice"}, StaffOfInsectsID: {"giant-insect"}}
+	unplayed := map[string][]string{StaffOfInsectsID: {"giant-insect"}}
 	type cost struct {
 		Spell  string `json:"spell"`
 		Charge int    `json:"charge_cost"`

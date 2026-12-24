@@ -59,7 +59,7 @@ func (m StoryMagic) heldNames() string {
 // held.
 func (m StoryMagic) Live(held *srd521.Concentration, now int) bool {
 	spell := m.Contract()
-	if spell.Concentration > 0 {
+	if spell.Concentration > 0 && !m.permanent() {
 		return held != nil && held.ID == m.Cast.String() && held.Spell == m.Spell && held.ExpiresAt > now
 	}
 	return spell.Dispelled || m.permanent() || m.Until > now
@@ -75,9 +75,19 @@ type HeldMagic struct {
 
 // ReadHeldMagic locks the campaign's characters whose spells hold creatures.
 func ReadHeldMagic(ctx context.Context, database statedb.DBTX, campaign uuid.UUID) ([]HeldMagic, error) {
-	rows, err := database.Query(ctx, `SELECT id,stats->'`+StoryMagicKey+`',COALESCE(stats#>'{srd521,casting,concentration}','null'::jsonb) FROM player_characters WHERE campaign_id=$1 AND jsonb_path_exists(stats->'`+StoryMagicKey+`','$[*].held') ORDER BY id FOR UPDATE`, campaign)
+	return readMagicWith(ctx, database, campaign, "held", true)
+}
+
+// readMagicWith reads the campaign's characters with a lasting spell whose record
+// has the field part, and locks them when lock says so.
+func readMagicWith(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, part string, lock bool) ([]HeldMagic, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT id,stats->'`+StoryMagicKey+`',COALESCE(stats#>'{srd521,casting,concentration}','null'::jsonb) FROM player_characters WHERE campaign_id=$1 AND jsonb_path_exists(stats->'`+StoryMagicKey+`','$[*].`+part+`') ORDER BY id`+locking, campaign)
 	if err != nil {
-		return nil, fmt.Errorf("read the spells that hold creatures: %w", err)
+		return nil, fmt.Errorf("read the lasting spells: %w", err)
 	}
 	defer rows.Close()
 	var out []HeldMagic

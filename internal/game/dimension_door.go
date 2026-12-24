@@ -161,6 +161,13 @@ func prepareDimensionDoor(ctx context.Context, db statedb.DBTX, c domain.Campaig
 	if err != nil {
 		return "", err
 	}
+	wall, err := Enclosed(ctx, db, c.ID, pc.ID, now)
+	if err != nil {
+		return "", err
+	}
+	if wall != nil && wall.WallFacts().Rolls {
+		return "The " + wall.Contract().Label + " lets nothing through, and no travel by magic either.", nil
+	}
 	plan := &DimensionDoorPlan{Offer: o}
 	plan.Text = fmt.Sprintf("Dimension Door: %s destination, exact signed offset %d east, %d north, %d up (feet).", o.Ruling.Mode, o.Ruling.Offset[0], o.Ruling.Offset[1], o.Ruling.Offset[2])
 	if companion != nil {

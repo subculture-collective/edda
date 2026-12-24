@@ -565,6 +565,9 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 	if e.IceTracked() {
 		return fmt.Errorf("Teleportation needs a GM ruling on the ice at its destination.")
 	}
+	if w := e.Enclosing(e.player().ID); w != nil && w.Facts().Rolls {
+		return fmt.Errorf("The %s lets nothing through, and no teleport either.", w.Label)
+	}
 	moved := map[uuid.UUID]Space{}
 	for id, d := range feet {
 		old := e.SpaceOf(id)

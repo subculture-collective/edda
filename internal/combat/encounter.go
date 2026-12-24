@@ -452,6 +452,9 @@ type TurnBudget struct {
 	// LightThrown says that attack threw its weapon, so another one of the
 	// same stack is a different weapon.
 	LightThrown bool `json:"light_thrown,omitempty"`
+	// Rolled says the active creature rolled the sphere it is in, and may move
+	// with it this turn.
+	Rolled bool `json:"rolled,omitempty"`
 	// Interacted says the turn's one free object interaction is used.
 	Interacted bool `json:"interacted,omitempty"`
 	// WeaponSwap is the weapon the player may still draw or put away as part
@@ -532,6 +535,13 @@ type Encounter struct {
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
 	// Walled names the creatures on the far side of the caster's Wind Wall.
 	Walled []uuid.UUID `json:"walled,omitempty"`
+	// Walls are the walls that spells of the player keep between creatures.
+	Walls []Wall `json:"walls,omitempty"`
+	// Chilled are the creatures that already went through the frigid air of a
+	// broken Wall of Ice this turn.
+	Chilled []uuid.UUID `json:"chilled,omitempty"`
+	// crossings are who went through a broken wall. They are never saved.
+	crossings []Crossing
 	// Merged is the caster Meld into Stone hides, or nil.
 	Merged uuid.UUID `json:"merged,omitzero"`
 	// Blinked says Blink took the player to the Ethereal Plane, until the start
@@ -953,6 +963,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if e.Active().WalkBeforeFlight > 0 && e.Budget.Righted {
 			return fmt.Errorf("Using a special speed after standing isn't supported this turn.")
 		}
+		if err := e.penned(actor, e.other().ID, kind, e.Space); err != nil {
+			return err
+		}
 		if kind == EncounterApproach {
 			if reason := e.conditionsOf(*e.Active()).CanApproach(e.other().ID.String()); reason != "" {
 				return fmt.Errorf("%s", reason)
@@ -1003,6 +1016,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 				return err
 			}
 			e.Space = &space
+			if kind == EncounterApproach {
+				e.cross(actor, e.other().ID)
+			}
 		}
 		knownStenchPair := kind != EncounterMove && kind != EncounterJump && !e.dragging()
 		e.noteGhastStenchMove(actor, knownStenchPair)
@@ -1308,11 +1324,17 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 	}
 	space := *e.Space
 	for moved := 0; moved < feet; moved += 5 {
+		if err := e.penned(a.ID, e.other().ID, kind, &space); err != nil {
+			return err
+		}
 		if err := space.Move(kind); err != nil {
 			return err
 		}
 	}
 	e.Space = &space
+	if kind == EncounterApproach {
+		e.cross(a.ID, e.other().ID)
+	}
 	e.Budget.Moved += feet
 	e.travel(a.ID, feet)
 	e.noteGhastStenchMove(a.ID, true)
@@ -1330,6 +1352,9 @@ func (e *Encounter) ForcefulPush(feet int) error {
 	}
 	space := *e.Space
 	for moved := 0; moved < feet; moved += 5 {
+		if err := e.penned(e.other().ID, e.Active().ID, EncounterRetreat, &space); err != nil {
+			return err
+		}
 		if err := space.Move(EncounterRetreat); err != nil {
 			return err
 		}
@@ -1437,6 +1462,7 @@ func (e *Encounter) NPCStood() string { return e.stood }
 // regains Hit Points at the start of its turn gets its Speed back this way.
 func (e *Encounter) ResetBudget() {
 	e.resetHorse()
+	e.Chilled = nil
 	e.Budget = TurnBudget{Action: true, BonusAction: true, Movement: actorSpeed(*e.Active()), HasteAction: e.Active().Player && e.Hasted(e.Active().ID)}
 }
 
@@ -1595,7 +1621,8 @@ func (e *Encounter) Sees(observer, creature string) (bool, bool) {
 	if !known || observer == creature || space == nil || space.LineOfSight == nil {
 		return false, false
 	}
-	return *space.LineOfSight && space.Cover != "total", true
+	seen := space.sighted()
+	return *seen.LineOfSight && seen.Cover != "total", true
 }
 
 // player and npc return the two actors; other returns the one whose turn it
@@ -1640,6 +1667,9 @@ func (e *Encounter) Push() error {
 		return fmt.Errorf("Clarify spatial facts before pushing.")
 	}
 	space := *e.Space
+	if err := e.penned(e.other().ID, e.Active().ID, EncounterRetreat, &space); err != nil {
+		return err
+	}
 	if err := space.Move(EncounterRetreat); err != nil {
 		return err
 	}
@@ -1686,7 +1716,8 @@ func (e *Encounter) Grapple(grappler uuid.UUID, instance srd521.ConditionInstanc
 
 // EndGrapples ends each grapple whose grappler is Incapacitated or defeated,
 // or whose target is beyond its reach, and returns the ended instances. A
-// grapple tied to a creature outside the encounter, or away from it, ends too.
+// grapple tied to a creature outside the encounter, away from it or beyond a wall
+// ends too.
 func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 	var ended []srd521.ConditionInstance
 	for i := range e.Actors {
@@ -1696,7 +1727,7 @@ func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 				space := e.spaceBetween(a.ID.String(), held.ID.String())
 				if a.ID.String() == id && a.ID != held.ID && space != nil && space.DistanceFeet != nil {
 					c := a.Conditions
-					if a.HP <= 0 && !a.Player || e.Away(a.ID) || e.Away(held.ID) {
+					if a.HP <= 0 && !a.Player || e.Away(a.ID) || e.Away(held.ID) || e.Parted(a.ID, held.ID) {
 						c.Incapacitated = true
 					}
 					return c, *space.DistanceFeet, true

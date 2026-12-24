@@ -390,6 +390,13 @@ type companyLook struct{ creatures, party bool }
 // companyLookKey is the context key of a *companyLook.
 type companyLookKey struct{}
 
+// looksForCreatures notes that a spell looks for creatures of the scene.
+func looksForCreatures(ctx context.Context) {
+	if look, ok := ctx.Value(companyLookKey{}).(*companyLook); ok {
+		look.creatures = true
+	}
+}
+
 // LiveSceneForms are the forms of the caster's own lasting effects, around which
 // creatures come and go after the cast.
 func LiveSceneForms(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter) ([]SceneForm, error) {
@@ -508,6 +515,9 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	}
 	if spell.ID == srd521.MistyStepSpell {
 		return b.teleport(), nil
+	}
+	if spell.ID == srd521.DisintegrateSpell {
+		return b.story(s)
 	}
 	if srd521.IsStorySpell(spell.ID) {
 		if form, err := b.trip(s); form != nil || err != nil {

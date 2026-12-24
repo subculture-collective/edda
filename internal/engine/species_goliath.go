@@ -142,11 +142,14 @@ func (r *emanationRun) resumePausedHit(ctx context.Context, encounter *combat.En
 
 // confirmCloudsJaunt teleports the Goliath to the ruled space. The caller
 // already spent the Bonus Action.
-func confirmCloudsJaunt(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter) (*srd521.CloudsJauntReceipt, string, error) {
+func confirmCloudsJaunt(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, dice srd521.Dice) (*srd521.CloudsJauntReceipt, string, error) {
 	tp, ok := game.ReadTeleport(pc.Stats, pc.CurrentLocationID)
-	feet := tp.FeetFrom(encounter)
-	if !ok || feet == nil || encounter.TeleportTo(feet) != nil {
+	if !ok {
 		return nil, "", ErrActionRefresh
+	}
+	where, moved, err := teleportTo(ctx, tx, campaignID, pc, encounter, tp, dice)
+	if err != nil {
+		return nil, "", err
 	}
 	build, err := speciesBuild(pc.Stats)
 	if err != nil {
@@ -164,7 +167,11 @@ func confirmCloudsJaunt(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, "", err
 	}
 	r := &srd521.CloudsJauntReceipt{GiantReceipt: *use, TeleportFeet: tp.Distance, FoeDistanceFeet: encounter.DistanceTo(encounter.FocusFoe().ID)}
-	return r, fmt.Sprintf("Cloud's Jaunt with a Bonus Action: you teleport %d feet to the free space. No Opportunity Attack is provoked and no movement is spent; %s. %d of %d uses remain.", r.TeleportFeet, game.TeleportText(encounter, feet), r.UsesAfter, r.UsesBefore), nil
+	if !moved {
+		r.TeleportFeet = 0
+		return r, fmt.Sprintf("Cloud's Jaunt with a Bonus Action: you %s. %d of %d uses remain.", where, r.UsesAfter, r.UsesBefore), nil
+	}
+	return r, fmt.Sprintf("Cloud's Jaunt with a Bonus Action: you teleport %d feet to the free space. No Opportunity Attack is provoked and no movement is spent; %s. %d of %d uses remain.", r.TeleportFeet, where, r.UsesAfter, r.UsesBefore), nil
 }
 
 // stonesEnduranceReady reports a Goliath that can lower the waiting hit.

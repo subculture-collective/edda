@@ -103,6 +103,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if request.Intent.ItemID != uuid.Nil {
 		pc.Stats = srd521.WithItemCaster(pc.Stats)
 	}
+	began, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	stone, err := game.ReadStone(ctx, tx, campaignID, began)
+	if err != nil {
+		return nil, err
+	}
 	prepared, err := game.PrepareStoredAction(ctx, tx, campaign, pc, request.Intent, true)
 	if err == nil && slices.ContainsFunc(append(slices.Clone(request.TargetIDs), request.TargetID), prepared.Apart) {
 		return nil, ErrActionRefresh
@@ -385,7 +393,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// resume continues an NPC action that waited on the player's Reaction.
 	var resume *npcResume
-	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice, oilMembership: prepared.OilMembership}
+	emanation := &emanationRun{tx: tx, campaignID: campaignID, actionID: request.ActionID, dice: dice, oilMembership: prepared.OilMembership, stone: stone}
 	initialRound, initialTurn, initialExtra := 0, 0, 0
 	// untouched is what the others are while time stands still for them.
 	var untouched map[uuid.UUID]string
@@ -1069,18 +1077,24 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative = fmt.Sprintf("Nature's Veil with a Bonus Action: %d of %d uses remain. You have the Invisible condition until the end of your next turn (round %d). It hides nothing else; a creature that perceives you another way still sees you.", veil.UsesAfter, veil.UsesBefore, veil.EndsRound)
 	} else if request.Intent.Kind == combat.EncounterBlinkSteps {
 		tp, ok := game.ReadTeleport(pc.Stats, pc.CurrentLocationID)
-		feet := tp.FeetFrom(encounter)
-		if !ok || feet == nil || encounter.TeleportTo(feet) != nil {
+		if !ok {
 			return nil, ErrActionRefresh
+		}
+		where, moved, err := teleportTo(ctx, tx, campaignID, pc, encounter, tp, dice)
+		if err != nil {
+			return nil, err
 		}
 		// The ruling is spent with the teleport.
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-'srd521_teleport',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
 		receipt, tool, label = srd521.BlinkStepsReceipt(tp.Distance, encounter.DistanceTo(encounter.FocusFoe().ID)), "srd_encounter", "Blink Steps"
-		narrative = fmt.Sprintf("Blink Steps: you teleport %d feet to the ruled unoccupied space; no Opportunity Attack is provoked, and %s.", tp.Distance, game.TeleportText(encounter, feet))
+		narrative = fmt.Sprintf("Blink Steps: you teleport %d feet to the ruled unoccupied space; no Opportunity Attack is provoked, and %s.", tp.Distance, where)
+		if !moved {
+			receipt, narrative = srd521.BlinkStepsReceipt(0, encounter.DistanceTo(encounter.FocusFoe().ID)), "Blink Steps: you "+where+"."
+		}
 	} else if request.Intent.Kind == combat.EncounterCloudsJaunt {
-		jaunt, text, err := confirmCloudsJaunt(ctx, tx, campaignID, pc, sheet, encounter)
+		jaunt, text, err := confirmCloudsJaunt(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -3004,6 +3018,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	for _, name := range woken {
 		narrative += " " + name + " is no longer Unconscious and stays Prone."
+	}
+	if len(stone) > 0 {
+		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		if err := game.KeepStone(ctx, tx, campaignID, stone, now); err != nil {
+			return nil, err
+		}
 	}
 	// So may the damage of this action have ended a charm outside the fight.
 	freed, err := settleHeld(ctx, tx, campaignID, encounter, func(id uuid.UUID) bool {

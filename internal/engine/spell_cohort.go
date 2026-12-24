@@ -963,6 +963,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.ResilientSphereSpell:
 		// Admission and its optional save were bound to the saved concentration above.
+		if err := encloseInSphere(ctx, tx, campaignID, pc, first, casting.Concentration, r, srd521.SpellSaveDC(sheet)); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.PrayerOfHealingSpell:
 		for id, count := range request.PrayerHitDice {
 			if count <= 0 || count > 20 || !slices.ContainsFunc(targets, func(t game.CohortTarget) bool {

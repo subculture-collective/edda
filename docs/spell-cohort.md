@@ -328,7 +328,7 @@ can be entitled to them too.
 
 | Spell | Resolves as |
 |---|---|
-| Disintegrate (6) | One creature the caster sees within 60 feet makes a Dexterity save: 10d6 + 40 Force on a failure (+3d6 for each slot level above 6), nothing on a success. Damage that brings it to 0 Hit Points leaves the receipt line that only dust remains. Creatures only. |
+| Disintegrate (6) | One creature the caster sees within 60 feet makes a Dexterity save: 10d6 + 40 Force on a failure (+3d6 for each slot level above 6), nothing on a success. Damage that brings it to 0 Hit Points leaves only dust: of the revival spells, only True Resurrection works on it then. The storyteller plays the gear that turns to dust with it. It also destroys [walls of magical force and stone](#walls-and-cages), and with the choice `object` whatever else the player names. |
 | Finger of Death (7) | One creature the caster sees within 60 feet makes a Constitution save: 7d8 + 30 Necrotic, half on a success. A higher slot adds nothing. |
 | Freezing Sphere (6) | A 60-foot-radius Sphere at a ruled point within 300 feet. Constitution save, 10d6 Cold, half on a success; +1d6 for each slot level above 6. |
 | Shatter (2) | A 10-foot-radius Sphere at a ruled point within 60 feet. Constitution save, 3d8 Thunder, half on a success; +1d8 for each slot level above 2. |
@@ -355,10 +355,7 @@ creature or one for each strike; the preview's `max_targets` is the strike count
 encounter part of Sunburst and Vitriolic Sphere exist only while an encounter
 tracks turns. Shatter's Construct Disadvantage and its damage to unworn,
 unattended nonmagical objects come from the [third wave](#third-wave-of-sorcerer-and-wizard-spells)'s
-`construct` and `magical` rulings; Disintegrate's dust of worn and
-carried gear and its object and force-construct case are receipt text or absent,
-and Finger of Death makes no zombie. Edda has no revival model, so "only True
-Resurrection or Wish" is not enforced. A creature's escape from Black Tentacles
+`construct` and `magical` rulings. Finger of Death makes no zombie. A creature's escape from Black Tentacles
 is the player's own `escape` action; Edda's NPC does not try to break free.
 Magic Missile's Shield immunity has no model.
 
@@ -1410,6 +1407,65 @@ Limits:
 Tests: `place_wards_test.go` in `internal/rules/srd521` and `internal/combat`, and
 `place_wards_integration_test.go`.
 
+### Walls and cages
+
+Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep
+creatures apart, and Resilient Sphere is one with a target and a saving throw
+([for players](srd-5.2.1-story-turns.md#walls)). Source: SRD 5.2.1 PDF pp. 134, 158, 172
+and 173. Code: `wall_spells.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, `internal/combat/walls.go` and `internal/tools/harm_wall.go`.
+
+| Spell | Resolves as |
+|---|---|
+| Wall of Force (5, Wizard) | A dome (`dome`) or a flat wall (`flat`). It is Invisible, and nothing gets through it, damages it or dispels it. |
+| Forcecage (7, Bard, Warlock, Wizard) | Ruby dust worth 1,500+ GP. A cage of bars (`cage`), which let attacks at range and spells through with Half Cover, or a solid box (`box`). A creature makes a Charisma save before it leaves by magic. A failure wastes that magic. |
+| Wall of Stone (5, Druid, Sorcerer, Wizard) | Thick (`thick`, 180 Hit Points a panel) or thin (`thin`, 90). Those it would surround make a Dexterity save, and a success takes their Reaction to get out. It stands for good once its caster has concentrated on it for 10 minutes. |
+| Wall of Ice (6, Wizard) | A dome or a flat wall. Whoever it cuts through takes 10d6 Cold damage, half on a Dexterity save, and whoever goes through a broken section 5d6, half on a Constitution save, once in a turn. A higher slot adds 2d6 and 1d6 for each level. |
+| Resilient Sphere (4, Wizard) | One creature within 30 feet, or an object. An unwilling creature makes a Dexterity save. The one inside takes an action to roll the sphere (`roll-sphere`) at half its Speed. |
+
+- **Whom it keeps apart.** The player says where the wall stands and who is inside it or
+  behind it, and the storyteller whether it can. The live casting has a `wall` record with
+  those creatures, the Hit Points of the section that is being broken, whether one is
+  broken, and whether it stands for good.
+- **In a fight** the encounter holds a copy of the record (`walls`) and works out
+  `space.behind` for every foe: Total Cover, no sight through stone and ice, and nobody
+  comes nearer than the wall lets them. A foe on the other side strikes a wall that it can
+  break, and waits otherwise. Creatures inside a dome or a cage have its 20 or 10 feet to
+  move in.
+- **Outside a fight** the storyteller calls `harm_wall` for damage to a section, for the
+  rest of a broken stone wall falling down, and for creatures that get to the other side.
+  Edda rolls the saves and the damage.
+- **Teleporting out.** The form of Misty Step and of the other teleports in a fight asks
+  which walls stand before the space. Magical travel rolls the save of a Forcecage too, and
+  Resilient Sphere stops both.
+- **Disintegrate** offers these walls of the owner's characters as targets where they
+  stand, except Wall of Ice. It destroys them, and opens a 10-foot gap in a Wall of Stone
+  or a cage of bars. Its choice `object` hits anything else that the player names, when the
+  storyteller says that it can.
+- **Dispel Magic** ends Resilient Sphere, Wall of Ice and a Wall of Stone that doesn't
+  stand for good yet.
+
+Limits:
+
+- Edda has no map. A flat wall stops everyone where they are, a creature shut in keeps its
+  distance to those outside, and a creature is on one side of a wall or the other.
+- The player has no attack against a wall, and a foe that can break one is taken to reach
+  it.
+- Half Cover from the bars of a Forcecage is a ruling of Edda's: the SRD says only what
+  fits between them.
+- A character isn't rolled out of a Wall of Stone that surrounds them, since the caster
+  names who is inside.
+- One Charisma save, the caster's, decides for everyone who travels out of a Forcecage
+  with them.
+- Others can carry a Resilient Sphere only in the story, and a foe inside one waits.
+- In a fight Dispel Magic doesn't offer walls as targets.
+- A new Concentration spell cast in the last seconds of the 10 minutes loses the stone
+  wall.
+
+Tests: `wall_spells_test.go` in `internal/rules/srd521`, `walls_test.go` in
+`internal/combat`, `harm_wall_test.go` in `internal/tools` and
+`wall_spells_integration_test.go`.
+
 ### Dispel Magic on lasting spells
 
 Outside a fight Dispel Magic lists the lasting spells of the owner's characters that
@@ -1421,6 +1477,7 @@ ability check, DC 10 plus its level. Code: `dispel_spells.go` in `internal/game`
 
 - **Imprisonment** ends only with a level 9 slot, cast on the chains or, while the
   caster of the Imprisonment is here with it, on the statuette.
+- **Wall of Force, Forcecage** and a Wall of Stone that stands for good can't be dispelled.
 - **Out of reach** are Etherealness, Blink and Secret Chest, which are on another plane,
   and Awaken, which is over at once.
 - **In a fight** it doesn't end Power Word Stun, Divine Word, Prismatic Spray or

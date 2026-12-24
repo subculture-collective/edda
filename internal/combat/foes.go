@@ -230,6 +230,7 @@ func (e *Encounter) DistanceTo(id uuid.UUID) int {
 
 // SetFoeSpace replaces foe id's declared space after a new ruling.
 func (e *Encounter) SetFoeSpace(id uuid.UUID, space Space) {
+	space = e.walled(id, space)
 	if a := e.actor(id); a != nil && !a.Player && a.Foe != nil {
 		a.Foe.Space = &space
 		return
@@ -270,6 +271,9 @@ func (e *Encounter) spaceBetween(a, b string) *Space {
 // declared ruling (Space.Near) on either of them. An unresolved ruling
 // returns an error.
 func (e *Encounter) Within5(a, b uuid.UUID) (bool, error) {
+	if e.Parted(a, b) {
+		return false, nil
+	}
 	sa, sb := e.SpaceOf(a), e.SpaceOf(b)
 	if sa == nil || sb == nil || (sa.Near == nil && sb.Near == nil) {
 		return false, fmt.Errorf("Clarify which creatures stand within 5 feet of each other.")

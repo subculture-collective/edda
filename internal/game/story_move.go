@@ -69,7 +69,7 @@ func moveCharacters(ctx context.Context, database statedb.DBTX, campaign, to uui
 	if _, err := database.Exec(ctx, `UPDATE locations SET player_visited=true,player_known=true,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, to, db.ToPgUUID(campaign)); err != nil {
 		return fmt.Errorf("mark location visited: %w", err)
 	}
-	return nil
+	return LeaveWalls(ctx, database, campaign, characters...)
 }
 
 // storyTravellers locks the characters that move together. It refuses the

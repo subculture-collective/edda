@@ -14,8 +14,8 @@
  "counts": {
   "records": {
    "unavailable": 237,
-   "supported": 199,
-   "partial": 77
+   "supported": 200,
+   "partial": 76
   },
   "mechanic_keys": {
    "unavailable": 711,
@@ -514,7 +514,6 @@
    "scope": "Cast each staff's spell list from its charges through the spell cohort, with dawn recharge and the last-charge roll.",
    "records": [
     "srd-5.2.1:content/items/staff-of-charming/variant/standard",
-    "srd-5.2.1:content/items/staff-of-frost/variant/standard",
     "srd-5.2.1:content/items/staff-of-swarming-insects/variant/standard",
     "srd-5.2.1:content/items/staff-of-thunder-and-lightning/variant/standard",
     "srd-5.2.1:content/items/staff-of-withering/variant/standard",
@@ -9267,16 +9266,8 @@
      "internal/handlers/spell_staffs_integration_test.go:TestIntegrationStaffsNeedTheirClasses"
     ]
    },
-   "gaps": [
-    "Wall of Ice is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I25",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/staff-of-healing/variant/standard",
@@ -22022,8 +22013,7 @@
     "staff-of-frost/variant/standard"
    ],
    "owners": [
-    "I34",
-    "I25"
+    "I34"
    ]
   },
   "defense.resistance-fire": {

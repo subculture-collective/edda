@@ -24,7 +24,7 @@ import (
 const wardDayRounds = 24 * 600
 
 // wardCreature is one creature that a ward takes in. Block is its stat block, for
-// one that is neither a character nor in a fight.
+// one that is neither a character nor in a fight, and that no ruling is about.
 type wardCreature struct {
 	ID        uuid.UUID
 	Name      string
@@ -50,8 +50,10 @@ type wardSpring struct {
 	held   []game.HeldOne
 	safe   []game.WardSafe
 	freed  []uuid.UUID
-	// note is what the damage did besides to the creature it was dealt to last.
+	// note is what the damage did besides to the creature it was dealt to last, and
+	// last that creature's saving throw.
 	note string
+	last *areaSaver
 }
 
 // on has the ward do what it does to each creature, the one that set it off
@@ -64,15 +66,8 @@ func (w *wardSpring) on(creatures []wardCreature) ([]srd521.CohortResult, error)
 	if w.strike.One {
 		creatures = creatures[:1]
 	}
-	for i, d := range w.strike.Damage {
-		_, total, err := srd521.RollCohortDice(d.Count, d.Sides, w.dice)
-		if err != nil {
-			return nil, err
-		}
-		if i == 0 {
-			total += w.strike.Flat
-		}
-		w.damage = append(w.damage, srd521.DamagePart{Type: d.Type, Amount: total})
+	if err := w.roll(); err != nil {
+		return nil, err
 	}
 	results := []srd521.CohortResult{}
 	for _, c := range creatures {
@@ -83,6 +78,22 @@ func (w *wardSpring) on(creatures []wardCreature) ([]srd521.CohortResult, error)
 		results = append(results, srd521.CohortResult{TargetID: c.ID.String(), Target: c.Name, Outcome: outcome})
 	}
 	return results, w.keep()
+}
+
+// roll rolls the damage of the strike, once for everyone it hits.
+func (w *wardSpring) roll() error {
+	w.damage = nil
+	for i, d := range w.strike.Damage {
+		_, total, err := srd521.RollCohortDice(d.Count, d.Sides, w.dice)
+		if err != nil {
+			return err
+		}
+		if i == 0 {
+			total += w.strike.Flat
+		}
+		w.damage = append(w.damage, srd521.DamagePart{Type: d.Type, Amount: total})
+	}
+	return nil
 }
 
 // hit is what the ward does to one creature, as the rest of a sentence about it.
@@ -151,6 +162,9 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 		return outcome + ": it isn't affected", nil
 	case down && s.Slain != "" && !c.Character:
 		w.note += " " + s.Slain
+		if s.Source == srd521.DisintegrateSpell {
+			return outcome, dustCreature(w.ctx, w.tx, w.campaign, c.ID)
+		}
 		return outcome, nil
 	case saved || down:
 		return outcome, nil
@@ -182,10 +196,8 @@ func (w *wardSpring) saver(c wardCreature) (*areaSaver, error) {
 	switch {
 	case c.Character:
 		return saverForFacts(w.ctx, w.tx, w.campaign, w.caster, c.ID, w.strike.Ability, "none", w.ward.DC, w.fight(c), nil)
-	case w.fight(c) != nil:
-		return saverFor(w.ctx, w.tx, w.campaign, w.caster, &w.location, c.ID, w.strike.Ability, "none", w.ward.DC, w.encounter)
 	case c.Block == nil:
-		return nil, ErrActionRefresh
+		return saverFor(w.ctx, w.tx, w.campaign, w.caster, &w.location, c.ID, w.strike.Ability, "none", w.ward.DC, w.fight(c))
 	}
 	s := &areaSaver{Name: c.Name, Save: srd521.AreaSave{DC: w.ward.DC, Modifier: c.Block.Abilities[w.strike.Ability[:3]].Save}}
 	if srd521.MagicResistant(*c.Block) {
@@ -231,8 +243,8 @@ func (w *wardSpring) hurt(c wardCreature, saver *areaSaver, saved bool) (string,
 		}
 		w.note = h.Note
 		return takes, h.HPAfter != nil && *h.HPAfter <= 0, nil
-	case w.fight(c) != nil:
-		h, err := damageAreaTarget(w.ctx, w.tx, w.campaign, c.ID, false, parts, w.strike.Name, w.encounter, w.dice)
+	case c.Block == nil:
+		h, err := damageAreaTarget(w.ctx, w.tx, w.campaign, c.ID, false, parts, w.strike.Name, w.fight(c), w.dice)
 		if err != nil {
 			return "", false, err
 		}

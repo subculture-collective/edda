@@ -209,6 +209,9 @@ type emanationRun struct {
 	mummyGlareSaves  []mummyGlareReceipt
 	lifeDrains       []*srd521.LifeDrainReceipt
 	creatureActions  []creatureActionReceipt
+	// stone are the walls of stone that their casters concentrated on when the
+	// action began.
+	stone []game.StoneCast
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string

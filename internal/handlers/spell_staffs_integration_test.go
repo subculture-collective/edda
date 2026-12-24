@@ -149,7 +149,7 @@ func TestIntegrationStaffsOfferTheirSpells(t *testing.T) {
 	f := newWizardCastTable(t)
 	for id, want := range map[string]struct{ full, one string }{
 		srd521.StaffOfCharmingID: {"charm-person command comprehend-languages", "charm-person command comprehend-languages"},
-		srd521.StaffOfFrostID:    {"cone-of-cold fog-cloud ice-storm", "fog-cloud"},
+		srd521.StaffOfFrostID:    {"cone-of-cold fog-cloud ice-storm wall-of-ice", "fog-cloud"},
 		srd521.StaffOfInsectsID:  {"insect-plague", ""},
 	} {
 		staff := f.staff(id, 10)

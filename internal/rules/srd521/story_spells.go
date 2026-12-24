@@ -95,11 +95,13 @@ type StorySpell struct {
 	// Ward marks a spell that waits where it was cast (place_wards.go), and Renews
 	// one that lasts until dispelled once it is cast there every day for a year.
 	Ward, Renews bool
+	// Wall marks a spell that shuts creatures in or off (wall_spells.go).
+	Wall bool
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
-// take the caster out of the world, Dream, and the wards on places.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells)
+// take the caster out of the world, Dream, the wards on places and the walls.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -228,7 +230,7 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return placeWardChoices(id)
+	return append(placeWardChoices(id), wallChoices(id)...)
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
@@ -257,7 +259,7 @@ func (s StorySpell) Span(choice string, extended bool) int {
 
 // Scales reports a spell whose limits depend on its slot.
 func (s StorySpell) Scales() bool {
-	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell
+	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell || s.ID == WallOfIceSpell
 }
 
 // CheckFor is the question that decides a casting at slot.
@@ -311,6 +313,9 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 	if s.Ward {
 		return placeWardEffect(s.ID, choice, slot)
 	}
+	if s.Wall && s.Effect == "" {
+		return wallEffect(s.ID, choice, slot)
+	}
 	return s.Effect
 }
 
@@ -340,6 +345,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryBlinkBack, "Come back to another space within 10 feet (no action)")
 	case DreamSpell:
 		use(StoryEnterDream, "Enter the dream, if the creature sleeps now (no action)")
+	case ResilientSphereSpell:
+		use(StoryRoll, "Roll the sphere you are in (action)")
 	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
 		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
 	}
@@ -354,7 +361,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll:
 		return true
 	}
 	return false
