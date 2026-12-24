@@ -17,7 +17,7 @@ import (
 // confirmStory casts a prepared story spell, or uses a live one. It pays the
 // consumed material, keeps what lasts and says what happens. The storyteller
 // plays the rest.
-func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	story := plan.Story
 	if story == nil || pc.CurrentLocationID == nil || story.Spell.StoryAsks(plan.Choice) && (story.Ruling == nil || !story.Ruling.Possible) {
 		return ErrActionRefresh
@@ -93,6 +93,13 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			cast.Chest = plan.Material.ID
 		}
 	}
+	if spell.Ward {
+		var err error
+		if live, err = game.SetWard(ctx, tx, campaign, pc, story, &cast, r.TimeAfter); err != nil {
+			return err
+		}
+		cast.DC = dc
+	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
 	if spell.ID == srd521.EtherealnessSpell {
 		var gone string
@@ -106,8 +113,11 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	case cast.Ready > 0:
 		outcome += fmt.Sprintf(" The change is complete in %s.", srd521.TimeLeft(cast.Ready-r.TimeAfter))
 	case spell.ID == srd521.AwakenSpell || spell.ID == srd521.SecretChestSpell:
-	case span > 0 && spell.Concentration == 0:
+	case cast.Until > 0 && spell.Concentration == 0:
 		outcome += " It lasts " + srd521.TimeLeft(span) + "."
+	}
+	if spell.Ward {
+		outcome += cast.CastNotes()
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: outcome})
 	if !spell.Lasts() {
@@ -171,8 +181,16 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 			}
 			outcome += "; " + game.TeleportText(encounter, feet)
 		}
+	case srd521.StorySpring:
+		return springInFight(ctx, tx, campaign, pc.ID, *pc.CurrentLocationID, *m, plan.Story.Spring, encounter, r, dice)
 	case srd521.StoryEnd:
 		outcome = "is over" + about
+		if m.Ward != nil {
+			endWardInFight(encounter, m.Cast)
+			if err := game.EndWardHolds(ctx, tx, campaign, m.Cast, m.Held); err != nil {
+				return err
+			}
+		}
 		if m.Spell == srd521.EtherealnessSpell {
 			over := *m
 			return comeBack(ctx, tx, campaign, pc.ID, plan, over, slices.Delete(live, i, i+1), encounter, action, r, dice)

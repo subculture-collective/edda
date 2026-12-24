@@ -69,7 +69,7 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 		return reason, nil
 	}
 	if r.SensorDistance != nil {
-		ward, err := clairvoyanceWardUnknown(ctx, db, campaign.ID, r.TargetLocation, now+600, lock)
+		ward, err := SecuredAgainst(ctx, db, campaign.ID, r.TargetLocation, now+600, lock, srd521.SanctumSensors, srd521.SanctumDivination)
 		if err != nil {
 			return "", err
 		}

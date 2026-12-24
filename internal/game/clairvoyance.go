@@ -76,33 +76,6 @@ func ReadClairvoyanceLocation(ctx context.Context, db statedb.DBTX, campaign dom
 	}
 	return p, nil
 }
-func clairvoyanceWardUnknown(ctx context.Context, db statedb.DBTX, campaign, destination uuid.UUID, now int, lock bool) (bool, error) {
-	suffix := ""
-	if lock {
-		suffix = " FOR UPDATE"
-	}
-	rows, err := db.Query(ctx, `SELECT stats FROM player_characters WHERE campaign_id=$1 AND stats ? $2 ORDER BY id`+suffix, campaign, srd521.PrivateSanctumWardsKey)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var raw []byte
-		if err = rows.Scan(&raw); err != nil {
-			return false, err
-		}
-		wards, err := ReadSanctumWards(raw)
-		if err != nil {
-			return true, nil
-		}
-		for _, w := range wards {
-			if w.Cube.Location == destination && w.Live(now) {
-				return true, nil
-			}
-		}
-	}
-	return false, rows.Err()
-}
 func prepareClairvoyance(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
 	const unavailable = "The GM has not ruled a familiar or obvious place within 1 mile for the sensor."
 	var r srd521.ClairvoyanceRuling
@@ -116,9 +89,9 @@ func prepareClairvoyance(ctx context.Context, db statedb.DBTX, campaign domain.C
 	if p == nil {
 		return unavailable, nil
 	}
-	// Without qualified point-to-cube geometry, refuse a destination with a
-	// live ward instead of inferring a safe spot or exposing ward information.
-	ward, err := clairvoyanceWardUnknown(ctx, db, campaign.ID, r.Destination, now+600, lock)
+	// A Private Sanctum may cover only part of the place. Refuse a sensor there
+	// without saying that a ward is the reason.
+	ward, err := SecuredAgainst(ctx, db, campaign.ID, r.Destination, now+600, lock, srd521.SanctumSensors)
 	if err != nil {
 		return "", err
 	}

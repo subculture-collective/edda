@@ -25,6 +25,9 @@ const (
 	ConditionPoisoned   = "poisoned"
 	ConditionRestrained = "restrained"
 	ConditionStunned    = "stunned"
+	// ConditionDiscord is what Symbol's Discord does. It is no condition of the
+	// glossary, but it holds a creature the same way.
+	ConditionDiscord = "discord"
 )
 
 // Grapple hands. A grappler holds one grapple per free hand.
@@ -45,6 +48,7 @@ var instanceConditions = map[string]bool{
 	ConditionIncapacitated: true, ConditionUnconscious: true,
 	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
 	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPetrified: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
+	ConditionDiscord: true,
 }
 
 // ConditionInstance is one source-bound condition. ID is unique on its holder.
@@ -318,6 +322,10 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	if a.Has(ConditionPoisoned) {
 		add(false, AttackerPoisoned, ConditionPoisoned)
 	}
+	if a.Has(ConditionDiscord) {
+		f.Disadvantage = append(f.Disadvantage, DiscordDisadvantage)
+		f.SourceIDs = append(f.SourceIDs, SourceID(SymbolSpell))
+	}
 	if a.Has(ConditionGrappled) && !a.HasFrom(ConditionGrappled, target.ID) {
 		add(false, AttackerGrappled, ConditionGrappled)
 	}
@@ -364,6 +372,10 @@ func SeesFearSource(c Combatant, sees func(observer, creature string) (seen, kno
 		return false, nil
 	}
 	for _, source := range c.Conditions.Creators(ConditionFrightened) {
+		// A ward frightens creatures that are near it.
+		if strings.HasPrefix(source, wardCreator) {
+			return true, nil
+		}
 		if sees == nil {
 			return false, fmt.Errorf("Clarify whether the source of fear is in sight.")
 		}
@@ -408,6 +420,10 @@ func ConditionCheck(roller Combatant, senses CheckSenses, sees func(observer, cr
 	if c.Has(ConditionPoisoned) {
 		disadvantage = append(disadvantage, CheckerPoisoned)
 		sources = append(sources, prefix+"rules-glossary/poisoned")
+	}
+	if c.Has(ConditionDiscord) {
+		disadvantage = append(disadvantage, DiscordDisadvantage)
+		sources = append(sources, SourceID(SymbolSpell))
 	}
 	return "", disadvantage, sources, nil
 }

@@ -1,6 +1,10 @@
 package srd521
 
-import "github.com/google/uuid"
+import (
+	"slices"
+
+	"github.com/google/uuid"
+)
 
 const HallucinatoryTerrainSpell = "hallucinatory-terrain"
 const HallucinatoryWitness = "observe-terrain"
@@ -28,8 +32,33 @@ var naturalTerrain = map[string]TerrainPresentation{
 	"meadow": {"a grassy meadow", "grass stirring in the wind", "meadow flowers"},
 }
 
+// SceneCube is a cube fixed in a scene, with its sides along the scene's axes.
+// Its minimum corner is a point on its boundary, not its center.
+type SceneCube struct {
+	Location uuid.UUID `json:"location_id"`
+	Point    uuid.UUID `json:"point_id"`
+	Corner   []int     `json:"minimum_corner_feet"`
+	Side     int       `json:"cube_side_feet"`
+}
+
+func (c SceneCube) Valid() bool {
+	if c.Location == uuid.Nil || c.Point == uuid.Nil || len(c.Corner) != 3 || c.Side < 5 || c.Side > 600 {
+		return false
+	}
+	for _, axis := range c.Corner {
+		if axis < -1000000 || axis > 1000000-c.Side {
+			return false
+		}
+	}
+	return true
+}
+
+func (c SceneCube) SamePoint(other SceneCube) bool {
+	return c.Location == other.Location && c.Point == other.Point && slices.Equal(c.Corner, other.Corner)
+}
+
 type HallucinatoryPlacement struct {
-	SanctumCube
+	SceneCube
 	Distance  *int   `json:"distance_feet"`
 	ClearPath *bool  `json:"clear_path"`
 	Natural   string `json:"actual_natural_terrain"`
@@ -39,7 +68,7 @@ type HallucinatoryPlacement struct {
 func (p HallucinatoryPlacement) Valid() bool {
 	_, a := naturalTerrain[p.Natural]
 	_, b := naturalTerrain[p.Apparent]
-	return p.SanctumCube.Valid() && p.Side == HallucinatoryTerrainSide &&
+	return p.SceneCube.Valid() && p.Side == HallucinatoryTerrainSide &&
 		p.Distance != nil && *p.Distance >= 0 && *p.Distance <= HallucinatoryTerrainRange &&
 		p.ClearPath != nil && *p.ClearPath && a && b && p.Natural != p.Apparent
 }

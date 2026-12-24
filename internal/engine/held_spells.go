@@ -278,6 +278,9 @@ type heldSettling struct {
 
 // settle returns the creatures that the spell still holds.
 func (s *heldSettling) settle(m game.StoryMagic) ([]game.HeldOne, error) {
+	if m.Ward != nil {
+		return s.ward(m)
+	}
 	a, _ := srd521.AfflictionByID(m.Spell)
 	label, left := m.Contract().Label, []game.HeldOne{}
 	for _, one := range m.Held {

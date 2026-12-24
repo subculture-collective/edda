@@ -62,10 +62,7 @@ func EndTrance(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, m
 	if m.Dream == nil {
 		return nil
 	}
-	if _, err := database.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions,instances}',(SELECT COALESCE(jsonb_agg(i.value ORDER BY i.n),'[]'::jsonb) FROM jsonb_array_elements(stats#>'{srd521_conditions,instances}') WITH ORDINALITY i(value,n) WHERE i.value->>'id'<>$3)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND jsonb_typeof(stats#>'{srd521_conditions,instances}')='array'`, m.Dream.Messenger, campaign, TranceID(m.Cast)); err != nil {
-		return fmt.Errorf("end the trance: %w", err)
-	}
-	return nil
+	return endInstance(ctx, database, campaign, m.Dream.Messenger, TranceID(m.Cast))
 }
 
 // dreamLabel says for the player where a Dream stands, or is "".

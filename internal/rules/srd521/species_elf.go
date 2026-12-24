@@ -41,7 +41,7 @@ func LongRestStopReason(sheet *CharacterSheet, stopped int) string {
 
 // MagicSleep reports a condition that is magic putting a creature to sleep.
 func MagicSleep(i ConditionInstance) bool {
-	return i.Source == SleepSource || i.Condition == ConditionUnconscious && i.Source == SourceID(EyebiteSpell)
+	return i.Source == SleepSource || i.Condition == ConditionUnconscious && (i.Source == SourceID(EyebiteSpell) || i.Source == SourceID(SymbolSpell))
 }
 
 // MagicCantSleep reports a character with Trance at campaign second now. A Wild

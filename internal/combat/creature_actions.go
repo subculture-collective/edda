@@ -163,6 +163,7 @@ func (e *Encounter) WakePlayer() bool {
 	}
 	after, woke := srd521.WakeStung(p.Conditions)
 	p.Conditions = after
+	e.DropLooseWards()
 	return woke
 }
 
@@ -182,9 +183,9 @@ func (e *Encounter) WakeByAlly(id uuid.UUID) bool {
 	return e.Spend(id, EncounterUtilize) == nil && e.WakePlayer()
 }
 
-// SettleStung ends a Sting's Unconscious condition left on the player when the
-// encounter is over: a standing ally wakes it, and with none the Sting's hour
-// passes. It returns the time the Sting ends when the campaign clock must
+// SettleStung ends the Unconscious condition that a Sting or a Symbol left on the
+// player when the encounter is over: a standing ally wakes it, and with none the
+// time passes. It returns the time the condition ends when the campaign clock must
 // reach it, and whether an ally woke the player.
 func (e *Encounter) SettleStung() (until int, woken bool) {
 	p := e.player()
@@ -195,7 +196,9 @@ func (e *Encounter) SettleStung() (until int, woken bool) {
 		return 0, e.WakePlayer()
 	}
 	var ended []srd521.ConditionInstance
-	p.Conditions, ended = p.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.PseudodragonStingSource })
+	p.Conditions, ended = p.Without(func(i srd521.ConditionInstance) bool {
+		return i.Source == srd521.PseudodragonStingSource || srd521.IsWardInstance(i.ID) && i.Condition == srd521.ConditionUnconscious
+	})
 	for _, i := range ended {
 		until = max(until, i.Until)
 	}

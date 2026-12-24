@@ -323,6 +323,17 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		}
 		return out
 	}
+	way := srd521.SanctumTeleport
+	if trip.Planes {
+		way = srd521.SanctumPlanar
+	}
+	sanctums, err := liveSanctums(b.ctx, b.db, b.campaign.ID, b.now, false, way)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range sanctums {
+		form.Help += " At " + m.Place + " a Private Sanctum secures “" + m.What + "”." + m.secured()
+	}
 	other := &SceneWhen{Field: "to", Option: travelOther}
 	names := map[uuid.UUID]string{}
 	var mine, tellers []SceneField
@@ -501,10 +512,10 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 
 // stride is the form of a Tree Stride's use: the trees and, in a fight, how far
 // everyone is from the one the caster comes out of.
-func (b *sceneBuilder) stride(s SceneSubject) *SceneForm {
-	form := b.story(s)
-	if form == nil || !b.fighting() {
-		return form
+func (b *sceneBuilder) stride(s SceneSubject) (*SceneForm, error) {
+	form, err := b.story(s)
+	if form == nil || err != nil || !b.fighting() {
+		return form, err
 	}
 	end := b.landing(strideKey, strideFeet, "", "")
 	for _, f := range end.Fields {
@@ -526,7 +537,7 @@ func (b *sceneBuilder) stride(s SceneSubject) *SceneForm {
 		ruling.Facts[strideKey] = space.Facts[strideKey]
 		return ruling, nil
 	}
-	return form
+	return form, nil
 }
 
 // strideFeet is the farthest space a Tree Stride ends at: within 5 feet of a

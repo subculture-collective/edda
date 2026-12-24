@@ -1310,6 +1310,106 @@ Limits:
 Tests: `held_spells_test.go`, `internal/combat/depart_test.go`,
 `held_spells_integration_test.go` and `imprisonment_integration_test.go`.
 
+### Dream
+
+Dream sends a messenger into a creature's sleep
+([for players](srd-5.2.1-story-turns.md#dreams)). Source: SRD 5.2.1 PDF p. 126. Code:
+`dream.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`internal/db/nightmares.go`.
+
+- **The answer.** `stats.srd521_dream_ruling` holds whose dreams, who the messenger is,
+  the message, and whether the creature is awake, asleep with the hours of sleep left,
+  or beyond reach. Anyone the story has shown on the same plane can be named. A message
+  for a nightmare has at most 10 words.
+- **The trance** is Incapacitated on the messenger, with a Speed of 0. It ends the
+  messenger's concentration, and they cast nothing meanwhile. It lasts up to 8 hours. When
+  the creature is awake, the messenger waits or leaves, and `dream:enter-dream` asks again
+  whether it sleeps.
+- **A nightmare** is chosen at the casting. The creature makes a Wisdom save. On a failure
+  the creature keeps `srd521_nightmare` with the damage, 3d6 Psychic, and the time it
+  wakes. The campaign clock deals the damage then; a fight that includes the creature
+  wakes it at once. The storyteller reads that the rest gave no benefit.
+
+Limits:
+
+- Only creatures the story has shown can be the dreamer, not other player characters.
+- Edda takes it that the messenger is willing and that the caster touches them, when both
+  are in the same place.
+- The storyteller can't wake a sleeper early, except with a fight. A second nightmare
+  before the creature wakes takes the place of the first.
+- Damage that the clock deals doesn't end a charm on the creature.
+
+Tests: `dream_test.go` and `dream_integration_test.go`.
+
+### Wards on places
+
+Glyph of Warding, Symbol, Guards and Wards, Antipathy/Sympathy and Private Sanctum are
+story spells that wait where they were cast
+([for players](srd-5.2.1-story-turns.md#wards)). Source: SRD 5.2.1 PDF pp. 109, 136, 137,
+156 and 166-167. Code: `place_wards.go` in `internal/rules/srd521`, `internal/combat`,
+`internal/game` and `internal/engine`, and `internal/tools/spring_ward.go`.
+
+| Spell | Resolves as |
+|---|---|
+| Glyph of Warding (3, Bard, Cleric, Wizard) | One hour and diamond dust worth 200+ GP. An explosive rune deals 5d8 of one of five damage types, 1d8 more for each slot level above 3, with a Dexterity save for half. A spell glyph stores a prepared spell at the glyph's level or lower, for a slot of its own. |
+| Symbol (7, Bard, Cleric, Druid, Wizard) | One minute and diamond dust worth 1,000+ GP. Death, Discord, Fear, Pain, Sleep or Stunning, each with its save. It works for 10 minutes once something sets it off. |
+| Guards and Wards (6, Bard, Wizard) | One hour, a silver rod worth 10+ GP, 24 hours. The corridors mislead on 1 to 50 of a d100, the webs on the stairs Restrain, and one more effect of five. Each of the four parts can be dispelled alone. |
+| Antipathy/Sympathy (8, Bard, Druid, Wizard) | One hour, 10 days. Creatures of one kind are Frightened or Charmed on a failed Wisdom save. A success frees a creature and keeps the spell off it for 1 minute. |
+| Private Sanctum (4, Wizard) | 10 minutes, 24 hours. A Cube of up to 100 feet, 100 feet more for each slot level above 4, secured in the ways the caster picks out of six. |
+
+- **What a ward keeps.** The live casting has a `ward` record: the stored spell and its
+  slot, the ways Private Sanctum secures the area, when something set it off, the parts
+  that ended and who is safe from it for now. `held` lists the creatures it holds.
+- **Setting one off.** Outside a fight the storyteller calls `spring_ward` with the
+  creatures in the ward and a stat block for each. A ruling of the owner on what a creature
+  is comes first. In a fight the player chooses `<spell>:set-off` on their own turn, says
+  what the foes do, and the storyteller answers whether that sets the ward off and whom it
+  takes in (`stats.srd521_ward_spring`, for that turn). Both run the same rules
+  (`wardSpring`): one damage roll for everyone, a save for each, Magic Resistance,
+  Evasion, Resistances and condition Immunities.
+- **Holds.** On a character the condition is an instance `ward:<cast>` that ends with the
+  campaign clock. In a fight the encounter keeps an affliction for each creature besides
+  (`materializeWards`, `carryWards`). A creature that Fear or Antipathy frightens runs
+  from the caster on its turns. Webs and other bonds are a Strength save at the end of each
+  turn in a fight.
+- **Discord** is a condition of its own, `discord`, with Disadvantage on attack rolls and
+  ability checks.
+- **Every day.** `stats.srd521_ward_days` counts the days in a row on which a caster wards
+  the same area with Guards and Wards or Private Sanctum. The player says at the casting
+  whether it is the same area. On day 365 the ward lasts until dispelled. A new casting on
+  an area takes the place of the earlier one.
+- **Private Sanctum** stops the sensors of Clairvoyance and Scrying, and a Scrying whose
+  target is in it, when the caster chose so. The forms of the travel spells quote the
+  sanctums that stop them. The storyteller plays the rest.
+- **The end.** The caster can dismiss a ward with a time span, so not a glyph or a symbol.
+  Dispel Magic ends a ward, one part of Guards and Wards or its hold on a creature, and
+  `end_magic` does the same for the story.
+
+A glyph can store Charm Person, Charm Monster, Hold Person, Hold Monster, Hideous
+Laughter, Blindness/Deafness (Blinded), Entangle, Web, Fear, Hypnotic Pattern, Stinking
+Cloud, Burning Hands, Thunderwave, Shatter, Fireball, Lightning Bolt, Blight, Ice Storm,
+Vitriolic Sphere, Black Tentacles, Cone of Cold, Flame Strike, Insect Plague,
+Disintegrate, Freezing Sphere, Finger of Death, Sunburst, Fog Cloud, Silence, Darkness,
+Daylight and Spike Growth.
+
+Limits:
+
+- A glyph can't store other spells, such as ones with an attack roll, healing, a costly
+  component, a summoned creature or a choice of their own.
+- In a fight a ward goes off only on the player's turn, and the only forced movement is
+  away from the player's character. The storyteller plays Sympathy's pull, the Gust of
+  Wind's push and what Suggestion says.
+- Outside a fight a condition lasts its full time: Edda rolls no repeated saves there.
+- Player characters other than the acting one can't be named in `spring_ward`.
+- A character whom a stored Disintegrate drops to 0 Hit Points makes death saves as usual,
+  and Edda makes no Zombie when Finger of Death kills a Humanoid. The storyteller plays it.
+- Edda doesn't measure areas, or whether a glyph was moved more than 10 feet.
+- Spells without a question for the storyteller, such as Misty Step and Blink, don't check
+  for a Private Sanctum.
+
+Tests: `place_wards_test.go` in `internal/rules/srd521` and `internal/combat`, and
+`place_wards_integration_test.go`.
+
 ### Dispel Magic on lasting spells
 
 Outside a fight Dispel Magic lists the lasting spells of the owner's characters that

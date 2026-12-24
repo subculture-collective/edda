@@ -33,7 +33,7 @@ func dragonEncounter(t *testing.T, slot int) (*featureTable, uuid.UUID) {
 	facts["max_hp"], facts["dexterity_save_modifier"] = 100, 0
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target}',$2::jsonb) WHERE id=$1`, f.target, encodeJSON(t, facts))
 	yes, dist := true, 10
-	d := srd521.DragonPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{10, 0, 0}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
+	d := srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{10, 0, 0}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
 	f.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Dragon ornament','misc','common',1,'{"srd521_id":"dragon-engraved-object","value_gp":500}')`, f.campaign, f.actor)
 	f.must(f.featureEngine().SetSummonDragonPlacement(t.Context(), f.campaign, testUserID, f.actor, d))
 	for _, bad := range []string{"summon-dragon", "summon-dragon:fire", "summon-dragon:thunder-cold", "summon-dragon:fire-force"} {

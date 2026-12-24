@@ -38,7 +38,7 @@ func TestIntegrationSummonDragonManifestation(t *testing.T) {
 	}
 	owner, foreign := route(testUserID), route(uuid.New())
 	yes, no, dist, far := true, false, 60, 61
-	d := srd521.DragonPlacement{SanctumCube: srd521.SanctumCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
+	d := srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
 	call := func(h http.Handler, p srd521.DragonPlacement) int {
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, "/campaigns/"+f.campaign.String()+"/character/summon-dragon", strings.NewReader(string(encodeJSON(t, map[string]any{"actor_id": f.actor, "placement": p})))))

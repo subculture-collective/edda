@@ -53,7 +53,7 @@ func prepareScryingLocation(ctx context.Context, db statedb.DBTX, campaign domai
 	if p == nil {
 		return reason, nil
 	}
-	blocked, err := clairvoyanceWardUnknown(ctx, db, campaign.ID, r.Location, now+600, lock)
+	blocked, err := SecuredAgainst(ctx, db, campaign.ID, r.Location, now+600, lock, srd521.SanctumSensors)
 	if err != nil {
 		return "", err
 	}

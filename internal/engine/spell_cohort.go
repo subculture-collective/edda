@@ -127,6 +127,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
 		return nil, err
 	}
+	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {
+		if err := srd521.SpendStoredSlot(&envelope.Build, plan.Story.Ruling.Ward.StoredSlot, r); err != nil {
+			return nil, ErrActionRefresh
+		}
+	}
 	// Metamagic's points are spent with the cast; the preview checked the turn.
 	if m := plan.Metamagic; m != nil {
 		printed, mode, _ := srd521.ParseCohortEntry(request.Intent.EntryID)
@@ -596,7 +601,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case plan.Story != nil:
-		if err := confirmStory(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dice); err != nil {
+		if err := confirmStory(ctx, tx, campaignID, pc, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsArcaneUtility(spell.ID):

@@ -32,6 +32,10 @@ const (
 
 	// EndMagicTool ends a lasting spell of the character that the story broke.
 	EndMagicTool = "end_magic"
+
+	// SpringWardTool sets off a ward that the character cast on a place, and rolls
+	// what it does to each creature.
+	SpringWardTool = "spring_ward"
 )
 
 // AskedCheckTool is the history record a story turn leaves when it takes up a

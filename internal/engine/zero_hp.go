@@ -110,12 +110,13 @@ func damagePlayerDrain(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	return applyPlayerDamageWithMitigation(ctx, tx, campaignID, actorID, part, nil, false, source, encounter, dice, false, false, true, false)
 }
 
-// wakeStung ends a Sting's Unconscious condition on a character that took
-// damage.
+// wakeStung ends the Unconscious condition of a Sting or a Symbol on a character
+// that took damage, and whatever else a ward holds it with that damage ends.
 func wakeStung(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter) (bool, error) {
 	if actor := encounterActor(encounter, actorID); actor != nil {
 		after, woke := srd521.WakeStung(actor.Conditions)
-		actor.Conditions = after
+		actor.Conditions, _ = after.Without(srd521.WardWakes)
+		encounter.DropLooseWards()
 		return woke, nil
 	}
 	var stats []byte
@@ -127,10 +128,11 @@ func wakeStung(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, en
 		return false, err
 	}
 	after, woke := srd521.WakeStung(conditions)
-	if !woke {
+	after, freed := after.Without(srd521.WardWakes)
+	if !woke && len(freed) == 0 {
 		return false, nil
 	}
-	return true, saveConditions(ctx, tx, campaignID, actorID, after)
+	return woke, saveConditions(ctx, tx, campaignID, actorID, after)
 }
 
 // encounterResistances are the Resistances the encounter itself gives the

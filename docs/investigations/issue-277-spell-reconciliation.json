@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 222,
-   "unavailable": 51,
+   "supported": 227,
+   "unavailable": 46,
    "partial": 66
   },
   "mechanic_keys": {
-   "unavailable": 260,
-   "supported": 618,
-   "partial": 242
+   "unavailable": 229,
+   "supported": 650,
+   "partial": 241
   }
  },
  "deduplication": {
@@ -1144,25 +1144,24 @@
     "cast.one-hour",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1828,
-     "tracker": 2153
-    },
-    {
-     "issue": 1829,
-     "tracker": 2153
-    },
-    {
-     "issue": 1830,
-     "tracker": 2153
-    },
-    {
-     "issue": 1831,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/place_wards.go:StorySpell.Strike",
+     "internal/game/place_wards.go:StoryMagic.Spring",
+     "internal/engine/place_wards.go:wardSpring.affect",
+     "internal/engine/place_wards.go:SpringWard",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/place_wards_test.go:TestWardStrikes",
+     "internal/combat/place_wards_test.go:TestWardAwayOrderStays"
+    ],
+    "integration": [
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationAntipathySympathy"
+    ]
+   },
+   "status": "supported",
    "source_page": 109
   },
   {
@@ -3987,21 +3986,26 @@
     "range.special",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1590,
-     "tracker": 2154
-    },
-    {
-     "issue": 1591,
-     "tracker": 2154
-    },
-    {
-     "issue": 1592,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/dream.go:RollNightmare",
+     "internal/game/dream.go:prepareDream",
+     "internal/engine/dream.go:confirmDream",
+     "internal/engine/dream.go:wakeSleepers",
+     "internal/db/nightmares.go:SettleNightmares"
+    ],
+    "tests": [
+     "internal/rules/srd521/dream_test.go:TestNightmareMessageAndDamage",
+     "internal/rules/srd521/dream_test.go:TestDecodeNightmare"
+    ],
+    "integration": [
+     "internal/handlers/dream_integration_test.go:TestIntegrationDreamVisitsASleeper",
+     "internal/handlers/dream_integration_test.go:TestIntegrationDreamGivesNightmares",
+     "internal/handlers/dream_integration_test.go:TestIntegrationDreamRefusals"
+    ]
+   },
+   "status": "supported",
    "source_page": 126
   },
   {
@@ -5420,26 +5424,35 @@
     "scaling.per-slot",
     "components.material"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/place_wards.go:storedStrike",
+     "internal/rules/srd521/place_wards.go:SpendStoredSlot",
+     "internal/game/place_wards.go:SetWard",
+     "internal/engine/place_wards.go:wardSpring.affect",
+     "internal/engine/place_wards.go:SpringWard",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/place_wards_test.go:TestWardStrikes",
+     "internal/rules/srd521/place_wards_test.go:TestGlyphStoresSpells",
+     "internal/rules/srd521/place_wards_test.go:TestSpendStoredSlot"
+    ],
+    "integration": [
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationGlyphOfWardingExplodes",
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationSpellGlyph",
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationWardGoesOffInAFight",
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationStorySpringsAWard"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "A spell glyph stores 32 spells that make creatures save or that change an area. It does not store spells with an attack roll, healing or beneficial spells, summoned creatures, or spells with a costly component."
+   ],
    "owners": [
     {
-     "issue": 1877,
-     "tracker": 2153
-    },
-    {
-     "issue": 1878,
-     "tracker": 2153
-    },
-    {
-     "issue": 1879,
-     "tracker": 2153
-    },
-    {
      "issue": 1880,
-     "tracker": 2153
-    },
-    {
-     "issue": 1881,
      "tracker": 2153
     }
    ],
@@ -5595,49 +5608,27 @@
     "extension.guards-and-wards-365-days",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1882,
-     "tracker": 2153
-    },
-    {
-     "issue": 1883,
-     "tracker": 2153
-    },
-    {
-     "issue": 1884,
-     "tracker": 2153
-    },
-    {
-     "issue": 1885,
-     "tracker": 2153
-    },
-    {
-     "issue": 1886,
-     "tracker": 2153
-    },
-    {
-     "issue": 1888,
-     "tracker": 2153
-    },
-    {
-     "issue": 1889,
-     "tracker": 2153
-    },
-    {
-     "issue": 1890,
-     "tracker": 2153
-    },
-    {
-     "issue": 1891,
-     "tracker": 2153
-    },
-    {
-     "issue": 1892,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/place_wards.go:StorySpell.Strike",
+     "internal/rules/srd521/place_wards.go:WardDays.Renewed",
+     "internal/game/place_wards.go:StoryMagic.endWardPart",
+     "internal/game/place_wards.go:CohortPlan.dispelWard",
+     "internal/engine/place_wards.go:wardSpring.affect",
+     "internal/engine/place_wards.go:SpringWard",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/place_wards_test.go:TestWardStrikes",
+     "internal/rules/srd521/place_wards_test.go:TestWardDays"
+    ],
+    "integration": [
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationGuardsAndWards",
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationWardGoesOffInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 137
   },
   {
@@ -8323,28 +8314,19 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/private_sanctum.go:PrivateSanctumSpell",
-     "internal/rules/srd521/private_sanctum.go:SanctumCubeForSlot",
-     "internal/rules/srd521/private_sanctum.go:RenewSanctumWard"
+     "internal/rules/srd521/place_wards.go:SanctumProperties",
+     "internal/rules/srd521/place_wards.go:WardDays.Renewed",
+     "internal/game/place_wards.go:SecuredAgainst",
+     "internal/game/place_wards.go:SetWard"
     ],
     "tests": [
-     "internal/rules/srd521/private_sanctum_test.go:TestPrivateSanctumDimensionsAndLegacyDay"
+     "internal/rules/srd521/place_wards_test.go:TestWardDays"
     ],
     "integration": [
-     "internal/handlers/private_sanctum_integration_test.go:TestIntegrationPrivateSanctumBoundedCube",
-     "internal/handlers/private_sanctum_integration_test.go:TestIntegrationPrivateSanctumPermanenceAndExpansion"
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationPrivateSanctumSecures"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Edda records the ward but does not apply what it blocks."
-   ],
-   "owners": [
-    {
-     "issue": 1944,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 156
   },
   {
@@ -10285,45 +10267,29 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1977,
-     "tracker": 2153
-    },
-    {
-     "issue": 1978,
-     "tracker": 2153
-    },
-    {
-     "issue": 1979,
-     "tracker": 2153
-    },
-    {
-     "issue": 1980,
-     "tracker": 2153
-    },
-    {
-     "issue": 1981,
-     "tracker": 2153
-    },
-    {
-     "issue": 1982,
-     "tracker": 2153
-    },
-    {
-     "issue": 1983,
-     "tracker": 2153
-    },
-    {
-     "issue": 1984,
-     "tracker": 2153
-    },
-    {
-     "issue": 1985,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/place_wards.go:StorySpell.Strike",
+     "internal/game/place_wards.go:SetWard",
+     "internal/engine/place_wards.go:materializeWards",
+     "internal/engine/place_wards.go:carryWards",
+     "internal/engine/place_wards.go:wardSpring.affect",
+     "internal/engine/place_wards.go:SpringWard",
+     "internal/tools/spring_ward.go:SpringWardTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/place_wards_test.go:TestWardStrikes",
+     "internal/rules/srd521/place_wards_test.go:TestWardWorksOn",
+     "internal/rules/srd521/place_wards_test.go:TestDiscordDisadvantage",
+     "internal/combat/place_wards_test.go:TestSettleStungEndsASymbol"
+    ],
+    "integration": [
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationSymbolHoldsCreatures",
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationWardGoesOffInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 167
   },
   {
@@ -11763,22 +11729,11 @@
    ]
   },
   "area.guards-and-wards-corridors": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "area.hallow": {
    "status": "unavailable",
@@ -12263,10 +12218,6 @@
     "true-resurrection"
    ],
    "owners": [
-    1828,
-    1829,
-    1830,
-    1831,
     1578,
     1579,
     1580,
@@ -12327,15 +12278,6 @@
     1902,
     1931,
     "F06",
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985,
     1422,
     "F09",
     "F11"
@@ -12427,8 +12369,7 @@
     1605,
     1606,
     1917,
-    "F08",
-    1944
+    "F08"
    ]
   },
   "cast.twelve-hours": {
@@ -12632,21 +12573,11 @@
    ]
   },
   "check.symbol-perception": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "check.tsunami-swim": {
    "status": "unavailable",
@@ -12667,16 +12598,11 @@
    ]
   },
   "choice.antipathy-or-sympathy": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "choice.clone-age": {
    "status": "unavailable",
@@ -12889,15 +12815,11 @@
    "owners": []
   },
   "communication.dream-converse": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dream"
    ],
-   "owners": [
-    1590,
-    1591,
-    1592
-   ]
+   "owners": []
   },
   "communication.familiar-telepathy-100-feet": {
    "status": "supported",
@@ -13159,10 +13081,6 @@
     1825,
     1826,
     1827,
-    1828,
-    1829,
-    1830,
-    1831,
     1249,
     1250,
     1251,
@@ -13194,9 +13112,6 @@
     1285,
     1295,
     944,
-    1590,
-    1591,
-    1592,
     1304,
     1305,
     1306,
@@ -13215,21 +13130,7 @@
     1344,
     1345,
     1346,
-    1877,
-    1878,
-    1879,
     1880,
-    1881,
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892,
     1061,
     1605,
     1606,
@@ -13257,7 +13158,6 @@
     698,
     725,
     724,
-    1944,
     1946,
     1947,
     1948,
@@ -13289,15 +13189,6 @@
     1441,
     1442,
     1443,
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985,
     1422,
     1638,
     1639,
@@ -13639,16 +13530,11 @@
    ]
   },
   "condition.antipathy-frightened-flee": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "condition.arcane-hand-grapple": {
    "status": "unavailable",
@@ -14184,84 +14070,39 @@
    ]
   },
   "condition.symbol-frightened": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "condition.symbol-incapacitated": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "condition.symbol-stunned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "condition.symbol-unconscious": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "condition.sympathy-charmed-approach": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "condition.unconscious-suspended-animation": {
    "status": "unavailable",
@@ -15278,16 +15119,12 @@
    ]
   },
   "damage.glyph-explosive-rune": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glyph-of-warding"
    ],
    "owners": [
-    1877,
-    1878,
-    1879,
-    1880,
-    1881
+    1880
    ]
   },
   "damage.guardian-of-faith-ward": {
@@ -15819,21 +15656,11 @@
    ]
   },
   "damage.symbol-death": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "damage.teleport-mishap": {
    "status": "supported",
@@ -16345,22 +16172,11 @@
    ]
   },
   "dispel.guards-and-wards-effects": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "dispel.imprisonment-level-9-only": {
    "status": "supported",
@@ -16501,13 +16317,11 @@
    ]
   },
   "duration.private-sanctum-permanent-after-daily-casting": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "private-sanctum"
    ],
-   "owners": [
-    1944
-   ]
+   "owners": []
   },
   "duration.secret-chest-cumulative-decay": {
    "status": "partial",
@@ -16698,21 +16512,11 @@
    ]
   },
   "effect.symbol-discord": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "ejection.passwall": {
    "status": "supported",
@@ -17137,22 +16941,11 @@
    "owners": []
   },
   "extension.guards-and-wards-365-days": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "failure.slow-somatic-spell": {
    "status": "supported",
@@ -17578,16 +17371,11 @@
    "owners": []
   },
   "immunity.one-minute-after-successful-save": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "immunity.sleep-automatic-success": {
    "status": "partial",
@@ -17920,22 +17708,11 @@
    "owners": []
   },
   "lock.guards-and-wards-doors": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "magic.block-areas-of-effect": {
    "status": "unavailable",
@@ -18697,15 +18474,11 @@
    ]
   },
   "range.special": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dream"
    ],
-   "owners": [
-    1590,
-    1591,
-    1592
-   ]
+   "owners": []
   },
   "reaction.hellish-rebuke-trigger": {
    "status": "supported",
@@ -19502,15 +19275,11 @@
    "owners": []
   },
   "save.dream-terror-wisdom": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dream"
    ],
-   "owners": [
-    1590,
-    1591,
-    1592
-   ]
+   "owners": []
   },
   "save.earthquake-dexterity-prone": {
    "status": "unavailable",
@@ -19866,16 +19635,11 @@
    "owners": []
   },
   "save.wisdom-end-turn-beyond-120-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "save.wisdom-half": {
    "status": "partial",
@@ -19931,16 +19695,11 @@
    ]
   },
   "save.wisdom-on-target-damage-sympathy": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "save.wisdom-sanctuary-retarget": {
    "status": "unavailable",
@@ -19962,16 +19721,11 @@
    ]
   },
   "save.wisdom-within-120-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "scaling.auto-end-by-slot-level": {
    "status": "partial",
@@ -20073,13 +19827,11 @@
    "owners": []
   },
   "scaling.cube-size-per-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "private-sanctum"
    ],
-   "owners": [
-    1944
-   ]
+   "owners": []
   },
   "scaling.curse-slot-duration-concentration": {
    "status": "supported",
@@ -20220,11 +19972,7 @@
     1295,
     "F10",
     1330,
-    1877,
-    1878,
-    1879,
     1880,
-    1881,
     "F02"
    ]
   },
@@ -20670,22 +20418,11 @@
    "owners": []
   },
   "spell.guards-and-wards-other-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "stat-block.draconic-spirit": {
    "status": "partial",
@@ -20717,15 +20454,11 @@
    "owners": []
   },
   "state.dream-messenger-trance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "dream"
    ],
-   "owners": [
-    1590,
-    1591,
-    1592
-   ]
+   "owners": []
   },
   "state.familiar-disappears-at-zero-hit-points": {
    "status": "supported",
@@ -20766,16 +20499,12 @@
    "owners": []
   },
   "storage.glyph-spell": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "glyph-of-warding"
    ],
    "owners": [
-    1877,
-    1878,
-    1879,
-    1880,
-    1881
+    1880
    ]
   },
   "summon.animate-dead": {
@@ -21086,16 +20815,11 @@
    ]
   },
   "target.creature-or-object-huge-or-smaller": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "target.creature-type": {
    "status": "supported",
@@ -21167,16 +20891,11 @@
    ]
   },
   "target.specified-creature-kind": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antipathy-sympathy"
    ],
-   "owners": [
-    1828,
-    1829,
-    1830,
-    1831
-   ]
+   "owners": []
   },
   "target.up-to-three-creatures": {
    "status": "supported",
@@ -21715,21 +21434,11 @@
    ]
   },
   "trap.symbol-glyph": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "travel.overland-rate": {
    "status": "partial",
@@ -21761,21 +21470,11 @@
    ]
   },
   "trigger.symbol": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "symbol"
    ],
-   "owners": [
-    1977,
-    1978,
-    1979,
-    1980,
-    1981,
-    1982,
-    1983,
-    1984,
-    1985
-   ]
+   "owners": []
   },
   "truth.glibness-magic-indicates-truthful": {
    "status": "partial",
@@ -21941,22 +21640,11 @@
    "owners": []
   },
   "ward.guards-and-wards-area": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "ward.hallow-hallowed-ward": {
    "status": "unavailable",
@@ -21968,13 +21656,11 @@
    ]
   },
   "ward.private-sanctum": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "private-sanctum"
    ],
-   "owners": [
-    1944
-   ]
+   "owners": []
   },
   "water.control-water-flood": {
    "status": "unavailable",
@@ -22078,22 +21764,11 @@
    "owners": []
   },
   "web.guards-and-wards-stairs": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "guards-and-wards"
    ],
-   "owners": [
-    1882,
-    1883,
-    1884,
-    1885,
-    1886,
-    1888,
-    1889,
-    1890,
-    1891,
-    1892
-   ]
+   "owners": []
   },
   "zone.silence-no-sound": {
    "status": "partial",

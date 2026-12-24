@@ -154,6 +154,8 @@ func (r *emanationRun) dominateOrder(encounter *combat.Encounter) {
 		encounter.Budget.Commanded, said = order, "is compelled toward you"
 	case srd521.CompelAway:
 		encounter.Budget.Commanded, said = order, "is compelled away from you"
+	case srd521.WardAway:
+		encounter.Budget.Commanded, said = srd521.CompelAway, "runs away in fear of your ward"
 	case srd521.CalmIndifferent:
 		encounter.Budget.Commanded, said = srd521.ConfusionIdle, "is Indifferent and stands down"
 	case srd521.DominateAttack:

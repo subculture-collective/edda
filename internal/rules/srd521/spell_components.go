@@ -68,6 +68,7 @@ var spellComponents = []SpellComponent{
 	{ID: RareChestID, Name: "Rare chest", MinGP: SecretChestMinGP, Valuable: true, Single: true, aliases: []string{"Exquisite chest", "Chest of rare materials"}},
 	{ID: ChestReplicaID, Name: "Miniature chest", MinGP: SecretChestReplicaGP, Valuable: true, Single: true, aliases: []string{"Replica chest", "Chest replica", "Tiny replica chest"}},
 	{ID: ForkedRodID, Name: "Forked metal rod", MinGP: ForkedRodMinGP, Valuable: true, Single: true, aliases: []string{"Forked rod", "Tuning fork", "Planar tuning fork", "Planar fork"}},
+	{ID: SilverRodID, Name: "Silver rod", MinGP: SilverRodMinGP, Valuable: true, aliases: []string{"Rod of silver"}},
 	{ID: StatuetteID, Name: "Statuette", MinGP: StatuetteMinGP, Valuable: true, aliases: []string{"Statuette of the target", "Carved statuette"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
@@ -92,6 +93,9 @@ var spellComponentNeeds = map[string][]componentNeed{
 	TrueResurrectionSpell:   {{RevivifyDiamondID, TrueResurrectionDiamondMinGP, 1}},
 	NondetectionSpell:       {{RestorationDustID, NondetectionDustMinGP, 1}},
 	StoneskinSpell:          {{RestorationDustID, StoneskinDustMinGP, 1}},
+	GlyphSpell:              {{RestorationDustID, GlyphDustMinGP, 1}},
+	SymbolSpell:             {{RestorationDustID, SymbolDustMinGP, 1}},
+	GuardsWardsSpell:        {{SilverRodID, SilverRodMinGP, 1}},
 	GreaterRestoration:      {{RestorationDustID, RestorationDustMinGP, 1}},
 	IdentifySpell:           {{IdentifyPearlID, IdentifyPearlGP, 1}},
 	CircleOfDeathSpell:      {{BlackPearlPowderID, BlackPearlPowderMinGP, 1}},

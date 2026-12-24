@@ -39,7 +39,7 @@ func storyRecords(t *testing.T) map[string]SpellRecord {
 
 func TestStorySpellContractsMatchTheSource(t *testing.T) {
 	records := storyRecords(t)
-	casting := map[string]string{CastingAction: "action", CastingMinute: "1-minute", CastingTenMinutes: "10-minutes", CastingEightHours: "8-hours"}
+	casting := map[string]string{CastingAction: "action", CastingMinute: "1-minute", CastingTenMinutes: "10-minutes", CastingHour: "1-hour", CastingEightHours: "8-hours"}
 	for _, id := range StorySpellIDs() {
 		s, _ := StorySpellByID(id)
 		r, ok := records[id]
@@ -79,7 +79,8 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 		if dispelled := strings.Contains(r.Duration, "dispelled"); id != AwakenSpell && s.Dispelled != dispelled {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
-		if s.Effect == "" || (s.Asks == "") != (s.Check == "") {
+		// What a ward does depends on what it holds.
+		if (s.Effect == "") != s.Ward || (s.Asks == "") != (s.Check == "") {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}

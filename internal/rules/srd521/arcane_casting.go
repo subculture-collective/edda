@@ -331,17 +331,6 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return ""
 	}
-	if spell.ID == PrivateSanctumSpell {
-		if choice == PrivateSanctumStatus {
-			if slot != 0 {
-				return "Reviewing your ward spends no slot."
-			}
-			return ""
-		}
-		if choice == PrivateSanctumExpand && slot < 5 {
-			return "Expanding Private Sanctum needs a level 5 or higher paid slot."
-		}
-	}
 	if spell.ID == ProgrammedIllusionSpell && (choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus) {
 		if slot != 0 {
 			return "Programmed Illusion playback and review spend no slot."
