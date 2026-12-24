@@ -21,6 +21,7 @@ const (
 	CloakOfElvenkindID   = "cloak-of-elvenkind"
 	DwarvenPlateID       = "dwarven-plate"
 	ElvenChainID         = "elven-chain"
+	EyesOfMinuteSeeingID = "eyes-of-minute-seeing"
 	EyesOfTheEagleID     = "eyes-of-the-eagle"
 	GlamouredLeatherID   = "glamoured-studded-leather"
 	GlovesOfSwimmingID   = "gloves-of-swimming-and-climbing"
@@ -51,10 +52,9 @@ const (
 
 	slotFeet = "pair of boots"
 
-	// AdvantageInitiative and AdvantageSight are the rolls beside a skill an item
-	// gives Advantage on: Initiative, and Perception checks that rely on sight.
+	// AdvantageInitiative is the roll beside a skill, or beside what a check
+	// involves (check_circumstances.go), that an item gives Advantage on.
 	AdvantageInitiative = "initiative"
-	AdvantageSight      = "perception-by-sight"
 )
 
 func init() {
@@ -62,8 +62,9 @@ func init() {
 		LuckstoneID:          {attune: true, saves: 1, checks: 1, gives: "+1 to ability checks and saving throws while you carry it"},
 		BootsOfElvenkindID:   {slot: slotFeet, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear them, and silent steps"},
 		CloakOfElvenkindID:   {slot: slotCloak, attune: true, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear it; the Disadvantage on checks to notice you is not played yet"},
-		EyesOfTheEagleID:     {slot: slotLenses, advantage: []string{AdvantageSight}, gives: "Advantage on Wisdom (Perception) checks that rely on sight while you wear them"},
+		EyesOfTheEagleID:     {slot: slotLenses, advantage: []string{InvolvesSight}, gives: "Advantage on Wisdom (Perception) checks that rely on sight while you wear them"},
 		GlovesOfThieveryID:   {slot: slotGloves, skill: "sleight-of-hand", skillBonus: 5, gives: "+5 to Dexterity (Sleight of Hand) checks while you wear them, which nobody can perceive"},
+		EyesOfMinuteSeeingID: {slot: slotLenses, advantage: []string{InvolvesCloseLook}, sight: 1, gives: "Darkvision and Advantage on Intelligence (Investigation) checks to examine something, both within 1 foot, while you wear them"},
 		GogglesOfNightID:     {slot: slotLenses, darkvision: 60, gives: "Darkvision out to 60 feet while you wear them, or 60 feet farther than your own"},
 		RingOfSwimmingID:     {swim: 40, gives: "a Swim Speed of 40 feet while you wear it"},
 		PeriaptAgainstPoison: {attune: true, immune: []string{"poison", ConditionPoisoned}, gives: "Immunity to the Poisoned condition and Poison damage while you wear it"},
@@ -73,9 +74,9 @@ func init() {
 
 		BootsOfStridingID:  {slot: slotFeet, attune: true, striding: true, gives: "no armor reduces your Speed while you wear them, and once on each of your turns you can jump up to 30 feet for 10 feet of movement"},
 		SpiderSlippersID:   {slot: slotFeet, attune: true, climbs: true, gives: "a Climb Speed equal to your Speed while you wear them; you move on walls and ceilings with your hands free, but not on a slippery surface, such as one covered by ice or oil"},
-		GlovesOfSwimmingID: {slot: slotGloves, attune: true, climbs: true, swims: true, gives: "a Climb Speed and a Swim Speed equal to your Speed while you wear them; the +5 to Strength (Athletics) checks made to climb or swim is not played yet"},
+		GlovesOfSwimmingID: {slot: slotGloves, attune: true, climbs: true, swims: true, athletics: 5, gives: "a Climb Speed and a Swim Speed equal to your Speed while you wear them, and +5 to Strength (Athletics) checks made to climb or swim"},
 		BracersOfArcheryID: {slot: slotBracers, attune: true, bows: 2, gives: "proficiency with the Longbow and Shortbow and +2 to damage rolls made with them while you wear them"},
-		RobeOfEyesID:       {attune: true, advantage: []string{AdvantageSight}, sight: 120, truesight: 120, gives: "Advantage on Wisdom (Perception) checks that rely on sight, and Darkvision and Truesight out to 120 feet, while you wear it; how a Light or a Daylight spell blinds its wearer is not played yet"},
+		RobeOfEyesID:       {attune: true, advantage: []string{InvolvesSight}, sight: 120, truesight: 120, gives: "Advantage on Wisdom (Perception) checks that rely on sight, and Darkvision and Truesight out to 120 feet, while you wear it; how a Light or a Daylight spell blinds its wearer is not played yet"},
 		PeriaptOfWoundsID:  {attune: true, mending: true, gives: "a 9 or lower on your Death Saving Throw counts as a 10 while you wear it, and each Hit Point Die you spend gives back twice as many Hit Points"},
 		PeriaptOfHealthID:  {attune: true, acts: true, charges: recharge{max: 1, full: true}, saveAgainst: ConditionPoisoned, gives: "you can take a Magic action to regain 2d4 + 2 Hit Points while you wear it, once until the next dawn, and you have Advantage on saving throws to avoid or end the Poisoned condition"},
 		PearlOfPowerID:     {attune: true, caster: true, acts: true, charges: recharge{max: 1, full: true}, gives: "you can take a Magic action to regain an expended spell slot of level 3 or lower while you carry it, once until the next dawn"},
@@ -99,7 +100,7 @@ func init() {
 
 		AmuletOfHealthID: {attune: true, ability: "constitution", score: 19},
 		// readWornItems adds what the belt gives a wearer who is no dwarf.
-		BeltOfDwarvenkindID: {attune: true, ability: "constitution", raise: iounRaise, language: "Dwarvish", gives: "+2 to your Constitution, to a maximum of 20, and you know Dwarvish while you wear it; if you aren't a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition; its Advantage on Charisma (Persuasion) checks with dwarves and its beard are not played yet"},
+		BeltOfDwarvenkindID: {attune: true, ability: "constitution", raise: iounRaise, language: "Dwarvish", advantage: []string{InvolvesDwarves}, gives: "+2 to your Constitution, to a maximum of 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks to interact with dwarves and duergar while you wear it; if you aren't a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition; the beard it can grow is not played yet"},
 	} {
 		wornEffects[id] = effect
 	}
@@ -127,6 +128,14 @@ func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
 	}
 	if e.skill != "" {
 		sheet.Skills[e.skill] = add(sheet.Skills[e.skill], e.skillBonus)
+	}
+	if e.athletics > 0 {
+		if sheet.itemBonus == nil {
+			sheet.itemBonus = map[string]Term{}
+		}
+		for _, roll := range []string{InvolvesClimbing, InvolvesSwimming} {
+			sheet.itemBonus[roll] = Term{Label: i.Name, Value: e.athletics, SourceID: source}
+		}
 	}
 	for _, roll := range e.advantage {
 		if sheet.itemAdvantage == nil {
@@ -190,7 +199,7 @@ func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
 }
 
 // ItemAdvantage is the worn item that gives a roll Advantage: a skill's check,
-// AdvantageInitiative, or AdvantageSight for a check that relies on sight.
+// AdvantageInitiative, or InvolvesSight for a check that relies on sight.
 func (s *CharacterSheet) ItemAdvantage(roll string) (Term, bool) {
 	item, has := s.itemAdvantage[roll]
 	return item, has

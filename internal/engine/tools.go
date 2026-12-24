@@ -119,7 +119,11 @@ func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedde
 	errs = appendErr(errs, tools.RegisterModifyItem(registry, invSvc))
 	errs = appendErr(errs, tools.RegisterCreateItem(registry, invSvc))
 	errs = appendErr(errs, tools.RegisterRollDice(registry))
-	errs = appendErr(errs, tools.RegisterRequestCheck(registry))
+	var judge tools.CheckJudge
+	if storyDB != nil {
+		judge = game.NewStoryService(storyDB)
+	}
+	errs = appendErr(errs, tools.RegisterRequestCheck(registry, judge))
 	errs = appendErr(errs, tools.RegisterUpdateNPC(registry, npcSvc))
 	errs = appendErr(errs, tools.RegisterInitiateCombat(registry, combatSvc))
 	errs = appendErr(errs, tools.RegisterCreateLanguage(registry, worldSvc, worldSvc, embedder))

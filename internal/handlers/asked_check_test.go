@@ -7,6 +7,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
 )
 
@@ -16,6 +17,7 @@ func TestAskedCheckNeverShowsTheDC(t *testing.T) {
 		details               map[string]any
 	}{
 		{"request_check", `{"kind":"ability-check","ability":"dexterity","skill":"stealth","dc":17,"reason":"Slip past"}`, "waiting", map[string]any{"reason": "Slip past"}},
+		{"request_check", `{"kind":"ability-check","ability":"dexterity","skill":"stealth","dc":17,"reason":"Slip past","gear":"Costume","disadvantage":"the creaking boards"}`, "waiting", map[string]any{"reason": "Slip past", "circumstances": []string{"Disadvantage: the creaking boards", "You use: Costume"}}},
 		{"asked_check", `{"kind":"ability-check","ability":"dexterity","skill":"stealth","rolled":false}`, "not rolled", map[string]any{}},
 		{"asked_check", `{"kind":"ability-check","ability":"dexterity","skill":"stealth","rolled":true,"success":true,"total":19}`, "success", map[string]any{"total": 19}},
 		{"asked_check", `{"kind":"ability-check","ability":"dexterity","skill":"stealth","rolled":true,"success":false}`, "failure", map[string]any{}},
@@ -35,8 +37,8 @@ func TestAskedCheckToAPI(t *testing.T) {
 	if askedCheckToAPI(nil) != nil {
 		t.Fatal("nothing was asked")
 	}
-	asked := game.AskedCheck{Kind: "saving-throw", Ability: "wisdom", DC: 13, Reason: "Resist"}
-	if got := askedCheckToAPI(&asked); got.Status != api.AskedCheckWaiting || got.Total != nil || got.Label != "Wisdom saving throw" {
+	asked := game.AskedCheck{Kind: "saving-throw", Ability: "wisdom", DC: 13, Reason: "Resist", Circumstances: srd521.Circumstances{Against: "charmed"}}
+	if got := askedCheckToAPI(&asked); !reflect.DeepEqual(got.Circumstances, []string{"It is against the Charmed condition"}) || got.Status != api.AskedCheckWaiting || got.Total != nil || got.Label != "Wisdom saving throw" {
 		t.Errorf("waiting: %+v", got)
 	}
 	asked.Rolled, asked.Total = true, 8

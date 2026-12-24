@@ -441,7 +441,12 @@ const HuntersMarkSource = prefix + "spells/hunters-mark"
 // HuntersMarkMarks reports a live Hunter's Mark (the caster's saved
 // Concentration) on the creature at campaign second now.
 func HuntersMarkMarks(c *Concentration, target string, now int) bool {
-	return c != nil && c.Spell == HuntersMarkSpell && c.StartedAt <= now && now < c.ExpiresAt && len(c.RecipientIDs) == 1 && c.RecipientIDs[0] == target
+	return HuntersMarkLive(c, now) && c.RecipientIDs[0] == target
+}
+
+// HuntersMarkLive reports a live Hunter's Mark on any creature.
+func HuntersMarkLive(c *Concentration, now int) bool {
+	return c != nil && c.Spell == HuntersMarkSpell && c.StartedAt <= now && now < c.ExpiresAt && len(c.RecipientIDs) == 1
 }
 
 // RollHuntersMark rolls the extra 1d6 Force damage of one attack roll that hit

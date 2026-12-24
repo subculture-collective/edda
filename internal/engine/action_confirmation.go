@@ -2477,7 +2477,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage, Precipitation: prepared.SceneWeather.CheckMode()}, srd521.Difficulty{}, dice)
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "perception", Senses: srd521.CheckSenses{Sight: true}, Guidance: guidance, Enhanced: enhanced, Disadvantage: prepared.Sight.Circumstance == combat.SightDisadvantage, Precipitation: prepared.SceneWeather.CheckMode()}, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -2514,12 +2514,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			pack = cast != ""
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill, SpectralPack: pack, Bless: bless, Burst: prepared.Burst != nil, Guidance: guidance, Enhanced: enhanced, Conditions: &conditions, Disadvantage: preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" && srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil, Precipitation: func() string {
-			if preview.Intent.Kind == srd521.AbilityCheck && preview.Intent.Skill == "perception" {
-				return prepared.SceneWeather.CheckMode()
-			}
-			return ""
-		}()}, srd521.Difficulty{}, dice)
+		roll := srd521.Check{Kind: preview.Intent.Kind, Ability: preview.Intent.Ability, Skill: preview.Intent.Skill}
+		if prepared.Ruled != nil {
+			roll = *prepared.Ruled
+		}
+		roll.SpectralPack, roll.Bless, roll.Burst, roll.Guidance, roll.Enhanced, roll.Conditions = pack, bless, prepared.Burst != nil, guidance, enhanced, &conditions
+		if roll.Kind == srd521.AbilityCheck && roll.Skill == "perception" {
+			roll.Disadvantage = srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil
+			roll.Precipitation = prepared.SceneWeather.CheckMode()
+		}
+		resolution, err := srd521.ResolveCheck(sheet, roll, srd521.Difficulty{}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -2545,6 +2549,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		for _, source := range check.AdvantageFrom {
 			narrative += fmt.Sprintf(" Advantage from %s.", source)
+		}
+		if prepared.Ruled != nil {
+			for _, reason := range prepared.Ruled.Ruling.Disadvantage {
+				narrative += fmt.Sprintf(" Disadvantage from %s.", reason)
+			}
 		}
 		if check.Burst > 0 {
 			narrative += fmt.Sprintf(" Burst of Ingenuity added %d.", check.Burst)

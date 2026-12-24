@@ -44,12 +44,17 @@ func askedCheckNotice(applied []engine.AppliedToolCall) string {
 		Ability string `json:"ability"`
 		Skill   string `json:"skill"`
 		Reason  string `json:"reason"`
+		srd521.Circumstances
 	}
 	if !storyResult(applied, domain.RequestCheckTool, &asked) || asked.Kind == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s: %s. Type /roll to prepare it, or write something else and the story goes on without it.",
-		srd521.CheckLabel(asked.Kind, asked.Ability, asked.Skill), strings.TrimRight(asked.Reason, "."))
+	said := strings.TrimRight(asked.Reason, ".") + "."
+	for _, line := range asked.Lines() {
+		said += " " + line + "."
+	}
+	return fmt.Sprintf("%s: %s Type /roll to prepare it, or write something else and the story goes on without it.",
+		srd521.CheckLabel(asked.Kind, asked.Ability, asked.Skill), said)
 }
 
 // stagedFightNotice tells the player about the fight a story turn put in front
@@ -219,6 +224,11 @@ func (a *App) updateRoll(msg tea.Msg) (tea.Cmd, bool) {
 		text := "Preview only: " + srd521.CheckLabel(intent.Kind, intent.Ability, intent.Skill)
 		if msg.preview.Modifier != nil {
 			text += fmt.Sprintf(" at %+d", msg.preview.Modifier.Value)
+		}
+		for _, option := range msg.preview.Options {
+			if option != "ordinary" {
+				text += ". " + strings.TrimRight(option, ".")
+			}
 		}
 		a.systemSay(text + ". /confirm-roll to roll; /cancel-roll to dismiss.")
 		return nil, true

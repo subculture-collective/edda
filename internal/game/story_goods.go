@@ -468,11 +468,7 @@ func (s *StoryService) TakeItem(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
-	listed, _ := srd521.EquipmentNamed(loss.Name)
-	items = slices.DeleteFunc(items, func(i carriedItem) bool {
-		return srd521.EquipmentNameKey(i.name) != srd521.EquipmentNameKey(loss.Name) && (listed.Identity == "" || i.identity.Identity != listed.Identity)
-	})
-	if len(items) == 0 {
+	if items = itemsNamed(items, loss.Name); len(items) == 0 {
 		return nil, fmt.Errorf("the character has nothing called %q; use the name in their inventory", loss.Name)
 	}
 	kept, err := s.keptItems(ctx, campaign, actor, items)

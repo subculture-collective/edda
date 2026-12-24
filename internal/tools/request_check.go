@@ -5,15 +5,24 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
 )
 
 // RequestCheckToolName asks the player for one ability check or saving throw.
 const RequestCheckToolName = domain.RequestCheckTool
+
+// CheckJudge compares what the storyteller says about a check with the
+// character's records.
+type CheckJudge interface {
+	// JudgeCheck says what the records don't allow.
+	JudgeCheck(ctx context.Context, campaign, actor uuid.UUID, check srd521.Check, said srd521.Circumstances) error
+}
 
 // checkReasonLimit keeps the reason short enough for a client's check card.
 const checkReasonLimit = 200
@@ -49,6 +58,28 @@ func RequestCheckTool() llm.Tool {
 					"type":        "string",
 					"description": "What the character is trying to do or avoid, in a few words. The player sees it, so give away nothing hidden.",
 				},
+				"involves": map[string]any{
+					"type":        "array",
+					"items":       map[string]any{"type": "string", "enum": srd521.CheckInvolves()},
+					"description": "For an ability check: every one of these it involves. sight or hearing when it can't be done without that sense. examining-within-1-foot for a close look at something. dealing-with-dwarves also covers duergar. finding-marked-quarry for finding the creature under the character's Hunter's Mark. The sheet applies what the character's items, spells and conditions do for it.",
+				},
+				"against": map[string]any{
+					"type":        "string",
+					"enum":        srd521.SaveAgainst(),
+					"description": "For a saving throw: the condition it avoids or ends, if it is one of these.",
+				},
+				"gear": map[string]any{
+					"type":        "string",
+					"description": "The name of one item in the inventory that the character uses for it, such as a tool, a Crowbar, a Map or a Book. The sheet applies the item's own rule and the tool proficiency, so don't give Advantage for it.",
+				},
+				"advantage": map[string]any{
+					"type":        "string",
+					"description": "Give it Advantage for what in the scene helps, named in a few words, such as \"a friend's steady hands on the ladder\". The player sees it.",
+				},
+				"disadvantage": map[string]any{
+					"type":        "string",
+					"description": "Give it Disadvantage for what in the scene hinders, named in a few words, such as \"the icy ledge\". The player sees it.",
+				},
 			},
 			"required":             []string{"kind", "dc", "reason"},
 			"additionalProperties": false,
@@ -56,12 +87,15 @@ func RequestCheckTool() llm.Tool {
 	}
 }
 
-// RegisterRequestCheck registers the request_check tool and handler.
-func RegisterRequestCheck(reg *Registry) error {
-	return reg.Register(RequestCheckTool(), requestCheck)
+// RegisterRequestCheck registers the request_check tool and handler. Without a
+// judge a check has no circumstances.
+func RegisterRequestCheck(reg *Registry, judge CheckJudge) error {
+	return reg.Register(RequestCheckTool(), func(ctx context.Context, args map[string]any) (*ToolResult, error) {
+		return requestCheck(ctx, args, judge)
+	})
 }
 
-func requestCheck(ctx context.Context, args map[string]any) (*ToolResult, error) {
+func requestCheck(ctx context.Context, args map[string]any, judge CheckJudge) (*ToolResult, error) {
 	actor, ok := CurrentPlayerCharacterIDFromContext(ctx)
 	if !ok {
 		return nil, errors.New("request_check requires current player character id in context")
@@ -98,19 +132,66 @@ func requestCheck(ctx context.Context, args map[string]any) (*ToolResult, error)
 	case !slices.Contains(srd521.AbilityNames(), ability):
 		return nil, errors.New("name a skill or one of the six abilities")
 	}
-	return &ToolResult{
-		Success: true,
-		Data: map[string]any{
-			"actor_id": actor.String(),
-			"kind":     kind,
-			"ability":  ability,
-			"skill":    skill,
-			"dc":       dc,
-			"reason":   reason,
-			"next":     "The player has not rolled yet. End your reply at the moment of the attempt and leave its outcome open.",
-		},
-		Narrative: "The player is asked to roll.",
-	}, nil
+	data := map[string]any{
+		"actor_id": actor.String(),
+		"kind":     kind,
+		"ability":  ability,
+		"skill":    skill,
+		"dc":       dc,
+		"reason":   reason,
+		"next":     "The player has not rolled yet. End your reply at the moment of the attempt and leave its outcome open.",
+	}
+	said, err := circumstances(args)
+	if err != nil {
+		return nil, err
+	}
+	if said.Any() {
+		if err := said.Validate(kind); err != nil {
+			return nil, err
+		}
+		campaign, ok := CurrentCampaignIDFromContext(ctx)
+		if !ok || judge == nil {
+			return nil, errors.New("this game plays no circumstances of a check: leave them out")
+		}
+		if err := judge.JudgeCheck(ctx, campaign, actor, srd521.Check{Kind: kind, Ability: ability, Skill: skill}, said); err != nil {
+			return nil, err
+		}
+		for key, value := range map[string]string{"against": said.Against, "gear": said.Gear, "advantage": said.Advantage, "disadvantage": said.Disadvantage} {
+			if value != "" {
+				data[key] = value
+			}
+		}
+		if len(said.Involves) > 0 {
+			data["involves"] = said.Involves
+		}
+	}
+	return &ToolResult{Success: true, Data: data, Narrative: "The player is asked to roll."}, nil
+}
+
+// circumstances reads what the storyteller says about a check beside its DC.
+func circumstances(args map[string]any) (srd521.Circumstances, error) {
+	said := srd521.Circumstances{Against: optionalText(args, "against")}
+	for key, into := range map[string]*string{"gear": &said.Gear, "advantage": &said.Advantage, "disadvantage": &said.Disadvantage} {
+		*into = strings.TrimSpace(optionalText(args, key))
+	}
+	raw, given := args["involves"]
+	if !given || raw == nil {
+		return said, nil
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return said, errors.New("involves must be a list")
+	}
+	for _, value := range list {
+		what, ok := value.(string)
+		if !ok {
+			return said, errors.New("involves must be a list of names")
+		}
+		if !slices.Contains(said.Involves, what) {
+			said.Involves = append(said.Involves, what)
+		}
+	}
+	return said, nil
 }
 
 func optionalText(args map[string]any, key string) string {

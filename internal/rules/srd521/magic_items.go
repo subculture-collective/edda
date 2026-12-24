@@ -70,8 +70,11 @@ type wornEffect struct {
 	skill              string
 	// raise adds to ability, to a maximum of 20.
 	raise int
-	// advantage are the skills it gives Advantage on, Initiative or sight.
+	// advantage are the skills it gives Advantage on, Initiative, or what a check
+	// involves. athletics is a bonus to Strength (Athletics) checks to climb or
+	// swim.
 	advantage []string
+	athletics int
 	// darkvision adds feet to the wearer's, sight is a Darkvision of its own,
 	// truesight a Truesight and swim a Swim Speed. climbs and swims say that Speed
 	// is equal to the wearer's own.
@@ -639,7 +642,8 @@ func setAsideWornItems(sheet *CharacterSheet) {
 		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
 	}
 	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
-	sheet.checkBonus, sheet.itemAdvantage, sheet.itemSave, sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = nil, nil, nil, "", false, false
+	sheet.checkBonus, sheet.itemAdvantage, sheet.itemBonus, sheet.itemSave = nil, nil, nil, nil
+	sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = "", false, false
 	sheet.striding, sheet.mending, sheet.bows = false, "", Term{}
 	sheet.Capabilities = slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return fromWorn(c.SourceID) })
 	sheet.Senses = slices.DeleteFunc(slices.Clone(sheet.Senses), func(s SheetSense) bool { return s.ID == TruesightSense && fromWorn(s.Source) })

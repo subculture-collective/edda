@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AskedCheck, PendingCharge, SheetOffer, StagedFight } from '../../api/types';
 import { formatCoinValue } from '../../lib/coins';
@@ -8,6 +8,7 @@ interface StoryCardProps {
   readonly name: string;
   readonly title: string;
   readonly detail: string;
+  readonly notes?: readonly string[];
   readonly hint?: string;
   readonly button: string;
   readonly disabled: boolean;
@@ -17,7 +18,8 @@ interface StoryCardProps {
 }
 
 // What the story waits for the player to do on the sheet.
-function StoryCard({ name, title, detail, hint, button, disabled, expanded, onAct, children }: StoryCardProps): ReactNode {
+function StoryCard({ name, title, detail, notes, hint, button, disabled, expanded, onAct, children }: StoryCardProps): ReactNode {
+  const notesID = useId();
   return (
     <section aria-label={name} className="flex flex-none flex-wrap items-center justify-between gap-x-3 gap-y-2 border-2 border-gold/30 bg-charcoal px-4 py-2 text-sm">
       <div role="status" className="min-w-0 flex-1 basis-40">
@@ -25,9 +27,10 @@ function StoryCard({ name, title, detail, hint, button, disabled, expanded, onAc
         <p className="wrap-break-word text-champagne/80">{detail}</p>
         {hint ? <p className="hidden text-xs text-pewter sm:block">{hint}</p> : null}
       </div>
-      <button type="button" className="hud-btn hud-btn-primary min-h-11 shrink-0" disabled={disabled} aria-expanded={expanded} onClick={onAct}>
+      <button type="button" className="hud-btn hud-btn-primary min-h-11 shrink-0" disabled={disabled} aria-expanded={expanded} aria-describedby={notes?.length ? notesID : undefined} onClick={onAct}>
         {button}
       </button>
+      {notes?.length ? <p id={notesID} className="basis-full wrap-break-word text-xs text-champagne/80 sm:text-sm">{notes.map(note => `${note}.`).join(' ')}</p> : null}
       {children}
     </section>
   );
@@ -50,6 +53,7 @@ export function AskedCheckCard({ asked, disabled, onRoll, onContinue }: AskedChe
       name="Check for the story"
       title={waiting ? asked.label : `${asked.label}: ${outcome}`}
       detail={asked.reason}
+      notes={waiting ? asked.circumstances : undefined}
       hint={waiting ? 'Or write something else, and the story goes on without this roll.' : undefined}
       button={waiting ? 'Roll for it' : 'Continue'}
       disabled={disabled}

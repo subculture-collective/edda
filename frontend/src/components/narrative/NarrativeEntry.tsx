@@ -185,7 +185,7 @@ if (event.type === 'srd_light' && event.details.receipt) return <LightReceipt re
     return <SkillCheckBadge event={event} />;
   }
   if (event.type === 'request_check' || event.type === 'asked_check') {
-    const detail = event.type === 'request_check' ? stringDetail(event.details.reason) : numberDetail(event.details.total) === undefined ? undefined : `total ${event.details.total}`;
+    const detail = event.type === 'request_check' ? [stringDetail(event.details.reason), ...stringList(event.details.circumstances)].filter(Boolean).join(' · ') : numberDetail(event.details.total) === undefined ? undefined : `total ${event.details.total}`;
     return <p className="border border-pewter/25 px-3 py-2 text-xs text-champagne/80">{event.type === 'request_check' ? `${event.label} asked for` : `${event.label}: ${event.outcome}`}{detail ? ` · ${detail}` : ''}</p>;
   }
 
@@ -243,6 +243,10 @@ function formatCheckMath(values: { roll?: number; modifier?: number; total?: num
 
 function stringDetail(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter(item => typeof item === 'string') : [];
 }
 
 function numberDetail(value: unknown): number | undefined {

@@ -44,7 +44,7 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Belt of Giant Strength | yes | Strength 21 to 29 by its giant, unless it is higher |
 | Headband of Intellect | yes | Intelligence 19, unless it is higher |
 | Amulet of Health | yes | Constitution 19, unless it is higher ([Hit Points](#constitution-and-hit-points)) |
-| Belt of Dwarvenkind | yes | +2 to Constitution, up to 20, and you know Dwarvish. Unless you are a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition |
+| Belt of Dwarvenkind | yes | +2 to Constitution, up to 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks with dwarves and duergar when the story asks for one. Unless you are a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition |
 | Ring of Resistance | no | Resistance to its damage type |
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
@@ -60,11 +60,12 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks |
 | Boots of Striding and Springing | yes | no armor reduces your Speed, and one jump each turn ([below](#items-that-move-you)) |
 | Slippers of Spider Climbing | yes | a Climb Speed equal to your Speed, also on walls and ceilings |
-| Gloves of Swimming and Climbing | yes | a Climb Speed and a Swim Speed equal to your Speed |
+| Gloves of Swimming and Climbing | yes | a Climb Speed and a Swim Speed equal to your Speed, and +5 to Strength (Athletics) checks to climb or swim ([when the story asks for one](srd-5.2.1-story-turns.md#checks-the-story-asks-for)) |
 | Winged Boots, Wings of Flying | yes | a Fly Speed for up to an hour ([below](#items-with-a-lasting-effect)) |
 | Cloak of Invisibility, Ring of Invisibility | yes | the Invisible condition ([below](#items-with-a-lasting-effect)) |
 | Bracers of Archery | yes | proficiency with the Longbow and Shortbow, and +2 to damage rolls made with them |
 | Robe of Eyes | yes | Darkvision and Truesight out to 120 feet, and Advantage on Wisdom (Perception) checks that rely on sight |
+| Eyes of Minute Seeing | no | Darkvision within 1 foot, and Advantage on Intelligence (Investigation) checks to examine something that close when the story asks for one |
 | Eyes of the Eagle | no | Advantage on Wisdom (Perception) checks that rely on sight |
 | Gloves of Thievery | no | +5 to Dexterity (Sleight of Hand) checks |
 | Goggles of Night | no | Darkvision out to 60 feet, or 60 feet farther |
@@ -195,7 +196,7 @@ oil takes the time its description gives, which no fight leaves. `potions`
 
 | Potion or oil | What it gives | How long |
 |---|---|---|
-| Potion of Climbing | a Climb Speed equal to your Speed | 1 hour |
+| Potion of Climbing | a Climb Speed equal to your Speed, and Advantage on Strength (Athletics) checks to climb when the story asks for one | 1 hour |
 | Potion of Diminution | Reduce | 1d4 hours |
 | Potion of Growth | Enlarge | 10 minutes |
 | Potion of Flying | a Fly Speed equal to your Speed. A creature ruled to be in the air when it ends falls | 1 hour |
@@ -498,9 +499,12 @@ merged into a Wild Shape form.
 
 ## Limits
 
-- The Gloves of Swimming and Climbing's +5 to Strength (Athletics) checks isn't
-  played, because Edda has no check for climbing or swimming. A Light or a Daylight
-  spell doesn't blind the wearer of a Robe of Eyes.
+- What an item gives to checks of one purpose, such as climbing or dealing with
+  dwarves, counts only for a check
+  [the story asks for](srd-5.2.1-story-turns.md#checks-the-story-asks-for). A check
+  you make from the sheet by yourself has no purpose Edda knows. The beard of a Belt
+  of Dwarvenkind isn't played.
+- A Light or a Daylight spell doesn't blind the wearer of a Robe of Eyes.
 - The GM can rule a character's height only outside encounters, so a flight that ends
   in a fight makes nobody fall.
 - The Ring of Evasion isn't offered on saves in an encounter, on saves whose DC you
@@ -546,8 +550,6 @@ merged into a Wild Shape form.
   creature isn't played, except a Potion of Healing.
 - Drinking a second potion while the first still works doesn't roll on the Potion
   Miscibility table.
-- A Potion of Climbing's Advantage on checks to climb is told and not applied: Edda
-  has no check for climbing.
 - An Oil of Sharpness coats a single weapon. A stack of weapons and ammunition can't
   be coated. An Oil of Slipperiness can't be poured on the ground.
 - A Potion of Giant Strength does nothing for a Druid's Wild Shape form.

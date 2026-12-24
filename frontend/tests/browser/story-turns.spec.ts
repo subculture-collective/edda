@@ -4,7 +4,7 @@ import type { AskedCheck, SheetEconomy, StagedFight } from '../../src/api/types'
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 
-const climb: AskedCheck = { kind: 'ability-check', ability: 'strength', skill: 'athletics', label: 'Strength (Athletics) check', reason: 'Climb the wet wall before the watch turns', status: 'waiting' };
+const climb: AskedCheck = { kind: 'ability-check', ability: 'strength', skill: 'athletics', label: 'Strength (Athletics) check', reason: 'Climb the wet wall before the watch turns', circumstances: ['Advantage: a friend’s steady hands on the rope', 'You use: Rope'], status: 'waiting' };
 const turn = (narrative: string, turnNumber: number, events: unknown[] = []) => ({ narrative, turn_number: turnNumber, state_changes: [], resolution_events: events, combat_active: false, choices: [] });
 
 async function openStory(page: Page, asked: () => AskedCheck | undefined) {
@@ -36,7 +36,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         said.push(input);
         asked = said.length === 1 ? climb : undefined;
         socket.send(JSON.stringify({ type: 'result', timestamp, payload: said.length === 1
-          ? turn('Your fingers find the first wet stones.', 3, [{ type: 'request_check', label: climb.label, outcome: 'waiting', details: { reason: climb.reason } }])
+          ? turn('Your fingers find the first wet stones.', 3, [{ type: 'request_check', label: climb.label, outcome: 'waiting', details: { reason: climb.reason, circumstances: climb.circumstances } }])
           : turn('You swing over the parapet as the lantern turns away.', 5, [{ type: 'asked_check', label: climb.label, outcome: 'success', details: { total: 17 } }]) }));
       });
     });
@@ -48,6 +48,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const card = page.getByRole('region', { name: 'Check for the story' });
     await expect(card).toContainText('Strength (Athletics) check');
     await expect(card).toContainText('Climb the wet wall before the watch turns');
+    await expect(card).toContainText('Advantage: a friend’s steady hands on the rope. You use: Rope.');
     const roll = card.getByRole('button', { name: 'Roll for it', exact: true });
     await expect(roll).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('button', { name: 'Send action', exact: true })).toBeInViewport({ ratio: 1 });
@@ -61,6 +62,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(page.getByLabel('Saved action result')).toContainText('This is the roll the story asked for.');
     await page.getByRole('button', { name: 'Close details', exact: true }).click();
     await expect(card).toContainText('Strength (Athletics) check: success, total 17');
+    await expect(card).not.toContainText('Advantage');
     await card.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByText('You swing over the parapet as the lantern turns away.')).toBeVisible();
     await expect(card).toHaveCount(0);

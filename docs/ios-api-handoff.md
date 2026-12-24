@@ -401,6 +401,10 @@ turn takes it up:
 
 - `kind` is `ability-check` or `saving-throw`. `skill` is absent for a saving
   throw or a plain ability check.
+- `circumstances` lists what else the player knows about the check, one sentence
+  each without a full stop, such as `"Advantage: a friend's steady hands"` or
+  `"You use: Crowbar"`. It is absent when there is nothing. The prepared action's
+  `modifier` and `options` already count them.
 - To roll it, prepare and confirm a sheet action with the same `kind`,
   `ability` and `skill`. Confirm a saving throw with `target_id` set to the
   character's own ID.
@@ -409,7 +413,7 @@ turn takes it up:
 - The DC is never sent.
 
 The turn that asks has a `request_check` resolution event (`outcome` is
-`waiting`, `details.reason`). The turn that takes it up has an `asked_check`
+`waiting`, `details.reason`, and `details.circumstances` when there are any). The turn that takes it up has an `asked_check`
 event (`outcome` is `success`, `failure` or `not rolled`, `details.total`).
 
 A turn the character can't take returns `409` with `error`, or an `error`

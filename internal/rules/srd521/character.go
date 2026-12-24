@@ -113,9 +113,12 @@ type CharacterSheet struct {
 	pastHalfCover bool
 	// checkBonus are the bonuses worn magic items add to every ability check, which
 	// Skills already hold. itemAdvantage names the item behind each roll with
-	// Advantage, and itemSave behind each save to avoid or end a condition. noCritical, lightArmor and trainedArmor are worn_effects.go's.
+	// Advantage, itemBonus what one adds to a check for what it involves, and
+	// itemSave the item behind each save to avoid or end a condition. noCritical,
+	// lightArmor and trainedArmor are worn_effects.go's.
 	checkBonus               []Term
 	itemAdvantage, itemSave  map[string]Term
+	itemBonus                map[string]Term
 	noCritical               string
 	lightArmor, trainedArmor bool
 	// striding boots let no armor reduce Speed. mending is the source of the item

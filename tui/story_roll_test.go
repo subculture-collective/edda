@@ -61,13 +61,13 @@ func TestTUIRollsTheAskedCheck(t *testing.T) {
 	// The request appears once the narration that leads to it is complete.
 	m.waiting = true
 	update(turnProcessedMsg{result: &engine.TurnResult{Narrative: "The beam cracks.", AppliedToolCalls: []engine.AppliedToolCall{
-		{Tool: domain.RequestCheckTool, Result: json.RawMessage(`{"kind":"saving-throw","ability":"dexterity","dc":13,"reason":"Dodge the falling beam."}`)},
+		{Tool: domain.RequestCheckTool, Result: json.RawMessage(`{"kind":"saving-throw","ability":"dexterity","dc":13,"reason":"Dodge the falling beam.","advantage":"the warning shout"}`)},
 	}}})
 	if strings.Contains(a.narrativeView().View(), "Dodge the falling beam") {
 		t.Fatal("the request came before its narration")
 	}
 	update(narrativeStreamDoneMsg{})
-	shows("Dexterity saving throw: Dodge the falling beam. Type /roll to prepare it")
+	shows("Dexterity saving throw: Dodge the falling beam. Advantage: the warning shout. Type /roll to prepare it")
 	if strings.Contains(a.narrativeView().View(), "13") {
 		t.Fatal("the DC was shown")
 	}
