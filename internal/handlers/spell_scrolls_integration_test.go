@@ -76,82 +76,87 @@ func scrollTable(t *testing.T, class string, fight bool) sceneTable {
 // same spell cast by the same character who has it prepared and holds its
 // components. Only what pays for it differs. Each available casting then
 // confirms: it uses up the scroll and spends no slot.
-func TestIntegrationSpellScrollsCastLikePreparedSpells(t *testing.T) { compareScrolls(t, false) }
-func TestIntegrationSpellScrollsCastLikePreparedSpellsInAFight(t *testing.T) {
-	compareScrolls(t, true)
-}
+//
+// Each class has tests of its own, so that they run on different CI runners.
+func TestIntegrationWizardSpellScrolls(t *testing.T)          { compareScrolls(t, "wizard", false) }
+func TestIntegrationClericSpellScrolls(t *testing.T)          { compareScrolls(t, "cleric", false) }
+func TestIntegrationDruidSpellScrolls(t *testing.T)           { compareScrolls(t, "druid", false) }
+func TestIntegrationWarlockSpellScrolls(t *testing.T)         { compareScrolls(t, "warlock", false) }
+func TestIntegrationPaladinSpellScrolls(t *testing.T)         { compareScrolls(t, "paladin", false) }
+func TestIntegrationBardSpellScrolls(t *testing.T)            { compareScrolls(t, "bard", false) }
+func TestIntegrationSorcererSpellScrolls(t *testing.T)        { compareScrolls(t, "sorcerer", false) }
+func TestIntegrationRangerSpellScrolls(t *testing.T)          { compareScrolls(t, "ranger", false) }
+func TestIntegrationWizardSpellScrollsInAFight(t *testing.T)  { compareScrolls(t, "wizard", true) }
+func TestIntegrationClericSpellScrollsInAFight(t *testing.T)  { compareScrolls(t, "cleric", true) }
+func TestIntegrationDruidSpellScrollsInAFight(t *testing.T)   { compareScrolls(t, "druid", true) }
+func TestIntegrationWarlockSpellScrollsInAFight(t *testing.T) { compareScrolls(t, "warlock", true) }
+func TestIntegrationPaladinSpellScrollsInAFight(t *testing.T) { compareScrolls(t, "paladin", true) }
 
-func compareScrolls(t *testing.T, fight bool) {
-	tried := map[string]bool{}
-	// A casting that another class already confirmed is only compared.
+func compareScrolls(t *testing.T, class string, fight bool) {
+	// A spell that is also on the list of a class before this one is only
+	// compared: that class confirms it.
 	classes := []string{"wizard", "cleric", "druid", "warlock", "paladin", "bard", "sorcerer", "ranger"}
-	if fight {
-		classes = classes[:5]
-	}
-	for _, class := range classes {
-		t.Run(class, func(t *testing.T) {
-			s := scrollTable(t, class, fight)
-			before := s.resources()
-			compared, cast := 0, 0
-			for _, listed := range srd521.ClassSpellList(class) {
-				spell, ok := srd521.CohortSpellByID(listed.ID)
-				if !ok || srd521.ItemCastGap(listed.ID) != "" {
-					continue
-				}
-				if !srd521.SpellOnClassList(class, spell.ID) {
-					t.Errorf("%s is not on the %s list a scroll reads", spell.ID, class)
-				}
-				scroll := s.scrollOf(spell.ID, spell.Level)
-				entries := []string{spell.ID}
-				for _, c := range srd521.ItemCastChoices(spell.ID) {
-					entries = append(entries, spell.ID+":"+c.ID)
-				}
-				if spell.ChoiceRequired() {
-					entries = entries[1:]
-				}
-				read := map[string]*game.ActionPreview{}
-				for _, entry := range entries {
-					read[entry] = s.previewIntent(scrollIntent(entry, scroll))
-					if read[entry].Available && !tried[entry] {
-						tried[entry] = true
-						cast++
-						s.tryScroll(read[entry], scroll)
-					}
-				}
-				// A Warlock has no slot above level 5.
-				slot := spell.Level
-				if class == "warlock" && slot > 0 {
-					if slot = 5; spell.Level > slot {
-						continue
-					}
-				}
-				s.kept = map[string]bool{}
-				s.hold(spell.ID)
-				if spell.ID == srd521.WardingBondSpell {
-					// The one component worn rather than held.
-					s.item(srd521.PlatinumRingID, fmt.Sprintf(`{"srd521_id":%q,"value_gp":%d}`, srd521.PlatinumRingID, srd521.PlatinumRingMinGP), true)
-				}
-				for _, entry := range entries {
-					own := s.previewIntent(castIntent(entry, slot))
-					// The scroll itself can't be the object that Light touches.
-					own.Targets = slices.DeleteFunc(own.Targets, func(o game.ActionTarget) bool { return o.ID == scroll })
-					got := read[entry]
-					compared++
-					if got.Available != own.Available || got.Reason != own.Reason || slot == spell.Level && !reflect.DeepEqual(got.Targets, own.Targets) {
-						t.Errorf("%s:\n scroll %v %q %d targets\n own    %v %q %d targets", entry, got.Available, got.Reason, len(got.Targets), own.Available, own.Reason, len(own.Targets))
-					}
-					if got.Available && (!slices.Contains(got.Costs, game.ActionCost{ResourceID: "item:" + scroll.String(), Amount: 1}) || len(got.Costs) != 2) {
-						t.Errorf("%s costs %+v", entry, got.Costs)
-					}
-				}
-				s.exec(`DELETE FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'=$2`, s.actor, srd521.PlatinumRingID)
+	classes = classes[:slices.Index(classes, class)]
+	s := scrollTable(t, class, fight)
+	before := s.resources()
+	compared, cast := 0, 0
+	for _, listed := range srd521.ClassSpellList(class) {
+		spell, ok := srd521.CohortSpellByID(listed.ID)
+		if !ok || srd521.ItemCastGap(listed.ID) != "" {
+			continue
+		}
+		if !srd521.SpellOnClassList(class, spell.ID) {
+			t.Errorf("%s is not on the %s list a scroll reads", spell.ID, class)
+		}
+		tried := slices.ContainsFunc(classes, func(c string) bool { return srd521.SpellOnClassList(c, spell.ID) })
+		scroll := s.scrollOf(spell.ID, spell.Level)
+		entries := []string{spell.ID}
+		for _, c := range srd521.ItemCastChoices(spell.ID) {
+			entries = append(entries, spell.ID+":"+c.ID)
+		}
+		if spell.ChoiceRequired() {
+			entries = entries[1:]
+		}
+		read := map[string]*game.ActionPreview{}
+		for _, entry := range entries {
+			read[entry] = s.previewIntent(scrollIntent(entry, scroll))
+			if read[entry].Available && !tried {
+				cast++
+				s.tryScroll(read[entry], scroll)
 			}
-			if after := s.resources(); after != before {
-				t.Errorf("resources: %s\nbefore: %s", after, before)
+		}
+		// A Warlock has no slot above level 5.
+		slot := spell.Level
+		if class == "warlock" && slot > 0 {
+			if slot = 5; spell.Level > slot {
+				continue
 			}
-			t.Logf("%d castings compared, %d confirmed", compared, cast)
-		})
+		}
+		s.kept = map[string]bool{}
+		s.hold(spell.ID)
+		if spell.ID == srd521.WardingBondSpell {
+			// The one component worn rather than held.
+			s.item(srd521.PlatinumRingID, fmt.Sprintf(`{"srd521_id":%q,"value_gp":%d}`, srd521.PlatinumRingID, srd521.PlatinumRingMinGP), true)
+		}
+		for _, entry := range entries {
+			own := s.previewIntent(castIntent(entry, slot))
+			// The scroll itself can't be the object that Light touches.
+			own.Targets = slices.DeleteFunc(own.Targets, func(o game.ActionTarget) bool { return o.ID == scroll })
+			got := read[entry]
+			compared++
+			if got.Available != own.Available || got.Reason != own.Reason || slot == spell.Level && !reflect.DeepEqual(got.Targets, own.Targets) {
+				t.Errorf("%s:\n scroll %v %q %d targets\n own    %v %q %d targets", entry, got.Available, got.Reason, len(got.Targets), own.Available, own.Reason, len(own.Targets))
+			}
+			if got.Available && (!slices.Contains(got.Costs, game.ActionCost{ResourceID: "item:" + scroll.String(), Amount: 1}) || len(got.Costs) != 2) {
+				t.Errorf("%s costs %+v", entry, got.Costs)
+			}
+		}
+		s.exec(`DELETE FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'=$2`, s.actor, srd521.PlatinumRingID)
 	}
+	if after := s.resources(); after != before {
+		t.Errorf("resources: %s\nbefore: %s", after, before)
+	}
+	t.Logf("%d castings compared, %d confirmed", compared, cast)
 }
 
 // resources are the caster's spell slots and feature uses.
