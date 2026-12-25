@@ -113,7 +113,7 @@ func (p *CohortPlan) thornsOption(dc int) string {
 func (b *sceneBuilder) thornFields(form *SceneForm, creatures []SceneOption, was *StormRuling) {
 	others := slices.DeleteFunc(slices.Clone(creatures), func(o SceneOption) bool { return o.ID == b.pc.ID.String() })
 	feet := max(was.Feet, 10)
-	form.Help += fmt.Sprintf(" The thorns look like natural ground. They deal 2d4 Piercing damage for every 5 feet that a creature travels over them, and none to one that stands still, jumps over them or flies.")
+	form.Help += " The thorns look like natural ground. They deal 2d4 Piercing damage for every 5 feet that a creature travels over them, and none to one that stands still, jumps over them or flies."
 	form.Fields = append(form.Fields,
 		SceneField{ID: fieldWalks, Within: fieldInside, Label: "Who travels over the thorns in those 6 seconds, on foot, pushed or carried along the ground", Kind: SceneMany, Options: creatures, Value: idStrings(was.Walks)},
 		SceneField{ID: fieldFeet, Label: "How many feet each of them travels over the thorns", Kind: SceneNumber, Min: 5, Max: srd521.ThornFeetMost, Value: []string{strconv.Itoa(feet)}},

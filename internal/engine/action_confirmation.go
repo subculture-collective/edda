@@ -2874,7 +2874,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			for _, actor := range encounter.Actors {
 				if actor.Player {
-					actor.Conditions.Instances = append(slices.Clone(actor.Conditions.Instances), kept...)
+					actor.Instances = append(slices.Clone(actor.Instances), kept...)
 				}
 				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {

@@ -260,8 +260,8 @@ origin; it adds to Dexterity saves only.
 | Lesser Restoration | A Bonus Action: each instance of the chosen condition on the caster or a character within touch is its own target, and exactly that instance ends. Other instances and conditions stay. |
 | Fog Cloud | Concentration up to 1 hour. In an encounter it is a zone whose Heavily Obscured area the [sight rule](#obscured-areas-and-sight) reads. It deals nothing and is no Difficult Terrain. `fog-cloud:disperse` ends it only for a `srd521_strong_wind` ruling that names this cast, and spends no action. |
 | Sleep | In a fight, and [outside one](#held-spells). The chosen creatures save (Wisdom); one that doesn't sleep or is immune to Exhaustion succeeds without rolling. A failure is Incapacitated until the end of its next turn, then it saves again; a second failure makes it Unconscious (and Prone) for the duration. Damage ends it on that creature, as does `sleep:shake` within 5 feet. Only Sleep's own condition instances end. |
-| Stinking Cloud | Concentration up to 1 minute; a Heavily Obscured 20-foot-radius Sphere, no damage and no Difficult Terrain. A creature ruled inside that starts its turn there makes a Constitution save or has a Poisoned instance from the spell until the end of that turn, and can't take an action or a Bonus Action. It may still move and take a Reaction. A success leaves no condition. `stinking-cloud:disperse` works as Fog Cloud's. |
-| Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. When the encounter ends, no web's Restrained condition is handed back to the character. Fire in one 5-foot Cube of the webs is a ruling on the caster the model can't write (`srd521_web_fire`: `profile` `web-fire-v1`, `location_id`, `cast_id`, `cube_id`, `creatures`). The Cube burns for 1 round: a creature ruled in it takes 2d4 Fire damage once, as it starts its turn, and then the Cube burns away. The creatures ruled in it are out of the webs and no longer Restrained by them; the rest of the Web stays. No spell or attack sets webs alight by itself. |
+| Stinking Cloud | Concentration up to 1 minute; a Heavily Obscured 20-foot-radius Sphere, no damage and no Difficult Terrain. A creature ruled inside that starts its turn there makes a Constitution save or has a Poisoned instance from the spell until the end of that turn, and can't take an action or a Bonus Action. It may still move and take a Reaction. A success leaves no condition. Its turns [outside a fight](#riders-and-areas-outside-a-fight). `stinking-cloud:disperse` works as Fog Cloud's. |
+| Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. The webs also work [outside a fight](#riders-and-areas-outside-a-fight), and go on holding whom they hold when a fight ends. Fire in one 5-foot Cube of the webs is a ruling on the caster the model can't write (`srd521_web_fire`: `profile` `web-fire-v1`, `location_id`, `cast_id`, `cube_id`, `creatures`). The Cube burns for 1 round: a creature ruled in it takes 2d4 Fire damage once, as it starts its turn, and then the Cube burns away. The creatures ruled in it are out of the webs and no longer Restrained by them; the rest of the Web stays. No spell or attack sets webs alight by itself. |
 | Hold Person | In a fight, and [outside one](#held-spells). Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. A creature ruled `humanoid: false` is offered the same way; the cast spends the slot, rolls nothing and reads as a successful save, so the receipt never says why. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level. |
 | Ray of Sickness | A ranged spell attack within 60 feet: 2d8 Poison damage, 1d8 more for each slot level above 1. On a hit the target also has a Poisoned instance from the spell until the end of the caster's next turn (in an encounter). A miss does neither, and no saving throw is made. A creature immune to Poisoned takes the damage and no condition. |
 | Freedom of Movement | No Concentration; 1 hour. Willing creatures the caster touches (the caster and its owner's other characters, one more for each slot level above 4) get `srd521_freedom_of_movement` in their stats. While it is live: Difficult Terrain doesn't slow the creature in an encounter; a spell or other magical effect (a condition instance whose source is a spell) can neither give it Paralyzed or Restrained, and Ray of Frost's slow doesn't reduce its Speed; and in an encounter the Escape action's `free-movement` choice spends 5 feet of movement, with no check and no action, to leave a nonmagical Grappled or Restrained instance. A web is magical, so it is escaped by check alone. A Grappled creature's Speed is 0, so the 5 feet come from the Speed that leaving gives back, and only before the turn's other movement. The Swim Speed isn't modelled: Edda has no water movement. |
@@ -279,7 +279,7 @@ through this path. The Cleric fixture can be entitled to them too.
 | Circle of Death (6) | A 60-foot-radius Sphere at a ruled point within 150 feet, like Fireball. Constitution save, 8d8 Necrotic, half on a success; +2d8 for each slot level above 6. Every creature the ruling names is hit, friend or foe. Needs powder of crushed black pearl worth 500+ GP among the caster's items; it is not consumed. |
 | Color Spray (1) | A 15-foot Cone from the caster. Each creature ruled inside makes a Constitution save or has a Blinded instance from the spell until the end of the caster's next turn, through the shared condition adapter. It deals no damage. Outside an encounter no turn order ends it, so the receipt says so and nothing is saved, as for Ray of Sickness. |
 | Acid Arrow (2, Wizard only) | Encounter only. A ranged spell attack within 90 feet: 4d4 Acid now (a Critical Hit doubles it) and 2d4 Acid at the end of the target's next turn, saved as one pending event that records the slot. Each slot level above 2 adds 1d4 to both. A miss splashes for half of the initial damage and schedules nothing. Needs powdered rhubarb leaf (a focus covers it). The level 3 [Acid Arrow fixture](acid-arrow.md) is separate and still takes a level 2 slot only. |
-| Chill Touch | A melee spell attack against a creature within 5 feet: 1d10 Necrotic (2, 3 and 4 dice at total levels 5, 11 and 17). A hit also stops the target regaining Hit Points until the end of the caster's next turn; a healing spell cast on it in that time heals nothing. The block lasts only in an encounter. |
+| Chill Touch | A melee spell attack against a creature within 5 feet: 1d10 Necrotic (2, 3 and 4 dice at total levels 5, 11 and 17). A hit also stops the target regaining Hit Points until the end of the caster's next turn; a healing spell cast on it in that time heals nothing. [Outside a fight](#riders-and-areas-outside-a-fight) the block lasts 6 seconds. |
 | Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. With a `srd521_spell_chain` ruling the cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be in the prior creature's links, with a new attack and damage roll. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
 | Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. A target can also be a known object (`srd521_object`) the caster sees within 150 feet, or one in the first target's links: it has no Dexterity score, so it fails the save without a roll and takes the whole roll, as receipt text like Shatter's objects. |
 | Blindness/Deafness (2) | In a fight, and [outside one](#held-spells). A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
@@ -330,15 +330,15 @@ can be entitled to them too.
 | Finger of Death (7) | One creature the caster sees within 60 feet makes a Constitution save: 7d8 + 30 Necrotic, half on a success. A higher slot adds nothing. A Humanoid that it kills rises as the caster's [Zombie](summons.md#finger-of-death-1323). |
 | Freezing Sphere (6) | A 60-foot-radius Sphere at a ruled point within 300 feet. Constitution save, 10d6 Cold, half on a success; +1d6 for each slot level above 6. It can freeze water, and the caster can hold it back: see [Freezing Sphere](#freezing-sphere). |
 | Shatter (2) | A 10-foot-radius Sphere at a ruled point within 60 feet. Constitution save, 3d8 Thunder, half on a success; +1d8 for each slot level above 2. |
-| Sunburst (8) | A 60-foot-radius Sphere at a ruled point within 150 feet. Constitution save, 12d6 Radiant and Blinded for 1 minute on a failure, half damage and no condition on a success. In an encounter the Blinded instance is source-bound and the creature saves Constitution again at the end of each of its turns; a success ends only this instance. Outside an encounter no turn order ends it, so the receipt says so. |
-| Vitriolic Sphere (4) | A 20-foot-radius Sphere at a ruled point within 150 feet. Dexterity save: 10d4 Acid now and 5d4 Acid at the end of the creature's next turn on a failure; half of the first damage and nothing later on a success. +2d4 for each slot level above 4, to the first damage only. The later damage is a delayed event and needs an encounter that tracks the creature's turns; otherwise the receipt says it does not apply. |
+| Sunburst (8) | A 60-foot-radius Sphere at a ruled point within 150 feet. Constitution save, 12d6 Radiant and Blinded for 1 minute on a failure, half damage and no condition on a success. In an encounter the Blinded instance is source-bound and the creature saves Constitution again at the end of each of its turns; a success ends only this instance. [Outside a fight](#riders-and-areas-outside-a-fight) it saves every 6 seconds. |
+| Vitriolic Sphere (4) | A 20-foot-radius Sphere at a ruled point within 150 feet. Dexterity save: 10d4 Acid now and 5d4 Acid at the end of the creature's next turn on a failure; half of the first damage and nothing later on a success. +2d4 for each slot level above 4, to the first damage only. The later damage is a delayed event in an encounter. Outside a fight it follows at once. |
 | Hold Monster (5) | As Hold Person, for any creature, within 90 feet: Wisdom save or Paralyzed, Concentration up to 1 minute, a Wisdom save at the end of each of its turns that ends the spell on it. +1 creature for each slot level above 5. In a fight, and [outside one](#held-spells). |
 | Power Word Stun (8) | One creature the caster sees within 60 feet, with no save at first. At 150 Hit Points or fewer it gains a Stunned instance from the spell and saves Constitution at the end of each of its turns, a success ending only that instance; with more, its Speed is 0 until the start of the caster's next turn. The Hit Points are read from the saved creature and never appear in a receipt, though the two outcomes differ. In a fight, and [outside one](#held-spells). |
 | Magic Missile (1) | Three darts (+1 for each slot level above 1), each 1d4 + 1 Force, never missing and allowing no save, at creatures the caster sees within 120 feet. See [strikes](#darts-and-rays) below. |
 | Scorching Ray (2) | Three rays (+1 for each slot level above 2), each its own ranged spell attack within 120 feet for 2d6 Fire; a Critical Hit doubles that ray's dice. A higher slot adds rays, not damage. A ray at a creature an earlier ray brought to 0 Hit Points is spent with no effect. See [strikes](#darts-and-rays) below. |
 | Eldritch Blast (cantrip, Warlock) | One beam, two at character level 5, three at 11 and four at 17 (#1593). Each beam is its own ranged spell attack against a creature the caster sees within 120 feet for 1d10 Force; a Critical Hit doubles that beam's die, and the level adds beams, not dice. A beam at a creature an earlier beam brought to 0 Hit Points is spent with no effect. Objects are not offered. See [strikes](#darts-and-rays) below. |
 | Sorcerous Burst (cantrip, Sorcerer) | A ranged spell attack against a creature or object within 120 feet: 1d8 (2, 3 and 4 dice at total levels 5, 11 and 17) of a chosen type: `acid`, `cold`, `fire`, `lightning`, `poison`, `psychic` or `thunder`; the choice is required. Each d8 that shows an 8, including an extra one, lets the caster roll one more d8 and add it, up to the spellcasting modifier in extra dice for the whole cast; a Critical Hit rolls the dice twice first. An object takes the damage as receipt text only, as with Fire Bolt, and nothing ignites. |
-| Black Tentacles (4, Wizard) | A 20-foot square at a ruled point within 90 feet, Difficult Terrain; Concentration up to 1 minute; encounter only. Each creature ruled inside makes a Strength save (its modifier must be ruled) or takes 3d6 Bludgeoning and gains a Restrained instance from the spell. A creature saves once per turn when it enters the area or ends its turn there; on a failure it takes the damage again and, if not already held, is Restrained. The restraint ends with the spell or when the creature breaks free with a Strength (Athletics) check against the caster's save DC, as for Web and Entangle; the DC stays hidden. |
+| Black Tentacles (4, Wizard) | A 20-foot square at a ruled point within 90 feet, Difficult Terrain; Concentration up to 1 minute. Its turns [outside a fight](#riders-and-areas-outside-a-fight). Each creature ruled inside makes a Strength save (its modifier must be ruled) or takes 3d6 Bludgeoning and gains a Restrained instance from the spell. A creature saves once per turn when it enters the area or ends its turn there; on a failure it takes the damage again and, if not already held, is Restrained. The restraint ends with the spell or when the creature breaks free with a Strength (Athletics) check against the caster's save DC, as for Web and Entangle; the DC stays hidden. |
 
 ### Darts and rays
 
@@ -349,12 +349,11 @@ creatures for three darts is refused, since the source leaves the split to the
 caster. A client that picks only distinct creatures can therefore send one
 creature or one for each strike; the preview's `max_targets` is the strike count.
 
-**Not modelled.** Black Tentacles and the encounter part of Sunburst and
-Vitriolic Sphere exist only while an encounter tracks turns. Shatter's Construct Disadvantage and its damage to unworn,
+Shatter's Construct Disadvantage and its damage to unworn,
 unattended nonmagical objects come from the [third wave](#third-wave-of-sorcerer-and-wizard-spells)'s
-`construct` and `magical` rulings. A creature's escape from Black Tentacles
-is the player's own `escape` action; Edda's NPC does not try to break free.
-Magic Missile's Shield immunity has no model.
+`construct` and `magical` rulings.
+
+**Not modelled.** Magic Missile's Shield immunity.
 
 ## Phantasmal Killer
 
@@ -565,10 +564,7 @@ sight-based Perception checks is not read in encounters. Blindsight that
 sees through an area is not read yet; Truesight sees in Darkness, not through fog. Membership is the ruling,
 as for every zone.
 
-**Not modelled.** Outside encounters no turn order exists, so Ray of Frost's
-slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain,
-and every zone's later saves, Stinking Cloud's and Web's included, are not
-tracked there. A ranged spell attack outside an
+**Not modelled.** A ranged spell attack outside an
 encounter has no close-combat Disadvantage, since no foe is known. The damage
 areas reach creatures, the caster and the caster's own characters, except Ice
 Storm, whose two damage types need one damage instance and so reach creatures
@@ -632,8 +628,8 @@ cast adapters.
 | Goodberry | Ten separate `srd521_goodberry` items you carry, each lasting 24 hours uneaten from creation. Handing one over doesn't restart it. Eating one (#1060) is a Bonus Action that restores 1 Hit Point and a day's food. |
 | Find Traps | Learn that a trap is present and the general nature of its danger, never its place. Reads `srd521_trap` rulings (`trap-v1`: `actor_ids`, `location_id`, `distance_feet`, `line_of_sight`, `kind`, `danger`) within 120 feet in line of sight; a `natural` weakness is not a trap. A preview discloses nothing. |
 | Poison Spray | An attack cantrip like Fire Bolt: ranged spell attack within 30 feet, 1d12 Poison, more dice at total levels 5, 11 and 17. |
-| Entangle | Encounter only. A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web. A creature entering later is not restrained. |
-| Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. A creature ruled inside takes 2d4 Piercing damage for every 5 feet it travels on the ground, each step separately; standing there or being ruled in takes nothing. **Not played:** damage from jumps and pushes, damage outside encounters, and the Search to notice the camouflaged ground. |
+| Entangle | A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web, also [outside a fight](#riders-and-areas-outside-a-fight). A creature entering later is not restrained. |
+| Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. A creature ruled inside takes 2d4 Piercing damage for every 5 feet it travels on the ground, each step separately, also when it is pushed or dragged; standing there, being ruled in, jumping or flying takes nothing. [Outside a fight](#riders-and-areas-outside-a-fight) the storyteller says who walks over the thorns and who searches the ground first. |
 | Silence | An action or a Ritual (`silence:ritual`: 10 minutes longer, no slot). A ruled 20-foot-radius Sphere within 120 feet, concentration up to 10 minutes. The ruling's `creature_ids` and `object_ids` are those **entirely** inside: leave out anything only partly in. They have Immunity to Thunder damage, the creatures are Deafened, and none of them can cast a spell with a Verbal component, a roster foe included. Subtle Spell and spells without a Verbal component still work. A Cleric casts it the same way. **Not played:** sound that only passes through the Sphere. |
 | Conjure Animals | A level 3 slot or higher, concentration up to 10 minutes. The GM places the [spectral pack](gm-rulings.md#conjure-animals-spectral-pack) first. In an encounter, a creature ruled within 10 feet of the pack (`creature_ids` of the area ruling, `size_feet` 10) makes a Dexterity save when it is ruled in or ends its turn there, at most once a turn: 3d10 Slashing on a failure, none on a success, +1d10 for each slot level above 3. After you move on your turn, `conjure-animals:move-pack` moves the pack up to 30 feet, once a turn, with no action, to the destination the GM ruled; creatures the ruling names near the destination save then. A Blinded caster forces no save. `conjure-animals:spare-creature` and `conjure-animals:force-save` choose who saves, with no action. |
 | Conjure Woodland Beings | A level 4 slot or higher, concentration up to 10 minutes, a 10-foot Emanation (`creature_ids` of the area ruling). In an encounter, a creature makes a Wisdom save when it is ruled in or ends its turn there, at most once a turn: 5d8 Force, half on a success, +1d8 for each slot level above 4. A Blinded caster forces no save. `conjure-woodland-beings:spare-creature` and `conjure-woodland-beings:force-save` choose who saves. While the spell lasts, `combat-disengage:conjure-woodland-beings` takes Disengage with a Bonus Action (#1045); it spends the Bonus Action and nothing else, and needs the caster's own live concentration on the spell. The web action panel offers it; the TUI has no Disengage command. |
@@ -1786,6 +1782,77 @@ Limits:
 Tests: `held_spells_test.go`, `internal/combat/depart_test.go`,
 `internal/combat/spell_effects_test.go`, `held_spells_integration_test.go`,
 `turn_holds_integration_test.go` and `imprisonment_integration_test.go`.
+
+### Riders and areas outside a fight
+
+What a spell leaves on a creature for a round, and what a lasting area does on later turns,
+also works between fights (#2349 F02). Source: SRD 5.2.1 PDF pp. 113, 115, 128, 141, 157-158,
+162, 164-165, 167, 172 and 174, CC-BY-4.0; the timing outside a fight is an Edda adaptation.
+Code: `aftereffects.go`, `zone_holds.go` and `zone_turns.go` in `internal/rules/srd521` and
+`internal/engine`, and `internal/game/zone_turns.go`.
+
+**What a hit or a failed save leaves.** The caster's `stats.srd521_story_magic` keeps it
+under `held`, as for a [held spell](#held-spells). The storyteller reads it. It goes along
+into a fight that starts in time.
+
+| Spell | Outside a fight |
+|---|---|
+| Ray of Frost | 10 feet less Speed for 6 seconds. |
+| Shocking Grasp | No Opportunity Attacks for 6 seconds. |
+| Chill Touch | No healing for 6 seconds. A healing spell cast in that time heals nothing. |
+| Ray of Sickness | Poisoned for 6 seconds. |
+| Sunburst | Blinded for up to 1 minute, with a Constitution save every 6 seconds. |
+| Vitriolic Sphere | The later 5d4 Acid damage follows at once. |
+| Ice Storm | The ground is Difficult Terrain for 6 seconds, and in a fight that starts by then until the end of the caster's first turn. |
+
+Nobody can dispel or dismiss these.
+
+**What holds a creature.** Whoever Web, Entangle or Black Tentacles takes hold of is
+Restrained until it breaks free or the spell ends. Outside a fight it tries every 6 seconds
+with a Strength (Athletics) check against the caster's spell save DC. The checks are rolled at
+once, and nobody is told the second at which one succeeds. The hold moves into a fight and out
+of it. In a fight a foe that the area holds takes its action to break free when it has nobody
+to attack. A foe that no roll can free doesn't try.
+
+**The turns of an area.** Outside a fight the caster lets 6 seconds pass with
+`<spell>:next-turn`, without an action or a slot. Before each of them the storyteller says who
+is in the area, and each of those creatures meets it once.
+
+| Spell | What happens to whoever is there |
+|---|---|
+| Web | A Dexterity save, or Restrained. Whoever leaves the webs is free. Webs that nothing holds collapse on the first turn. |
+| Black Tentacles | A Strength save, or 3d6 Bludgeoning damage and Restrained. |
+| Stinking Cloud | A Constitution save, or Poisoned without an action or a Bonus Action for those 6 seconds. |
+| Sleet Storm | A Dexterity save, or Prone and no more Concentration. |
+| Gust of Wind | A Strength save, or pushed 15 feet away. |
+| Cloudkill, Incendiary Cloud | The save and damage of the spell, after the cloud has rolled 10 feet away from the caster. |
+| Blade Barrier, Flaming Sphere, Insect Plague, Moonbeam, Wall of Fire, Wall of Thorns | The save and damage that they deal on a later turn of a fight. |
+| Spike Growth | 2d4 Piercing damage for every 5 feet it travels over the thorns. |
+
+**Spike Growth** asks three more questions: who travels over the thorns, how many feet, and
+who of them didn't see the spell cast and searches the ground first. A searcher that succeeds
+on a Wisdom (Perception or Survival) check against the caster's spell save DC notices the
+thorns and stays off them. Its stat block's better skill counts, or the Wisdom that the
+storyteller ruled. The thorns are on the ground, so a jump or a flight over them does no harm.
+
+Limits:
+
+- An area form lists creatures and the caster. Other characters of the party and the
+  caster's own summoned creatures can't be ruled into an area.
+- Cover doesn't count for a later save, and a creature that a spell holds saves without the
+  Disadvantage or the sure failure that its condition would give.
+- What lasts for a round isn't taken out of a fight that ends.
+- Emanations around a creature, conjured spirits, Grease and Zone of Truth act turn by turn
+  only in a fight. So do the round-long riders of Guiding Bolt, Starry Wisp, Vicious Mockery
+  and Color Spray.
+- In a fight everyone counts as having seen Spike Growth cast, and foes still take the
+  shortest way over the thorns. A foe next to its enemy attacks instead of breaking free.
+- A fight's thorns hurt for each 5 feet by themselves. Outside one all the feet of those 6
+  seconds are one roll.
+
+Tests: `aftereffects_test.go`, `zone_turns_test.go`, `travel_test.go`,
+`after_effects_integration_test.go`, `zone_turns_integration_test.go` and
+`zone_escape_integration_test.go`.
 
 ### Phantasmal Force
 
