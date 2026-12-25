@@ -3,17 +3,17 @@ package tui
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 )
 
-const foeRulingHelp = "/gm foes [STAT-BLOCK] (list disclosed creatures, stat blocks and the budget) · /gm foe-name EXACT NAME (disclose a creature; then /confirm-gm) · /gm foe NUMBER STAT-BLOCK FEET none|half|three-quarters bright|dim visible-clear [fresh-uninjured], or /gm foe-withdraw NUMBER (then /confirm-gm)"
+const foeRulingHelp = "/gm foes [STAT-BLOCK] (list disclosed creatures and the budget, and describe a stat block) · /gm foe-name EXACT NAME (disclose a creature; then /confirm-gm) · /gm foe NUMBER STAT-BLOCK FEET none|half|three-quarters bright|dim visible-clear [fresh-uninjured], or /gm foe-withdraw NUMBER (then /confirm-gm)"
 
 type foeRulingEngine interface {
 	PreviewBanditDisclosure(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (*game.BanditDisclosureChoice, error)
@@ -24,8 +24,10 @@ type foeRulingEngine interface {
 
 type gmFoesMsg struct {
 	campaign uuid.UUID
-	view     *game.BanditAdmissionScene
-	err      error
+	// block is the slug the owner asked about.
+	block string
+	view  *game.BanditAdmissionScene
+	err   error
 }
 
 type gmFoeNameMsg struct {
@@ -46,14 +48,15 @@ func (a *App) gmFoes(ctx context.Context, campaign, owner uuid.UUID, scenes gmEn
 		return nil
 	}
 	switch {
-	case fields[1] == "foes" && len(fields) <= 3:
+	case fields[1] == "foes":
 		statBlock := ""
-		if len(fields) == 3 {
-			statBlock = fields[2]
-			if !slices.Contains(game.RuledFoeSlugs(), statBlock) {
-				a.systemSay("Unknown stat block. Choose one of: " + strings.Join(game.RuledFoeSlugs(), ", ") + ".")
+		if name := strings.Join(fields[2:], " "); name != "" {
+			block, err := srd521.StatBlockNamed(name)
+			if err != nil {
+				a.systemSay(srd521.UnknownStatBlock(name))
 				return nil
 			}
+			statBlock = block.Slug
 		}
 		g.foes = nil
 		a.turnBusy = true
@@ -63,7 +66,7 @@ func (a *App) gmFoes(ctx context.Context, campaign, owner uuid.UUID, scenes gmEn
 				return gmFoesMsg{campaign: campaign, err: err}
 			}
 			v, err := service.ListBanditAdmissions(ctx, campaign, owner, scene.Actor, statBlock)
-			return gmFoesMsg{campaign, v, err}
+			return gmFoesMsg{campaign: campaign, block: statBlock, view: v, err: err}
 		}
 	case fields[1] == "foe-name":
 		_, name, _ := strings.Cut(input, "foe-name")
@@ -146,11 +149,19 @@ func (a *App) gmFoesListed(m gmFoesMsg) {
 	if len(v.Candidates) == 0 {
 		text.WriteString("No disclosed creature is available. ")
 	}
-	text.WriteString("Stat blocks: ")
-	for _, b := range v.StatBlocks {
-		fmt.Fprintf(&text, "%s (CR %s, %d XP), ", b.Slug, b.CR, b.XP)
+	if m.block == "" {
+		text.WriteString("Every SRD creature has a stat block, such as skeleton or goblin-warrior; /gm foes STAT-BLOCK describes one. ")
 	}
-	fmt.Fprintf(&text, "added now: %d XP. Budget for one level %d character: low %d, moderate %d, high %d XP. ",
+	for _, b := range v.StatBlocks {
+		if b.Slug != m.block {
+			continue
+		}
+		fmt.Fprintf(&text, "Stat block %s: %s, CR %s, %d XP. ", b.Slug, b.Name, b.CR, b.XP)
+		if len(b.NotPlayed) > 0 {
+			fmt.Fprintf(&text, "Edda does not play: %s. ", strings.Join(b.NotPlayed, ", "))
+		}
+	}
+	fmt.Fprintf(&text, "Added now: %d XP. Budget for one level %d character: low %d, moderate %d, high %d XP. ",
 		v.AdmittedXP, v.Level, v.Budget.Low, v.Budget.Moderate, v.Budget.High)
 	a.systemSay(text.String() + foeRulingHelp)
 }

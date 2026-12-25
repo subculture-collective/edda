@@ -9,6 +9,7 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
 
@@ -20,8 +21,8 @@ const (
 
 // FightStatBlock is one stat block a staged creature can fight with.
 type FightStatBlock struct {
-	Slug, Name, ChallengeRating string
-	XP                          int
+	Name, ChallengeRating string
+	XP                    int
 }
 
 // FightPlan is what the storyteller puts in front of the character.
@@ -36,7 +37,8 @@ type FightPlan struct {
 type PlannedFoe struct {
 	NPCID             uuid.UUID
 	Name, Description string
-	StatBlock         string
+	// StatBlock is the slug of its stat block.
+	StatBlock string
 }
 
 // FightStager keeps the fight ready for the player's sheet.
@@ -46,15 +48,9 @@ type FightStager interface {
 
 // StageFightTool returns the stage_fight tool definition and JSON schema.
 func StageFightTool(blocks []FightStatBlock, maxFoes int) llm.Tool {
-	slugs := make([]string, len(blocks))
-	listed := make([]string, len(blocks))
-	for i, b := range blocks {
-		slugs[i] = b.Slug
-		listed[i] = fmt.Sprintf("%s (CR %s, %d XP)", b.Slug, b.ChallengeRating, b.XP)
-	}
 	return llm.Tool{
 		Name:        domain.StageFightTool,
-		Description: "Put hostile creatures in front of the character, ready to fight. Nothing starts now: the player starts the fight on their character sheet, or writes something else. It replaces a fight that is already waiting, and it lasts until your next turn unless you call it again. Call it at most once per turn.",
+		Description: "Put hostile creatures in front of the character, ready to fight. Nothing starts now: the player starts the fight on their character sheet, or writes something else. It replaces a fight that is already waiting, and it lasts until your next turn unless you call it again. Call it at most once per turn. In the answer, fight_leaves_out names what a creature will not do in the fight: do not build the threat on it.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -71,8 +67,7 @@ func StageFightTool(blocks []FightStatBlock, maxFoes int) llm.Tool {
 							"description": map[string]any{"type": "string", "description": "What a new creature looks like and wants."},
 							"stat_block": map[string]any{
 								"type":        "string",
-								"enum":        slugs,
-								"description": "The stat block it fights with. It may look like something else. " + strings.Join(listed, ", ") + ".",
+								"description": "The name of the stat block it fights with. It may look like something else. By Challenge Rating, with the XP of one creature: " + statBlockList(blocks),
 							},
 						},
 						"required":             []string{"stat_block"},
@@ -95,6 +90,24 @@ func StageFightTool(blocks []FightStatBlock, maxFoes int) llm.Tool {
 	}
 }
 
+// statBlockList names the stat blocks, the weakest first and one line for each Challenge
+// Rating.
+func statBlockList(blocks []FightStatBlock) string {
+	blocks = slices.Clone(blocks)
+	slices.SortStableFunc(blocks, func(a, b FightStatBlock) int { return a.XP - b.XP })
+	var text strings.Builder
+	for i, b := range blocks {
+		switch {
+		case i > 0 && blocks[i-1].XP == b.XP && blocks[i-1].ChallengeRating == b.ChallengeRating:
+			text.WriteString(", ")
+		default:
+			fmt.Fprintf(&text, "\nCR %s (%d XP): ", b.ChallengeRating, b.XP)
+		}
+		text.WriteString(b.Name)
+	}
+	return text.String()
+}
+
 // RegisterStageFight registers the stage_fight tool and handler.
 func RegisterStageFight(reg *Registry, stager FightStager, blocks []FightStatBlock, maxFoes int) error {
 	if stager == nil || len(blocks) == 0 {
@@ -105,7 +118,7 @@ func RegisterStageFight(reg *Registry, stager FightStager, blocks []FightStatBlo
 		if err != nil {
 			return nil, err
 		}
-		plan, err := parseFightPlan(args, blocks, maxFoes)
+		plan, err := parseFightPlan(args, maxFoes)
 		if err != nil {
 			return nil, err
 		}
@@ -128,7 +141,7 @@ func storyActor(ctx context.Context, tool string) (campaign, actor uuid.UUID, er
 	return campaign, actor, nil
 }
 
-func parseFightPlan(args map[string]any, blocks []FightStatBlock, maxFoes int) (FightPlan, error) {
+func parseFightPlan(args map[string]any, maxFoes int) (FightPlan, error) {
 	var plan FightPlan
 	raw, ok := args["foes"].([]any)
 	if !ok || len(raw) == 0 || len(raw) > maxFoes {
@@ -139,10 +152,12 @@ func parseFightPlan(args map[string]any, blocks []FightStatBlock, maxFoes int) (
 		if !ok {
 			return plan, fmt.Errorf("foes[%d] must be an object", i)
 		}
-		foe := PlannedFoe{Name: strings.TrimSpace(optionalText(fields, "name")), Description: strings.TrimSpace(optionalText(fields, "description")), StatBlock: optionalText(fields, "stat_block")}
-		if !slices.ContainsFunc(blocks, func(b FightStatBlock) bool { return b.Slug == foe.StatBlock }) {
-			return plan, fmt.Errorf("foes[%d].stat_block must be one of the listed stat blocks", i)
+		foe := PlannedFoe{Name: strings.TrimSpace(optionalText(fields, "name")), Description: strings.TrimSpace(optionalText(fields, "description"))}
+		block, err := srd521.StatBlockNamed(strings.TrimSpace(optionalText(fields, "stat_block")))
+		if err != nil {
+			return plan, fmt.Errorf("foes[%d].stat_block: %w", i, err)
 		}
+		foe.StatBlock = block.Slug
 		if id := optionalText(fields, "npc_id"); id != "" {
 			parsed, err := uuid.Parse(id)
 			if err != nil || parsed == uuid.Nil {

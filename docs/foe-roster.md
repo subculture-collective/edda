@@ -1,9 +1,10 @@
 # Foe roster
 
-Besides the Bandit, the Wolf and the Brown Bear, an encounter can field a foe
-from a small curated set of pinned SRD 5.2.1 stat blocks. Each gives the
-creature-type rules something real to act on: Undead, a Fiend, a Construct and
-spellcasting Humanoids.
+Any of the 330 stat blocks of SRD 5.2.1 can fight. The Bandit, the Wolf, the
+Brown Bear and the creatures of this table have rules written for them, special
+actions and traits included. Edda reads [every other stat
+block](#every-other-stat-block) from its printed text and says what it leaves
+out.
 
 | Slug | Creature | Type | What it plays |
 |---|---|---|---|
@@ -24,6 +25,44 @@ spellcasting Humanoids.
 
 Each record is checked against its printed numbers before any roll
 (`internal/rules/srd521/foe_roster.go`); a drifted record fails closed.
+
+## Every other stat block
+
+`internal/rules/srd521/creature_forms.go` and `creature_hits.go` read the attack
+rolls, the Multiattack and what a hit does from the printed text. The same code
+plays the Beasts of Wild Shape and Polymorph.
+
+**What a creature plays:**
+
+- **Attack rolls.** Each melee and ranged attack with its bonus, reach or range
+  and damage. A weapon that can be thrown is a melee and a ranged attack.
+- **Multiattack.** All its attacks in one action. When the text gives a choice,
+  the creature takes the option with the most likely damage against Armor Class
+  15 that works from where it stands. The Tarrasque uses its Claws or its Tail,
+  a Hydra always has five heads, and a Roper only bites.
+- **What a hit does:** more damage of another type, Prone, a hold (Grappled, and
+  Restrained where the text says so), conditions that last until a creature's
+  next turn, a lower Hit Point maximum, more damage on a charge or when the roll
+  had Advantage, and less damage from a Bloodied swarm.
+- **Advantage from the stat block:** Pack Tactics, Bloodied Fury, Blood Frenzy,
+  against a creature it holds, against one missing Hit Points, and in the first
+  round of a fight. A Bugbear that holds you strikes you instead of grabbing you
+  again.
+- **Traits:** Magic Resistance, Sunlight Sensitivity and Undead Fortitude.
+- **Defenses:** its Resistances, Immunities and Vulnerabilities, Condition
+  Immunities, creature type, senses, saving throws and size. A creature that
+  hardly walks closes in with its Fly Speed.
+
+**What it doesn't play:** actions that aren't attack rolls (a dragon's breath,
+spellcasting), Bonus Actions, Reactions, Legendary Actions, and the other traits,
+such as Regeneration and Legendary Resistance. About 50 attacks have a part Edda
+doesn't play either, such as an infernal wound or lycanthropy; the attack still
+deals its damage. `TestEveryStatBlockCanFight` lists them.
+
+`CreatureForm.Unplayed` names all of this for a creature. The fight's preview, the
+owner's list of stat blocks (`not_played`) and the storyteller's answer
+(`fight_leaves_out`) show it, so nobody builds a scene on a breath that never
+comes. The Seahorse and the Shrieker Fungus have no attack at all.
 
 ## Ruling
 
@@ -199,6 +238,12 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
   Healing Word without a reactor; Protection from Evil and Good, Fire Immunity
   and creature types; Hold Person; Divine Smite on a Lemure; Turn Undead on a
   Skeleton.
+- `internal/rules/srd521/creature_forms_test.go`: every stat block has an attack,
+  the Multiattacks, what a hit does, what is left out and unknown names.
+- `internal/handlers/ruled_foes_integration_test.go` and
+  `every_creature_integration_test.go` (PostgreSQL): all 330 stat blocks start a
+  fight and attack; a Bugbear's hold, an Assassin's poison, a Specter's Life
+  Drain, an Ogre Zombie's Undead Fortitude and Pack Tactics between Hobgoblins.
 - `frontend/tests/browser/reactions.spec.ts` (1366 and 360 pixels, API
   doubles).
 

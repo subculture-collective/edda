@@ -120,7 +120,7 @@ func TestIntegrationSignedBanditAdmissionIntoInitiative(t *testing.T) {
 				return disclosure + "?" + (url.Values{"actor_id": {actor.String()}, "name": {name}}).Encode()
 			}
 			absent := call(http.MethodGet, query("Unknown"), owner, nil, 404)
-			if absent.Body.String() != call(http.MethodGet, query("guard"), owner, nil, 404).Body.String() {
+			if absent.Body.String() != call(http.MethodGet, query("goblin"), owner, nil, 404).Body.String() {
 				t.Fatal("unrecognized names distinguished")
 			}
 			call(http.MethodGet, query("Guard"), foreign, nil, 404)

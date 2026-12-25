@@ -134,10 +134,8 @@ and the creatures the caster knows there, and asks:
 - which creatures are willing to have a spell cast on them. The owner's own
   characters always are;
 - what each creature is: any of the 330 stat blocks in SRD 5.2.1, by name, such
-  as Commoner. Only the [Bandit](bandit-encounter.md), the
-  [Wolf and Brown Bear](beast-encounter.md) and the [roster foes](foe-roster.md)
-  can fight. The others give a creature its Armor Class, saving throws, size,
-  type, Resistances and Immunities for a spell to read.
+  as Commoner. It gives the creature its Armor Class, saving throws, size, type,
+  Resistances and Immunities for a spell to read.
 
 A creature with no recorded Hit Points gets its stat block's average. The answer
 holds until the caster leaves or a fight starts, so one answer serves many
@@ -225,11 +223,12 @@ location, outside an encounter.
 
 The creature must already exist in the character's current scene. You need its
 exact existing name; this control does not browse the NPC directory or suggest
-hidden names. You choose its stat block: the [Bandit](bandit-encounter.md), the
-[Wolf or Brown Bear](beast-encounter.md) or any [roster foe](foe-roster.md).
-Each is listed with its Challenge Rating and XP, next to the
+hidden names. You choose its stat block, any of the 330 in SRD 5.2.1. Each is
+listed with its Challenge Rating and XP, next to the
 [XP budget](encounter-budgets.md) of one character of that level and the XP of
-the foes already added. The budget is advice; nothing enforces it. In a story
+the foes already added. The budget is advice; nothing enforces it. Below the list
+you see what Edda [doesn't play](foe-roster.md#every-other-stat-block) of the stat
+block you chose, such as a dragon's breath. In a story
 turn the storyteller can
 [put a fight in front of the character](srd-5.2.1-story-turns.md#fights-the-story-brings)
 the same way, within the high budget.
@@ -255,7 +254,9 @@ On the Web, open **Character → GM rulings → Foes for the next fight**.
 In the terminal app the owner uses:
 
 - `/gm foe-name EXACT NAME`, then `/confirm-gm`, to disclose a name.
-- `/gm foes [STAT-BLOCK]` to list the creatures, stat blocks and budget.
+- `/gm foes [STAT-BLOCK]` to list the creatures and the budget. With a stat
+  block, such as `goblin-warrior`, it shows that one's Challenge Rating, XP and
+  what Edda doesn't play of it.
 - `/gm foe NUMBER STAT-BLOCK FEET COVER LIGHT visible-clear [fresh-uninjured]`,
   then `/confirm-gm`, to add the numbered creature.
 - `/gm foe-withdraw NUMBER`, then `/confirm-gm`.

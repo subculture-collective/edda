@@ -243,9 +243,9 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 			return 0, 0, err
 		}
 	}
-	// Undead Fortitude: a Zombie that would drop to 0 Hit Points makes a
+	// Undead Fortitude: a creature with it that would drop to 0 Hit Points makes a
 	// Constitution saving throw and may stay at 1.
-	if knockOut == nil && t.foe != nil && t.foe.Slug == srd521.FoeZombie && damage >= hp && hp > 0 {
+	if knockOut == nil && t.foe.UndeadFortitude() && damage >= hp && hp > 0 {
 		if damage, err = undeadFortitude(ctx, *t.foe, hp, damage, damageType, encounter); err != nil {
 			return 0, 0, err
 		}

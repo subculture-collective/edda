@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -67,8 +68,13 @@ func TestBeastFormActionsMatchTheStatBlocks(t *testing.T) {
 			}
 		}
 		made := map[string]int{}
-		for _, id := range beastMultiattack[f.Slug] {
-			made[id]++
+		if len(f.routines) > 0 {
+			for _, id := range f.routines[0] {
+				made[id]++
+			}
+		}
+		if len(f.routines) > 1 {
+			t.Errorf("%s: %d ways to take the Multiattack", f.Slug, len(f.routines))
 		}
 		if len(made) != len(printed) {
 			t.Errorf("%s: Multiattack %v, printed %v", f.Slug, made, printed)
@@ -105,7 +111,7 @@ func TestBeastFormRiders(t *testing.T) {
 		{"tyrannosaurus-rex", "bite", FormRider{Size: "large", Grapple: 17, Restrained: true}},
 		{"elk", "ram", FormRider{Size: "large", Prone: true, Charge: 20, Extra: die(1, 6)}},
 		{"allosaurus", "claws", FormRider{Size: "large", Prone: true, Charge: 30, Follow: "bite"}},
-		{"giant-centipede", "bite", FormRider{Poisoned: true}},
+		{"giant-centipede", "bite", FormRider{Conditions: []string{"poisoned"}, AtStart: true}},
 		{"cat", "scratch", FormRider{}},
 	} {
 		f, err := BeastFormRecord(x.form)
@@ -117,7 +123,7 @@ func TestBeastFormRiders(t *testing.T) {
 			t.Errorf("%s %s: extra %+v, instead %+v", x.form, x.attack, r.Extra, r.Instead)
 		}
 		r.Extra, r.Instead, x.want.Extra, x.want.Instead = MonsterHP{}, MonsterHP{}, MonsterHP{}, MonsterHP{}
-		if r != x.want {
+		if !reflect.DeepEqual(r, x.want) {
 			t.Errorf("%s %s:\n got %+v\nwant %+v", x.form, x.attack, r, x.want)
 		}
 	}
@@ -133,7 +139,7 @@ func TestBeastFormRiders(t *testing.T) {
 				"Prone":      {r.Prone, strings.Contains(text, "Prone condition")},
 				"Grappled":   {r.Grapple > 0, strings.Contains(text, "Grappled condition")},
 				"Restrained": {r.Restrained, strings.Contains(text, "Restrained condition")},
-				"Poisoned":   {r.Poisoned, strings.Contains(text, "Poisoned condition")},
+				"Poisoned":   {slices.Contains(r.Conditions, "poisoned"), strings.Contains(text, "Poisoned condition")},
 				"a charge":   {r.Charge > 0, strings.Contains(text, "feet straight toward")},
 				"a size":     {r.Size != "", strings.Contains(text, "or smaller")},
 				"Hurt":       {r.Hurt, strings.Contains(text, "doesn't have all its Hit Points") || strings.Contains(text, "doesn’t have all its Hit Points")},
@@ -141,6 +147,9 @@ func TestBeastFormRiders(t *testing.T) {
 				if x.has != x.printed {
 					t.Errorf("%s %s: %s is %v, printed %v: %s", f.Slug, id, name, x.has, x.printed, text)
 				}
+			}
+			if r.Rest != "" {
+				t.Errorf("%s %s: unread %q", f.Slug, id, r.Rest)
 			}
 		}
 	}
@@ -175,10 +184,6 @@ func TestEveryFormAttacks(t *testing.T) {
 				t.Errorf("%s: %s: %+v, %v", f.Slug, id, r, err)
 			}
 		}
-	}
-	// Without a shape's statistics these Beasts are no foes of the roster.
-	if _, _, err := (FoeStatBlock{Slug: "tyrannosaurus-rex"}).FoeAttack("bite"); err == nil {
-		t.Error("a Beast outside the roster attacks as a foe")
 	}
 }
 

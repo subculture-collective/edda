@@ -144,7 +144,7 @@ func BanditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
 	if err != nil {
 		return nil, err
 	}
-	if scene.StatBlocks, _, err = ruledStatBlocks(); err != nil {
+	if scene.StatBlocks, err = ruledStatBlocks(); err != nil {
 		return nil, err
 	}
 	if scene.Budget, err = encounterBudget(pc.Level); err != nil {

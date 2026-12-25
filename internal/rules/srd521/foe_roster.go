@@ -170,8 +170,8 @@ var animatedArmorSpec = creatureSpec{slug: FoeAnimatedArmor, file: "153", typ: "
 	senses: "blindsight 60", immune: []string{"poison", "psychic"}, condImmune: []string{"charmed", "deafened", "exhaustion", "frightened", "paralyzed", "petrified", "poisoned"}, multiattack: true,
 	attacks: []creatureAttack{{"slam", "Slam", 4, "1d6+2", "bludgeoning", ""}}}
 
-// FoeRecord returns the validated pinned record for a roster slug and its
-// content revision.
+// FoeRecord returns the validated pinned record for a roster slug, or any other stat
+// block as Edda plays it (creature_forms.go), and its content revision.
 func FoeRecord(slug string) (Monster, string, error) {
 	var data []byte
 	switch slug {
@@ -210,7 +210,8 @@ func FoeRecord(slug string) (Monster, string, error) {
 	case FoeWight:
 		data = monsters177JSON
 	default:
-		return Monster{}, "", fmt.Errorf("unsupported foe %q", slug)
+		f, err := CreatureFormRecord(slug)
+		return f.Monster, f.Revision, err
 	}
 	c, err := DecodeMonsters(bytes.NewReader(data))
 	if err != nil {
@@ -326,11 +327,27 @@ func (p FoeStatBlock) shapeRecord() (Monster, error) {
 }
 
 // Shape is the Beast a spell turned the creature into, or nil.
-func (p *FoeStatBlock) Shape() *BeastForm {
+func (p *FoeStatBlock) Shape() *CreatureForm {
 	if p == nil || p.Kept.Type == "" {
 		return nil
 	}
 	f, err := BeastFormRecord(p.Slug)
+	if err != nil {
+		return nil
+	}
+	return &f
+}
+
+// Body is the stat block that says what the creature does in a fight: the Beast a spell
+// turned it into, or its own when it isn't on the roster, whose foes have their own rules.
+func (p *FoeStatBlock) Body() *CreatureForm {
+	if p == nil {
+		return nil
+	}
+	if f := p.Shape(); f != nil || foeAttacks[p.Slug] != nil {
+		return f
+	}
+	f, err := CreatureFormRecord(p.Slug)
 	if err != nil {
 		return nil
 	}
@@ -372,7 +389,7 @@ var foeMultiattack = map[string]map[string]int{
 // AttackCount is how many attacks the foe makes with its Attack action when
 // it picks attack id: one, or its Multiattack's count.
 func (p FoeStatBlock) AttackCount(id string) int {
-	if p.Shape() != nil {
+	if p.Body() != nil {
 		return len(p.ActionSequence(id, false))
 	}
 	return max(1, foeMultiattack[p.Slug][id])
@@ -396,7 +413,7 @@ func (p FoeStatBlock) FoeAttack(id string) (Monster, MonsterAction, error) {
 
 // Attacks lists the foe's played attacks in the order its turn tries them.
 func (p FoeStatBlock) Attacks() []string {
-	if f := p.Shape(); f != nil {
+	if f := p.Body(); f != nil {
 		return f.attackIDs()
 	}
 	return slices.Clone(foeAttacks[p.Slug])
@@ -404,24 +421,12 @@ func (p FoeStatBlock) Attacks() []string {
 
 // FoeReach is the farthest a foe's played attacks reach without
 // Disadvantage: the longest melee reach or normal range. Its turn approaches
-// until the player is within it. A creature in a Beast's shape comes close enough
-// for every attack of its Multiattack.
+// until the player is within it. A creature that isn't on the roster comes close enough
+// for every attack of the strongest thing it does.
 func (p FoeStatBlock) FoeReach() (int, error) {
 	reach := 0
-	if p.Shape() != nil {
-		if len(p.Attacks()) == 0 {
-			return 5, nil // it has nothing to do there
-		}
-		for i, id := range p.ActionSequence(p.Attacks()[0], false) {
-			_, a, err := p.FoeAttack(id)
-			if err != nil {
-				return 0, err
-			}
-			if at := max(a.Attack.Reach, a.Attack.Range); i == 0 || at < reach {
-				reach = at
-			}
-		}
-		return reach, nil
+	if f := p.Body(); f != nil {
+		return f.foeReach(), nil
 	}
 	for _, id := range p.Attacks() {
 		_, a, err := p.FoeAttack(id)
@@ -468,7 +473,7 @@ func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet 
 		target.Disadvantage = append(slices.Clone(target.Disadvantage), "Long range")
 	}
 	var rider FormRider
-	if f := p.Shape(); f != nil {
+	if f := p.Body(); f != nil {
 		rider = f.Rider(actionID)
 		shaped, facts := rider.weapon(*w, target)
 		w, target = &shaped, facts

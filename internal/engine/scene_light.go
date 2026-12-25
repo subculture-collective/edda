@@ -93,7 +93,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		case encounter.RosterOf(a.ID) != nil:
 			monster, _ = encounter.RosterOf(a.ID).Record()
 		}
-		if roster := encounter.RosterOf(a.ID); roster != nil && roster.Slug == srd521.FoeVenomousSnake {
+		if roster := encounter.RosterOf(a.ID); roster != nil && (roster.Slug == srd521.FoeVenomousSnake || roster.Body() != nil) {
 			if feet := monster.Senses.Special["blindsight"]; feet > 0 && a.HP > 0 {
 				light.Blindsight[a.ID] = feet
 			}

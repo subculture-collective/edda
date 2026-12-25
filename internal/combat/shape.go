@@ -45,6 +45,27 @@ func (e *Encounter) ShapeOf(id uuid.UUID) *Shape {
 	return nil
 }
 
+// BodyOf is the stat block that says what creature id does in a fight, or nil for one with
+// rules of its own (srd521.FoeStatBlock.Body) and for a character in its own shape.
+func (e *Encounter) BodyOf(id uuid.UUID) *srd521.CreatureForm {
+	a := e.actor(id)
+	if a == nil {
+		return nil
+	}
+	if !a.Player {
+		facts, _ := e.FactsOf(id)
+		return facts.Foe.Body()
+	}
+	if a.Shape == nil {
+		return nil
+	}
+	f, err := srd521.BeastFormRecord(a.Shape.Form)
+	if err != nil {
+		return nil
+	}
+	return &f
+}
+
 // OwnBlocks are the stat block facts creature id has in its own shape.
 func (e *Encounter) OwnBlocks(id uuid.UUID) (FoeFacts, bool) {
 	facts, ok := e.FactsOf(id)

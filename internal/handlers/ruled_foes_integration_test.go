@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -127,7 +128,7 @@ func TestIntegrationRuledFoesJoinOneFightAndAwardExperience(t *testing.T) {
 		t.Fatalf("budget: %+v", scene)
 	}
 	i := slices.IndexFunc(scene.StatBlocks, func(b game.RuledStatBlock) bool { return b.Slug == "skeleton" })
-	if i < 0 || scene.StatBlocks[i] != (game.RuledStatBlock{Slug: "skeleton", Name: "Skeleton", CR: "1/4", XP: 50}) || len(scene.StatBlocks) != len(game.RuledFoeSlugs()) {
+	if i < 0 || !reflect.DeepEqual(scene.StatBlocks[i], game.RuledStatBlock{Slug: "skeleton", Name: "Skeleton", CR: "1/4", XP: 50}) || len(scene.StatBlocks) != len(game.RuledFoeSlugs()) {
 		t.Fatalf("stat blocks: %+v", scene.StatBlocks)
 	}
 
@@ -277,16 +278,40 @@ func TestIntegrationRuledFoeLegacyBanditRequest(t *testing.T) {
 	}
 }
 
+// grazingDice rolls 18 on every d20 and 2 on every other die.
+type grazingDice struct{}
+
+func (grazingDice) Intn(n int) int {
+	if n == 20 {
+		return 17
+	}
+	return 1
+}
+
 // Every offered stat block can be ruled for an existing creature and join an
-// encounter, and the character's turn can follow.
+// encounter, and the character's turn can follow. The ones without rules of their own
+// attack a level 20 character beside them, with low damage.
 func TestIntegrationRuledFoeEveryStatBlockStartsAFight(t *testing.T) {
+	own := append(srd521.FoeRosterSlugs(), game.BanditStatBlock, "wolf", "brown-bear")
 	for _, slug := range game.RuledFoeSlugs() {
 		t.Run(slug, func(t *testing.T) {
 			f := newRuledTable(t)
+			feet, generic := 30, !slices.Contains(own, slug)
+			if generic {
+				f, feet = ruledTable{newResourceTable(t, "fighter", 20, 10)}, 5
+				f.exec(`DELETE FROM npcs WHERE id=$1`, f.target)
+			}
+			rulings, err := engine.New(testPool, nil, config.LLMConfig{}, engine.WithActionDice(grazingDice{}))
+			f.must(err)
+			act := func(request engine.PreparedAction) {
+				_, err := rulings.ConfirmAction(context.Background(), f.campaign, request)
+				f.must(err)
+			}
+			full := f.number(`SELECT hp FROM player_characters WHERE id=$1`, f.actor)
 			id := f.creature("Stranger")
 			f.disclose("Stranger")
-			f.admit(slug, id, 30, "none")
-			f.act(f.start(id))
+			f.admit(slug, id, feet, "none")
+			act(f.start(id))
 			enc := f.encounter()
 			if enc.Status != "active" || !enc.Living(id) {
 				t.Fatalf("encounter: %+v", enc)
@@ -294,7 +319,11 @@ func TestIntegrationRuledFoeEveryStatBlockStartsAFight(t *testing.T) {
 			if !enc.Active().Player {
 				t.Fatalf("the foe kept the turn: %+v", enc.Actors)
 			}
-			f.act(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil))
+			act(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil))
+			hp := f.number(`SELECT hp FROM player_characters WHERE id=$1`, f.actor)
+			if quiet := slug == "seahorse" || slug == "shrieker-fungus"; generic && (hp == full) != quiet {
+				t.Fatalf("the character has %d Hit Points after its turns", hp)
+			}
 		})
 	}
 }

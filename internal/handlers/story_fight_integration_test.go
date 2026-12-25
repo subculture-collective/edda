@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -128,6 +129,21 @@ func TestIntegrationStoryStagesAFight(t *testing.T) {
 	}
 	if character, _ := f.response(t); character.StagedFight != nil || f.staged() != nil {
 		t.Fatalf("the fight still waits after it started: %+v", character.StagedFight)
+	}
+}
+
+// Any creature of the source can be staged, by its name. The answer says what the fight
+// leaves out of it.
+func TestIntegrationStoryStagesAnyCreature(t *testing.T) {
+	f := newStoryFixture(t)
+	f.refused(stages(newFoe("Snik", "Goblin")))
+	turn := f.say("I look under the bridge.", tells("Something small bares its teeth.", stages(newFoe("Snik", "Goblin Warrior"))))
+	foe := resultOf(t, turn, domain.StageFightTool)["foes"].([]any)[0].(map[string]any)
+	if foe["stat_block"] != "goblin-warrior" || foe["xp"] != 50.0 || !reflect.DeepEqual(foe["fight_leaves_out"], []any{"Nimble Escape"}) {
+		t.Fatalf("staged: %v", foe)
+	}
+	if fight := f.staged(); fight == nil || len(fight.Foes) != 1 || fight.Foes[0].StatBlock != "goblin-warrior" {
+		t.Fatalf("waiting: %+v", fight)
 	}
 }
 

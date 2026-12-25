@@ -55,13 +55,13 @@ type StagedFoe struct {
 
 // StagedFightBlocks are the stat blocks a staged creature can fight with.
 func StagedFightBlocks() ([]tools.FightStatBlock, error) {
-	ruled, _, err := ruledStatBlocks()
+	ruled, err := ruledStatBlocks()
 	if err != nil {
 		return nil, err
 	}
 	blocks := make([]tools.FightStatBlock, len(ruled))
 	for i, b := range ruled {
-		blocks[i] = tools.FightStatBlock{Slug: b.Slug, Name: b.Name, ChallengeRating: b.CR, XP: b.XP}
+		blocks[i] = tools.FightStatBlock{Name: b.Name, ChallengeRating: b.CR, XP: b.XP}
 	}
 	return blocks, nil
 }
@@ -141,6 +141,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 			return nil, err
 		}
 		foes[i] = map[string]any{"npc_id": id.String(), "name": name, "stat_block": foe.StatBlock, "xp": blocks[i].monster.XP}
+		if body := blocks[i].foe.Body(); body != nil && len(body.Unplayed()) > 0 {
+			foes[i]["fight_leaves_out"] = body.Unplayed()
+		}
 	}
 	return map[string]any{
 		"foes": foes, "distance_feet": plan.DistanceFeet, "light": plan.Light,

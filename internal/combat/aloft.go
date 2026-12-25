@@ -273,7 +273,7 @@ func (e *Encounter) Wrest(id uuid.UUID, weapon Wrested) {
 // armed reports that foe id has what it makes an attack with.
 func (e *Encounter) armed(id uuid.UUID, attack string) bool {
 	a := e.actor(id)
-	return a == nil || a.Wrested == nil || a.Wrested.Weapon != attack
+	return a == nil || a.Wrested == nil || a.Wrested.Weapon != srd521.WeaponOf(attack)
 }
 
 // Disarmed reports a foe that something took its melee weapon from.

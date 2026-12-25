@@ -58,8 +58,20 @@ func (e *Encounter) FoeAttackNow() string {
 	if e.Foe == nil || e.Space == nil || e.Space.Validate() != nil || !*e.Space.LineOfSight || e.Space.Cover == "total" {
 		return ""
 	}
-	held := e.player().Conditions
-	for _, id := range e.Foe.Attacks() {
+	held, attacks := e.player().Conditions, e.Foe.Attacks()
+	if body := e.Foe.Body(); body != nil && e.Grips(e.npc().ID, e.player().ID) {
+		// A Bugbear that holds its target strikes it instead of grabbing it again.
+		slices.SortStableFunc(attacks, func(a, b string) int {
+			switch grip := body.Rider(a).Grip; {
+			case grip == body.Rider(b).Grip:
+				return 0
+			case grip:
+				return -1
+			}
+			return 1
+		})
+	}
+	for _, id := range attacks {
 		if !e.armed(e.npc().ID, id) {
 			continue
 		}

@@ -277,7 +277,7 @@ func shapeReason(pc domain.PlayerCharacter, intent ActionIntent) string {
 }
 
 // formAttacks are the attacks one action of the character's Beast shape makes.
-func formAttacks(stats []byte, entry string) (srd521.BeastForm, srd521.FormAction, bool, error) {
+func formAttacks(stats []byte, entry string) (srd521.CreatureForm, srd521.FormAction, bool, error) {
 	form, err := CharacterShape(stats).Shape()
 	if err != nil {
 		return form, srd521.FormAction{}, false, fmt.Errorf("You are not in a Beast's shape.")
@@ -291,7 +291,7 @@ func formAttacks(stats []byte, entry string) (srd521.BeastForm, srd521.FormActio
 }
 
 // formReaction is the one attack a form's Opportunity Attack makes.
-func formReaction(stats []byte, entry string) (srd521.BeastForm, srd521.FormAction, bool, error) {
+func formReaction(stats []byte, entry string) (srd521.CreatureForm, srd521.FormAction, bool, error) {
 	form, err := CharacterShape(stats).Shape()
 	if err != nil {
 		return form, srd521.FormAction{}, false, fmt.Errorf("You are not in a Beast's shape.")
@@ -306,7 +306,7 @@ func formReaction(stats []byte, entry string) (srd521.BeastForm, srd521.FormActi
 
 // FormAttack reads what a form attack's intent makes: the form, the action with its
 // attacks in order, and whether it means to knock out.
-func FormAttack(stats []byte, intent ActionIntent) (srd521.BeastForm, srd521.FormAction, bool, error) {
+func FormAttack(stats []byte, intent ActionIntent) (srd521.CreatureForm, srd521.FormAction, bool, error) {
 	if intent.Kind == combat.EncounterReact {
 		return formReaction(stats, intent.EntryID)
 	}
@@ -372,7 +372,7 @@ func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter
 }
 
 // formReach is the farthest any attack of an action reaches.
-func formReach(form srd521.BeastForm, action srd521.FormAction) int {
+func formReach(form srd521.CreatureForm, action srd521.FormAction) int {
 	feet := 0
 	for _, id := range action.Attacks {
 		feet = max(feet, form.Reach(id))

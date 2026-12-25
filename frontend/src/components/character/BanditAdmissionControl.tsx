@@ -11,7 +11,7 @@ const covers = ['none', 'half', 'three-quarters'] as const;
 const lights = ['bright', 'dim'] as const;
 const maxFoes = 6;
 type Candidate = { id: string; name: string; revision: string; admitted: boolean; needs_fresh_attestation: boolean; stat_block?: string };
-type StatBlock = { slug: string; name: string; challenge_rating: string; xp: number };
+type StatBlock = { slug: string; name: string; challenge_rating: string; xp: number; not_played?: string[] };
 type Scene = { actor_id: string; location_id: string; candidates: Candidate[]; stat_blocks: StatBlock[]; level: number;
   budget: { low: number; moderate: number; high: number }; admitted_xp: number };
 type Facts = { distance_feet: number; cover: typeof covers[number]; light: typeof lights[number] };
@@ -63,6 +63,7 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
   useEffect(() => () => operation.current?.abort(), []);
   const scene = latest.isSuccess && !latest.isFetching ? latest.data : undefined;
   const blocks = latest.data?.stat_blocks ?? [];
+  const notPlayed = blocks.find(row => row.slug === statBlock)?.not_played;
   const blockName = (slug?: string) => blocks.find(row => row.slug === slug)?.name ?? slug ?? 'Bandit';
   const admitted = scene?.candidates.filter(row => row.admitted).length ?? 0;
   const chosen = scene?.candidates.find(row => row.id === choiceId);
@@ -142,6 +143,7 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
     {blocks.length > 0 && !draft && !busy && <label className="block">Stat block<select className={field} value={statBlock} onChange={event => { setStatBlock(event.target.value); setChoiceId(''); setNotice(''); }}>
       {blocks.map(block => <option key={block.slug} value={block.slug}>{block.name} (CR {block.challenge_rating}, {block.xp} XP)</option>)}
     </select></label>}
+    {notPlayed && !draft && !busy && <p>Edda does not play: {notPlayed.join(', ')}.</p>}
     {scene && scene.candidates.length === 0 && <p>No eligible disclosed creatures in this scene.</p>}
     {scene && scene.candidates.length > 0 && !draft && !busy && <>
       <label className="block">Disclosed creature<select className={field} value={choiceId} onChange={event => setChoiceId(event.target.value)}>

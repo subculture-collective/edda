@@ -143,7 +143,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 				continue
 			}
 			var body srd521.StruckCreature
-			if shape != nil {
+			if encounter.BodyOf(attacker) != nil {
 				if body, err = struck(ctx, tx, campaignID, encounter, attacker, target); err != nil {
 					return nil, err
 				}
@@ -225,7 +225,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 
 // rollNPCAttack rolls one attack of a creature's action against another
 // creature, spending whatever the roll uses up. ac is the target's Armor
-// Class, and body what a Beast's shape asks about it.
+// Class, and body what the attacker's stat block asks about it.
 func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)

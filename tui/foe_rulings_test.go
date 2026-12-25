@@ -63,6 +63,10 @@ func TestTUIOwnerRulesAFoe(t *testing.T) {
 	if len(f.saved) != 0 {
 		t.Fatal("admitted without a listing")
 	}
+	u.send("/gm foes goblin")
+	if len(f.statBlocks) != 0 {
+		t.Fatal("listed creatures for a stat block that doesn't exist")
+	}
 	u.send("/gm foes skeleton")
 	// The listed creature has no Hit Points yet, so the attestation is required.
 	u.send("/gm foe 1 skeleton 30 half dim visible-clear")

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -29,7 +30,7 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 	}
 	speed, other, shifted := srd521.QuasitFormSpeed(target.Foe.Form)
 	if !shifted {
-		speed = m.Speeds["walk"]
+		speed = m.Pace()
 	}
 	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, name, m.AC, m.Initiative.Modifier, speed)}
 	if shifted {
@@ -40,9 +41,12 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 		options = append(options, note)
 	}
 	for _, id := range target.Foe.Attacks() {
-		if _, a, err := target.Foe.FoeAttack(id); err == nil {
+		if _, a, err := target.Foe.FoeAttack(id); err == nil && !slices.Contains(options, a.Text) {
 			options = append(options, a.Text)
 		}
+	}
+	if body := target.Foe.Body(); body != nil && len(body.Unplayed()) > 0 {
+		options = append(options, "Edda does not play: "+strings.Join(body.Unplayed(), ", ")+".")
 	}
 	options = append(options, foeTraitOptions(target.Foe.Slug)...)
 	return options
@@ -155,6 +159,18 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 			multiattack = "End turn resolves the Mummy’s Multiattack: two Rotting Fist attacks. Dreadful Glare has no target the Mummy can see. "
 		}
 		return append(options, multiattack+a.Text, mummyGlarePreview, rottingFistPreview), nil
+	}
+	if body := turn.Foe.Body(); body != nil {
+		var names, texts []string
+		for _, one := range turn.Foe.ActionSequence(id, false) {
+			if part, err := body.Part(one); err == nil {
+				names = append(names, part.Name)
+				if !slices.Contains(texts, part.Text) {
+					texts = append(texts, part.Text)
+				}
+			}
+		}
+		return append(options, fmt.Sprintf("End turn: the %s attacks with %s. %s", m.Name, strings.Join(names, ", "), strings.Join(texts, " "))), nil
 	}
 	if n := turn.Foe.AttackCount(id); n > 1 {
 		return append(options, fmt.Sprintf("End turn resolves %d %s attacks (Multiattack): %s", n, m.Name, a.Text)), nil
