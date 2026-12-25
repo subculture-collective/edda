@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 282,
+   "supported": 288,
    "unavailable": 5,
-   "partial": 52
+   "partial": 46
   },
   "mechanic_keys": {
    "unavailable": 30,
-   "supported": 905,
-   "partial": 185
+   "supported": 924,
+   "partial": 166
   }
  },
  "deduplication": {
@@ -446,7 +446,6 @@
    2051
   ],
   "blocked_by_items": [
-   "F01",
    "F02",
    "F03",
    "F04"
@@ -559,27 +558,6 @@
  },
  "followups": [
   {
-   "item": "F01",
-   "title": "Play turn-tracked spell conditions outside encounters",
-   "scope": "Blindness/Deafness, Hold Person, Hold Monster, Power Word Stun and Sleep give conditions only while an encounter tracks turns. Resolve their casts and endings on the campaign clock outside encounters, or record a source-backed refusal.",
-   "records": [
-    "srd-5.2.1:content/spells/blindness-deafness",
-    "srd-5.2.1:content/spells/hold-person",
-    "srd-5.2.1:content/spells/hold-monster",
-    "srd-5.2.1:content/spells/power-word-stun",
-    "srd-5.2.1:content/spells/sleep",
-    "srd-5.2.1:content/spells/irresistible-dance"
-   ],
-   "pages": [
-    113,
-    140,
-    141,
-    143,
-    154,
-    163
-   ]
-  },
-  {
    "item": "F02",
    "title": "Play spell riders and zone saves outside encounters",
    "scope": "Chill Touch no-healing block, Ray of Frost slow, Shocking Grasp rider, Ray of Sickness poison, Ice Storm terrain, Stinking Cloud and Black Tentacles later saves, and Vitriolic Sphere delayed damage need turn order. Resolve them on the campaign clock outside encounters.",
@@ -618,7 +596,6 @@
     "srd-5.2.1:content/spells/chain-lightning",
     "srd-5.2.1:content/spells/chromatic-orb",
     "srd-5.2.1:content/spells/blight",
-    "srd-5.2.1:content/spells/sleep",
     "srd-5.2.1:content/spells/ice-storm",
     "srd-5.2.1:content/spells/magic-missile",
     "srd-5.2.1:content/spells/conjure-minor-elementals",
@@ -631,8 +608,7 @@
     118,
     141,
     146,
-    162,
-    163
+    162
    ]
   },
   {
@@ -1671,7 +1647,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Hold Monster, Power Word Stun, Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns.",
+    "Not modelled. Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns.",
     "A creature's escape from Black Tentacles is the player's own `escape` action;"
    ],
    "owners": [
@@ -1773,7 +1749,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Blight, Sleep and the attack cantrips target creatures only."
+    "Blight and the attack cantrips target creatures only."
    ],
    "owners": [
     {
@@ -1797,26 +1773,27 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells.go:BlindnessDeafnessSpell"
+     "internal/rules/srd521/arcane_spells.go:BlindnessDeafnessSpell",
+     "internal/rules/srd521/held_spells.go:RepeatedSaves",
+     "internal/rules/srd521/held_spells.go:HeldSpellByID",
+     "internal/game/held_spells.go:StoryMagic.Freed",
+     "internal/engine/held_spells.go:grip.repeats",
+     "internal/engine/held_spells.go:materializeHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_test.go:TestAfflictionSpells",
-     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
+     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts",
+     "internal/rules/srd521/held_spells_test.go:TestTurnHolds",
+     "internal/rules/srd521/held_spells_test.go:TestRepeatedSaves",
+     "internal/game/held_spells_test.go:TestRepeatedSaveFreesInTime"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationBlindnessDeafness"
+     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationBlindnessDeafness",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationBlindedAndStunnedOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Blindness/Deafness's and the charms' conditions exist only while an encounter tracks turns, so none is cast outside one and none outlives the encounter."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 113
   },
   {
@@ -6292,26 +6269,27 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:HoldMonsterSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:HoldMonsterSpell",
+     "internal/rules/srd521/held_spells.go:RepeatedSaves",
+     "internal/rules/srd521/held_spells.go:HeldSpellByID",
+     "internal/game/held_spells.go:StoryMagic.Freed",
+     "internal/engine/held_spells.go:grip.repeats",
+     "internal/engine/held_spells.go:materializeHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestHoldMonsterTargetsAndSource",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells"
+     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells",
+     "internal/rules/srd521/held_spells_test.go:TestTurnHolds",
+     "internal/rules/srd521/held_spells_test.go:TestRepeatedSaves",
+     "internal/game/held_spells_test.go:TestRepeatedSaveFreesInTime"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationHoldMonster"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationHoldMonster",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationHoldMonsterGoesIntoAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Hold Monster, Power Word Stun, Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 140
   },
   {
@@ -6329,27 +6307,29 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:HoldPersonSpell"
+     "internal/rules/srd521/area_spells.go:HoldPersonSpell",
+     "internal/rules/srd521/held_spells.go:RepeatedSaves",
+     "internal/rules/srd521/held_spells.go:HeldSpellByID",
+     "internal/game/held_spells.go:StoryMagic.Freed",
+     "internal/engine/held_spells.go:grip.repeats",
+     "internal/engine/held_spells.go:materializeHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestHoldMonsterTargetsAndSource",
-     "internal/rules/srd521/area_spells_wave2_test.go:TestWaveTwoSpellContracts"
+     "internal/rules/srd521/area_spells_wave2_test.go:TestWaveTwoSpellContracts",
+     "internal/rules/srd521/held_spells_test.go:TestTurnHolds",
+     "internal/rules/srd521/held_spells_test.go:TestRepeatedSaves",
+     "internal/game/held_spells_test.go:TestRepeatedSaveFreesInTime",
+     "internal/combat/spell_effects_test.go:TestStoredHoldsBecomeAfflictions"
     ],
     "integration": [
      "internal/handlers/circle_wave2_integration_test.go:TestIntegrationHoldPerson",
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationHoldMonster"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationHoldMonster",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationHoldPersonOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Sleep and Hold Person are refused."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 141
   },
   {
@@ -6495,7 +6475,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;",
+    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;",
     "The damage areas reach creatures, the caster and the caster's own characters, except Ice Storm, whose two damage types need one damage instance and so reach creatures only."
    ],
    "owners": [
@@ -6781,29 +6761,32 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage6.go:IrresistibleDanceSpell"
+     "internal/rules/srd521/spell_coverage6.go:IrresistibleDanceSpell",
+     "internal/rules/srd521/held_spells.go:RepeatedSaves",
+     "internal/rules/srd521/held_spells.go:HeldSpellByID",
+     "internal/game/held_spells.go:StoryMagic.Freed",
+     "internal/engine/held_spells.go:grip.repeats",
+     "internal/engine/held_spells.go:materializeHeld",
+     "internal/engine/held_spells.go:carryHeld",
+     "internal/engine/irresistible_dance.go:danceOutside",
+     "internal/engine/irresistible_dance.go:danceEffect"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage6_test.go:TestIrresistibleDanceContract",
      "internal/combat/irresistible_dance_test.go:TestIrresistibleDanceFailureExpiresOnlyItsOwnCharm",
-     "internal/combat/spell_buffs_test.go:TestIrresistibleDanceHoldsOneTurn"
+     "internal/combat/spell_buffs_test.go:TestIrresistibleDanceHoldsOneTurn",
+     "internal/rules/srd521/held_spells_test.go:TestTurnHolds",
+     "internal/rules/srd521/held_spells_test.go:TestRepeatedSaves",
+     "internal/game/held_spells_test.go:TestRepeatedSaveFreesInTime"
     ],
     "integration": [
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceSuccess",
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceFailureRepeat",
-     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceConcentrationReplacement"
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationIrresistibleDanceConcentrationReplacement",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationIrresistibleDanceOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only a foe in an encounter can be the target; a character or a creature outside an encounter cannot."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 143
   },
   {
@@ -8499,26 +8482,27 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:PowerWordStunSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:PowerWordStunSpell",
+     "internal/rules/srd521/held_spells.go:RepeatedSaves",
+     "internal/rules/srd521/held_spells.go:HeldSpellByID",
+     "internal/game/held_spells.go:StoryMagic.Freed",
+     "internal/engine/held_spells.go:grip.repeats",
+     "internal/engine/held_spells.go:materializeHeld",
+     "internal/engine/held_spells.go:carryHeld"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestPowerWordStunStunsUpToOneHundredFiftyHitPoints",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells"
+     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells",
+     "internal/rules/srd521/held_spells_test.go:TestTurnHolds",
+     "internal/rules/srd521/held_spells_test.go:TestRepeatedSaves",
+     "internal/game/held_spells_test.go:TestRepeatedSaveFreesInTime"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationPowerWordStun"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationPowerWordStun",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationBlindedAndStunnedOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Hold Monster, Power Word Stun, Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 154
   },
   {
@@ -8987,7 +8971,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
+    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
    ],
    "owners": [
     {
@@ -9024,7 +9008,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
+    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
    ],
    "owners": [
     {
@@ -9881,7 +9865,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
+    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
    ],
    "owners": [
     {
@@ -10031,33 +10015,34 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:SleepSpell"
+     "internal/rules/srd521/area_spells.go:SleepSpell",
+     "internal/rules/srd521/held_spells.go:RepeatedSaves",
+     "internal/rules/srd521/held_spells.go:HeldSpellByID",
+     "internal/game/held_spells.go:StoryMagic.Freed",
+     "internal/engine/held_spells.go:grip.repeats",
+     "internal/engine/held_spells.go:materializeHeld",
+     "internal/engine/held_spells.go:carryHeld",
+     "internal/combat/afflictions.go:Encounter.FallAsleep",
+     "internal/combat/afflictions.go:Encounter.SleepersWithin"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_test.go:TestSleepInstancesAreSourceBound",
-     "internal/rules/srd521/area_spells_test.go:TestAreaSizesAndShapes"
+     "internal/rules/srd521/area_spells_test.go:TestAreaSizesAndShapes",
+     "internal/rules/srd521/held_spells_test.go:TestTurnHolds",
+     "internal/rules/srd521/held_spells_test.go:TestRepeatedSaves",
+     "internal/game/held_spells_test.go:TestRepeatedSaveFreesInTime",
+     "internal/combat/spell_effects_test.go:TestSleepStagesAndWakingTouchOnlySleep",
+     "internal/combat/spell_effects_test.go:TestAFightEndsOnceTheFoesAreCalmed",
+     "internal/combat/spell_effects_test.go:TestStoredHoldsBecomeAfflictions"
     ],
     "integration": [
      "internal/handlers/arcane_casting_integration_test.go:TestIntegrationWizardSignatureAndMasteryCastWithoutASlot",
-     "internal/handlers/arcane_fixtures_integration_test.go:TestIntegrationSorcererAndWizardRests"
+     "internal/handlers/arcane_fixtures_integration_test.go:TestIntegrationSorcererAndWizardRests",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationSleepOutsideAFight",
+     "internal/handlers/turn_holds_integration_test.go:TestIntegrationSleepHoldsSeveralInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;",
-    "Sleep and Hold Person are refused.",
-    "Blight, Sleep and the attack cantrips target creatures only."
-   ],
-   "owners": [
-    {
-     "item": "F01",
-     "tracker": 2349
-    },
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 163
   },
   {
@@ -10431,7 +10416,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
+    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
    ],
    "owners": [
     {
@@ -11436,7 +11421,7 @@
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Hold Monster, Power Word Stun, Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns."
+    "Not modelled. Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns."
    ],
    "owners": [
     {
@@ -13509,7 +13494,6 @@
     1880,
     1605,
     1606,
-    "F01",
     1614,
     1894,
     1898,
@@ -13757,7 +13741,6 @@
     1594,
     1343,
     1344,
-    "F01",
     1369,
     1370,
     1371,
@@ -13794,13 +13777,11 @@
    "owners": []
   },
   "condition.blindness-or-deafness": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blindness-deafness"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.calm-emotions-chosen-effect": {
    "status": "supported",
@@ -13841,13 +13822,11 @@
    "owners": []
   },
   "condition.choice-blinded-deafened": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blindness-deafness"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.color-spray-blinded": {
    "status": "supported",
@@ -14005,22 +13984,18 @@
    "owners": []
   },
   "condition.hold-monster-paralyzed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hold-monster"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.hold-person-paralyzed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hold-person"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.holy-aura-blinded": {
    "status": "supported",
@@ -14058,13 +14033,11 @@
    "owners": []
   },
   "condition.irresistible-dance-charmed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "irresistible-dance"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.mass-suggestion-charmed": {
    "status": "supported",
@@ -14088,13 +14061,11 @@
    "owners": []
   },
   "condition.power-word-stun-stunned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "power-word-stun"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "condition.prismatic-spray-indigo": {
    "status": "supported",
@@ -14180,24 +14151,18 @@
    ]
   },
   "condition.sleep-incapacitated": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sleep"
    ],
-   "owners": [
-    "F01",
-    "F03"
-   ]
+   "owners": []
   },
   "condition.sleep-unconscious": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sleep"
    ],
-   "owners": [
-    "F01",
-    "F03"
-   ]
+   "owners": []
   },
   "condition.sleet-storm-prone": {
    "status": "supported",
@@ -16657,14 +16622,11 @@
    "owners": []
   },
   "ending.sleep-damage-or-shake": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sleep"
    ],
-   "owners": [
-    "F01",
-    "F03"
-   ]
+   "owners": []
   },
   "ending.sleet-storm-concentration-loss": {
    "status": "supported",
@@ -17199,14 +17161,11 @@
    "owners": []
   },
   "immunity.sleep-automatic-success": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sleep"
    ],
-   "owners": [
-    "F01",
-    "F03"
-   ]
+   "owners": []
   },
   "immunity.wall-of-force": {
    "status": "supported",
@@ -17686,13 +17645,11 @@
    "owners": []
   },
   "movement.irresistible-dance-on-success": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "irresistible-dance"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "movement.jump": {
    "status": "supported",
@@ -17730,13 +17687,11 @@
    "owners": []
   },
   "movement.power-word-stun-speed-zero": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "power-word-stun"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "movement.prevent-passing-or-reaching": {
    "status": "supported",
@@ -18674,14 +18629,12 @@
    ]
   },
   "save.constitution-end-on-success": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "power-word-stun",
     "searing-smite"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "save.constitution-half": {
    "status": "partial",
@@ -18739,13 +18692,11 @@
    "owners": []
   },
   "save.constitution-repeat-end-turn": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blindness-deafness"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "save.constitution-repeating": {
    "status": "supported",
@@ -18978,22 +18929,18 @@
    "owners": []
   },
   "save.hold-monster-repeat": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hold-monster"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "save.hold-person-repeat": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hold-person"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "save.intelligence-dc-15": {
    "status": "supported",
@@ -19019,13 +18966,11 @@
    "owners": []
   },
   "save.irresistible-dance-action-repeat": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "irresistible-dance"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "save.magic-circle-charisma-travel": {
    "status": "supported",
@@ -19266,14 +19211,11 @@
    "owners": []
   },
   "save.wisdom-sleep-twice": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sleep"
    ],
-   "owners": [
-    "F01",
-    "F03"
-   ]
+   "owners": []
   },
   "save.wisdom-within-120-feet": {
    "status": "supported",
@@ -19585,7 +19527,7 @@
    "owners": []
   },
   "scaling.targets-per-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-friendship",
     "bane",
@@ -19609,9 +19551,7 @@
     "longstrider",
     "spider-climb"
    ],
-   "owners": [
-    "F01"
-   ]
+   "owners": []
   },
   "scaling.until-dispelled-by-slot": {
    "status": "partial",

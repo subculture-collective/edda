@@ -79,8 +79,7 @@ func (e *Encounter) Untouched() map[uuid.UUID]string {
 		}
 		id := a.ID
 		a.Foe = nil
-		on := []any{a, slices.Contains(e.Mocked, id), slices.Contains(e.PrivateMocked, id), e.Sapped != nil && *e.Sapped == id,
-			e.Sleep != nil && e.Sleep.TargetID == id, e.Hold != nil && slices.Contains(e.Hold.Targets, id)}
+		on := []any{a, slices.Contains(e.Mocked, id), slices.Contains(e.PrivateMocked, id), e.Sapped != nil && *e.Sapped == id}
 		for _, x := range e.Afflictions {
 			if x.TargetID == id {
 				on = append(on, x)

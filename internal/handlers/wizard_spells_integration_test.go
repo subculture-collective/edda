@@ -44,9 +44,7 @@ func newWizardCastTable(t *testing.T, spells ...string) *featureTable {
 func TestIntegrationIrresistibleDanceSuccess(t *testing.T) {
 	f := newWizardCastTable(t, srd521.IrresistibleDanceSpell)
 	dance := castIntent(srd521.IrresistibleDanceSpell, 6)
-	// Outside an encounter its turns are not tracked; a slot below the spell's
-	// level and a slot that is not there are refused.
-	f.refused(dance, "active encounter")
+	// A slot below the spell's level and a slot that is not there are refused.
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(castIntent(srd521.IrresistibleDanceSpell, 5), "level 6")
 	f.refused(castIntent(srd521.IrresistibleDanceSpell+":attack", 6), "Choose one of your spells")

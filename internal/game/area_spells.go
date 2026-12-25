@@ -928,11 +928,10 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if sees {
 			plan.Targets, err = readCohortPlants(ctx, database, campaign, pc, rangeFeet, lock)
 		}
-	case srd521.IsHoldSpell(spell.ID) || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
+	case isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID):
 		if plan.Metamagic.Has("twinned-spell") {
 			slot = plan.Metamagic.Plan.EffectiveLevel
 		}
-		plan.MaxTargets = srd521.HoldTargets(spell.ID, slot)
 		switch {
 		case srd521.IsFoeRollSpell(spell.ID):
 			plan.MaxTargets = srd521.FoeRollTargets(spell.ID, slot)
@@ -988,7 +987,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		// Intelligence save.
 		charisma := spell.ID == srd521.BaneSpell || spell.ID == srd521.BanishmentSpell || spell.ID == srd521.DivineWordSpell
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
-			if spell.ID == srd521.IrresistibleDanceSpell {
+			if fight && spell.ID == srd521.IrresistibleDanceSpell {
 				if !encounter.Living(t.ID) {
 					return true
 				}
@@ -1351,17 +1350,13 @@ func circleEncounterLimit(plan *CohortPlan, encounter *combat.Encounter, pc doma
 	if !srd521.IsCircleSpell(spell.ID) {
 		return ""
 	}
-	distance := -1
-	if encounter.Space != nil && encounter.Space.DistanceFeet != nil {
-		distance = *encounter.Space.DistanceFeet
-	}
 	switch {
 	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
 		if len(encounter.HypnotizedWithin(5)) == 0 {
 			return "No creature held by Hypnotic Pattern is within 5 feet of you."
 		}
 	case plan.Choice == srd521.CohortShake:
-		if encounter.Sleep == nil || distance < 0 || distance > 5 {
+		if len(encounter.SleepersWithin(5)) == 0 {
 			return "No sleeper is within 5 feet of you."
 		}
 	case spell.ID == srd521.MistyStepSpell:
@@ -1417,7 +1412,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		// Range decides; only the word needs a clear path, and neither sight.
 		s := encounter.SpaceOf(t.ID)
 		return !other || s == nil || s.Validate() != nil || *s.DistanceFeet > srd521.CohortRange(spell, 0) || (spell.ID == srd521.DivineWordSpell && s.Cover == "total")
-	case attacks || srd521.CreatureSave(spell.ID) || srd521.IsHoldSpell(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID) || spell.ID == srd521.HeatMetalSpell:
+	case attacks || srd521.CreatureSave(spell.ID) || spell.ID == srd521.MagicMissileSpell || spell.ID == srd521.AnimalFriendshipSpell || spell.ID == srd521.ChainLightningSpell || isAffliction(spell.ID) || spell.ID == srd521.CommandSpell || spell.ID == srd521.PhantasmalKillerSpell || srd521.IsFoeRollSpell(spell.ID) || spell.ID == srd521.HeatMetalSpell:
 		if t.Kind != "creature" {
 			return false
 		}
@@ -1516,11 +1511,12 @@ func restrains(id string) bool {
 	return id == srd521.EntangleSpell || id == srd521.BlackTentaclesSpell
 }
 
-// isAffliction reports a spell that gives a condition for a fixed span without
-// Concentration: Blindness/Deafness and the charms.
+// isAffliction reports a spell that gives a condition to creatures the caster
+// picks one by one, such as Blindness/Deafness, Hold Person and the charms. Sleep
+// picks them in an area.
 func isAffliction(id string) bool {
 	_, ok := srd521.AfflictionByID(id)
-	return ok
+	return ok && id != srd521.SleepSpell
 }
 
 const (

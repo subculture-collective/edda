@@ -147,7 +147,6 @@ func killCreatureOutright(ctx context.Context, tx pgx.Tx, campaignID, creatureID
 	if encounterActor(encounter, creatureID) != nil {
 		encounter.SetHP(creatureID, 0)
 	}
-	encounter.WakeOnDamage(creatureID)
 	encounter.EndFriendshipOnDamage(creatureID)
 	encounter.EndKnockOutOnDamage(creatureID)
 	if err := game.HurtHeld(ctx, tx, campaignID, creatureID); err != nil {

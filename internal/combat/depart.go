@@ -25,8 +25,26 @@ func (e *Encounter) Depart() {
 	e.EndGrapples()
 }
 
-// AtPeace reports a fight in which every foe left standing is held by a charm or
-// a suggestion of the player's, or is an object, and so doesn't fight.
+// calms reports a spell of the player's that keeps a foe from fighting for as long
+// as it lasts: a charm, a suggestion, a prison or a sleep. A creature that is
+// Paralyzed, Blinded or Stunned, that sees a phantasm or dances, or that is in the
+// chains of Imprisonment, fights on once it can.
+func (a Affliction) calms() bool {
+	if a.FoeCast {
+		return false
+	}
+	switch a.Spell {
+	case srd521.ModifyMemorySpell, srd521.PhantasmalForceSpell, srd521.HoldPersonSpell, srd521.HoldMonsterSpell, srd521.BlindnessDeafnessSpell, srd521.PowerWordStunSpell, srd521.IrresistibleDanceSpell:
+		return false
+	case srd521.SleepSpell:
+		// It has failed the second save.
+		return a.Ability == ""
+	}
+	return a.Choice != srd521.PrisonChains && srd521.IsHeldSpell(a.Spell)
+}
+
+// AtPeace reports a fight in which every foe left standing is calmed by a spell of
+// the player's, or is an object, and so doesn't fight.
 func (e *Encounter) AtPeace() bool {
 	foes := 0
 	for _, a := range e.Actors {
@@ -37,11 +55,7 @@ func (e *Encounter) AtPeace() bool {
 		if a.Shape.IsObject() {
 			continue
 		}
-		if !slices.ContainsFunc(e.Afflictions, func(x Affliction) bool {
-			// A creature in the chains of Imprisonment, or one that sees a
-			// phantasm, can still fight.
-			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && x.Spell != srd521.PhantasmalForceSpell && x.Choice != srd521.PrisonChains && srd521.IsHeldSpell(x.Spell)
-		}) {
+		if !slices.ContainsFunc(e.Afflictions, func(x Affliction) bool { return x.TargetID == a.ID && x.calms() }) {
 			return false
 		}
 	}

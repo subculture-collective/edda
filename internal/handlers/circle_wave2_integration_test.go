@@ -389,8 +389,8 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	rival := e.creature("Rival", 200, 5, "none")
 	e.exec(`UPDATE npcs SET properties=properties||jsonb_build_object('srd521_target',jsonb_build_object('profile','unarmored-fixture-v1','actor_id',$2::text,'distance_feet',5)) WHERE id=$1`, rival, e.mira.String())
 
-	// Outside an encounter nothing tracks a held creature's turns.
-	e.unavailable("hold-person", 2, "active encounter")
+	// Outside an encounter only creatures the storyteller described are offered.
+	e.unavailable("hold-person", 2, "No eligible known target")
 	e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, rival))
 	if !e.encounter().Active().Player {
 		e.action(combat.EncounterEndTurn)
@@ -435,16 +435,19 @@ func TestIntegrationHoldPerson(t *testing.T) {
 		t.Fatalf("slot 2: %+v", p)
 	}
 
-	// A save that succeeds holds nobody and spends the slot.
+	// A save that succeeds holds nobody, leaves nothing to concentrate on and spends the
+	// slot.
 	e.dice.face = 20
 	slots := e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira)
 	saved := e.cast("hold-person", 2, rival)
-	if !strings.Contains(saved.Results[0].Outcome, "not held") || e.encounter().Hold != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots {
+	if !strings.Contains(saved.Results[0].Outcome, "not held") || gripOf(e.encounter(), "hold-person") != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots {
 		t.Fatalf("a successful save: %+v", saved)
+	}
+	if got := e.concentrating(); got != "" {
+		t.Fatalf("concentrating on nobody: %s", got)
 	}
 	e.dice.face = 3
 	e.endTurnWith(3)
-	e.action(srd521.EndConcentration)
 	e.refill()
 
 	// A known non-Humanoid: the slot stays spent, no save is rolled (a roll of
@@ -453,8 +456,11 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	e.dice.face = 1
 	slots = e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira)
 	invalid := e.cast("hold-person", 2, rival)
-	if invalid.Results[0].Outcome != saved.Results[0].Outcome || e.encounter().Hold != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots || strings.Contains(strings.ToLower(invalid.Reason), "humanoid") {
+	if invalid.Results[0].Outcome != saved.Results[0].Outcome || gripOf(e.encounter(), "hold-person") != nil || len(e.actorOf(rival).Instances) != 0 || e.scalar(`SELECT stats#>>'{srd521,casting,spell_cohort,slots}' FROM player_characters WHERE id=$1`, e.mira) == slots || strings.Contains(strings.ToLower(invalid.Reason), "humanoid") {
 		t.Fatalf("an invalid target: %+v", invalid)
+	}
+	if got := e.concentrating(); got != "" {
+		t.Fatalf("concentrating on nobody: %s", got)
 	}
 	// An unstated type is unverified: not offered, and nothing is spent.
 	e.exec(`UPDATE npcs SET properties=properties #- '{srd521_spell_defense,humanoid}' WHERE id=$1`, rival)
@@ -462,12 +468,11 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_defense,humanoid}','true') WHERE id=$1`, rival)
 	e.dice.face = 3
 	e.endTurnWith(3)
-	e.action(srd521.EndConcentration)
 	e.refill()
 
 	// A failed Wisdom save: Paralyzed from this spell's own instance.
 	held := e.cast("hold-person", 2, rival)
-	hold := e.encounter().Hold
+	hold := gripOf(e.encounter(), "hold-person")
 	a := e.actorOf(rival)
 	if !strings.Contains(held.Results[0].Outcome, "Paralyzed") || hold == nil || hold.DC != 15 || len(a.Instances) != 1 || a.Instances[0].Source != srd521.HoldPersonSource || a.Instances[0].Condition != srd521.ConditionParalyzed || !a.IsIncapacitated() {
 		t.Fatalf("held: %+v %+v", held, a)
@@ -478,7 +483,7 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	}
 	// Its turn: it can't act; at the end of it the repeated save fails again.
 	turn := e.endTurnWith(3)
-	if len(turn.NPC) != 0 || len(turn.Saves) != 1 || turn.Saves[0].Trigger != "repeat" || turn.Saves[0].Success || e.encounter().Hold == nil {
+	if len(turn.NPC) != 0 || len(turn.Saves) != 1 || turn.Saves[0].Trigger != "repeat" || turn.Saves[0].Success || gripOf(e.encounter(), "hold-person") == nil {
 		t.Fatalf("repeat 1: %+v", turn.Saves)
 	}
 	// A Paralyzed creature within 5 feet takes a Critical Hit.
@@ -497,7 +502,7 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	})
 	turn = e.endTurnWith(20)
 	a = e.actorOf(rival)
-	if len(turn.Saves) != 1 || !turn.Saves[0].Success || e.encounter().Hold != nil || len(a.Instances) != 1 || a.Instances[0].ID != "ghoul-claws" || !a.Has(srd521.ConditionParalyzed) {
+	if len(turn.Saves) != 1 || !turn.Saves[0].Success || gripOf(e.encounter(), "hold-person") != nil || len(a.Instances) != 1 || a.Instances[0].ID != "ghoul-claws" || !a.Has(srd521.ConditionParalyzed) {
 		t.Fatalf("repeat 2: %+v %+v", turn.Saves, a.Instances)
 	}
 	// Concentration ending takes the spell away from every target.
@@ -511,11 +516,11 @@ func TestIntegrationHoldPerson(t *testing.T) {
 	e.action(srd521.EndConcentration)
 	e.refill()
 	e.cast("hold-person", 2, rival)
-	if e.encounter().Hold == nil {
+	if gripOf(e.encounter(), "hold-person") == nil {
 		t.Fatal("held again")
 	}
 	e.action(srd521.EndConcentration)
-	if e.encounter().Hold != nil || len(e.actorOf(rival).Instances) != 0 {
+	if gripOf(e.encounter(), "hold-person") != nil || len(e.actorOf(rival).Instances) != 0 {
 		t.Fatalf("held after concentration: %+v", e.actorOf(rival).Instances)
 	}
 }

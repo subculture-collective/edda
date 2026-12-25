@@ -302,16 +302,15 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 			}
 		}
 	}
-	// Damage ends Sleep on the creature that takes it, and only Sleep.
-	encounter.WakeOnDamage(creatureID)
-	// Damage also ends Animal Friendship on the creature that takes it, and a
-	// Cunning Strike Knock Out.
+	// Damage ends Animal Friendship on the creature that takes it, and a Cunning
+	// Strike Knock Out.
 	encounter.EndFriendshipOnDamage(creatureID)
 	encounter.EndKnockOutOnDamage(creatureID)
 	// Hideous Laughter saves again when it takes damage.
 	encounter.MarkLaughterDamaged(creatureID)
 	encounter.MarkDamageSave(creatureID)
-	// Damage ends a charm on the creature, which then knows who charmed it.
+	// Damage ends Sleep on the creature, and a charm, which then knows who charmed
+	// it.
 	if err == nil {
 		err = recordCharmEnded(ctx, tx, campaignID, encounter.EndOnDamage(creatureID))
 	}

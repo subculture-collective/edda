@@ -53,8 +53,8 @@ func TestIntegrationHeightenedHoldRepeatsOnlyForTheNamedCreature(t *testing.T) {
 	f.replays(request, result)
 	r := receiptAs[srd521.CohortCastReceipt](t, result)
 	if len(r.Results) != 2 || !r.Results[0].Heightened || r.Results[1].Heightened || !strings.Contains(r.Results[0].Outcome, "Paralyzed") ||
-		r.Metamagic == nil || r.Metamagic.Total != 2 || f.sorceryPoints() != "8/10" || f.encounter().Hold.Heightened != f.target.String() {
-		t.Fatalf("cast receipt %+v or hold %+v", r, f.encounter().Hold)
+		r.Metamagic == nil || r.Metamagic.Total != 2 || f.sorceryPoints() != "8/10" || len(f.encounter().Afflictions) != 2 || slices.ContainsFunc(f.encounter().Afflictions, func(a combat.Affliction) bool { return a.Heightened != (a.TargetID == f.target) }) {
+		t.Fatalf("cast receipt %+v or hold %+v", r, f.encounter().Afflictions)
 	}
 	repeats := func(rolls ...int) []srd521.AreaSaveReceipt {
 		t.Helper()
@@ -87,7 +87,7 @@ func TestIntegrationHeightenedHoldRepeatsOnlyForTheNamedCreature(t *testing.T) {
 			t.Fatalf("save did not end this creature's hold: %+v", save)
 		}
 	}
-	if f.encounter().Hold != nil {
+	if len(f.encounter().Afflictions) != 0 {
 		t.Fatal("Hold or Heightened saved after every recipient escaped")
 	}
 }

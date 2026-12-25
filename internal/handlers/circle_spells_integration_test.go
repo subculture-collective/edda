@@ -725,13 +725,13 @@ func TestIntegrationCircleEncounter(t *testing.T) {
 	endTurn()
 	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_defense,exhaustion_immune}','false') WHERE id=$1`, rival)
 	e.cast("sleep", 1, rival)
-	if a := actor(rival); len(a.Instances) != 1 || a.Instances[0].Condition != srd521.ConditionIncapacitated || a.Instances[0].Source != srd521.SleepSource || e.encounter().Sleep == nil || e.encounter().Sleep.DC != 15 {
+	if a := actor(rival); len(a.Instances) != 1 || a.Instances[0].Condition != srd521.ConditionIncapacitated || a.Instances[0].Source != srd521.SleepSource || gripOf(e.encounter(), "sleep") == nil || gripOf(e.encounter(), "sleep").DC != 15 {
 		t.Fatalf("first stage: %+v", actor(rival))
 	}
 	// The sleeper takes its turn without acting; its second save fails.
 	turn := endTurn()
 	saves := payloadOf(t, turn).Saves
-	if a := actor(rival); !a.Prone || len(a.Instances) != 1 || a.Instances[0].Condition != srd521.ConditionUnconscious || e.encounter().Sleep.Stage != combat.SleepUnconscious || len(saves) != 1 || saves[0].Trigger != "repeat" || saves[0].Success {
+	if a := actor(rival); !a.Prone || len(a.Instances) != 1 || a.Instances[0].Condition != srd521.ConditionUnconscious || gripOf(e.encounter(), "sleep") == nil || len(saves) != 1 || saves[0].Trigger != "repeat" || saves[0].Success {
 		t.Fatalf("second stage: %+v %+v", actor(rival), saves)
 	}
 	if len(payloadOf(t, turn).NPC) != 0 {
@@ -742,7 +742,7 @@ func TestIntegrationCircleEncounter(t *testing.T) {
 	e.dice.face = 12
 	before := e.hp(rival)
 	bolt := e.cast("fire-bolt", 0, rival)
-	if !strings.HasPrefix(bolt.Results[0].Outcome, "critical-hit") || e.hp(rival) == before || e.encounter().Sleep != nil || len(actor(rival).Instances) != 0 || !actor(rival).Prone {
+	if !strings.HasPrefix(bolt.Results[0].Outcome, "critical-hit") || e.hp(rival) == before || gripOf(e.encounter(), "sleep") != nil || len(actor(rival).Instances) != 0 || !actor(rival).Prone {
 		t.Fatalf("damage on a sleeper: %+v %+v", bolt, actor(rival))
 	}
 	e.dice.face = 3
@@ -756,7 +756,7 @@ func TestIntegrationCircleEncounter(t *testing.T) {
 		t.Fatalf("shake: %+v", p)
 	}
 	shaken := e.cast("sleep:shake", 0, e.mira)
-	if e.encounter().Sleep != nil || len(actor(rival).Instances) != 0 || shaken.SlotsAfter != shaken.SlotsBefore {
+	if gripOf(e.encounter(), "sleep") != nil || len(actor(rival).Instances) != 0 || shaken.SlotsAfter != shaken.SlotsBefore {
 		t.Fatalf("shake: %+v", shaken)
 	}
 	if e.prepare(e.spell("sleep:shake", 0)).Available {
@@ -767,8 +767,8 @@ func TestIntegrationCircleEncounter(t *testing.T) {
 	e.cast("sleep", 1, rival)
 	e.action(combat.EncounterEndTurn)
 	e.cast("blur", 2, e.mira)
-	if e.encounter().Sleep != nil || len(actor(rival).Instances) != 0 {
-		t.Fatalf("Sleep outlived its concentration: %+v", e.encounter().Sleep)
+	if gripOf(e.encounter(), "sleep") != nil || len(actor(rival).Instances) != 0 {
+		t.Fatalf("Sleep outlived its concentration: %+v", gripOf(e.encounter(), "sleep"))
 	}
 	e.refill()
 

@@ -329,7 +329,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	active := activeEncounter(encounter)
-	// A new concentration ends the caster's earlier zone, Sleep and Hold Person.
+	// A new concentration ends the caster's earlier zone and the spells that hold
+	// creatures while they concentrate.
 	if active && spell.Concentrates(r.SlotLevel) && !srd521.FollowUp(plan.Choice) && plan.Choice != srd521.CohortRepeat {
 		endConcentrationEffects(encounter)
 	}
@@ -339,15 +340,16 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
 		return shakeHypnotized(encounter, r)
 	case plan.Choice == srd521.CohortShake:
-		if !active || encounter.Sleep == nil {
+		if !active {
 			return ErrActionRefresh
 		}
-		target, _ := encounter.EndSleep()
-		name := "The sleeper"
-		if a := encounterActor(encounter, target); a != nil {
-			name = a.Name
+		near := encounter.SleepersWithin(5)
+		if len(near) == 0 {
+			return ErrActionRefresh
 		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.String(), Target: name, Outcome: "is shaken awake: Sleep ends on it"})
+		target := near[0].TargetID
+		encounter.EndAffliction(target, near[0].CastID)
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.String(), Target: actorName(encounter, target), Outcome: "is shaken awake: Sleep ends on it"})
 	case plan.Choice == srd521.CohortDisperse:
 		if active {
 			endZone(encounter)
@@ -398,8 +400,6 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmPrismaticSpray(ctx, tx, campaignID, pc, plan, encounter, request, r, dc, dice)
 	case spell.ID == srd521.AnimalFriendshipSpell:
 		return confirmAnimalFriendship(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
-	case srd521.IsHoldSpell(spell.ID):
-		return confirmHoldPerson(ctx, tx, campaignID, pc, spell.ID, targets, encounter, request, r, dc, dice, plan.Metamagic)
 	case spell.ID == srd521.FreedomOfMovementSpell:
 		for _, t := range targets {
 			effect, err := json.Marshal(srd521.FreedomOfMovementEffect{CastID: request.ActionID.String(), CasterID: pc.ID.String(), StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + srd521.FreedomOfMovementSeconds})
@@ -431,7 +431,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case spell.ID == srd521.ChainLightningSpell:
 		return confirmChainLightning(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case srd521.IsFoeRollSpell(spell.ID):
-		return confirmFoeRoll(ctx, tx, campaignID, pc, spell, plan.Choice, targets, encounter, request, r, dc, dice)
+		return confirmFoeRoll(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.PhantasmalKillerSpell:
 		return confirmPhantasmal(ctx, tx, campaignID, pc, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.CommandSpell:
@@ -446,8 +446,6 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmCalm(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
 	case isAfflictionSpell(spell.ID):
 		return confirmAffliction(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dc, dice)
-	case spell.ID == srd521.SleepSpell:
-		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SlowSpell:
 		return confirmSlow(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.ConjureCelestialSpell:
@@ -1563,43 +1561,6 @@ func douse(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ruled *game.Coh
 	return count, nil
 }
 
-// confirmSleep rolls each chosen creature's Wisdom save. Creatures that don't
-// sleep, or are immune to Exhaustion, succeed without rolling.
-func confirmSleep(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
-	if !activeEncounter(encounter) {
-		return ErrActionRefresh
-	}
-	for _, t := range targets {
-		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil {
-			return ErrActionRefresh
-		}
-		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
-		if err != nil || saver.Defense == nil {
-			return cmpErr(err)
-		}
-		if !saver.Defense.Sleeps || saver.Defense.ExhaustionImmune {
-			saver.Save.AutoSucceed = true
-		}
-		ok, err := saver.Save.Resolve(dice)
-		if err != nil {
-			return err
-		}
-		if ok {
-			word := saveWord(true, "wisdom")
-			if saver.Save.AutoSucceed {
-				word = "doesn't sleep or is immune to Exhaustion and succeeds automatically"
-			}
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: word})
-			continue
-		}
-		if err := encounter.StartSleep(t.ID, combat.SleepEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc}); err != nil {
-			return ErrActionRefresh
-		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(false, "wisdom") + ": Incapacitated until the end of its next turn, then it saves again"})
-	}
-	return nil
-}
-
 // endZone ends the caster's live zone. A Web's or Entangle's Restrained
 // instances go with it: the webs and plants are gone, so nobody is held by them.
 func endZone(e *combat.Encounter) {
@@ -1635,75 +1596,9 @@ func endZone(e *combat.Encounter) {
 
 // endConcentrationEffects ends the effects the caster's Concentration owns.
 func endConcentrationEffects(e *combat.Encounter) {
-	e.EndSleep()
-	e.EndHolds()
 	e.EndConcentrationAfflictions("")
 	endZone(e)
 	e.EndConcentrationEffects("")
-}
-
-// confirmHoldPerson rolls each chosen Humanoid's Wisdom save. A creature that
-// fails is Paralyzed through the shared condition adapter, unless it is immune.
-func confirmHoldPerson(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spellID string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice, metamagic *game.CohortMetamagic) error {
-	if !activeEncounter(encounter) {
-		return ErrActionRefresh
-	}
-	for _, t := range targets {
-		if t.Kind != "creature" || encounterActor(encounter, t.ID) == nil || t.Defense == nil {
-			return ErrActionRefresh
-		}
-		// Hold Monster takes any creature; Hold Person a Humanoid only.
-		validity := srd521.TargetValid
-		if spellID == srd521.HoldPersonSpell {
-			validity = srd521.StatedValidity(t.Defense.Humanoid)
-		}
-		heightened := metamagic.Names("heightened-spell", t.ID)
-		if heightened {
-			r.SourceIDs = append(r.SourceIDs, srd521.HeightenedSpellSource)
-		}
-		switch validity {
-		case srd521.TargetUnverified:
-			return ErrActionRefresh
-		case srd521.TargetInvalid:
-			// The slot stays spent. Hold Person does nothing on a success, so
-			// the creature appears to succeed; no save is rolled.
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, "wisdom")+": it is not held", true), Heightened: heightened})
-			continue
-		}
-		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", dc, encounter)
-		if err != nil || saver.Defense == nil {
-			return cmpErr(err)
-		}
-		saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
-		ok, err := saver.Save.Resolve(dice)
-		if err != nil {
-			return err
-		}
-		if ok {
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "wisdom") + ": it is not held", Heightened: heightened})
-			continue
-		}
-		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, combat.HoldInstanceOf(spellID, request.ActionID.String()), dice)
-		if err != nil {
-			return err
-		}
-		outcome := saveWord(false, "wisdom")
-		if !applied.Applied {
-			outcome += ": it is immune to the Paralyzed condition"
-		} else {
-			hold := combat.HoldEffect{CastID: request.ActionID.String(), CasterID: pc.ID, DC: dc}
-			if heightened {
-				hold.Heightened = t.ID.String()
-			}
-			if spellID != srd521.HoldPersonSpell {
-				hold.Spell = spellID
-			}
-			encounter.StartHold(t.ID, hold)
-			outcome += ": it has the Paralyzed condition, and saves again at the end of each of its turns"
-		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, Heightened: heightened})
-	}
-	return nil
 }
 
 // confirmEntangle makes each creature in the area when the spell is cast, other

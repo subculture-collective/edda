@@ -7,9 +7,10 @@ import (
 	"strings"
 )
 
-// Held spells put creatures under the caster's influence for longer than a
-// fight takes: the charms, the Dominate spells, the suggestions, Modify Memory,
-// Imprisonment and Phantasmal Force (SRD 5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166;
+// Held spells give creatures a condition or put them under the caster's influence:
+// the charms, the Dominate spells, the suggestions, Modify Memory, Imprisonment,
+// Phantasmal Force, Hold Person, Hold Monster, Blindness/Deafness, Power Word Stun,
+// Sleep and Irresistible Dance (SRD 5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166;
 // adapted, see Attribution). Edda keeps whom each casting holds, in a fight and outside it,
 // ends it as its rules say, and tells the storyteller how the creature behaves.
 const (
@@ -45,6 +46,13 @@ const (
 	PrisonImmuneKey = "srd521_imprisonment_immune"
 	// PrisonImmuneSeconds is how long a successful save keeps the spell away.
 	PrisonImmuneSeconds = storyDay
+
+	// StunSpan stands for the duration Power Word Stun doesn't have: a creature
+	// that can never succeed on the save stays Stunned.
+	StunSpan = 3650 * storyDay
+	// SaveSeconds is how often a creature repeats a save it makes at the end of
+	// each of its turns.
+	SaveSeconds = 6
 )
 
 var heldContracts = []CohortSpell{
@@ -57,18 +65,49 @@ const (
 	charmEffect      = "Who is held is Charmed by the caster and regards them as a friendly acquaintance. It can't attack the caster or choose them for a harmful ability or magical effect, and the caster has Advantage on ability checks to deal with it socially. Damage from the caster or their allies ends the spell on it. When the spell ends, it knows that the caster charmed it."
 	dominateEffect   = "Who is held is Charmed by the caster, who can give it commands over a telepathic bond, without an action, while both are on the same plane. It obeys as well as it can, and looks after itself once it has done what it was told. Each time it takes damage it repeats the saving throw, and a success ends the spell on it."
 	suggestionEffect = "Who is held is Charmed by the caster and pursues what was suggested to the best of its ability. The spell ends on a creature that has completed it, and when the caster or their allies deal damage to it."
+
+	repeatsWisdom       = " It repeats the Wisdom saving throw about every 6 seconds of game time. The rules roll it and say when it gets free."
+	repeatsConstitution = " It repeats the Constitution saving throw about every 6 seconds of game time. The rules roll it and say when the spell ends on it."
+	paralyzedEffect     = "Who is held is Paralyzed: it can't move, speak or act, and it fails Strength and Dexterity saving throws. Attack rolls against it have Advantage, and a hit from within 5 feet is a Critical Hit." + repeatsWisdom
 )
 
 // heldEffects are what the held spells do, as the storyteller reads it.
 var heldEffects = map[string]string{
-	CharmPersonSpell:     charmEffect,
-	CharmMonsterSpell:    charmEffect,
-	DominateBeastSpell:   dominateEffect,
-	DominatePersonSpell:  dominateEffect,
-	DominateMonsterSpell: dominateEffect,
-	SuggestionSpell:      suggestionEffect,
-	MassSuggestionSpell:  suggestionEffect,
-	ModifyMemorySpell:    "Who is held is Charmed and Incapacitated and unaware of its surroundings, though it hears the caster, who tells it what it remembers. The memory takes hold when the spell ends. Damage to it, or another spell cast on it, ends the spell and changes nothing.",
+	CharmPersonSpell:       charmEffect,
+	CharmMonsterSpell:      charmEffect,
+	DominateBeastSpell:     dominateEffect,
+	DominatePersonSpell:    dominateEffect,
+	DominateMonsterSpell:   dominateEffect,
+	SuggestionSpell:        suggestionEffect,
+	MassSuggestionSpell:    suggestionEffect,
+	ModifyMemorySpell:      "Who is held is Charmed and Incapacitated and unaware of its surroundings, though it hears the caster, who tells it what it remembers. The memory takes hold when the spell ends. Damage to it, or another spell cast on it, ends the spell and changes nothing.",
+	HoldPersonSpell:        paralyzedEffect,
+	HoldMonsterSpell:       paralyzedEffect,
+	BlindnessDeafnessSpell: "Who is held is Blinded or Deafened, as the caster chose." + repeatsConstitution,
+	PowerWordStunSpell:     "Who is held is Stunned: it can't act, and it fails Strength and Dexterity saving throws. Attack rolls against it have Advantage." + repeatsConstitution + " Neither the caster nor Dispel Magic can end it.",
+	SleepSpell:             "Who is held is asleep: Unconscious and Prone. Damage wakes it. So does somebody within 5 feet of it who takes an action to shake it awake: then end the spell on it.",
+	IrresistibleDanceSpell: "Who is held is Charmed and dances comically in place. It must use all its movement for that. It has Disadvantage on Dexterity saving throws and attack rolls, and others have Advantage on attack rolls against it. It can take an action to collect itself, about every 6 seconds of game time, and repeat the Wisdom saving throw. The rules roll it and say when it gets free.",
+}
+
+// senseEffect is what Blindness/Deafness does to whom it holds.
+func senseEffect(choice string) string {
+	out := "Who is held is Blinded: it can't see and fails whatever needs sight. Attack rolls against it have Advantage, and its own have Disadvantage."
+	if choice == ConditionDeafened {
+		out = "Who is held is Deafened: it can't hear and fails whatever needs hearing."
+	}
+	return out + repeatsConstitution
+}
+
+// RepeatedSaves rolls the saves that a creature repeats every SaveSeconds, up to
+// rounds of them. It returns how many seconds pass until one succeeds, or 0 when
+// none does.
+func RepeatedSaves(save AreaSave, rounds int, dice Dice) (int, error) {
+	for n := 1; n <= rounds; n++ {
+		if ok, err := save.Resolve(dice); err != nil || ok {
+			return n * SaveSeconds, err
+		}
+	}
+	return 0, nil
 }
 
 func init() {
@@ -89,6 +128,9 @@ func HeldSpellByID(id string) (StorySpell, bool) {
 	held := StorySpell{CohortSpell: spell, Effect: heldEffects[id]}
 	if spell.Concentration == 0 {
 		held.Seconds = afflictions[id].Seconds
+	}
+	if id == PowerWordStunSpell {
+		held.Seconds = StunSpan
 	}
 	held.Dispelled = id == ImprisonmentSpell
 	return held, true

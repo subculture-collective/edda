@@ -111,7 +111,7 @@ func TestIntegrationDominatePersonCharmsAHumanoid(t *testing.T) {
 	// is spent, no die is rolled and nothing is charmed.
 	f.humanoid(false)
 	beast := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(dominate(5)), f.target)))
-	if len(beast.Results) != 1 || !strings.Contains(beast.Results[0].Outcome, "the spell has no effect on it") || f.foe().HasFromSource(srd521.ConditionCharmed, srd521.DominatePersonSource) || len(f.encounter().Afflictions) != 0 {
+	if len(beast.Results) != 1 || !strings.Contains(beast.Results[0].Outcome, ": no effect") || f.foe().HasFromSource(srd521.ConditionCharmed, srd521.DominatePersonSource) || len(f.encounter().Afflictions) != 0 {
 		t.Fatalf("Beast: %+v", beast)
 	}
 	if f.slotSpent(5) != 1 {
@@ -179,7 +179,7 @@ func TestIntegrationDominatePersonEndsWithConcentration(t *testing.T) {
 	}
 	// A new Concentration ends the charm.
 	f.roll(f.request(f.previewIntent(castIntent(srd521.HoldPersonSpell, 2)), f.target), 3)
-	if f.foe().HasFromSource(srd521.ConditionCharmed, srd521.DominatePersonSource) || len(f.encounter().Afflictions) != 0 {
+	if f.foe().HasFromSource(srd521.ConditionCharmed, srd521.DominatePersonSource) || gripOf(f.encounter(), srd521.DominatePersonSpell) != nil {
 		t.Fatalf("the charm outlived its Concentration: %+v %+v", f.foe().Instances, f.encounter().Afflictions)
 	}
 }

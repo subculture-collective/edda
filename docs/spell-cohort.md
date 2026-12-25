@@ -259,10 +259,10 @@ origin; it adds to Dexterity saves only.
 | Misty Step | A Bonus Action to a ruled space that is seen, unoccupied and within 30 feet. Every refusal reads the same. The ruling is spent. In an encounter it sets the distance to the other creature to `foe_distance_feet`, and provokes nothing. |
 | Lesser Restoration | A Bonus Action: each instance of the chosen condition on the caster or a character within touch is its own target, and exactly that instance ends. Other instances and conditions stay. |
 | Fog Cloud | Concentration up to 1 hour. In an encounter it is a zone whose Heavily Obscured area the [sight rule](#obscured-areas-and-sight) reads. It deals nothing and is no Difficult Terrain. `fog-cloud:disperse` ends it only for a `srd521_strong_wind` ruling that names this cast, and spends no action. |
-| Sleep | Encounter only. The chosen creatures save (Wisdom); one that doesn't sleep or is immune to Exhaustion succeeds without rolling. A failure is Incapacitated until the end of its next turn, then it saves again; a second failure makes it Unconscious (and Prone) for the duration. Damage ends it on that creature, as does `sleep:shake` within 5 feet. Only Sleep's own condition instances end. |
+| Sleep | In a fight, and [outside one](#held-spells). The chosen creatures save (Wisdom); one that doesn't sleep or is immune to Exhaustion succeeds without rolling. A failure is Incapacitated until the end of its next turn, then it saves again; a second failure makes it Unconscious (and Prone) for the duration. Damage ends it on that creature, as does `sleep:shake` within 5 feet. Only Sleep's own condition instances end. |
 | Stinking Cloud | Concentration up to 1 minute; a Heavily Obscured 20-foot-radius Sphere, no damage and no Difficult Terrain. A creature ruled inside that starts its turn there makes a Constitution save or has a Poisoned instance from the spell until the end of that turn, and can't take an action or a Bonus Action. It may still move and take a Reaction. A success leaves no condition. `stinking-cloud:disperse` works as Fog Cloud's. |
 | Web | Concentration up to 1 hour; a 20-foot Cube, Difficult Terrain and Lightly Obscured. The ruling's `anchor` decides it: `unanchored` webs collapse, and the spell, its Concentration and the Restrained conditions it gave end at the start of the caster's next turn; `surface` webs are 5 feet deep. A creature ruled inside that enters first on a turn or starts its turn there makes a Dexterity save (once per turn, and not again while the webs hold it) or has a Restrained instance from the spell. It ends when the creature is ruled out of the webs, the spell ends or the creature breaks free: the Escape action takes a Strength (Athletics) check against the caster's spell save DC; the receipt shows the outcome, not the DC. No appearance save. When the encounter ends, no web's Restrained condition is handed back to the character. Fire in one 5-foot Cube of the webs is a ruling on the caster the model can't write (`srd521_web_fire`: `profile` `web-fire-v1`, `location_id`, `cast_id`, `cube_id`, `creatures`). The Cube burns for 1 round: a creature ruled in it takes 2d4 Fire damage once, as it starts its turn, and then the Cube burns away. The creatures ruled in it are out of the webs and no longer Restrained by them; the rest of the Web stays. No spell or attack sets webs alight by itself. |
-| Hold Person | Encounter only. Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. A creature ruled `humanoid: false` is offered the same way; the cast spends the slot, rolls nothing and reads as a successful save, so the receipt never says why. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level, but the two-actor encounter holds one creature. |
+| Hold Person | In a fight, and [outside one](#held-spells). Concentration up to 1 minute; one Humanoid (its defense ruling says `humanoid`) the caster sees within 60 feet makes a Wisdom save or has a source-bound Paralyzed instance. A creature ruled `humanoid: false` is offered the same way; the cast spends the slot, rolls nothing and reads as a successful save, so the receipt never says why. At the end of each of its turns it saves again; a success ends the spell on it and removes only the spell's own instance, so another source of Paralyzed stays. A new Concentration or its end ends the spell on every target. A slot of level 3 or higher allows one more target for each level. |
 | Ray of Sickness | A ranged spell attack within 60 feet: 2d8 Poison damage, 1d8 more for each slot level above 1. On a hit the target also has a Poisoned instance from the spell until the end of the caster's next turn (in an encounter). A miss does neither, and no saving throw is made. A creature immune to Poisoned takes the damage and no condition. |
 | Freedom of Movement | No Concentration; 1 hour. Willing creatures the caster touches (the caster and its owner's other characters, one more for each slot level above 4) get `srd521_freedom_of_movement` in their stats. While it is live: Difficult Terrain doesn't slow the creature in an encounter; a spell or other magical effect (a condition instance whose source is a spell) can neither give it Paralyzed or Restrained, and Ray of Frost's slow doesn't reduce its Speed; and in an encounter the Escape action's `free-movement` choice spends 5 feet of movement, with no check and no action, to leave a nonmagical Grappled or Restrained instance. A web is magical, so it is escaped by check alone. A Grappled creature's Speed is 0, so the 5 feet come from the Speed that leaving gives back, and only before the turn's other movement. The Swim Speed isn't modelled: Edda has no water movement. |
 | Insect Plague | The appearance save and damage, then a save where each creature ruled inside enters first on a turn or ends its turn, once per turn. |
@@ -282,12 +282,10 @@ through this path. The Cleric fixture can be entitled to them too.
 | Chill Touch | A melee spell attack against a creature within 5 feet: 1d10 Necrotic (2, 3 and 4 dice at total levels 5, 11 and 17). A hit also stops the target regaining Hit Points until the end of the caster's next turn; a healing spell cast on it in that time heals nothing. The block lasts only in an encounter. |
 | Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. With a `srd521_spell_chain` ruling the cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be in the prior creature's links, with a new attack and damage roll. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
 | Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. A target can also be a known object (`srd521_object`) the caster sees within 150 feet, or one in the first target's links: it has no Dexterity score, so it fails the save without a roll and takes the whole roll, as receipt text like Shatter's objects. |
-| Blindness/Deafness (2) | Encounter only. A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
+| Blindness/Deafness (2) | In a fight, and [outside one](#held-spells). A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
 | Charm Person (1), Charm Monster (4) | In a fight, and [outside one](#held-spells). A Humanoid (Charm Person: the defense ruling must say `humanoid`, as for Hold Person) or any creature (Charm Monster) the caster sees within 30 feet makes a Wisdom save, with Advantage because the caster is fighting it, or has a Charmed instance tied to the caster for 1 hour. It can't attack the caster. Damage to it ends the spell. Once the spell is over the creature knows who charmed it: `srd521_charm_aware` on its row, never in a receipt. The storyteller is told. Charm Person charms L creatures with a level L slot; Charm Monster one, plus one for each level above 4. |
 
-**Not modelled.** Blindness/Deafness's and the charms' conditions exist only
-while an encounter tracks turns, so none is cast outside one and none outlives
-the encounter. Edda has no attitude system, so "friendly" appears only in the
+**Not modelled.** Edda has no attitude system, so "friendly" appears only in the
 receipt. Only damage dealt through the shared creature damage path ends a charm,
 and only the cohort spells word that ending. Chain Lightning's other targets and
 Chromatic Orb's leap targets are offered from the caster's own sight and range,
@@ -301,7 +299,7 @@ leaves any other source of either condition.
 
 In an encounter these are saved on the encounter: Insect Plague, Sleet Storm,
 Fog Cloud, Stinking Cloud and Web as its `zone`, Ice Storm's Difficult Terrain
-as `hail`, Sleep as `sleep`, Hold Person as `hold`, the conditions Ray of
+as `hail`, Sleep and Hold Person as `afflictions`, the conditions Ray of
 Sickness and Stinking Cloud end on a turn as `timed`, Ray of Frost's slow (`slowed_feet`, `slowed_by`) and Shocking Grasp's rider
 (`no_opportunity`) on the actor. The caster's saved Concentration owns each
 cast: when it ends, so does the zone or Sleep, and an encounter that starts
@@ -334,8 +332,8 @@ can be entitled to them too.
 | Shatter (2) | A 10-foot-radius Sphere at a ruled point within 60 feet. Constitution save, 3d8 Thunder, half on a success; +1d8 for each slot level above 2. |
 | Sunburst (8) | A 60-foot-radius Sphere at a ruled point within 150 feet. Constitution save, 12d6 Radiant and Blinded for 1 minute on a failure, half damage and no condition on a success. In an encounter the Blinded instance is source-bound and the creature saves Constitution again at the end of each of its turns; a success ends only this instance. Outside an encounter no turn order ends it, so the receipt says so. |
 | Vitriolic Sphere (4) | A 20-foot-radius Sphere at a ruled point within 150 feet. Dexterity save: 10d4 Acid now and 5d4 Acid at the end of the creature's next turn on a failure; half of the first damage and nothing later on a success. +2d4 for each slot level above 4, to the first damage only. The later damage is a delayed event and needs an encounter that tracks the creature's turns; otherwise the receipt says it does not apply. |
-| Hold Monster (5) | As Hold Person, for any creature, within 90 feet: Wisdom save or Paralyzed, Concentration up to 1 minute, a Wisdom save at the end of each of its turns that ends the spell on it. +1 creature for each slot level above 5. Encounter only. |
-| Power Word Stun (8) | One creature the caster sees within 60 feet, with no save at first. At 150 Hit Points or fewer it gains a Stunned instance from the spell and saves Constitution at the end of each of its turns, a success ending only that instance; with more, its Speed is 0 until the start of the caster's next turn. The Hit Points are read from the saved creature and never appear in a receipt, though the two outcomes differ. Encounter only. |
+| Hold Monster (5) | As Hold Person, for any creature, within 90 feet: Wisdom save or Paralyzed, Concentration up to 1 minute, a Wisdom save at the end of each of its turns that ends the spell on it. +1 creature for each slot level above 5. In a fight, and [outside one](#held-spells). |
+| Power Word Stun (8) | One creature the caster sees within 60 feet, with no save at first. At 150 Hit Points or fewer it gains a Stunned instance from the spell and saves Constitution at the end of each of its turns, a success ending only that instance; with more, its Speed is 0 until the start of the caster's next turn. The Hit Points are read from the saved creature and never appear in a receipt, though the two outcomes differ. In a fight, and [outside one](#held-spells). |
 | Magic Missile (1) | Three darts (+1 for each slot level above 1), each 1d4 + 1 Force, never missing and allowing no save, at creatures the caster sees within 120 feet. See [strikes](#darts-and-rays) below. |
 | Scorching Ray (2) | Three rays (+1 for each slot level above 2), each its own ranged spell attack within 120 feet for 2d6 Fire; a Critical Hit doubles that ray's dice. A higher slot adds rays, not damage. A ray at a creature an earlier ray brought to 0 Hit Points is spent with no effect. See [strikes](#darts-and-rays) below. |
 | Eldritch Blast (cantrip, Warlock) | One beam, two at character level 5, three at 11 and four at 17 (#1593). Each beam is its own ranged spell attack against a creature the caster sees within 120 feet for 1d10 Force; a Critical Hit doubles that beam's die, and the level adds beams, not dice. A beam at a creature an earlier beam brought to 0 Hit Points is spent with no effect. Objects are not offered. See [strikes](#darts-and-rays) below. |
@@ -351,9 +349,8 @@ creatures for three darts is refused, since the source leaves the split to the
 caster. A client that picks only distinct creatures can therefore send one
 creature or one for each strike; the preview's `max_targets` is the strike count.
 
-**Not modelled.** Hold Monster, Power Word Stun, Black Tentacles and the
-encounter part of Sunburst and Vitriolic Sphere exist only while an encounter
-tracks turns. Shatter's Construct Disadvantage and its damage to unworn,
+**Not modelled.** Black Tentacles and the encounter part of Sunburst and
+Vitriolic Sphere exist only while an encounter tracks turns. Shatter's Construct Disadvantage and its damage to unworn,
 unattended nonmagical objects come from the [third wave](#third-wave-of-sorcerer-and-wizard-spells)'s
 `construct` and `magical` rulings. A creature's escape from Black Tentacles
 is the player's own `escape` action; Edda's NPC does not try to break free.
@@ -570,12 +567,12 @@ as for every zone.
 
 **Not modelled.** Outside encounters no turn order exists, so Ray of Frost's
 slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain,
-Sleep and every zone's later saves, Stinking Cloud's and Web's included, are not
-tracked there; Sleep and Hold Person are refused. A ranged spell attack outside an
+and every zone's later saves, Stinking Cloud's and Web's included, are not
+tracked there. A ranged spell attack outside an
 encounter has no close-combat Disadvantage, since no foe is known. The damage
 areas reach creatures, the caster and the caster's own characters, except Ice
 Storm, whose two damage types need one damage instance and so reach creatures
-only. Blight, Sleep and the attack cantrips target creatures only. A
+only. Blight and the attack cantrips target creatures only. A
 creature's movement into an area is a ruling change, not a step: Edda has no
 coordinates. An attack on an unseen creature is not offered.
 
@@ -904,7 +901,7 @@ fixtures.
 
 | Spell | Resolves as |
 |---|---|
-| Irresistible Dance (6, Bard, Wizard), initial and repeated saves (#1896, #1897) | Action, Verbal only, 30 feet, Concentration up to 1 minute, **encounter only**. One creature the caster sees makes a Wisdom saving throw against the spell save DC, like Bane and Bestow Curse (`IsFoeRollSpell`). On a success it dances comically until the end of its next turn and spends all its movement dancing in place. A turn effect (`TurnEffectDance`) and `EncounterActor.Dancing` hold its Speed at 0, so its next turn has no movement, and both end as that turn does. A second cast does not extend it. On a **failed save**, a susceptible foe becomes Charmed by the caster and dances in place. Its attacks and Dexterity saves have Disadvantage. Attacks against it have Advantage. The foe spends its action to repeat the Wisdom save. Success ends the dance and its source-linked charm. The encounter fixture covers concentration replacement and expiry. The isolated Wizard has no voluntary end control. |
+| Irresistible Dance (6, Bard, Wizard), initial and repeated saves (#1896, #1897) | Action, Verbal only, 30 feet, Concentration up to 1 minute, in a fight and [outside one](#held-spells). One creature the caster sees makes a Wisdom saving throw against the spell save DC, like Bane and Bestow Curse (`IsFoeRollSpell`). On a success it dances comically until the end of its next turn and spends all its movement dancing in place. A turn effect (`TurnEffectDance`) and `EncounterActor.Dancing` hold its Speed at 0, so its next turn has no movement, and both end as that turn does. A second cast does not extend it. On a **failed save**, a susceptible foe becomes Charmed by the caster and dances in place. Its attacks and Dexterity saves have Disadvantage. Attacks against it have Advantage. The foe spends its action to repeat the Wisdom save. Success ends the dance and its source-linked charm. The encounter fixture covers concentration replacement and expiry. The isolated Wizard has no voluntary end control. |
 | Conjure Minor Elementals (4, Druid, Wizard), extra damage (#1853) | Action, Self, Verbal and Somatic, Concentration up to 10 minutes, **encounter only**. The cast saves the Concentration with the slot level as its `choice`. While it lasts, a **weapon attack** that names a type (`+elemental-acid`, `+elemental-cold`, `+elemental-fire` or `+elemental-lightning` after the item ID) and hits a creature within 15 feet of the caster (the encounter's ruled distance, 15 feet inclusive) deals an extra 2d8 of that type, 1d8 more for each slot level above 4, doubled on a Critical Hit. It is its own damage part (`minor_elementals` on the attack receipt), so the target's Resistance applies to it alone. A named type with no live spell is refused in the preview; a hit outside the Emanation, a miss and an attack with no type add nothing, and the preview and the receipt say why. **Not played:** spell attack rolls and Unarmed Strikes add no damage (the weapon-attack path is the one place the type can be chosen), and the elemental spirits (#1855) are not shown. The Emanation's [difficult terrain](gm-rulings.md#conjure-minor-elementals-ground-in-the-emanation) is played (#1854). The Wizard fixture has no weapon training for the weapon-attack path, so only the Druid reaches the damage; a Wizard casts the spell and gets none. |
 
 Tests: `spell_coverage6_test.go`, `internal/combat/spell_buffs_test.go` and
@@ -1725,9 +1722,10 @@ Tests: `wind_walk_test.go` in `internal/rules/srd521` and `internal/combat`, and
 ### Held spells
 
 Charm Person, Charm Monster, the Dominate spells, Suggestion, Mass Suggestion, Modify
-Memory and Imprisonment hold a creature for longer than most fights last
+Memory, Imprisonment, Hold Person, Hold Monster, Sleep, Blindness/Deafness, Power Word
+Stun and Irresistible Dance can take hold of a creature outside a fight as well as in one
 ([for players](srd-5.2.1-story-turns.md#spells-that-hold-a-creature)). Source: SRD
-5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166. Code: `held_spells.go` in
+5.2.1 PDF pp. 112-113, 125-126, 140-143, 149-150, 154, 163 and 166. Code: `held_spells.go` in
 `internal/rules/srd521`, `internal/game` and `internal/engine`, and
 `internal/game/imprisonment.go`.
 
@@ -1739,8 +1737,21 @@ Memory and Imprisonment hold a creature for longer than most fights last
   [company ruling](gm-rulings.md), with their stat blocks. The save has no Advantage
   there. The storyteller reads whom each spell holds, how such a creature behaves and
   what the player said.
+- **Saves on each turn.** Hold Person, Hold Monster, Blindness/Deafness, Power Word Stun
+  and Irresistible Dance let the creature save again on each of its turns. Outside a fight
+  that is every 6 seconds of campaign time. The saves are rolled as soon as the spell takes
+  hold, and `until` keeps the second at which one succeeds. Nobody is told that second:
+  the sheet and the storyteller read that the creature saves again, and the action that
+  passes it tells that the spell has ended. A fight that starts earlier goes on with a
+  save each turn.
+- **Sleep** gives its second save at once outside a fight. Whoever fails both sleeps for
+  the rest of the minute. A known creature can be shaken awake with `sleep:shake`, or the
+  storyteller ends the spell on it.
+- **Power Word Stun** has no duration. A creature that fails 1,000 saves in a row can't
+  succeed and stays Stunned. Neither its caster nor Dispel Magic can end the spell.
 - **Damage** outside a fight is noted on the hold (`HurtHeld`) and answered in the same
-  action: a Dominate spell gives the save again, the others end.
+  action: a Dominate spell gives the save again, and the charms, the suggestions and Sleep
+  end. It doesn't end the spells whose saves come each turn.
 - **Own words.** `stats.srd521_held_ruling` holds who, what (up to 25 words for a
   suggestion), whether it can work and what the creature does in a fight: go or stay. It
   counts for one spell, option and location, and for one slot level with Modify Memory.
@@ -1752,7 +1763,9 @@ Memory and Imprisonment hold a creature for longer than most fights last
   same way.
 - **Ending a fight.** `combat-stand-down` ends a fight in which everyone left standing
   is held by one of the player's charms, Dominate spells, suggestions or prisons other
-  than the chains. Nobody counts as defeated.
+  than the chains, or is Unconscious from their Sleep. Nobody counts as defeated.
+- **Stored fights.** An encounter saved before Hold Person and Sleep became afflictions
+  still loads: `Encounter.UnmarshalJSON` turns its `hold` and `sleep` into them.
 
 | Spell | Resolves as |
 |---|---|
@@ -1766,10 +1779,13 @@ Limits:
 - Remove Curse and Greater Restoration restore every changed memory of a creature. In a
   fight Greater Restoration reaches only the caster.
 - Animal Friendship and Banishment don't count for ending a fight.
-- In a fight, damage that ends a Suggestion leaves the caster's concentration running.
+- In a fight, damage that ends a Suggestion leaves the caster's concentration running, and
+  so does a repeated save that frees the last creature.
+- In a fight Dispel Magic doesn't end Irresistible Dance. Outside one it does.
 
 Tests: `held_spells_test.go`, `internal/combat/depart_test.go`,
-`held_spells_integration_test.go` and `imprisonment_integration_test.go`.
+`internal/combat/spell_effects_test.go`, `held_spells_integration_test.go`,
+`turn_holds_integration_test.go` and `imprisonment_integration_test.go`.
 
 ### Phantasmal Force
 
@@ -2614,7 +2630,8 @@ ability check, DC 10 plus its level. Code: `dispel_spells.go` in `internal/game`
 - **Wall of Force, Forcecage** and a Wall of Stone that stands for good can't be dispelled.
 - **Out of reach** are Etherealness, Blink and Secret Chest, which are on another plane,
   and Awaken, which is over at once.
-- **In a fight** it doesn't end Power Word Stun, Divine Word, Prismatic Spray or
+- **Power Word Stun** can't be dispelled, in a fight or outside one.
+- **In a fight** it doesn't end Irresistible Dance, Divine Word, Prismatic Spray or
   Imprisonment, and offers no lasting spells as targets.
 - **Geas** isn't ended this way.
 

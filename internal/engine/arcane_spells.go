@@ -110,10 +110,27 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if !ok && spell.ID != srd521.MazeSpell && spell.ID != srd521.PhantasmalForceSpell && !srd521.PrisonHides(plan.Choice) {
 		return ErrActionRefresh
 	}
+	// What the caster sees when the spell doesn't take hold.
+	missed := ": no effect"
+	if srd521.IsHoldSpell(spell.ID) {
+		missed = ": it is not held"
+	}
+	span := srd521.AfflictionSeconds(spell.ID, r.SlotLevel)
+	if a.Concentration && r.After != nil {
+		// Extended Spell doubles it.
+		span = r.After.ExpiresAt - r.After.StartedAt
+	}
 	took := false
 	for _, t := range targets {
 		if t.Kind != "creature" || fight && encounterActor(encounter, t.ID) == nil || t.Defense == nil {
 			return ErrActionRefresh
+		}
+		heightened := plan.Metamagic.Names("heightened-spell", t.ID)
+		if heightened {
+			r.SourceIDs = append(r.SourceIDs, srd521.HeightenedSpellSource)
+		}
+		say := func(outcome string) {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, Heightened: heightened})
 		}
 		if a.Humanoid || a.Beast {
 			stated := t.Defense.Humanoid
@@ -125,12 +142,12 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				return ErrActionRefresh
 			case srd521.TargetInvalid:
 				// The slot stays spent and the creature appears to save.
-				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: srd521.InvalidTargetOutcome(saveWord(true, a.Ability)+": the spell has no effect on it", true)})
+				say(srd521.InvalidTargetOutcome(saveWord(true, a.Ability)+missed, true))
 				continue
 			}
 		}
 		saved, noSave := false, a.NoSave
-		construct := false
+		construct, sleepless := false, false
 		if a.ConstructSucceeds {
 			// A Construct passes without rolling; a creature that doesn't state
 			// whether it is one is not offered, so an unstated one is refused here.
@@ -147,13 +164,15 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
 			saver.Save.Advantage = saver.Save.Advantage || fight && (a.DamageEnds && !a.PlainSave || a.FightAdvantage)
-			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct
+			saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
+			sleepless = spell.ID == srd521.SleepSpell && (!t.Defense.Sleeps || !saver.Defense.Sleeps || saver.Defense.ExhaustionImmune)
+			saver.Save.AutoSucceed = saver.Save.AutoSucceed || construct || sleepless
 			if saved, err = saver.Save.Resolve(dice); err != nil {
 				return err
 			}
 		}
 		if saved {
-			outcome := saveWord(true, a.Ability) + ": no effect"
+			outcome := saveWord(true, a.Ability) + missed
 			if spell.ID == srd521.ImprisonmentSpell {
 				if err := escapePrison(ctx, tx, campaignID, t.ID, r.TimeAfter); err != nil {
 					return err
@@ -163,25 +182,30 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if construct {
 				outcome = "is a Construct and succeeds on the " + abilityLabel(a.Ability) + " save without rolling"
 			}
+			if sleepless {
+				outcome = "doesn't sleep or is immune to Exhaustion and succeeds automatically"
+			}
 			if a.SlowOnSave {
 				encounter.Slow(t.ID, pc.ID, powerWordStunSlowFeet)
-				outcome = strings.TrimSuffix(outcome, ": no effect") + ": it is not restrained, but its Speed is 0 until the start of your next turn"
+				outcome = strings.TrimSuffix(outcome, missed) + ": it is not restrained, but its Speed is 0 until the start of your next turn"
 			}
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+			say(outcome)
 			continue
 		}
 		// Power Word Stun stuns a creature of 150 Hit Points or fewer; a
 		// stronger one only has its Speed reduced to 0 until the caster's next turn.
 		if spell.ID == srd521.PowerWordStunSpell && !srd521.PowerWordStunStuns(t.HP) {
-			encounter.Slow(t.ID, pc.ID, powerWordStunSlowFeet)
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "needs no saving throw: it is not Stunned, but its Speed is 0 until the start of your next turn"})
+			if fight {
+				encounter.Slow(t.ID, pc.ID, powerWordStunSlowFeet)
+			}
+			say("needs no saving throw: it is not Stunned, but its Speed is 0 until the start of your next turn")
 			continue
 		}
 		outcome := "needs no saving throw"
 		if !noSave {
 			outcome = saveWord(false, a.Ability)
 		}
-		one := game.HeldOne{ID: t.ID, Name: t.Name, Save: t.Defense.Wisdom}
+		one := game.HeldOne{ID: t.ID, Name: t.Name, Save: t.Defense.Wisdom, Heightened: heightened}
 		if srd521.PhantasmHurts(holds.Choice) {
 			harm, err := phantasmStrikes(ctx, tx, campaignID, t.ID, encounter, request.ActionID.String(), dice)
 			if err != nil {
@@ -190,7 +214,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			r.Dice, r.Total = harm.rolls, harm.total
 			outcome += fmt.Sprintf(" and takes %d psychic damage%s", harm.Taken, harm.Note)
 			if harm.Killed || fight && !activeEncounter(encounter) {
-				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": it falls"})
+				say(outcome + ": it falls")
 				continue
 			}
 		}
@@ -209,16 +233,32 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 					return err
 				}
 				outcome += ": it " + srd521.AlteredMemory{Choice: plan.Choice, What: holds.What}.Line()
+			case spell.ID == srd521.SleepSpell:
+				// Nobody's turns are tracked here, so the second save is made at once.
+				if one.Until, err = holds.repeats(ctx, tx, campaignID, pc.CurrentLocationID, one, a.Ability, srd521.SaveSeconds, dice); err != nil {
+					return err
+				}
+				if one.Until > 0 {
+					outcome += ": it is Incapacitated for a few seconds, then succeeds on its second save, and Sleep ends on it"
+					break
+				}
+				holds.Held, took = append(holds.Held, one), true
+				outcome += ": it is Incapacitated, fails its second save a few seconds later and falls Unconscious (Prone) for the duration, until it takes damage or is shaken awake"
 			default:
 				if srd521.PrisonHides(plan.Choice) {
 					if err := game.WithdrawImprisoned(ctx, tx, campaignID, t.ID); err != nil {
 						return err
 					}
 				}
+				if a.Repeat {
+					if one.Until, err = holds.repeats(ctx, tx, campaignID, pc.CurrentLocationID, one, a.Ability, span, dice); err != nil {
+						return err
+					}
+				}
 				holds.Held, took = append(holds.Held, one), true
 				outcome += ": it " + srd521.AfflictionLine(spell.ID, holds.Choice)
 			}
-			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+			say(outcome)
 			continue
 		}
 		harm := &hurt{}
@@ -229,7 +269,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			outcome += fmt.Sprintf(" and takes %d necrotic damage%s", harm.Taken, harm.Note)
 			if harm.Killed || !activeEncounter(encounter) {
-				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": it falls"})
+				say(outcome + ": it falls")
 				continue
 			}
 		}
@@ -243,7 +283,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			held = applied.Applied
 		}
 		if !held && !sent {
-			outcome += ": it is immune to the " + instance.Condition + " condition"
+			outcome += ": it is immune to the " + abilityLabel(instance.Condition) + " condition"
 		} else {
 			ability := ""
 			if a.Repeat {
@@ -253,15 +293,18 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if a.DamageSave {
 				damageSave = a.Ability
 			}
-			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: holds.Order, What: holds.What}
+			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Heightened: heightened, Order: holds.Order, What: holds.What}
 			if spell.ID == srd521.ContagionSpell || srd521.IsHeldSpell(spell.ID) {
 				record.Choice = holds.Choice
 			}
 			if a.DamageSave {
 				record.SaveModifier = one.Save
 			}
+			if a.Repeat && srd521.IsHeldSpell(spell.ID) {
+				record.SaveModifier = repeatModifier(t.Defense, a.Ability)
+			}
 			record.Exile = spell.ID == srd521.BanishmentSpell && srd521.Extraplanar(creatureKind(encounter, t))
-			encounter.StartAffliction(record, srd521.AfflictionSeconds(spell.ID, r.SlotLevel)/6)
+			encounter.StartAffliction(record, span/srd521.SaveSeconds)
 			if sent {
 				encounter.Banish(t.ID, record.CastID)
 			}
@@ -274,7 +317,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			took = true
 			outcome += ": it " + srd521.AfflictionLine(spell.ID, holds.Choice)
 		}
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
+		say(outcome)
 	}
 	plan.HoldsNobody = srd521.IsHeldSpell(spell.ID) && !took
 	return holds.keep(ctx, tx, campaignID)
@@ -361,6 +404,7 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	}
 	// Damage in a fight means the caster's side is still fighting the target.
 	saver.Save.Advantage = saver.Save.Advantage || damaged
+	saver.Save.Disadvantage = saver.Save.Disadvantage || a.Heightened
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -389,6 +433,9 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		receipt.Dice = save.Dice
 		return r.prismaticIndigoRepeat(ctx, encounter, a, receipt, ok)
 	}
+	if srd521.IsHoldSpell(a.Spell) {
+		receipt.Dice = save.Dice
+	}
 	if damaged {
 		receipt.Trigger = "damage"
 		word := "fails the repeated %s save%s; %s holds."
@@ -397,15 +444,27 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 			word = "succeeds on the repeated %s save%s: %s ends on it."
 		}
 		receipt.Reason = fmt.Sprintf("Taking damage, %s saves with Advantage. %s "+word, name, name, abilityLabel(a.Ability), saver.from(), label)
+	} else if a.Spell == srd521.SleepSpell && !ok {
+		if err := encounter.FallAsleep(a.TargetID, a.CastID); err != nil {
+			return ErrActionRefresh
+		}
+		receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save%s and falls Unconscious (Prone) for the duration, until it takes damage or is shaken awake.", name, saver.from())
 	} else if ok {
 		encounter.EndAffliction(a.TargetID, a.CastID)
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save%s: %s ends on it.", name, abilityLabel(a.Ability), saver.from(), label)
 	} else {
-		held := "the spell"
+		held := "the spell stays on it"
 		if a.Source == srd521.QuasitScareSource {
-			held = label
+			held = label + " stays on it"
 		}
-		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save%s and %s stays on it.", name, abilityLabel(a.Ability), saver.from(), held)
+		if srd521.IsHoldSpell(a.Spell) {
+			held = "stays Paralyzed"
+		}
+		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save%s and %s.", name, abilityLabel(a.Ability), saver.from(), held)
+	}
+	if a.Heightened {
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.HeightenedSpellSource)
+		receipt.Reason += " Heightened Spell imposed Disadvantage."
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil

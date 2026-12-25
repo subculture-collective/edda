@@ -337,7 +337,7 @@ func TestIntegrationBlindnessDeafness(t *testing.T) {
 	e := newCircleEnv(t, "Blindness Deafness")
 	e.entitle("blindness-deafness")
 	// The spell tracks the target's turns, so it needs an encounter.
-	e.unavailable("blindness-deafness:blinded", 2, "active encounter")
+	e.unavailable("blindness-deafness:blinded", 2, "No eligible known target")
 	rival := startWaveEncounter(t, e, false)
 
 	e.unavailable("blindness-deafness", 2, "Choose")

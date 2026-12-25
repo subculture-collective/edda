@@ -1,6 +1,9 @@
 package combat
 
 import (
+	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -93,50 +96,103 @@ func TestHailEndsAtTheEndOfTheCastersNextTurn(t *testing.T) {
 
 func TestSleepStagesAndWakingTouchOnlySleep(t *testing.T) {
 	e, p, n := meleeEncounter(t, 30)
-	effect := SleepEffect{CastID: "cast", CasterID: p, DC: 15}
-	if err := e.StartSleep(p, effect); err == nil {
-		t.Fatal("Sleep started on the player")
+	if err := e.FallAsleep(n, "cast"); err == nil {
+		t.Fatal("fell asleep without the spell")
 	}
-	if err := e.StartSleep(n, effect); err != nil {
-		t.Fatal(err)
+	contract, _ := srd521.AfflictionByID(srd521.SleepSpell)
+	first, ok := srd521.AfflictionInstance(srd521.SleepSpell, "", "cast", p.String())
+	if !ok {
+		t.Fatal("no first stage")
 	}
-	if err := e.StartSleep(n, effect); err == nil {
-		t.Fatal("two Sleeps at once")
+	sleep := func() {
+		t.Helper()
+		addInstance(t, npcActor(e), first)
+		e.StartAffliction(Affliction{CastID: "cast", Spell: srd521.SleepSpell, CasterID: p, TargetID: n, InstanceID: first.ID, Source: contract.Source, Ability: contract.Ability, DC: 15, DamageEnds: contract.DamageEnds, Concentration: contract.Concentration}, 10)
 	}
-	if foe := npcActor(e); !foe.IsIncapacitated() || foe.IsUnconscious() || e.Sleep.Stage != SleepIncapacitated {
+	sleep()
+	if foe := npcActor(e); !foe.IsIncapacitated() || foe.IsUnconscious() || len(e.SleepersWithin(5)) != 1 || len(e.SleepersWithin(0)) != 0 || e.AtPeace() {
 		t.Fatalf("first stage: %+v", foe)
 	}
 	// Another Incapacitated source is on the creature as well.
 	addInstance(t, npcActor(e), srd521.ConditionInstance{ID: "other", Condition: srd521.ConditionIncapacitated})
 	foe := npcActor(e)
 	foe.Unconscious, foe.Prone = true, true
-	if err := e.FallAsleep(); err != nil {
+	if err := e.FallAsleep(n, "cast"); err != nil {
 		t.Fatal(err)
 	}
-	if e.Sleep.Stage != SleepUnconscious || !foe.IsUnconscious() || !foe.Prone {
-		t.Fatalf("second stage: %+v", foe)
+	if a := e.Afflictions[0]; a.Ability != "" || a.InstanceID != srd521.SleepUnconscious("cast").ID || !foe.IsUnconscious() || !foe.Prone || !e.AtPeace() {
+		t.Fatalf("second stage: %+v %+v", a, foe)
 	}
-	if err := e.FallAsleep(); err == nil {
+	if err := e.FallAsleep(n, "cast"); err == nil {
 		t.Fatal("fell asleep twice")
 	}
 	// Damage to somebody else leaves Sleep; damage to the sleeper ends Sleep
 	// and only Sleep.
-	if e.WakeOnDamage(p) || e.Sleep == nil {
+	if len(e.EndOnDamage(p)) != 0 || len(e.Afflictions) != 1 {
 		t.Fatal("another creature's damage ended Sleep")
 	}
-	if !e.WakeOnDamage(n) || e.Sleep != nil {
+	if len(e.EndOnDamage(n)) != 1 || len(e.Afflictions) != 0 {
 		t.Fatal("damage did not end Sleep")
 	}
 	foe = npcActor(e)
 	if !foe.Unconscious || !foe.Prone || !foe.IsIncapacitated() || foe.Has(srd521.ConditionUnconscious) || len(foe.Instances) != 1 || foe.Instances[0].ID != "other" {
 		t.Fatalf("other sources cleared: %+v", foe)
 	}
-	if e.WakeOnDamage(n) {
-		t.Fatal("woke twice")
+}
+
+func TestAFightEndsOnceTheFoesAreCalmed(t *testing.T) {
+	for spell, want := range map[string]bool{
+		srd521.CharmPersonSpell: true, srd521.SuggestionSpell: true, srd521.DominateMonsterSpell: true, srd521.SleepSpell: true, srd521.ImprisonmentSpell: true,
+		srd521.HoldPersonSpell: false, srd521.HoldMonsterSpell: false, srd521.BlindnessDeafnessSpell: false, srd521.PowerWordStunSpell: false, srd521.PhantasmalForceSpell: false, srd521.ModifyMemorySpell: false, srd521.SunburstSpell: false,
+	} {
+		e, p, n := meleeEncounter(t, 30)
+		e.StartAffliction(Affliction{CastID: "cast", Spell: spell, CasterID: p, TargetID: n}, 10)
+		if e.AtPeace() != want {
+			t.Errorf("%s: at peace %t", spell, !want)
+		}
+		e.Afflictions[0].FoeCast = true
+		if e.AtPeace() {
+			t.Errorf("%s of a foe calmed its own side", spell)
+		}
 	}
-	var nilEncounter *Encounter
-	if nilEncounter.WakeOnDamage(n) {
-		t.Fatal("a nil encounter woke someone")
+}
+
+// A fight that was going on when Hold Person, Hold Monster and Sleep became
+// afflictions keeps the creatures they held.
+func TestStoredHoldsBecomeAfflictions(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	other, cast := uuid.New(), uuid.NewString()
+	raw, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := func(old string) *Encounter {
+		t.Helper()
+		var out Encounter
+		if err := json.Unmarshal([]byte(strings.TrimSuffix(string(raw), "}")+","+old+"}"), &out); err != nil {
+			t.Fatal(err)
+		}
+		if out.ID != e.ID || len(out.Actors) != len(e.Actors) || out.Status != e.Status {
+			t.Fatalf("the rest of the encounter changed: %+v", out)
+		}
+		return &out
+	}
+	got := stored(fmt.Sprintf(`"hold":{"cast_id":%q,"spell":"hold-monster","caster_id":%q,"dc":16,"targets":[%q,%q],"heightened":%q}`, cast, p, n, other, other)).Afflictions
+	if len(got) != 2 || got[0].TargetID != n || got[0].Spell != srd521.HoldMonsterSpell || got[0].Source != srd521.HoldMonsterSource || got[0].DC != 16 || got[0].Ability != "wisdom" || !got[0].Concentration || got[0].Heightened || !got[1].Heightened || got[0].InstanceID != "hold-monster:"+cast {
+		t.Fatalf("hold: %+v", got)
+	}
+	got = stored(fmt.Sprintf(`"hold":{"cast_id":%q,"caster_id":%q,"dc":16,"targets":[%q]}`, cast, p, n)).Afflictions
+	if len(got) != 1 || got[0].Spell != srd521.HoldPersonSpell || got[0].Source != srd521.HoldPersonSource {
+		t.Fatalf("a hold without its spell: %+v", got)
+	}
+	for stage, ability := range map[string]string{srd521.ConditionIncapacitated: "wisdom", srd521.ConditionUnconscious: ""} {
+		got = stored(fmt.Sprintf(`"sleep":{"cast_id":%q,"caster_id":%q,"target_id":%q,"dc":14,"stage":%q}`, cast, p, n, stage)).Afflictions
+		if len(got) != 1 || got[0].Spell != srd521.SleepSpell || got[0].Ability != ability || !got[0].DamageEnds || got[0].InstanceID != "sleep:"+cast+":"+stage {
+			t.Fatalf("%s: %+v", stage, got)
+		}
+	}
+	if got := stored(`"round":1`).Afflictions; len(got) != 0 {
+		t.Fatalf("nothing was held: %+v", got)
 	}
 }
 

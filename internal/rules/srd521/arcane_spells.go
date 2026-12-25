@@ -124,6 +124,13 @@ var afflictions = map[string]Affliction{
 	// The Restrained creature saves at the end of each of its turns; see
 	// FleshToStoneTally.
 	FleshToStoneSpell: {Source: FleshToStoneSource, Ability: "constitution", Seconds: 60, Repeat: true, Concentration: true, SlowOnSave: true, ConstructSucceeds: true},
+	HoldPersonSpell:   {Source: HoldPersonSource, Ability: "wisdom", Seconds: 60, Repeat: true, Humanoid: true, Concentration: true},
+	HoldMonsterSpell:  {Source: HoldMonsterSource, Ability: "wisdom", Seconds: 60, Repeat: true, Concentration: true},
+	// Sleep repeats its save once: a creature that fails it falls Unconscious
+	// (SleepUnconscious) and makes no more.
+	SleepSpell: {Source: SleepSource, Ability: "wisdom", Seconds: 60, Repeat: true, DamageEnds: true, PlainSave: true, Concentration: true},
+	// A creature under Irresistible Dance repeats the save with its action.
+	IrresistibleDanceSpell: {Source: IrresistibleDanceSource, Ability: "wisdom", Seconds: 60, Repeat: true, Creator: true, Concentration: true},
 }
 
 // AfflictionByID returns an affliction spell's contract.
@@ -151,6 +158,8 @@ func AfflictionTargets(spell string, slot int) int {
 	switch spell {
 	case BlindnessDeafnessSpell:
 		return max(1, slot-1)
+	case HoldPersonSpell, HoldMonsterSpell:
+		return HoldTargets(spell, slot)
 	case CharmPersonSpell:
 		return max(1, slot)
 	case CharmMonsterSpell:
@@ -167,13 +176,13 @@ func AfflictionTargets(spell string, slot int) int {
 // the chosen Blinded or Deafened for Blindness/Deafness.
 func AfflictionCondition(spell, choice string) string {
 	switch spell {
-	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell, ModifyMemorySpell:
+	case CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, CompulsionSpell, ModifyMemorySpell, IrresistibleDanceSpell:
 		return ConditionCharmed
-	case BanishmentSpell:
+	case BanishmentSpell, SleepSpell:
 		return ConditionIncapacitated
 	case ContagionSpell:
 		return ConditionPoisoned
-	case WandOfParalysisID:
+	case WandOfParalysisID, HoldPersonSpell, HoldMonsterSpell:
 		return ConditionParalyzed
 	case PowerWordStunSpell:
 		return ConditionStunned
@@ -211,6 +220,12 @@ func AfflictionInstance(spell, choice, castID, caster string) (ConditionInstance
 	return i, true
 }
 
+// SleepUnconscious is the instance a creature gets that fails Sleep's second
+// save, in place of the Incapacitated one.
+func SleepUnconscious(castID string) ConditionInstance {
+	return ConditionInstance{ID: SleepSpell + ":" + castID + ":" + ConditionUnconscious, Condition: ConditionUnconscious, Source: SleepSource}
+}
+
 // AfflictionLine words what a failed save did.
 func AfflictionLine(spell, choice string) string {
 	if line := heldLine(spell, choice); line != "" {
@@ -221,6 +236,10 @@ func AfflictionLine(spell, choice string) string {
 		return fmt.Sprintf("is %s for up to 1 minute and saves again at the end of each of its turns", choice)
 	case PowerWordStunSpell:
 		return "is Stunned and saves again at the end of each of its turns"
+	case HoldPersonSpell, HoldMonsterSpell:
+		return "has the Paralyzed condition, and saves again at the end of each of its turns"
+	case SleepSpell:
+		return "is Incapacitated until the end of its next turn, then saves again"
 	case WandOfParalysisID:
 		return "is Paralyzed for up to 1 minute and saves again at the end of each of its turns"
 	case FleshToStoneSpell:

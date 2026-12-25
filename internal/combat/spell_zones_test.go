@@ -93,37 +93,36 @@ func TestUnanchoredWebCollapsesAtTheStartOfTheCastersNextTurn(t *testing.T) {
 	}
 }
 
+// holds puts a creature under Hold Person.
+func holds(t *testing.T, e *Encounter, caster, target uuid.UUID, cast string) {
+	t.Helper()
+	instance, _ := srd521.AfflictionInstance(srd521.HoldPersonSpell, "", cast, "")
+	addInstance(t, npcActor(e), instance)
+	e.StartAffliction(Affliction{CastID: cast, Spell: srd521.HoldPersonSpell, CasterID: caster, TargetID: target, InstanceID: instance.ID, Source: instance.Source, Ability: "wisdom", DC: 15, Concentration: true}, 10)
+}
+
 func TestHoldPersonEndsOnlyItsOwnParalysis(t *testing.T) {
 	e, p, n := meleeEncounter(t, 30)
 	other := srd521.ConditionInstance{ID: "ghoul-claws", Condition: srd521.ConditionParalyzed, Source: "srd-5.2.1:content/monsters/ghoul"}
 	addInstance(t, npcActor(e), other)
-	hold := HoldInstance("cast-1")
-	addInstance(t, npcActor(e), hold)
-	e.StartHold(n, HoldEffect{CastID: "cast-1", CasterID: p, DC: 15})
-	if e.Hold == nil || len(e.Hold.Targets) != 1 || !npcActor(e).IsIncapacitated() {
-		t.Fatalf("hold: %+v", e.Hold)
+	holds(t, e, p, n, "cast-1")
+	if len(e.Afflictions) != 1 || !npcActor(e).IsIncapacitated() {
+		t.Fatalf("hold: %+v", e.Afflictions)
 	}
-	if !e.EndHold(n) || e.Hold != nil {
+	if e.EndAffliction(n, "cast-1") == nil || len(e.Afflictions) != 0 {
 		t.Fatal("the save ended the spell on its target")
 	}
 	// The spell's own contribution is gone; the other Paralyzed stays.
 	if !npcActor(e).Has(srd521.ConditionParalyzed) || len(npcActor(e).Instances) != 1 || npcActor(e).Instances[0].ID != "ghoul-claws" {
 		t.Fatalf("instances: %+v", npcActor(e).Instances)
 	}
-	if e.EndHold(n) {
+	if e.EndAffliction(n, "cast-1") != nil {
 		t.Fatal("a second end is not a hold")
 	}
 	// Concentration ending ends every target's.
-	addInstance(t, npcActor(e), hold)
-	e.StartHold(n, HoldEffect{CastID: "cast-1", CasterID: p})
-	if ended := e.EndHolds(); len(ended) != 1 || ended[0] != n || e.Hold != nil || len(npcActor(e).Instances) != 1 {
+	holds(t, e, p, n, "cast-1")
+	if ended := e.EndConcentrationAfflictions(""); len(ended) != 1 || ended[0].TargetID != n || len(e.Afflictions) != 0 || len(npcActor(e).Instances) != 1 {
 		t.Fatalf("ended %v: %+v", ended, npcActor(e).Instances)
-	}
-	// A repeat start for the same cast adds no second target entry.
-	e.StartHold(n, HoldEffect{CastID: "cast-2", CasterID: p})
-	e.StartHold(n, HoldEffect{CastID: "cast-2", CasterID: p})
-	if len(e.Hold.Targets) != 1 {
-		t.Fatalf("targets: %v", e.Hold.Targets)
 	}
 }
 
@@ -256,11 +255,10 @@ func TestCompletedEncounterKeepsNoTrackedSpellCondition(t *testing.T) {
 	addInstance(t, player(e), srd521.ConditionInstance{ID: "stink", Condition: srd521.ConditionPoisoned, Source: srd521.StinkingCloudSource})
 	keep := srd521.ConditionInstance{ID: "venom", Condition: srd521.ConditionPoisoned, Source: "srd-5.2.1:content/monsters/spider"}
 	addInstance(t, player(e), keep)
-	addInstance(t, npcActor(e), HoldInstance("c"))
-	e.StartHold(n, HoldEffect{CastID: "c", CasterID: p})
+	holds(t, e, p, n, "c")
 	e.AddTimed(TimedCondition{HolderID: p, InstanceID: "stink", Source: srd521.StinkingCloudSource, EndsOn: p})
 	e.EndSpellConditions()
-	if got := player(e).Instances; len(got) != 1 || got[0] != keep || e.Hold != nil || len(e.Timed) != 0 || len(npcActor(e).Instances) != 0 {
+	if got := player(e).Instances; len(got) != 1 || got[0] != keep || len(e.Afflictions) != 0 || len(e.Timed) != 0 || len(npcActor(e).Instances) != 0 {
 		t.Fatalf("instances left: %+v", got)
 	}
 }

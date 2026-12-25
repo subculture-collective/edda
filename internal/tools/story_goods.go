@@ -135,12 +135,12 @@ func TakeItemTool() llm.Tool {
 func EndMagicTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.EndMagicTool,
-		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock, a creature has done what a suggestion asked of it, what the character named to end an Imprisonment happens. Use it only for what the Magic line itself or a Dispel Magic ends. Time running out needs no call.",
+		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock, a creature has done what a suggestion asked of it, somebody shakes a sleeper awake, what the character named to end an Imprisonment happens. Use it only for what the Magic line itself or a Dispel Magic ends. Time running out needs no call.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Unseen Servant."},
-				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once. For a charm or a suggestion, the name of a creature it holds: the spell ends on that creature alone."},
+				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once. For a spell that holds creatures, such as a charm, a suggestion or Sleep, the name of a creature it holds: the spell ends on that creature alone."},
 				"reason": map[string]any{"type": "string", "description": "What ended it, in a few words. The player sees it."},
 			},
 			"required":             []string{"spell", "reason"},
