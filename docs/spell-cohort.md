@@ -1977,6 +1977,58 @@ Limits:
 Tests: `true_polymorph_test.go` in `internal/rules/srd521`, `internal/combat/shape_test.go`,
 `true_polymorph_integration_test.go`, `tui/fight_test.go` and `frontend/tests/ActionPreview.test.tsx`.
 
+### Planar Binding and Simulacrum
+
+Planar Binding (5; Bard, Cleric, Druid, Warlock, Wizard) makes a creature serve the caster, and
+Simulacrum (7, Wizard) makes a copy of one that does
+([for players](srd-5.2.1-story-turns.md#creatures-that-serve-you)). Source: SRD 5.2.1 PDF pp. 152
+and 162. Items: #1628 to #1630, #1972 to #1975 and #2004. Code: `service_spells.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and `internal/db/polymorphs.go`.
+
+| | Planar Binding | Simulacrum |
+|---|---|---|
+| Takes | A Celestial, an Elemental, a Fey or a Fiend within 60 feet, which makes a Charisma save unless it is willing | A Beast or a Humanoid within 10 feet, which makes no save |
+| Costs | An hour, and a jewel worth 1,000+ GP | Twelve hours, and powdered ruby worth 1,500+ GP |
+| Makes | The creature obeys, and stays the creature it is | A Construct with the creature's statistics and half its Hit Point maximum |
+| Lasts | 24 hours, or 10, 30, 180 or 366 days with a slot of level 6, 7, 8 or 9 | Until it has 0 Hit Points, is dispelled, or the caster casts the spell again |
+
+- **The form** (`service`). The caster names the creature and the first order, and says whether
+  the servant comes along when the caster leaves. The storyteller says whether the creature stays
+  near enough for the whole casting, and for Simulacrum whether there is ice or snow. A creature
+  that saves is not bound, and the jewel is gone.
+- **The servant.** The casting has a `servant` record, and the creature a
+  [summon record](summons.md#planar-binding-and-simulacrum). `SettlePolymorphs` ends each of them
+  when the other is gone.
+- **The copy** is a new NPC. It takes the stat block and the Hit Points that the original has when
+  the casting ends, so nothing that happens to the original later changes it. It is a Construct,
+  so Simulacrum can't copy it. The caster can name others whom it is Friendly to.
+- **Orders** outside a fight are the later use `order`, without an action. The storyteller reads
+  the order and plays it. For a bound creature it reads that the spell makes nobody friendlier, that
+  the creature knows only what it is told, and where it goes once it has done everything: to its
+  caster, or back to where it was bound when the caster is on another plane.
+- **Repair** is the later use `repair`, right after the caster finished a Long Rest. It takes 100
+  GP from the caster's coins for each Hit Point. Nothing else heals a simulacrum.
+- **The ways out.** The caster can end a Planar Binding (`end`). Dispel Magic and the storyteller's
+  `end_magic` end either spell. A simulacrum melts, and leaves a row without a location.
+- **Spells reach a servant** once the caster has said that it is near ("Who is with you"). Edda
+  knows its stat block and doesn't ask for it.
+
+Limits:
+
+- A player's character can't be copied. The preview says so.
+- No spell in Edda summons a Celestial, an Elemental, a Fey or a Fiend for a limited time, so
+  Planar Binding has no other spell's duration to extend. The storyteller is told the rule.
+- In a fight nobody can name an ally as the target of Dispel Magic, so a servant is released by its
+  caster, or when its time is up. A bound creature then takes the Dodge action until the fight is
+  over, and what it does next is the storyteller's.
+- Edda can't give a servant another shape with Polymorph, Animal Shapes or True Polymorph, nor bind
+  or copy a creature that is in one.
+- A new order needs the servant where its caster is.
+- Careful, Empowered and Heightened Spell are refused.
+
+Tests: `service_spells_test.go` in `internal/rules/srd521`, `service_spells_integration_test.go`,
+`tui/fight_test.go` and `frontend/tests/ActionPreview.test.tsx`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

@@ -182,7 +182,7 @@ func trueTargets(ctx context.Context, database statedb.DBTX, c domain.Campaign, 
 		if choice == srd521.TrueObject && t.Shape.Own == nil {
 			continue
 		}
-		if reason := t.Shape.heldElsewhere(t.Name, own...); reason != "" {
+		if reason := t.Shape.barred(t.Name, own...); reason != "" {
 			refused = append(refused, reason)
 			continue
 		}

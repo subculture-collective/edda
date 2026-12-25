@@ -64,6 +64,8 @@ type ruledSpellFacts struct {
 	block           ruledFoe
 	// own is its stat block in its own shape.
 	own srd521.Monster
+	// serves marks a creature that Planar Binding holds or Simulacrum made.
+	serves bool
 }
 
 // readRuledSpellFacts returns the facts of each living creature the owner ruled

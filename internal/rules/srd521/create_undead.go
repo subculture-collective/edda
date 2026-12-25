@@ -104,12 +104,13 @@ func NewCreateUndeadSummon(r AnimateRemains, kind, caster, cast string, now int)
 }
 
 // Roster is the foe roster's stat block of a creature that Create Undead made, or True
-// Polymorph of an object. It is nil for any other summon.
+// Polymorph of an object, and of a servant (service_spells.go). It is nil for any other
+// summon.
 func (s Summon) Roster() *FoeStatBlock {
-	if s.Source != CreateUndeadSpell && !s.Transformed() {
+	if s.Source != CreateUndeadSpell && !s.Transformed() && !s.Serves() {
 		return nil
 	}
-	p := &FoeStatBlock{Slug: s.Kind, Version: s.Version}
+	p := &FoeStatBlock{Slug: s.Kind, Version: s.Version, Copy: s.MaxHP}
 	if s.Kind == FoeMummy {
 		p.Size = s.Size
 	}
@@ -136,13 +137,15 @@ func CommandFeet(spell string) int {
 		return FingerOfDeathCommandFeet
 	case TruePolymorphSpell:
 		return TrueCommandFeet
+	case PlanarBindingSpell, SimulacrumSpell:
+		return ServantCommandFeet
 	}
 	return 0
 }
 
 // SpokenOrder reports a spell whose creatures follow a spoken order, which costs no action.
 func SpokenOrder(spell string) bool {
-	return spell == FingerOfDeathSpell || spell == TruePolymorphSpell
+	return spell == FingerOfDeathSpell || spell == TruePolymorphSpell || spell == PlanarBindingSpell || spell == SimulacrumSpell
 }
 
 // UndeadCommand reads the entry of the command to the creatures of one spell: "attack" for Animate Dead's, "create-undead:attack" for Create

@@ -41,17 +41,32 @@ func SettleStoryMove(ctx context.Context, database statedb.DBTX, campaign, actor
 		return err
 	}
 	if from != nil {
-		// Undead whose control has ended stay behind.
-		if err := releaseUndead(ctx, database, campaign, *from); err != nil {
+		if err := MoveSummons(ctx, database, campaign, *from, to, travellers); err != nil {
 			return err
 		}
 		if _, err := database.Exec(ctx, `UPDATE npcs n SET location_id=$1,updated_at=clock_timestamp()
  WHERE n.campaign_id=$2 AND n.location_id=$3 AND n.alive AND n.hp>0
-  AND (n.properties->'`+srd521.SummonKey+`'->>'caster_id'=ANY($4::uuid[]::text[])
-   OR EXISTS(SELECT 1 FROM srd521_travel_mount_bindings b WHERE b.campaign_id=n.campaign_id AND b.horse_id=n.id AND b.actor_id=ANY($4)))`,
+  AND EXISTS(SELECT 1 FROM srd521_travel_mount_bindings b WHERE b.campaign_id=n.campaign_id AND b.horse_id=n.id AND b.actor_id=ANY($4))`,
 			to, db.ToPgUUID(campaign), *from, travellers); err != nil {
-			return fmt.Errorf("move companions: %w", err)
+			return fmt.Errorf("move mounts: %w", err)
 		}
+	}
+	return nil
+}
+
+// followsCaster is the condition on an NPC row n that it is a summoned creature that goes
+// where its caster goes. A servant can be told to stay.
+const followsCaster = `n.properties->'` + srd521.SummonKey + `'->>'caster_id'=ANY($4::uuid[]::text[]) AND NOT COALESCE((n.properties->'` + srd521.SummonKey + `'->>'stays')::boolean,false)`
+
+// MoveSummons takes the summoned creatures of characters along from one place to
+// another. Those whose control has ended stay behind.
+func MoveSummons(ctx context.Context, database statedb.DBTX, campaign, from, to uuid.UUID, characters []uuid.UUID) error {
+	if err := releaseUndead(ctx, database, campaign, from); err != nil {
+		return err
+	}
+	if _, err := database.Exec(ctx, `UPDATE npcs n SET location_id=$1,updated_at=clock_timestamp()
+ WHERE n.campaign_id=$2 AND n.location_id=$3 AND n.alive AND n.hp>0 AND `+followsCaster, to, db.ToPgUUID(campaign), from, characters); err != nil {
+		return fmt.Errorf("move summoned creatures: %w", err)
 	}
 	return nil
 }

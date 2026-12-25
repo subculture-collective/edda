@@ -174,9 +174,20 @@ func shapeable(ctx context.Context, database statedb.DBTX, c domain.Campaign, pc
 			refused = append(refused, fmt.Sprintf("Edda has no stat block to give %s back.", t.Name))
 			continue
 		}
-		all = append(all, shape(t, *f.Willing, facts.own.CR, &facts.own))
+		one := shape(t, *f.Willing, facts.own.CR, &facts.own)
+		one.Shape.Serves = facts.serves
+		all = append(all, one)
 	}
 	return all, refused, nil
+}
+
+// barred says why a creature can't be given a shape, or "". own are the casts that the
+// new one ends.
+func (s *ShapeTarget) barred(name string, own ...string) string {
+	if s.Serves {
+		return name + " is a servant, and Edda can't give those another shape."
+	}
+	return s.heldElsewhere(name, own...)
 }
 
 // heldElsewhere says that a creature is in a shape another spell gave it, or "". own are
@@ -203,7 +214,7 @@ func animalShapeTargets(ctx context.Context, database statedb.DBTX, c domain.Cam
 		return nil, nil, err
 	}
 	for _, t := range all {
-		if reason := t.Shape.heldElsewhere(t.Name, own...); reason != "" {
+		if reason := t.Shape.barred(t.Name, own...); reason != "" {
 			refused = append(refused, reason)
 			continue
 		}

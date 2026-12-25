@@ -317,9 +317,9 @@ func (e *Encounter) BlockHealing(target, caster uuid.UUID) {
 }
 
 // HealingBlocked reports a creature a Chill Touch, a Sword of Wounding or a Mummy
-// keeps from regaining Hit Points.
+// keeps from regaining Hit Points, or a simulacrum.
 func (e *Encounter) HealingBlocked(target uuid.UUID) bool {
-	return e != nil && e.Status == "active" && (e.turnEffectOn(target, TurnEffectWound) != nil || e.turnEffectOn(target, TurnEffectRottingFist) != nil || slices.ContainsFunc(e.Timed, func(t TimedCondition) bool {
+	return e != nil && e.Status == "active" && (e.actor(target).simulacrum() || e.turnEffectOn(target, TurnEffectWound) != nil || e.turnEffectOn(target, TurnEffectRottingFist) != nil || slices.ContainsFunc(e.Timed, func(t TimedCondition) bool {
 		return t.HolderID == target && t.InstanceID == healBlock && t.Source == srd521.ChillTouchSource
 	}))
 }

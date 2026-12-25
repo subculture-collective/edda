@@ -104,13 +104,15 @@ type StorySpell struct {
 	Stays bool
 	// Shape marks a spell that gives creatures other shapes (shape_spells.go).
 	Shape bool
+	// Serves marks a spell that gives its caster a servant (service_spells.go).
+	Serves bool
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
-// the spells that the caster directs, the ones that lift, Contingency, Clone and the
-// ones that give other shapes.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells)
+// the spells that the caster directs, the ones that lift, Contingency, Clone, the
+// ones that give other shapes and those that give a servant.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -254,6 +256,9 @@ func (s StorySpell) Lasts() bool {
 // dispelled.
 func (s StorySpell) Span(choice string, slot int, extended bool) int {
 	seconds := max(s.Seconds, s.Concentration)
+	if s.ID == PlanarBindingSpell {
+		seconds = bindingDays[max(slot, s.Level)] * storyDay
+	}
 	if s.ID == MagicCircleSpell {
 		seconds += circleHoursPerSlot * storyHour * max(0, slot-s.Level)
 	}
@@ -278,6 +283,9 @@ func (s StorySpell) Scales() bool {
 func (s StorySpell) AsksFor(choice string) string {
 	if s.ID == CloneSpell && cloneUse(choice) {
 		return cloneAsks(choice)
+	}
+	if choice == StoryOrder {
+		return "What you order it to do now"
 	}
 	return s.Asks
 }
@@ -357,6 +365,9 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 	if s.Lift {
 		return liftEffect(s.ID)
 	}
+	if s.Serves {
+		return servesEffect(s.ID, choice)
+	}
 	return s.Effect
 }
 
@@ -405,6 +416,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		out = append(out, cloneUses()...)
 	case ShapechangeSpell, AnimalShapesSpell:
 		out = append(out, shapeUses(s.ID)...)
+	case PlanarBindingSpell, SimulacrumSpell:
+		out = append(out, servesUses(s.ID)...)
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -420,7 +433,7 @@ func StoryUse(choice string) bool {
 	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage, StoryShift:
 		return true
 	}
-	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice)
+	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice)
 }
 
 // StoryAgain reports a use that changes what a live concentration spell does.
@@ -443,7 +456,7 @@ func (s StorySpell) StoryAsks(choice string) bool {
 	if s.Lift {
 		return LiftTells(choice)
 	}
-	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice) || cloneUse(choice) || choice == StoryShift)
+	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice) || cloneUse(choice) || servesUse(choice) || choice == StoryShift)
 }
 
 // WeatherDelay rolls the 1d4 x 10 minutes Control Weather's change takes.

@@ -118,6 +118,21 @@ func (e *Encounter) AllyDodge(target, attacker uuid.UUID) string {
 	return DodgeDisadvantage
 }
 
+// ReleaseServant frees a creature that Planar Binding held. It takes no more orders, and
+// the Dodge action on each of its turns.
+func (e *Encounter) ReleaseServant(id uuid.UUID) {
+	if a := e.actor(id); a != nil && a.Ally && a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Bound() {
+		bond := *a.Foe.Summon
+		bond.Release()
+		a.Foe.Summon = &bond
+	}
+}
+
+// simulacrum reports a creature that Simulacrum made. Nothing heals one in a fight.
+func (a *EncounterActor) simulacrum() bool {
+	return a != nil && a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Copied()
+}
+
 // Command sets the command every summon in ids follows from its next turn.
 func (e *Encounter) Command(ids []uuid.UUID, command string) {
 	for _, id := range ids {

@@ -98,6 +98,9 @@ type FoeStatBlock struct {
 	// Kept is what a creature keeps of its own under the stat block of a Beast it
 	// was turned into (polymorph.go), empty for a creature in its own shape.
 	Kept KeptStatistics `json:"kept,omitzero"`
+	// Copy is the Hit Point maximum of a creature that Simulacrum made (service_spells.go),
+	// or 0 for any other.
+	Copy int `json:"copy,omitempty"`
 }
 
 // FoeRosterSlugs lists the roster.
@@ -307,6 +310,9 @@ func (p FoeStatBlock) Record() (Monster, error) {
 	if p.Version != version || p.Slug == FoeMummy && !slices.Contains(m.Sizes, p.Size) || p.Slug != FoeMummy && p.Size != "" ||
 		p.Form != "" && (p.Slug != FoeQuasit || p.Form == QuasitTrueForm || quasitForms[p.Form].walk == 0) {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
+	}
+	if p.Copy != 0 {
+		return p.copyRecord(m)
 	}
 	return m, nil
 }

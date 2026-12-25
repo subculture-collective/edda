@@ -31,6 +31,8 @@ type ShapeTarget struct {
 	Own *srd521.Monster
 	// Live is the shape that a spell gives it already.
 	Live *srd521.Polymorphed
+	// Serves marks a creature that Planar Binding holds or Simulacrum made.
+	Serves bool
 }
 
 // CreatureShape is the live shape of a spell written on a creature's properties, or nil.
@@ -211,7 +213,7 @@ func polymorphTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 	plan.MaxTargets = 1
 	for _, t := range all {
 		reason := srd521.PolymorphReason(plan.Choice, t.Name, t.Shape.Limit)
-		if reason = cmp.Or(reason, t.Shape.heldElsewhere(t.Name, own)); reason != "" {
+		if reason = cmp.Or(reason, t.Shape.barred(t.Name, own)); reason != "" {
 			refused = append(refused, reason)
 			continue
 		}

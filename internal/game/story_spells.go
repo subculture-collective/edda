@@ -109,6 +109,8 @@ type StoryMagic struct {
 	Clone *CloneRecord `json:"clone,omitempty"`
 	// Shape is whom Animal Shapes holds.
 	Shape *ShapeRecord `json:"shape,omitempty"`
+	// Servant is whom Planar Binding or Simulacrum gives the caster.
+	Servant *ServantRecord `json:"servant,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -141,7 +143,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now))
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now), m.servantNotes())
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -174,6 +176,10 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 			return !m.rolls()
 		case srd521.StoryWake, srd521.StoryGather:
 			return c.ID != m.Clone.use()
+		case srd521.StoryOrder:
+			return m.Servant == nil || !m.Servant.here
+		case srd521.StoryRepair:
+			return m.Servant.missing() == 0
 		}
 		return !m.lifts(c.ID)
 	})
@@ -194,6 +200,9 @@ func (m StoryMagic) company() string {
 func (m StoryMagic) line(now int, here bool) string {
 	if m.Clone != nil && m.Clone.Left != nil {
 		return m.oldBody()
+	}
+	if m.Servant != nil {
+		return m.servantLine(now)
 	}
 	spell := m.Contract()
 	out := "has cast " + spell.Label
@@ -258,7 +267,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 	var out []StoryMagic
 	for _, m := range append(stored.Magic, stored.Here...) {
 		spell, ok := srd521.LastingSpellByID(m.Spell)
-		if !ok || !spell.Lasts() || m.At > now || srd521.IsHeldSpell(m.Spell) && len(m.Held) == 0 || spell.Ward && (m.Ward == nil || !m.settledWard(now)) {
+		if !ok || !spell.Lasts() || m.At > now || srd521.IsHeldSpell(m.Spell) && len(m.Held) == 0 || spell.Ward && (m.Ward == nil || !m.settledWard(now)) || spell.Serves && m.Servant == nil {
 			continue
 		}
 		switch {
@@ -318,6 +327,8 @@ type storyRuling struct {
 	Clone *cloneRuling `json:"clone,omitempty"`
 	// Shape is which creature takes which shape.
 	Shape *shapeRuling `json:"shape,omitempty"`
+	// Servant is which creature a casting binds or copies, or what a servant is told.
+	Servant *servantRuling `json:"servant,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -360,12 +371,15 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Shape {
 		fields = append(fields, "shape")
 	}
+	if spell.Serves {
+		fields = append(fields, "servant")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
 	if r.Profile != storyRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != storyChoice(choice) || r.Slot != storySlot(spell, slot) ||
 		r.What == "" || r.Room < 0 || r.Room > len(storyRooms(stats)) || r.Possible && (spell.Tells != "") != (r.Tells != "") || spell.Ward && !r.Ward.valid(spell, r.Choice, max(spell.Level, slot)) ||
-		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) {
+		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) || spell.Serves && r.Servant == nil {
 		return nil
 	}
 	return &r
@@ -603,6 +617,8 @@ type StoryPlan struct {
 	Clone *CloneRecord
 	// Shapes is the shape that each creature gets.
 	Shapes *ShapePlan
+	// Servant is what a casting of Planar Binding or Simulacrum makes, or a later use does.
+	Servant *ServantPlan
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -647,6 +663,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return p.Spell.EffectFor(choice, slot) + p.cloneRules(choice) + " It takes no action."
 	case srd521.StoryShift:
 		return p.shapeRules()
+	case srd521.StoryOrder, srd521.StoryRepair:
+		return p.Spell.EffectFor(choice, slot) + p.servantRules(choice) + " It takes no action."
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -663,7 +681,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice)
+	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice) + p.servantRules(choice)
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -694,6 +712,8 @@ var storyMaterials = map[string]struct {
 	srd521.ContingencySpell:   {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ContingencyStatuette},
 	srd521.CloneSpell:         {srd521.RevivifyDiamondID, "a diamond", srd521.CloneDiamondMinGP},
 	srd521.ShapechangeSpell:   {srd521.JadeCircletID, "a jade circlet", srd521.JadeCircletMinGP},
+	srd521.PlanarBindingSpell: {srd521.BindingJewelID, "a jewel", srd521.BindingJewelMinGP},
+	srd521.SimulacrumSpell:    {srd521.RubyDustID, "powdered ruby", srd521.SimulacrumDustGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -719,7 +739,7 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if conditions.IsIncapacitated() && spell.ID != srd521.DreamSpell && !ofItself(spell.ID+":"+plan.Choice) {
 			return "You can't do that while Incapacitated.", nil
 		}
-		if err := settleClones(ctx, database, campaign.ID, pc, story.Live, now); err != nil {
+		if err := settleStory(ctx, database, campaign.ID, pc, story.Live, now); err != nil {
 			return "", err
 		}
 		waits := 0
@@ -783,6 +803,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if spell.Shape {
 		return prepareShapes(ctx, database, campaign, pc, plan, self, lock)
+	}
+	if spell.Serves {
+		return prepareService(ctx, database, campaign, pc, plan, lock)
 	}
 	if spell.Ward {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -918,14 +941,17 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	if err != nil {
 		return nil, err
 	}
-	if err := settleClones(ctx, database, campaign, domain.PlayerCharacter{ID: actor, Stats: stats, CurrentLocationID: location}, live, now); err != nil {
+	if err := settleStory(ctx, database, campaign, domain.PlayerCharacter{ID: actor, Stats: stats, CurrentLocationID: location}, live, now); err != nil {
 		return nil, err
 	}
 	var out []string
 	for _, m := range live {
+		if m.Servant != nil && !m.Servant.read {
+			continue
+		}
 		// The disk, the servant, the steed, the chest and the sense of the way go
 		// where the character goes.
-		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell && m.Ward == nil || slices.Contains(storyFollows, m.Spell) || m.Lift != nil && m.Lift.Self
+		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell && m.Ward == nil || slices.Contains(storyFollows, m.Spell) || m.Lift != nil && m.Lift.Self || m.Servant != nil
 		// What ends an Imprisonment can happen anywhere.
 		if !here && (m.Contract().Dispelled || m.permanent()) && len(m.Held) == 0 {
 			continue
@@ -955,7 +981,7 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 		return encounter != nil && encounter.Status == "active", err
 	}
 	live := StoryMagicOn(pc.Stats, pc.CurrentLocationID, now)
-	if err := settleClones(ctx, database, campaign, pc, live, now); err != nil {
+	if err := settleStory(ctx, database, campaign, pc, live, now); err != nil {
 		return err
 	}
 	for _, m := range live {
@@ -976,7 +1002,7 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 					continue
 				}
 			}
-			if spell.Stays {
+			if spell.Stays || spell.Serves && use.ID != srd521.StoryEnd {
 				if fighting, err := fight(); err != nil {
 					return err
 				} else if fighting {
@@ -1096,6 +1122,9 @@ func storyMagicNamed(live []StoryMagic, spell, which, can string) (int, error) {
 			if m.Clone != nil && m.Clone.Left == nil {
 				about = m.Clone.Name + ": " + m.What
 			}
+			if m.Servant != nil {
+				about = m.Servant.Name + ": " + m.What
+			}
 			return strings.TrimSpace(about)
 		}
 		same := slices.DeleteFunc(slices.Clone(found), func(i int) bool {
@@ -1136,7 +1165,7 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	ended := live[found]
-	shapes := ended.Contract().Shape
+	shapes := ended.Contract().Shape || ended.Servant != nil
 	if len(ended.Held) > 0 || ended.Wall != nil || shapes {
 		encounter, err := ReadEncounter(ctx, s.db, campaign)
 		if err != nil {

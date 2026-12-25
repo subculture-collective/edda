@@ -63,6 +63,9 @@ func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 	if err != nil {
 		return err
 	}
+	if err := syncServants(ctx, tx, campaignID, encounter); err != nil {
+		return err
+	}
 	for i := range encounter.Actors {
 		a := &encounter.Actors[i]
 		var live *srd521.Polymorphed

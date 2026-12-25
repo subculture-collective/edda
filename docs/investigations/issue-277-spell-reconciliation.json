@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 260,
-   "unavailable": 18,
+   "supported": 262,
+   "unavailable": 16,
    "partial": 61
   },
   "mechanic_keys": {
-   "unavailable": 87,
-   "supported": 809,
-   "partial": 224
+   "unavailable": 82,
+   "supported": 815,
+   "partial": 223
   }
  },
  "deduplication": {
@@ -8192,21 +8192,41 @@
     "cast.one-hour",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1628,
-     "tracker": 2154
-    },
-    {
-     "issue": 1629,
-     "tracker": 2154
-    },
-    {
-     "issue": 1630,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/service_spells.go:NewBoundCreature",
+     "internal/rules/srd521/service_spells.go:Summon.Release",
+     "internal/rules/srd521/service_spells.go:ServesReason",
+     "internal/rules/srd521/service_spells.go:servesEffect",
+     "internal/rules/srd521/service_spells.go:Summon.Serves",
+     "internal/rules/srd521/service_spells.go:servantRecord",
+     "internal/game/service_spells.go:sceneBuilder.service",
+     "internal/game/service_spells.go:prepareService",
+     "internal/game/service_spells.go:servantTargets",
+     "internal/game/service_spells.go:StoryMagic.servantLine",
+     "internal/engine/service_spells.go:castService",
+     "internal/engine/service_spells.go:useServant",
+     "internal/engine/service_spells.go:syncServants",
+     "internal/db/polymorphs.go:SettlePolymorphs",
+     "internal/combat/allies.go:Encounter.ReleaseServant"
+    ],
+    "tests": [
+     "internal/rules/srd521/service_spells_test.go:TestServiceSpellContracts",
+     "internal/rules/srd521/service_spells_test.go:TestServesReason",
+     "internal/rules/srd521/service_spells_test.go:TestBoundCreature"
+    ],
+    "integration": [
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationPlanarBindingTakesOneExtraplanarCreature",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationPlanarBindingOrders",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationPlanarBindingOnAWillingCreature",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationPlanarBindingLasts",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationPlanarBindingInAFight",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationPlanarBindingRunsOutInAFight",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationTravelTakesServantsAlong"
+    ]
+   },
+   "status": "supported",
    "source_page": 152
   },
   {
@@ -9904,25 +9924,41 @@
     "cast.twelve-hours",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1972,
-     "tracker": 2153
-    },
-    {
-     "issue": 1973,
-     "tracker": 2153
-    },
-    {
-     "issue": 1974,
-     "tracker": 2153
-    },
-    {
-     "issue": 1975,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/service_spells.go:NewSimulacrum",
+     "internal/rules/srd521/service_spells.go:FoeStatBlock.copyRecord",
+     "internal/rules/srd521/service_spells.go:ServesReason",
+     "internal/rules/srd521/service_spells.go:servesEffect",
+     "internal/rules/srd521/service_spells.go:Summon.Serves",
+     "internal/rules/srd521/service_spells.go:servantRecord",
+     "internal/game/service_spells.go:sceneBuilder.service",
+     "internal/game/service_spells.go:prepareService",
+     "internal/game/service_spells.go:servantTargets",
+     "internal/game/service_spells.go:StoryMagic.servantLine",
+     "internal/engine/service_spells.go:castService",
+     "internal/engine/service_spells.go:useServant",
+     "internal/engine/service_spells.go:syncServants",
+     "internal/db/polymorphs.go:SettlePolymorphs",
+     "internal/engine/service_spells.go:copyCreature",
+     "internal/engine/service_spells.go:isSimulacrum",
+     "internal/game/service_spells.go:prepareServantUse"
+    ],
+    "tests": [
+     "internal/rules/srd521/service_spells_test.go:TestServiceSpellContracts",
+     "internal/rules/srd521/service_spells_test.go:TestServesReason",
+     "internal/rules/srd521/service_spells_test.go:TestSimulacrumOfACreature"
+    ],
+    "integration": [
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumCopiesACreature",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumRepair",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumInAFight",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumIsNotHealed",
+     "internal/handlers/service_spells_integration_test.go:TestIntegrationTravelTakesServantsAlong"
+    ]
+   },
+   "status": "supported",
    "source_page": 162
   },
   {
@@ -12446,15 +12482,11 @@
    "owners": []
   },
   "binding.planar-binding": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "planar-binding"
    ],
-   "owners": [
-    1628,
-    1629,
-    1630
-   ]
+   "owners": []
   },
   "block.forcecage-ethereal-travel": {
    "status": "supported",
@@ -12562,9 +12594,6 @@
     1578,
     1579,
     1580,
-    1628,
-    1629,
-    1630,
     "F06"
    ]
   },
@@ -12703,16 +12732,11 @@
    ]
   },
   "cast.twelve-hours": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "simulacrum"
    ],
-   "owners": [
-    1972,
-    1973,
-    1974,
-    1975
-   ]
+   "owners": []
   },
   "chance.cumulative-25-percent-no-answer": {
    "status": "supported",
@@ -13401,9 +13425,6 @@
     1375,
     1376,
     "F10",
-    1628,
-    1629,
-    1630,
     1946,
     1947,
     1948,
@@ -13411,10 +13432,6 @@
     "F06",
     1959,
     1400,
-    1972,
-    1973,
-    1974,
-    1975,
     1437,
     1438,
     1439,
@@ -14511,16 +14528,11 @@
    "owners": []
   },
   "creation.simulacrum": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "simulacrum"
    ],
-   "owners": [
-    1972,
-    1973,
-    1974,
-    1975
-   ]
+   "owners": []
   },
   "creation.stone-shape": {
    "status": "supported",
@@ -16169,15 +16181,11 @@
    ]
   },
   "duration.planar-binding-extends-source-spell": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "planar-binding"
    ],
-   "owners": [
-    1628,
-    1629,
-    1630
-   ]
+   "owners": []
   },
   "duration.private-sanctum-permanent-after-daily-casting": {
    "status": "supported",
@@ -18286,16 +18294,11 @@
    "owners": []
   },
   "repair.simulacrum": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "simulacrum"
    ],
-   "owners": [
-    1972,
-    1973,
-    1974,
-    1975
-   ]
+   "owners": []
   },
   "requirement.outdoors": {
    "status": "supported",
@@ -18667,10 +18670,7 @@
    ],
    "owners": [
     1037,
-    1038,
-    1628,
-    1629,
-    1630
+    1038
    ]
   },
   "save.charisma-unwilling": {
@@ -19441,7 +19441,7 @@
    "owners": []
   },
   "scaling.duration-by-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dominate-person",
     "hex",
@@ -19449,11 +19449,7 @@
     "mass-suggestion",
     "planar-binding"
    ],
-   "owners": [
-    1628,
-    1629,
-    1630
-   ]
+   "owners": []
   },
   "scaling.duration-by-slot-table": {
    "status": "supported",

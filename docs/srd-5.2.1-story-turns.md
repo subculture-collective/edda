@@ -514,6 +514,37 @@ The rules are in the spell notes for [Polymorph](spell-cohort.md#polymorph), for
 [Shapechange and Animal Shapes](spell-cohort.md#shapechange-and-animal-shapes) and for
 [True Polymorph](spell-cohort.md#true-polymorph).
 
+## Creatures that serve you
+
+**Planar Binding** makes a Celestial, an Elemental, a Fey or a Fiend obey you. You need a jewel
+worth 1,000 GP or more, which the spell uses up even when it fails.
+
+1. Have the creature within 60 feet, and say so under **Who is with you**.
+2. Choose Planar Binding. Name the creature and your first order, and say whether it comes along
+   when you leave.
+3. **Ask the storyteller** whether the creature stays that near for the whole hour, then cast the
+   spell. An unwilling creature makes a Charisma save.
+
+- It serves you for a day. A level 6 slot makes that 10 days, level 7 makes it 30, level 8 makes it
+  180 and level 9 makes it 366.
+- It follows your orders as well as it can, but it likes you no better than before. A hostile one
+  twists your words.
+- Cast the spell again before the time is up to keep it longer.
+
+**Simulacrum** makes a copy of a Beast or a Humanoid out of snow. You need powdered ruby worth 1,500
+GP or more and twelve hours with the creature within 10 feet of you.
+
+- The copy has the creature's statistics and half its Hit Points. It is your friend and obeys you.
+- Potions, spells and rests don't heal it. Right after you finish a Long Rest you can choose
+  Simulacrum and **Repair it**: each Hit Point costs 100 GP.
+- It melts at 0 Hit Points, and when you cast the spell again.
+- Edda can't copy a player's character.
+
+To give either of them another order, choose the spell and **Give it another order**. In a fight,
+order it to attack or to dodge from the action list. It dodges until you do.
+
+The rules are in [the spell notes](spell-cohort.md#planar-binding-and-simulacrum).
+
 ## Areas that you move, and a globe that you keep
 
 You can roll a Flaming Sphere, move a Moonbeam and turn a Gust of Wind after the cast.

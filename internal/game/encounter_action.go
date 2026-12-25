@@ -814,6 +814,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if actor.Player || actor.IsDragonSpirit() || (encounter.Multi() && actor.HP <= 0) {
 				continue
 			}
+			// A creature freed from its binding in the fight is in nobody's service.
+			if actor.Ally && actor.Foe != nil && actor.Foe.Summon != nil && actor.Foe.Summon.Released() {
+				continue
+			}
 			var member *MartialTarget
 			for i := range members {
 				if members[i].ID == actor.ID {
@@ -1153,6 +1157,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 			if ally.Summon != nil && ally.Summon.Transformed() {
 				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last spoken order (no action, on your turn) or, with none, takes the Dodge action.", ally.Name))
+				continue
+			}
+			if ally.Summon != nil && ally.Summon.Serves() {
+				initiative := "it has its own initiative"
+				if ally.Summon.SharesInitiative() {
+					initiative = "it shares your Initiative and takes its turn right after yours"
+				}
+				p.Options = append(p.Options, fmt.Sprintf("%s serves you and fights on your side: %s. On its turn it follows your last spoken order (no action, on your turn) or, with none, takes the Dodge action.", ally.Name, initiative))
 				continue
 			}
 			if ally.Summon != nil && ally.Summon.Familiar() {

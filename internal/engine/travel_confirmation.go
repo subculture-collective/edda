@@ -258,6 +258,13 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 	if err := saveSpellClock(ctx, tx, campaign, after); err != nil {
 		return nil, err
 	}
+	travellers := make([]uuid.UUID, len(members))
+	for i, m := range members {
+		travellers[i] = m.Character.ID
+	}
+	if err := game.MoveSummons(ctx, tx, campaign, *pc.CurrentLocationID, option.ToID, travellers); err != nil {
+		return nil, err
+	}
 	receipt := &srd521.TravelReceipt{Check: check, RulesVersion: "srd-5.2.1", Kind: srd521.TravelHour, RouteID: option.RouteID.String(), FromID: pc.CurrentLocationID.String(), From: from, ToID: option.ToID.String(), To: option.To, Plan: *plan, TimeBefore: prepared.Clock, TimeAfter: after, DayTravelBefore: before, DayTravelAfter: dayAfter, SourceIDs: srd521.TravelSourceIDs()}
 	receipt.Foraging = forageReceipt
 	if plan.Mounted {

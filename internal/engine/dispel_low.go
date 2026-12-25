@@ -85,7 +85,7 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 // confirmDispelOngoing ends a lasting spell, or the hold a spell has on the
 // target, unless it was cast at a higher level and the check fails.
 func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	if o.Refuses != "" || o.Level < 1 || o.Level > 9 || !o.Shape && o.Fight != activeEncounter(encounter) {
+	if o.Refuses != "" || o.Level < 1 || o.Level > 9 || !o.Shape && !o.Service && o.Fight != activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
 	label := o.Spell

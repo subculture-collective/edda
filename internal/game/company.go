@@ -120,7 +120,11 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 			return nil, err
 		}
 		m := members[id]
-		block := blockRuled(m.StatBlock, m.Version)
+		block := servantBlock(properties)
+		serves := block != nil
+		if !serves {
+			block = blockRuled(m.StatBlock, m.Version)
+		}
 		if block == nil || location != m.location || madeObject(properties) {
 			continue
 		}
@@ -137,7 +141,7 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 		if err != nil {
 			return nil, err
 		}
-		facts.own = own
+		facts.own, facts.serves = own, serves
 		out[id] = facts
 	}
 	return out, living.Err()
@@ -176,6 +180,9 @@ type sceneCreature struct {
 	// party marks another of the owner's characters, whose Raw is its stats. It
 	// keeps its own ruling and needs no stat block.
 	party bool
+	// serves marks a creature that Planar Binding holds or Simulacrum made: Edda knows
+	// its stat block.
+	serves bool
 }
 
 func (c sceneCreature) option() SceneOption {
@@ -187,7 +194,7 @@ const knownCreature = `(EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=
 
 // knownHere lists the creatures at the caster's location that the story has
 // shown it, alive or dead. A creature the server keeps its own facts about, such
-// as a summoned one, is not among the living.
+// as a summoned one, is not among the living, unless it is a servant.
 func (b *sceneBuilder) knownHere(alive bool) ([]sceneCreature, error) {
 	locking := ""
 	if b.lock {
@@ -209,10 +216,14 @@ func (b *sceneBuilder) knownHere(alive bool) ([]sceneCreature, error) {
 		if err := rows.Scan(&c.ID, &c.Name, &c.HP, &c.Raw, &slug, &version); err != nil {
 			return nil, err
 		}
-		if len(out) == companyLimit || !faithDisclosedCreature(c.Raw) || alive && (hasOwnFacts(c.Raw) || madeObject(c.Raw)) || b.apart(c.ID) {
+		c.block = servantBlock(c.Raw)
+		c.serves = c.block != nil
+		if len(out) == companyLimit || !faithDisclosedCreature(c.Raw) || alive && (hasOwnFacts(c.Raw) && !c.serves || madeObject(c.Raw)) || b.apart(c.ID) {
 			continue
 		}
-		c.block = blockRuled(slug, version)
+		if !c.serves {
+			c.block = blockRuled(slug, version)
+		}
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -263,6 +274,24 @@ func (b *sceneBuilder) partyRuling(feet int) map[string]any {
 	return b.fact(spellTargetProfile, map[string]any{"actor_ids": []uuid.UUID{b.pc.ID}, "hidden": false, "distance_feet": feet, "line_of_sight": true, "cover": "none", "willing": true})
 }
 
+// servantBlock is the stat block of a creature that Planar Binding holds or Simulacrum
+// made, or nil for any other.
+func servantBlock(raw []byte) *ruledFoe {
+	var props map[string]json.RawMessage
+	if json.Unmarshal(raw, &props) != nil {
+		return nil
+	}
+	summon, err := srd521.DecodeSummon(props[srd521.SummonKey])
+	if err != nil || summon == nil || !summon.Serves() {
+		return nil
+	}
+	block, err := shapedBlock(summon.Roster())
+	if err != nil {
+		return nil
+	}
+	return &block
+}
+
 func hasOwnFacts(raw []byte) bool {
 	var props map[string]json.RawMessage
 	if json.Unmarshal(raw, &props) != nil {
@@ -307,7 +336,7 @@ func asksBlocks(form *SceneForm, field string, creatures []sceneCreature) error 
 		form.StatBlocks = append(form.StatBlocks, b.Monster.Name)
 	}
 	for _, c := range creatures {
-		if c.party {
+		if c.party || c.serves {
 			continue
 		}
 		f := SceneField{ID: blockField(c.ID), Label: "What " + c.Name + " is (a stat block, such as Commoner or Guard)", Kind: SceneText, Max: 60, StatBlock: true, When: &SceneWhen{Field: field, Option: c.ID.String()}}
@@ -352,7 +381,7 @@ func (b *sceneBuilder) company() (*SceneForm, error) {
 		if !ok {
 			continue
 		}
-		if block := blockRuled(was.StatBlock, was.Version); block != nil {
+		if block := blockRuled(was.StatBlock, was.Version); block != nil && !c.serves {
 			known[i].block = block
 		}
 		here.Value = append(here.Value, o.ID)
@@ -399,6 +428,10 @@ func (b *sceneBuilder) company() (*SceneForm, error) {
 			names = append(names, fmt.Sprintf("%s within %d feet", c.Name, feet))
 			if c.party {
 				out.Creatures = append(out.Creatures, SceneCreatureFacts{ID: c.ID, Party: true, Facts: map[string]any{spellTargetKey: b.partyRuling(feet)}})
+				continue
+			}
+			if c.serves {
+				r.Creatures[c.ID] = companion{StatBlock: c.block.foe.Slug, Version: c.block.version, Distance: feet, Willing: slices.Contains(open, c.ID)}
 				continue
 			}
 			slug, block, err := statBlockNamed(v.one(blockField(c.ID)))

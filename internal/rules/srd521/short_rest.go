@@ -176,6 +176,12 @@ func restingLastLongRest(b *Build) **int {
 	return nil
 }
 
+// RestedAt reports a character whose last Long Rest ended at campaign second now.
+func RestedAt(b *Build, now int) bool {
+	last := restingLastLongRest(b)
+	return last != nil && *last != nil && **last == now
+}
+
 // recoverOnRest hands the rest's one recharge event to each feature that
 // recovers on it.
 func recoverOnRest(b *Build, sheet *CharacterSheet, r *EffectReceipt) {

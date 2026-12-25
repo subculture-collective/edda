@@ -198,6 +198,29 @@ attacks that an ally of its stat block can make, which leaves out ranged attacks
 Tests: `true_polymorph_test.go` in `internal/rules/srd521` and
 `true_polymorph_integration_test.go`.
 
+## Planar Binding and Simulacrum
+
+- A creature that [Planar Binding or Simulacrum](spell-cohort.md#planar-binding-and-simulacrum)
+  puts in a caster's service has a summon record with that spell as its `source` and the casting
+  as its `cast_id`. `controlled_until` is the end of a binding, and 0 for a simulacrum. `max_hp` is
+  a simulacrum's Hit Point maximum.
+- **Turns.** A bound creature rolls its own Initiative. A simulacrum acts right after its caster.
+  Without an order both take the Dodge action.
+- **Orders.** `combat-command-undead` with entry `planar-binding:attack`, `planar-binding:dodge`,
+  `simulacrum:attack` or `simulacrum:dodge` is a spoken order within 60 feet. It costs no action.
+- **`stays`** in the record keeps a servant where it is when its caster goes elsewhere. Every other
+  summoned creature goes along, whether the storyteller moves the caster or the player travels from
+  the character sheet.
+- **How it ends.** A simulacrum melts at 0 Hit Points. Its row stays without a location, marked
+  `srd521_reverted_object`. A bound creature loses its summon record and is an ordinary creature of
+  the scene.
+
+Limits: the SRD names no distance for an order, so 60 feet is Edda's choice. A servant makes the
+attacks that an ally of its stat block can make, which leaves out ranged attacks.
+
+Tests: `service_spells_test.go` in `internal/rules/srd521` and
+`service_spells_integration_test.go`.
+
 ## Small creatures (#1648-#1673, #1675-#1677)
 
 `internal/rules/srd521/small_creatures.go` pins 28 stat blocks: the 24

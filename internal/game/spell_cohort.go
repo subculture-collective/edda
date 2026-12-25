@@ -3339,6 +3339,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case spell.Casting == srd521.CastingEightHours:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 8 * 60}}
 		preview.Options = append(preview.Options, "Confirm eight uninterrupted hours of casting; it ends current concentration.")
+	case spell.Casting == srd521.CastingTwelveHours:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 12 * 60}}
+		preview.Options = append(preview.Options, "Confirm twelve uninterrupted hours of casting; it ends current concentration.")
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")

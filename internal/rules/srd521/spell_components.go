@@ -74,6 +74,7 @@ var spellComponents = []SpellComponent{
 	{ID: SelfStatuetteID, Name: "Statuette of yourself", MinGP: ProjectImageStatuette, Valuable: true, aliases: []string{"Statuette of the caster", "Statuette of the character"}},
 	{ID: BlackOnyxID, Name: "Black onyx", MinGP: BlackOnyxMinGP, Valuable: true, aliases: []string{"Onyx", "Black onyx stone", "Onyx stone"}},
 	{ID: SealableVesselID, Name: "Sealable vessel", MinGP: CloneVesselMinGP, Valuable: true, aliases: []string{"Sealable urn", "Sealable coffin", "Clone vessel"}},
+	{ID: BindingJewelID, Name: "Jewel", MinGP: BindingJewelMinGP, Valuable: true},
 	{ID: JadeCircletID, Name: "Jade circlet", MinGP: JadeCircletMinGP, Valuable: true, aliases: []string{"Circlet of jade"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
@@ -135,6 +136,8 @@ var spellComponentNeeds = map[string][]componentNeed{
 	CreateUndeadSpell:       {{BlackOnyxID, BlackOnyxMinGP, 1}},
 	CloneSpell:              {{RevivifyDiamondID, CloneDiamondMinGP, 1}, {SealableVesselID, CloneVesselMinGP, 1}},
 	ShapechangeSpell:        {{JadeCircletID, JadeCircletMinGP, 1}},
+	PlanarBindingSpell:      {{BindingJewelID, BindingJewelMinGP, 1}},
+	SimulacrumSpell:         {{RubyDustID, SimulacrumDustGP, 1}},
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 

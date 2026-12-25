@@ -81,7 +81,7 @@ WITH due AS (
   ORDER BY n.id FOR UPDATE
 )
 UPDATE npcs n SET
-  properties = CASE WHEN ` + wasObject + ` THEN '{"srd521_reverted_object":{}}'::jsonb || (n.properties - 'srd521_polymorph' - 'srd521_summon' - 'srd521_target' - 'srd521_death' - 'srd521_conditions') ELSE n.properties - 'srd521_polymorph' END,
+  properties = CASE WHEN ` + wasObject + ` THEN ` + revertedObject + ` ELSE n.properties - 'srd521_polymorph' END,
   alive = n.alive AND NOT ` + wasObject + `, hp = CASE WHEN ` + wasObject + ` THEN 0 ELSE n.hp END,
   location_id = CASE WHEN ` + wasObject + ` THEN NULL ELSE n.location_id END, updated_at = clock_timestamp()
 FROM due d
@@ -131,6 +131,45 @@ SET stats = CASE WHEN k.magic IS NULL THEN c.stats - 'srd521_story_magic' ELSE j
 FROM kept k
 WHERE c.id = k.id AND k.magic IS DISTINCT FROM c.stats->'srd521_story_magic'`
 
+	// A creature serves its caster through Planar Binding or Simulacrum while the caster's
+	// record of the spell lasts, and a bound one no longer than its time. A bound creature
+	// is then nobody's ally. A simulacrum melts, as it does at 0 Hit Points.
+	endServiceSQL = `
+WITH due AS (
+  SELECT n.id, n.properties#>>'{srd521_summon,source}' = 'simulacrum' AS melts FROM npcs n
+  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('planar-binding', 'simulacrum') AND (
+    (NOT n.alive OR COALESCE(n.hp, 1) <= 0) AND n.properties#>>'{srd521_summon,source}' = 'simulacrum'
+    OR n.alive AND ((n.properties#>>'{srd521_summon,controlled_until}')::bigint BETWEEN 1 AND $2 OR NOT EXISTS (
+      SELECT 1 FROM player_characters c
+      WHERE c.campaign_id = n.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', n.properties#>'{srd521_summon,cast_id}')))))
+  ORDER BY n.id FOR UPDATE
+)
+UPDATE npcs n SET
+  properties = CASE WHEN d.melts THEN ` + revertedObject + ` ELSE n.properties - 'srd521_summon' - 'srd521_target' END,
+  alive = n.alive AND NOT d.melts, hp = CASE WHEN d.melts THEN 0 ELSE n.hp END,
+  location_id = CASE WHEN d.melts THEN NULL ELSE n.location_id END, updated_at = clock_timestamp()
+FROM due d
+WHERE n.id = d.id AND n.campaign_id = $1`
+
+	// Without a living servant the spell is over for its caster too.
+	endServantlessMagicSQL = `
+WITH kept AS (
+  SELECT c.id, (
+    SELECT jsonb_agg(m ORDER BY n) FROM jsonb_array_elements(c.stats->'srd521_story_magic') WITH ORDINALITY AS e(m, n)
+    WHERE m->>'spell' NOT IN ('planar-binding', 'simulacrum') OR EXISTS (
+      SELECT 1 FROM npcs s WHERE s.campaign_id = $1 AND s.alive AND s.properties#>>'{srd521_summon,cast_id}' = m->>'cast_id')) AS magic
+  FROM player_characters c
+  WHERE c.campaign_id = $1 AND (c.stats->'srd521_story_magic' @> '[{"spell": "planar-binding"}]' OR c.stats->'srd521_story_magic' @> '[{"spell": "simulacrum"}]')
+)
+UPDATE player_characters c
+SET stats = CASE WHEN k.magic IS NULL THEN c.stats - 'srd521_story_magic' ELSE jsonb_set(c.stats, '{srd521_story_magic}', k.magic) END,
+    updated_at = clock_timestamp()
+FROM kept k
+WHERE c.id = k.id AND k.magic IS DISTINCT FROM c.stats->'srd521_story_magic'`
+
+	// revertedObject is what stays of a creature n that is an object again.
+	revertedObject = `'{"srd521_reverted_object":{}}'::jsonb || (n.properties - 'srd521_polymorph' - 'srd521_summon' - 'srd521_target' - 'srd521_death' - 'srd521_conditions')`
+
 	// shapeSource and the spell's slug are the source of the shape's Hit Points in a
 	// character's pool (srd521.Polymorphed.Source).
 	shapeSource = "srd-5.2.1:content/spells/"
@@ -152,7 +191,7 @@ func ReleasePolymorph(ctx context.Context, database DBTX, campaignID, id uuid.UU
 
 // SettlePolymorphs gives every creature that its spell no longer holds at campaign
 // second now its own shape back, and returns them by name. A spell that holds nobody any
-// longer is over for its caster.
+// longer is over for its caster. It does the same for creatures that serve a caster.
 func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]EndedShape, error) {
 	var ended []EndedShape
 	for _, q := range []struct {
@@ -172,10 +211,12 @@ func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, 
 	slices.SortFunc(ended, func(a, b EndedShape) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
 	})
-	if _, err := database.Exec(ctx, freeObjectCreaturesSQL, ToPgUUID(campaignID), now); err != nil {
-		return ended, err
+	for _, sql := range []string{freeObjectCreaturesSQL, endServiceSQL} {
+		if _, err := database.Exec(ctx, sql, ToPgUUID(campaignID), now); err != nil {
+			return ended, err
+		}
 	}
-	for _, sql := range []string{endShapelessConcentrationSQL, endShapelessMagicSQL} {
+	for _, sql := range []string{endShapelessConcentrationSQL, endShapelessMagicSQL, endServantlessMagicSQL} {
 		if _, err := database.Exec(ctx, sql, ToPgUUID(campaignID)); err != nil {
 			return ended, err
 		}
