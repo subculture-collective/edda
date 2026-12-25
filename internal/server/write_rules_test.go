@@ -108,7 +108,6 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/seeming-audience":          handlers.AnyRulesWrite,
 	"PUT /character/dragon-scene":              handlers.AnyRulesWrite,
 	"PUT /character/summon-dragon":             handlers.AnyRulesWrite,
-	"POST /rulings/flaming-sphere":             handlers.AnyRulesWrite,
 	"PUT /character/commune-nature":            handlers.AnyRulesWrite,
 	"PUT /character/magic-aura-touch":          handlers.AnyRulesWrite,
 	"POST /rulings/travel-party":               handlers.AnyRulesWrite,

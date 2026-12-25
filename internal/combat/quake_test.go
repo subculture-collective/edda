@@ -135,20 +135,20 @@ func TestAFoeStandsUpAfterAFall(t *testing.T) {
 
 func TestBuriedInRubble(t *testing.T) {
 	e, _, ids := swallowed(t, 0)
-	if e.Buried() != nil {
+	if e.Trapped() != nil {
 		t.Fatal("nothing fell on it")
 	}
 	a := e.actor(ids[0])
 	addInstance(t, a, srd521.ConditionInstance{ID: "web:x", Condition: srd521.ConditionRestrained, Source: srd521.WebSource})
-	if e.Buried() != nil {
+	if e.Trapped() != nil {
 		t.Fatal("webs aren't rubble")
 	}
 	addInstance(t, a, srd521.Rubble("cast"))
-	if held := e.Buried(); held == nil || held.ID != "rubble:cast" {
+	if held := e.Trapped(); held == nil || held.ID != "rubble:cast" {
 		t.Fatalf("%+v", held)
 	}
 	e.Escape("rubble:cast")
-	if e.Buried() != nil || !e.Active().Has(srd521.ConditionRestrained) {
+	if e.Trapped() != nil || !e.Active().Has(srd521.ConditionRestrained) {
 		t.Fatal("only the rubble lets go")
 	}
 	addInstance(t, a, srd521.Rubble("cast"))

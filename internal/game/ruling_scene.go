@@ -69,9 +69,6 @@ type RulingScene struct {
 	SpectralPackRevision    string                    `json:"spectral_pack_revision,omitempty"`
 	SpectralPackCast        *uuid.UUID                `json:"spectral_pack_cast,omitempty"`
 	SpectralPackCreatures   []RulingExit              `json:"spectral_pack_creatures,omitempty"`
-	FlamingSphereRevision   string                    `json:"flaming_sphere_revision,omitempty"`
-	FlamingSphereObjects    []RulingExit              `json:"flaming_sphere_objects,omitempty"`
-	FlamingSphereTargets    []RulingExit              `json:"flaming_sphere_targets,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

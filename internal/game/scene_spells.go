@@ -68,10 +68,9 @@ func SpentScene(spell, choice string) string {
 		if choice == srd521.BeadTouch {
 			return beadTouchKey
 		}
-	case srd521.GustOfWindSpell:
-		if choice == srd521.GustTurn {
-			return gustTurnKey
-		}
+	}
+	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
+		return areaMoveKey
 	}
 	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject {
 		return storyRulingKey
@@ -170,8 +169,12 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.webFire()
 	case s.Choice == srd521.BeadTouch:
 		return b.beadTouch(spell, b.liveAreas()[spell.ID])
-	case s.Choice == srd521.GustTurn:
-		return b.gustTurn(spell)
+	case srd521.MovesArea(s.Choice):
+		return b.areaMove(spell)
+	case s.Choice == srd521.ThrowGlobe:
+		return b.globeThrow(spell)
+	case spell.ID == srd521.FreezingSphereSpell && s.Choice == sceneGlobe:
+		return b.globeNear()
 	case spell.ID == srd521.MassCureWoundsSpell:
 		return b.healingPoint(spell)
 	case spell.ID == srd521.ChainLightningSpell || spell.ID == srd521.ChromaticOrbSpell:

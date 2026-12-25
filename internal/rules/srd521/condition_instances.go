@@ -55,7 +55,8 @@ var instanceConditions = map[string]bool{
 // Source is the trusted effect key that applied it. Creator is the creature it
 // is tied to (required for Charmed, Frightened and Grappled). A Grappled
 // instance also records the grappler's occupied hand, its reach and the escape
-// DC, all from the grappler's trusted record. No instance has an invented
+// DC, all from the grappler's trusted record. The ice of a Freezing Sphere
+// records an escape DC too. No instance has an invented
 // duration: it lasts until its source or one of the rules below ends it.
 type ConditionInstance struct {
 	ID        string `json:"id"`
@@ -89,8 +90,12 @@ func (i ConditionInstance) Validate() error {
 	if grapple && (i.Hand != GrappleHandMain && i.Hand != GrappleHandOff || i.ReachFeet < 5 || i.EscapeDC < 1) {
 		return fmt.Errorf("a grapple needs the grappler's hand, reach and escape DC")
 	}
-	if !grapple && (i.Hand != "" || i.ReachFeet != 0 || i.EscapeDC != 0) {
+	ice := i.Source == IceSource
+	if !grapple && (i.Hand != "" || i.ReachFeet != 0 || i.EscapeDC != 0 && !ice) {
 		return fmt.Errorf("only a grapple records a hand, reach or escape DC")
+	}
+	if ice && i.EscapeDC < 1 {
+		return fmt.Errorf("the ice needs its escape DC")
 	}
 	return nil
 }

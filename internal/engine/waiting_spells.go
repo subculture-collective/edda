@@ -65,8 +65,10 @@ func spareWaiting(zone *combat.SpellZone, cast *srd521.AreaCast) {
 	}
 }
 
-// beadBlast is a Delayed Blast Fireball bead that explodes now.
+// beadBlast is a Delayed Blast Fireball bead, or the held globe of a Freezing Sphere, that
+// explodes now.
 type beadBlast struct {
+	spell    string
 	castID   string
 	caster   uuid.UUID
 	location *uuid.UUID
@@ -77,7 +79,7 @@ type beadBlast struct {
 	sparedBy string
 }
 
-// beadTarget is one creature within 20 feet of the bead.
+// beadTarget is one creature the explosion reaches.
 type beadTarget struct {
 	id    uuid.UUID
 	cover string
@@ -99,7 +101,7 @@ func (b beadBlast) explode(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if rolls, total, _, err = srd521.RollSpellDamage(b.dice, 6, b.damage, dice); err != nil {
 		return nil, nil, 0, err
 	}
-	area, _ := srd521.AreaSpellByID(srd521.DelayedBlastSpell)
+	area, _ := srd521.AreaSpellByID(b.spell)
 	for _, t := range targets {
 		actor := encounterActor(encounter, t.id)
 		if activeEncounter(encounter) && (encounter.Away(t.id) || actor != nil && !actor.Player && actor.HP <= 0) {
@@ -139,7 +141,7 @@ func confirmBead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if bead == nil || around == nil || r.Before == nil || r.Before.ID != bead.CastID {
 		return ErrActionRefresh
 	}
-	blast := beadBlast{castID: bead.CastID, caster: pc.ID, location: pc.CurrentLocationID, dc: bead.ItemDC, dice: srd521.BeadDice(bead.Slot, bead.Grown), damage: bead.Type, spared: bead.Spared, sparedBy: bead.SparedBy}
+	blast := beadBlast{spell: srd521.DelayedBlastSpell, castID: bead.CastID, caster: pc.ID, location: pc.CurrentLocationID, dc: bead.ItemDC, dice: srd521.BeadDice(bead.Slot, bead.Grown), damage: bead.Type, spared: bead.Spared, sparedBy: bead.SparedBy}
 	if blast.dc == 0 {
 		blast.dc = srd521.SpellSaveDC(sheet)
 	}
@@ -229,7 +231,7 @@ func (r *emanationRun) explodeBead(ctx context.Context, encounter *combat.Encoun
 		return ErrActionRefresh
 	}
 	spell, _ := srd521.CohortSpellByID(zone.Spell)
-	blast := beadBlast{castID: zone.CastID, caster: caster.ID, location: caster.Location, dc: dc, dice: srd521.BeadDice(zone.Slot, zone.Grown), damage: zone.Type, sparedBy: zone.SparedBy}
+	blast := beadBlast{spell: srd521.DelayedBlastSpell, castID: zone.CastID, caster: caster.ID, location: caster.Location, dc: dc, dice: srd521.BeadDice(zone.Slot, zone.Grown), damage: zone.Type, sparedBy: zone.SparedBy}
 	for _, id := range zone.Spared {
 		blast.spared = append(blast.spared, id.String())
 	}

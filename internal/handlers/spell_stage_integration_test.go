@@ -93,9 +93,6 @@ func stagedSpells() map[string]spellStage {
 		srd521.SilentImageSpell: {"silent-image", 1, func(f *featureTable) {
 			f.must(f.featureEngine().SetSilentImageRuling(f.t.Context(), f.campaign, testUserID, f.actor, f.stageImage(srd521.SilentImageSpell)))
 		}},
-		srd521.FlamingSphereSpell: {"flaming-sphere", 2, func(f *featureTable) {
-			f.must(f.featureEngine().DeclareFlamingSphere(f.t.Context(), f.campaign, testUserID, game.FlamingSphereRuling{Actor: f.actor, Location: f.location(), Revision: f.rulingScene().FlamingSphereRevision, Distance: feet(30), Diameter: 5, Ground: &yes, Unoccupied: &yes, ClearPath: &yes, Contacts: []uuid.UUID{}, LightTargets: []game.SphereLightTarget{}}))
-		}},
 		srd521.ConjureAnimalsSpell: {"conjure-animals", 3, func(f *featureTable) {
 			f.must(f.featureEngine().DeclareSpectralPack(f.t.Context(), f.campaign, testUserID, game.PackRuling{Actor: f.actor, Scene: f.location(), Revision: f.rulingScene().SpectralPackRevision, Distance: feet(5), Unoccupied: &yes, Visible: &yes, Clear: &yes, Form: "birds"}))
 		}},

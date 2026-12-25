@@ -100,6 +100,10 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 		p.Options = []string{"Leave your Wild Shape form with a Bonus Action. Your Hit Points stay as they are, no use comes back, and your own Armor Class and Speed return."}
 		return
 	}
+	if encounter.HeldTrue(pc.ID) {
+		unavailable(srd521.MoonbeamHolds)
+		return
+	}
 	if reason := srd521.WildShapeReason(envelope.Build, sheet, intent.EntryID, now); reason != "" {
 		unavailable(reason)
 		return

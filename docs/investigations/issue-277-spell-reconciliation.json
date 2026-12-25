@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 254,
+   "supported": 256,
    "unavailable": 21,
-   "partial": 64
+   "partial": 62
   },
   "mechanic_keys": {
    "unavailable": 102,
-   "supported": 782,
-   "partial": 236
+   "supported": 791,
+   "partial": 227
   }
  },
  "deduplication": {
@@ -4137,7 +4137,7 @@
      "internal/combat/quake.go:Encounter.Swallow",
      "internal/combat/quake.go:Encounter.ClimbOut",
      "internal/combat/quake.go:Encounter.Shaken",
-     "internal/combat/quake.go:Encounter.Buried",
+     "internal/combat/quake.go:Encounter.Trapped",
      "internal/engine/quake_spell.go:applyQuake",
      "internal/engine/quake_spell.go:emanationRun.quakeTurnEnd",
      "internal/engine/quake_spell.go:quake.shakes",
@@ -4789,27 +4789,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:FingerOfDeathSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:FingerOfDeathSpell",
+     "internal/rules/srd521/finger_zombie.go:ReadRises",
+     "internal/rules/srd521/finger_zombie.go:Rises.Zombie",
+     "internal/rules/srd521/finger_zombie.go:Summon.Forever",
+     "internal/engine/finger_zombie.go:markToRise",
+     "internal/engine/finger_zombie.go:humanoidSlain",
+     "internal/engine/finger_zombie.go:raiseTheSlain"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestSingleCreatureSaveSpells",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells"
+     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells",
+     "internal/rules/srd521/finger_zombie_test.go:TestFingerOfDeathZombieObeysForGood"
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationDisintegrateAndFingerOfDeath",
-     "internal/handlers/warlock_integration_test.go:TestIntegrationMysticArcanumCastsOncePerLongRest"
+     "internal/handlers/warlock_integration_test.go:TestIntegrationMysticArcanumCastsOncePerLongRest",
+     "internal/handlers/finger_zombie_integration_test.go:TestIntegrationFingerOfDeathRaisesAZombie",
+     "internal/handlers/finger_zombie_integration_test.go:TestIntegrationFingerOfDeathZombieStays",
+     "internal/handlers/finger_zombie_integration_test.go:TestIntegrationGlyphRaisesAZombie"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Finger of Death makes no zombie."
-   ],
-   "owners": [
-    {
-     "issue": 1323,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 131
   },
   {
@@ -5003,28 +5004,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/flaming_sphere.go:FlamingSphereSpell",
-     "internal/rules/srd521/flaming_sphere.go:FlamingSphereContract",
-     "internal/game/flaming_sphere.go:prepareFlamingSphere"
+     "internal/rules/srd521/moving_areas.go:FlamingSphereSpell",
+     "internal/rules/srd521/moving_areas.go:AreaMoveOf",
+     "internal/rules/srd521/moving_areas.go:moveChoices",
+     "internal/game/moving_areas.go:readAreaMove",
+     "internal/game/moving_areas.go:MoveArea",
+     "internal/game/moving_areas.go:prepareAreaMove",
+     "internal/game/moving_areas.go:sceneBuilder.areaMove",
+     "internal/engine/moving_areas.go:confirmAreaMove",
+     "internal/game/moving_areas.go:sceneBuilder.sphereLight",
+     "internal/game/moving_areas.go:AreaLight",
+     "internal/engine/moving_areas.go:sphereOutcome"
     ],
     "tests": [
-     "internal/game/flaming_sphere_test.go:TestFlamingSpherePointLight"
+     "internal/game/moving_areas_test.go:TestWhereALiveAreaMovesTo",
+     "internal/game/moving_areas_test.go:TestTheLightOfALiveArea"
     ],
     "integration": [
-     "internal/handlers/flaming_sphere_integration_test.go:TestIntegrationFlamingSpherePlacement"
+     "internal/handlers/moving_areas_integration_test.go:TestIntegrationFlamingSphere",
+     "internal/handlers/moving_areas_integration_test.go:TestIntegrationFlamingSphereOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The sphere stays where it was placed: moving it and its combat damage are not played.",
-    "A Flaming Sphere cast before a fight cannot be played in it; its Concentration must end before the encounter starts."
-   ],
-   "owners": [
-    {
-     "issue": 1330,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 132
   },
   {
@@ -5290,14 +5291,44 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:FreezingSphereSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:FreezingSphereSpell",
+     "internal/rules/srd521/freezing_sphere.go:Iced",
+     "internal/rules/srd521/freezing_sphere.go:TrappedDC",
+     "internal/rules/srd521/freezing_sphere.go:NewGlobe",
+     "internal/rules/srd521/freezing_sphere.go:HeldGlobe.PassTo",
+     "internal/rules/srd521/freezing_sphere.go:GlobeUses",
+     "internal/rules/srd521/freezing_sphere.go:GlobeDice",
+     "internal/rules/srd521/freezing_sphere.go:globeChoices",
+     "internal/game/freezing_sphere.go:waterFields",
+     "internal/game/held_globe.go:sceneBuilder.carrier",
+     "internal/game/held_globe.go:sceneBuilder.globeThrow",
+     "internal/game/held_globe.go:sceneBuilder.globeNear",
+     "internal/game/held_globe.go:GlobeVictims",
+     "internal/engine/freezing_sphere.go:globe.freezes",
+     "internal/engine/freezing_sphere.go:burstGlobe",
+     "internal/engine/freezing_sphere.go:confirmGlobe",
+     "internal/engine/freezing_sphere.go:loseGlobe",
+     "internal/engine/freezing_sphere.go:emanationRun.allyThrows",
+     "internal/engine/freezing_sphere.go:emanationRun.globeTimesOut",
+     "internal/engine/freezing_sphere.go:settleGlobes"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestArcaneWaveTwoAreaSpells",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells"
+     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells",
+     "internal/rules/srd521/freezing_sphere_test.go:TestIceTrapsSwimmers",
+     "internal/rules/srd521/freezing_sphere_test.go:TestHeldGlobe",
+     "internal/rules/srd521/freezing_sphere_test.go:TestHoldGlobeChoice",
+     "internal/game/freezing_sphere_test.go:TestWaterThatFreezes",
+     "internal/game/freezing_sphere_test.go:TestWhoIsNearTheGlobe"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationShatterAndFreezingSphere"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationShatterAndFreezingSphere",
+     "internal/handlers/freezing_sphere_integration_test.go:TestIntegrationFreezingSphereFreezesWater",
+     "internal/handlers/freezing_sphere_integration_test.go:TestIntegrationIceMelts",
+     "internal/handlers/freezing_sphere_integration_test.go:TestIntegrationHeldGlobeIsThrown",
+     "internal/handlers/freezing_sphere_integration_test.go:TestIntegrationHeldGlobeReach",
+     "internal/handlers/freezing_sphere_integration_test.go:TestIntegrationHeldGlobeExplodesByItself",
+     "internal/handlers/freezing_sphere_integration_test.go:TestIntegrationHeldGlobeInAFight"
     ]
    },
    "status": "supported",
@@ -5829,18 +5860,19 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/wind_spell.go:BlowOut",
-     "internal/rules/srd521/wind_spell.go:windChoices",
-     "internal/game/wind_spell.go:readGustTurn",
-     "internal/game/wind_spell.go:TurnGust",
-     "internal/game/wind_spell.go:prepareGustTurn",
-     "internal/game/wind_spell.go:sceneBuilder.gustTurn",
      "internal/combat/wind.go:Encounter.Blast",
      "internal/combat/wind.go:Encounter.Headwind",
      "internal/combat/encounter.go:Encounter.moveCostFor",
      "internal/engine/wind_spell.go:applyGust",
-     "internal/engine/wind_spell.go:confirmGustTurn",
      "internal/engine/wind_spell.go:blowsAlong",
-     "internal/engine/wind_spell.go:emanationRun.gustTurnEnd"
+     "internal/engine/wind_spell.go:emanationRun.gustTurnEnd",
+     "internal/rules/srd521/moving_areas.go:AreaMoveOf",
+     "internal/rules/srd521/moving_areas.go:moveChoices",
+     "internal/game/moving_areas.go:readAreaMove",
+     "internal/game/moving_areas.go:MoveArea",
+     "internal/game/moving_areas.go:prepareAreaMove",
+     "internal/game/moving_areas.go:sceneBuilder.areaMove",
+     "internal/engine/moving_areas.go:confirmAreaMove"
     ],
     "tests": [
      "internal/rules/srd521/wind_spell_test.go:TestGustOfWindContract",
@@ -5850,7 +5882,7 @@
      "internal/combat/wind_test.go:TestMovingAgainstTheWind",
      "internal/combat/wind_test.go:TestAllyWalksAgainstTheWind",
      "internal/game/wind_spell_test.go:TestGustOfWindRuling",
-     "internal/game/wind_spell_test.go:TestTheLineThatTheWindTurnsTo"
+     "internal/game/moving_areas_test.go:TestWhereALiveAreaMovesTo"
     ],
     "integration": [
      "internal/handlers/wind_spell_integration_test.go:TestIntegrationGustOfWind",
@@ -7870,13 +7902,26 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage.go:MoonbeamSpell"
+     "internal/rules/srd521/spell_coverage.go:MoonbeamSpell",
+     "internal/rules/srd521/moving_areas.go:AreaMoveOf",
+     "internal/rules/srd521/moving_areas.go:moveChoices",
+     "internal/game/moving_areas.go:readAreaMove",
+     "internal/game/moving_areas.go:MoveArea",
+     "internal/game/moving_areas.go:prepareAreaMove",
+     "internal/game/moving_areas.go:sceneBuilder.areaMove",
+     "internal/engine/moving_areas.go:confirmAreaMove",
+     "internal/game/moving_areas.go:AreaLight",
+     "internal/engine/moving_areas.go:trueForm"
     ],
     "tests": [
-     "internal/rules/srd521/spell_coverage_test.go:TestMoonbeamIsAConcentrationZone"
+     "internal/rules/srd521/spell_coverage_test.go:TestMoonbeamIsAConcentrationZone",
+     "internal/game/moving_areas_test.go:TestWhereALiveAreaMovesTo",
+     "internal/game/moving_areas_test.go:TestTheLightOfALiveArea"
     ],
     "integration": [
-     "internal/handlers/spell_coverage_integration_test.go:TestIntegrationMoonbeamZone"
+     "internal/handlers/spell_coverage_integration_test.go:TestIntegrationMoonbeamZone",
+     "internal/handlers/moving_areas_integration_test.go:TestIntegrationMoonbeamMoves",
+     "internal/handlers/moving_areas_integration_test.go:TestIntegrationMoonbeamEndsShapes"
     ]
    },
    "status": "supported",
@@ -13269,7 +13314,6 @@
     "F03",
     944,
     1309,
-    1330,
     "F07",
     1343,
     1344,
@@ -13547,7 +13591,6 @@
     944,
     1309,
     1594,
-    1330,
     1343,
     1344,
     184,
@@ -14849,16 +14892,14 @@
    "owners": []
   },
   "damage.finger-of-death": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "finger-of-death"
    ],
-   "owners": [
-    1323
-   ]
+   "owners": []
   },
   "damage.fire": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "fire-bolt",
     "fire-storm",
@@ -14867,9 +14908,7 @@
     "flaming-sphere",
     "scorching-ray"
    ],
-   "owners": [
-    1330
-   ]
+   "owners": []
   },
   "damage.fire-bolt": {
    "status": "supported",
@@ -14928,13 +14967,11 @@
    "owners": []
   },
   "damage.flaming-sphere": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flaming-sphere"
    ],
-   "owners": [
-    1330
-   ]
+   "owners": []
   },
   "damage.forbiddance-5d10": {
    "status": "unavailable",
@@ -15173,13 +15210,11 @@
    "owners": []
   },
   "damage.necrotic": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "finger-of-death"
    ],
-   "owners": [
-    1323
-   ]
+   "owners": []
   },
   "damage.phantasmal-force": {
    "status": "unavailable",
@@ -16914,7 +16949,7 @@
    ]
   },
   "ignite.flammable-objects": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "delayed-blast-fireball",
     "fire-bolt",
@@ -16922,9 +16957,7 @@
     "fireball",
     "flaming-sphere"
    ],
-   "owners": [
-    1330
-   ]
+   "owners": []
   },
   "illusion.disguise-self": {
    "status": "partial",
@@ -17292,13 +17325,11 @@
    "owners": []
   },
   "light.flaming-sphere": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flaming-sphere"
    ],
-   "owners": [
-    1330
-   ]
+   "owners": []
   },
   "light.light-cantrip": {
    "status": "supported",
@@ -17581,13 +17612,11 @@
    "owners": []
   },
   "movement.flaming-sphere-bonus-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flaming-sphere"
    ],
-   "owners": [
-    1330
-   ]
+   "owners": []
   },
   "movement.floating-disk-follow": {
    "status": "supported",
@@ -17805,13 +17834,11 @@
    "owners": []
   },
   "object.flaming-sphere": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flaming-sphere"
    ],
-   "owners": [
-    1330
-   ]
+   "owners": []
   },
   "object.floating-disk": {
    "status": "supported",
@@ -18678,7 +18705,6 @@
    ],
    "owners": [
     "F03",
-    1323,
     "F02"
    ]
   },
@@ -18802,7 +18828,6 @@
     "F09",
     "F03",
     "F08",
-    1330,
     "F02"
    ]
   },
@@ -19517,7 +19542,6 @@
     "F09",
     "F08",
     "F10",
-    1330,
     1880,
     "F02"
    ]
@@ -20087,13 +20111,11 @@
    "owners": []
   },
   "summon.finger-of-death-zombie": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "finger-of-death"
    ],
-   "owners": [
-    1323
-   ]
+   "owners": []
   },
   "summon.gate-named-creature": {
    "status": "unavailable",

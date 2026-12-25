@@ -49,7 +49,7 @@ const (
 var coverageAreaSpells = []CohortSpell{
 	{ID: InflictWoundsSpell, Label: "Inflict Wounds", Level: 1, Casting: CastingAction, RangeFeet: 5, Somatic: true},
 	// Moonbeam is a 5-foot-radius, 40-foot-high Cylinder that saves like Insect
-	// Plague does; moving the beam is not played.
+	// Plague does. A Magic action moves it (moving_areas.go).
 	{ID: MoonbeamSpell, Label: "Moonbeam", Level: 2, Casting: CastingAction, Concentration: 60, RangeFeet: 120, Somatic: true, MaterialText: "a moonseed leaf"},
 }
 

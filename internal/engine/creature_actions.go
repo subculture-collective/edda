@@ -276,21 +276,26 @@ func (r *emanationRun) foeShapeShift(ctx context.Context, e *combat.Encounter, f
 	if err := e.ShapeShiftFoe(form); err != nil {
 		return ErrActionRefresh
 	}
-	query, args := `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,foe,form}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, []any{form, foe.ID, r.campaignID}
-	if form == srd521.QuasitTrueForm {
-		query, args = `UPDATE npcs SET properties=properties#-'{srd521_target,foe,form}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, []any{foe.ID, r.campaignID}
-	}
-	if _, err := r.tx.Exec(ctx, query, args...); err != nil {
-		return err
-	}
 	receipt.Outcome = form
 	_, speed, _ := srd521.QuasitFormSpeed(form)
 	if form == srd521.QuasitTrueForm {
+		if _, err := ownForm(ctx, r.tx, r.campaignID, foe.ID); err != nil {
+			return err
+		}
 		r.areaNotes = append(r.areaNotes, foe.Name+" returns to its true form.")
 		return nil
 	}
+	if _, err := r.tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,foe,form}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, form, foe.ID, r.campaignID); err != nil {
+		return err
+	}
 	r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s takes the form of a %s (%s).", foe.Name, form, speed))
 	return nil
+}
+
+// ownForm saves that a creature has its true form, and reports whether another was saved.
+func ownForm(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=properties#-'{srd521_target,foe,form}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties#>'{srd521_target,foe,form}' IS NOT NULL`, id, campaignID)
+	return tag.RowsAffected() > 0, err
 }
 
 // settleFoeInvisibility ends a foe's Invisibility that its time, its state or

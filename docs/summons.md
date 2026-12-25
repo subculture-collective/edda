@@ -2,8 +2,8 @@
 
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
-the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar and Find
-Steed make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
+the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar, Find Steed
+and Finger of Death make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
@@ -23,7 +23,8 @@ Steed make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 287-288, 300, 309, 316
   is neither an ally nor a target.
 - The character sheet lists raised undead that obey the character
   (`undead:animate-dead` and `undead:create-undead`), with the time left. Animated objects
-  are listed the same way (`undead:animate-objects`).
+  are listed the same way (`undead:animate-objects`). Finger of Death's Zombies obey for
+  good, so they have no time left to list.
 - **When control ends** the creature stays. It loses its bond the next time the
   storyteller starts a fight or moves the character away, and can then be a foe. The
   storyteller is told which undead still obey the character and which don't.
@@ -118,6 +119,25 @@ corridor, isn't modelled.
 
 Tests: `create_undead_test.go` in `internal/rules/srd521`, `mummy_test.go` in
 `internal/combat` and `create_undead_integration_test.go`.
+
+## Finger of Death (#1323)
+
+- A Humanoid that Finger of Death kills rises as a Zombie with 15 Hit Points. In the
+  caster's own fight it rises at the start of the caster's next turn, where the body lies.
+  Otherwise, and when the fight is over, it rises at once.
+- **Control** never ends, so nothing renews it. The body is spent: nobody can raise it or
+  bring it back to life with a spell that needs a body.
+- **Orders.** `combat-command-undead` with entry `finger-of-death:attack` or
+  `finger-of-death:dodge` is a spoken order to every such Zombie within 60 feet. It costs no
+  action.
+- A Finger of Death in a Glyph of Warding does the same for the glyph's caster.
+
+Limits: a player character that the spell kills doesn't rise. The SRD names no distance for
+an order: 60 feet is Edda's choice, and so is that the Zombie acts right after the caster.
+Without an order it takes the Dodge action, like other summoned creatures.
+
+Code: `finger_zombie.go` in `internal/rules/srd521` and `internal/engine`. Tests:
+`finger_zombie_test.go` and `finger_zombie_integration_test.go`.
 
 ## Animate Objects (#1243-#1246)
 

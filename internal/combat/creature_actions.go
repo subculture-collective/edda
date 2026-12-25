@@ -61,7 +61,7 @@ func (e *Encounter) foeSpecialChoice() (string, int) {
 		if current == "" {
 			current = srd521.QuasitTrueForm
 		}
-		if srd521.ShapeShiftForm(tactic) != current {
+		if srd521.ShapeShiftForm(tactic) != current && !e.HeldTrue(foe.ID) {
 			return srd521.FoeShapeShift, 0
 		}
 	}
@@ -133,6 +133,31 @@ func (e *Encounter) ShapeShiftFoe(form string) error {
 	e.Foe, foe.Speed = &block, walk
 	e.Budget.Movement = max(0, actorSpeed(*foe)-e.Budget.Moved)
 	return nil
+}
+
+// Unshift gives a foe that has shape-shifted its true form back, and reports whether it
+// had taken another.
+func (e *Encounter) Unshift(id uuid.UUID) bool {
+	a := e.actor(id)
+	if a == nil || a.Player || a.Ally {
+		return false
+	}
+	block := &e.Foe
+	if a.Foe != nil {
+		block = &a.Foe.Foe
+	}
+	if *block == nil || (*block).Form == "" {
+		return false
+	}
+	own, walk, err := (*block).ShapeShift(srd521.QuasitTrueForm)
+	if err != nil {
+		return false
+	}
+	*block, a.Speed = &own, walk
+	if e.Active().ID == id {
+		e.Budget.Movement = max(0, actorSpeed(*a)-e.Budget.Moved)
+	}
+	return true
 }
 
 // RevealFoe ends a roster foe's Invisibility, as its attack roll, its damage or

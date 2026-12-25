@@ -59,7 +59,8 @@ type Summon struct {
 	CastID   string `json:"cast_id"`
 	// ControlledUntil is the campaign second the caster's control ends. A
 	// familiar has none: it is 0 and the familiar stays until it is dismissed
-	// or drops to 0 Hit Points.
+	// or drops to 0 Hit Points. Control over Finger of Death's Zombie has no end
+	// either.
 	ControlledUntil int    `json:"controlled_until"`
 	Command         string `json:"command,omitempty"`
 	// Type is the creature type a familiar's caster chose in place of Beast:
@@ -119,6 +120,10 @@ func (s Summon) Validate() error {
 	switch s.Source {
 	case FindSteedSpell:
 		if s.ControlledUntil != 0 || s.Command != "" || s.Dismissed || s.ChainForm || s.SaveDC < 1 {
+			return fmt.Errorf("unsupported summon")
+		}
+	case FingerOfDeathSpell:
+		if s.Kind != SummonZombie || s.ControlledUntil != 0 || s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
 	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell:
@@ -209,7 +214,7 @@ func (s Summon) Controls(caster string, now int) bool {
 	switch s.Source {
 	case FindFamiliarSpell:
 		return s.CasterID == caster && !s.Dismissed
-	case FindSteedSpell:
+	case FindSteedSpell, FingerOfDeathSpell:
 		return s.CasterID == caster
 	}
 	return s.CasterID == caster && now < s.ControlledUntil
@@ -321,7 +326,7 @@ func NewAnimateDeadSummon(r AnimateRemains, caster, cast string, now int) (Summo
 // Reassert renews the caster's control for 24 hours from cast, the second its
 // casting ends. Control that ended before the casting began can't be reasserted.
 func (s Summon) Reassert(caster string, began, cast int) (Summon, error) {
-	if !s.Raised() || !s.Controls(caster, began) {
+	if !s.Raised() || s.Forever() || !s.Controls(caster, began) {
 		return Summon{}, fmt.Errorf("control is reasserted only over your own creatures before your control ends")
 	}
 	s.ControlledUntil = cast + AnimateDeadControlSeconds

@@ -95,24 +95,29 @@ func liveDaylight(stats []byte, location *uuid.UUID, now int) (DaylightRuling, b
 
 var lightOrder = []string{combat.LightDark, combat.LightDim, combat.LightBright}
 
-// DaylightOn is the light at one creature's space once the caster's live
-// Daylight is added to the ruled level: it only ever makes a space brighter.
-func DaylightOn(stats []byte, location *uuid.UUID, now int, id uuid.UUID, level string) string {
+// LitOn is the light at one creature's space once the caster's live Daylight,
+// Flaming Sphere or Moonbeam is added to the ruled level: it only ever makes a
+// space brighter.
+func LitOn(stats []byte, location *uuid.UUID, now int, id uuid.UUID, level string) string {
+	shed, _ := AreaLight(stats, location, now, id)
+	level = brighter(shed, level)
 	r, ok := liveDaylight(stats, location, now)
-	if !ok {
-		return level
-	}
-	shed := ""
 	switch {
+	case !ok:
 	case slices.Contains(r.Bright, id):
-		shed = combat.LightBright
+		return brighter(combat.LightBright, level)
 	case slices.Contains(r.Dim, id):
-		shed = combat.LightDim
-	}
-	if slices.Index(lightOrder, shed) > slices.Index(lightOrder, level) {
-		return shed
+		return brighter(combat.LightDim, level)
 	}
 	return level
+}
+
+// brighter is the brighter one of two light levels.
+func brighter(a, b string) string {
+	if slices.Index(lightOrder, a) > slices.Index(lightOrder, b) {
+		return a
+	}
+	return b
 }
 
 // DaylightPlan is a prepared Daylight, or a prepared Darkness that a live

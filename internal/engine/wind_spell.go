@@ -53,21 +53,6 @@ func applyGust(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Pla
 	return nil
 }
 
-// confirmGustTurn blows a live Gust of Wind along the Line that was ruled for it. Whoever
-// is in it now saves when it ends a turn there.
-func confirmGustTurn(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	if plan.Area == nil || r.Before == nil {
-		return ErrActionRefresh
-	}
-	if err := blowsAlong(ctx, tx, campaign, "the wind turns and blows along another Line from you", plan.Area, r, dice); err != nil {
-		return err
-	}
-	if activeEncounter(encounter) && encounter.Zone != nil && encounter.Zone.CastID == r.Before.ID {
-		encounter.Zone.Members = ruledMembers(encounter, plan.Area.Ruling)
-	}
-	return game.TurnGust(ctx, tx, campaign, pc, plan.Area.Ruling)
-}
-
 // blowsAlong tells where the wind blows now, and puts out the flames in the Line: every
 // unprotected one, and half of the protected ones by chance.
 func blowsAlong(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, how string, ruled *game.CohortArea, r *srd521.CohortCastReceipt, dice srd521.Dice) error {

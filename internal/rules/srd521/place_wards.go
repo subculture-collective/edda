@@ -382,7 +382,7 @@ func storedStrike(id string, slot int) (WardStrike, bool) {
 	case DisintegrateSpell:
 		strike.Slain = "It turns to dust, with everything nonmagical that it wears and carries."
 	case FingerOfDeathSpell:
-		strike.Slain = "A Humanoid rises as a Zombie and follows the caster."
+		strike.Slain = "It rises as a Zombie that follows the caster."
 	case SunburstSpell:
 		strike.Condition, strike.Seconds, strike.Repeat = ConditionBlinded, 60, true
 	case ThunderwaveSpell:

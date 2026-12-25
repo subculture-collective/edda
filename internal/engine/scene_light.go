@@ -49,7 +49,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		}
 	}
 	for id, level := range light.Levels {
-		light.Levels[id] = game.DaylightOn(caster.Stats, caster.Location, now, id, level)
+		light.Levels[id] = game.LitOn(caster.Stats, caster.Location, now, id, level)
 	}
 	if sheet, err := srd521.Project(caster.Stats, caster.Level, caster.HP, caster.MaxHP, caster.XP); err == nil {
 		if err := game.ApplyRangerSpellEffects(ctx, r.tx, r.campaignID, caster.ID, now, sheet); err != nil {

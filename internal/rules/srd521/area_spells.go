@@ -284,7 +284,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 // IsCircleSpell reports a spell this file owns, or an item power, which works
 // like one.
 func IsCircleSpell(id string) bool {
-	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, quakeSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
+	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, movingSpells, quakeSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID, or that of the item whose power it is.

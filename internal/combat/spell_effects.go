@@ -40,7 +40,7 @@ type SpellZone struct {
 	// out.
 	EndsRound int `json:"ends_round,omitempty"`
 	EndsTurn  int `json:"ends_turn,omitempty"`
-	// Bound lists the creatures that failed a Zone of Truth save.
+	// Bound lists the creatures that failed a Zone of Truth save, or a Moonbeam's.
 	Bound []uuid.UUID `json:"bound,omitempty"`
 	// Spared lists the creatures the caster of a conjured area or of Spirit
 	// Guardians leaves unaffected, and under Reverse Gravity those that hold on to
@@ -134,6 +134,13 @@ func (e *Encounter) Bound(id uuid.UUID) bool {
 	return slices.ContainsFunc(e.Ground, func(g *SpellZone) bool {
 		return g.Spell == srd521.ZoneOfTruthSpell && slices.Contains(g.Bound, id) && slices.Contains(g.Members, id)
 	})
+}
+
+// HeldTrue reports a creature that a Moonbeam keeps in its true form: it failed a save
+// against the beam and hasn't left it.
+func (e *Encounter) HeldTrue(id uuid.UUID) bool {
+	z := e.Zone
+	return z != nil && z.Spell == srd521.MoonbeamSpell && slices.Contains(z.Bound, id) && slices.Contains(z.Members, id)
 }
 
 // Rule is the zone spell's obscurement, terrain and save triggers.
@@ -702,7 +709,7 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
+	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
 		e.EndSource(source)
 	}
 	e.Hold, e.Afflictions = nil, nil

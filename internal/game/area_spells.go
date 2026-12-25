@@ -171,6 +171,14 @@ type AreaRuling struct {
 	// Quake is what an Earthquake shakes besides creatures, and where its fissures open.
 	// No other spell states it.
 	Quake *QuakeRuling `json:"quake,omitempty"`
+	// Bright and Dim are the creatures farther than 5 feet from a Flaming Sphere that its
+	// light reaches. No other spell states them.
+	Bright []uuid.UUID `json:"bright_ids,omitempty"`
+	Dim    []uuid.UUID `json:"dim_ids,omitempty"`
+	// Water says that a Freezing Sphere strikes a body of water, and Swimming who swims on
+	// the surface that freezes. No other spell states them.
+	Water    bool        `json:"water,omitempty"`
+	Swimming []uuid.UUID `json:"swimming_ids,omitempty"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -211,7 +219,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.EarthquakeSpell {
 		keys = append(keys, "quake")
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -248,6 +256,12 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 		covered[id] = true
 	}
 	if r.Flames != nil && (spell.ID != srd521.GustOfWindSpell || *r.Flames < 0 || *r.Flames > mostFlames) {
+		return r, false
+	}
+	if spell.ID != srd521.FlamingSphereSpell && len(r.Bright)+len(r.Dim) > 0 || slices.ContainsFunc(r.Dim, func(id uuid.UUID) bool { return slices.Contains(r.Bright, id) }) {
+		return r, false
+	}
+	if r.Water && spell.ID != srd521.FreezingSphereSpell || len(r.Swimming) > 0 && !r.Water || slices.ContainsFunc(r.Swimming, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) }) {
 		return r, false
 	}
 	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
@@ -842,8 +856,13 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	switch {
 	case srd521.BeadChoice(choice):
 		return prepareBead(ctx, database, campaign, pc, plan, casting, now, lock)
-	case choice == srd521.GustTurn:
-		return prepareGustTurn(ctx, database, campaign, pc, plan, casting, now, lock)
+	case choice == srd521.HoldGlobe:
+		plan.Targets = []CohortTarget{self}
+		return prepareHold(pc, plan, casting, now), nil
+	case srd521.GlobeUse(choice):
+		return prepareGlobe(ctx, database, campaign, pc, plan, casting, now, lock)
+	case srd521.MovesArea(choice):
+		return prepareAreaMove(ctx, database, campaign, pc, plan, casting, now, lock)
 	case spell.ID == srd521.DragonsBreathSpell && choice != srd521.CohortRepeat:
 		// The recipient must be a willing character the caster can touch. It
 		// uses its own later Magic action while the caster concentrates.
@@ -1356,6 +1375,8 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		return spell.ID != srd521.ViciousMockerySpell || !encounter.Living(t.HearingNPC) || space == nil || space.Validate() != nil || space.Cover == "total" || *space.DistanceFeet > 60
 	}
 	switch {
+	case plan.Globe != nil || plan.Choice == srd521.HoldGlobe:
+		return false // Read from the encounter: the caster, or an ally beside it.
 	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse || srd521.Compels(plan.Choice):
 		return t.ID != pc.ID
 	case plan.Choice == srd521.CalmWard:

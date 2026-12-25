@@ -130,7 +130,7 @@ func bardLevelChoices(b *Build, level int) []CasterLevelChoice {
 		}
 	}
 	slots := FullCasterSlots(level)
-	for _, spell := range append(cohortSpellContracts(), FlamingSphereContract()) {
+	for _, spell := range cohortSpellContracts() {
 		id := spell.ID
 		if slices.Contains(held, id) || slices.Contains(always, id) {
 			continue

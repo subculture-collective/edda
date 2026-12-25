@@ -61,17 +61,17 @@ func TestDaylightRulingAndLight(t *testing.T) {
 		{"beyond 120 feet", uuid.New(), combat.LightDark, 10, combat.LightDark},
 		{"an hour later", near, combat.LightDark, 10 + srd521.DaylightSeconds, combat.LightDark},
 	} {
-		if got := DaylightOn(lit, &scene, c.now, c.id, c.level); got != c.want {
+		if got := LitOn(lit, &scene, c.now, c.id, c.level); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
 	covered := stats(ruling(map[string]any{"object_id": object, "covered": true}), &srd521.DaylightEffect{CastID: "cast", LocationID: scene.String(), ObjectID: object.String(), StartedAt: 10, ExpiresAt: 10 + srd521.DaylightSeconds})
-	if got := DaylightOn(covered, &scene, 10, near, combat.LightDark); got != combat.LightDark {
+	if got := LitOn(covered, &scene, 10, near, combat.LightDark); got != combat.LightDark {
 		t.Errorf("a covered object lit its surroundings: %q", got)
 	}
 	// A ruling for another origin than the casting's says nothing about it.
 	moved := stats(ruling(map[string]any{"object_id": object, "covered": false}), effect)
-	if got := DaylightOn(moved, &scene, 10, near, combat.LightDark); got != combat.LightDark {
+	if got := LitOn(moved, &scene, 10, near, combat.LightDark); got != combat.LightDark {
 		t.Errorf("another origin lit the scene: %q", got)
 	}
 }

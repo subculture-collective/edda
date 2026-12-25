@@ -101,7 +101,13 @@ func EvokerEntry(entry string) EvokerPick {
 
 // wizardEvocation reports a spell on the Wizard's list from the Evocation
 // school.
+//
+// The class tables of SRD 5.2.1 list Flaming Sphere under Evocation, but its own entry
+// (p. 132) makes it a Conjuration spell.
 func wizardEvocation(id string) bool {
+	if id == FlamingSphereSpell {
+		return false
+	}
 	listed, ok := WizardListSpell(id)
 	return ok && strings.EqualFold(listed.School, EvocationSchool)
 }
@@ -142,14 +148,15 @@ func CastDealsDamage(id string) bool {
 	}
 	if area, ok := AreaSpellByID(id); ok && len(area.Damage) > 0 {
 		// These roll their damage on later turns or for another creature.
-		return id != FlamingSphereSpell && id != DragonsBreathSpell && !area.Waits
+		return id != DragonsBreathSpell && !area.Waits
 	}
 	return slices.Contains(otherDamageSpells, id)
 }
 
-// ChoiceDealsDamage is CastDealsDamage for the option the caster chose.
+// ChoiceDealsDamage is CastDealsDamage for the option the caster chose. A Freezing Sphere
+// held back deals its damage later.
 func ChoiceDealsDamage(spell, choice string) bool {
-	return CastDealsDamage(spell) && (spell != ArcaneHandSpell || choice == HandFist)
+	return CastDealsDamage(spell) && (spell != ArcaneHandSpell || choice == HandFist) && choice != HoldGlobe
 }
 
 // OverchannelReason names why Overchannel can't maximize this cast, or "".

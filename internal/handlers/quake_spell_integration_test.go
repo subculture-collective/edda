@@ -167,7 +167,7 @@ func TestIntegrationEarthquakeBuriesTheCaster(t *testing.T) {
 		return game.ActionIntent{Kind: combat.EncounterEscape, Skill: skill}
 	}
 	s.ends()
-	s.refused(escape("acrobatics"), "Webs, grasping plants and rubble are escaped with a Strength (Athletics) check.")
+	s.refused(escape("acrobatics"), "Webs, grasping plants, rubble and ice are escaped with a Strength (Athletics) check.")
 	p := s.previewIntent(escape("athletics"))
 	if !strings.Contains(strings.Join(p.Options, " "), "a DC 20 Strength (Athletics) check digs you out of the rubble.") {
 		t.Fatalf("%+v", p.Options)

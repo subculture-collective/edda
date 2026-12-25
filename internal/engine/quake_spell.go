@@ -420,16 +420,17 @@ func (r *emanationRun) climbsOut(ctx context.Context, encounter *combat.Encounte
 	return over, nil
 }
 
-// digsOut is the action of a creature that is buried in rubble: a Strength (Athletics)
+// digsOut is the action of a creature that rubble or ice holds: a Strength (Athletics)
 // check to get free. It reports that the creature took it. One that can't succeed does
 // something else.
 func (r *emanationRun) digsOut(ctx context.Context, encounter *combat.Encounter) (bool, error) {
-	rubble, creature := encounter.Buried(), encounter.Active()
-	if rubble == nil || !encounter.Budget.Action {
+	held, creature := encounter.Trapped(), encounter.Active()
+	if held == nil || !encounter.Budget.Action {
 		return false, nil
 	}
+	dc := srd521.TrappedDC(*held)
 	modifier, known := game.FoeCheckModifier(encounter, creature.ID, "athletics", "str")
-	if !known || modifier+20 < srd521.RubbleDC {
+	if !known || modifier+20 < dc {
 		return false, nil
 	}
 	encounter.Budget.Action = false
@@ -437,15 +438,19 @@ func (r *emanationRun) digsOut(ctx context.Context, encounter *combat.Encounter)
 	if err != nil {
 		return false, err
 	}
-	free, err := srd521.AreaSave{DC: srd521.RubbleDC, Modifier: modifier, Disadvantage: hampered}.Resolve(r.dice)
+	free, err := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return false, err
 	}
-	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: strings.TrimPrefix(rubble.ID, srd521.EscapableInstancePrefix(rubble.Source)), Spell: srd521.EarthquakeSpell, CreatureID: creature.ID.String(), Creature: creature.Name, Trigger: "action", Success: free, SourceIDs: []string{srd521.SourceID(srd521.EarthquakeSpell)}}
-	receipt.Reason = creature.Name + " takes its action to dig itself out of the rubble with a Strength (Athletics) check and fails."
+	spell, tries, does := srd521.EarthquakeSpell, "dig itself out of the rubble", "digs itself out of the rubble"
+	if held.Source == srd521.IceSource {
+		spell, tries, does = srd521.FreezingSphereSpell, "break out of the ice", "breaks out of the ice"
+	}
+	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: strings.TrimPrefix(held.ID, srd521.EscapableInstancePrefix(held.Source)), Spell: spell, CreatureID: creature.ID.String(), Creature: creature.Name, Trigger: "action", Success: free, SourceIDs: []string{srd521.SourceID(spell)}}
+	receipt.Reason = creature.Name + " takes its action to " + tries + " with a Strength (Athletics) check and fails."
 	if free {
-		encounter.Escape(rubble.ID)
-		receipt.Reason = creature.Name + " takes its action and digs itself out of the rubble with a Strength (Athletics) check."
+		encounter.Escape(held.ID)
+		receipt.Reason = creature.Name + " takes its action and " + does + " with a Strength (Athletics) check."
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return true, nil

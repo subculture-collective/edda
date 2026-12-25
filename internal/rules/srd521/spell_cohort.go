@@ -197,14 +197,11 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, storySpellContracts(), coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, quakeSpells, polymorphSpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells, heldContracts, animateObjectsSpells, arcaneHandSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, storySpellContracts(), coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, movingSpells, quakeSpells, polymorphSpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells, heldContracts, animateObjectsSpells, arcaneHandSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.
 func CohortSpellByID(id string) (CohortSpell, bool) {
-	if id == FlamingSphereSpell {
-		return FlamingSphereContract(), true
-	}
 	if power, ok := itemPowers[id]; ok {
 		return power, true
 	}
@@ -237,7 +234,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 	out = append(out, storyChoices(s.ID)...)
 	out = append(out, heldChoices(s.ID)...)
 	out = append(out, waitingChoices(s.ID)...)
-	out = append(out, windChoices(s.ID)...)
+	out = append(out, moveChoices(s.ID)...)
+	out = append(out, globeChoices(s.ID)...)
 	out = append(out, arcaneHandChoices(s.ID)...)
 	out = append(out, polymorphChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
@@ -359,6 +357,9 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if id == SpeakDeadSpell && DeadFollowUp(choice) {
 		return spell, choice, true
 	}
+	if id == FreezingSphereSpell && GlobeUse(choice) {
+		return spell, choice, true
+	}
 	if id == ArcaneEyeSpell && (choice == ArcaneEyeMove || choice == ArcaneEyePerceive) {
 		return spell, choice, true
 	}
@@ -399,7 +400,7 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || choice == GustTurn || HandLater(choice) || StoryUse(choice)
+	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -450,6 +451,8 @@ type SpellCohortFixture struct {
 	// Eyebite records the one live casting and only creatures that succeeded
 	// against it. A failed target may be chosen again, as the spell permits.
 	Eyebite *EyebiteLedger `json:"eyebite,omitempty"`
+	// Globe is the caster's Freezing Sphere that waits to be thrown.
+	Globe *HeldGlobe `json:"globe,omitempty"`
 }
 
 type EyebiteLedger struct {
@@ -528,7 +531,7 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 	f := c.SpellCohort
 	other := otherCasting(c)
 	class, ok := cohortClassOf(b)
-	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (f.Flame != nil && !f.Flame.valid()) || (f.Daylight != nil && !f.Daylight.valid()) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
+	if !ok || level < 1 || level > 20 || !f.Entitled || len(f.Spells) == 0 || other != (CastingBuild{}) || (f.DruidicWarrior && (class.id != "ranger" || level < 2)) || len(f.Alarms) > 16 || slices.ContainsFunc(f.Alarms, func(w AlarmWard) bool { return !w.valid() }) || (f.Flame != nil && !f.Flame.valid()) || (f.Daylight != nil && !f.Daylight.valid()) || (f.Globe != nil && !f.Globe.valid()) || !f.validWave3() || b.Wizard != nil || b.Bard != nil || b.Barbarian != nil || b.Features != nil || b.Advancement != nil || b.FightingStyle != "" || b.Armor != "none" || b.Shield || b.SecondWind != 0 || b.ActionSurgeSpent || b.LastFighterLongRest != nil {
 		return nil, fmt.Errorf("supported spell cohort projection: the entitled isolated Cleric or Ranger fixture of total level 1 to 20 only")
 	}
 	sheet.Scope = fmt.Sprintf("%s-%d%s", class.id, level, cohortScopeSuffix)
@@ -927,7 +930,6 @@ type CohortCastReceipt struct {
 	MageHand             *MageHandReceipt          `json:"mage_hand,omitempty"`
 	ArcaneEye            *ArcaneEyeSensor          `json:"arcane_eye,omitempty"`
 	AlterSelfAppearance  *AlterSelfAppearanceState `json:"alter_self_appearance,omitempty"`
-	FlamingSphere        *FlamingSphereCastReceipt `json:"flaming_sphere,omitempty"`
 	// Dice is the one effect roll: Sacred Flame damage or Mass Healing Word.
 	Dice  []int `json:"dice,omitempty"`
 	Total int   `json:"total,omitempty"`
@@ -1090,11 +1092,18 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 				b.EndBead()
 			}
 		}
-		if choice == GustTurn {
-			if spell.ID != GustOfWindSpell || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now {
+		if GlobeUse(choice) {
+			if spell.ID != FreezingSphereSpell || !f.Globe.Live(now) {
+				return nil, fmt.Errorf("a live globe of Freezing Sphere is required")
+			}
+			r.Reason = map[string]string{ThrowGlobe: "Freezing Sphere: throw the globe (no slot).", GiveGlobe: "Freezing Sphere: hand the globe over (no action; no slot).", DropGlobe: "Freezing Sphere: set the globe down (no action; no slot).", TakeGlobe: "Freezing Sphere: take the globe (no action; no slot)."}[choice]
+		}
+		if MovesArea(choice) {
+			move, ok := AreaMoveOf(spell.ID)
+			if !ok || choice != move.Choice || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now {
 				return nil, fmt.Errorf("a live %s is required", spell.Label)
 			}
-			r.Reason = "Gust of Wind: turn the wind (Bonus Action; no slot)."
+			r.Reason = fmt.Sprintf("%s: %s (%s; no slot).", spell.Label, move.Does, move.CostName())
 		}
 		if StoryAgain(choice) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("a live %s is required", spell.Label)

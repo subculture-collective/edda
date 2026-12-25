@@ -439,6 +439,11 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		} else if dug {
 			return receipts, "", "", emanation.endTurn(ctx, encounter)
 		}
+		if threw, err := emanation.allyThrows(ctx, encounter); err != nil {
+			return nil, "", "", err
+		} else if threw {
+			return receipts, "", "", emanation.endTurn(ctx, encounter)
+		}
 	}
 	switch {
 	case ally.IsIncapacitated() || ally.CantTakeActions():

@@ -126,7 +126,7 @@ type ItemEffect struct {
 // lasts when its duration never changes.
 var itemEffectSeconds = map[string]int{
 	ProduceFlameSpell: 600, SpeakWithPlantsSpell: 600, SpeakDeadSpell: 600, WardingBondSpell: 3600, GlibnessSpell: 3600, MeldStoneSpell: 28800,
-	HallucinatoryTerrainSpell: 86400, IllusoryScriptSpell: 864000, MageHandSpell: 60, ContactOtherPlaneSpell: 60, MessageSpell: 60,
+	HallucinatoryTerrainSpell: 86400, IllusoryScriptSpell: 864000, MageHandSpell: 60, ContactOtherPlaneSpell: 60, MessageSpell: 60, FreezingSphereSpell: GlobeSeconds,
 }
 
 // keepItemEffect saves what the later uses of a spell cast now need: the item's
@@ -150,7 +150,7 @@ func (f *SpellCohortFixture) keepItemEffect(spell CohortSpell, item *ItemCasting
 // HasLaterUses reports a spell with a choice that continues it once it is live.
 func HasLaterUses(spell CohortSpell) bool {
 	switch spell.ID {
-	case ContactOtherPlaneSpell, SpeakDeadSpell, GlibnessSpell, FindFamiliarSpell:
+	case ContactOtherPlaneSpell, SpeakDeadSpell, GlibnessSpell, FindFamiliarSpell, FreezingSphereSpell:
 		// Their later choices are listed only while they last.
 		return true
 	case TeleportCircleSpell:

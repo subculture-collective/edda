@@ -1849,7 +1849,10 @@ func (e *Encounter) escapable() *srd521.ConditionInstance {
 // Escape ends the active actor's grapple with the given ID after a successful
 // escape check. An actor whose Speed is no longer 0 can move with it this turn.
 func (e *Encounter) Escape(id string) {
+	who := e.Active().ID
 	e.loosens(e.Active(), func(i srd521.ConditionInstance) bool { return i.ID == id })
+	// Nothing is left of it to end later.
+	e.Afflictions = slices.DeleteFunc(e.Afflictions, func(a Affliction) bool { return a.TargetID == who && a.InstanceID == id })
 }
 
 // loosens takes away the conditions that kept an actor in its place. On its own turn

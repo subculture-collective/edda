@@ -24,9 +24,16 @@ type BullseyeRuling struct {
 	// a guessed omnidirectional radius.
 	Inside []uuid.UUID `json:"inside"`
 }
+
+// BullseyeTarget is one creature or object in the lantern's cone, where it was ruled to be.
+type BullseyeTarget struct {
+	ID       uuid.UUID `json:"target_id"`
+	Revision string    `json:"target_revision"`
+	Distance int       `json:"distance_feet"`
+}
 type BullseyeMark struct {
-	Ruling  BullseyeRuling    `json:"ruling"`
-	Targets []SphereLiveLight `json:"targets"`
+	Ruling  BullseyeRuling   `json:"ruling"`
+	Targets []BullseyeTarget `json:"targets"`
 }
 type BullseyeFacts struct {
 	Lanterns []RulingExit
@@ -107,12 +114,12 @@ func BindBullseye(r BullseyeRuling, pc domain.PlayerCharacter, f *BullseyeFacts,
 	if !found {
 		return nil, fmt.Errorf("Choose your actual carried lantern.")
 	}
-	m := &BullseyeMark{Ruling: r, Targets: []SphereLiveLight{}}
+	m := &BullseyeMark{Ruling: r, Targets: []BullseyeTarget{}}
 	for _, id := range r.Inside {
 		found = false
 		for _, t := range f.Targets {
 			if t.ID == id {
-				m.Targets = append(m.Targets, SphereLiveLight{ID: id, Revision: t.Space.Revision, Distance: *t.Space.DistanceFeet})
+				m.Targets = append(m.Targets, BullseyeTarget{ID: id, Revision: t.Space.Revision, Distance: *t.Space.DistanceFeet})
 				found = true
 			}
 		}
