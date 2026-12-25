@@ -108,11 +108,12 @@ func TestIntegrationGiantCentipedeFights(t *testing.T) {
 	if !s.actor2(s.names["Foe"]).Has(srd521.ConditionPoisoned) {
 		t.Fatal("the bear isn't Poisoned")
 	}
-	// The insect falls, and the poison ends when its turn would have come.
+	// The insect falls, and the poison ends when its turn would have come, before the bear's:
+	// the bear attacks without Disadvantage.
 	s.exec(`UPDATE npcs SET hp=1 WHERE id=$1`, s.names[centipede])
 	s.trusted(func(ctx pgx.Tx, e *combat.Encounter) error { e.SetHP(s.names[centipede], 0); return nil })
 	s.exec(`UPDATE npcs SET hp=0,alive=false WHERE id=$1`, s.names[centipede])
-	s.ends(1, 1, 1, 1)
+	s.ends(1, 1)
 	if s.actor2(s.names["Foe"]).Has(srd521.ConditionPoisoned) {
 		t.Fatal("the bear is still Poisoned")
 	}
@@ -146,7 +147,8 @@ func TestIntegrationGiantInsectsAgainstAFlyingFoe(t *testing.T) {
 	}
 	aloft()
 	s.featureTable.act(combat.EncounterCommandUndead, srd521.GiantInsectSpell+":attack", uuid.Nil)
-	has(t, s.ends(10, 1, 1), spider+" attacks Foe: Web Bolt: hit")
+	// The fall from 40 feet does 4d6 damage.
+	has(t, s.ends(10, 1, 1, 1, 1, 1, 1), spider+" attacks Foe: Web Bolt: hit")
 	if a := s.actor2(s.names["Foe"]); a.Height != 0 {
 		t.Fatalf("the imp is %d feet up", a.Height)
 	}
