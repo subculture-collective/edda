@@ -3139,6 +3139,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	narrative += ended
+	if ended, err = game.SettleContingency(ctx, tx, campaignID); err != nil {
+		return nil, err
+	}
+	narrative += ended
 	objects, err := settleObjects(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return nil, err

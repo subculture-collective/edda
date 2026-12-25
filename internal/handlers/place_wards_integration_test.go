@@ -117,7 +117,7 @@ func TestIntegrationGlyphOfWardingExplodes(t *testing.T) {
 	if len(s.storyMagic()) != 0 {
 		t.Fatalf("the glyph is still there: %+v", s.storyMagic())
 	}
-	s.wontSpring(tools.WardSpring{Spell: "Glyph of Warding", Creatures: []tools.WardedCreature{bram}}, "no ward that a creature can set off")
+	s.wontSpring(tools.WardSpring{Spell: "Glyph of Warding", Creatures: []tools.WardedCreature{bram}}, "no ward or Contingency that something can set off")
 
 	// One that drops to 0 Hit Points dies. Nobody can dismiss a glyph.
 	s.ward(fire, 3, nil)

@@ -73,6 +73,7 @@ var spellComponents = []SpellComponent{
 	{ID: StatuetteID, Name: "Statuette", MinGP: StatuetteMinGP, Valuable: true, aliases: []string{"Statuette of the target", "Carved statuette"}},
 	{ID: SelfStatuetteID, Name: "Statuette of yourself", MinGP: ProjectImageStatuette, Valuable: true, aliases: []string{"Statuette of the caster", "Statuette of the character"}},
 	{ID: BlackOnyxID, Name: "Black onyx", MinGP: BlackOnyxMinGP, Valuable: true, aliases: []string{"Onyx", "Black onyx stone", "Onyx stone"}},
+	{ID: SealableVesselID, Name: "Sealable vessel", MinGP: CloneVesselMinGP, Valuable: true, aliases: []string{"Sealable urn", "Sealable coffin", "Clone vessel"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
 
@@ -128,8 +129,10 @@ var spellComponentNeeds = map[string][]componentNeed{
 	FindThePathSpell:        {{DivinationToolsID, FindPathToolsMinGP, 1}},
 	PlaneShiftSpell:         {{ForkedRodID, ForkedRodMinGP, 1}},
 	ProjectImageSpell:       {{SelfStatuetteID, ProjectImageStatuette, 1}},
+	ContingencySpell:        {{SelfStatuetteID, ContingencyStatuette, 1}},
 	ImprisonmentSpell:       {{StatuetteID, StatuetteMinGP, 1}},
 	CreateUndeadSpell:       {{BlackOnyxID, BlackOnyxMinGP, 1}},
+	CloneSpell:              {{RevivifyDiamondID, CloneDiamondMinGP, 1}, {SealableVesselID, CloneVesselMinGP, 1}},
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 

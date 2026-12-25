@@ -181,6 +181,8 @@ func placeWardEffect(id, choice string, slot int) string {
 		return out + " It saves again when it ends its turn more than 120 feet away. A success frees it, and it can't be affected again for 1 minute."
 	case ControlWaterSpell, FaithfulHoundSpell, ProjectImageSpell:
 		return directedEffect(id, choice)
+	case ContingencySpell:
+		return contingencyEffect
 	case PrivateSanctumSpell:
 		return fmt.Sprintf("A Cube of 5 to %d feet on each side is magically secure, in the ways the caster chose when casting.", sanctumSide(slot))
 	}
@@ -292,7 +294,7 @@ func GlyphStores(id string) bool {
 // the others.
 func (s StorySpell) Sets(choice string) []string {
 	switch s.ID {
-	case GlyphSpell, SymbolSpell, AntipathySympathySpell:
+	case GlyphSpell, SymbolSpell, AntipathySympathySpell, ContingencySpell:
 		return []string{""}
 	case GuardsWardsSpell:
 		if choice == guardsLights || choice == guardsMouths {
@@ -312,6 +314,9 @@ func (s StorySpell) Strike(choice string, slot int, stored string, storedSlot in
 			return storedStrike(stored, storedSlot)
 		}
 		return WardStrike{Name: s.Label, Source: s.ID, Ability: "dexterity", Damage: []DamageDice{{choice, 5 + max(0, slot-3), 8}}, Half: true}, slices.ContainsFunc(glyphDamage, func(d struct{ id, label string }) bool { return d.id == choice })
+	case ContingencySpell:
+		spell, ok := CohortSpellByID(stored)
+		return WardStrike{Name: spell.Label, Source: s.ID, One: true}, ok && ContingencyHolds(stored)
 	case SymbolSpell:
 		strike, ok := map[string]WardStrike{
 			SymbolDeath:    {Ability: "constitution", Damage: []DamageDice{{"necrotic", 10, 10}}, Half: true},
@@ -475,8 +480,8 @@ func (d WardDays) Renewed(now int) WardDays {
 // Permanent reports an area warded on enough days in a row.
 func (d WardDays) Permanent() bool { return d.Days >= WardPermanentDays }
 
-// SpendStoredSlot expends the slot of the spell that a glyph stores, besides the
-// glyph's own, and says so on the receipt.
+// SpendStoredSlot expends the slot of the spell that a glyph or a Contingency stores,
+// besides its own, and says so on the receipt.
 func SpendStoredSlot(b *Build, slot int, r *CohortCastReceipt) error {
 	switch {
 	case slot < 1 || slot > 9:

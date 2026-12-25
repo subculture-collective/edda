@@ -103,6 +103,8 @@ type StoryMagic struct {
 	Hand *HandRecord `json:"hand,omitempty"`
 	// Lift is what Levitate holds up in the air.
 	Lift *LiftRecord `json:"lift,omitempty"`
+	// Clone is whom a Clone duplicates.
+	Clone *CloneRecord `json:"clone,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -135,7 +137,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes())
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now))
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -166,6 +168,8 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 			return m.permanent()
 		case srd521.StoryRoll:
 			return !m.rolls()
+		case srd521.StoryWake, srd521.StoryGather:
+			return c.ID != m.Clone.use()
 		}
 		return !m.lifts(c.ID)
 	})
@@ -184,6 +188,9 @@ func (m StoryMagic) company() string {
 
 // line tells the storyteller about it, as what the character has.
 func (m StoryMagic) line(now int, here bool) string {
+	if m.Clone != nil && m.Clone.Left != nil {
+		return m.oldBody()
+	}
 	spell := m.Contract()
 	out := "has cast " + spell.Label
 	if left := m.left(now); left != "" {
@@ -221,7 +228,7 @@ func (m StoryMagic) line(now int, here bool) string {
 	case m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
-	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine() + m.liftLine()
+	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine() + m.liftLine() + m.cloneLine(now)
 	return strings.TrimSuffix(out, ".")
 }
 
@@ -251,9 +258,9 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 			continue
 		}
 		switch {
-		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1), m.Spell == srd521.LevitateSpell && m.Lift == nil:
+		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1), m.Spell == srd521.LevitateSpell && m.Lift == nil, spell.Stays && m.Clone == nil:
 			continue
-		case m.permanent():
+		case m.permanent(), spell.Stays:
 		case spell.Concentration > 0:
 			if held == nil || held.ID != m.Cast.String() || held.Spell != m.Spell || held.StartedAt > now {
 				continue
@@ -302,6 +309,8 @@ type storyRuling struct {
 	Barrier *barrierRuling `json:"barrier,omitempty"`
 	// Lift is what a lift spell moves.
 	Lift *liftRuling `json:"lift,omitempty"`
+	// Clone is whom a Clone duplicates, or which clone a later use is about.
+	Clone *cloneRuling `json:"clone,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -338,6 +347,9 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Lift {
 		fields = append(fields, "lift")
 	}
+	if spell.Stays {
+		fields = append(fields, "clone")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
@@ -371,15 +383,22 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		}
 	}
 	slot := storySlot(spell, s.SlotLevel)
+	var clone SceneField
+	if spell.Stays {
+		var err error
+		if clone, err = b.cloneField(choice); err != nil || len(clone.Options) == 0 {
+			return nil, err
+		}
+	}
 	read := func(stats []byte) *storyRuling {
 		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
-		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || spell.Lift && !r.Lift.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc)) {
+		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || spell.Lift && !r.Lift.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc) || spell.Stays && !clone.offers(r.Clone.Of.String())) {
 			return nil
 		}
 		return r
 	}
 	now := read(b.pc.Stats)
-	what := SceneField{ID: "what", Player: true, Label: spell.Asks, Kind: SceneText, Max: storyTextMax}
+	what := SceneField{ID: "what", Player: true, Label: spell.AsksFor(choice), Kind: SceneText, Max: storyTextMax}
 	if spell.Ward {
 		what.Max = wardTextMax
 	}
@@ -456,6 +475,12 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 			form.Help += " To move a creature in this fight, choose one of the other options."
 		}
 	}
+	if spell.Stays {
+		if now != nil {
+			clone.Value = []string{now.Clone.Of.String()}
+		}
+		form.Fields = slices.Insert(form.Fields, 0, clone)
+	}
 	b.settle(form, storyRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		earlier, _ := strconv.Atoi(v.one("room"))
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: slot, Room: earlier,
@@ -478,6 +503,13 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 			if r.Lift, err = b.liftAnswers(spell, v); err != nil {
 				return nil, err
 			}
+		}
+		if spell.Stays {
+			of, err := uuid.Parse(v.one("of"))
+			if err != nil {
+				return nil, err
+			}
+			r.Clone = &cloneRuling{Of: of}
 		}
 		return r, nil
 	})
@@ -532,9 +564,10 @@ type StoryPlan struct {
 	// Live are the caster's live story spells, and Place where they are now.
 	Live         []StoryMagic
 	Place, Plane string
-	// Replica is Secret Chest's second component.
-	Replica *CohortMaterial
-	Rooms   []string
+	// Replica is the second component of Secret Chest or Clone, and HeldMaterial what the spell that
+	// a Contingency holds consumes.
+	Replica, HeldMaterial *CohortMaterial
+	Rooms                 []string
 	// Trip is where a travel spell goes, and Landing where a Tree Stride ends in
 	// a fight.
 	Trip    *TripPlan
@@ -555,6 +588,8 @@ type StoryPlan struct {
 	Posts []HoundPost
 	// Lift is what a use of a lift spell does.
 	Lift *LiftPlan
+	// Clone is the clone that a casting makes or a later use is about.
+	Clone *CloneRecord
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -595,6 +630,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return "As a Magic action you send your hound up to 30 feet. It bites one enemy within 5 feet of it at the start of each of your turns."
 	case srd521.StoryImage:
 		return "As a Magic action you move your image up to 60 feet and have it gesture, speak and behave as you like. Say in the story what it does."
+	case srd521.StoryWake, srd521.StoryGather:
+		return p.Spell.EffectFor(choice, slot) + p.cloneRules(choice) + " It takes no action."
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -611,7 +648,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules()
+	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice)
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -639,6 +676,8 @@ var storyMaterials = map[string]struct {
 	srd521.ForcecageSpell:     {srd521.RubyDustID, "ruby dust", srd521.ForcecageDustMinGP},
 	srd521.MagicCircleSpell:   {srd521.SilverPowderID, "powdered silver", srd521.SilverPowderMinGP},
 	srd521.ProjectImageSpell:  {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ProjectImageStatuette},
+	srd521.ContingencySpell:   {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ContingencyStatuette},
+	srd521.CloneSpell:         {srd521.RevivifyDiamondID, "a diamond", srd521.CloneDiamondMinGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -661,8 +700,11 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err != nil {
 			return "", err
 		}
-		if conditions.IsIncapacitated() && spell.ID != srd521.DreamSpell {
+		if conditions.IsIncapacitated() && spell.ID != srd521.DreamSpell && !ofItself(spell.ID+":"+plan.Choice) {
 			return "You can't do that while Incapacitated.", nil
+		}
+		if err := settleClones(ctx, database, campaign.ID, pc, story.Live, now); err != nil {
+			return "", err
 		}
 		waits := 0
 		for _, m := range story.Live {
@@ -728,6 +770,11 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if blocked := prepareWardCast(sheet, plan, slot); blocked != "" {
 			return blocked, nil
 		}
+		if spell.ID == srd521.ContingencySpell {
+			if blocked, err := prepareContingency(ctx, database, campaign, pc, plan, sheet, lock); blocked != "" || err != nil {
+				return blocked, err
+			}
+		}
 		if story.Ruling != nil && spell.ID == srd521.FaithfulHoundSpell {
 			enc, err := ReadEncounter(ctx, database, campaign.ID)
 			if err != nil {
@@ -736,6 +783,11 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if !story.Ruling.houndStands(enc) {
 				story.Ruling = nil
 			}
+		}
+	}
+	if spell.Stays {
+		if blocked, err := prepareClone(ctx, database, campaign, pc, plan, lock); blocked != "" || err != nil {
+			return blocked, err
 		}
 	}
 	if spell.Wall || spell.Barrier {
@@ -785,14 +837,20 @@ func prepareStoryMaterials(ctx context.Context, database statedb.DBTX, campaign 
 	if !plan.Material.Worth(need.gp) {
 		return missing(need.label, need.gp), nil
 	}
-	if spell.ID != srd521.SecretChestSpell {
+	second := need
+	switch spell.ID {
+	case srd521.SecretChestSpell:
+		second.id, second.label, second.gp = srd521.ChestReplicaID, "a Tiny replica of the chest", srd521.SecretChestReplicaGP
+	case srd521.CloneSpell:
+		second.id, second.label, second.gp = srd521.SealableVesselID, "a sealable vessel", srd521.CloneVesselMinGP
+	default:
 		return "", nil
 	}
-	if plan.Story.Replica, err = plan.costly(ctx, database, campaign.ID, pc.ID, srd521.ChestReplicaID, srd521.SecretChestReplicaGP, lock); err != nil {
+	if plan.Story.Replica, err = plan.costly(ctx, database, campaign.ID, pc.ID, second.id, second.gp, lock); err != nil {
 		return "", err
 	}
-	if !plan.Story.Replica.Worth(srd521.SecretChestReplicaGP) {
-		return missing("a Tiny replica of the chest", srd521.SecretChestReplicaGP), nil
+	if !plan.Story.Replica.Worth(second.gp) {
+		return missing(second.label, second.gp), nil
 	}
 	return "", nil
 }
@@ -838,6 +896,9 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	if err != nil {
 		return nil, err
 	}
+	if err := settleClones(ctx, database, campaign, domain.PlayerCharacter{ID: actor, Stats: stats, CurrentLocationID: location}, live, now); err != nil {
+		return nil, err
+	}
 	var out []string
 	for _, m := range live {
 		// The disk, the servant, the steed, the chest and the sense of the way go
@@ -861,7 +922,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -871,7 +932,11 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 		encounter, err := ReadEncounter(ctx, database, campaign)
 		return encounter != nil && encounter.Status == "active", err
 	}
-	for _, m := range StoryMagicOn(pc.Stats, pc.CurrentLocationID, now) {
+	live := StoryMagicOn(pc.Stats, pc.CurrentLocationID, now)
+	if err := settleClones(ctx, database, campaign, pc, live, now); err != nil {
+		return err
+	}
+	for _, m := range live {
 		spell := m.Contract()
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: spell.ID, Label: m.label(now), SourceID: srd521.SourceID(spell.ID)})
 		if _, seen := uses[spell.ID]; !seen {
@@ -880,12 +945,19 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 		for _, use := range m.uses(now) {
 			if use.ID == srd521.StorySpring {
 				// Outside a fight the storyteller says what sets it off.
-				if pc.CurrentLocationID == nil || m.Location != *pc.CurrentLocationID {
+				if !m.wardedAt(pc.CurrentLocationID) {
 					continue
 				}
 				if fighting, err := fight(); err != nil {
 					return err
 				} else if !fighting {
+					continue
+				}
+			}
+			if spell.Stays {
+				if fighting, err := fight(); err != nil {
+					return err
+				} else if fighting {
 					continue
 				}
 			}
@@ -990,7 +1062,13 @@ func storyMagicNamed(live []StoryMagic, spell, which, can string) (int, error) {
 	}
 	if len(found) > 1 {
 		said := []string{}
-		tells := func(m StoryMagic) string { return strings.TrimSpace(m.What + " " + m.heldNames()) }
+		tells := func(m StoryMagic) string {
+			about := m.What + " " + m.heldNames()
+			if m.Clone != nil && m.Clone.Left == nil {
+				about = m.Clone.Name + ": " + m.What
+			}
+			return strings.TrimSpace(about)
+		}
 		same := slices.DeleteFunc(slices.Clone(found), func(i int) bool {
 			said = append(said, "“"+tells(live[i])+"”")
 			return which == "" || !strings.Contains(strings.ToLower(tells(live[i])), strings.ToLower(which))

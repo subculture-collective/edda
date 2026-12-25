@@ -1632,6 +1632,99 @@ Tests: `directed_spells_test.go` in `internal/rules/srd521`, `hound_test.go` in
 `internal/combat`, `spring_ward_test.go` in `internal/tools` and
 `directed_spells_integration_test.go`.
 
+### Contingency
+
+Contingency is kept like a ward, but it is on its caster and goes where they go
+([for players](srd-5.2.1-story-turns.md#a-spell-that-waits-for-you)). Source: SRD 5.2.1 PDF
+p. 119. Items: #1856, #1857 and #1858. Code: `contingency.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`.
+
+- **The casting** takes 10 minutes and a statuette worth 1,500+ GP, which the caster keeps.
+  The player says what sets it off and picks one of the prepared spells it can hold, with
+  its option and its slot. That slot, and Holy Water or diamond dust that the spell
+  consumes, are spent with the casting. A scroll of Contingency still spends the slot of
+  the second spell, and needs no statuette.
+- **What it keeps.** The live casting has a `ward` record with the spell (`stored`,
+  `stored_choice` and `stored_slot`) and the statuette (`statuette_id`).
+- **Setting it off.** Outside a fight the storyteller calls `spring_ward` with `character`
+  true and no creatures. In a fight the player chooses `contingency:set-off` on their own
+  turn, and the storyteller answers whether it happened. It takes no action, and works for
+  a caster who is at 0 Hit Points or Incapacitated.
+- **The spell** resolves as a casting of its own (`releaseHeld`), on the caster alone. It
+  spends nothing, needs no components and doesn't count as casting a spell, so
+  Invisibility stays. A spell that needs Concentration takes the place of the one the
+  caster concentrates on, and ends at once when they are Incapacitated.
+- **The end.** Contingency ends once its spell has taken effect, after 10 days, with a new
+  casting, and with Dispel Magic. `SettleContingency` ends it after every action and story
+  tool that leaves the statuette with somebody else or on a cart.
+
+It can hold Comprehend Languages, Cure Wounds, False Life, Heroism, Longstrider, Mage
+Armor, Protection from Evil and Good, Aid, Alter Self, Blur, Darkvision, Enhance Ability,
+Enlarge/Reduce, Invisibility, Mirror Image, Pass without Trace, Protection from Poison, See
+Invisibility, Spider Climb, Beacon of Hope, Blink, Fly, Gaseous Form, Haste, Nondetection,
+Protection from Energy, Tongues, Water Breathing, Water Walk, Death Ward, Fire Shield,
+Freedom of Movement, Greater Invisibility and Stoneskin.
+
+Limits:
+
+- It can't hold the other spells with a range of Self or a target the caster could be, such
+  as cantrips, Dimension Door, Levitate, Detect Magic, Lesser Restoration, Remove Curse and
+  Mass Cure Wounds. They need an answer about the scene when they take effect.
+  Alter Self comes without Change Appearance.
+- Heroism, Mirror Image, Haste and Fire Shield work only in a fight, so a Contingency that
+  holds one goes off only there.
+- In a fight it goes off on the caster's turn, not at the moment itself.
+- Outside a fight the storyteller has to notice that the trigger happened.
+
+Tests: `contingency_test.go` in `internal/rules/srd521` and
+`contingency_integration_test.go`.
+
+### Clone
+
+Clone is over once it is cast, but Edda keeps the duplicate on the caster's sheet like a
+lasting spell ([for players](srd-5.2.1-story-turns.md#a-second-body)). Source: SRD 5.2.1 PDF
+p. 115. Items: #1848 and #1849. Code: `clone.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`.
+
+- **The casting** takes an hour, a diamond worth 1,000+ GP and a sealable vessel worth 2,000+
+  GP. The diamond is consumed. The vessel leaves the caster's things and stays where the
+  clone grows. A scroll needs neither. The player names the creature and where the vessel
+  stands, and chooses the age. The storyteller answers whether the creature is alive and
+  touched, or a cubic inch of its flesh, and whether it fits in the vessel.
+- **What it keeps.** The live casting has a `clone` record: the creature (`of`, `name`,
+  `character`, `own`), the second at which the clone is finished (`grown_at`, 120 days
+  later) and the vessel (`vessel_id`).
+- **Whom.** The caster, the owner's other characters here, and every creature the story has
+  shown the caster on this plane. One that isn't here says that a piece of its flesh is
+  needed.
+- **The death.** `settleClones` offers `clone:wake` when the creature died after the clone was
+  finished and no fight is going on. It takes no action, and works for a dead caster. The
+  storyteller answers whether the soul is free and willing and the vessel undisturbed.
+- **The new body.** A character wakes at the vessel with all their Hit Points. Death,
+  conditions, Exhaustion, suffocation, and lowered ability scores and Hit Point maximum stay
+  with the old body. Another creature wakes with the Hit Points it had at the casting, or its
+  stat block's average if that is more.
+- **The belongings** stay with the old body (`LeaveBelongings`): the character's items and coins
+  belong to nobody, and the record lists them under `left`. `clone:gather` gives them back
+  once the caster and the character are there and the storyteller agrees.
+- **The vessel** goes back to the caster if they are where it stands.
+- **The end.** The storyteller calls `end_magic` when somebody disturbs the vessel, or takes
+  the belongings. Dispel Magic doesn't reach a clone.
+
+Limits:
+
+- An owner's other character has to be with the caster. Edda offers no piece of their flesh.
+- A Wizard's spellbook is part of the character's record, so it stays with them.
+- Lasting spells on the old body stay listed until they end, and curses go with the soul.
+- What is loaded on an animal, a vehicle or a vessel stays there, as does a Secret Chest on
+  the Ethereal Plane.
+- Edda doesn't track what a creature that isn't a character carries.
+- Somebody who takes only some of the belongings is told in the story. The storyteller then
+  hands out what is left, instead of `clone:gather`.
+- Edda keeps no age, so a younger clone is only a word on the sheet and to the storyteller.
+
+Tests: `clone_test.go` in `internal/rules/srd521` and `clone_integration_test.go`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

@@ -34,9 +34,9 @@ type OngoingSpell struct {
 }
 
 // undispelled are the lasting spells Dispel Magic can't reach here: those whose
-// caster or chest is on another plane, and the one that has happened already. A wall
+// caster or chest is on another plane, and the ones that have happened already. A wall
 // says so itself.
-var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell}
+var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell}
 
 // ongoingLevel is the level a spell was cast at: the slot, or its own level when
 // nothing recorded one.
@@ -128,7 +128,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 				if c.id != pc.ID {
 					name = c.name + "’s " + name
 				}
-				plan.dispelWard(m, one, name, m.Location == *pc.CurrentLocationID, now)
+				plan.dispelWard(m, one, name, m.Location == *pc.CurrentLocationID && m.Spell != srd521.ContingencySpell || with && m.Spell == srd521.ContingencySpell, now)
 				continue
 			case len(m.Held) > 0:
 				for _, held := range m.Held {

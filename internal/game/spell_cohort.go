@@ -539,6 +539,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		}
 		return nil // Dismissal ends the caster's existing script; it is not a cast.
 	}
+	if s.IsCohortCast() && s.Cohort.Spell.ID+":"+s.Cohort.Choice == setsOffHeld {
+		return spendHeld(encounter, actor)
+	}
 	if s.IsCohortCast() && srd521.StoryUse(s.Cohort.Choice) {
 		return spendStoryUse(encounter, actor, s.Cohort.Choice)
 	}
@@ -1641,13 +1644,19 @@ func restorable(t CohortTarget, choice string) []CohortTarget {
 }
 
 func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
+	return prepareCohortCast(ctx, database, campaign, pc, intent, nil, lock)
+}
+
+// prepareCohortCast prepares a casting, or with held the spell that a Contingency
+// held, which takes effect whatever its caster can do now.
+func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, held *ItemCast, lock bool) (*StoredAction, error) {
 	preview, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
 	if err != nil {
 		return nil, err
 	}
 	preview.Intent = intent
 	result := &StoredAction{Preview: preview, SelfName: pc.Name}
-	if !preview.Available {
+	if !preview.Available && held == nil && !ofItself(intent.EntryID) {
 		return result, nil
 	}
 	preview.Available, preview.Modifier = false, nil
@@ -1674,10 +1683,12 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	var item *ItemCast
+	item := held
 	if err == nil {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
-		if intent.ItemID != uuid.Nil {
+		if held != nil {
+			spell = held.Casting.Supplied(spell)
+		} else if intent.ItemID != uuid.Nil {
 			var reason string
 			if item, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, intent.SlotLevel, lock); err != nil {
 				return nil, err
@@ -3411,11 +3422,14 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
-	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell:
+	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell, srd521.CloneSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: storyMaterials[spell.ID].id, Amount: 1})
 	}
 	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", plan.Story.Ruling.Ward.StoredSlot), Amount: 1})
+		if plan.Story.HeldMaterial != nil {
+			preview.Costs = append(preview.Costs, ActionCost{ResourceID: heldMaterials[plan.Story.Ruling.Ward.Stored].id, Amount: 1})
+		}
 	}
 	if metamagic != nil {
 		upfront := metamagic.Plan.Total

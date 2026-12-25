@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 251,
-   "unavailable": 24,
+   "supported": 253,
+   "unavailable": 22,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 122,
-   "supported": 762,
+   "unavailable": 105,
+   "supported": 779,
    "partial": 236
   }
  },
@@ -2338,17 +2338,33 @@
     "components.priced-vessel",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1848,
-     "tracker": 2153
-    },
-    {
-     "issue": 1849,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/clone.go:cloneChoices",
+     "internal/rules/srd521/clone.go:cloneEffect",
+     "internal/rules/srd521/clone.go:cloneCheck",
+     "internal/game/clone.go:settleClones",
+     "internal/game/clone.go:prepareClone",
+     "internal/game/clone.go:LeaveBelongings",
+     "internal/game/clone.go:GatherBelongings",
+     "internal/engine/clone.go:growClone",
+     "internal/engine/clone.go:useClone",
+     "internal/engine/clone.go:wakeCharacter"
+    ],
+    "tests": [
+     "internal/rules/srd521/clone_test.go:TestCloneContract",
+     "internal/rules/srd521/clone_test.go:TestCloneTexts"
+    ],
+    "integration": [
+     "internal/handlers/clone_integration_test.go:TestIntegrationCloneOfTheCaster",
+     "internal/handlers/clone_integration_test.go:TestIntegrationCloneUnfinished",
+     "internal/handlers/clone_integration_test.go:TestIntegrationCloneComponents",
+     "internal/handlers/clone_integration_test.go:TestIntegrationCloneOfOthers",
+     "internal/handlers/clone_integration_test.go:TestIntegrationCloneInAFightAndDisturbed"
+    ]
+   },
+   "status": "supported",
    "source_page": 115
   },
   {
@@ -2889,21 +2905,36 @@
     "components.priced-material",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1856,
-     "tracker": 2153
-    },
-    {
-     "issue": 1857,
-     "tracker": 2153
-    },
-    {
-     "issue": 1858,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/contingency.go:ContingencyHolds",
+     "internal/rules/srd521/contingency.go:HeldSpell.Valid",
+     "internal/rules/srd521/contingency.go:HeldSpell.Casting",
+     "internal/rules/srd521/contingency.go:Holdable",
+     "internal/game/contingency.go:prepareContingency",
+     "internal/game/contingency.go:PrepareHeld",
+     "internal/game/contingency.go:EndContingency",
+     "internal/game/contingency.go:SettleContingency",
+     "internal/game/contingency.go:StoryMagic.wardedAt",
+     "internal/engine/contingency.go:releaseHeld",
+     "internal/engine/contingency.go:holdInFight",
+     "internal/engine/contingency.go:holdInStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/contingency_test.go:TestContingencyHolds",
+     "internal/rules/srd521/contingency_test.go:TestHeldSpellKeys",
+     "internal/rules/srd521/contingency_test.go:TestHoldable"
+    ],
+    "integration": [
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyHoldsEachSpell",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyInTheStory",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyInAFight",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyHoldsEachSpellInAFight",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyEndsWithItsStatuette"
+    ]
+   },
+   "status": "supported",
    "source_page": 119
   },
   {
@@ -12385,8 +12416,6 @@
     1578,
     1579,
     1580,
-    1848,
-    1849,
     1628,
     1629,
     1630,
@@ -12520,9 +12549,6 @@
     "private-sanctum"
    ],
    "owners": [
-    1856,
-    1857,
-    1858,
     "F07",
     1605,
     1606,
@@ -12753,14 +12779,11 @@
    "owners": []
   },
   "choice.clone-age": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "choice.command-option": {
    "status": "supported",
@@ -12877,24 +12900,18 @@
    "owners": []
   },
   "clone.grow-inert-duplicate": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "clone.soul-transfer-on-death": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "combat.familiar-ally-own-initiative": {
    "status": "supported",
@@ -12989,14 +13006,11 @@
    "owners": []
   },
   "components.consumed-priced-diamond": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "components.consumed-priced-material": {
    "status": "supported",
@@ -13219,11 +13233,6 @@
     1583,
     "F02",
     "F03",
-    1848,
-    1849,
-    1856,
-    1857,
-    1858,
     944,
     1309,
     1330,
@@ -13335,23 +13344,17 @@
    ],
    "owners": [
     "F03",
-    1856,
-    1857,
-    1858,
     "F07",
     1343,
     1344
    ]
   },
   "components.priced-vessel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "components.two-priced-objects": {
    "status": "partial",
@@ -14116,70 +14119,46 @@
    "owners": []
   },
   "contingency.contingent-spell-limits": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.ends-without-component-on-person": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.self-only": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.single-active": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.store-spell": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.trigger-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "control.24-hour-period": {
    "status": "supported",
@@ -16655,14 +16634,11 @@
    ]
   },
   "equipment.none-transferred": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "escape.ensnaring-strike-athletics": {
    "status": "supported",
@@ -18194,14 +18170,11 @@
    "owners": []
   },
   "remains.inert-cannot-be-revived": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "remove.greater-restoration": {
    "status": "supported",
@@ -19856,14 +19829,11 @@
    "owners": []
   },
   "soul.free-and-willing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "soul.magic-jar-transfer": {
    "status": "unavailable",
@@ -20010,14 +19980,11 @@
    "owners": []
   },
   "state.inert-while-vessel-undisturbed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "state.steed-disappears-at-zero-hit-points-or-caster-death": {
    "status": "supported",
@@ -20317,14 +20284,11 @@
    "owners": []
   },
   "target.creature-or-flesh": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "target.creature-or-object": {
    "status": "partial",
@@ -20718,14 +20682,11 @@
    "owners": []
   },
   "time.growth-120-days": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "clone"
    ],
-   "owners": [
-    1848,
-    1849
-   ]
+   "owners": []
   },
   "time.time-stop": {
    "status": "supported",

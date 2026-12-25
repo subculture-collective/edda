@@ -32,9 +32,14 @@ const (
 
 // WardRecord is what a live ward keeps besides what every lasting spell does.
 type WardRecord struct {
-	// Stored is the spell in a spell glyph, and StoredSlot the slot it was cast at.
-	Stored     string `json:"stored,omitempty"`
-	StoredSlot int    `json:"stored_slot,omitempty"`
+	// Stored is the spell in a spell glyph or a Contingency, StoredChoice its option and
+	// StoredSlot the slot it was cast at.
+	Stored       string `json:"stored,omitempty"`
+	StoredChoice string `json:"stored_choice,omitempty"`
+	StoredSlot   int    `json:"stored_slot,omitempty"`
+	// Statuette is the component that a Contingency's caster has to keep on them. It is
+	// not set for one cast from a scroll, which needs none.
+	Statuette uuid.UUID `json:"statuette_id,omitzero"`
 	// Secures are the ways Private Sanctum secures its area.
 	Secures []string `json:"secures,omitempty"`
 	// Area names the area of a ward that can be renewed, and Days on how many days
@@ -137,8 +142,7 @@ func (m StoryMagic) wardNotes(now int) []string {
 		notes = append(notes, "until dispelled")
 	}
 	if m.Ward.Stored != "" {
-		spell, _ := srd521.CohortSpellByID(m.Ward.Stored)
-		notes = append(notes, "holds "+spell.Label)
+		notes = append(notes, "holds "+m.Ward.heldSpell().Name())
 	}
 	if m.Ward.Sprung > 0 {
 		note := "went off"
@@ -160,8 +164,7 @@ func (m StoryMagic) wardLine(now int) string {
 	}
 	out := ""
 	if m.Ward.Stored != "" {
-		spell, _ := srd521.CohortSpellByID(m.Ward.Stored)
-		out += fmt.Sprintf(" It holds %s, cast with a level %d slot.", spell.Label, m.Ward.StoredSlot)
+		out += fmt.Sprintf(" It holds %s, cast with a level %d slot.", m.Ward.heldSpell().Name(), m.Ward.StoredSlot)
 	}
 	out += m.secured()
 	if len(m.Ward.Gone) > 0 {
@@ -187,6 +190,10 @@ func (m StoryMagic) wardLine(now int) string {
 	}
 	parts, directed := m.Springs(now), m.directedLine()
 	switch {
+	case m.Spell == srd521.ContingencySpell && m.Ward.heldSpell().OnlyInFights():
+		out += " That spell works only in a fight. When what sets it off happens in one, the player says so on their turn."
+	case m.Spell == srd521.ContingencySpell:
+		out += " The moment that happens, and whether or not the player wants it, call " + domain.SpringWardTool + " with character true and no creatures. Edda puts the spell into effect."
 	case directed != "":
 		out += directed
 	case len(parts) == 0:
@@ -270,15 +277,19 @@ func (m StoryMagic) wardPartLeft(part string) bool {
 
 // wardRuling is what a casting of a ward decides besides the player's words.
 type wardRuling struct {
-	Stored     string    `json:"stored"`
-	StoredSlot int       `json:"stored_slot"`
-	Secures    []string  `json:"secures"`
-	Area       uuid.UUID `json:"area_id"`
+	Stored       string    `json:"stored"`
+	StoredChoice string    `json:"stored_choice,omitempty"`
+	StoredSlot   int       `json:"stored_slot"`
+	Secures      []string  `json:"secures"`
+	Area         uuid.UUID `json:"area_id"`
 	// Beside is whom a Faithful Hound stands beside, in a fight.
 	Beside uuid.UUID `json:"beside_id,omitzero"`
 }
 
 func (w wardRuling) valid(spell srd521.StorySpell, choice string, slot int) bool {
+	if spell.ID == srd521.ContingencySpell {
+		return w.heldSpell().Valid()
+	}
 	stores := spell.ID == srd521.GlyphSpell && choice == srd521.StoredGlyph
 	if stores {
 		stored, ok := srd521.CohortSpellByID(w.Stored)
@@ -314,6 +325,12 @@ func (b *sceneBuilder) wardFields(spell srd521.StorySpell, choice string, slot i
 			stored.Value = []string{fmt.Sprintf("%s:%d", now.Ward.Stored, now.Ward.StoredSlot)}
 		}
 		fields = append(fields, stored)
+	case spell.ID == srd521.ContingencySpell:
+		held, err := b.holdField(now)
+		if err != nil {
+			return nil, err
+		}
+		fields = append(fields, held)
 	case spell.ID == srd521.PrivateSanctumSpell:
 		secures := SceneField{ID: "secures", Player: true, Label: "How the area is secured. Choose as many as you like, and at least one", Kind: SceneMany}
 		for _, p := range srd521.SanctumProperties() {
@@ -368,7 +385,9 @@ func storable(sheet *srd521.CharacterSheet, slot int) []SceneOption {
 // wardAnswers reads the player's answers to wardFields.
 func wardAnswers(v SceneAnswers) wardRuling {
 	ward := wardRuling{Secures: append([]string{}, v["secures"]...)}
-	if stored, slot, ok := strings.Cut(v.one("spell"), ":"); ok {
+	if held, ok := srd521.HeldSpellNamed(v.one("spell")); ok {
+		ward.Stored, ward.StoredChoice, ward.StoredSlot = held.ID, held.Choice, held.Slot
+	} else if stored, slot, ok := strings.Cut(v.one("spell"), ":"); ok {
 		ward.Stored = stored
 		ward.StoredSlot, _ = strconv.Atoi(slot)
 	}
@@ -388,7 +407,7 @@ func prepareWardCast(sheet *srd521.CharacterSheet, plan *CohortPlan, slot int) s
 		}
 		return ""
 	}
-	if ruling.Ward.Stored == "" {
+	if ruling.Ward.Stored == "" || plan.Spell.ID == srd521.ContingencySpell {
 		return ""
 	}
 	stored, _ := srd521.CohortSpellByID(ruling.Ward.Stored)
@@ -412,8 +431,11 @@ func (p *StoryPlan) wardRules() string {
 	}
 	out := ""
 	if p.Ruling.Ward.Stored != "" {
-		stored, _ := srd521.CohortSpellByID(p.Ruling.Ward.Stored)
-		out += fmt.Sprintf(" You store %s in it, with a level %d slot.", stored.Label, p.Ruling.Ward.StoredSlot)
+		into := "You store %s in it"
+		if p.Spell.ID == srd521.ContingencySpell {
+			into = "It holds %s, which will take effect on you"
+		}
+		out += " " + fmt.Sprintf(into+", with a level %d slot.", p.Ruling.Ward.heldSpell().Name(), p.Ruling.Ward.StoredSlot)
 	}
 	for _, property := range srd521.SanctumProperties() {
 		if slices.Contains(p.Ruling.Ward.Secures, property.ID) {
@@ -450,11 +472,11 @@ type springRuling struct {
 	Who       []uuid.UUID `json:"who"`
 }
 
-// springable are the caster's wards of spell that a creature can set off where the
+// springable are the caster's wards of spell that something can set off where the
 // caster is.
 func springable(live []StoryMagic, spell string, location *uuid.UUID, now int) []StoryMagic {
 	return slices.DeleteFunc(slices.Clone(live), func(m StoryMagic) bool {
-		return m.Spell != spell || location == nil || m.Location != *location || len(m.FightSprings(now)) == 0
+		return m.Spell != spell || location == nil || !m.wardedAt(location) || len(m.FightSprings(now)) == 0
 	})
 }
 
@@ -531,7 +553,11 @@ func (b *sceneBuilder) spring(s SceneSubject) (*SceneForm, error) {
 	if len(parts) > 1 {
 		form.Fields = append(form.Fields, part)
 	}
-	form.Fields = append(form.Fields, what, possible, why, who)
+	form.Fields = append(form.Fields, what, possible, why)
+	onCaster := spell.ID == srd521.ContingencySpell
+	if !onCaster {
+		form.Fields = append(form.Fields, who)
+	}
 	chosen := func(v SceneAnswers) (StoryMagic, string) {
 		m, p := wards[0], parts[0]
 		if ids := v.ids("ward"); len(ids) > 0 {
@@ -555,6 +581,9 @@ func (b *sceneBuilder) spring(s SceneSubject) (*SceneForm, error) {
 		m, p := chosen(v)
 		r := springRuling{Profile: wardSpringProfile, Location: *b.pc.CurrentLocationID, Encounter: b.enc.ID, Round: b.enc.Round, Turn: b.enc.Turn, Cast: m.Cast, Part: p,
 			What: v.one("what"), Possible: v.one("possible") == yes, Why: v.one("why"), Who: v.ids("who")}
+		if onCaster {
+			r.Who = []uuid.UUID{b.pc.ID}
+		}
 		strike, _ := m.Strike(p)
 		switch {
 		case r.Possible && len(r.Who) == 0:
@@ -570,7 +599,10 @@ func (b *sceneBuilder) spring(s SceneSubject) (*SceneForm, error) {
 		if err != nil {
 			return nil, err
 		}
-		ruling.Text = "The GM ruled that this sets off " + spell.Label + ": “" + v.one("what") + "”. It takes in " + namesOf(who.Options, v.ids("who")) + "."
+		ruling.Text = "The GM ruled that this sets off " + spell.Label + ": “" + v.one("what") + "”."
+		if !onCaster {
+			ruling.Text += " It takes in " + namesOf(who.Options, v.ids("who")) + "."
+		}
 		if v.one("possible") == no {
 			ruling.Text = "The GM ruled that this doesn't set off " + spell.Label + ": “" + v.one("what") + "”. " + sentence(v.one("why"))
 		}
@@ -597,11 +629,11 @@ func prepareSpring(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	label := plan.Spell.Label
 	if encounter == nil || encounter.Status != "active" {
-		return "Outside a fight the storyteller says when a creature sets off your " + label + ".", nil
+		return "Outside a fight the storyteller says when something sets off your " + label + ".", nil
 	}
 	wards := springable(plan.Story.Live, plan.Spell.ID, pc.CurrentLocationID, now)
 	if len(wards) == 0 {
-		return "No " + label + " of yours is here for a creature to set off.", nil
+		return "No " + label + " of yours is here for anything to set off.", nil
 	}
 	r := readSpring(pc.Stats, pc.CurrentLocationID, encounter, wards, now)
 	switch {
@@ -612,6 +644,13 @@ func prepareSpring(ctx context.Context, database statedb.DBTX, campaign domain.C
 	}
 	plan.Story.Spring = &WardSpring{Cast: r.Cast, Part: r.Part, What: r.What, Who: r.Who}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool { return t.ID != r.Cast })
+	if plan.Spell.ID == srd521.ContingencySpell {
+		held, err := PrepareHeld(ctx, database, campaign, pc, wards[slices.IndexFunc(wards, func(m StoryMagic) bool { return m.Cast == r.Cast })], false)
+		if err != nil {
+			return "", err
+		}
+		return held.Blocked, nil
+	}
 	return "", nil
 }
 
@@ -624,6 +663,10 @@ func (p *StoryPlan) springRules() string {
 	strike, ok := p.Live[i].Strike(p.Spring.Part)
 	if !ok {
 		return ""
+	}
+	if p.Spell.ID == srd521.ContingencySpell {
+		held := p.Live[i].Ward.heldSpell()
+		return fmt.Sprintf("“%s”. %s, which you cast with a level %d slot, takes effect on you, and Contingency ends. It takes no action.", p.Spring.What, held.Name(), held.Slot)
 	}
 	out := "“" + p.Spring.What + "”. That " + springWordsFor(p.Spell).sets + " " + strike.Name + "."
 	if strike.Ability != "" {
@@ -729,7 +772,7 @@ func (m StoryMagic) wardNamed(which string) string {
 // caster's other live spells.
 func SetWard(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, plan *StoryPlan, cast *StoryMagic, now int) ([]StoryMagic, error) {
 	ruling := plan.Ruling.Ward
-	cast.Ward = &WardRecord{Stored: ruling.Stored, StoredSlot: ruling.StoredSlot, Secures: ruling.Secures}
+	cast.Ward = &WardRecord{Stored: ruling.Stored, StoredChoice: ruling.StoredChoice, StoredSlot: ruling.StoredSlot, Secures: ruling.Secures}
 	if !plan.Spell.Renews {
 		return plan.Live, nil
 	}
@@ -769,8 +812,7 @@ func SetWard(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc 
 func (m StoryMagic) CastNotes() string {
 	out := ""
 	if m.Ward.Stored != "" {
-		spell, _ := srd521.CohortSpellByID(m.Ward.Stored)
-		out += fmt.Sprintf(" It holds %s, cast with a level %d slot.", spell.Label, m.Ward.StoredSlot)
+		out += fmt.Sprintf(" It holds %s, cast with a level %d slot.", m.Ward.heldSpell().Name(), m.Ward.StoredSlot)
 	}
 	out += m.secured()
 	switch {
@@ -824,7 +866,7 @@ func (s *StoryService) ReadyWard(ctx context.Context, campaign, actor uuid.UUID,
 	}
 	wards := slices.DeleteFunc(live, func(m StoryMagic) bool { return len(m.Springs(now)) == 0 })
 	if len(wards) == 0 {
-		return nil, errors.New("the character has no ward that a creature can set off")
+		return nil, errors.New("the character has no ward or Contingency that something can set off")
 	}
 	i, err := storyMagicNamed(wards, plan.Spell, plan.Which, "spring_ward can set off")
 	if err != nil {
@@ -856,6 +898,13 @@ func (s *StoryService) ReadyWard(ctx context.Context, campaign, actor uuid.UUID,
 		return nil, fmt.Errorf("%s does nothing to vehicles; name the creatures", label)
 	case strike.Check != "" && plan.Character:
 		return nil, fmt.Errorf("the player rolls that check: call %s with DC %d", domain.RequestCheckTool, ready.Magic.DC)
+	}
+	if ready.Magic.Spell == srd521.ContingencySpell {
+		if len(plan.Creatures) > 0 {
+			return nil, errors.New("Contingency works only on the character; leave the creatures out")
+		}
+		ready.Creatures = []WardCreature{{ID: pc.ID, Name: pc.Name}}
+		return ready, nil
 	}
 	// Antipathy/Sympathy can be on a creature that has gone elsewhere, and an image is
 	// wherever the character sent it.

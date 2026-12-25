@@ -984,7 +984,7 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 // permanent Major Image movement. The engine retains transaction/geometry ownership.
 func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int, image *MajorImageMark) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
-	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b) && !isInitiateCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 || actionID == "" || now < 0 {
+	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b) && !isInitiateCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 && !contingent(b, spell.ID, choice) || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("spell cohort cast unavailable")
 	}
 	c, f := b.Casting, b.Casting.SpellCohort
@@ -1270,6 +1270,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}
 	switch {
+	case item != nil && item.Contingent:
+		cost = "no action" + item.costLine()
+		r.SourceIDs = append(r.SourceIDs, item.Source)
 	case item != nil:
 		cost += item.costLine()
 		r.SourceIDs = append(r.SourceIDs, item.Source)

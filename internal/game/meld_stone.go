@@ -99,7 +99,7 @@ func meldGate(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, 
 		}
 		return "", nil
 	case srd521.SpellCast:
-		if meld {
+		if meld || ofItself(intent.EntryID) {
 			return "", nil
 		}
 		// Only the caster itself can be the target of a spell from inside.

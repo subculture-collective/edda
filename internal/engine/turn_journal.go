@@ -128,6 +128,11 @@ func (e *Engine) journalTool(ctx context.Context, name string, args map[string]a
 	if err != nil {
 		return nil, err
 	}
+	if srdStoryTurn(j.tc) && result != nil {
+		if err := settleContingency(workCtx, tx, j.tc.CampaignID, result); err != nil {
+			return nil, err
+		}
+	}
 	call, err := buildAppliedToolCall(llm.ToolCall{Name: name, Arguments: args}, result)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrTurnPersistence, err)

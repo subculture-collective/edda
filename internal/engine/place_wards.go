@@ -624,15 +624,12 @@ func SpringWard(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan 
 	if err != nil {
 		return nil, err
 	}
-	w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: actor, location: ward.Magic.Location, ward: ward.Magic, part: ward.Part, now: ward.Now, dice: dice}
-	creatures := []wardCreature{}
-	for _, c := range ward.Creatures {
-		creatures = append(creatures, wardCreature{ID: c.ID, Name: c.Name, Character: c.Block == nil, Block: c.Block})
+	var results []srd521.CohortResult
+	if ward.Magic.Spell == srd521.ContingencySpell {
+		results, err = holdInStory(ctx, tx, campaign, actor, ward.Magic, dice)
+	} else {
+		results, err = springInStory(ctx, tx, campaign, actor, ward, dice)
 	}
-	for i := range ward.Vehicles {
-		creatures = append(creatures, wardCreature{Name: fmt.Sprintf("Vehicle %d", i+1)})
-	}
-	results, err := w.on(creatures)
 	if err != nil {
 		return nil, err
 	}
@@ -643,10 +640,23 @@ func SpringWard(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan 
 	}
 	out := []string{}
 	for _, r := range results {
-		out = append(out, r.Target+" "+r.Outcome+".")
+		out = append(out, r.Target+" "+strings.TrimSuffix(r.Outcome, ".")+".")
 	}
 	if freed = strings.TrimSpace(freed); freed != "" {
 		out = append(out, freed)
 	}
 	return map[string]any{"name": ward.Magic.Contract().Label, "reason": plan.Reason, "results": out}, nil
+}
+
+// springInStory rolls what a ward does to the creatures that the storyteller named.
+func springInStory(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, ward *game.ReadyWard, dice srd521.Dice) ([]srd521.CohortResult, error) {
+	w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: actor, location: ward.Magic.Location, ward: ward.Magic, part: ward.Part, now: ward.Now, dice: dice}
+	creatures := []wardCreature{}
+	for _, c := range ward.Creatures {
+		creatures = append(creatures, wardCreature{ID: c.ID, Name: c.Name, Character: c.Block == nil, Block: c.Block})
+	}
+	for i := range ward.Vehicles {
+		creatures = append(creatures, wardCreature{Name: fmt.Sprintf("Vehicle %d", i+1)})
+	}
+	return w.on(creatures)
 }

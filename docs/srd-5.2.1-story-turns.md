@@ -403,6 +403,54 @@ and you direct them with a Magic action.
 
 The rules are in [the spell notes](spell-cohort.md#directed-spells).
 
+## A spell that waits for you
+
+Contingency holds a second spell for you for up to 10 days, and that spell takes effect on
+you the moment something you named happens.
+
+1. Get a gem-encrusted statuette of yourself worth 1,500 GP or more.
+2. Choose Contingency. Say what sets it off, such as falling into deep water, and choose
+   the prepared spell it holds. **Ask the storyteller** whether that is one clear event,
+   then cast it. You spend the slots of both spells, and what the second one consumes.
+3. When it happens in the story, the storyteller sets it off, whether or not you want it
+   to. In a fight you set it off yourself, on your turn and without an action: choose
+   **What sets off your Contingency happens**, and ask the storyteller whether it did. That
+   works at 0 Hit Points too.
+
+- You have one at a time. A new one ends the old one.
+- It also ends when you lose the statuette, and when somebody dispels it.
+- The spell has level 5 or lower, takes an action to cast and works on you alone. The form
+  lists the ones you can choose.
+- If you can't concentrate, a spell that needs it ends at once.
+
+The rules are in [the spell notes](spell-cohort.md#contingency).
+
+## A second body
+
+Clone grows a copy of a living creature. If that creature dies later, its soul goes to the
+copy and it lives on.
+
+1. Get a diamond worth 1,000 GP or more and a sealable vessel worth 2,000 GP or more, such as
+   an urn or a coffin.
+2. Choose Clone, and whether the copy is as old as the creature or younger. Choose whom you
+   clone: yourself, one of your other characters with you, or somebody you met in the story.
+   For somebody elsewhere you need a small piece of their flesh.
+3. Say where the vessel stands and **ask the storyteller**, then cast it. The diamond is
+   used up, and the vessel stays there.
+4. The clone is finished after 120 days. Your sheet counts them down.
+5. When the creature dies after that, and no fight is going on, choose Clone and **The soul
+   of the dead goes to the clone**. You can do this when the dead one is you. Ask the
+   storyteller, then confirm.
+
+- They wake where the vessel stands, with all their Hit Points and none of their equipment.
+- What they carried lies with the old body. Go there with them and choose **Take back what the
+  old body carried**, unless somebody was there first.
+- Nothing brings the old body back to life.
+- Someone who dies before the clone is finished gains nothing from it.
+- The clone is lost if somebody disturbs the vessel.
+
+The rules are in [the spell notes](spell-cohort.md#clone).
+
 ## Walls
 
 Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall
