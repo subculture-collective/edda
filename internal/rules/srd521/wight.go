@@ -64,6 +64,9 @@ func (p FoeStatBlock) SunlightSensitive() bool {
 // attack id: that attack as often as its Multiattack allows. With drain, a
 // Wight replaces one of its two attacks with Life Drain.
 func (p FoeStatBlock) ActionSequence(id string, drain bool) []string {
+	if f := p.Shape(); f != nil {
+		return f.sequence(id)
+	}
 	out := slices.Repeat([]string{id}, p.AttackCount(id))
 	if drain && p.Slug == FoeWight && len(out) > 1 {
 		out[len(out)-1] = WightLifeDrain

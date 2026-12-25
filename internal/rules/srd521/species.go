@@ -414,7 +414,7 @@ func HasSpeciesTrait(sheet *CharacterSheet, id string) bool {
 // stops the character using a species trait, or "". The form's statistics
 // replace the Druid's: it keeps class features and feats, not species traits.
 func SpeciesFormReason(b *Build, name string, now int) string {
-	if ActiveWildShape(b, now) == nil {
+	if !Shifted(b, now) {
 		return ""
 	}
 	return "In a Wild Shape form you don't have your species' traits, so you can't use " + name + "."

@@ -336,7 +336,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		resistances = append(resistances, srd521.PetrifiedResistances(held)...)
 		// The Boon of the Night Spirit's Shadowy Form needs a ruled Dim Light
 		// or Darkness at the character's own space.
-		if srd521.HasNightSpirit(stats) {
+		if srd521.HasNightSpirit(stats) && !game.InBeastShape(stats) {
 			var location *uuid.UUID
 			if err := tx.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&location); err != nil {
 				return nil, err
@@ -374,6 +374,12 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if absorbed > 0 {
 		if err := saveTempHP(ctx, tx, campaignID, actorID, pool); err != nil {
 			return nil, err
+		}
+		// With the last of them a Beast's shape ends, before the rest of the damage.
+		if (pool == nil || pool.Amount == 0) && game.InBeastShape(stats) {
+			if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
+				return nil, err
+			}
 		}
 	}
 	after, zero, err := srd521.ResolvePlayerDamage(hp, maxHP, damage-absorbed, critical, saves)
@@ -474,6 +480,12 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		encounter.SetHP(actorID, after)
 		if zero != nil && zero.After.Dead {
 			encounter.Status = "completed"
+		}
+	}
+	// Without its caster's Concentration a Polymorph ends at once.
+	if len(result.Concentration) > 0 || after == 0 {
+		if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
+			return nil, err
 		}
 	}
 	if bond != nil && damage > 0 {

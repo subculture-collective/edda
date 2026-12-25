@@ -148,7 +148,7 @@ func EndedWornPowers(stats []byte, now int) []PotionEffect {
 	if err != nil {
 		return nil
 	}
-	merged := ActiveWildShape(readBuild(stats), now) != nil
+	merged := Shifted(readBuild(stats), now)
 	return slices.DeleteFunc(effects, func(e PotionEffect) bool {
 		return e.Item == "" || e.ExpiresAt <= now || !merged && e.WornStill(stats)
 	})
@@ -168,7 +168,7 @@ func WornPowerReason(sheet *CharacterSheet, stats []byte, item ItemRecord, now i
 		return "Attune to the " + item.Name + " first."
 	case !item.Worn:
 		return "Put on the " + item.Name + " first."
-	case ActiveWildShape(readBuild(stats), now) != nil:
+	case Shifted(readBuild(stats), now):
 		return "The " + item.Name + " is merged into your Wild Shape form."
 	case live != nil && power.End != "":
 		return ""

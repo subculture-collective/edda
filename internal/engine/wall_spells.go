@@ -319,7 +319,7 @@ func strikeObject(encounter *combat.Encounter, npc *combat.EncounterActor, id, o
 		return nil, err
 	}
 	encounter.RevealFoe(npc.ID)
-	attack.SaveRider = nil
+	attack.SaveRider, attack.FormHit = nil, nil
 	return attack, enfeebleDamage(encounter, npc.ID, attack, dice)
 }
 

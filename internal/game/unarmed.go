@@ -757,8 +757,8 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelBonusAction(intent.EntryID) {
 		return combat.EncounterChannelBonus
 	}
-	// A Wild Shape form's attack takes the Attack action.
-	if intent.Kind == combat.EncounterWildShape && strings.HasPrefix(intent.EntryID, srd521.WildShapeAttackPrefix) {
+	// A Wild Shape form's attack takes the Attack action, and so does a Beast's.
+	if intent.Kind == combat.EncounterWildShape && (strings.HasPrefix(intent.EntryID, srd521.WildShapeAttackPrefix) || isFormAttack(intent)) {
 		return combat.EncounterWildShapeAttack
 	}
 	// Dismissing Dragon Wings or restoring their use takes no action;

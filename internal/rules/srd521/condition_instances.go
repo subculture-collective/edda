@@ -174,13 +174,24 @@ func (c Conditions) WithInstance(i ConditionInstance) (Conditions, error) {
 	return after, nil
 }
 
-// Without removes the instances keep rejects and returns the ended ones.
+// HeldSuffix marks a condition that lasts as long as the instance whose ID it follows:
+// a creature that a Beast's bite holds is Restrained while it is Grappled.
+const HeldSuffix = ":held"
+
+// Without removes the instances keep rejects, and what lasted only as long as they did,
+// and returns the ended ones.
 func (c Conditions) Without(end func(ConditionInstance) bool) (Conditions, []ConditionInstance) {
 	after := c
 	after.Instances = nil
 	var ended []ConditionInstance
+	over := map[string]bool{}
 	for _, i := range c.Instances {
 		if end(i) {
+			over[i.ID], over[i.ID+HeldSuffix] = true, true
+		}
+	}
+	for _, i := range c.Instances {
+		if over[i.ID] {
 			ended = append(ended, i)
 		} else {
 			after.Instances = append(after.Instances, i)

@@ -34,6 +34,8 @@ type AttackReceipt struct {
 	// DamageModifier. Damage is what the target took once the whole instance
 	// has applied.
 	FoeExtra []FoeDamage `json:"foe_extra,omitempty"`
+	// FormHit is what a Beast form's hit put on the target beyond damage.
+	FormHit *FormHit `json:"form_hit,omitempty"`
 	// SaveRider is the saving throw the hit forces (the Ghoul's Claw).
 	SaveRider *FoeSaveRider `json:"save_rider,omitempty"`
 	// RageDamage is the Rage Damage included in DamageModifier and Damage.
@@ -230,6 +232,8 @@ type IncomingAttack struct {
 	// NoCritical names what turns a Critical Hit against the target into a normal
 	// hit, or "".
 	NoCritical string
+	// Struck is what the attacker's stat block asks about the target.
+	Struck StruckCreature
 }
 
 // MagicWeaponTerm is a weapon's bonus to attack and damage: from the Magic

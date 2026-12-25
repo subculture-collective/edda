@@ -99,7 +99,7 @@ type BreathWeaponReceipt struct {
 // out at now.
 func DraconicFlightUntil(b *Build, now int) (int, bool) {
 	r := b.species()
-	if r.FlightUntil == nil || *r.FlightUntil <= now || ActiveWildShape(b, now) != nil {
+	if r.FlightUntil == nil || *r.FlightUntil <= now || Shifted(b, now) {
 		return 0, false
 	}
 	return *r.FlightUntil, true

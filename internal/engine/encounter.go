@@ -474,6 +474,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if (encounter.Slowed(npc.ID) || encounter.Budget.OneAttack) && len(attacks) > 1 {
 		attacks = attacks[:1]
 	}
+	// What a Beast's hits added to its action comes last.
+	attacks = encounter.WithFollow(attacks)
 	// A creature Charmed by the player can't attack it.
 	if encounter.NPCCharmed() {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -485,7 +487,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	for i := first; i < len(attacks); i++ {
 		id := attacks[i]
 		// A defeated target ends the sequence; later attacks are not rolled.
-		if encounter.Status != "active" {
+		if encounter.Status != "active" || encounter.Budget.Reshaped {
 			break
 		}
 		// Life Drain is a saving throw, not an attack roll.
@@ -500,6 +502,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		resumed := resume != nil && i == resume.index && resume.attack != nil
 		if resumed {
 			attack, ac = resume.attack, resume.ac
+		} else if formSkips(encounter, encounter.Foe, npc.ID, player.ID, id, *encounter.Space.DistanceFeet) {
+			continue
 		} else {
 			// The player's conditions and AC are read again for each attack: an
 			// earlier Multiattack hit may have dropped it to 0 HP and Unconscious,
@@ -613,6 +617,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		if err := applySpriteBow(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice); err != nil {
 			return nil, nil, err
 		}
+		follow, err := applyFormHit(ctx, tx, campaignID, encounter, npc.ID, player.ID, id, attack, dice)
+		if err != nil {
+			return nil, nil, err
+		}
+		attacks = append(attacks, follow...)
 		if err := applyRottingFist(ctx, tx, campaignID, encounter, player.ID, id, attack); err != nil {
 			return nil, nil, err
 		}
@@ -645,7 +654,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// The Mummy's Multiattack also uses Dreadful Glare, after both Fists. One
 	// attack alone, which Slow and Confusion leave it, isn't a Multiattack.
-	if mummy && len(attacks) > 1 && encounter.Status == "active" {
+	if mummy && len(attacks) > 1 && encounter.Status == "active" && !encounter.Budget.Reshaped {
 		if err := emanation.mummyGlare(ctx, encounter, true); err != nil {
 			return nil, nil, err
 		}
@@ -710,7 +719,7 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 		if attack.ZeroHP != nil {
 			narrative += " " + attack.ZeroHP.Reason
 		}
-		narrative += riderNote(attack, cmp.Or(attack.Target, "You"))
+		narrative += riderNote(attack, cmp.Or(attack.Target, "You")) + attack.FormHit.Note()
 		for ; saved < len(effects) && saved < len(after) && after[saved] == i+1; saved++ {
 			narrative += " " + effects[saved].Reason
 		}
@@ -832,8 +841,17 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if err != nil {
 			return nil, 0, ErrActionRefresh
 		}
-		attack, err = srd521.ResolveBeastAttack(*encounter.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane, NoCritical: target.NoCritical}, dice)
+		beast := *encounter.Beast
+		if player.Size != "" {
+			beast.TargetSize = player.Size // a spell or a trait gave the player another
+		}
+		attack, err = srd521.ResolveBeastAttack(beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane, NoCritical: target.NoCritical}, dice)
 	case encounter.Foe != nil:
+		if encounter.Foe.Shape() != nil {
+			if target.Struck, err = struck(ctx, tx, campaignID, encounter, npc.ID, player.ID); err != nil {
+				return nil, 0, err
+			}
+		}
 		attack, err = srd521.ResolveFoeAttack(*encounter.Foe, id, ac, *encounter.Space.DistanceFeet, target, dice)
 	default:
 		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, target, dice)
@@ -843,6 +861,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	// Its attack roll ends the attacker's Invisibility.
 	encounter.RevealFoe(npc.ID)
+	if !opportunity {
+		encounter.EndRun()
+	}
 	if err := enfeebleDamage(encounter, npc.ID, attack, dice); err != nil {
 		return nil, 0, err
 	}
@@ -950,6 +971,9 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	if err := applyRottingFist(ctx, tx, campaignID, encounter, player.ID, id, attack); err != nil {
 		return nil, nil, err
 	}
+	if _, err := applyFormHit(ctx, tx, campaignID, encounter, foe.ID, player.ID, id, attack, dice); err != nil {
+		return nil, nil, err
+	}
 	if err := fireShieldErupts(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
 		return nil, nil, err
 	}
@@ -962,8 +986,8 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 // offerOpportunity suspends the active NPC before a voluntary step from 5 to
 // 10 feet for the player's Opportunity Attack decision, and reports whether it
 // did. flee marks a Command Flee, which keeps moving away after the decision.
-// The player needs a melee weapon in hand, its Reaction and no Incapacitated
-// condition, and nothing may stop its Opportunity Attacks.
+// The player needs a melee weapon in hand, or a Beast's melee attack, its Reaction and
+// no Incapacitated condition, and nothing may stop its Opportunity Attacks.
 func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun, flee bool) (bool, error) {
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Effects().SpeedZero || encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Cover != "none" || *encounter.Space.DistanceFeet != 5 {
 		return false, nil
@@ -977,15 +1001,25 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	if player == nil {
 		return false, ErrActionRefresh
 	}
-	weapon, err := game.OpportunityWeapon(ctx, tx, campaignID, player.ID)
-	if err != nil {
-		return false, err
+	weapon, form := uuid.Nil, ""
+	if player.Shape != nil {
+		// A Beast answers with its own attack.
+		var stats []byte
+		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats); err != nil {
+			return false, err
+		}
+		form = game.FormOpportunity(stats)
+	} else {
+		var err error
+		if weapon, err = game.OpportunityWeapon(ctx, tx, campaignID, player.ID); err != nil {
+			return false, err
+		}
 	}
 	// An Incapacitated player has no Reaction to take.
-	if weapon == uuid.Nil || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
+	if weapon == uuid.Nil && form == "" || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
 		return false, nil
 	}
-	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, SpaceRevision: encounter.Space.Revision, Flee: flee}
+	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, Form: form, SpaceRevision: encounter.Space.Revision, Flee: flee}
 	emanation.recordSpeed(encounter)
 	return true, nil
 }
@@ -1020,6 +1054,10 @@ func enfeebleDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd
 func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, player, attacker *combat.EncounterActor, attack *srd521.AttackReceipt, damage *playerDamage, next int) (bool, error) {
 	taken := damage.Taken
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
+		return false, nil
+	}
+	// A Beast has none of these Reactions.
+	if player.Shape != nil {
 		return false, nil
 	}
 	pc := domain.PlayerCharacter{ID: player.ID, CampaignID: campaignID}

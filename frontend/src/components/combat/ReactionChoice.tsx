@@ -4,6 +4,7 @@ import { getCampaignCharacterInventory } from '../../api/characters';
 import type { CharacterSheetProjection, Encounter } from '../../api/types';
 import { ActionPreviewPanel } from '../character/ActionPreviewPanel';
 import { isHandItem } from '../character/handItems';
+import { formAttackName } from '../character/beastShape';
 
 /** A saved trigger offers consent; previewing either choice never spends it. */
 export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
@@ -49,7 +50,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
     ? `${target?.name ?? 'The foe'}'s ${trigger.cutting_words.attack.weapon} ${trigger.cutting_words.attack.outcome} (total ${trigger.cutting_words.attack.total} against your Armor Class ${trigger.cutting_words.armor_class}) for ${trigger.cutting_words.attack.damage} ${trigger.cutting_words.attack.damage_type} damage, which is waiting. You may use Cutting Words to subtract your Bardic Inspiration die from the attack roll or the damage roll, spending your reaction and one use, or decline and take it.`
     : trigger.deflect
     ? `${target?.name ?? 'The foe'}'s ${trigger.deflect.attack.weapon} hit you (total ${trigger.deflect.attack.total}) for ${trigger.deflect.attack.damage} ${trigger.deflect.attack.damage_type} damage, which is waiting. You may use ${onlyStone ? "Stone's Endurance to lower it by 1d12 plus your Constitution modifier" : uncanny ? 'Uncanny Dodge to halve it' : 'Deflect Attacks to reduce it'}, spending your reaction, or decline and take it.`
-    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Opportunity Attack with your ${inventory.data?.find(item => item.id === trigger.weapon_id)?.name ?? 'weapon'} before that movement, spending your reaction, or decline at no cost.`}</p>
+    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Opportunity Attack with your ${trigger.form ? formAttackName(sheet, trigger.form) : inventory.data?.find(item => item.id === trigger.weapon_id)?.name ?? 'weapon'} before that movement, spending your reaction, or decline at no cost.`}</p>
    {selection && <ActionPreviewPanel key={selection} campaignId={campaignId} actorId={actorId} sheet={sheet} initialSelection={selection} reaction={encounter.reaction} />}
   </div>
   {!selection && damaged && <div className="flex shrink-0 flex-col gap-2">
@@ -87,7 +88,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && !ward && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !trigger.foe_spell && !damaged && <div className="flex shrink-0 flex-col gap-2">
-   {!onlyStone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>}
+   {!onlyStone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.form ?? trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>}
    {stone && trigger.deflect && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-stones-endurance')}>Preview Stone&apos;s Endurance</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}

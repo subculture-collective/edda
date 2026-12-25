@@ -20,6 +20,7 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action. Objects you animated: /fight animate-objects attack|dodge.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end.\n" +
+	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
 	"Then /confirm-fight or /cancel-fight."
 
 // fightMoves are the steps /fight previews that name nothing else.
@@ -47,6 +48,8 @@ var fightMoves = map[string]game.ActionIntent{
 	"stones-endurance": {Kind: combat.EncounterStonesEndurance},
 	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
 	"mist end":         {Kind: srd521.EndGaseousForm},
+	"nimble disengage": {Kind: combat.EncounterDisengage, EntryID: combat.CunningActionEntry},
+	"nimble hide":      {Kind: combat.EncounterHide, EntryID: combat.CunningActionEntry},
 	"stop":             {Kind: combat.EncounterStandDown},
 	// One command for every creature a spell raised or animated.
 	"animate-dead attack":    {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandAttack},
@@ -72,6 +75,14 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 	if len(words) == 1 && guardiansMoves[words[0]] != "" {
 		return game.ActionIntent{Kind: guardiansMoves[words[0]]}, uuid.Nil, true
 	}
+	if words[0] == "form" && (len(words) == 2 || len(words) == 3) {
+		intent = game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: srd521.FormAttackPrefix + words[1]}
+		if len(words) == 2 {
+			return intent, uuid.Nil, true
+		}
+		target, err := uuid.Parse(words[2])
+		return intent, target, err == nil && target != uuid.Nil
+	}
 	if len(words) > 2 {
 		return intent, uuid.Nil, false
 	}
@@ -87,7 +98,7 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 		slot, err := strconv.Atoi(last)
 		return game.ActionIntent{Kind: kind, SlotLevel: slot}, uuid.Nil, err == nil && slot >= 1 && slot <= 9
 	case words[0] == "react":
-		return game.ActionIntent{Kind: combat.EncounterReact, EntryID: last}, uuid.Nil, last == "" || uuid.Validate(last) == nil
+		return game.ActionIntent{Kind: combat.EncounterReact, EntryID: last}, uuid.Nil, last == "" || uuid.Validate(last) == nil || strings.HasPrefix(last, srd521.FormAttackPrefix)
 	case words[0] == "boon":
 		target, err := uuid.Parse(last)
 		return game.ActionIntent{Kind: combat.EncounterGiantBoon}, target, err == nil
@@ -139,11 +150,11 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 	}
 	request := &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign, "fight"}
 	label := ""
-	boon := m.p.Intent.Kind == combat.EncounterGiantBoon
-	if (m.p.Intent.Kind == combat.EncounterReact || boon && m.target == uuid.Nil) && len(m.p.Targets) == 1 {
+	boon, form := m.p.Intent.Kind == combat.EncounterGiantBoon, m.p.Intent.Kind == combat.EncounterWildShape
+	if (m.p.Intent.Kind == combat.EncounterReact || (boon || form) && m.target == uuid.Nil) && len(m.p.Targets) == 1 {
 		request.TargetID, label = m.p.Targets[0].ID, m.p.Targets[0].Label+": "
 	}
-	if m.p.Intent.Kind == combat.EncounterStart || boon && request.TargetID == uuid.Nil {
+	if m.p.Intent.Kind == combat.EncounterStart || (boon || form) && request.TargetID == uuid.Nil {
 		var known []string
 		for _, target := range m.p.Targets {
 			if target.ID == m.target {
@@ -160,6 +171,9 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 		switch {
 		case m.target != uuid.Nil && request.TargetID == uuid.Nil:
 			a.systemSay("That target is unavailable.")
+			return
+		case form && m.target == uuid.Nil:
+			a.systemSay("Creatures in its reach: " + strings.Join(known, ", ") + ". Run /fight form ACTION TARGET-ID.")
 			return
 		case m.target == uuid.Nil && len(known) == 0:
 			a.systemSay("No creature is ready to fight. The campaign owner can rule one with /gm foes.")

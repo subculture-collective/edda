@@ -31,6 +31,7 @@ type BanditAdmissionChoice struct {
 	StatBlock string `json:"stat_block,omitempty"`
 	basis     string
 	hp        int
+	shape     *srd521.Polymorphed
 }
 
 // HP is the creature's recorded Hit Points, 0 when uninitialized.
@@ -199,6 +200,7 @@ func banditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
 		if !eligibleBanditCandidate(raw) || !ordinaryBanditNPCData(stats) {
 			continue
 		}
+		q.shape = CreatureShape(raw)
 		a := rulings[q.ID]
 		q.NeedsFreshAttestation = q.hp == 0
 		q.basis = banditRulingBasis(c, pc, locRev, q.ID, npcRev, witnessVersion)
@@ -348,6 +350,11 @@ func readAdmittedBandit(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 		target := MartialTarget{targetFacts: profile, ID: q.ID, Name: q.Name, HP: hp, Space: space, Bandit: block.bandit, Beast: block.beast, Foe: block.foe, BanditAdmission: &BanditAdmissionJoin{
 			Actor: pc.ID, NPC: q.ID, Location: *pc.CurrentLocationID, Revision: a.revision, Basis: q.basis, StatBlock: a.statBlock, Version: block.version, Average: average, Fresh: q.NeedsFreshAttestation, HP: hp,
 		}}
+		if q.shape != nil {
+			if target.Shape, err = BeastFacts(q.shape, block.monster); err != nil {
+				return nil, err
+			}
+		}
 		if len(joining) > 1 {
 			target.Group = admittedGroup
 		}

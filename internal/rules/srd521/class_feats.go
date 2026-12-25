@@ -249,7 +249,8 @@ func storedFeats(stats []byte) []SelectedFeat {
 	switch {
 	case b.FeatSelection != nil && (b.FeatSelection.Profile != FeatSelectionFixtureProfile || !b.FeatSelection.Entitled),
 		b.Features != nil && (b.Features.Profile != FeatureFixtureProfile || !b.Features.Entitled),
-		b.Monk != nil && (b.Monk.Profile != MonkFixtureProfile || !b.Monk.Entitled):
+		b.Monk != nil && (b.Monk.Profile != MonkFixtureProfile || !b.Monk.Entitled),
+		b.Polymorph != nil: // A Beast has none of them.
 		return nil
 	}
 	return savedFeats(b)

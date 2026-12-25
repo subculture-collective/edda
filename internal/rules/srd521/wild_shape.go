@@ -166,9 +166,10 @@ func projectWildShape(sheet *CharacterSheet, f *FeatureFixture) {
 	}
 }
 
-// ActiveWildShape is the Druid's form in force at now, or nil.
+// ActiveWildShape is the Druid's form in force at now, or nil. A Polymorph covers
+// it for as long as it lasts.
 func ActiveWildShape(b *Build, now int) *WildShapeState {
-	if b == nil || b.Features == nil || b.Features.WildShape == nil || now < b.Features.WildShape.StartedAt || now >= b.Features.WildShape.Until {
+	if b == nil || b.Polymorph != nil || b.Features == nil || b.Features.WildShape == nil || now < b.Features.WildShape.StartedAt || now >= b.Features.WildShape.Until {
 		return nil
 	}
 	return b.Features.WildShape

@@ -76,7 +76,7 @@ func ApplySpeciesActions(ctx context.Context, db statedb.DBTX, campaign uuid.UUI
 	if err != nil || build == nil {
 		return err
 	}
-	if build.Species != nil && srd521.ActiveWildShape(build, now) == nil {
+	if build.Species != nil && !srd521.Shifted(build, now) {
 		sheet.SpeciesActions = srd521.OwnSpeciesActions(sheet, *build.Species, now)
 		if feet, _ := build.Species.Tremorsense(now); feet > 0 {
 			ground, err := ReadSceneGround(ctx, db, campaign, pc.CurrentLocationID)
@@ -132,7 +132,7 @@ func feltThroughStone(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, 
 		return 0, nil
 	}
 	feet, _ := build.Species.Tremorsense(now)
-	if feet == 0 || srd521.ActiveWildShape(build, now) != nil {
+	if feet == 0 || srd521.Shifted(build, now) {
 		return 0, nil
 	}
 	ground, err := ReadSceneGround(ctx, db, campaign, pc.CurrentLocationID)

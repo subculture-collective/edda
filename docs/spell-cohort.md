@@ -1725,6 +1725,65 @@ Limits:
 
 Tests: `clone_test.go` in `internal/rules/srd521` and `clone_integration_test.go`.
 
+### Polymorph
+
+Polymorph turns a creature into a Beast until the caster's Concentration ends, for up to an
+hour ([for players](srd-5.2.1-story-turns.md#another-shape)). Source: SRD 5.2.1 PDF p. 153.
+Items: #698, #724 and #725. Code: `polymorph.go` in `internal/rules/srd521`, `internal/game`
+and `internal/engine`, `beast_forms.go` in `internal/rules/srd521`, `internal/combat/shape.go`
+and `internal/db/polymorphs.go`.
+
+- **The choice.** The spell's option is one of the 84 Beasts in the catalogue
+  (`polymorph:<beast>`). Its Challenge Rating can't exceed the target's, or its level for a
+  character. The preview gives the Beast's numbers and names the creatures that can't become
+  it.
+- **The target** is a creature the caster can see within 60 feet. The caster, the owner's
+  other characters and a creature that the storyteller ruled willing become the Beast without
+  a roll. Anybody else makes a Wisdom save, and keeps its shape if it succeeds.
+- **The marker.** A character's is `stats.srd521.polymorph`, and another creature's is
+  `properties.srd521_polymorph`: the casting, the Beast with its record's revision, and what
+  is left of the Beast's Hit Points. `SettlePolymorphs` removes it when the caster no longer
+  concentrates on that casting, when an hour is over, when no Temporary Hit Points are left
+  and when the creature dies.
+- **The stat block.** `applyPolymorph` gives a character's sheet the Beast's abilities, saves,
+  skills, Armor Class, Speeds, size and senses. Class features, feats, species traits, worn
+  items, armor and spells are set aside. The creature keeps its Hit Points, Hit Point Dice and
+  creature type. What spells and conditions do to it stays.
+- **Hit Points.** The Beast's average Hit Points are Temporary Hit Points. A character's go into
+  its one pool, so it chooses if it has some already. Damage takes them first. When the last
+  is gone, the creature has its own shape again before the rest of the damage counts.
+- **In a fight** an actor has a `shape`. A foe keeps its own stat block there and gets it back.
+  A hold that it had on somebody ends with the change, and so do a ride and a Rage.
+- **The Beast's actions** are `combat-wild-shape` with `form-attack:<action>`, and `+knock-out`
+  to spare the creature. A Multiattack makes its attacks in order and leaves out one that
+  doesn't reach. Prone, Grappled, Restrained and Poisoned, a charge after a straight run, Pack
+  Tactics, Bloodied Fury and a big cat's Nimble Escape work as the stat block says. An
+  Opportunity Attack uses the form's first attack with a 5-foot reach.
+- **What a character can't do** in the shape: cast, use items or its own abilities, rest or
+  travel by the hour. `shapeReason` lists what it can do.
+- **Dispel Magic** ends it on the creature.
+- **The storyteller** reads who is in which shape and for how long.
+
+Limits:
+
+- A new casting ends the caster's earlier one first. A creature that another caster's Polymorph
+  holds can't be a target.
+- In a fight, an ally that a spell raised, animated or summoned can't be a target. Nor can a
+  creature whose stat block nobody has ruled, anywhere.
+- A creature that isn't a character moves with its walking Speed only. A character also flies
+  if the Beast does.
+- Edda doesn't play Roar, Boulder Toss, Leap, Trample, Ink Cloud, Web, Swallow, Rock, Bubble
+  Dash and Rampage. The sheet says so for the form that has one. A foe doesn't use Constrict.
+- An ally's walk to its foe is no charge, and a foe never tries to escape a Beast's hold.
+- Whether the shape can breathe where it is, and what its hands or paws can do in the story, is
+  the storyteller's to say.
+- Careful, Empowered and Heightened Spell are refused.
+- A defeated creature gives the Experience Points of its own stat block.
+
+Tests: `beast_forms_test.go` and `polymorph_test.go` in `internal/rules/srd521`,
+`internal/combat/shape_test.go`, `polymorph_integration_test.go`, `tui/fight_test.go` and
+`frontend/tests/BeastShape.test.tsx`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

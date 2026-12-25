@@ -202,7 +202,7 @@ func prepareSwimHour(ctx context.Context, database statedb.DBTX, campaign domain
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || srd521.ActiveWildShape(&envelope.Build, result.Clock) != nil || srd521.WingsFlyAt(&envelope.Build, sheet, result.Clock) > 0 {
+	if json.Unmarshal(pc.Stats, &envelope) != nil || srd521.Shifted(&envelope.Build, result.Clock) || srd521.WingsFlyAt(&envelope.Build, sheet, result.Clock) > 0 {
 		p.Reason = "Alternate movement requires a separate exposure ruling."
 		return result, nil
 	}

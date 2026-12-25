@@ -81,7 +81,7 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	if srd521.ActiveWildShape(&envelope.Build, now) != nil {
+	if srd521.Shifted(&envelope.Build, now) {
 		return refuse("In a Wild Shape form you can't change what you wear: leave the form first.")
 	}
 	power, _ := srd521.WornPowerOf(item.Family)

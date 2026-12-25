@@ -116,8 +116,8 @@ func checkGear(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	if err := json.Unmarshal(pc.Stats, &stats); err != nil {
 		return gear, "", fmt.Errorf("read the character: %w", err)
 	}
-	if srd521.ActiveWildShape(&stats.Build, now) != nil {
-		return gear, "the character is in a Wild Shape form and can't use " + name, nil
+	if srd521.Shifted(&stats.Build, now) {
+		return gear, "the character is in the shape of an animal and can't use " + name, nil
 	}
 	if mist, err := GaseousFormOn(ctx, database, campaign, pc.ID, now); err != nil {
 		return gear, "", err

@@ -40,7 +40,9 @@ type Build struct {
 	FeatSelection *FeatSelectionFixture `json:"feat_selection,omitempty"`
 	// Species is the character's species, lineage and spent species traits; nil
 	// on a record saved before species were open, which is a Human's.
-	Species       *SpeciesRecord `json:"species,omitempty"`
+	Species *SpeciesRecord `json:"species,omitempty"`
+	// Polymorph is the Beast's shape a live Polymorph gives the character.
+	Polymorph     *Polymorphed   `json:"polymorph,omitempty"`
 	FightingStyle string         `json:"fighting_style"`
 	Class         string         `json:"class"`
 	Abilities     map[string]int `json:"abilities"`
@@ -462,6 +464,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		return nil, err
 	}
 	applyArmorPenalties(sheet, stats)
+	if err := applyPolymorph(sheet, readBuild(stats)); err != nil {
+		return nil, err
+	}
 	exhaustion, err := DecodeExhaustion(stats)
 	if err != nil {
 		return nil, err

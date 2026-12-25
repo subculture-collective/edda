@@ -22,7 +22,7 @@ type fightMock struct {
 
 func (m *fightMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
 	kind := intent.Kind
-	if kind != combat.EncounterStart && kind != combat.EncounterReact && kind != combat.EncounterGiantBoon {
+	if kind != combat.EncounterStart && kind != combat.EncounterReact && kind != combat.EncounterGiantBoon && kind != combat.EncounterWildShape {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent}, nil
 	}
 	targets := []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}
@@ -82,36 +82,38 @@ func TestTUIFight(t *testing.T) {
 	// Turns, reactions and species traits. A boon with one creature hit names it;
 	// with more, it lists them.
 	for command, want := range map[string]game.ActionIntent{
-		"/fight boon " + m.target.String(): {Kind: combat.EncounterGiantBoon},
-		"/fight jaunt":                     {Kind: combat.EncounterCloudsJaunt},
-		"/fight large-form":                {Kind: combat.EncounterLargeForm},
-		"/fight large-form end":            {Kind: combat.EncounterLargeForm, EntryID: "end"},
-		"/fight mist end":                  {Kind: srd521.EndGaseousForm},
-		"/fight stones-endurance":          {Kind: combat.EncounterStonesEndurance},
-		"/fight storms-thunder":            {Kind: combat.EncounterStormsThunder},
-		"/fight hide":                      {Kind: combat.EncounterHide},
-		"/fight rush":                      {Kind: combat.EncounterDash, EntryID: "adrenaline-rush"},
-		"/fight breath line":               {Kind: combat.EncounterBreathWeapon, EntryID: "line"},
-		"/fight wings dismiss":             {Kind: combat.EncounterDraconicFlight, EntryID: "dismiss"},
-		"/fight rebuke":                    {Kind: combat.EncounterHellishRebuke, EntryID: "species", SlotLevel: 1},
-		"/fight rebuke 2":                  {Kind: combat.EncounterHellishRebuke, SlotLevel: 2},
-		"/fight shield 1":                  {Kind: combat.EncounterShield, SlotLevel: 1},
-		"/fight counterspell 3":            {Kind: combat.EncounterCounterspell, SlotLevel: 3},
-		"/fight shield scroll:" + weapon:   {Kind: combat.EncounterShield, ItemID: uuid.MustParse(weapon)},
-		"/fight rebuke scroll:" + weapon:   {Kind: combat.EncounterHellishRebuke, ItemID: uuid.MustParse(weapon)},
-		"/fight cutting-words damage":      {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
-		"/fight animate-dead attack":       {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
-		"/fight create-undead dodge":       {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},
-		"/fight animate-objects attack":    {Kind: combat.EncounterCommandUndead, EntryID: "animate-objects:attack"},
+		"/fight boon " + m.target.String():                {Kind: combat.EncounterGiantBoon},
+		"/fight jaunt":                                    {Kind: combat.EncounterCloudsJaunt},
+		"/fight large-form":                               {Kind: combat.EncounterLargeForm},
+		"/fight large-form end":                           {Kind: combat.EncounterLargeForm, EntryID: "end"},
+		"/fight mist end":                                 {Kind: srd521.EndGaseousForm},
+		"/fight stones-endurance":                         {Kind: combat.EncounterStonesEndurance},
+		"/fight storms-thunder":                           {Kind: combat.EncounterStormsThunder},
+		"/fight hide":                                     {Kind: combat.EncounterHide},
+		"/fight rush":                                     {Kind: combat.EncounterDash, EntryID: "adrenaline-rush"},
+		"/fight breath line":                              {Kind: combat.EncounterBreathWeapon, EntryID: "line"},
+		"/fight wings dismiss":                            {Kind: combat.EncounterDraconicFlight, EntryID: "dismiss"},
+		"/fight rebuke":                                   {Kind: combat.EncounterHellishRebuke, EntryID: "species", SlotLevel: 1},
+		"/fight rebuke 2":                                 {Kind: combat.EncounterHellishRebuke, SlotLevel: 2},
+		"/fight shield 1":                                 {Kind: combat.EncounterShield, SlotLevel: 1},
+		"/fight counterspell 3":                           {Kind: combat.EncounterCounterspell, SlotLevel: 3},
+		"/fight shield scroll:" + weapon:                  {Kind: combat.EncounterShield, ItemID: uuid.MustParse(weapon)},
+		"/fight rebuke scroll:" + weapon:                  {Kind: combat.EncounterHellishRebuke, ItemID: uuid.MustParse(weapon)},
+		"/fight cutting-words damage":                     {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
+		"/fight animate-dead attack":                      {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
+		"/fight create-undead dodge":                      {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},
+		"/fight animate-objects attack":                   {Kind: combat.EncounterCommandUndead, EntryID: "animate-objects:attack"},
+		"/fight nimble hide":                              {Kind: combat.EncounterHide, EntryID: "cunning-action"},
+		"/fight form bite+knock-out " + m.target.String(): {Kind: combat.EncounterWildShape, EntryID: "form-attack:bite+knock-out"},
 	} {
 		send(command)
 		p := a.records.pack
-		if p == nil || p.Intent != want || (p.TargetID == m.target) != (want.Kind == combat.EncounterGiantBoon) {
+		if p == nil || p.Intent != want || (p.TargetID == m.target) != strings.Contains(command, m.target.String()) {
 			t.Fatalf("%s: %+v", command, p)
 		}
 		send("/cancel-fight")
 	}
-	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight shield scroll:", "/fight react scroll:" + weapon, "/fight breath", "/fight wings now", "/fight animate-dead", "/fight create-undead hide"} {
+	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight shield scroll:", "/fight react scroll:" + weapon, "/fight breath", "/fight wings now", "/fight animate-dead", "/fight create-undead hide", "/fight form", "/fight form bite now", "/fight react bite"} {
 		if send(command); a.records.pack != nil {
 			t.Fatalf("%s was held", command)
 		}
@@ -119,5 +121,14 @@ func TestTUIFight(t *testing.T) {
 	send("/fight boon")
 	if view := a.narrativeView().View(); !strings.Contains(view, "Creatures you just hit: Known rival") {
 		t.Fatal(view)
+	}
+	send("/fight form multiattack")
+	if view := a.narrativeView().View(); a.records.pack != nil || !strings.Contains(view, "Creatures in its reach: Known rival") {
+		t.Fatal(view)
+	}
+	// An Opportunity Attack of a Beast's shape names the shape's attack.
+	send("/fight react form-attack:bite")
+	if p := a.records.pack; p == nil || p.Intent.EntryID != "form-attack:bite" || p.TargetID != m.target {
+		t.Fatalf("form reaction: %+v", p)
 	}
 }

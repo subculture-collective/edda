@@ -41,6 +41,7 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    {encounter.actors.filter(a => a.height_feet).map(a => <p key={a.id}>{a.name}: {a.height_feet} feet up in the air</p>)}
    {encounter.actors.filter(a => a.depth_feet).map(a => <p key={a.id}>{a.name}: {a.depth_feet} feet down in a fissure</p>)}
    {encounter.actors.filter(a => a.wrested).map(a => <p key={a.id}>{a.name}: its {a.wrested!.label} lies {a.wrested!.feet} feet beyond it</p>)}
+   {encounter.actors.filter(a => a.shape).map(a => <p key={a.id}>{a.name}: in the shape of a Beast ({a.shape!.form.replaceAll('-', ' ')})</p>)}
    {encounter.space && <p>Distance: {encounter.space.distance_feet === null ? 'needs clarification' : `${encounter.space.distance_feet} ft`} · Sight: {encounter.space.line_of_sight === null ? 'needs clarification' : encounter.space.line_of_sight ? 'clear' : 'blocked'} · Cover: {encounter.space.cover || 'needs clarification'}</p>}
    {encounter.delayed?.filter(event => event.status === 'pending').map(event => <p key={event.cast_id}>Pending Acid Arrow damage: end of {event.target}&apos;s turn in round {event.due_round}.</p>)}
    {encounter.emanation && <p className="wrap-break-word">Spirit Guardians: DC {encounter.emanation.save_dc} Wisdom · {encounter.emanation.damage_dice}d8 {encounter.emanation.damage_type} · Inside: {names(encounter, encounter.emanation.inside)} · Unaffected by choice: {names(encounter, encounter.emanation.unaffected_ids)}</p>}

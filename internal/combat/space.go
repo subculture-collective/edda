@@ -104,7 +104,10 @@ func (s Space) Validate() error {
 }
 
 // Melee validates ordinary five-foot reach. Unseen attacks remain unsupported.
-func (s Space) Melee() error {
+func (s Space) Melee() error { return s.Reaches(5) }
+
+// Reaches is Melee for an attack with a reach of feet.
+func (s Space) Reaches(feet int) error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
@@ -117,8 +120,8 @@ func (s Space) Melee() error {
 	if s.Cover == "total" {
 		return fmt.Errorf("Total cover blocks this attack.")
 	}
-	if *s.DistanceFeet > 5 {
-		return fmt.Errorf("Out of reach: this melee attack requires 5 feet or less.")
+	if *s.DistanceFeet > feet {
+		return fmt.Errorf("Out of reach: this melee attack requires %d feet or less.", feet)
 	}
 	return nil
 }

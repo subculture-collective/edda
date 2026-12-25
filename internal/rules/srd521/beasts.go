@@ -26,6 +26,18 @@ var monsters177JSON []byte
 
 var creatureSizes = []string{"tiny", "small", "medium", "large", "huge", "gargantuan"}
 
+// LargestSize is the largest of a stat block's sizes.
+func LargestSize(sizes []string) string {
+	at := -1
+	for _, s := range sizes {
+		at = max(at, slices.Index(creatureSizes, s))
+	}
+	if at < 0 {
+		return ""
+	}
+	return creatureSizes[at]
+}
+
 // beastFixture is the per-profile capability set. Every required mechanic key
 // of the record must appear here, or the record refuses to load. Skills,
 // Darkvision and Climb are satisfied because the encounter derives no check,

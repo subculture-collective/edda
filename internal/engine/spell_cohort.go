@@ -340,6 +340,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				casting.Concentration = nil
 			}
 			r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, TargetID: first.ID.String(), Outcome: outcome})
+		case srd521.PolymorphSpell:
+			turned, err := polymorphTakes(ctx, tx, campaignID, pc, first, encounter, sheet, dice)
+			if err != nil {
+				return nil, err
+			}
+			if turned {
+				casting.Concentration.RecipientIDs = []string{first.ID.String()}
+			} else {
+				casting.Concentration = nil
+				r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, TargetID: first.ID.String(), Outcome: "succeeds on its Wisdom save and keeps its shape"})
+			}
 		case srd521.LocateCreatureSpell:
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
 				fixture.Locate = &srd521.LocateSearch{Kind: kind, Creature: true}
@@ -1000,6 +1011,15 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		for _, t := range targets {
 			result(t, "Advantage on Wisdom saving throws and Death Saving Throws, and maximum Hit Points from healing, while you concentrate (up to 1 minute)")
 		}
+	case spell.ID == srd521.PolymorphSpell:
+		if r.After == nil {
+			break // It saved.
+		}
+		outcome, err := polymorph(ctx, tx, campaignID, pc, &envelope.Build, first, r.After, encounter, r.TimeAfter)
+		if err != nil {
+			return nil, err
+		}
+		result(first, outcome)
 	case spell.ID == srd521.ResilientSphereSpell:
 		// Admission and its optional save were bound to the saved concentration above.
 		if err := encloseInSphere(ctx, tx, campaignID, pc, first, casting.Concentration, r, srd521.SpellSaveDC(sheet)); err != nil {

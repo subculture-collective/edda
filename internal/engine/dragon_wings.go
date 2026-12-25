@@ -70,10 +70,10 @@ func resolveDragonWings(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 
 // encounterSpeeds is the Speed a character starts a fight with and, when flight
 // supplies the larger movement budget, the walking allowance under it. Wild Shape
-// replaces the walking form.
+// and Polymorph replace the walking form.
 func encounterSpeeds(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now, flight int, mist bool) (speed, walkBeforeFlight int) {
 	walk := sheet.WalkingSpeed()
-	if form := wildShapeForm(pc.Stats, now); form != nil {
+	if form := beastShape(pc.Stats, now); form != nil {
 		walk = form.Speeds["walk"]
 	}
 	return flyingSpeed(walk, flight, mist)
@@ -120,8 +120,11 @@ func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, s
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(stats, &envelope) == nil && wildShapeForm(stats, now) == nil {
+	if json.Unmarshal(stats, &envelope) == nil && beastShape(stats, now) == nil {
 		flight = max(flight, srd521.DragonWingsFlyAt(envelope.Build, sheet, now))
+	}
+	if shape := srd521.PolymorphShape(envelope.Build); shape != nil {
+		flight = max(flight, shape.Monster.Speeds["fly"])
 	}
 	if flight > 0 {
 		flight += largeFormFeet(stats, now)
@@ -162,13 +165,17 @@ func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	return nil
 }
 
-// wildShapeForm is the form of the character's live Wild Shape, or nil.
-func wildShapeForm(stats []byte, now int) *srd521.Monster {
+// beastShape is the Beast the character is, through Polymorph or a live Wild Shape,
+// or nil.
+func beastShape(stats []byte, now int) *srd521.Monster {
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
 	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
+	}
+	if shape := srd521.PolymorphShape(envelope.Build); shape != nil {
+		return &shape.Monster
 	}
 	shape := srd521.ActiveWildShape(envelope.Build, now)
 	if shape == nil {

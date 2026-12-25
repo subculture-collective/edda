@@ -119,7 +119,8 @@ const (
 	// EncounterWildShape is a Druid's Wild Shape: taking, replacing
 	// or leaving a form is a Bonus Action. An "attack:" entry is one of the
 	// form's attacks and spends EncounterWildShapeAttack, the Attack action,
-	// which is never an intent's kind.
+	// which is never an intent's kind. So is a "form-attack:" entry, of the Beast
+	// that Polymorph made of anyone.
 	EncounterWildShape       = "combat-wild-shape"
 	EncounterWildShapeAttack = "wild-shape-attack"
 	// EncounterDetonatePalm and EncounterForgoAttack are only what ending
@@ -298,6 +299,8 @@ type EncounterActor struct {
 	// Foe holds this foe's own facts while another foe is the encounter's
 	// focus (foes.go). An ally's facts always stay here.
 	Foe *FoeFacts `json:"foe,omitempty"`
+	// Shape is the Beast that a live Polymorph made of the actor (shape.go).
+	Shape *Shape `json:"shape,omitempty"`
 	// Grappler marks a player with the Grappler feat: Advantage against the
 	// creature it grapples and Fast Wrestler's free drag.
 	Grappler bool `json:"grappler,omitempty"`
@@ -361,6 +364,9 @@ func (e *Encounter) Public() *Encounter {
 		if !copy.Actors[i].Player {
 			copy.Actors[i].HP, copy.Actors[i].MaxHP = 0, 0
 		}
+		if s := copy.Actors[i].Shape; s != nil {
+			copy.Actors[i].Shape = &Shape{Cast: s.Cast, Form: s.Form}
+		}
 		if f := copy.Actors[i].Foe; f != nil {
 			parked := *f
 			parked.Horse = nil
@@ -403,6 +409,14 @@ type TurnBudget struct {
 	Movement int `json:"movement"`
 	// Moved is the distance in feet stepped this turn.
 	Moved int `json:"moved,omitempty"`
+	// Run is how many feet the actor just moved straight toward the creature RunAt
+	// (shape.go).
+	Run   int       `json:"run,omitempty"`
+	RunAt uuid.UUID `json:"run_at,omitzero"`
+	// Reshaped says the actor's shape changed after it took its action: no attack is
+	// left of it. Follow is the attack that a Beast's charge added to it, or "".
+	Reshaped bool   `json:"reshaped,omitempty"`
+	Follow   string `json:"follow,omitempty"`
 	// JumpUsed records Jump's one jump on each of the affected creature's turns.
 	JumpUsed bool `json:"jump_used,omitempty"`
 	// StrideUsed says Tree Stride took the caster through its trees this turn.
@@ -796,7 +810,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	// Each attack of the Attack action lets the player draw or put away one
 	// weapon, before or after it.
 	swap := kind == srd521.MartialAttack || kind == EncounterUnarmed || kind == EncounterNickAttack
-	freeHands := false
+	freeHands, closed := false, 0
 	switch kind {
 	case EncounterHandWeapon, EncounterHandObject:
 		freeHands = true
@@ -1046,6 +1060,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if e.Active().Player {
 				e.follow(e.npc().ID, space.along()-e.Space.along())
 			}
+			closed = e.Space.along() - space.along()
 			e.Space = &space
 			if height >= 0 {
 				e.setHeight(actor, height)
@@ -1114,6 +1129,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if swap && e.Active().Player {
 		e.Budget.WeaponSwap = true
 	}
+	e.ran(kind, closed)
 	if !freeHands && kind != EncounterDropProne && kind != EncounterEndTurn && kind != EncounterStandDown && kind != EncounterSuperior && kind != EncounterEndPalm && kind != EncounterWingsFree && kind != EncounterLargeFormFree && kind != EncounterNimbusFree && kind != EncounterSacredFree && kind != EncounterPresenceFree && kind != srd521.WildResurgenceUse && kind != EncounterDamageChoice && kind != EncounterRollChoice {
 		e.Budget.Acted = true
 	}
@@ -1787,14 +1803,23 @@ func (e *Encounter) EndGrapples() []srd521.ConditionInstance {
 				return e.handGrip(held.ID)
 			}
 			for _, a := range e.Actors {
-				space := e.spaceBetween(a.ID.String(), held.ID.String())
-				if a.ID.String() == id && a.ID != held.ID && space != nil && space.DistanceFeet != nil {
-					c := a.Conditions
-					if a.HP <= 0 && !a.Player || e.Away(a.ID) || e.Away(held.ID) || e.Parted(a.ID, held.ID) {
-						c.Incapacitated = true
-					}
-					return c, *space.DistanceFeet, true
+				if a.ID.String() != id || a.ID == held.ID {
+					continue
 				}
+				c, feet := a.Conditions, 5
+				if space := e.spaceBetween(a.ID.String(), held.ID.String()); space != nil {
+					if space.DistanceFeet == nil {
+						continue
+					}
+					feet = *space.DistanceFeet
+				} else if !e.within5(a.ID, held.ID) {
+					// Nothing says how far apart a foe and an ally are but that.
+					continue
+				}
+				if a.HP <= 0 && !a.Player || e.Away(a.ID) || e.Away(held.ID) || e.Parted(a.ID, held.ID) {
+					c.Incapacitated = true
+				}
+				return c, feet, true
 			}
 			return srd521.Conditions{}, 0, false
 		})

@@ -103,6 +103,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err != nil {
 		return err
 	}
+	if err := settleShapes(ctx, r.tx, r.campaignID, encounter); err != nil {
+		return err
+	}
 	if slices.ContainsFunc(encounter.Allies(), func(a combat.EncounterActor) bool {
 		return a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Animated()
 	}) {

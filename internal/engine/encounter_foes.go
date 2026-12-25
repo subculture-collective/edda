@@ -79,7 +79,11 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		summon = &bond
 	}
 	space := t.Space
-	return combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Horse: t.Horse, Space: &space, Bandit: t.Bandit, Beast: t.Beast, Foe: t.Foe, Tactic: t.Tactic, Summon: summon}, Incapacitated: t.KnockOut.Live()}, nil
+	start := combat.FoeStart{Actor: foe, Facts: combat.FoeFacts{Horse: t.Horse, Space: &space, Bandit: t.Bandit, Beast: t.Beast, Foe: t.Foe, Tactic: t.Tactic, Summon: summon}, Incapacitated: t.KnockOut.Live()}
+	if t.Shape != nil {
+		start.StartShape(*t.Shape)
+	}
+	return start, nil
 }
 
 // turnOrderNote lists the encounter's turn order with each initiative total.

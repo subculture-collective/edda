@@ -26,8 +26,8 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&pc.Stats, &pc.Level, &pc.HP, &pc.MaxHP, &pc.Experience); err != nil {
 		return false, err
 	}
-	if pc.HP <= 0 {
-		return false, nil
+	if pc.HP <= 0 || game.InBeastShape(pc.Stats) {
+		return false, nil // a Beast can't cast
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaignID)
 	if err != nil {

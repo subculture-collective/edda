@@ -42,6 +42,9 @@ type ReactionTrigger struct {
 	TargetID      uuid.UUID `json:"target_id"`
 	WeaponID      uuid.UUID `json:"weapon_id"`
 	SpaceRevision string    `json:"space_revision"`
+	// Form is set instead of a weapon for a player in a Beast's shape: the entry of
+	// the form's attack.
+	Form string `json:"form,omitempty"`
 	// Flee says the NPC follows Command's Flee: after the decision it keeps
 	// moving away, not one step.
 	Flee bool `json:"flee,omitempty"`

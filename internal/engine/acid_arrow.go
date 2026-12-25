@@ -89,13 +89,16 @@ type creatureDamageTarget struct {
 	summon      *srd521.Summon
 	// resting says a knocked-out creature's Short Rest is running.
 	resting bool
+	// shape is the Beast that a Polymorph makes of it: block is then the Beast's, and
+	// its Hit Points take the damage first.
+	shape *srd521.Polymorphed
 }
 
 func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter) (*creatureDamageTarget, error) {
 	var hp int
 	var resting bool
-	var stored, target, coatingRaw, dragonRaw, summonRaw []byte
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'srd521_draconic_spirit',properties->'`+srd521.SummonKey+`',COALESCE(properties#>>'{`+srd521.KnockOutKey+`,rest}'='`+srd521.KnockOutResting+`',false) FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &dragonRaw, &summonRaw, &resting); err != nil {
+	var stored, target, coatingRaw, dragonRaw, summonRaw, properties []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'srd521_draconic_spirit',properties->'`+srd521.SummonKey+`',COALESCE(properties#>>'{`+srd521.KnockOutKey+`,rest}'='`+srd521.KnockOutResting+`',false),properties FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &dragonRaw, &summonRaw, &resting, &properties); err != nil {
 		return nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
@@ -136,7 +139,15 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon, summon: summon, resting: resting}, nil
+	shape := game.CreatureShape(properties)
+	if shape != nil {
+		form, err := shape.Shape()
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		foe, block, summon = nil, &form.Monster, nil
+	}
+	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon, summon: summon, resting: resting, shape: shape}, nil
 }
 
 func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
@@ -210,18 +221,22 @@ func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaign
 }
 
 func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damageType string, damage int, encounter *combat.Encounter) (int, int, error) {
-	hp := t.hp
-	var err error
+	if strikeOn(ctx, creatureID).landed() {
+		return 0, 0, nil
+	}
+	if damage == 0 {
+		return t.hp, 0, nil
+	}
+	dealt := damage
+	damage, err := t.absorb(ctx, tx, campaignID, creatureID, damage, encounter)
+	if err != nil {
+		return 0, 0, err
+	}
+	absorbed, hp := dealt-damage, t.hp
 	// A melee hit that knocks the creature out leaves it at 1 Hit Point,
 	// neither dead nor saved by its own traits, and discards the rest of its
 	// damage. The attack goes on as if it had dropped (applyKnockOut).
 	knockOut := knocksOut(ctx, creatureID, hp, damage)
-	if knockOut.landed() {
-		return 0, 0, nil
-	}
-	if damage == 0 {
-		return hp, 0, nil
-	}
 	// Damage interrupts a Short Rest.
 	if t.resting {
 		if err := interruptKnockOut(ctx, tx, campaignID, creatureID); err != nil {
@@ -284,7 +299,7 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 	if err == nil {
 		err = game.HurtHeld(ctx, tx, campaignID, creatureID)
 	}
-	return hp, damage, err
+	return hp, absorbed + damage, err
 }
 
 // confirmAcidArrow rolls the attack, applies the immediate damage, spends the
