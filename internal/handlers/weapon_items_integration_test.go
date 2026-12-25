@@ -368,6 +368,20 @@ func TestIntegrationNamedWeaponCleaves(t *testing.T) {
 	}
 }
 
+// Enlarge's d4 is in a Cleave's second hit too.
+func TestIntegrationEnlargedCleave(t *testing.T) {
+	f, second := newPackTable(t)
+	f.exec(`UPDATE player_characters SET stats=stats||'{"srd521_size":"medium"}' WHERE id=$1`, f.actor)
+	greataxe := f.equip("greataxe", "Greataxe") // in hand first, so that it grows too
+	f.drinks(f.potion(srd521.PotionOfGrowthID, "standard"))
+	result := f.act(srd521.MartialAttack, greataxe.String()+"+cleave-"+second.String(), f.target, 15, 6, 2, 14, 5, 3)
+	hit := receiptAs[srd521.AttackReceipt](t, result)
+	if hit.Enlarge == nil || hit.Enlarge.Taken != 2 || hit.Mastery == nil || hit.Mastery.Cleave == nil || hit.Mastery.Cleave.Damage != 5+3 ||
+		f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100-9-2 || f.number(`SELECT hp FROM npcs WHERE id=$1`, second) != 100-5-3 || !strings.Contains(result.Narrative, "Enlarge adds 3 (1d4) to the damage: 5 to 8.") {
+		t.Fatalf("cleave: %+v %s", hit, result.Narrative)
+	}
+}
+
 // A hit that waits for Savage Attacker's choice gets the weapon's magic when it
 // is made, and a miss that a roll choice turns into a hit gets it then: with the
 // die of the grip the attack was made with.

@@ -845,6 +845,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		if player.Size != "" {
 			beast.TargetSize = player.Size // a spell or a trait gave the player another
 		}
+		beast.TargetSize = encounter.SizeNow(player.ID, beast.TargetSize)
 		attack, err = srd521.ResolveBeastAttack(beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane, NoCritical: target.NoCritical}, dice)
 	case encounter.Foe != nil:
 		if encounter.Foe.Shape() != nil {
@@ -864,7 +865,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if !opportunity {
 		encounter.EndRun()
 	}
-	if err := enfeebleDamage(encounter, npc.ID, attack, dice); err != nil {
+	if err := alterDamage(encounter, npc.ID, attack, dice); err != nil {
 		return nil, 0, err
 	}
 	attack.TargetID = player.ID.String()
@@ -1037,9 +1038,12 @@ func foeRollEffects(encounter *combat.Encounter, attacker uuid.UUID, strength bo
 	}
 }
 
-// enfeebleDamage takes Ray of Enfeeblement's d8 from the damage roll of a hit
-// by a creature that failed its save.
-func enfeebleDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd521.AttackReceipt, dice srd521.Dice) error {
+// alterDamage changes the damage of a creature's hit as spells on the creature do:
+// Enlarge adds a d4, Reduce takes one off, and Ray of Enfeeblement takes off a d8.
+func alterDamage(encounter *combat.Encounter, attacker uuid.UUID, attack *srd521.AttackReceipt, dice srd521.Dice) error {
+	if err := srd521.ApplyResize(attack, encounter.ResizedBy(attacker), dice); err != nil {
+		return err
+	}
 	if !encounter.Enfeebled(attacker) {
 		return nil
 	}

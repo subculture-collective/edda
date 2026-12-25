@@ -153,6 +153,7 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if size, err = target.TargetSize(); err != nil {
 			return nil, ErrActionRefresh
 		}
+		size = encounter.SizeNow(target.ID, size)
 	}
 	if err := encounter.PlayerAttackRoll(true, false); err != nil {
 		return nil, ErrActionRefresh
@@ -183,6 +184,9 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		attack, err := srd521.ResolveWildShapeAttack(shape, actionID, a.ID, size, ac, facts, foe.IsProne(), dice)
 		if err != nil {
 			return nil, ErrActionRefresh
+		}
+		if err := srd521.ApplyResize(attack, encounter.ResizedBy(pc.ID), dice); err != nil {
+			return nil, err
 		}
 		encounter.SpendAdvantageAgainst(target.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)

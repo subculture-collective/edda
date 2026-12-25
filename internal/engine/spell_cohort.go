@@ -170,7 +170,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// priorCasts is how many times an Augury or Divination was cast since the
 	// caster's last Long Rest, before this casting.
-	reduceResisted := false
+	resizeResisted, resizeFrom := false, ""
 	priorCasts := 0
 	// Moving Hunter's Mark keeps its cast, duration and concentration.
 	if plan.Choice == srd521.CohortMove {
@@ -273,28 +273,30 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				casting.Concentration.RecipientIDs = append(casting.Concentration.RecipientIDs, t.ID.String())
 			}
 		case srd521.EnlargeReduceSpell:
+			if plan.Story != nil {
+				break // The storyteller plays an object.
+			}
 			if len(targets) != 1 {
 				return nil, ErrActionRefresh
 			}
-			if plan.Choice == srd521.ReduceChoice && first.ResizeUnwilling {
-				if first.Kind != "character" || first.ID == pc.ID {
-					return nil, ErrActionRefresh
-				}
+			if first.ResizeUnwilling {
 				saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, first.ID, "constitution", first.Cover, srd521.SpellSaveDC(sheet), encounter)
 				if err != nil {
 					return nil, err
 				}
-				if !saver.Character {
+				if first.ID == pc.ID || !saver.Character && saver.Defense == nil {
 					return nil, ErrActionRefresh
 				}
 				saved, err := saver.Save.Roll(dice)
 				if err != nil {
 					return nil, err
 				}
-				r.ReduceSave = &saved
-				reduceResisted = saved.Success
+				if saver.Character { // A creature's numbers stay secret.
+					r.ReduceSave = &saved
+				}
+				resizeResisted, resizeFrom = saved.Success, saver.from()
 			}
-			if reduceResisted {
+			if resizeResisted {
 				casting.Concentration = nil
 			} else {
 				casting.Concentration.RecipientIDs = []string{first.ID.String()}
@@ -558,8 +560,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmRanger(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
-	case spell.ID == srd521.EnlargeReduceSpell && reduceResisted:
-		result(first, "succeeds on the Constitution saving throw; Reduce has no effect.")
+	case resizeResisted:
+		result(first, fmt.Sprintf("%s%s; %s has no effect", saveWord(true, "constitution"), resizeFrom, map[bool]string{true: "Reduce", false: "Enlarge"}[plan.Choice == srd521.ReduceChoice]))
 	case srd521.IsListSelfSpell(spell.ID):
 		result(game.CohortTarget{ID: pc.ID, Name: pc.Name}, guardiansOutcome(pc, encounter))
 		if plan.Choice == srd521.GuardiansSpare {
@@ -567,7 +569,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				result(t, "is spared: the spirits leave it alone")
 			}
 		}
-	case srd521.IsBuffSpell(spell.ID):
+	case srd521.IsBuffSpell(spell.ID) && plan.Story == nil:
 		if err := confirmBuff(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, dice); err != nil {
 			return nil, err
 		}

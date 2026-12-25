@@ -26,7 +26,7 @@ func init() {
 		srd521.ProtectionFromPoisonSpell: "A creature you touch, for 1 hour: the Poisoned condition on it ends, and it has Advantage on saving throws to avoid or end the Poisoned condition and Resistance to Poison damage. Other conditions stay. Edda’s limit: yourself and your own characters.",
 		srd521.FlySpell:                  "A willing creature you touch (one more for each slot level above 3) has a Fly Speed of 60 feet and can hover for up to 10 minutes of concentration. A declared altitude triggers a fall when the last source of flight ends. Edda’s limit: yourself and your own characters.",
 		srd521.GaseousFormSpell:          "A willing creature you touch (one more for each slot level above 3) is a cloud of mist, with everything it wears and carries, for up to 1 hour of concentration. It only moves with a Fly Speed of 10 feet and can hover. It has Resistance to Bludgeoning, Piercing and Slashing damage, Immunity to Prone and Advantage on Strength, Dexterity and Constitution saving throws. It can't talk, use or drop objects, attack or cast spells. The spell ends on a creature that drops to 0 Hit Points or takes a Magic action to end it. Edda’s limit: yourself and your own characters.",
-		srd521.EnlargeReduceSpell:        "Enlarge or Reduce one visible character of verified size within 30 feet for 1 minute of concentration. Enlarge grants Strength Advantage and +1d4 physical hit damage; Reduce imposes Strength Disadvantage and −1d4 physical hit damage (minimum 1). An explicitly unwilling co-owned character makes a Constitution save against Reduce; success has no effect. Willing creatures make no save. Unsupported NPC and object targets remain unavailable. Edda’s limit: yourself and your own characters.",
+		srd521.EnlargeReduceSpell:        "A creature or an object you can see within 30 feet is one size larger or smaller for up to 1 minute of concentration, with everything it wears and carries. An unwilling creature makes a Constitution saving throw. Enlarged, it has Advantage on Strength checks and saving throws and its hits deal 1d4 more damage; reduced, it has Disadvantage on them and its hits deal 1d4 less, minimum 1. A dropped or thrown weapon has its own size again.",
 		srd521.AlterSelfSpell:            "Self only, V/S, concentration up to one hour. Choose one form: a cosmetic same-size, same-basic-shape appearance with unchanged statistics; underwater breathing and a Swim Speed equal to Speed; or claws, fangs, horns, or hooves that make Unarmed Strikes use the spellcasting ability, 1d6, and the stated damage type. Change form with a later Magic action without a slot.",
 	} {
 		cohortRules[id] = text
@@ -48,25 +48,13 @@ func prepareBuff(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 		return "", nil
 	}
-	willing := srd521.FlightSpell(spell.ID) || spell.ID == srd521.SpiderClimbSpell || spell.ID == srd521.MageArmorSpell || spell.ID == srd521.EnlargeReduceSpell && plan.Choice != srd521.ReduceChoice
-	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: willing, visible: spell.ID == srd521.EnlargeReduceSpell}, lock)
+	willing := srd521.FlightSpell(spell.ID) || spell.ID == srd521.SpiderClimbSpell || spell.ID == srd521.MageArmorSpell
+	found, err := readCohortCharacters(ctx, database, campaign, pc, cohortNeeds{rangeFeet: rangeFeet, willing: willing}, lock)
 	if err != nil {
 		return "", err
 	}
 	for _, t := range append([]CohortTarget{self}, found...) {
-		if spell.ID == srd521.EnlargeReduceSpell && plan.Choice == srd521.ReduceChoice && t.Kind == "character" {
-			var stored map[string]json.RawMessage
-			if json.Unmarshal(t.Raw, &stored) != nil {
-				continue
-			}
-			facts, ok := parseSpellTarget(stored[spellTargetKey], pc.ID, pc.CurrentLocationID, false)
-			if !ok || facts.Willing == nil {
-				continue
-			}
-			t.ResizeUnwilling = !*facts.Willing
-		}
-		_, resizes := srd521.ResizedCreature(srd521.CharacterSize(t.Raw), plan.Choice)
-		if t.HP > 0 && (spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(t.Raw)) && (spell.ID != srd521.EnlargeReduceSpell || resizes) {
+		if t.HP > 0 && (spell.ID != srd521.MageArmorSpell || srd521.WearsNoArmor(t.Raw)) {
 			plan.Targets = append(plan.Targets, t)
 		}
 	}
@@ -118,8 +106,8 @@ func SpellInvisibility(ctx context.Context, database statedb.DBTX, campaign, act
 }
 
 // MarkSpellInvisible sets each player actor's Invisible condition from a live
-// Invisibility spell, and the live ward spells of the player and its allies.
-// They are read again every time, never saved.
+// Invisibility spell, the live ward spells of the player and its allies, and the live
+// Enlarge or Reduce on anyone. They are read again every time, never saved.
 func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) error {
 	if encounter == nil || encounter.Status != "active" {
 		return nil
@@ -131,7 +119,12 @@ func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uui
 			return err
 		}
 	}
+	resized, err := resizedCreatures(ctx, database, campaign, now)
+	if err != nil {
+		return err
+	}
 	for i, a := range encounter.Actors {
+		encounter.Actors[i].Resized = resized[a.ID]
 		if !a.Player && !a.Ally {
 			continue
 		}
@@ -146,6 +139,9 @@ func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uui
 			return err
 		}
 		encounter.Actors[i].SpellInvisible = source
+		if encounter.Actors[i].Resized, err = ResizeOn(ctx, database, campaign, a.ID, now); err != nil { // Or a potion's.
+			return err
+		}
 	}
 	return nil
 }
@@ -231,7 +227,7 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if len(enlarged) > 0 {
 		c := enlarged[0].Concentration
 		if size, ok := srd521.ResizedCreature(sheet.Size, c.Choice); ok {
-			sheet.Size = size
+			sheet.Size, sheet.ResizedBy = size, c.ID
 			if c.Choice == srd521.ReduceChoice {
 				sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.LiveReduce, Label: "Reduced: Strength checks and saves have Disadvantage; physical hits deal 1d4 less damage", SourceID: srd521.EnlargeSource})
 			} else {

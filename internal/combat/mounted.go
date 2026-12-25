@@ -106,7 +106,8 @@ func (e *Encounter) spendMount(kind string) error {
 			m.Rider = uuid.Nil
 			m.Controlled = false
 		} else {
-			if m.Rider != uuid.Nil {
+			// A ride goes on when Enlarge or Reduce changes the rider or the horse.
+			if m.Rider != uuid.Nil || srd521.SizeRank(e.SizeNow(horse.ID, horse.Size)) <= srd521.SizeRank(e.SizeNow(rider.ID, rider.Size)) {
 				return unavailable
 			}
 			m.Horse, m.Rider, m.OriginalInitiative = horse.ID, rider.ID, horse.Initiative

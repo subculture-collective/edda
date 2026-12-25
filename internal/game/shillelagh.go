@@ -40,3 +40,16 @@ func CreatureSize(properties []byte, bandit *srd521.BanditProfile, beast *srd521
 	_ = json.Unmarshal(properties, &stored)
 	return MartialTarget{Bandit: bandit, Beast: beast, targetFacts: stored.Target}.TargetSize()
 }
+
+// creatureSizeNow is CreatureSize with the live Enlarge or Reduce on the creature.
+func creatureSizeNow(ctx context.Context, db statedb.DBTX, campaign, id uuid.UUID, properties []byte) (string, error) {
+	size, err := CreatureSize(properties, nil, nil)
+	if err != nil {
+		return "", err
+	}
+	now, err := ReadSpellClock(ctx, db, campaign)
+	if err != nil {
+		return "", err
+	}
+	return resizedNow(ctx, db, campaign, id, size, now)
+}

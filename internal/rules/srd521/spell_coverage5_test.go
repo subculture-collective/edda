@@ -211,7 +211,7 @@ func TestEnlargeAddsOneD4OnlyToAHit(t *testing.T) {
 
 func TestEnlargeConcentrationNamesOneWillingRecipient(t *testing.T) {
 	spell, _ := CohortSpellByID(EnlargeReduceSpell)
-	if !spell.ChoiceRequired() || len(spell.Choices()) != 2 || spell.Choices()[0].ID != EnlargeChoice || spell.Choices()[1].ID != ReduceChoice {
+	if !spell.ChoiceRequired() || len(spell.Choices()) != 4 || spell.Choices()[0].ID != EnlargeChoice || spell.Choices()[1].ID != ReduceChoice {
 		t.Fatalf("Enlarge/Reduce needs both options: %+v", spell.Choices())
 	}
 	if _, choice, ok := ParseCohortEntry("enlarge-reduce:enlarge"); !ok || choice != EnlargeChoice {

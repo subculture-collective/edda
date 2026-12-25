@@ -768,7 +768,7 @@ level needs a check with the caster's own spellcasting ability (DC 10 plus the s
 It also ends [lasting spells and a spell's hold on a creature](#dispel-magic-on-lasting-spells).
 
 **Not done.** Dispel Magic can't end an area such as a Wall of Fire in a fight.
-Enlarge/Reduce's Enlarge option is in the [fifth wave](#fifth-wave-sorcerer-spell-items-2151) and its Reduce option under [Bounded Reduce](#bounded-reduce); Counterspell's player trigger
+Enlarge/Reduce has [its own section](#enlargereduce); Counterspell's player trigger
 (#1277, #1278) is its own window.
 
 ### Shield (#1399)
@@ -863,7 +863,7 @@ reach the isolated fixtures.
 | Spell | Resolves as |
 |---|---|
 | Detect Thoughts (2, Bard, Sorcerer, Wizard) | Concentration up to 1 minute, a Copper Piece from the caster's recorded coins (not used up). The cast is Sense Thoughts: it senses whether thoughts of creatures that know a language or are telepathic are within 30 feet. It reads `srd521_sense` NPC rows with `sense: "thoughts"`, `kind` `language` or `telepathy` (`none` is not sensed), `distance_feet` and a `barrier`: `none`, or `<material>:<inches>`. One foot of stone, dirt or wood, one inch of metal and any thin lead block it; 1 inch of wood does not. An unreadable barrier is not guessed. The receipt says how many creatures, never which, where, or what they think, and the preview discloses nothing. `detect-thoughts:sense` senses again with a Magic action and no slot, while the Concentration lasts. Ending the Concentration ends the sensing and nothing else. [Read Thoughts and probing a mind](gm-rulings.md#detect-thoughts-private-surface-reading) use answers the owner writes. Outside encounters only. |
-| Enlarge/Reduce (2, Bard, Druid, Sorcerer, Wizard), Enlarge option | One willing character the caster sees within 30 feet (the caster or its owner's other characters), Concentration up to 1 minute. A character's size is the trusted `srd521_size` fact; without it, or at Gargantuan, the character is not offered, so a size is never inferred. The sheet then lists the next size category (`size`, `enlarged_by`). While it lasts: Advantage on Strength checks and Strength saving throws (`ResolveCheck` reads the sheet; Dexterity and attack rolls get nothing), and a weapon attack or Unarmed Strike hit deals an extra 1d4 in the attack's own damage type (doubled on a Critical Hit; a separate part, so a miss deals nothing and Resistance applies to each part). Thrown weapons and ammunition get the die too. A spell attack is not a weapon. Ability scores are unchanged. [Bounded Reduce](#bounded-reduce) covers the Reduce option and an unwilling character's Constitution save. Another creature or an object can't be the target; encounter actor sizes are not changed; Flurry of Blows strikes do not add the die. |
+| Enlarge/Reduce (2, Bard, Druid, Sorcerer, Wizard) | A creature or an object within 30 feet grows or shrinks by one size, with Concentration for up to 1 minute. See [Enlarge/Reduce](#enlargereduce). |
 
 ### Slow's turn limits (#1402)
 
@@ -2158,5 +2158,48 @@ Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `arcane_spells_wave1_integration_test.go`, `buff_state_test.go`, `buff_state_integration_test.go`, `arcane_spells_wave3_test.go`, `arcane_spells_wave3_integration_test.go`, `paladin_spells_wave3_test.go`, `paladin_wave3_integration_test.go`, `ranger_spells_test.go`, `ranger_spells_wave2_test.go`, `ranger_cohort_test.go`, `ranger_spells_integration_test.go`, `ranger_spells_wave2_integration_test.go`, `warlock_spells_test.go`, `warlock_spells_integration_test.go`, `spell_coverage_test.go`, `spell_coverage_integration_test.go`, `spell_coverage2_test.go`, `spell_coverage2_integration_test.go`, `spell_coverage3_test.go`, `spell_coverage3_integration_test.go`, `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`, `spell_coverage5_test.go`, `sorcerer_spells_wave2_integration_test.go`,
 `tui/spell_test.go` and `frontend/tests/browser/spell-cohort.spec.ts`.
 
-### Bounded Reduce
-The same Enlarge/Reduce casting owner supports Reduce on a visible character of explicitly known size within 30 feet. The caster and consenting co-owned characters need no saving throw. A known co-owned character explicitly ruled unwilling makes its actual Constitution saving throw; success spends the cast's slot but establishes no resize or new Concentration effect. Failure reduces size one category for the active cast, imposes Disadvantage on Strength checks and saving throws, and subtracts 1d4 from successful weapon or Unarmed Strike hit damage (minimum one), not spell or miss damage. The saving throw operands remain in the private action receipt. NPC and object targets are unavailable; melded/dropped/thrown gear lifecycle is the separate #1309 source.
+### Enlarge/Reduce
+(#1309) `internal/rules/srd521/spell_coverage5.go`, `internal/game/resize_spell.go`,
+`internal/combat/resized.go`. The entries are `enlarge-reduce:enlarge`,
+`enlarge-reduce:reduce`, `enlarge-reduce:enlarge-object` and `enlarge-reduce:reduce-object`.
+Each needs Concentration and lasts up to 1 minute.
+
+- **Whom it changes.** The caster, or a creature the caster sees within 30 feet: another
+  character, a creature the storyteller has ruled on, a foe, and in a fight a creature on the
+  caster's side. A Blinded caster can only choose itself. A creature that is Tiny can't shrink
+  and a Gargantuan one can't grow. A character's size is the recorded `srd521_size`; a
+  character without one isn't offered.
+- **The save.** The caster and willing creatures make none. Anyone else makes a Constitution
+  saving throw, and a success spends the slot without any effect. Foes count as unwilling. A
+  creature's own numbers aren't shown.
+- **Size.** Rules that depend on size read the changed one, such as those for pushing and
+  Trip, grappling and dragging, carrying, Arcane Hand, Resilient Sphere, Telekinesis and a
+  Vorpal Sword. To mount, the mount must be larger than the rider as both are now. A ride
+  under way goes on.
+- **Strength.** Enlarge gives Advantage on Strength checks and Strength saving throws, and
+  Reduce gives Disadvantage. Other rolls stay as they are.
+- **Damage.** A hit with a weapon or an Unarmed Strike deals 1d4 more (2d4 on a Critical Hit),
+  or 1d4 less down to a minimum of 1. This includes Flurry of Blows, Cleave's second hit,
+  thrown weapons, ammunition and the attacks of Wild Shape and Polymorph. Spell attacks don't
+  change. Edda counts any Bludgeoning, Piercing or Slashing attack of a stat block as a weapon
+  attack.
+- **Gear.** What a character wears and carries when the spell takes hold changes with it, and is
+  listed in `srd521_resized_gear`. Whatever leaves the character has its own size again: a
+  thrown weapon or a piece of ammunition after its hit or miss, or something dropped. Things
+  picked up later never change. The preview says when a weapon didn't change size.
+- **Objects.** An object that nobody wears or carries is a [story spell](#story-spells): the
+  storyteller says whether the caster sees it within 30 feet and how big it is now, and is
+  reminded of it for as long as the spell lasts.
+- **Told.** The storyteller's notes name every creature the spell holds.
+
+Limits:
+
+- A foe's thrown weapons aren't followed, because Edda doesn't count them. All its hits change
+  for as long as the spell lasts.
+- Edda doesn't know which piece of a stack leaves first. It takes the changed ones first.
+- Edda has no rule for the room a grown creature needs. The storyteller decides that.
+
+Tests: `resize_test.go`, `spell_coverage5_test.go`, `combat/mounted_test.go`,
+`resize_spell_integration_test.go`, `reduce_creature_integration_test.go`,
+`reduce_unwilling_integration_test.go`, `sorcerer_spells_wave2_integration_test.go` and
+`TestIntegrationEnlargedCleave`.

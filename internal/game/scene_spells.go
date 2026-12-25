@@ -72,7 +72,7 @@ func SpentScene(spell, choice string) string {
 	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
 		return areaMoveKey
 	}
-	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject {
+	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject || srd521.ResizesObject(choice) {
 		return storyRulingKey
 	}
 	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {

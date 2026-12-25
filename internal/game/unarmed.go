@@ -77,8 +77,8 @@ func (t MartialTarget) PhysicalSaves() (map[string]int, error) {
 }
 
 // Sizes returns the player's and the target's sizes for a Grapple or Shove.
-// The player's comes from the target facts' "actor_size" or a Beast profile's
-// declared target size; a Human is Medium or Small, which no record states.
+// The player's comes from the target facts' "actor_size", a Beast profile's
+// declared target size or the character's own record.
 // The target's comes from its "size" fact, or a stat block with only one size.
 // Missing or conflicting facts need a ruling.
 func (t MartialTarget) Sizes() (actor, target string, err error) {
@@ -96,6 +96,9 @@ func (t MartialTarget) Sizes() (actor, target string, err error) {
 			return "", "", clarify
 		}
 		actor = t.Beast.TargetSize
+	}
+	if actor == "" {
+		actor = t.actorSize
 	}
 	block, err := t.statBlock()
 	if err != nil {
@@ -275,7 +278,7 @@ func unarmedTargetReason(encounter *combat.Encounter, player uuid.UUID, target M
 	if err != nil {
 		return err.Error()
 	}
-	actorSize = GrapplerSize(encounter, player, actorSize)
+	actorSize, targetSize = encounter.SizeNow(player, GrapplerSize(encounter, player, actorSize)), encounter.SizeNow(target.ID, targetSize)
 	if ok, err := srd521.UnarmedSizeAllows(actorSize, targetSize); err != nil {
 		return err.Error()
 	} else if !ok {

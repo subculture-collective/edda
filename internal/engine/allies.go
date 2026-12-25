@@ -302,7 +302,7 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	if encounter.Active().ID == attacker {
 		encounter.EndRun()
 	}
-	if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
+	if err := alterDamage(encounter, attacker, attack, dice); err != nil {
 		return nil, err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)

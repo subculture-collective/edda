@@ -225,13 +225,13 @@ func holdOrFinishHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			return attack, fmt.Sprintf("%s attack against %s: %s (total %d). Savage Attacker: you rolled the weapon's damage dice twice, %s and %s. Choose which roll to use; no damage has applied yet.", weapon.Name, target.Name, attack.Outcome, attack.Total, joinFaces(rolls[0].Dice), joinFaces(rolls[1].Dice)), nil
 		}
 	}
-	return finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, attack, dice)
+	return finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, entry, weapon, options, attack, dice)
 }
 
 // finishWeaponAttack carries a rolled weapon hit through its damage riders,
 // its damage and the weapon's mastery. A Savage Attacker choice resumes here
-// once the player has chosen the roll to use.
-func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, weapon srd521.Weapon, options srd521.WeaponOptions, attack *srd521.AttackReceipt, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
+// once the player has chosen the roll to use. entry is the weapon attack's own.
+func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, target *game.MartialTarget, entry string, weapon srd521.Weapon, options srd521.WeaponOptions, attack *srd521.AttackReceipt, dice srd521.Dice) (*srd521.AttackReceipt, string, error) {
 	active := encounter != nil && encounter.Status == "active"
 	own := active && encounter.Active().ID == pc.ID
 	if own && !options.OutsideAttack() {
@@ -269,13 +269,16 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, "", err
 		}
 	}
-	if srd521.ReduceAppliesToHit(sheet, attack.Outcome) {
+	// A weapon has its own size again after its owner dropped or threw it.
+	item, _, _ := srd521.ParseWeaponEntry(entry)
+	resized := srd521.HasResized(pc.Stats, sheet.ResizedBy, item)
+	if resized && srd521.ReduceAppliesToHit(sheet, attack.Outcome) {
 		if err := srd521.ApplyReduceDamage(sheet, attack, dice); err != nil {
 			return nil, "", ErrActionRefresh
 		}
 	}
 	// An enlarged weapon deals an extra 1d4 on a hit (Enlarge).
-	if srd521.EnlargeAppliesToHit(sheet, attack.Outcome) {
+	if resized && srd521.EnlargeAppliesToHit(sheet, attack.Outcome) {
 		if err := srd521.ApplyEnlargeDamage(sheet, attack, dice); err != nil {
 			return nil, "", err
 		}
@@ -518,7 +521,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Cleave is a choice: without a named second creature it does nothing.
 	// Nick only changes how the Light property's extra attack is paid.
 	if mastery != "" && mastery != srd521.MasteryNick && !options.NoMastery && (mastery != srd521.MasteryCleave || options.Cleave != "") {
-		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options, request.ActionID, dice); err != nil {
+		if err := applyMastery(ctx, tx, campaignID, pc, prepared, sheet, weapon, mastery, attack, encounter, target, active, live, options, resized, request.ActionID, dice); err != nil {
 			return nil, "", err
 		}
 		if options.TacticalMaster != "" {
@@ -562,7 +565,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 // applyMastery applies the weapon's mastery property to the resolved attack.
 // active says the attack was made in an encounter; live that the encounter is
 // still running after its damage.
-func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, options srd521.WeaponOptions, actionID uuid.UUID, dice srd521.Dice) error {
+func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, mastery string, attack *srd521.AttackReceipt, encounter *combat.Encounter, target *game.MartialTarget, active, live bool, options srd521.WeaponOptions, resized bool, actionID uuid.UUID, dice srd521.Dice) error {
 	if mastery == srd521.MasterySap {
 		srd521.ApplySap(attack, active)
 		if attack.Mastery.Applied && live {
@@ -598,7 +601,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		m.Effect = name + " has no effect outside an encounter."
 	case mastery == srd521.MasteryCleave:
 		// The first creature dropping does not stop Cleave.
-		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, options, actionID, dice)
+		return applyCleave(ctx, tx, campaignID, pc, prepared, sheet, weapon, m, encounter, target, options, resized, actionID, dice)
 	case !live:
 		m.Effect = name + " has no effect: the creature is down."
 	case mastery == srd521.MasteryPush:
@@ -607,7 +610,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			m.Effect = "Push needs the creature's size: " + err.Error()
 			break
 		}
-		if ok, _ := srd521.PushSizeAllows(size); !ok {
+		if ok, _ := srd521.PushSizeAllows(encounter.SizeNow(target.ID, size)); !ok {
 			m.Effect = "Push moves only a Large or smaller creature."
 			break
 		}
@@ -750,7 +753,7 @@ func cunningEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		case err != nil:
 			e.Note = label + " needs the creature's size: " + err.Error()
 			return nil
-		case !slices.Contains([]string{"tiny", "small", "medium", "large"}, size):
+		case !slices.Contains([]string{"tiny", "small", "medium", "large"}, encounter.SizeNow(target.ID, size)):
 			e.Note = label + " works only on a Large or smaller creature."
 			return nil
 		case foe.Prone:
@@ -871,7 +874,7 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	encounter.CloseSavage()
 	prepared.PoisonersKit = window.PoisonersKit
-	attack, text, err := finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, weapon, options, window.Attack, dice)
+	attack, text, err := finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, window.Entry, weapon, options, window.Attack, dice)
 	if err != nil {
 		return nil, "", err
 	}
@@ -885,6 +888,11 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 // one-minute battlefield search. The preview read the stacks under the same lock.
 func spendWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, item string, weapon srd521.Weapon, prepared *game.StoredAction, encounter *combat.Encounter, active bool) error {
 	actorID := pc.ID
+	if weapon.Thrown && !active {
+		if err := game.LetGo(ctx, tx, campaignID, actorID, item, 1); err != nil {
+			return err
+		}
+	}
 	if weapon.Thrown && active {
 		id, err := uuid.Parse(item)
 		if err != nil {
@@ -948,6 +956,9 @@ func recoverWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	var actors []uuid.UUID
 	for _, a := range encounter.Actors {
 		if a.Player {
+			if err := game.PickedUp(ctx, tx, campaignID, a.ID); err != nil {
+				return false, err
+			}
 			actors = append(actors, a.ID)
 		}
 	}

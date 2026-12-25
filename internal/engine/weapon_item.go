@@ -66,7 +66,7 @@ func rollWeaponItem(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, weapon
 	if srd521.SeversAt(attack) {
 		// A creature whose size is unknown is not known to be too big.
 		size, _ := target.TargetSize()
-		if hit.severs = srd521.Beheads(kind, size, target.ImmuneTo("slashing")); !hit.severs {
+		if hit.severs = srd521.Beheads(kind, encounter.SizeNow(target.ID, size), target.ImmuneTo("slashing")); !hit.severs {
 			srd521.ApplyVorpal(attack)
 		}
 	}
@@ -222,7 +222,8 @@ func (h *weaponItemHit) save(ctx context.Context, tx pgx.Tx, campaignID uuid.UUI
 	}
 	if actor := encounterActor(encounter, h.target.ID); actor != nil {
 		save.AutoFail = actor.Conditions.AutoFailsSave(ability)
-		save.Disadvantage = actor.TakeStaggered() || ability == "strength" && encounter.Enfeebled(h.target.ID) || encounter.CursedSave(h.target.ID, ability)
+		save.Disadvantage = actor.TakeStaggered() || ability == "strength" && encounter.Enfeebled(h.target.ID) || encounter.Weakened(h.target.ID, ability) || encounter.CursedSave(h.target.ID, ability)
+		save.Advantage = save.Advantage || encounter.Strengthened(h.target.ID, ability)
 		save.Bane = encounter.BaneOn(h.target.ID)
 	}
 	roll, err := save.Roll(dice)

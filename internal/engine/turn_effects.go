@@ -630,7 +630,7 @@ func confirmEnsnaringStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	if err != nil || saver.Defense == nil {
 		return false, cmpErr(err)
 	}
-	saver.Save.Advantage = srd521.EnsnaringAdvantage(size)
+	saver.Save.Advantage = saver.Save.Advantage || srd521.EnsnaringAdvantage(encounter.SizeNow(target.ID, size))
 	saved, err := saver.Save.Resolve(dice)
 	if err != nil {
 		return false, err

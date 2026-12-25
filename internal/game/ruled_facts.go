@@ -128,8 +128,8 @@ func statBlockFacts(caster, location uuid.UUID, space combat.Space, willing bool
 }
 
 // encounterTargetProfile writes the encounter's stat block facts about a
-// creature in the shape of its target facts, with its size when the stat block
-// has only one.
+// creature in the shape of its target facts. Of the sizes that the stat block
+// allows, the creature has the largest.
 func encounterTargetProfile(facts combat.FoeFacts, sizes []string) ([]byte, error) {
 	out := map[string]any{}
 	switch {
@@ -139,11 +139,11 @@ func encounterTargetProfile(facts combat.FoeFacts, sizes []string) ([]byte, erro
 		out["profile"], out["beast"] = facts.Beast.Profile(), facts.Beast
 	case facts.Foe != nil:
 		out["profile"], out["foe"] = srd521.FoeProfile, facts.Foe
-	case len(sizes) != 1:
+	case len(sizes) == 0:
 		return nil, nil
 	}
-	if len(sizes) == 1 {
-		out["size"] = sizes[0]
+	if len(sizes) > 0 {
+		out["size"] = srd521.LargestSize(sizes)
 	}
 	return json.Marshal(out)
 }

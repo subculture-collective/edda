@@ -33,7 +33,7 @@ func repellingBlast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet 
 	if err != nil {
 		return "; Repelling Blast needs the creature's size, which is not known, so it isn't pushed", nil
 	}
-	if ok, err := srd521.PushSizeAllows(size); err != nil || !ok {
+	if ok, err := srd521.PushSizeAllows(encounter.SizeNow(creature, size)); err != nil || !ok {
 		return "; Repelling Blast can't push a creature of its size", nil
 	}
 	moved := encounter.MasteryPush(srd521.RepellingBlastFeet)
@@ -133,7 +133,7 @@ func eldritchSmiteProne(target *game.MartialTarget, encounter *combat.Encounter,
 		return " Eldritch Smite: the creature is down, so it isn't knocked Prone."
 	case err != nil:
 		return " Eldritch Smite needs the creature's size, which is not known, so it isn't knocked Prone."
-	case !srd521.EldritchSmiteProneSize(size):
+	case !srd521.EldritchSmiteProneSize(encounter.SizeNow(target.ID, size)):
 		return " Eldritch Smite can't knock a Gargantuan creature Prone."
 	case slices.ContainsFunc(target.ConditionImmunities(), func(c string) bool { return strings.EqualFold(c, "prone") }):
 		return " Eldritch Smite: the creature can't be knocked Prone."

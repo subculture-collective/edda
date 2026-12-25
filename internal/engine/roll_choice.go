@@ -126,7 +126,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			if srd521.StudiedAttacksOpens(sheet, attack.Outcome) {
 				encounter.StudyMiss(creature.ID)
 			}
-			attack, text, err = finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, creature, weapon, options, attack, dice)
+			attack, text, err = finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, creature, window.Entry, weapon, options, attack, dice)
 		}
 		if err != nil {
 			return nil, "", "", "", err

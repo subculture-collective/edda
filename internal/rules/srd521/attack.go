@@ -55,6 +55,9 @@ type AttackReceipt struct {
 	// Enlarge is the extra 1d4 an enlarged weapon or Unarmed Strike dealt on a
 	// hit (spell_coverage5.go), in the attack's own damage type.
 	Enlarge *ExtraDamage `json:"enlarge,omitempty"`
+	// Resized is what Enlarge or Reduce on a foe or an ally changed about the damage of
+	// its hit. It is included in Damage.
+	Resized *ResizedDamage `json:"resized,omitempty"`
 	// MinorElementals is the extra Acid, Cold, Fire or Lightning damage a hit
 	// inside a live Conjure Minor Elementals Emanation dealt, a separate damage
 	// instance.
@@ -442,6 +445,13 @@ func (r *AttackReceipt) RollNote() string {
 	}
 	if e := r.Enfeebled; e != nil {
 		note = strings.TrimSpace(fmt.Sprintf("%s Ray of Enfeeblement subtracted %d (1d8) from the damage: %d to %d.", note, e.Die, e.Before, e.After))
+	}
+	if c := r.Resized; c != nil {
+		does := "Enlarge adds %s (1d4) to the damage: %d to %d."
+		if c.Choice == ReduceChoice {
+			does = "Reduce subtracts %s (1d4) from the damage: %d to %d."
+		}
+		note = strings.TrimSpace(note + " " + fmt.Sprintf(does, strings.ReplaceAll(strings.Trim(fmt.Sprint(c.Dice), "[]"), " ", " and "), c.Before, c.After))
 	}
 	return note
 }
