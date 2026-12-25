@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 278,
-   "unavailable": 7,
-   "partial": 54
+   "supported": 282,
+   "unavailable": 5,
+   "partial": 52
   },
   "mechanic_keys": {
-   "unavailable": 44,
-   "supported": 882,
-   "partial": 194
+   "unavailable": 30,
+   "supported": 905,
+   "partial": 185
   }
  },
  "deduplication": {
@@ -449,8 +449,7 @@
    "F01",
    "F02",
    "F03",
-   "F04",
-   "F09"
+   "F04"
   ],
   "note": "Gate #279 cannot qualify a spell until every owner below is done. Closing #277 establishes no playable support.",
   "blocked_by_tracker": 2349,
@@ -647,23 +646,6 @@
    "pages": [
     120,
     161
-   ]
-  },
-  {
-   "item": "F09",
-   "title": "Resolve the storm and hazard spells",
-   "scope": "Blade Barrier, Call Lightning, Storm of Vengeance, Tsunami, Wall of Thorns and Heat Metal need placed hazards with turn-by-turn damage.",
-   "records": [
-    "srd-5.2.1:content/spells/call-lightning",
-    "srd-5.2.1:content/spells/storm-of-vengeance",
-    "srd-5.2.1:content/spells/tsunami",
-    "srd-5.2.1:content/spells/heat-metal"
-   ],
-   "pages": [
-    114,
-    139,
-    165,
-    171
    ]
   }
  ],
@@ -1945,26 +1927,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/list_spells.go:CallLightningSpell"
+     "internal/rules/srd521/list_spells.go:CallLightningSpell",
+     "internal/game/storm_spells.go:underStorm",
+     "internal/game/storm_spells.go:sceneBuilder.stormArea"
     ],
     "tests": [
      "internal/rules/srd521/list_spells_test.go:TestListSpellDamage",
-     "internal/rules/srd521/list_spells_test.go:TestListSpellRepeats"
+     "internal/rules/srd521/list_spells_test.go:TestListSpellRepeats",
+     "internal/rules/srd521/storm_spells_test.go:TestLightningFromAStorm"
     ],
     "integration": [
-     "internal/handlers/list_spells_integration_test.go:TestIntegrationCallLightning"
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationCallLightning",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationCallLightningInAStorm",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationCallLightningWithoutAStorm"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The extra 1d10 under a storm already in the sky is not played."
-   ],
-   "owners": [
-    {
-     "item": "F09",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 114
   },
   {
@@ -6132,29 +6110,33 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/save_spells.go:HeatedGear"
+     "internal/rules/srd521/save_spells.go:HeatedGear",
+     "internal/game/heat_object.go:readHeatRuling",
+     "internal/game/heat_object.go:sceneBuilder.heatObject",
+     "internal/game/heat_object.go:prepareHeatObject",
+     "internal/game/heat_object.go:SaveHeated",
+     "internal/engine/heat_object.go:confirmHeatObject",
+     "internal/combat/save_spells.go:Encounter.Seared",
+     "internal/combat/encounter.go:Encounter.PlayerAttackFrom"
     ],
     "tests": [
      "internal/rules/srd521/save_spells_test.go:TestHeatedGear",
      "internal/rules/srd521/save_spells_test.go:TestMetalGearIsInTheTables",
      "internal/rules/srd521/save_spells_test.go:TestSaveSpellsScale",
-     "internal/combat/save_spells_test.go:TestHeatMetalOnTheEncounter"
+     "internal/combat/save_spells_test.go:TestHeatMetalOnTheEncounter",
+     "internal/rules/srd521/save_spells_test.go:TestSearedChecks",
+     "internal/combat/save_spells_test.go:TestSearedPlayerAttacksWithDisadvantage",
+     "internal/game/heat_object_test.go:TestHeatPlan"
     ],
     "integration": [
      "internal/handlers/save_spells_integration_test.go:TestIntegrationHeatMetal",
-     "internal/handlers/save_spells_integration_test.go:TestIntegrationHeatMetalArmor"
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationHeatMetalArmor",
+     "internal/handlers/heat_object_integration_test.go:TestIntegrationHeatMetalObjectInAFight",
+     "internal/handlers/heat_object_integration_test.go:TestIntegrationHeatMetalObjectOutsideAFight",
+     "internal/handlers/heat_object_integration_test.go:TestIntegrationHeatMetalObjectBurnsItsCaster"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only a metal weapon or armor that the creature's stat block lists can be heated."
-   ],
-   "owners": [
-    {
-     "item": "F09",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 139
   },
   {
@@ -10530,13 +10512,43 @@
     "terrain.storm-of-vengeance-gusts",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F09",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/storm_spells.go:HasTurns",
+     "internal/rules/srd521/storm_spells.go:SpellTurn",
+     "internal/rules/srd521/storm_spells.go:ZoneRuleAt",
+     "internal/rules/srd521/storm_spells.go:passTurn",
+     "internal/game/storm_spells.go:prepareNextTurn",
+     "internal/game/storm_spells.go:sceneBuilder.stormArea",
+     "internal/game/storm_spells.go:CohortPlan.turnOption",
+     "internal/engine/storm_spells.go:storm.comes",
+     "internal/engine/storm_spells.go:confirmNextTurn",
+     "internal/engine/storm_spells.go:emanationRun.stormTurnStart",
+     "internal/rules/srd521/storm_spells.go:StormTurnOf",
+     "internal/rules/srd521/storm_spells.go:Thunderstruck",
+     "internal/combat/storm.go:Encounter.StormWind",
+     "internal/combat/storm.go:Encounter.Shoots",
+     "internal/combat/storm.go:Encounter.foeReach",
+     "internal/game/storm_spells.go:StormTargets",
+     "internal/engine/storm_spells.go:storm.rains",
+     "internal/engine/storm_spells.go:deafens"
+    ],
+    "tests": [
+     "internal/rules/srd521/storm_spells_test.go:TestStormOfVengeance",
+     "internal/rules/srd521/storm_spells_test.go:TestTheNextTurnOfASpell",
+     "internal/combat/storm_test.go:TestNobodyShootsInAStormsWind",
+     "internal/combat/storm_test.go:TestAFoeDrawsItsSwordInAStormsWind",
+     "internal/combat/storm_test.go:TestABanditDrawsItsSwordInAStormsWind"
+    ],
+    "integration": [
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationStormOfVengeanceInAFight",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationStormOfVengeanceUnderItsCaster",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationStormOfVengeanceOutsideAFight",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationStormOfVengeanceEnds"
+    ]
+   },
+   "status": "supported",
    "source_page": 165
   },
   {
@@ -11272,13 +11284,40 @@
     "cast.one-minute",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F09",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/storm_spells.go:HasTurns",
+     "internal/rules/srd521/storm_spells.go:SpellTurn",
+     "internal/rules/srd521/storm_spells.go:ZoneRuleAt",
+     "internal/rules/srd521/storm_spells.go:passTurn",
+     "internal/game/storm_spells.go:prepareNextTurn",
+     "internal/game/storm_spells.go:sceneBuilder.stormArea",
+     "internal/game/storm_spells.go:CohortPlan.turnOption",
+     "internal/engine/storm_spells.go:storm.comes",
+     "internal/engine/storm_spells.go:confirmNextTurn",
+     "internal/engine/storm_spells.go:emanationRun.stormTurnStart",
+     "internal/rules/srd521/storm_spells.go:WaveDamage",
+     "internal/rules/srd521/storm_spells.go:WaveHeight",
+     "internal/combat/storm.go:Encounter.Sweep",
+     "internal/engine/storm_spells.go:storm.rolls",
+     "internal/engine/storm_spells.go:storm.swamps",
+     "internal/engine/storm_spells.go:emanationRun.waveReaches",
+     "internal/engine/storm_spells.go:emanationRun.waveTurnEnd",
+     "internal/engine/storm_spells.go:emanationRun.swims"
+    ],
+    "tests": [
+     "internal/rules/srd521/storm_spells_test.go:TestTsunami",
+     "internal/rules/srd521/storm_spells_test.go:TestTheNextTurnOfASpell",
+     "internal/combat/storm_test.go:TestTheWaveSweepsACreatureAlong"
+    ],
+    "integration": [
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationTsunamiInAFight",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationTsunamiAroundItsCaster",
+     "internal/handlers/storm_spells_integration_test.go:TestIntegrationTsunamiOutsideAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 171
   },
   {
@@ -12003,13 +12042,11 @@
    "owners": []
   },
   "action.magic-repeat-bolt": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "call-lightning"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "action.magic-repeat-or-change-effect": {
    "status": "supported",
@@ -12124,13 +12161,11 @@
    "owners": []
   },
   "area.bolt-5-feet-of-point": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "call-lightning"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "area.cone-15": {
    "status": "supported",
@@ -12178,13 +12213,11 @@
    "owners": []
   },
   "area.cylinder-cloud-60-radius-10-tall": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "call-lightning"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "area.earthquake-difficult-terrain": {
    "status": "supported",
@@ -12722,8 +12755,7 @@
     1901,
     1902,
     1931,
-    1422,
-    "F09"
+    1422
    ]
   },
   "cast.plant-growth-casting-time-choice": {
@@ -13000,13 +13032,11 @@
    "owners": []
   },
   "check.tsunami-swim": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tsunami"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "check.web-escape": {
    "status": "partial",
@@ -13479,7 +13509,6 @@
     1880,
     1605,
     1606,
-    "F09",
     "F01",
     1614,
     1894,
@@ -13723,7 +13752,6 @@
     1827,
     949,
     "F02",
-    "F09",
     "F03",
     944,
     1594,
@@ -14188,13 +14216,11 @@
    ]
   },
   "condition.storm-of-vengeance-deafened": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "condition.suggestion-charmed": {
    "status": "supported",
@@ -14724,22 +14750,18 @@
    "owners": []
   },
   "damage.call-lightning": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "call-lightning"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.call-lightning-existing-storm": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "call-lightning"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.chain-lightning": {
    "status": "partial",
@@ -15141,13 +15163,11 @@
    "owners": []
   },
   "damage.heat-metal": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "heat-metal"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.hellish-rebuke": {
    "status": "supported",
@@ -15523,49 +15543,39 @@
    "owners": []
   },
   "damage.storm-of-vengeance-acid": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.storm-of-vengeance-cold": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.storm-of-vengeance-hail": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.storm-of-vengeance-lightning": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.storm-of-vengeance-thunder": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.sunbeam": {
    "status": "supported",
@@ -15615,22 +15625,18 @@
    ]
   },
   "damage.tsunami-appear": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tsunami"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.tsunami-moving-wall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tsunami"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "damage.vampiric-touch": {
    "status": "supported",
@@ -16726,13 +16732,11 @@
    "owners": []
   },
   "environment.outdoor-storm-control": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "call-lightning"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "environment.strong-wind-ends": {
    "status": "supported",
@@ -17800,13 +17804,11 @@
    "owners": []
   },
   "movement.tsunami-wall": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tsunami"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "movement.wall-of-thorns": {
    "status": "supported",
@@ -18753,13 +18755,11 @@
    "owners": []
   },
   "save.constitution-storm-of-vengeance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "save.construct-disadvantage": {
    "status": "supported",
@@ -18817,7 +18817,6 @@
     "wall-of-thorns"
    ],
    "owners": [
-    "F09",
     "F03",
     "F02"
    ]
@@ -18879,13 +18878,11 @@
    "owners": []
   },
   "save.dexterity-storm-of-vengeance-lightning": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "save.dominate-person-repeat-on-damage": {
    "status": "supported",
@@ -18967,13 +18964,11 @@
    "owners": []
   },
   "save.heat-metal-drop-object": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "heat-metal"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "save.hideous-laughter-repeat": {
    "status": "supported",
@@ -19135,15 +19130,13 @@
    "owners": []
   },
   "save.strength-half": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "control-water",
     "tsunami",
     "wind-wall"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "save.strength-once-per-turn": {
    "status": "partial",
@@ -19162,13 +19155,11 @@
    "owners": []
   },
   "save.strength-tsunami": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tsunami"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "save.sunburst-repeat": {
    "status": "partial",
@@ -19511,7 +19502,6 @@
    ],
    "owners": [
     "F03",
-    "F09",
     1880,
     "F02"
    ]
@@ -20623,13 +20613,11 @@
    ]
   },
   "terrain.storm-of-vengeance-gusts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "storm-of-vengeance"
    ],
-   "owners": [
-    "F09"
-   ]
+   "owners": []
   },
   "terrain.web": {
    "status": "partial",

@@ -438,6 +438,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmCommand(ctx, tx, campaignID, pc, plan.Choice, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.DivineWordSpell:
 		return confirmDivineWord(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case plan.Heat != nil:
+		return confirmHeatObject(ctx, tx, campaignID, pc, plan, encounter, request, r, dc, dice)
 	case spell.ID == srd521.HeatMetalSpell:
 		return confirmHeatMetal(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dc, dice)
 	case spell.ID == srd521.CalmEmotionsSpell:
@@ -1071,7 +1073,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		if plan.Choice == srd521.CohortRepeat || srd521.MovesArea(plan.Choice) {
 			slot = plan.RepeatSlot
 		}
-		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, slot, dice); err != nil {
+		// Lightning called from a storm that is there already strikes harder.
+		extra := 0
+		if plan.Storm {
+			extra = srd521.StormBonusDice
+		}
+		if rolls, err = srd521.RollAreaDamageWith(spell, plan.Level, slot, extra, dice); err != nil {
 			return err
 		}
 		// Dragon's Breath deals the type its cast chose.
@@ -1102,6 +1109,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	// it reached them, and holding those that hold on to something fixed under Reverse
 	// Gravity.
 	var bound, holding []uuid.UUID
+	// struck are the results of those that the thunder of a Storm of Vengeance deafens, and
+	// whether each is a character.
+	struck := map[int]bool{}
 	if area.Ability != "" && len(rolls) > 0 {
 		for _, t := range ruled.Creatures {
 			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, t.Cover, dc, encounter)
@@ -1223,8 +1233,37 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 				entry.Outcome += "; it becomes a frozen statue until it thaws"
 			}
+			if !ok && !h.Killed && spell.ID == srd521.StormOfVengeanceSpell {
+				struck[len(r.Results)] = saver.Character
+			}
 			r.Results = append(r.Results, entry)
 		}
+	}
+	// A caster in its own area can lose its Concentration to the damage.
+	broke := false
+	if r.After != nil && slices.ContainsFunc(ruled.Creatures, func(t game.CohortTarget) bool { return t.ID == pc.ID }) {
+		lasts, err := concentrates(ctx, tx, campaignID, pc.ID, r.After.ID)
+		if err != nil {
+			return err
+		}
+		if !lasts {
+			broke, r.After = r.After.Spell == spell.ID, nil
+		}
+	}
+	for i := range r.Results {
+		character, deaf := struck[i]
+		if !deaf || broke {
+			continue
+		}
+		id, err := uuid.Parse(r.Results[i].TargetID)
+		if err != nil || r.After == nil {
+			return ErrActionRefresh
+		}
+		note, err := deafens(ctx, tx, campaignID, id, character, r.After, encounter, dice)
+		if err != nil {
+			return err
+		}
+		r.Results[i].Outcome += note
 	}
 	if area.Condition != "" && area.ConditionSeconds == 0 && !area.Lasting && !area.UntilStart {
 		if err := applyAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, ruled, encounter, request, r, dc, dice); err != nil {
@@ -1334,6 +1373,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Thunderwave", Outcome: fmt.Sprintf("a thunderous boom is heard within %d feet of you", srd521.ThunderwaveBoomFeet)})
 	}
+	if broke {
+		// Nothing stays of a spell whose Concentration broke as it struck.
+		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: "ends at once: you lose your Concentration"})
+		return nil
+	}
 	if spell.ID == srd521.SunbeamSpell {
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Sunbeam", Outcome: fmt.Sprintf("a line of sunlight 5 feet wide and 60 feet long streaks from you, and until the spell ends you shed sunlight: Bright Light %d feet and Dim Light %d feet beyond", srd521.SunbeamLightFeet, srd521.SunbeamLightFeet)})
 	}
@@ -1411,6 +1455,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: listAreaOutcome(encounter, plan)})
 	case srd521.FlamingSphereSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: sphereOutcome(plan)})
+	case srd521.StormOfVengeanceSpell, srd521.TsunamiSpell:
+		if spell.ID == srd521.TsunamiSpell && ruled.Ruling.Storm == nil {
+			return ErrActionRefresh
+		}
+		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: stormOutcome(ruled, spell.ID)})
 	case srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: waitingOutcome(plan, r.SlotLevel)})
 	case srd521.FreezingSphereSpell:
@@ -1454,6 +1503,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		if spell.ID == srd521.ReverseGravitySpell {
 			zone.Top, zone.Spared = *ruled.Ruling.Top, holding
+		}
+		if srd521.HasTurns(spell.ID) {
+			zone.Stage = 1
 		}
 		encounter.Zone = zone
 	case spell.ID == srd521.IceStormSpell:
@@ -1565,6 +1617,10 @@ func endZone(e *combat.Encounter) {
 	// So do Black Tentacles' tentacles.
 	if e.Zone != nil && e.Zone.Spell == srd521.BlackTentaclesSpell {
 		e.EndSource(srd521.BlackTentaclesSource)
+	}
+	// Whoever a Storm of Vengeance deafened hears again.
+	if e.Zone != nil && e.Zone.Spell == srd521.StormOfVengeanceSpell {
+		e.EndSource(srd521.StormSource)
 	}
 	// Whoever the conjured spirit holds is free when it vanishes, and the bead
 	// explodes when its spell ends (explodeBead).

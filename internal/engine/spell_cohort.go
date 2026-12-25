@@ -239,6 +239,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 					fixture.Area.Spared = append(fixture.Area.Spared, t.ID.String())
 				}
 			}
+		case srd521.CallLightningSpell:
+			if fixture.Area != nil && plan.Choice != srd521.CohortRepeat {
+				fixture.Area.Storm = plan.Storm
+			}
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
@@ -564,6 +568,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case plan.Choice == srd521.HoldGlobe || srd521.GlobeUse(plan.Choice):
 		if err := confirmGlobe(ctx, tx, campaignID, pc, &envelope.Build, plan, first, encounter, r, dice); err != nil {
+			return nil, err
+		}
+	case plan.Choice == srd521.NextTurn:
+		if err := confirmNextTurn(ctx, tx, campaignID, pc, sheet, plan, encounter, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.MovesArea(plan.Choice):

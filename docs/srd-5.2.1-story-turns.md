@@ -447,6 +447,33 @@ somebody new joins the fight.
 
 The rules are in [the spell notes](spell-cohort.md#holy-ground).
 
+## Storms, waves and red-hot metal
+
+Druids cast **Storm of Vengeance** and **Tsunami**, which do something else on each of your
+later turns.
+
+1. Say where the cloud or the wave appears, and how high the wave is. **Ask the storyteller**
+   who is there, then cast the spell.
+2. In a fight the next turn of the spell comes by itself when your turn starts. Outside one,
+   choose **Let 6 seconds pass, to the storm's next turn** or **Let 6 seconds pass while the
+   wave rolls on**.
+3. On the storm's third turn six bolts of lightning strike. Before that, choose whom they
+   hit.
+
+You can stand under your own storm. It spares nobody.
+
+**Call Lightning** deals 1d10 more with every bolt if you cast it outdoors in a storm. The
+storyteller says whether you do.
+
+**Heat Metal** works on any metal object that you can see within 60 feet, in a fight or
+outside one. Choose **Heat another metal object you can see**, name it, and ask the
+storyteller who touches it. They all burn. Whoever holds it saves or drops it, and whoever
+keeps it has Disadvantage until your next turn. Later in that minute you can burn them again
+without another slot.
+
+The rules are in the spell notes: [storms and waves](spell-cohort.md#storm-of-vengeance-and-tsunami)
+and [red-hot objects](spell-cohort.md#heat-metal-on-any-object).
+
 ## Spells you direct
 
 Control Water, Faithful Hound and Project Image go on doing something after you cast them,

@@ -70,6 +70,10 @@ func SpentScene(spell, choice string) string {
 		if choice == srd521.BeadTouch {
 			return beadTouchKey
 		}
+	case srd521.HeatMetalSpell:
+		if choice == srd521.HeatObject || choice == srd521.CohortRepeat {
+			return heatRulingKey
+		}
 	}
 	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
 		return areaMoveKey
@@ -212,6 +216,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.geas()
 	case srd521.HeldAsks(spell.ID, s.Choice):
 		return b.heldForm(s, spell)
+	case s.Choice == srd521.HeatObject, spell.ID == srd521.HeatMetalSpell && s.Choice == srd521.CohortRepeat:
+		return b.heatObject(s.Choice == srd521.CohortRepeat)
 	case spell.ID == srd521.MeldStoneSpell:
 		return b.stone(s.Choice), nil
 	case spell.ID == srd521.LocateAnimalsOrPlants && s.Choice != "":

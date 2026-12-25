@@ -44,7 +44,11 @@ func (e *Encounter) BanditTurn() (int, *srd521.BanditProfile, error) {
 	closed := 0
 	for _, a := range m.Actions {
 		if a.ID == "light-crossbow" {
-			if closed, _, err = e.Approach(a.Attack.Range); err != nil {
+			reach := a.Attack.Range
+			if e.blown(a) {
+				reach = 5
+			}
+			if closed, _, err = e.Approach(reach); err != nil {
 				return 0, nil, err
 			}
 		}
@@ -58,6 +62,9 @@ func (e *Encounter) banditWeapon() *srd521.BanditProfile {
 	for _, id := range []string{"scimitar", "light-crossbow"} {
 		profile := *e.Bandit
 		profile.ActionID = id
+		if _, a, err := profile.Record(); err == nil && e.blown(a) {
+			continue
+		}
 		if e.armed(e.npc().ID, id) && BanditAttack(&profile, e.Space) == nil {
 			return &profile
 		}

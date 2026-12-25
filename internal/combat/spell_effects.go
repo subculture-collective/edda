@@ -30,6 +30,9 @@ type SpellZone struct {
 	Anchor string `json:"anchor,omitempty"`
 	Round  int    `json:"round,omitempty"`
 	Turn   int    `json:"turn,omitempty"`
+	// Stage is the turn of a spell that does something else on each of them
+	// (srd521.HasTurns): 1 on the turn it was cast.
+	Stage int `json:"stage,omitempty"`
 	// DC is the caster's spell save DC, which a creature restrained by the
 	// zone's webs must beat to break free. It is never shown.
 	DC int `json:"dc,omitempty"`
@@ -145,7 +148,7 @@ func (e *Encounter) HeldTrue(id uuid.UUID) bool {
 
 // Rule is the zone spell's obscurement, terrain and save triggers.
 func (z *SpellZone) Rule() srd521.ZoneRule {
-	r, _ := srd521.ZoneRuleFor(z.Spell)
+	r, _ := srd521.ZoneRuleAt(z.Spell, z.Stage)
 	return r
 }
 

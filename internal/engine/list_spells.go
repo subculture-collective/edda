@@ -29,6 +29,9 @@ func listAreaOutcome(encounter *combat.Encounter, plan *game.CohortPlan) string 
 	in := "; ruled in it: " + plan.Area.Names()
 	switch plan.Spell.ID {
 	case srd521.CallLightningSpell:
+		if plan.Storm {
+			return "lightning from the storm around you strikes the ruled point and everything within 5 feet of it, with 1d10 more damage" + in
+		}
 		return "lightning strikes the ruled point and everything within 5 feet of it" + in
 	case srd521.CloudkillSpell:
 		return fmt.Sprintf("a %d-foot-radius Sphere of poisonous fog, Heavily Obscured, stays for up to 10 minutes and rolls %d feet away from you at the start of each of your turns", *ruling.Size, srd521.DriftFeet) + in

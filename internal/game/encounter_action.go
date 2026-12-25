@@ -325,7 +325,7 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := ruleAskedCheck(ctx, database, campaign, pc, result); err != nil {
 			return nil, err
 		}
-		if err := armorCheckNote(ctx, database, campaign, pc, intent, result); err != nil {
+		if err := armorCheckNote(ctx, database, campaign, pc, intent, encounter, result); err != nil {
 			return nil, err
 		}
 		if err := bindMissileClock(ctx, database, campaign.ID, result, lock); err != nil {
@@ -1044,7 +1044,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					if weapon.Ranged() || weapon.Thrown {
 						option.ReachFeet = weapon.Range.LongFeet
 					}
-					_, spatialErr = WeaponSpace(target.Space, weapon, true)
+					if _, spatialErr = WeaponSpace(target.Space, weapon, true); spatialErr == nil && active {
+						spatialErr = encounter.Shoots(weapon, target.ID)
+					}
 				}
 				// A creature ruled inside a Heavily Obscured area can't be seen.
 				unseen := spatialErr == nil && active && encounter.Unseen(target.ID)

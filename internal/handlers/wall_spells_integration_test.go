@@ -56,7 +56,9 @@ func (s sceneTable) near(feet int, names ...string) {
 	s.t.Helper()
 	here := game.SceneAnswers{"here": names, "distance_feet": {strconv.Itoa(feet)}}
 	for _, name := range names {
-		here[s.block(name)] = []string{"Wight"}
+		if name != "Ash" {
+			here[s.block(name)] = []string{"Wight"}
+		}
 	}
 	s.must(s.answer(s.form(companySubject), here))
 }

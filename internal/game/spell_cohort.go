@@ -219,6 +219,12 @@ type CohortPlan struct {
 	// Form describes the Beast a Polymorph gives, and the creatures it can't turn.
 	Form []string
 	Area *CohortArea
+	// Storm says that a Call Lightning's caster is outdoors in a storm, and Turn is the turn
+	// that a spell with srd521.HasTurns comes to.
+	Storm bool
+	Turn  int
+	// Heat is the metal object of the player's own words that a Heat Metal heats.
+	Heat *HeatPlan
 	// Struck are the creatures that save at once because a live area moved onto them.
 	Struck   []CohortTarget
 	Teleport *Teleport
@@ -2888,6 +2894,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
 	}
+	if plan.Storm || plan.Turn > 0 {
+		revision = append(revision, plan.Storm, plan.Turn)
+	}
 	if item != nil {
 		revision = append(revision, item)
 	}
@@ -2896,6 +2905,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	if plan.Held != nil {
 		revision = append(revision, plan.Held)
+	}
+	if plan.Heat != nil {
+		revision = append(revision, plan.Heat)
 	}
 	if plan.ArcaneHand != nil {
 		revision = append(revision, plan.ArcaneHand)
@@ -3250,6 +3262,12 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if spell.ID == srd521.EarthquakeSpell && plan.Area != nil {
 		preview.Options = append(preview.Options, plan.quakeOption())
 	}
+	if plan.Heat != nil {
+		preview.Options = append(preview.Options, plan.Heat.option(max(intent.SlotLevel, plan.RepeatSlot), srd521.SpellSaveDC(sheet)))
+	}
+	if plan.Storm {
+		preview.Options = append(preview.Options, "You are outdoors in a storm: each bolt deals 1d10 more.")
+	}
 	if choice == srd521.HoldGlobe {
 		preview.Options = append(preview.Options, holdOption(srd521.SpellSaveDC(sheet), intent.SlotLevel))
 	}
@@ -3288,6 +3306,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		}
 		switch choice {
+		case srd521.NextTurn:
+			if plan.Turn > 0 {
+				preview.Options = []string{plan.turnOption(casting.Concentration.SaveDCFor(spell.ID, srd521.SpellSaveDC(sheet)))}
+			}
 		case srd521.BeadExplode, srd521.BeadTouch:
 			preview.Options = plan.beadOptions(sheet)
 		case srd521.ThrowGlobe, srd521.GiveGlobe, srd521.DropGlobe, srd521.TakeGlobe:

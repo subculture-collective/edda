@@ -37,7 +37,7 @@ func (e *Encounter) FoeTurn() (int, string, error) {
 	if e.Foe == nil {
 		return 0, "", fmt.Errorf("explicit roster foe required")
 	}
-	reach, err := e.Foe.FoeReach()
+	reach, err := e.foeReach()
 	if err != nil {
 		return 0, "", err
 	}
@@ -80,7 +80,7 @@ func (e *Encounter) FoeAttackNow() string {
 		if rider, _ := e.Foe.Rider(id); rider != nil && held.Has(rider.Condition) {
 			continue
 		}
-		if _, a, err := e.Foe.FoeAttack(id); err == nil && (e.Space.Behind == nil || a.Attack.Kind != "melee") && srd521.FoeAttackLegal(a, *e.Space.DistanceFeet) {
+		if _, a, err := e.Foe.FoeAttack(id); err == nil && (e.Space.Behind == nil || a.Attack.Kind != "melee") && srd521.FoeAttackLegal(a, *e.Space.DistanceFeet) && !e.blown(a) {
 			return id
 		}
 	}

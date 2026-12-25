@@ -176,6 +176,9 @@ type CharacterSheet struct {
 	// Wards are the live Foresight, Mind Blank, Heroes' Feast and Holy Aura on
 	// the character. Capabilities says what they do.
 	Wards Wards `json:"-"`
+	// Seared says that the character still holds or wears the metal that a Heat Metal burned
+	// it with: Disadvantage on ability checks.
+	Seared bool `json:"-"`
 	// RaiseDeadPenalty is the penalty a revived character takes on every D20
 	// Test until its Long Rests remove it.
 	RaiseDeadPenalty int `json:"raise_dead_penalty,omitempty"`

@@ -82,6 +82,9 @@ func (e *Encounter) PlayerWeaponAttack(w srd521.Weapon, extra ...string) (srd521
 	if err != nil {
 		return facts, sources, err
 	}
+	if err := e.Shoots(w, e.npc().ID); err != nil {
+		return facts, sources, err
+	}
 	r := srd521.WeaponRangeAt(w, *e.Space.DistanceFeet, !e.npc().IsIncapacitated())
 	if r.Reason != "" {
 		return facts, sources, fmt.Errorf("%s", r.Reason)
