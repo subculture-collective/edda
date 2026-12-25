@@ -94,7 +94,7 @@ func wakeCharacter(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, m game.St
 	if err != nil {
 		return nil, "", err
 	}
-	if err := guarded(ctx, tx, `UPDATE player_characters SET hp=max_hp,stats=jsonb_set(jsonb_set(stats-'srd521_gentle_repose'-'`+srd521.SpeakDeadTargetKey+`'-'`+srd521.ResurrectionKey+`'-'`+game.SuffocationKey+`','{srd521,armor}','"none"'::jsonb),'{srd521,shield}','false'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, who, campaign); err != nil {
+	if err := guarded(ctx, tx, `UPDATE player_characters SET hp=max_hp,stats=jsonb_set(jsonb_set(stats-'srd521_gentle_repose'-'`+srd521.SpeakDeadTargetKey+`'-'`+srd521.ResurrectionKey+`'-'`+game.SuffocationKey+`'`+game.ClearedBody+`,'{srd521,armor}','"none"'::jsonb),'{srd521,shield}','false'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, who, campaign); err != nil {
 		return nil, "", err
 	}
 	if err := errors.Join(

@@ -1563,7 +1563,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable(err.Error())
 		}
 		facts.PactWeapon, facts.SpellAbility = result.PactWeapon, result.attackSpell(sheet, intent.EntryID)
-		sources = append(sources, sheet.ArmorWeaponAttack(&facts, weapon)...)
+		sources = append(sources, sheet.HinderWeaponAttack(&facts, weapon)...)
 		if view.Multi() {
 			p.Options = append(p.Options, "Attack roll notes below are for "+view.FocusFoe().Name+".")
 		}

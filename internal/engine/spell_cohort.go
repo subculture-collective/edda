@@ -1106,7 +1106,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		raising := spell.ID == srd521.RaiseDeadSpell
 		consumed := "revives with 1 Hit Point; no missing body part is restored. One diamond consumed"
-		cleared := `-'srd521_death'-'srd521_gentle_repose'-'` + srd521.SpeakDeadTargetKey + `'`
+		cleared := `-'srd521_death'-'srd521_gentle_repose'-'` + srd521.SpeakDeadTargetKey + `'` + game.ClearedBody
 		if raising {
 			consumed = "returns to life with 1 Hit Point; its mortal wounds close, the poisons it died with are neutralized and no missing body part is restored. One diamond consumed"
 			cleared += `-'` + srd521.ResurrectionKey + `'`

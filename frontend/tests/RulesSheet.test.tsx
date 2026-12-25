@@ -97,3 +97,12 @@ it('shows the saved starting assignment only when supplied by the server', () =>
   rerender(<RulesSheet sheet={sheet} />);
   expect(screen.queryByText(summary)).toBeNull();
 });
+
+it('shows what a return from the dead still costs, and what it cost the caster', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ const { rerender } = render(<RulesSheet sheet={sheet} />);
+ expect(screen.queryByText(/Back from the dead/)).not.toBeInTheDocument();
+ rerender(<RulesSheet sheet={{ ...sheet, raise_dead_penalty: 3, strain: 'Raising the long dead strained you.' }} />);
+ expect(screen.getByText('Back from the dead: −3 to D20 Tests. Each finished Long Rest takes 1 off.')).toBeVisible();
+ expect(screen.getByText('Raising the long dead strained you.')).toBeVisible();
+});

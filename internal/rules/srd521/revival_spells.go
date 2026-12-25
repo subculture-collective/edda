@@ -1,6 +1,9 @@
 package srd521
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 // Mass Heal, Regenerate, Resurrection and True Resurrection (SRD 5.2.1 PDF pp.
 // 141 and 155-156, 173; adapted, see Attribution): the high-level healing and
@@ -27,11 +30,38 @@ const (
 	ResurrectionMaxSeconds     = 100 * 365 * 86400
 	TrueResurrectionMaxSeconds = 200 * 365 * 86400
 	// ResurrectionTaxSeconds is the age of a death from which Resurrection
-	// strains its caster. Edda plays no such strain, so it refuses that death.
+	// strains its caster. ResurrectionStrainKey holds that until its Long Rest.
 	ResurrectionTaxSeconds       = 365 * 86400
 	ResurrectionDiamondMinGP     = 1000
 	TrueResurrectionDiamondMinGP = 25000
+	ResurrectionStrainKey        = "srd521_resurrection_strain"
 )
+
+// ResurrectionStrain is what a Resurrection of the long dead left on its caster.
+type ResurrectionStrain struct {
+	CastID string `json:"cast_id"`
+}
+
+// applyStrain tells the sheet that such a Resurrection strains the character.
+func applyStrain(sheet *CharacterSheet, stats []byte) error {
+	var strain ResurrectionStrain
+	found, err := strictKey(stats, ResurrectionStrainKey, &strain)
+	if err == nil && found && strain.CastID == "" {
+		err = errors.New("invalid Resurrection strain")
+	}
+	if found {
+		sheet.Strain = "Raising a creature dead a year or longer strained you: until you finish a Long Rest you can't cast spells and have Disadvantage on every D20 Test."
+	}
+	return err
+}
+
+// strained is the strain as a reason for Disadvantage on every D20 Test.
+func (s *CharacterSheet) strained() []string {
+	if s == nil || s.Strain == "" {
+		return nil
+	}
+	return []string{"the strain of Resurrection"}
+}
 
 // RegenerateRecord is one live Regenerate. PaidAt is the campaign second its
 // healing has been given up to. MaxHP is an NPC's maximum, which its row does
@@ -43,12 +73,12 @@ type RegenerateRecord struct {
 	MaxHP  int    `json:"max_hp,omitempty"`
 }
 
-// IsRevivalSpell reports Resurrection or True Resurrection.
+// IsRevivalSpell reports Resurrection, True Resurrection or Reincarnate.
 func IsRevivalSpell(id string) bool {
-	return id == ResurrectionSpell || id == TrueResurrectionSpell
+	return id == ResurrectionSpell || id == TrueResurrectionSpell || id == ReincarnateSpell
 }
 
-// IsRestorationSpell reports one of this file's four spells.
+// IsRestorationSpell reports one of this file's four spells or Reincarnate.
 func IsRestorationSpell(id string) bool {
 	return id == MassHealSpell || id == RegenerateSpell || IsRevivalSpell(id)
 }
@@ -86,7 +116,6 @@ func bodiless(cause string) bool { return cause == DeathByDust || cause == Death
 // was not from old age and the GM's ruling that the spirit is willing.
 // Resurrection also needs a body and a creature that was not Undead; True
 // Resurrection needs neither. Unlike Raise Dead, both restore missing parts.
-// The year's strain of Resurrection is the caller's to refuse.
 func Resurrectable(data []byte, now int, spell string) bool {
 	var death DeathRecord
 	if found, err := strictKey(data, DeathRecordKey, &death); !found || err != nil {

@@ -99,8 +99,8 @@ func TestArmorGivesDisadvantage(t *testing.T) {
 	if result, err := ResolveCheck(fighter, Check{Kind: AbilityCheck, Ability: "dexterity", Skill: "stealth", Enhanced: "live"}, Difficulty{}, one); err != nil || result.PlayerReceipt().Mode != "ordinary" {
 		t.Errorf("cancelled: %v", err)
 	}
-	if fighter.ArmorCastReason() != "" || !strings.Contains(wizard.ArmorCastReason(), "Chain Mail") || !strings.Contains(quiet.ArmorCastReason(), "Leather Armor") {
-		t.Errorf("casting: %q %q %q", fighter.ArmorCastReason(), wizard.ArmorCastReason(), quiet.ArmorCastReason())
+	if fighter.CastReason() != "" || !strings.Contains(wizard.CastReason(), "Chain Mail") || !strings.Contains(quiet.CastReason(), "Leather Armor") {
+		t.Errorf("casting: %q %q %q", fighter.CastReason(), wizard.CastReason(), quiet.CastReason())
 	}
 	if _, against := InitiativeCircumstances(wizard, Conditions{}); !slices.Equal(against, []string{untrained}) {
 		t.Errorf("Initiative: %v", against)
@@ -110,7 +110,7 @@ func TestArmorGivesDisadvantage(t *testing.T) {
 	}
 	// An untrained Shield gives no Armor Class and no other penalty.
 	shield := wear("wizard", "none", true)
-	if shield.Defenses["armor-class"].Value != wear("wizard", "none", false).Defenses["armor-class"].Value || len(shield.ArmorPenalties) != 1 || shield.ArmorCastReason() != "" || len(shield.ArmorDisadvantage("dexterity", "stealth")) != 0 {
+	if shield.Defenses["armor-class"].Value != wear("wizard", "none", false).Defenses["armor-class"].Value || len(shield.ArmorPenalties) != 1 || shield.CastReason() != "" || len(shield.Hindered("dexterity", "stealth")) != 0 {
 		t.Errorf("Shield: %+v %q", shield.Defenses["armor-class"], shield.ArmorPenalties)
 	}
 }
@@ -130,12 +130,12 @@ func TestArmorGivesAttacksDisadvantage(t *testing.T) {
 	// An attack that uses the spellcasting ability is not one with Strength or
 	// Dexterity.
 	facts := IncomingAttack{SpellAbility: "intelligence"}
-	if sources := sheet.ArmorWeaponAttack(&facts, mustWeapon(t, "quarterstaff")); sources != nil || len(facts.Disadvantage) != 0 {
+	if sources := sheet.HinderWeaponAttack(&facts, mustWeapon(t, "quarterstaff")); sources != nil || len(facts.Disadvantage) != 0 {
 		t.Errorf("Shillelagh: %v %+v", sources, facts)
 	}
 	// The reason is added once.
 	facts = IncomingAttack{}
-	if first, second := sheet.ArmorAttack(&facts, "strength"), sheet.ArmorAttack(&facts, "strength"); len(first) != 1 || second != nil || len(facts.Disadvantage) != 1 {
+	if first, second := sheet.HinderAttack(&facts, "strength"), sheet.HinderAttack(&facts, "strength"); len(first) != 1 || second != nil || len(facts.Disadvantage) != 1 {
 		t.Errorf("twice: %v %v %+v", first, second, facts)
 	}
 }
@@ -146,7 +146,7 @@ func TestArmorInWildShape(t *testing.T) {
 	f.build.Features.ArmorClass, f.build.Armor = 0, "plate-armor"
 	f.build.Abilities["strength"] = 10
 	plain := f.sheet()
-	if plain.ArmorCastReason() == "" || len(plain.ArmorPenalties) != 3 {
+	if plain.CastReason() == "" || len(plain.ArmorPenalties) != 3 {
 		t.Fatalf("on foot: %q", plain.ArmorPenalties)
 	}
 	if _, _, _, err := AssumeWildShape(&f.build, plain, nil, "wolf", 100); err != nil {
@@ -154,13 +154,13 @@ func TestArmorInWildShape(t *testing.T) {
 	}
 	sheet := f.sheet()
 	ApplyWildShape(&f.build, sheet, 200)
-	if sheet.Speed.Value != 40 || len(sheet.ArmorPenalties) != 0 || len(sheet.ArmorDisadvantage("dexterity", "stealth")) != 0 {
+	if sheet.Speed.Value != 40 || len(sheet.ArmorPenalties) != 0 || len(sheet.Hindered("dexterity", "stealth")) != 0 {
 		t.Errorf("wolf: Speed %+v, %q", sheet.Speed, sheet.ArmorPenalties)
 	}
 	for now, inForm := range map[int]bool{200: true, 100 + 2*3600: false} {
 		sheet := f.sheet()
 		SetAsideArmorInForm(f.stats(nil), sheet, now)
-		if (len(sheet.ArmorDisadvantage("strength", "")) == 0) != inForm {
+		if (len(sheet.Hindered("strength", "")) == 0) != inForm {
 			t.Errorf("at %d: %q", now, sheet.ArmorPenalties)
 		}
 	}

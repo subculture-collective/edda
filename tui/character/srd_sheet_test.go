@@ -142,3 +142,12 @@ func TestSheetShowsArmorPenalties(t *testing.T) {
 	record.Sheet.ArmorPenalties = nil
 	wantInView(t, record, nil, "Chain Mail gives you")
 }
+
+// The terminal shows what a return from the dead still costs, and what it cost whoever
+// raised the long dead, as the web sheet does.
+func TestSheetShowsWhatARevivalCosts(t *testing.T) {
+	record := fixtureRecord(t, "fighter1.json", 1, 12, 0)
+	wantInView(t, record, nil, "Back from the dead", "strained")
+	record.Sheet.RaiseDeadPenalty, record.Sheet.Strain = 3, "Raising the long dead strained you."
+	wantInView(t, record, []string{"Back from the dead: -3 to D20 Tests, one less after each Long Rest", "Raising the long dead strained you."})
+}

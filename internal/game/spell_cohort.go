@@ -81,6 +81,8 @@ type CohortTarget struct {
 	Instance string
 	// Summon is the kind of undead a cast that reasserts control would keep.
 	Summon string
+	// Lost marks a dead creature elsewhere that gets a new body beside the caster.
+	Lost bool `json:",omitempty"`
 	// Size is the creature's own size, which Enlarge/Reduce changes, or "" when Edda
 	// doesn't know it.
 	Size string `json:",omitempty"`
@@ -2847,6 +2849,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		if (spell.ID == srd521.RevivifySpell || spell.ID == srd521.RaiseDeadSpell || srd521.IsRevivalSpell(spell.ID)) && t.Kind == "character" {
 			label = t.Name + " (your character; dead)"
 		}
+		if t.Lost {
+			label = t.Name + " (dead; a new body beside you)"
+		}
 		target := ActionTarget{ID: t.ID, Label: label}
 		if spell.ID == srd521.PrayerOfHealingSpell {
 			target.PrayerHitDice = srd521.PrayerHitDiceAvailable(t.Raw)
@@ -3466,6 +3471,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	switch component {
 	case srd521.RevivifySpell, srd521.RaiseDeadSpell, srd521.ResurrectionSpell, srd521.TrueResurrectionSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RevivifyDiamondID, Amount: 1})
+	case srd521.ReincarnateSpell:
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.RareOilsID, Amount: 1})
 	case srd521.ProtectionFromEvilAndGoodSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HolyWaterID, Amount: 1})
 	case srd521.GreaterRestoration, srd521.StoneskinSpell, srd521.NondetectionSpell:

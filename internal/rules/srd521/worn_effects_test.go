@@ -178,7 +178,7 @@ func TestWornArmorEffects(t *testing.T) {
 		return f.wornSheet(magicRecord(t, family, "standard", base, false))
 	}
 	plain, chain := dress("chain-mail", false, "", ""), dress("chain-mail", false, ElvenChainID, "chain-mail")
-	if len(plain.ArmorDisadvantage("strength", "")) == 0 || len(chain.ArmorDisadvantage("strength", "")) != 0 || chain.ArmorCastReason() != "" || chain.Defenses["armor-class"].Value != plain.Defenses["armor-class"].Value+1 || len(chain.ArmorDisadvantage("dexterity", "stealth")) == 0 {
+	if len(plain.Hindered("strength", "")) == 0 || len(chain.Hindered("strength", "")) != 0 || chain.CastReason() != "" || chain.Defenses["armor-class"].Value != plain.Defenses["armor-class"].Value+1 || len(chain.Hindered("dexterity", "stealth")) == 0 {
 		t.Errorf("Elven Chain: %v, AC %+v", chain.ArmorPenalties, chain.Defenses["armor-class"])
 	}
 	f.build.Abilities["strength"] = 10

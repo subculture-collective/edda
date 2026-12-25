@@ -239,6 +239,12 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if n := sheet.Exhaustion; n > 0 {
 		add("Exhaustion %d: -%d to D20 Tests, -%d feet Speed", n, 2*n, srd521.ExhaustionSpeedFeet(n))
 	}
+	if n := sheet.RaiseDeadPenalty; n > 0 {
+		add("Back from the dead: -%d to D20 Tests, one less after each Long Rest", n)
+	}
+	if sheet.Strain != "" {
+		add("%s", sheet.Strain)
+	}
 	for _, penalty := range sheet.ArmorPenalties {
 		add("%s", penalty)
 	}

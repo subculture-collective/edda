@@ -441,7 +441,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if err != nil {
 				return refuse(err.Error())
 			}
-			sheet.ArmorAttack(&facts, ability)
+			sheet.HinderAttack(&facts, ability)
 			if reason := srd521.BrutalStrikeReason(sheet, choice.Brutal, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
 				return refuse(reason)
 			}
@@ -476,7 +476,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if err != nil {
 				return refuse(err.Error())
 			}
-			sources = append(sources, sheet.ArmorAttack(&facts, ability)...)
+			sources = append(sources, sheet.HinderAttack(&facts, ability)...)
 			p.Options, p.SourceIDs = attackFactsNote(facts, sources, p.Options, p.SourceIDs)
 		}
 		if srd521.HasFeature(sheet, srd521.FeatureFrenzy) && raging && attacker.PlayerReckless() && !encounter.Budget.FrenzyDealt && ability == "strength" {

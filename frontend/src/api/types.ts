@@ -316,6 +316,10 @@ export interface CharacterSheetProjection {
   enlarged_by?: string;
   // What the worn armor and Shield cost their wearer, one line each.
   armor_penalties?: string[];
+  // What a return from the dead still costs on D20 Tests, and what raising the long dead
+  // costs the caster.
+  raise_dead_penalty?: number;
+  strain?: string;
   // The isolated Monk's Focus save DC, from Monk level 2.
   focus_save_dc?: DerivedValue;
   // The creature the isolated Open Hand Monk's Quivering Palm vibrations are in, from Monk level 17.

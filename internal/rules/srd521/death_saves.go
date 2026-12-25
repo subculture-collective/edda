@@ -230,15 +230,15 @@ func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dic
 }
 
 // ResolveChampionDeathSave consumes only the sheet's qualified Defy Death
-// capability, its live Beacon of Hope, its live wards and a worn Periapt of Wound
-// Closure. A die role without a Heroic
+// capability, its live Beacon of Hope, its live wards, a worn Periapt of Wound
+// Closure and the strain of a Resurrection it cast. A die role without a Heroic
 // Inspiration adapter stays that way.
 func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
 	var wards Wards
 	if sheet != nil {
 		wards = sheet.Wards
 	}
-	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), wards, sheet.Mending(), nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), wards, sheet.Mending(), sheet.strained(), bonus...)
 }
 
 // resolveDeathSave rolls the save. mending is the source of the worn item that

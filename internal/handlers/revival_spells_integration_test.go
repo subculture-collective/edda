@@ -171,7 +171,6 @@ func TestIntegrationResurrection(t *testing.T) {
 	e.unavailable(srd521.ResurrectionSpell, 7, "1,000")
 	diamond := e.diamond(1000)
 	for name, change := range map[string]func(){
-		"a year":    func() { e.kill(now-year, resurrection(false, true, true)) },
 		"undead":    func() { e.kill(now-day, resurrection(true, true, true)) },
 		"refuses":   func() { e.kill(now-day, resurrection(false, false, true)) },
 		"no ruling": func() { e.kill(now-day, nil) },
@@ -179,7 +178,7 @@ func TestIntegrationResurrection(t *testing.T) {
 		e.exec(`UPDATE player_characters SET stats=stats-'srd521_resurrection' WHERE id=$1`, e.bram)
 		change()
 		p := e.prepare(e.spell(srd521.ResurrectionSpell, 7))
-		if p.Available || (name == "a year" && !strings.Contains(p.Reason, "a year or more")) {
+		if p.Available {
 			t.Fatalf("%s: %+v", name, p)
 		}
 	}

@@ -44,7 +44,7 @@ func InitiativeCircumstances(sheet *CharacterSheet, conditions Conditions) (adva
 	if conditions.IsIncapacitated() {
 		disadvantage = []string{IncapacitatedDisadvantage}
 	}
-	disadvantage = append(disadvantage, sheet.ArmorDisadvantage("dexterity", "")...)
+	disadvantage = append(disadvantage, sheet.Hindered("dexterity", "")...)
 	return advantage, disadvantage
 }
 

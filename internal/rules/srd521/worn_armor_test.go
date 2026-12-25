@@ -98,8 +98,8 @@ func TestWornArmorClass(t *testing.T) {
 				// Armor gives its Armor Class with or without training.
 				check(b, suit.ac+c.defense)
 				sheet, err := projectWorn(t, b, c.level)
-				if err != nil || (sheet.ArmorCastReason() == "") != slices.Contains(c.trained, category) {
-					t.Fatalf("%s: %v casts: %q", suit.item, err, sheet.ArmorCastReason())
+				if err != nil || (sheet.CastReason() == "") != slices.Contains(c.trained, category) {
+					t.Fatalf("%s: %v casts: %q", suit.item, err, sheet.CastReason())
 				}
 				if _, err := ChangeEquipment(&b, EquipmentRemove, suit.item, true, 100); err != nil {
 					t.Fatalf("remove %s: %v", suit.item, err)

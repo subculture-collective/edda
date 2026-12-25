@@ -75,6 +75,7 @@ var spellComponents = []SpellComponent{
 	{ID: BlackOnyxID, Name: "Black onyx", MinGP: BlackOnyxMinGP, Valuable: true, aliases: []string{"Onyx", "Black onyx stone", "Onyx stone"}},
 	{ID: SealableVesselID, Name: "Sealable vessel", MinGP: CloneVesselMinGP, Valuable: true, aliases: []string{"Sealable urn", "Sealable coffin", "Clone vessel"}},
 	{ID: BindingJewelID, Name: "Jewel", MinGP: BindingJewelMinGP, Valuable: true},
+	{ID: RareOilsID, Name: "Rare oils", MinGP: RareOilsMinGP, Valuable: true, aliases: []string{"Rare oil", "Oils of reincarnation"}},
 	{ID: JadeCircletID, Name: "Jade circlet", MinGP: JadeCircletMinGP, Valuable: true, aliases: []string{"Circlet of jade"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
@@ -135,6 +136,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	ImprisonmentSpell:       {{StatuetteID, StatuetteMinGP, 1}},
 	CreateUndeadSpell:       {{BlackOnyxID, BlackOnyxMinGP, 1}},
 	CloneSpell:              {{RevivifyDiamondID, CloneDiamondMinGP, 1}, {SealableVesselID, CloneVesselMinGP, 1}},
+	ReincarnateSpell:        {{RareOilsID, RareOilsMinGP, 1}},
 	ShapechangeSpell:        {{JadeCircletID, JadeCircletMinGP, 1}},
 	PlanarBindingSpell:      {{BindingJewelID, BindingJewelMinGP, 1}},
 	SimulacrumSpell:         {{RubyDustID, SimulacrumDustGP, 1}},

@@ -63,7 +63,7 @@ type ShapedObject struct {
 }
 
 // Is names the object with its article.
-func (o *ShapedObject) Is() string { return indefinite(o.Name) }
+func (o *ShapedObject) Is() string { return Indefinite(o.Name) }
 
 // Facts are its size and, for one that a creature became, its AC and Hit Points.
 func (o *ShapedObject) Facts() string {
@@ -73,8 +73,8 @@ func (o *ShapedObject) Facts() string {
 	return fmt.Sprintf("%s, AC %d, %d Hit Points", titleWord(o.Size), o.AC, o.HP)
 }
 
-// indefinite is a noun with "a" or "an".
-func indefinite(name string) string {
+// Indefinite is a noun with "a" or "an".
+func Indefinite(name string) string {
 	if name != "" && strings.ContainsAny(strings.ToLower(name[:1]), "aeiou") {
 		return "an " + name
 	}

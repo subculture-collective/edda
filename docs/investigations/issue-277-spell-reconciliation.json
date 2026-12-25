@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 272,
-   "unavailable": 10,
-   "partial": 57
+   "supported": 276,
+   "unavailable": 9,
+   "partial": 54
   },
   "mechanic_keys": {
-   "unavailable": 55,
-   "supported": 864,
-   "partial": 201
+   "unavailable": 53,
+   "supported": 873,
+   "partial": 194
   }
  },
  "deduplication": {
@@ -450,7 +450,6 @@
    "F02",
    "F03",
    "F04",
-   "F06",
    "F07",
    "F09"
   ],
@@ -649,21 +648,6 @@
    "pages": [
     120,
     161
-   ]
-  },
-  {
-   "item": "F06",
-   "title": "Resolve the restoration and revival spells",
-   "scope": "Mass Heal, Regenerate, Reincarnate, Resurrection, True Resurrection and Heroes’ Feast need a revival model, regrowth and the feast’s lasting benefits.",
-   "records": [
-    "srd-5.2.1:content/spells/regenerate",
-    "srd-5.2.1:content/spells/reincarnate",
-    "srd-5.2.1:content/spells/resurrection",
-    "srd-5.2.1:content/spells/true-resurrection"
-   ],
-   "pages": [
-    158,
-    170
    ]
   },
   {
@@ -9032,7 +9016,8 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/revival_spells.go:RegenerateSpell"
+     "internal/rules/srd521/revival_spells.go:RegenerateSpell",
+     "internal/game/revival_spells.go:regrowthLine"
     ],
     "tests": [
      "internal/rules/srd521/revival_spells_test.go:TestRestorationSpells",
@@ -9040,19 +9025,11 @@
     ],
     "integration": [
      "internal/handlers/revival_spells_integration_test.go:TestIntegrationRegenerate",
-     "internal/handlers/revival_spells_integration_test.go:TestIntegrationRegenerateInAFight"
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationRegenerateInAFight",
+     "internal/handlers/reincarnate_integration_test.go:TestIntegrationResurrectionStrainsTheCaster"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Edda tracks no severed body parts, so none grows back."
-   ],
-   "owners": [
-    {
-     "item": "F06",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 158
   },
   {
@@ -9066,13 +9043,31 @@
     "cast.one-hour",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F06",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/reincarnate.go:ReincarnateSpell",
+     "internal/rules/srd521/reincarnate.go:BodyPicks",
+     "internal/rules/srd521/reincarnate.go:Reincarnatable",
+     "internal/rules/srd521/reincarnate.go:NewBody.RollReincarnation",
+     "internal/rules/srd521/reincarnate.go:NewBody.Reincarnate",
+     "internal/game/reincarnate.go:prepareReincarnate",
+     "internal/game/reincarnate.go:newBody",
+     "internal/engine/reincarnate.go:confirmReincarnate",
+     "internal/engine/reincarnate.go:reviveCreature"
+    ],
+    "tests": [
+     "internal/rules/srd521/reincarnate_test.go:TestReincarnateGivesEveryCharacterEverySpecies",
+     "internal/rules/srd521/reincarnate_test.go:TestReincarnateChangesTheSpeciesSkills",
+     "internal/rules/srd521/reincarnate_test.go:TestReincarnateRefusesAnUnknownOrigin",
+     "internal/rules/srd521/reincarnate_test.go:TestReincarnationDie",
+     "internal/rules/srd521/reincarnate_test.go:TestReincarnatable"
+    ],
+    "integration": [
+     "internal/handlers/reincarnate_integration_test.go:TestIntegrationReincarnate"
+    ]
+   },
+   "status": "supported",
    "source_page": 158
   },
   {
@@ -9177,25 +9172,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/revival_spells.go:ResurrectionSpell"
+     "internal/rules/srd521/revival_spells.go:ResurrectionSpell",
+     "internal/rules/srd521/revival_spells.go:ResurrectionStrain",
+     "internal/rules/srd521/armor_penalties.go:CharacterSheet.Hindered",
+     "internal/rules/srd521/armor_penalties.go:CharacterSheet.CastReason",
+     "internal/engine/exhaustion.go:recoverRaiseDeadPenaltyOnRest"
     ],
     "tests": [
-     "internal/rules/srd521/revival_spells_test.go:TestResurrectable"
+     "internal/rules/srd521/revival_spells_test.go:TestResurrectable",
+     "internal/rules/srd521/revival_spells_test.go:TestResurrectionStrain"
     ],
     "integration": [
-     "internal/handlers/revival_spells_integration_test.go:TestIntegrationResurrection"
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationResurrection",
+     "internal/handlers/reincarnate_integration_test.go:TestIntegrationResurrectionStrainsTheCaster"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A death a year or more old is refused: the strain on the caster is not played."
-   ],
-   "owners": [
-    {
-     "item": "F06",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 158
   },
   {
@@ -11129,25 +11121,19 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/revival_spells.go:TrueResurrectionSpell"
+     "internal/rules/srd521/revival_spells.go:TrueResurrectionSpell",
+     "internal/game/reincarnate.go:readLostBodies",
+     "internal/engine/reincarnate.go:reviveCreature"
     ],
     "tests": [
      "internal/rules/srd521/revival_spells_test.go:TestResurrectable"
     ],
     "integration": [
-     "internal/handlers/revival_spells_integration_test.go:TestIntegrationTrueResurrection"
+     "internal/handlers/revival_spells_integration_test.go:TestIntegrationTrueResurrection",
+     "internal/handlers/reincarnate_integration_test.go:TestIntegrationTrueResurrectionWithoutABody"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A body to touch is required; a new body for a creature whose original is gone is not made."
-   ],
-   "owners": [
-    {
-     "item": "F06",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 170
   },
   {
@@ -12642,8 +12628,7 @@
    "owners": [
     1578,
     1579,
-    1580,
-    "F06"
+    1580
    ]
   },
   "cast.one-minute": {
@@ -12688,7 +12673,6 @@
     1901,
     1902,
     1931,
-    "F06",
     1422,
     "F09"
    ]
@@ -13467,7 +13451,6 @@
     1947,
     1948,
     1949,
-    "F06",
     1959,
     1400,
     1437,
@@ -16916,22 +16899,18 @@
    "owners": []
   },
   "healing.regenerate-initial": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "regenerate"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "healing.regenerate-turn": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "regenerate"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "healing.spare-the-dying-stable": {
    "status": "supported",
@@ -17928,22 +17907,18 @@
    "owners": []
   },
   "penalty.resurrection-d20-tests": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "resurrection"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "penalty.resurrection-long-dead-caster": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "resurrection"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "penalty.wish-stress": {
    "status": "unavailable",
@@ -18334,13 +18309,11 @@
    ]
   },
   "restoration.regenerate-body-parts": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "regenerate"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "restraint.imprisonment": {
    "status": "supported",
@@ -18488,22 +18461,18 @@
    "owners": []
   },
   "revive.reincarnate": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "reincarnate"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "revive.resurrection": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "resurrection"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "revive.revivify": {
    "status": "supported",
@@ -18513,13 +18482,11 @@
    "owners": []
   },
   "revive.true-resurrection": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "true-resurrection"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "roll.attack-advantage-if-attacker-sees-target": {
    "status": "supported",
@@ -20208,13 +20175,11 @@
    "owners": []
   },
   "table.reincarnate-species": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "reincarnate"
    ],
-   "owners": [
-    "F06"
-   ]
+   "owners": []
   },
   "table.teleport-outcome": {
    "status": "supported",

@@ -19,7 +19,10 @@ const (
 
 	// ClearedRemains removes from a revived creature what rulings said about
 	// its remains.
-	ClearedRemains = `-'` + remainsKey + `'-'` + srd521.AnimateRemainsKey + `'-'` + spellTargetKey + `'`
+	ClearedRemains = `-'` + remainsKey + `'-'` + srd521.AnimateRemainsKey + `'-'` + spellTargetKey + `'` + ClearedBody
+
+	// ClearedBody removes what rulings said about the body it returns in.
+	ClearedBody = `-'` + lostBodyKey + `'-'` + srd521.NewBodyKey + `'`
 )
 
 // bodyQuestions is what a spell on remains needs to know about them besides that
@@ -31,6 +34,9 @@ type bodyQuestions struct {
 	kind, bones, spirit, parts bool
 	// death leaves out a creature whose death Edda has no record of.
 	death bool
+	// body asks what the creature's new body will be, and lost which of the dead
+	// elsewhere have no body any more.
+	body, lost bool
 }
 
 func bodyQuestionsFor(spell string) bodyQuestions {
@@ -47,8 +53,12 @@ func bodyQuestionsFor(spell string) bodyQuestions {
 		return bodyQuestions{asked: true, kind: true, bones: true, death: true}
 	case srd521.RaiseDeadSpell:
 		return bodyQuestions{asked: true, kind: true, spirit: true, parts: true, death: true}
-	case srd521.ResurrectionSpell, srd521.TrueResurrectionSpell:
+	case srd521.ResurrectionSpell:
 		return bodyQuestions{asked: true, kind: true, spirit: true, death: true}
+	case srd521.TrueResurrectionSpell:
+		return bodyQuestions{asked: true, kind: true, spirit: true, death: true, lost: true}
+	case srd521.ReincarnateSpell:
+		return bodyQuestions{asked: true, kind: true, spirit: true, death: true, body: true}
 	}
 	return bodyQuestions{}
 }
@@ -118,22 +128,57 @@ func (b *sceneBuilder) bodies(ask bodyQuestions) (*SceneForm, error) {
 			broken.Value = append(broken.Value, o.ID)
 		}
 	}
-	if len(known) == 0 {
+	var elsewhere []sceneCreature
+	if ask.lost {
+		if elsewhere, err = b.deadElsewhere(); err != nil {
+			return nil, err
+		}
+		elsewhere = slices.DeleteFunc(elsewhere, func(c sceneCreature) bool {
+			_, ok := srd521.DeadSeconds(c.Raw, b.now)
+			return !ok
+		})
+	}
+	if len(known)+len(elsewhere) == 0 {
 		return nil, nil
 	}
-	form := &SceneForm{Needed: len(touch.Value) == 0, Title: "Whose remains you can touch",
+	lost := lostBodies(elsewhere, b.pc.ID, b.pc.CurrentLocationID)
+	species, picks := newBodyFields(known)
+	unsaid := func(c sceneCreature) bool {
+		return slices.Contains(touch.Value, c.ID.String()) && srd521.DecodeNewBody(c.Raw) == nil
+	}
+	form := &SceneForm{Needed: len(touch.Value)+len(lost.Value) == 0 || ask.body && slices.ContainsFunc(known, unsaid), Title: "Whose remains you can touch",
 		Help:   "A spell on the dead needs remains you can touch. Edda keeps no map, so say whose lie beside you.",
 		Fields: []SceneField{touch}}
+	if ask.lost {
+		form.Help += " True Resurrection also gives a new body to a creature whose own no longer exists, wherever it died, when you speak its name."
+	}
 	for f, asked := range map[*SceneField]bool{&bones: ask.bones, &spirit: ask.spirit, &broken: ask.parts} {
 		if asked {
 			form.Fields = append(form.Fields, *f)
 		}
 	}
 	slices.SortStableFunc(form.Fields[1:], func(x, y SceneField) int { return strings.Compare(x.ID, y.ID) })
+	if len(known) == 0 {
+		form.Fields = nil
+	}
+	if len(elsewhere) > 0 {
+		form.Fields = append(form.Fields, lost)
+	}
+	if ask.body {
+		form.Help += " Say also which species the new body has. The choices of each species are the player's to make before the d10 falls."
+		form.Fields = append(append(form.Fields, species), picks...)
+	}
 	if ask.kind {
 		if err := asksBlocks(form, touch.ID, known); err != nil {
 			return nil, err
 		}
+	}
+	if len(elsewhere) > 0 {
+		named := form.StatBlocks
+		if err := asksBlocks(form, lost.ID, elsewhere); err != nil {
+			return nil, err
+		}
+		form.StatBlocks = named
 	}
 	form.answer = func(v SceneAnswers) (*SceneRuling, error) {
 		out, names := &SceneRuling{}, []string{}
@@ -150,9 +195,12 @@ func (b *sceneBuilder) bodies(ask bodyQuestions) (*SceneForm, error) {
 				}
 				continue
 			}
-			facts, err := b.bodyFacts(v, c, was[c.ID], ask)
+			facts, kind, err := b.bodyFacts(v, c, was[c.ID], ask)
 			if err != nil {
 				return nil, err
+			}
+			if ask.body {
+				facts[srd521.NewBodyKey] = newBody(v, c, kind)
 			}
 			out.Creatures, names = append(out.Creatures, SceneCreatureFacts{ID: c.ID, Party: c.party, Facts: facts}), append(names, c.Name)
 		}
@@ -160,35 +208,45 @@ func (b *sceneBuilder) bodies(ask bodyQuestions) (*SceneForm, error) {
 		if len(names) > 0 {
 			out.Text = "The GM ruled that these remains are close enough to touch: " + strings.Join(names, ", ") + "."
 		}
+		gone := []string{}
+		for _, c := range elsewhere {
+			if !slices.Contains(v.ids(lost.ID), c.ID) {
+				if hasLostBody(c.Raw, b.pc.ID, b.pc.CurrentLocationID) {
+					out.Creatures = append(out.Creatures, SceneCreatureFacts{ID: c.ID, Party: c.party, Facts: map[string]any{lostBodyKey: nil}})
+				}
+				continue
+			}
+			facts, err := b.lostBodyFacts(v, c)
+			if err != nil {
+				return nil, err
+			}
+			out.Creatures, gone = append(out.Creatures, SceneCreatureFacts{ID: c.ID, Party: c.party, Facts: facts}), append(gone, c.Name)
+		}
+		if len(gone) > 0 {
+			out.Text += " Nothing is left of the body of " + joinNames(gone) + "."
+		}
 		return out, nil
 	}
 	return form, nil
 }
 
 // bodyFacts are the facts an answered form keeps on one dead creature. What the
-// form didn't ask stays as it was.
-func (b *sceneBuilder) bodyFacts(v SceneAnswers, c sceneCreature, was body, ask bodyQuestions) (map[string]any, error) {
-	space := func(profile string) map[string]any {
-		return b.fact(profile, map[string]any{"actor_ids": []uuid.UUID{b.pc.ID}, "hidden": false, "distance_feet": touchFeet, "line_of_sight": true, "cover": "none"})
-	}
+// form didn't ask stays as it was. kind is what the creature was.
+func (b *sceneBuilder) bodyFacts(v SceneAnswers, c sceneCreature, was body, ask bodyQuestions) (facts map[string]any, kind string, err error) {
 	facts, kind, size := map[string]any{}, "humanoid", ""
 	chosen := func(field string) bool { return slices.Contains(v.ids(field), c.ID) }
 	if c.party {
 		facts[spellTargetKey] = b.partyRuling(touchFeet)
 	} else {
-		facts[remainsKey] = space(remainsProfile)
+		facts[remainsKey] = b.besides(remainsProfile)
 		if !ask.kind {
-			return facts, nil
+			return facts, kind, nil
 		}
-		_, block, err := statBlockNamed(v.one(blockField(c.ID)))
+		block, err := b.statistics(v, c, facts)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		kind = srd521.CreatureTypeOf(block.monster.Type)
-		target := space(spellTargetProfile)
-		target["willing"], target["max_hp"], target["dexterity_save_modifier"] = false, block.monster.HP.Average, block.monster.Abilities["dex"].Save
-		facts[spellTargetKey] = target
-		size = commonSize(block.monster.Sizes)
+		kind, size = srd521.CreatureTypeOf(block.Type), commonSize(block.Sizes)
 	}
 	if ask.bones && !c.party {
 		left := "corpse"
@@ -206,6 +264,38 @@ func (b *sceneBuilder) bodyFacts(v SceneAnswers, c sceneCreature, was body, ask 
 		}
 		facts[srd521.ResurrectionKey] = srd521.NewResurrection(undead, willing, whole)
 	}
+	return facts, kind, nil
+}
+
+// besides is a fact that puts something within the caster's touch.
+func (b *sceneBuilder) besides(profile string) map[string]any {
+	return b.fact(profile, map[string]any{"actor_ids": []uuid.UUID{b.pc.ID}, "hidden": false, "distance_feet": touchFeet, "line_of_sight": true, "cover": "none"})
+}
+
+// statistics reads what the answered form says a dead creature was, and keeps its Hit
+// Points among its facts.
+func (b *sceneBuilder) statistics(v SceneAnswers, c sceneCreature, facts map[string]any) (*srd521.Monster, error) {
+	_, block, err := statBlockNamed(v.one(blockField(c.ID)))
+	if err != nil {
+		return nil, err
+	}
+	target := b.besides(spellTargetProfile)
+	target["willing"], target["max_hp"], target["dexterity_save_modifier"] = false, block.monster.HP.Average, block.monster.Abilities["dex"].Save
+	facts[spellTargetKey] = target
+	return &block.monster, nil
+}
+
+// lostBodyFacts are the facts on a dead creature elsewhere of whose body nothing is left.
+func (b *sceneBuilder) lostBodyFacts(v SceneAnswers, c sceneCreature) (map[string]any, error) {
+	facts, undead := map[string]any{lostBodyKey: b.besides(remainsProfile)}, false
+	if !c.party {
+		block, err := b.statistics(v, c, facts)
+		if err != nil {
+			return nil, err
+		}
+		undead = srd521.CreatureTypeOf(block.Type) == "undead"
+	}
+	facts[srd521.ResurrectionKey] = srd521.NewResurrection(undead, true, false)
 	return facts, nil
 }
 

@@ -60,6 +60,8 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {levelWaiting && <p className="text-sm">You have the experience for level {level + 1}. Make your open choices in the action menu first.</p>}
     <p className="text-sm text-pewter">Inspect a value to see its calculation and source identifiers.</p>
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
+    {!!sheet.raise_dead_penalty && <p className="text-sm text-ruby">Back from the dead: −{sheet.raise_dead_penalty} to D20 Tests. Each finished Long Rest takes 1 off.</p>}
+    {sheet.strain && <p className="text-sm text-ruby">{sheet.strain}</p>}
     {sheet.armor_penalties?.map(line => <p key={line} className="text-sm text-ruby">{line}</p>)}
     {!!sheet.feat_grants?.length && <section aria-label="Feats" className="space-y-1 text-sm">
       <h3 className="font-heading text-gold">Feats</h3>

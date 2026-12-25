@@ -56,7 +56,7 @@ func allyComes(m Monster) bool {
 
 // AllyKind is what the caster sees of an ally: “a Celestial”, “an Elemental” or “a Fiend”.
 func AllyKind(m Monster) string {
-	return indefinite(strings.ToUpper(m.Type[:1]) + m.Type[1:])
+	return Indefinite(strings.ToUpper(m.Type[:1]) + m.Type[1:])
 }
 
 // AllyNamed is the slug and the stat block of the creature with this name, if Planar Ally

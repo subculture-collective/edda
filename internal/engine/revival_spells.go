@@ -14,14 +14,16 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// confirmRestoration resolves Mass Heal, Regenerate, Resurrection and True
-// Resurrection.
+// confirmRestoration resolves Mass Heal, Regenerate, Resurrection, True Resurrection
+// and Reincarnate.
 func confirmRestoration(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	switch plan.Spell.ID {
 	case srd521.MassHealSpell:
 		return confirmMassHeal(ctx, tx, campaignID, pc, sheet, targets, encounter, r, dice)
 	case srd521.RegenerateSpell:
 		return confirmRegenerate(ctx, tx, campaignID, pc, sheet, targets, encounter, request, r, dice)
+	case srd521.ReincarnateSpell:
+		return confirmReincarnate(ctx, tx, campaignID, pc, plan, targets[0], r, dice)
 	}
 	return confirmResurrection(ctx, tx, campaignID, pc, plan, targets[0], request, r, dice)
 }
@@ -162,7 +164,7 @@ func confirmRegenerate(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if err := guarded(ctx, tx, query, encoded, t.ID, campaignID); err != nil {
 			return err
 		}
-		entry.Outcome += "; for 1 hour it regains 1 Hit Point at the start of each of its turns in a fight, or every 6 seconds outside one"
+		entry.Outcome += "; for 1 hour it regains 1 Hit Point at the start of each of its turns in a fight, or every 6 seconds outside one, and any severed body part grows back after 2 minutes"
 		return nil
 	})
 }
@@ -211,6 +213,35 @@ func (r *emanationRun) regenerationTurn(ctx context.Context, encounter *combat.E
 	return nil
 }
 
+// clearedDeath removes from a revived creature's stats or properties its death and what
+// was ruled about it.
+const clearedDeath = `-'srd521_death'-'srd521_gentle_repose'-'` + srd521.SpeakDeadTargetKey + `'-'` + srd521.ResurrectionKey + `'` + game.ClearedBody
+
+// reviveCharacter ends the death of one of the owner's characters: it is conscious and
+// has one level of Exhaustion fewer, which the returned words say.
+func reviveCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, dice srd521.Dice) (string, error) {
+	if err := guarded(ctx, tx, `UPDATE player_characters SET hp=max_hp,stats=stats`+clearedDeath+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, id, campaignID); err != nil {
+		return "", err
+	}
+	if err := saveDeathSaves(ctx, tx, campaignID, id, srd521.DeathSaves{}); err != nil {
+		return "", err
+	}
+	if _, err := ApplyConditionChange(ctx, tx, campaignID, id, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
+		return "", err
+	}
+	exhaustion, removed, err := ReduceExhaustion(ctx, tx, campaignID, id, nil, srd521.RevivifyExhaustionSource)
+	if err != nil {
+		return "", err
+	}
+	if exhaustion.Before > 0 && !removed {
+		return "", ErrActionRefresh
+	}
+	if removed {
+		return fmt.Sprintf(". It returns with Exhaustion level %d, one fewer than it died with", exhaustion.After), nil
+	}
+	return "", nil
+}
+
 // confirmResurrection returns one dead creature with all its Hit Points.
 func confirmResurrection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, t game.CohortTarget, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
@@ -218,7 +249,20 @@ func confirmResurrection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	truly := plan.Spell.ID == srd521.TrueResurrectionSpell
 	outcome := "returns to life with all its Hit Points; its mortal wounds close, its poisons are neutralized and its missing body parts are restored. One diamond consumed"
-	cleared := `-'srd521_death'-'srd521_gentle_repose'-'` + srd521.SpeakDeadTargetKey + `'-'` + srd521.ResurrectionKey + `'`
+	if t.Lost {
+		outcome = "returns to life beside you in a new body, whole and with all its Hit Points; its poisons are neutralized. One diamond consumed"
+	}
+	dead, known := srd521.DeadSeconds(t.Raw, r.TimeBefore)
+	strains := !truly && known && dead >= srd521.ResurrectionTaxSeconds
+	if strains {
+		strain, err := json.Marshal(srd521.ResurrectionStrain{CastID: request.ActionID.String()})
+		if err != nil {
+			return err
+		}
+		if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.ResurrectionStrainKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, strain); err != nil {
+			return err
+		}
+	}
 	poison := srd521.ConditionEndEvent{Source: srd521.SourceID(plan.Spell.ID), Conditions: []string{srd521.ConditionPoisoned}}
 	before := 0
 	result := func() {
@@ -229,9 +273,12 @@ func confirmResurrection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			entry.HPBefore, entry.HPAfter = &before, &after
 		}
 		r.Results = append(r.Results, entry)
+		if strains {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: "is strained by raising the long dead: until a finished Long Rest it can't cast spells and has Disadvantage on every D20 Test"})
+		}
 	}
 	if t.Kind == "remains" {
-		if err := guarded(ctx, tx, `UPDATE npcs SET alive=true,hp=$3,properties=properties`+cleared+game.ClearedRemains+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND NOT alive`, t.ID, campaignID, t.MaxHP); err != nil {
+		if err := reviveCreature(ctx, tx, campaignID, t, pc.CurrentLocationID, ""); err != nil {
 			return err
 		}
 		if _, err := endCreatureConditions(ctx, tx, campaignID, t.ID, poison); err != nil {
@@ -240,25 +287,16 @@ func confirmResurrection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		result()
 		return nil
 	}
-	if err := guarded(ctx, tx, `UPDATE player_characters SET hp=max_hp,stats=stats`+cleared+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, t.ID, campaignID); err != nil {
-		return err
-	}
-	if err := saveDeathSaves(ctx, tx, campaignID, t.ID, srd521.DeathSaves{}); err != nil {
-		return err
-	}
-	if _, err := ApplyConditionChange(ctx, tx, campaignID, t.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious}, dice); err != nil {
-		return err
-	}
 	// As with every revival, it returns with one level of Exhaustion fewer.
-	exhaustion, removed, err := ReduceExhaustion(ctx, tx, campaignID, t.ID, nil, srd521.RevivifyExhaustionSource)
+	exhaustion, err := reviveCharacter(ctx, tx, campaignID, t.ID, dice)
 	if err != nil {
 		return err
 	}
-	if exhaustion.Before > 0 && !removed {
-		return ErrActionRefresh
-	}
-	if removed {
-		outcome += fmt.Sprintf(". It returns with Exhaustion level %d, one fewer than it died with", exhaustion.After)
+	outcome += exhaustion
+	if t.Lost {
+		if err := game.MakeTrip(ctx, tx, campaignID, t.ID, *pc.CurrentLocationID, nil); err != nil {
+			return err
+		}
 	}
 	if _, err := EndConditionsByEffect(ctx, tx, campaignID, t.ID, nil, poison); err != nil {
 		return err

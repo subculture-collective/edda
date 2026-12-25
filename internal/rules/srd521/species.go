@@ -34,6 +34,11 @@ type SpeciesRecord struct {
 	TremorsenseUntil int `json:"tremorsense_until,omitempty"`
 	// Devices are the Rock Gnome's clockwork devices.
 	Devices []ClockworkDevice `json:"devices,omitempty"`
+	// Reborn marks the species of a body that Reincarnate made, and Skills the skill
+	// proficiencies that came with it. Those of a first species are in the record of the
+	// character's creation.
+	Reborn bool     `json:"reborn,omitempty"`
+	Skills []string `json:"skills,omitempty"`
 }
 
 const (
@@ -370,6 +375,9 @@ func (r SpeciesRecord) validate(level int) error {
 	}
 	if err := r.validateDevices(); err != nil {
 		return err
+	}
+	if len(r.Skills) > 0 && (!r.Reborn || r.ID != speciesHuman && len(entry.skills) == 0) {
+		return fmt.Errorf("a %s has no such skill", entry.name)
 	}
 	if r.TremorsenseUntil < 0 || r.TremorsenseUntil > 0 && r.ID != "dwarf" {
 		return fmt.Errorf("only a Dwarf has Stonecunning")

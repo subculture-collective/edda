@@ -76,7 +76,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if choice.Brutal != "" {
 				// Brutal Strike forgoes every Advantage on a roll without
 				// Disadvantage.
-				conditionSources = append(conditionSources, sheet.ArmorAttack(&facts, choice.Ability())...)
+				conditionSources = append(conditionSources, sheet.HinderAttack(&facts, choice.Ability())...)
 				if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" || (choice.Brutal2 != "" && srd521.BrutalSecondReason(sheet, choice.Brutal, choice.Brutal2) != "") {
 					return nil, "", ErrActionRefresh
 				}
