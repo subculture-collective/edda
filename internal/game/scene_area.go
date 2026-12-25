@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -46,12 +47,14 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		wide = srd521.WallOfFireReach
 	case srd521.ConjureElementalSpell:
 		wide = srd521.ElementalReach
+	case srd521.EarthquakeSpell:
+		wide = srd521.RubbleReach(mostStructureFeet)
 	}
 	known, creatures, feet, err := b.creatures(size + reach + wide)
 	if err != nil {
 		return nil, err
 	}
-	gravity := spell.ID == srd521.ReverseGravitySpell
+	gravity, quake := spell.ID == srd521.ReverseGravitySpell, spell.ID == srd521.EarthquakeSpell
 	if gravity && b.fighting() {
 		feet = alongGround(feet, b.enc)
 	}
@@ -86,7 +89,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		form.Title, form.Help = "The area Alarm wards", "Alarm wards a door, a window or an area no larger than a "+strconv.Itoa(size)+"-foot Cube within "+strconv.Itoa(spell.RangeFeet)+" feet."
 	}
 	form.Fields = []SceneField{{ID: fieldInside, Label: "Creatures in the area", Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Creatures)}}
-	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity {
+	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity && !quake {
 		// An area from the caster starts where the declared cover is measured.
 		if area.FromCaster && !stands && b.fighting() {
 			for _, a := range b.enc.Actors {
@@ -175,6 +178,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if gravity {
 		b.gravityArea(form, live, creatures, ruling)
 	}
+	if quake {
+		b.quakeArea(form, live, creatures, ruling)
+	}
 	if gust && !live {
 		gustFlames(form, ruling)
 	}
@@ -246,6 +252,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			top := v.number(fieldTop)
 			r.Near, r.Top = slices.DeleteFunc(v.ids(fieldNear), outside), &top
 		}
+		if quake {
+			r.Quake = quakeAnswers(v, live, inside, ruling.Quake)
+		}
 		if v.one(fieldFlames) != "" {
 			flames := v.number(fieldFlames)
 			r.Flames = &flames
@@ -262,6 +271,8 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			out.Text = spiritText(creatures, r)
 		} else if gravity {
 			out.Text += gravityText(func(id uuid.UUID) string { return labelOf(creatures, id) }, r)
+		} else if quake {
+			out.Text += quakeText(func(id uuid.UUID) string { return labelOf(creatures, id) }, r.Quake)
 		} else if len(r.Near) > 0 {
 			out.Text += " " + capitalized(areaNames(creatures, r.Near, "stand")) + " within 10 feet of its hot side."
 		}
@@ -405,6 +416,8 @@ func areaText(spell srd521.CohortSpell, area srd521.AreaSpell, size int) string 
 		return fmt.Sprintf("a %d-foot-radius %s around a point%s", size, capitalized(area.Shape), away)
 	case "emanation":
 		return fmt.Sprintf("a %d-foot Emanation around you", size)
+	case "circle":
+		return fmt.Sprintf("a %d-foot-radius circle of ground around a point%s", size, away)
 	case "square":
 		return fmt.Sprintf("a %d-foot square on the ground%s", size, away)
 	case "wall":
@@ -437,10 +450,8 @@ func sizeLabel(spell string) string {
 }
 
 func capitalized(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	_, first := utf8.DecodeRuneInString(s)
+	return strings.ToUpper(s[:first]) + s[first:]
 }
 
 func labelOf(options []SceneOption, id uuid.UUID) string {

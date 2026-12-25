@@ -1583,12 +1583,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err := turn.Spend(pc.ID, combat.EncounterEscape); err != nil {
 			return unavailable(err.Error())
 		}
-		if held := encounter.Escapable(); held != nil && srd521.EscapableSpellSource(held.Source) && intent.Skill != "athletics" {
-			return unavailable("Webs and grasping plants are escaped with a Strength (Athletics) check.")
+		held := encounter.Escapable()
+		if held != nil && srd521.EscapableSpellSource(held.Source) && intent.Skill != "athletics" {
+			return unavailable("Webs, grasping plants and rubble are escaped with a Strength (Athletics) check.")
 		}
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		p.Options = []string{"Escape: the server rolls this check against the grappler's escape DC. On a success the grapple ends; either way the action is spent."}
+		if held != nil && held.Source == srd521.RubbleSource {
+			p.Options = []string{fmt.Sprintf("Escape: a DC %d Strength (Athletics) check digs you out of the rubble. Either way the action is spent.", srd521.RubbleDC)}
+		}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
 		if intent.Ability == "strength" {
 			p.Options = append(p.Options, "Primal Knowledge: this Acrobatics check uses Strength in place of Dexterity and keeps your Acrobatics proficiency.")
@@ -2025,7 +2029,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		} else if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.HasFeature(sheet, srd521.FeatureDeflectAttacks) && encounter.Reaction.Available {
 			p.Options = append(p.Options, "A hit that deals Bludgeoning, Piercing or Slashing damage (any type from Monk level 13) pauses for your Deflect Attacks decision.")
 		}
-		if name := turn.NPCStood(); name != "" {
+		for _, name := range turn.NPCStood() {
 			p.Options = append(p.Options, name+" stands up from Prone as its turn starts, if it can.")
 		}
 	}

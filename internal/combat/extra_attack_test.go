@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"slices"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -29,7 +30,7 @@ func TestExtraAttackAndNPCStanding(t *testing.T) {
 		t.Fatalf("surge: %+v", e.Budget)
 	}
 	e.Advance()
-	if e.Budget.Attacks != 0 || e.Actors[1].Prone || e.Budget.Movement != 15 || e.NPCStood() != "Foe" {
+	if e.Budget.Attacks != 0 || e.Actors[1].Prone || e.Budget.Movement != 15 || !slices.Equal(e.NPCStood(), []string{"Foe"}) {
 		t.Fatalf("NPC turn: %+v %+v stood=%q", e.Budget, e.Actors[1], e.NPCStood())
 	}
 	// A creature whose Speed is 0 stays Prone.

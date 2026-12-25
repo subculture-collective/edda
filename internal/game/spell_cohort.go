@@ -3192,6 +3192,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.ReverseGravitySpell && plan.Area != nil {
 		preview.Options = append(preview.Options, plan.gravityOption())
 	}
+	if spell.ID == srd521.EarthquakeSpell && plan.Area != nil {
+		preview.Options = append(preview.Options, plan.quakeOption())
+	}
 	if spell.ID == srd521.GustOfWindSpell && plan.Area != nil {
 		preview.Options = append(preview.Options, "In the Line: "+plan.Area.Names()+".")
 	}

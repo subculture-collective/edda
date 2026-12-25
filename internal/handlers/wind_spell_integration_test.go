@@ -63,6 +63,22 @@ func TestIntegrationGustOfWind(t *testing.T) {
 	s.far(map[string]int{"Bram": 10, "Rex": 5, "Ulf": 5})
 }
 
+// Sculpt Spells keeps a creature in the Line where it is, at the cast and on later turns,
+// but it still walks against the wind.
+func TestIntegrationGustOfWindIsSculpted(t *testing.T) {
+	s := travelTable(t, "wizard", gust)
+	s.meets("Rex")
+	s.against(40, map[string]string{"Bram": "brown-bear", "Rex": "brown-bear"})
+	told := outcomes(s.trip(gust+"+sculpt-spells="+s.names["Rex"].String(), 2, game.SceneAnswers{"inside": {"Bram", "Rex"}, "protected_flames": {"0"}}, 1))
+	has(t, told, "Bram: fails the Strength save and is pushed 15 feet away from you: the distance is now 55 feet", "Rex: succeeds on the Strength save (Sculpt Spells) and stands firm")
+	told = s.passesTurn()
+	has(t, told, "Rex moved 20 feet closer; target distance is now 20 feet.", "Bram fails the Strength save against Gust of Wind (turn-end).")
+	if strings.Contains(told, "Rex fails") || strings.Contains(told, "Rex succeeds") {
+		t.Fatal(told)
+	}
+	s.far(map[string]int{"Bram": 50, "Rex": 20})
+}
+
 // A Bonus Action on a later turn turns the wind to whoever the storyteller says stands in
 // its way then (#1061).
 func TestIntegrationGustOfWindTurns(t *testing.T) {

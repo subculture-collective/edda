@@ -26,6 +26,7 @@ func init() {
 
 const (
 	banishedReason     = "This creature is banished to another plane: no one can target it until the spell ends."
+	fissureReason      = "This creature is down in a fissure: no one can target it until it has climbed out."
 	mazedReason        = "This creature is lost in the labyrinth of Maze: no one can target it until it finds the way out or the spell ends."
 	calmNeedsEncounter = "Calm Emotions needs an active encounter: whom it calms is tracked only there."
 	heatDropped        = "The creature let go of the red-hot weapon; it isn't touching the metal."
@@ -35,6 +36,9 @@ const (
 func awayReason(encounter *combat.Encounter, id uuid.UUID) string {
 	if encounter.Hurled(id) {
 		return hurledReason
+	}
+	if encounter.Swallowed(id) {
+		return fissureReason
 	}
 	for _, a := range encounter.Afflictions {
 		if a.TargetID == id && a.Spell == srd521.MazeSpell {

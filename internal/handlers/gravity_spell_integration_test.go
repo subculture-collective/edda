@@ -65,10 +65,11 @@ func TestIntegrationReverseGravityUnderACeiling(t *testing.T) {
 	if s.feet("Bram") != 40 || s.height("Rex") != 30 {
 		t.Fatalf("Bram walks to %d feet, Rex is %d up", s.feet("Bram"), s.height("Rex"))
 	}
-	// Rex leaves the area and falls. Bram is carried out of it and can walk again.
+	// Rex, who stood up on the ceiling, leaves the area and falls. Bram is carried out of it
+	// and can walk again.
 	s.stands(reverse, 7, game.SceneAnswers{"inside": {"Ulf"}, "near": {}, "top_feet": {"30"}})
 	told = s.passesTurn()
-	has(t, told, "Rex falls 30 feet and takes 18 Bludgeoning damage.")
+	has(t, told, "Rex falls 30 feet and takes 18 Bludgeoning damage, landing Prone.")
 	if s.height("Rex") != 0 || s.height("Ulf") != 30 || s.feet("Bram") >= 40 || len(s.encounter().Zone.Spared) != 0 {
 		t.Fatalf("Rex %d up, Bram %d away, %+v", s.height("Rex"), s.feet("Bram"), s.encounter().Zone)
 	}

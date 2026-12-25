@@ -31,9 +31,9 @@ func (e *Encounter) Hurled(id uuid.UUID) bool {
 	return a != nil && a.HurledBy != uuid.Nil
 }
 
-// Away reports an actor that Hurl Through Hell, Banishment or Maze sent away: no one
-// can target it.
+// Away reports an actor that Hurl Through Hell, Banishment or Maze sent away, or that a
+// fissure swallowed: no one can target it.
 func (e *Encounter) Away(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "" || a.Player && e.Blinked)
+	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "" || a.Depth > 0 || a.Player && e.Blinked)
 }

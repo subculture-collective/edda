@@ -12,6 +12,8 @@ const (
 	ConcentrationDead          = "concentration.end.dead"
 	// ConcentrationSleetStorm is a failed Sleet Storm save.
 	ConcentrationSleetStorm = "concentration.end.sleet-storm"
+	// ConcentrationEarthquake is a failed Earthquake save.
+	ConcentrationEarthquake = "concentration.end.earthquake"
 	// ConcentrationRage is a Rage beginning: the Barbarian can't maintain
 	// Concentration while Raging.
 	ConcentrationRage = "concentration.end.rage"
@@ -63,7 +65,7 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 				return nil, fmt.Errorf("damage source %q repeated after another event", e.SourceID)
 			}
 			seen[e.SourceID] = true
-		case ConcentrationIncapacitated, ConcentrationUnconscious, ConcentrationDead, ConcentrationSleetStorm, ConcentrationRage:
+		case ConcentrationIncapacitated, ConcentrationUnconscious, ConcentrationDead, ConcentrationSleetStorm, ConcentrationEarthquake, ConcentrationRage:
 			if e.Damage != 0 {
 				return nil, fmt.Errorf("condition event carries no damage")
 			}
@@ -114,12 +116,15 @@ func ResolveConcentrationEvents(b *Build, sheet *CharacterSheet, events []Concen
 		default:
 			c.Concentration = nil
 			r.Kind = "concentration-ended"
-			r.Reason = map[string]string{ConcentrationIncapacitated: "Concentration ended: Incapacitated.", ConcentrationUnconscious: "Concentration ended: Unconscious.", ConcentrationDead: "Concentration ended at death.", ConcentrationSleetStorm: "Concentration ended: failed the Sleet Storm save.", ConcentrationRage: "Concentration ended: a Rage began."}[e.Kind]
-			if e.Kind == ConcentrationSleetStorm {
+			r.Reason = map[string]string{ConcentrationIncapacitated: "Concentration ended: Incapacitated.", ConcentrationUnconscious: "Concentration ended: Unconscious.", ConcentrationDead: "Concentration ended at death.", ConcentrationSleetStorm: "Concentration ended: failed the Sleet Storm save.", ConcentrationEarthquake: "Concentration ended: failed the Earthquake save.", ConcentrationRage: "Concentration ended: a Rage began."}[e.Kind]
+			switch e.Kind {
+			case ConcentrationSleetStorm:
 				r.SourceIDs = append(r.SourceIDs, prefix+"spells/sleet-storm")
-			} else if e.Kind == ConcentrationRage {
+			case ConcentrationEarthquake:
+				r.SourceIDs = append(r.SourceIDs, SourceID(EarthquakeSpell))
+			case ConcentrationRage:
 				r.SourceIDs = append(r.SourceIDs, rageSource)
-			} else {
+			default:
 				r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/incapacitated")
 			}
 			if e.Kind == ConcentrationUnconscious {

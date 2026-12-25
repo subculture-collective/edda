@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 249,
-   "unavailable": 26,
+   "supported": 251,
+   "unavailable": 24,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 131,
-   "supported": 753,
+   "unavailable": 122,
+   "supported": 762,
    "partial": 236
   }
  },
@@ -4092,21 +4092,52 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1304,
-     "tracker": 2151
-    },
-    {
-     "issue": 1305,
-     "tracker": 2151
-    },
-    {
-     "issue": 1306,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/quake_spell.go:RollFissures",
+     "internal/rules/srd521/quake_spell.go:RollFissureDepth",
+     "internal/rules/srd521/quake_spell.go:RubbleReach",
+     "internal/rules/srd521/quake_spell.go:Rubble",
+     "internal/game/quake_spell.go:QuakeRuling.valid",
+     "internal/game/quake_spell.go:sceneBuilder.quakeArea",
+     "internal/game/quake_spell.go:quakeAnswers",
+     "internal/game/quake_spell.go:SaveQuake",
+     "internal/combat/quake.go:Encounter.Swallow",
+     "internal/combat/quake.go:Encounter.ClimbOut",
+     "internal/combat/quake.go:Encounter.Shaken",
+     "internal/combat/quake.go:Encounter.Buried",
+     "internal/engine/quake_spell.go:applyQuake",
+     "internal/engine/quake_spell.go:emanationRun.quakeTurnEnd",
+     "internal/engine/quake_spell.go:quake.shakes",
+     "internal/engine/quake_spell.go:quake.batters",
+     "internal/engine/quake_spell.go:quake.collapses",
+     "internal/engine/quake_spell.go:quake.splits",
+     "internal/engine/quake_spell.go:emanationRun.climbsOut",
+     "internal/engine/quake_spell.go:emanationRun.digsOut"
+    ],
+    "tests": [
+     "internal/rules/srd521/quake_spell_test.go:TestEarthquake",
+     "internal/rules/srd521/quake_spell_test.go:TestFissures",
+     "internal/rules/srd521/quake_spell_test.go:TestCollapsingStructures",
+     "internal/rules/srd521/quake_spell_test.go:TestATremorBreaksConcentration",
+     "internal/combat/quake_test.go:TestAFissureTakesACreatureOutOfReach",
+     "internal/combat/quake_test.go:TestClimbingOutOfAFissure",
+     "internal/combat/quake_test.go:TestWhoStandsOnShakingGround",
+     "internal/combat/quake_test.go:TestBuriedInRubble",
+     "internal/game/quake_spell_test.go:TestEarthquakeRuling",
+     "internal/game/quake_spell_test.go:TestEarthquakeAnswers"
+    ],
+    "integration": [
+     "internal/handlers/quake_spell_integration_test.go:TestIntegrationEarthquakeShakes",
+     "internal/handlers/quake_spell_integration_test.go:TestIntegrationEarthquakeUnderItsCaster",
+     "internal/handlers/quake_spell_integration_test.go:TestIntegrationEarthquakeFissures",
+     "internal/handlers/quake_spell_integration_test.go:TestIntegrationEarthquakeBringsDownABuilding",
+     "internal/handlers/quake_spell_integration_test.go:TestIntegrationEarthquakeBuriesTheCaster",
+     "internal/handlers/quake_spell_integration_test.go:TestIntegrationEarthquakeOutsideAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 127
   },
   {
@@ -5763,13 +5794,40 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1061,
-     "tracker": 2155
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wind_spell.go:BlowOut",
+     "internal/rules/srd521/wind_spell.go:windChoices",
+     "internal/game/wind_spell.go:readGustTurn",
+     "internal/game/wind_spell.go:TurnGust",
+     "internal/game/wind_spell.go:prepareGustTurn",
+     "internal/game/wind_spell.go:sceneBuilder.gustTurn",
+     "internal/combat/wind.go:Encounter.Blast",
+     "internal/combat/wind.go:Encounter.Headwind",
+     "internal/combat/encounter.go:Encounter.moveCostFor",
+     "internal/engine/wind_spell.go:applyGust",
+     "internal/engine/wind_spell.go:confirmGustTurn",
+     "internal/engine/wind_spell.go:blowsAlong",
+     "internal/engine/wind_spell.go:emanationRun.gustTurnEnd"
+    ],
+    "tests": [
+     "internal/rules/srd521/wind_spell_test.go:TestGustOfWindContract",
+     "internal/rules/srd521/wind_spell_test.go:TestGustOfWindBlowsOutProtectedFlames",
+     "internal/combat/wind_test.go:TestBlastPushesEachFoe",
+     "internal/combat/wind_test.go:TestWhatStopsABlast",
+     "internal/combat/wind_test.go:TestMovingAgainstTheWind",
+     "internal/combat/wind_test.go:TestAllyWalksAgainstTheWind",
+     "internal/game/wind_spell_test.go:TestGustOfWindRuling",
+     "internal/game/wind_spell_test.go:TestTheLineThatTheWindTurnsTo"
+    ],
+    "integration": [
+     "internal/handlers/wind_spell_integration_test.go:TestIntegrationGustOfWind",
+     "internal/handlers/wind_spell_integration_test.go:TestIntegrationGustOfWindTurns",
+     "internal/handlers/wind_spell_integration_test.go:TestIntegrationGustOfWindOutsideAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 138
   },
   {
@@ -10616,14 +10674,17 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave3.go:ThunderwaveSpell"
+     "internal/rules/srd521/arcane_spells_wave3.go:ThunderwaveSpell",
+     "internal/combat/wind.go:Encounter.Blast"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave3_test.go:TestThunderwaveAndSunbeamAreaTables",
-     "internal/rules/srd521/arcane_spells_wave3_test.go:TestShatterReadsConstructsAndObjects"
+     "internal/rules/srd521/arcane_spells_wave3_test.go:TestShatterReadsConstructsAndObjects",
+     "internal/combat/wind_test.go:TestBlastPushesEachFoe"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave3_integration_test.go:TestIntegrationThunderwave"
+     "internal/handlers/arcane_spells_wave3_integration_test.go:TestIntegrationThunderwave",
+     "internal/handlers/wind_spell_integration_test.go:TestIntegrationThunderwavePushesInAFight"
     ]
    },
    "status": "supported",
@@ -11822,26 +11883,18 @@
    ]
   },
   "area.earthquake-difficult-terrain": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "earthquake"
    ],
-   "owners": [
-    1304,
-    1305,
-    1306
-   ]
+   "owners": []
   },
   "area.earthquake-fissures": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "earthquake"
    ],
-   "owners": [
-    1304,
-    1305,
-    1306
-   ]
+   "owners": []
   },
   "area.emanation-10": {
    "status": "partial",
@@ -13172,16 +13225,12 @@
     1857,
     1858,
     944,
-    1304,
-    1305,
-    1306,
     1309,
     1330,
     "F07",
     1343,
     1344,
     1880,
-    1061,
     1605,
     1606,
     "F09",
@@ -13462,16 +13511,12 @@
     "F08",
     "F03",
     944,
-    1304,
-    1305,
-    1306,
     1309,
     1594,
     1330,
     1343,
     1344,
     184,
-    1061,
     "F01",
     1369,
     1370,
@@ -14755,26 +14800,18 @@
    "owners": []
   },
   "damage.earthquake-collapse": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "earthquake"
    ],
-   "owners": [
-    1304,
-    1305,
-    1306
-   ]
+   "owners": []
   },
   "damage.earthquake-structures": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "earthquake"
    ],
-   "owners": [
-    1304,
-    1305,
-    1306
-   ]
+   "owners": []
   },
   "damage.eldritch-blast": {
    "status": "supported",
@@ -15837,13 +15874,11 @@
    "owners": []
   },
   "direction.gust-bonus-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gust-of-wind"
    ],
-   "owners": [
-    1061
-   ]
+   "owners": []
   },
   "disadvantage.attacks-against-caster-by-listed-types": {
    "status": "partial",
@@ -16574,13 +16609,11 @@
    "owners": []
   },
   "environment.gust-of-wind-gas-and-flames": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gust-of-wind"
    ],
-   "owners": [
-    1061
-   ]
+   "owners": []
   },
   "environment.nature-not-replaced-by-construction": {
    "status": "supported",
@@ -17582,13 +17615,11 @@
    "owners": []
   },
   "movement.gust-closer-double-cost": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gust-of-wind"
    ],
-   "owners": [
-    1061
-   ]
+   "owners": []
   },
   "movement.incendiary-cloud-drift": {
    "status": "supported",
@@ -18096,13 +18127,11 @@
    "owners": []
   },
   "push.gust-of-wind": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gust-of-wind"
    ],
-   "owners": [
-    1061
-   ]
+   "owners": []
   },
   "range.one-mile": {
    "status": "supported",
@@ -18864,15 +18893,11 @@
    "owners": []
   },
   "save.earthquake-dexterity-prone": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "earthquake"
    ],
-   "owners": [
-    1304,
-    1305,
-    1306
-   ]
+   "owners": []
   },
   "save.enlarge-reduce-constitution-unwilling": {
    "status": "partial",

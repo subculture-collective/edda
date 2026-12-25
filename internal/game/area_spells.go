@@ -168,6 +168,9 @@ type AreaRuling struct {
 	// Flames is how many protected flames, such as lanterns, are in the Line of a Gust of
 	// Wind. No other spell states it.
 	Flames *int `json:"protected_flames,omitempty"`
+	// Quake is what an Earthquake shakes besides creatures, and where its fissures open.
+	// No other spell states it.
+	Quake *QuakeRuling `json:"quake,omitempty"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -204,6 +207,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	}
 	if spell.ID == srd521.ReverseGravitySpell {
 		keys = append(keys, "near_ids", fieldTop)
+	}
+	if spell.ID == srd521.EarthquakeSpell {
+		keys = append(keys, "quake")
 	}
 	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
@@ -247,14 +253,19 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
 		return r, false
 	}
+	if spell.ID == srd521.EarthquakeSpell && !r.Quake.valid(r.Creatures) {
+		return r, false
+	}
 	return r, true
 }
 
-// CohortArea is a ruled area with its resolved creatures and objects.
+// CohortArea is a ruled area with its resolved creatures and objects. Beside are the
+// creatures outside it that a collapsing structure can still hit.
 type CohortArea struct {
 	Violet    uuid.UUID
 	Ruling    AreaRuling
 	Creatures []CohortTarget
+	Beside    []CohortTarget
 	Objects   []CohortTarget
 }
 
@@ -670,7 +681,8 @@ func resolveArea(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return nil, "", err
 	}
 	gone := map[uuid.UUID]bool{}
-	rows, err := database.Query(ctx, `SELECT id FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND NOT alive UNION ALL SELECT id FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, campaign.ID, ruling.Creatures)
+	ruled := slices.Concat(ruling.Creatures, ruling.beside())
+	rows, err := database.Query(ctx, `SELECT id FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND NOT alive UNION ALL SELECT id FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, campaign.ID, ruled)
 	if err != nil {
 		return nil, "", err
 	}
@@ -687,7 +699,7 @@ func resolveArea(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return nil, "", err
 	}
 	result := &CohortArea{Ruling: ruling}
-	for _, id := range ruling.Creatures {
+	for n, id := range ruled {
 		i := slices.IndexFunc(known, func(t CohortTarget) bool { return t.ID == id })
 		switch {
 		case enc != nil && enc.Status == "active" && enc.Away(id):
@@ -705,7 +717,11 @@ func resolveArea(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 					t.Defense.Sleeps, t.Defense.SleepUnstated = !slices.Contains(ruling.Sleepless, id), false
 				}
 			}
-			result.Creatures = append(result.Creatures, t)
+			if n < len(ruling.Creatures) {
+				result.Creatures = append(result.Creatures, t)
+			} else {
+				result.Beside = append(result.Beside, t)
+			}
 		case gone[id]:
 		default:
 			return nil, unresolvedArea, nil

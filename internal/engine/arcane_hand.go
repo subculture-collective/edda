@@ -200,17 +200,11 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 		return attacks, encounter.Hand == nil, err
 	}
 	encounter.Budget.Action = false
-	hexed, err := hexedAbility(ctx, r.tx, r.campaignID, encounter, foe.ID, ability)
+	hampered, err := r.hampered(ctx, encounter, foe, ability)
 	if err != nil {
 		return nil, false, err
 	}
-	_, hindered, _, err := srd521.ConditionCheck(srd521.Combatant{ID: foe.ID.String(), Conditions: foe.Conditions}, srd521.CheckSenses{}, encounter.Sees)
-	if err != nil {
-		return nil, false, ErrActionRefresh
-	}
-	escape := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: modifier,
-		Disadvantage: hexed || len(hindered) > 0 || encounter.Cursed(foe.ID) == ability || ability == "strength" && encounter.Enfeebled(foe.ID) || encounter.SunlightSensitive(foe.ID) || encounter.Seared(foe.ID)}
-	free, err := escape.Resolve(r.dice)
+	free, err := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: modifier, Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return nil, false, err
 	}
@@ -222,6 +216,20 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
 	return nil, free, nil
+}
+
+// hampered reports a creature of the fight whose checks with this ability have
+// Disadvantage.
+func (r *emanationRun) hampered(ctx context.Context, encounter *combat.Encounter, a *combat.EncounterActor, ability string) (bool, error) {
+	hexed, err := hexedAbility(ctx, r.tx, r.campaignID, encounter, a.ID, ability)
+	if err != nil {
+		return false, err
+	}
+	_, hindered, _, err := srd521.ConditionCheck(srd521.Combatant{ID: a.ID.String(), Conditions: a.Conditions}, srd521.CheckSenses{}, encounter.Sees)
+	if err != nil {
+		return false, ErrActionRefresh
+	}
+	return hexed || len(hindered) > 0 || encounter.Cursed(a.ID) == ability || ability == "strength" && encounter.Enfeebled(a.ID) || encounter.SunlightSensitive(a.ID) || encounter.Seared(a.ID), nil
 }
 
 // strikeHand has the active foe attack the hand that holds it.

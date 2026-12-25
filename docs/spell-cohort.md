@@ -660,8 +660,7 @@ cast adapters.
 | Shillelagh (#1079) | Druid cantrip (Druidic Warrior). A Bonus Action; Verbal, Somatic and mistletoe (a Druidic Focus replaces it); 1 minute, no concentration, no slot. Target: an equipped Club or Quarterstaff you hold. Saved as `srd521_shillelagh` on the weapon (`cast_id`, `caster_id`, `started_at`, `expires_at`). While it is live, the shared weapon attack rolls that weapon with your spellcasting ability in place of Strength, for the attack and the damage, when that modifier is higher; its damage die is a d8, a d10 from total level 5, a d12 from 11 and 2d6 from 17, in place of the weapon's own (a Critical Hit doubles it); and `+shillelagh-force` on the attack entry makes the damage Force instead of the weapon's type. Casting it again moves it to the new weapon; the 60 seconds end it; and a weapon dropped because you became Incapacitated loses it. **Limit:** the effect is lost only by those; putting the weapon away outside that path is not tracked. |
 | Hunter's Mark, move | `hunters-mark:move`: a Bonus Action, no slot and no components. Available only when the marked creature is at 0 Hit Points and the mark is live; the same reason is given for any other case. It marks one visible creature within 90 feet and keeps the cast, its duration and the concentration. |
 
-Not yet resolved: Gust of Wind (#1061). It needs three things Edda lacks: a movement cost for
-closing on the caster, a Bonus Action that turns the Line, and a ruled fact for protected flames.
+Gust of Wind (#1061) has its own section, [Gust of Wind](#gust-of-wind).
 
 New trusted facts: `srd521_trap` (above), an optional `beast` and
 `strength_save_modifier` in `srd521_spell_defense`, `grounded` in the Wind Wall ruling, and the
@@ -1127,10 +1126,59 @@ Limits:
 - Only burning objects that Edda knows are put out by name. A torch in someone's hand goes out
   only in the story. Another caster's cloud, such as Fog Cloud, ends when the storyteller
   rules that a strong wind reaches it.
-- Careful and Heightened Spell are refused.
+- Careful and Heightened Spell are refused. Sculpt Spells works: the wind doesn't push the
+  protected creatures, at the cast or on later turns, but it still slows them.
 
 Tests: `wind_spell_test.go` in `internal/rules/srd521` and `internal/game`, `wind_test.go` in
 `internal/combat`, and `wind_spell_integration_test.go`.
+
+## Earthquake
+
+Source: SRD 5.2.1 PDF p. 127, CC-BY-4.0; the restrictions are Edda adaptations. Items:
+#1304-#1306. Code: `quake_spell.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `quake.go` in `internal/combat`.
+
+A level 8 spell of Clerics, Druids and Sorcerers: Concentration up to 1 minute, on a
+100-foot-radius circle of ground within 500 feet. Its area form asks who is on the ground in
+the area, which structures stand there and, from the player, whether fissures open and under
+whom.
+
+- **The tremor.** Each creature on the ground in the area makes a Dexterity save when the
+  spell is cast and at the end of each of the caster's turns. On a failure it falls Prone and
+  loses its Concentration, with no other save. That goes for the caster too, whose failure
+  ends the spell. The ground is Difficult Terrain.
+- **Fissures.** If the player wants them, 1d6 fissures open at the end of the turn on which
+  the spell is cast, and no more after that. Each is 1d10 × 10 feet deep. They open under the
+  creatures that the player named, in that order, while there are enough. Such a creature
+  makes a Dexterity save or falls in and takes the damage of the fall.
+- **Climbing out.** In a fight a creature in a fissure is out of everyone's reach and sight.
+  On its turns it stands up and climbs, and it takes the Dash action when it needs to. Each
+  foot costs 2 feet of movement without a Climb or Fly Speed. It comes out where it fell in.
+- **Structures.** The storyteller names up to three, each with its Hit Points, its height and
+  the creatures within half that height. Each tremor deals 50 Bludgeoning damage to them. At
+  0 Hit Points a structure collapses: each creature near it takes 12d6 Bludgeoning damage and
+  is Prone and buried, or takes half the damage on a successful Dexterity save.
+- **Rubble** holds a buried creature Restrained until it makes a DC 20 Strength (Athletics)
+  check as an action. The character uses Escape for that. Foes and allies spend their action
+  on it when they can reach 20 at all.
+
+Limits:
+
+- Edda keeps no map. Who stands on the ground, who is near a structure and what is under a
+  fissure are the storyteller's and the player's answers. A fissure can't open under a
+  structure in the SRD, and the player has to keep to that.
+- One creature falls into each fissure. The player can't name the caster, nor an ally in a
+  fight. A rider counts as standing on the ground.
+- "Buried" is the Restrained condition. It ends with the fight.
+- Outside a fight the first tremor and the fissures are played at once. Later tremors are
+  told, with the time until each structure collapses. A creature that isn't a character isn't
+  recorded as Prone or buried there, and a fight that starts later doesn't know who is still
+  in a fissure.
+- Casting the spell again while it lasts opens no new fissures. End it first.
+- Careful, Empowered and Heightened Spell are refused.
+
+Tests: `quake_spell_test.go` in `internal/rules/srd521` and `internal/game`, `quake_test.go`
+in `internal/combat`, and `quake_spell_integration_test.go`.
 
 ## Mass Heal, Regenerate and the Resurrections
 

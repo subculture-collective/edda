@@ -693,6 +693,11 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			return err
 		}
 	}
+	if z := encounter.Zone; z != nil && z.Spell == srd521.EarthquakeSpell && z.CasterID == creature && activeEncounter(encounter) {
+		if err := r.quakeTurnEnd(ctx, encounter, z); err != nil {
+			return err
+		}
+	}
 	if s := encounter.Sleep; s != nil && s.TargetID == creature && s.Stage == combat.SleepIncapacitated && activeEncounter(encounter) {
 		if err := r.sleepRepeat(ctx, encounter); err != nil {
 			return err
@@ -954,15 +959,16 @@ func (r *emanationRun) zoneTurnStart(ctx context.Context, encounter *combat.Enco
 }
 
 // areaNarrative words the saves a zone or Sleep forced, and notes the cast that
-// ended.
+// ended. It leaves out what it told before.
 func (r *emanationRun) areaNarrative() string {
 	out := ""
-	for _, n := range r.areaNotes {
+	for _, n := range r.areaNotes[r.toldNotes:] {
 		out += " " + n
 	}
-	for _, s := range r.areaSaves {
+	for _, s := range r.areaSaves[r.toldSaves:] {
 		out += " " + s.Reason
 	}
+	r.toldNotes, r.toldSaves = len(r.areaNotes), len(r.areaSaves)
 	return out
 }
 

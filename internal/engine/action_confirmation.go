@@ -886,7 +886,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			receipt, label = escape, "Escape grapple"
-			narrative = "Escape attempt: you are still Grappled."
+			narrative = escapeNarrative(escape.Grapple, escape.Escaped)
 			waiting := false
 			if !escape.Escaped && request.Intent.Skill != srd521.FreeEscapeSkill {
 				if waiting, err = openCheckWindow(pc, sheet, encounter, combat.RollEscape, escape.Grapple, escape.Check, prepared.Clock); err != nil {
@@ -898,13 +898,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = fmt.Sprintf("Escape attempt: your check (total %d) fails. Choose a feature that acts on the failed check, or accept it; you stay held until then.", escape.Check.Total)
 			case request.Intent.Skill == srd521.FreeEscapeSkill:
 				narrative = "Freedom of Movement: you spend 5 feet of movement and escape the nonmagical restraint automatically."
-			case strings.HasPrefix(escape.Grapple, "web:"):
-				narrative = "Escape attempt: you are still Restrained by the webs."
-				if escape.Escaped {
-					narrative = "Escape attempt: you break free of the webs."
-				}
-			case escape.Escaped:
-				narrative = "Escape attempt: you escape the grapple."
 			}
 		}
 		if request.Intent.Kind == combat.EncounterEndTurn {
@@ -2733,6 +2726,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				emanation.areaNotes = append(emanation.areaNotes, "Time Stop ends: what you did affects "+touched+".")
 			}
 		}
+		// What happens as the player's own turn ends comes before the next turns.
+		narrative += emanation.areaNarrative()
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
 		if err != nil {
 			return nil, err
@@ -2861,7 +2856,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		for _, speed := range emanation.speeds {
 			narrative += " " + speed.Reason
 		}
-		if name := encounter.NPCStood(); name != "" {
+		for _, name := range encounter.NPCStood() {
 			narrative += " " + name + " stands up from Prone."
 		}
 		narrative += npcNarrative

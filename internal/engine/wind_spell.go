@@ -27,12 +27,16 @@ func blownBack(encounter *combat.Encounter, id uuid.UUID, feet int) string {
 }
 
 // applyGust makes everyone in the Line of a new Gust of Wind save against the push.
-func applyGust(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func applyGust(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	if err := blowsAlong(ctx, tx, campaign, "a Line of strong wind, 60 feet long and 10 feet wide, blasts from you while you concentrate", ruled, r, dice); err != nil {
 		return err
 	}
 	for _, t := range ruled.Creatures {
 		if a := encounterActor(encounter, t.ID); a != nil && a.HP <= 0 && t.Kind == "creature" {
+			continue
+		}
+		if by := plan.Protection(t.ID); by != "" {
+			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, area.Ability) + " (" + by + ") and stands firm"})
 			continue
 		}
 		saved, says, err := savesWith(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, dc, encounter, dice)

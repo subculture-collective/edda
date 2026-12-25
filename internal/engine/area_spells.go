@@ -1211,8 +1211,18 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		if err := game.SaveGravityHolds(ctx, tx, campaignID, pc.ID, request.ActionID.String(), holding); err != nil {
 			return err
 		}
+	case srd521.EffectQuake:
+		lasts, err := applyQuake(ctx, tx, campaignID, pc, ruled, encounter, request, r, dc, dice)
+		if err != nil {
+			return err
+		}
+		if !lasts {
+			// Nothing stays of a spell whose Concentration broke as it began.
+			r.After = nil
+			return nil
+		}
 	case srd521.EffectGust:
-		if err := applyGust(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
+		if err := applyGust(ctx, tx, campaignID, pc, plan, area, ruled, encounter, r, dc, dice); err != nil {
 			return err
 		}
 	case srd521.EffectFear:
