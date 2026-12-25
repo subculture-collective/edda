@@ -71,7 +71,7 @@ func TestMinorElementalsSlotReadsTheSavedConcentration(t *testing.T) {
 	live := func(choice string) *Concentration {
 		return &Concentration{ID: "c", Spell: ConjureMinorElementalsSpell, StartedAt: 100, ExpiresAt: 700, Choice: choice}
 	}
-	for choice, want := range map[string]int{"4": 4, "5": 5, "9": 9, "": 0, "3": 0, "10": 0, "04": 0, "x": 0, "5.0": 0} {
+	for choice, want := range map[string]int{"4": 4, "5": 5, "9": 9, "5:cold": 5, "5:": 0, "5:poison": 0, "05:cold": 0, "": 0, "3": 0, "10": 0, "04": 0, "x": 0, "5.0": 0} {
 		if got := MinorElementalsSlot(live(choice), 100); got != want {
 			t.Errorf("choice %q: slot %d, want %d", choice, got, want)
 		}
@@ -85,8 +85,9 @@ func TestMinorElementalsSlotReadsTheSavedConcentration(t *testing.T) {
 	if MinorElementalsSlot(other, 100) != 0 || MinorElementalsSlot(nil, 100) != 0 {
 		t.Error("another concentration counted")
 	}
-	// A cast saves its duration and slot; a wrong duration or slot is invalid.
-	if !validCohortConcentration(live("4")) || !validCohortConcentration(live("9")) {
+	// A cast saves its duration, its slot and later the chosen damage type; a wrong
+	// duration or slot is invalid.
+	if !validCohortConcentration(live("4")) || !validCohortConcentration(live("9")) || !validCohortConcentration(live("5:cold")) {
 		t.Error("a real cast was invalid")
 	}
 	short := live("4")
@@ -95,6 +96,38 @@ func TestMinorElementalsSlotReadsTheSavedConcentration(t *testing.T) {
 	withRecipient.RecipientIDs = []string{"a"}
 	if validCohortConcentration(short) || validCohortConcentration(live("")) || validCohortConcentration(live("3")) || validCohortConcentration(withRecipient) {
 		t.Error("a forged cast was valid")
+	}
+}
+
+// The extra damage is Fire until the caster chooses another type, which costs nothing and
+// can be done again; the slot level stays.
+func TestStrikeWithAnElementalType(t *testing.T) {
+	c := &Concentration{ID: "c", Spell: ConjureMinorElementalsSpell, StartedAt: 100, ExpiresAt: 700, Choice: "5"}
+	if got := MinorElementalsType(c); got != "fire" {
+		t.Errorf("before a choice: %s", got)
+	}
+	spell := mustCohort(t, ConjureMinorElementalsSpell)
+	if len(spell.Choices()) != len(MinorElementalsTypes) || spell.ChoiceRequired() {
+		t.Errorf("choices: %+v", spell.Choices())
+	}
+	for _, choice := range spell.Choices() {
+		damageType, ok := ElementalStrike(choice.ID)
+		if !ok || !FollowUp(choice.ID) || !choice.Slotless {
+			t.Fatalf("choice %+v", choice)
+		}
+		next, err := chooseElemental(c, damageType, 200)
+		if err != nil || MinorElementalsType(next) != damageType || MinorElementalsSlot(next, 200) != 5 || c == next {
+			t.Errorf("%s: %+v %v", damageType, next, err)
+		}
+		c = next
+	}
+	if _, err := chooseElemental(c, "cold", 700); err == nil {
+		t.Error("the spell was over")
+	}
+	for _, choice := range []string{"strike-with-poison", "strike-with-", "fire", ""} {
+		if _, ok := ElementalStrike(choice); ok {
+			t.Errorf("%q is a choice", choice)
+		}
 	}
 }
 

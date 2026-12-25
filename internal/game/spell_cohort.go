@@ -86,6 +86,8 @@ type CohortTarget struct {
 	// Size is the creature's own size, which Enlarge/Reduce changes, or "" when Edda
 	// doesn't know it.
 	Size string `json:",omitempty"`
+	// Leap marks a target that only a leap from an earlier target reaches.
+	Leap bool `json:",omitempty"`
 }
 
 // CohortFinding is one sensed or located fact, disclosed only on confirmation.
@@ -646,6 +648,10 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		}
 		return nil
 	}
+	// The damage type of Conjure Minor Elementals is chosen as part of an attack.
+	if _, elementals := srd521.ElementalStrike(s.Cohort.Choice); elementals {
+		return nil
+	}
 	// Letting go of a Flame Blade takes no action.
 	if s.Cohort.Choice == srd521.CohortRelease {
 		return nil
@@ -698,7 +704,7 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	out := make([]CohortTarget, 0, len(ids))
 	for i, id := range ids {
 		index := slices.IndexFunc(p.Targets, func(t CohortTarget) bool { return t.ID == id })
-		if index < 0 || slices.Contains(ids[:i], id) {
+		if index < 0 || slices.Contains(ids[:i], id) || i == 0 && p.Targets[index].Leap {
 			return nil, false
 		}
 		out = append(out, p.Targets[index])
@@ -1592,12 +1598,12 @@ var cohortRules = map[string]string{
 	srd521.LesserRestoration:              "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Edda’s limit: yourself and your own characters.",
 	srd521.AcidArrowSpell:                 "A ranged spell attack within 90 feet: 4d4 Acid damage now and 2d4 Acid damage at the end of the target's next turn; +1d4 to each for every slot level above 2. A miss splashes for half the initial damage only. Encounter only, since the later damage needs the target's turn.",
 	srd521.ChillTouchSpell:                "A melee spell attack against a creature you touch: 1d10 Necrotic damage, one more die at total levels 5, 11 and 17, and it can't regain Hit Points until the end of your next turn.",
-	srd521.ChromaticOrbSpell:              "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature a ruled 30 feet or less from the one it hit, with a new attack and damage roll; each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
+	srd521.ChromaticOrbSpell:              "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature within 30 feet of the one it hit, even beyond your own range, with a new attack and damage roll. Name the targets in order. Each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
 	srd521.CharmPersonSpell:               "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Outside a fight, say in the story what you ask of it.",
 	srd521.CharmMonsterSpell:              "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Outside a fight, say in the story what you ask of it.",
 	srd521.ColorSpraySpell:                "Each creature in a 15-foot Cone from you makes a Constitution saving throw or is Blinded until the end of your next turn.",
 	srd521.BlindnessDeafnessSpell:         "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2." + laterSaves,
-	srd521.ChainLightningSpell:            "A creature or object you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success; an object has no Dexterity score and takes the whole roll. +1 other target for each slot level above 6. Each target is hit once.",
+	srd521.ChainLightningSpell:            "A creature or object you can see within 150 feet and up to three others within 30 feet of it, even beyond your own range and sight, each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success; an object has no Dexterity score and takes the whole roll. +1 other target for each slot level above 6. Each target is hit once.",
 	srd521.CircleOfDeathSpell:             "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
 	srd521.BlackTentaclesSpell:            "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Outside a fight you let each turn come with `black-tentacles:next-turn`.",
 	srd521.DisintegrateSpell:              "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. The ray can hit a creation of magical force instead, such as a Wall of Force, or a nonmagical object: one that is Large or smaller turns to dust, and a 10-foot Cube of a bigger one.",
@@ -1974,7 +1980,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			blocked, err = prepareFamiliarTouch(ctx, database, campaign, pc, plan, now, lock)
 		}
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
-		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
+		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan, casting, now)
 	case srd521.IsCoverage4Spell(spell.ID):
 		blocked, err = prepareCoverage4(ctx, database, campaign, pc, plan, casting, now, lock)
 	case spell.ID != srd521.MessageSpell && srd521.IsRangerSpell(spell.ID):
@@ -2871,6 +2877,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" || t.Kind == "script-effect" || t.Kind == "depiction-effect") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
+			if t.Leap {
+				target.ReachFeet = 0
+			}
 		}
 		if (metamagic.Has("careful-spell") || metamagic.Has("heightened-spell")) && t.Kind == "area" {
 			target.Label = "Ruled area"
@@ -3267,6 +3276,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	if plan.Storm {
 		preview.Options = append(preview.Options, "You are outdoors in a storm: each bolt deals 1d10 more.")
+	}
+	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks && !spell.Concentrates(intent.SlotLevel) {
+		if note := elementalsNote(sheet, now, ""); note != "" {
+			preview.Options = append(preview.Options, note)
+		}
 	}
 	if choice == srd521.HoldGlobe {
 		preview.Options = append(preview.Options, holdOption(srd521.SpellSaveDC(sheet), intent.SlotLevel))

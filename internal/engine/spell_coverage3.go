@@ -15,6 +15,10 @@ import (
 // confirmCoverage3 leaves a third-wave spell on the caster in the encounter.
 // The earlier cast of the same spell ends: none of them combines with itself.
 func confirmCoverage3(pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	if damageType, ok := srd521.ElementalStrike(plan.Choice); ok {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: "adds " + damageTypeLabel(damageType) + " damage to attacks from now on"})
+		return nil
+	}
 	if !activeEncounter(encounter) || len(targets) != 1 || targets[0].ID != pc.ID || encounterActor(encounter, pc.ID) == nil {
 		return ErrActionRefresh
 	}
@@ -47,11 +51,11 @@ func confirmCoverage3(pc domain.PlayerCharacter, plan *game.CohortPlan, targets 
 		outcome = "is hasted while you concentrate, up to 1 minute: Speed doubled, +2 Armor Class and Advantage on Dexterity saving throws"
 	case srd521.ConjureMinorElementalsSpell:
 		// The spirits live in the caster's saved Concentration (its Choice is the
-		// slot level) and are read on each weapon attack; a new Concentration
+		// slot level) and are read on each attack; a new Concentration
 		// ends the effects of the earlier one.
 		endConcentrationEffects(encounter)
 		encounter.SetMinorElementalsGround(r.After)
-		outcome = fmt.Sprintf("is circled by elemental spirits in a 15-foot Emanation for up to 10 minutes while you concentrate: a weapon attack you make that hits a creature in it deals an extra %dd8 Acid, Cold, Fire or Lightning damage, the type chosen with the attack; enemies pay Difficult Terrain for the ground inside the Emanation on a ruled ground path", srd521.MinorElementalsDice(r.SlotLevel))
+		outcome = fmt.Sprintf("is circled by elemental spirits in a 15-foot Emanation for up to 10 minutes while you concentrate: an attack you make that hits a creature in it deals an extra %dd8 Acid, Cold, Fire or Lightning damage, Fire until you choose another type; enemies pay Difficult Terrain for the ground inside the Emanation on a ruled ground path", srd521.MinorElementalsDice(r.SlotLevel))
 	default:
 		return ErrActionRefresh
 	}

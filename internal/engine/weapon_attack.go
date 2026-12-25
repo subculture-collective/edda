@@ -285,12 +285,9 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// A live Conjure Minor Elementals adds its chosen damage type to a hit on a
 	// creature inside the Emanation.
-	elementalNote := ""
-	if options.Elemental != "" {
-		var err error
-		if elementalNote, err = minorElementals(sheet, encounter, target.ID, prepared.Clock, attack, options.Elemental, dice); err != nil {
-			return nil, "", err
-		}
+	elementalNote, err := minorElementals(sheet, encounter, target.ID, prepared.Clock, attack, options.Elemental, dice)
+	if err != nil {
+		return nil, "", err
 	}
 	divineNote := ""
 	if options.Divine != "" {

@@ -671,6 +671,10 @@ func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	default:
 		return 0, ErrActionRefresh
 	}
+	if t.Leap {
+		// The orb comes from the target before, and what stands between them is unknown.
+		cover = 0
+	}
 	if srd521.SpellsPassHalfCover(sheet) && cover == (combat.Space{Cover: "half"}).CoverBonus() {
 		cover = 0
 	}
@@ -881,6 +885,15 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if curse != nil {
 		parts = append(parts, srd521.DamagePart{Type: "necrotic", Amount: curse.Damage})
 		outcome += fmt.Sprintf(" (Bestow Curse adds %d Necrotic: %s)", curse.Damage, joinFaces(curse.Dice))
+	}
+	// Conjure Minor Elementals adds its dice to a hit on a creature in the Emanation.
+	if _, err := minorElementals(sheet, encounter, t.ID, now, attack, "", dice); err != nil {
+		return nil, err
+	}
+	if spirits := attack.MinorElementals; spirits != nil {
+		parts = append(parts, srd521.DamagePart{Type: spirits.DamageType, Amount: spirits.Damage})
+		outcome += fmt.Sprintf(" (Conjure Minor Elementals adds %d %s: %s)", spirits.Damage, damageTypeLabel(spirits.DamageType), joinFaces(spirits.Dice))
+		r.SourceIDs = append(r.SourceIDs, srd521.MinorElementalsSource)
 	}
 	// Knocking the creature out covers every part of this hit's damage.
 	hitCtx, knockOut := ctx, (*knockOutStrike)(nil)

@@ -363,8 +363,12 @@ func (b *sceneBuilder) healingPoint(spell srd521.CohortSpell) (*SceneForm, error
 // chain asks which creatures stand within 30 feet of each other. Two creatures
 // at 10 and 15 feet from the caster surely do, and two at 5 and 60 surely don't.
 func (b *sceneBuilder) chain(spell srd521.CohortSpell) (*SceneForm, error) {
-	const leap = 30
-	known, options, distances, err := b.creatures(spell.RangeFeet + leap)
+	const leap = leapFeet
+	leaps := 1
+	if spell.ID == srd521.ChromaticOrbSpell {
+		leaps = srd521.ChromaticLeaps(9)
+	}
+	known, options, distances, err := b.creatures(spell.RangeFeet + leaps*leap)
 	if err != nil {
 		return nil, err
 	}
@@ -392,16 +396,14 @@ func (b *sceneBuilder) chain(spell srd521.CohortSpell) (*SceneForm, error) {
 			}
 		}
 	}
-	if len(f.Options) == 0 && len(sure) == 0 {
+	if len(f.Options) == 0 {
 		return nil, nil
 	}
-	form := &SceneForm{Title: "Who stands close enough for " + spell.Label + " to leap", Help: spell.Label + " leaps to a creature within 30 feet of another target. Without an answer it hits only one."}
+	form := &SceneForm{Title: "Who stands close enough for " + spell.Label + " to leap", Help: spell.Label + " leaps to a creature within 30 feet of another target. Without an answer it leaps only where their distances from you leave no doubt."}
 	if len(sure) > 0 {
 		form.Help += " By their distances from you, " + strconv.Itoa(len(sure)) + " more pair" + map[bool]string{true: "s stand", false: " stands"}[len(sure) > 1] + " that close already."
 	}
-	if len(f.Options) > 0 {
-		form.Fields = []SceneField{f}
-	}
+	form.Fields = []SceneField{f}
 	form = b.settle(form, spellChainKey, "The GM ruled on who stands close enough for "+spell.Label+" to leap.", func(stats []byte) bool {
 		return len(ReadChainLinks(stats, b.pc.CurrentLocationID)) == 0
 	}, func(v SceneAnswers) (any, error) {

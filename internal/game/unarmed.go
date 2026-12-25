@@ -483,6 +483,9 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			p.Options = append(p.Options, fmt.Sprintf("Frenzy: if this is your first hit this turn, it deals an extra %dd6 damage of the same type.", srd521.RageDamage(sheet)))
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/barbarian/berserker/frenzy")
 		}
+		if note := elementalsNote(sheet, result.Clock, ""); note != "" {
+			p.Options = append(p.Options, note)
+		}
 	case choice.Option == srd521.UnarmedGrapple:
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {

@@ -1039,11 +1039,6 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			}
 		}
 	case spell.ID == srd521.ChainLightningSpell:
-		plan.Chain, plan.ChainFromFirst, plan.Linked = ReadChainLinks(pc.Stats, pc.CurrentLocationID), true, true
-		plan.MaxTargets = 1
-		if len(plan.Chain) > 0 {
-			plan.MaxTargets = srd521.ChainLightningTargets(slot)
-		}
 		if sees {
 			if plan.Targets, err = readCohortCreatures(ctx, database, campaign, pc, ranged, lock); err != nil {
 				break
@@ -1051,10 +1046,12 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			// A target can be an object (PDF p. 114): a known one the caster
 			// sees within range, the same way a creature is offered.
 			var objects []CohortTarget
-			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err == nil {
-				plan.Targets = append(plan.Targets, objects...)
+			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err != nil {
+				break
 			}
+			plan.Targets = append(plan.Targets, objects...)
 		}
+		err = prepareLeaps(ctx, database, campaign, pc, plan, slot, lock)
 	case attacks || srd521.CreatureSave(spell.ID) || spell.ID == srd521.MagicMissileSpell:
 		if srd521.IsStrikeSpell(spell.ID) {
 			plan.Strikes = srd521.StrikeCount(spell.ID, slot)
@@ -1105,11 +1102,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			})
 		}
 		if spell.ID == srd521.ChromaticOrbSpell {
-			// A leap needs a ruling of who stands within 30 feet of whom.
-			plan.Chain, plan.Linked = ReadChainLinks(pc.Stats, pc.CurrentLocationID), true
-			if len(plan.Chain) > 0 {
-				plan.MaxTargets = srd521.ChromaticTargets(slot)
-			}
+			err = prepareLeaps(ctx, database, campaign, pc, plan, slot, lock)
 		}
 		if spell.ID == srd521.FireBoltSpell || spell.ID == srd521.SorcerousBurstSpell || spell.ID == srd521.StarryWispSpell {
 			var objects []CohortTarget

@@ -37,6 +37,7 @@ func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return placeStriker(ctx, tx, campaignID, pc, targets[0], encounter, r)
 	}
 	for i, t := range targets {
+		t.Leap = i > 0
 		rolled, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, dice)
 		if err != nil {
 			return err

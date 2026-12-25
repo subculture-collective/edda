@@ -586,7 +586,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {completed && <section aria-label="Saved action result"><p>Action saved.</p><p>{completed.narrative}</p>{completed.resolution_events?.map((event, index) => <ResolutionEventBadge key={index} event={event} />)}</section>}
     {result?.encounter && <EncounterSummary encounter={result.encounter} />}
     {result && <div role="status" className="space-y-2 text-sm">
-      {result.targets.some(option => option.reach_feet !== undefined) && <ul aria-label="Target ranges">{result.targets.map(option => <li key={option.id}>{option.label}: {option.distance_feet === undefined ? 'distance needs clarification' : `${option.distance_feet} ft`} · reach {option.reach_feet} ft. {option.unavailable_reason}</li>)}</ul>}
+      {result.targets.some(option => option.reach_feet !== undefined) && <ul aria-label="Target ranges">{result.targets.map(option => <li key={option.id}>{option.label}: {option.distance_feet === undefined ? 'distance needs clarification' : `${option.distance_feet} ft`}{option.reach_feet !== undefined && ` · reach ${option.reach_feet} ft`}. {option.unavailable_reason}</li>)}</ul>}
       {result.available ? <>
         <p>Preview ready. No action has been performed.</p>
         {result.modifier && <p>Modifier: {result.modifier.value}</p>}

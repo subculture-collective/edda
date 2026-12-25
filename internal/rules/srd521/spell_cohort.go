@@ -227,6 +227,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	out = append(out, coverage3Choices(s.ID)...)
 	out = append(out, coverage4Choices(s.ID)...)
 	out = append(out, coverage5Choices(s.ID)...)
+	out = append(out, coverage6Choices(s.ID)...)
 	out = append(out, coverage7Choices(s.ID)...)
 	out = append(out, listChoices(s.ID)...)
 	out = append(out, saveChoices(s.ID)...)
@@ -404,7 +405,8 @@ func FollowUp(choice string) bool {
 	_, contactQuestion := ContactQuestion(choice)
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
-	return choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || StoryUse(choice)
+	_, elementals := ElementalStrike(choice)
+	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -1115,6 +1117,14 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 				return nil, fmt.Errorf("a live %s is required", spell.Label)
 			}
 			r.Reason = fmt.Sprintf("%s: %s (%s; no slot).", spell.Label, move.Does, move.CostName())
+		}
+		if damageType, ok := ElementalStrike(choice); ok {
+			next, err := chooseElemental(c.Concentration, damageType, now)
+			if err != nil {
+				return nil, err
+			}
+			c.Concentration = next
+			r.Reason = fmt.Sprintf("%s: your attacks add %s damage (no action; no slot).", spell.Label, damageType)
 		}
 		if choice == NextTurn {
 			after, err := passTurn(spell, c.Concentration, now)

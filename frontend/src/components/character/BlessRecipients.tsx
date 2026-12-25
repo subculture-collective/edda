@@ -19,7 +19,7 @@ export function BlessRecipients({ targets, selected, disabled, onChange, limit =
       const checked = selected.includes(option.id);
       return <label key={option.id} className="flex min-h-11 items-center gap-3">
         <input type="checkbox" className="size-5 shrink-0" checked={checked} disabled={disabled || (!checked && selected.length >= limit)} onChange={() => onChange(checked ? selected.filter(id => id !== option.id) : [...selected, option.id])} />
-        <span className="min-w-0 wrap-break-word">{option.label}{option.distance_feet !== undefined && ` · ${option.distance_feet} ft / reach ${option.reach_feet} ft`}</span>
+        <span className="min-w-0 wrap-break-word">{option.label}{option.distance_feet !== undefined && ` · ${option.distance_feet} ft${option.reach_feet === undefined ? '' : ` / reach ${option.reach_feet} ft`}`}</span>
       </label>;
     })}
   </fieldset>;
