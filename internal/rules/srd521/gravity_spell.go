@@ -27,4 +27,6 @@ func init() {
 
 // StaysPut reports a lasting area that its caster can walk away from: the casting
 // range says nothing about it later.
-func StaysPut(id string) bool { return WaitingArea(id) || id == ReverseGravitySpell }
+func StaysPut(id string) bool {
+	return WaitingArea(id) || id == ReverseGravitySpell || id == EarthquakeSpell
+}

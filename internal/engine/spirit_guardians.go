@@ -203,15 +203,20 @@ type emanationRun struct {
 	burningTicks     []*srd521.BurningTickReceipt
 	areaSaves        []*srd521.AreaSaveReceipt
 	areaNotes        []string
-	speeds           []*srd521.SpeedReceipt
-	concentration    []*srd521.EffectReceipt
-	stenchSaves      []ghastStenchReceipt
-	mummyGlareSaves  []mummyGlareReceipt
-	lifeDrains       []*srd521.LifeDrainReceipt
-	creatureActions  []creatureActionReceipt
+	// toldNotes and toldSaves are how many of them areaNarrative has told.
+	toldNotes, toldSaves int
+	speeds               []*srd521.SpeedReceipt
+	concentration        []*srd521.EffectReceipt
+	stenchSaves          []ghastStenchReceipt
+	mummyGlareSaves      []mummyGlareReceipt
+	lifeDrains           []*srd521.LifeDrainReceipt
+	creatureActions      []creatureActionReceipt
 	// stone are the walls of stone that their casters concentrated on when the
 	// action began.
 	stone []game.StoneCast
+	// blown is how much farther away the wind has pushed the creature whose turn is
+	// ending, in feet.
+	blown int
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string

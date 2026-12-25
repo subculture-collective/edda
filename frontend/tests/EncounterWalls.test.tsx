@@ -26,3 +26,10 @@ it('says who is up in the air and whose weapon lies on the ground', () => {
   expect(screen.getByText('Bram: its Shortsword lies 30 feet beyond it')).toBeVisible();
   expect(screen.queryByText(/Bram: .* up in the air/)).toBeNull();
 });
+
+it('says who is down in a fissure', () => {
+  const [pip, bram] = encounter.actors;
+  render(<EncounterSummary encounter={{ ...encounter, actors: [pip, { ...bram, depth_feet: 40 }] }} />);
+  expect(screen.getByText('Bram: 40 feet down in a fissure')).toBeVisible();
+  expect(screen.queryByText(/Pip: .* fissure/)).toBeNull();
+});

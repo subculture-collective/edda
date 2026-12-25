@@ -118,6 +118,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if encounter.Multi() && encounter.Active().HP <= 0 {
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
+	// One in a fissure has to climb out before it can do anything else.
+	if encounter.Swallowed(encounter.Active().ID) {
+		if over, err := emanation.climbsOut(ctx, encounter); err != nil {
+			return nil, nil, err
+		} else if over {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	// A creature on another plane takes no part in the fight.
 	if encounter.Away(encounter.Active().ID) {
 		if err := mazeEscape(ctx, tx, campaignID, encounter, emanation); err != nil {
@@ -179,6 +187,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			done = false
 		}
 		if done || encounter.Status != "active" {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
+	// One that is buried in rubble digs itself out.
+	if resume == nil && !cast {
+		if dug, err := emanation.digsOut(ctx, encounter); err != nil {
+			return nil, nil, err
+		} else if dug {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}

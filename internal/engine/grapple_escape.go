@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"strings"
+
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
@@ -24,7 +26,7 @@ var escapeSkills = map[string]string{"athletics": "strength", "acrobatics": "dex
 // resolveEscape rolls the active player's Strength (Athletics) or Dexterity
 // (Acrobatics) check against its first grapple's escape DC and ends that
 // grapple on a success. A web's or Entangle's Restrained condition takes Athletics only,
-// against the caster's spell save DC. Freedom of Movement escapes a nonmagical
+// against the caster's spell save DC, and rubble's against a DC of its own. Freedom of Movement escapes a nonmagical
 // restraint with no check. The caller has already spent the action, or the 5
 // feet of movement.
 // A raging Barbarian with Primal Knowledge may name Strength for the
@@ -60,6 +62,25 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 	return r, nil
 }
 
+// escapeNarrative tells how the check against what holds the player went.
+func escapeNarrative(held string, escaped bool) string {
+	switch {
+	case strings.HasPrefix(held, "web:"):
+		if escaped {
+			return "Escape attempt: you break free of the webs."
+		}
+		return "Escape attempt: you are still Restrained by the webs."
+	case strings.HasPrefix(held, srd521.EscapableInstancePrefix(srd521.RubbleSource)):
+		if escaped {
+			return "Escape attempt: you dig yourself out of the rubble."
+		}
+		return "Escape attempt: you are still buried in the rubble."
+	case escaped:
+		return "Escape attempt: you escape the grapple."
+	}
+	return "Escape attempt: you are still Grappled."
+}
+
 // escapeDifficulty is the player's first escapable grapple, its escape DC for
 // the named skill and its glossary entry. ok is false when the skill can't
 // escape it.
@@ -69,6 +90,9 @@ func escapeDifficulty(encounter *combat.Encounter, skill string) (grapple *srd52
 		return nil, 0, "", false
 	}
 	dc, glossary = grapple.EscapeDC, "grappled"
+	if grapple.Source == srd521.RubbleSource {
+		return grapple, srd521.RubbleDC, "restrained", skill == "athletics"
+	}
 	if srd521.EscapableSpellSource(grapple.Source) {
 		z := encounter.Zone
 		if skill != "athletics" || z == nil || grapple.ID != srd521.EscapableInstancePrefix(grapple.Source)+z.CastID || z.DC < 1 {

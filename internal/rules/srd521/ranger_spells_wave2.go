@@ -166,7 +166,7 @@ func (s CohortSpell) CastingFor(choice string) string {
 	if (s.ID == ProduceFlameSpell && choice == FlameAttack) || choice == CohortRepeat || choice == CohortFamiliarDismiss || choice == CohortFamiliarDismissForever || choice == CohortFamiliarReappear {
 		return CastingAction
 	}
-	if choice == CohortFamiliarSenses || choice == ArcaneSwordRepeat || choice == DancingLightsMove || choice == ClairvoyanceSwitch || choice == ArcaneEyeMove || choice == StoryCommand || HandLater(choice) {
+	if choice == CohortFamiliarSenses || choice == ArcaneSwordRepeat || choice == DancingLightsMove || choice == ClairvoyanceSwitch || choice == ArcaneEyeMove || choice == StoryCommand || choice == GustTurn || HandLater(choice) {
 		return CastingBonusAction
 	}
 	return s.Casting

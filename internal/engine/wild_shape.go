@@ -179,7 +179,7 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 			return nil, err
 		}
-		attack, err := srd521.ResolveWildShapeAttack(shape, actionID, a.ID, size, ac, facts, foe.Prone, dice)
+		attack, err := srd521.ResolveWildShapeAttack(shape, actionID, a.ID, size, ac, facts, foe.IsProne(), dice)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}

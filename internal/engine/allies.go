@@ -399,6 +399,13 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	ally := encounter.Active()
 	receipts := []*srd521.AttackReceipt{}
 	way, note := "", ""
+	if !ally.IsIncapacitated() && !ally.CantTakeActions() {
+		if dug, err := emanation.digsOut(ctx, encounter); err != nil {
+			return nil, "", "", err
+		} else if dug {
+			return receipts, "", "", emanation.endTurn(ctx, encounter)
+		}
+	}
 	switch {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."

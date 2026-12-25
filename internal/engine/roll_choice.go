@@ -145,10 +145,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	}
 	check := srd521.ApplyRollChoiceToCheck(*window.Check, r)
 	receipt := &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: grapple.ID, Check: check, Escaped: r.Success, RollChoice: r, SourceIDs: []string{"srd-5.2.1:content/rules-glossary/" + glossary, grapple.Source}}
-	text := map[bool]string{false: "Escape attempt: you are still Grappled.", true: "Escape attempt: you escape the grapple."}[r.Success]
-	if strings.HasPrefix(grapple.ID, "web:") {
-		text = map[bool]string{false: "Escape attempt: you are still Restrained by the webs.", true: "Escape attempt: you break free of the webs."}[r.Success]
-	}
+	text := escapeNarrative(grapple.ID, r.Success)
 	if r.Success {
 		encounter.Escape(grapple.ID)
 	}

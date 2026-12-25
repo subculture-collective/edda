@@ -75,7 +75,8 @@ the rules.
 - **Sculpt Spells** protects up to 1 plus the spell's level (the slot's level when
   upcast) of the other creatures the caster can see in the area of a Wizard
   Evocation spell. They succeed on their saves without a roll and take no damage.
-  A Sunbeam spares the same creatures on its later beams. The roster is the one
+  A Sunbeam spares the same creatures on its later beams, and a Gust of Wind on later
+  turns. The roster is the one
   Careful Spell uses.
 - **Empowered Evocation** adds the Intelligence modifier to the first damage roll
   of a Wizard Evocation spell that hits or lands: one ray, one dart, or the first

@@ -117,7 +117,7 @@ func TestSorcererEntitlementNegatives(t *testing.T) {
 		"repeat":             {FireballSpell, FireballSpell},
 		"above its slots":    {ConeOfColdSpell},
 		"too many cantrips":  {FireBoltSpell, RayOfFrostSpell, ShockingGraspSpell, AcidSplashSpell, MendingSpell, "light"},
-		"not a cohort spell": {"gust-of-wind"},
+		"not a cohort spell": {"phantasmal-force"},
 	} {
 		g := arcaneCaster(sorcerer(t, 5, 16), spells...)
 		if _, err := g.project(); err == nil {

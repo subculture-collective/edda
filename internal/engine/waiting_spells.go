@@ -24,7 +24,8 @@ func waitingOutcome(plan *game.CohortPlan, slot int) string {
 }
 
 // syncWaiting keeps what a waiting zone needs later with it: the spirit's
-// damage type, and the bead's Sphere and what the cast's features protect.
+// damage type, the bead's Sphere, and who the cast's features protect from the
+// bead or the wind.
 func syncWaiting(encounter *combat.Encounter, caster *areaCaster, zone *combat.SpellZone) {
 	c := caster.Build.Casting
 	if c == nil || c.Concentration == nil || c.SpellCohort == nil || c.Concentration.ID != zone.CastID {
@@ -46,12 +47,20 @@ func syncWaiting(encounter *combat.Encounter, caster *areaCaster, zone *combat.S
 				}
 			}
 		}
-		spared, by := c.SpellCohort.Area.Spares()
-		zone.SparedBy = by
-		for _, raw := range spared {
-			if id, err := uuid.Parse(raw); err == nil {
-				zone.Spared = append(zone.Spared, id)
-			}
+		spareWaiting(zone, c.SpellCohort.Area)
+	case srd521.GustOfWindSpell:
+		zone.Spared = nil
+		spareWaiting(zone, c.SpellCohort.Area)
+	}
+}
+
+// spareWaiting adds the creatures the cast's features protect to a waiting zone.
+func spareWaiting(zone *combat.SpellZone, cast *srd521.AreaCast) {
+	spared, by := cast.Spares()
+	zone.SparedBy = by
+	for _, raw := range spared {
+		if id, err := uuid.Parse(raw); err == nil {
+			zone.Spared = append(zone.Spared, id)
 		}
 	}
 }

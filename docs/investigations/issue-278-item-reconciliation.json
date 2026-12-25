@@ -8704,7 +8704,7 @@
      "internal/rules/srd521/item_casting_test.go:TestBindItemCastingKeepsTheItemsValues"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -8747,7 +8747,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -8791,7 +8791,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -8835,7 +8835,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -8879,7 +8879,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -8923,7 +8923,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -8967,7 +8967,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -9011,7 +9011,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -9055,7 +9055,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",
@@ -9099,7 +9099,7 @@
      "internal/rules/srd521/spellbook_copy_test.go:TestPlanScrollCopy"
     ],
     "integration": [
-     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsCastLikePreparedSpells",
+     "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationWizardSpellScrolls",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
      "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsUseGMRulings",
      "internal/handlers/reaction_scrolls_integration_test.go:TestIntegrationHellishRebukeFromAScroll",

@@ -518,6 +518,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmBead(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
+	case plan.Choice == srd521.GustTurn:
+		if err := confirmGustTurn(ctx, tx, campaignID, pc, plan, encounter, r, dice); err != nil {
+			return nil, err
+		}
 	case srd521.ConjuredChoice(plan.Choice):
 		if err := confirmConjured(ctx, tx, campaignID, pc, encounter, plan, first, r); err != nil {
 			return nil, err

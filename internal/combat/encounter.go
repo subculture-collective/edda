@@ -187,6 +187,8 @@ type EncounterActor struct {
 	Beside uuid.UUID `json:"beside,omitzero"`
 	// Height is how high up in the air the actor is, in feet (aloft.go).
 	Height int `json:"height_feet,omitempty"`
+	// Depth is how deep down in a fissure the actor is, in feet (quake.go).
+	Depth int `json:"depth_feet,omitempty"`
 	// Wrested is the weapon that a spell took away from this foe.
 	Wrested *Wrested `json:"wrested,omitempty"`
 	// WalkBeforeFlight preserves walking Speed when a higher Fly Speed
@@ -663,9 +665,9 @@ type Encounter struct {
 	// travelled is the movement of committed steps that the area rules have not
 	// followed yet. It is never saved.
 	travelled []Travel
-	// stood names the NPC that stood up from Prone when its last turn started
-	// and is never saved.
-	stood string
+	// stood names the NPCs that stood up from Prone as their turns started and
+	// is never saved.
+	stood []string
 	// foeSpells are the roster foe spells this confirmation resolved, for its
 	// narrative and receipt.
 	foeSpells []*srd521.FoeSpellReceipt
@@ -1497,16 +1499,16 @@ func (e *Encounter) PlayerRage() *srd521.RageState {
 func (e *Encounter) standNPC() {
 	actor := e.Active()
 	// Hideous Laughter's target can't end its Prone condition.
-	if e.Status != "active" || actor.Player || !actor.Prone || actor.Has(srd521.ConditionProne) || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
+	if e.Status != "active" || actor.Player || !actor.IsProne() || actor.Unconscious || actorSpeed(*actor) == 0 || e.turnEffectOn(actor.ID, TurnEffectLaughter) != nil {
 		return
 	}
 	e.Budget.Movement -= e.StandCost()
 	actor.EndProne()
-	e.stood = actor.Name
+	e.stood = append(slices.Clip(e.stood), actor.Name)
 }
 
-// NPCStood names the NPC the latest turn change stood up from Prone, or "".
-func (e *Encounter) NPCStood() string { return e.stood }
+// NPCStood names the NPCs that turn changes stood up from Prone.
+func (e *Encounter) NPCStood() []string { return e.stood }
 
 // ResetBudget gives the active actor a fresh turn budget. A player who
 // regains Hit Points at the start of its turn gets its Speed back this way.
@@ -1990,6 +1992,9 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	}
 	cost := feet + e.ruledStepExtra
 	if e.Active().IsProne() {
+		cost += feet
+	}
+	if kind == EncounterApproach && e.Headwind(e.Active().ID) {
 		cost += feet
 	}
 	switch {
