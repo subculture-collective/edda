@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 276,
-   "unavailable": 9,
+   "supported": 278,
+   "unavailable": 7,
    "partial": 54
   },
   "mechanic_keys": {
-   "unavailable": 53,
-   "supported": 873,
+   "unavailable": 44,
+   "supported": 882,
    "partial": 194
   }
  },
@@ -450,7 +450,6 @@
    "F02",
    "F03",
    "F04",
-   "F07",
    "F09"
   ],
   "note": "Gate #279 cannot qualify a spell until every owner below is done. Closing #277 establishes no playable support.",
@@ -648,19 +647,6 @@
    "pages": [
     120,
     161
-   ]
-  },
-  {
-   "item": "F07",
-   "title": "Resolve the warding and holy area spells",
-   "scope": "Antilife Shell, Forbiddance, Hallow, Holy Aura, Sanctuary and Divine Word need warded areas, creature-type exclusions and attack redirection.",
-   "records": [
-    "srd-5.2.1:content/spells/forbiddance",
-    "srd-5.2.1:content/spells/hallow"
-   ],
-   "pages": [
-    133,
-    138
    ]
   },
   {
@@ -5147,13 +5133,44 @@
     "components.priced-material",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F07",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/holy_ground.go:HolyGround",
+     "internal/rules/srd521/holy_ground.go:GroundWants",
+     "internal/rules/srd521/holy_ground.go:groundEffect",
+     "internal/combat/holy_ground.go:Encounter.PutGround",
+     "internal/combat/holy_ground.go:Encounter.closed",
+     "internal/game/holy_ground.go:checkGround",
+     "internal/game/holy_ground.go:sceneBuilder.onGround",
+     "internal/game/holy_ground.go:sceneBuilder.closedGround",
+     "internal/game/holy_ground.go:prepareGround",
+     "internal/engine/holy_ground.go:standOnGround",
+     "internal/engine/holy_ground.go:emanationRun.grounds",
+     "internal/engine/holy_ground.go:emanationRun.syncGrounds",
+     "internal/rules/srd521/holy_ground.go:ForbiddanceDamage",
+     "internal/rules/srd521/holy_ground.go:WardDays.Needs",
+     "internal/engine/holy_ground.go:emanationRun.groundTurnEnd",
+     "internal/engine/holy_ground.go:emanationRun.groundStrike",
+     "internal/engine/holy_ground.go:wardSpring.harms"
+    ],
+    "tests": [
+     "internal/rules/srd521/holy_ground_test.go:TestHolyGroundProblems",
+     "internal/rules/srd521/holy_ground_test.go:TestForbiddanceDamage",
+     "internal/rules/srd521/holy_ground_test.go:TestForbiddanceLastsAfterThirtyDays",
+     "internal/rules/srd521/holy_ground_test.go:TestHallowSaysItsExtraEffect",
+     "internal/combat/holy_ground_test.go:TestGroundFindsItsMiddle",
+     "internal/combat/holy_ground_test.go:TestForbiddanceHurtsWhoComesIn",
+     "internal/combat/holy_ground_test.go:TestHallowKeepsCreaturesOut",
+     "internal/combat/holy_ground_test.go:TestGroundStopsTeleports",
+     "internal/combat/holy_ground_test.go:TestHallowDaylightOutshinesDarkness"
+    ],
+    "integration": [
+     "internal/handlers/holy_ground_integration_test.go:TestIntegrationForbiddanceWardsAPlace",
+     "internal/handlers/holy_ground_integration_test.go:TestIntegrationForbiddanceInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 133
   },
   {
@@ -5912,13 +5929,47 @@
     "effect.hallow-extra",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F07",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/holy_ground.go:HolyGround",
+     "internal/rules/srd521/holy_ground.go:GroundWants",
+     "internal/rules/srd521/holy_ground.go:groundEffect",
+     "internal/combat/holy_ground.go:Encounter.PutGround",
+     "internal/combat/holy_ground.go:Encounter.closed",
+     "internal/game/holy_ground.go:checkGround",
+     "internal/game/holy_ground.go:sceneBuilder.onGround",
+     "internal/game/holy_ground.go:sceneBuilder.closedGround",
+     "internal/game/holy_ground.go:prepareGround",
+     "internal/engine/holy_ground.go:standOnGround",
+     "internal/engine/holy_ground.go:emanationRun.grounds",
+     "internal/engine/holy_ground.go:emanationRun.syncGrounds",
+     "internal/rules/srd521/holy_ground.go:GroundInstance",
+     "internal/rules/srd521/holy_ground.go:GroundResistance",
+     "internal/combat/holy_ground.go:Encounter.HallowOn",
+     "internal/combat/holy_ground.go:Encounter.HallowAgainst",
+     "internal/engine/holy_ground.go:hallowed",
+     "internal/engine/holy_ground.go:hallowResistance",
+     "internal/engine/holy_ground.go:leaveGrounds"
+    ],
+    "tests": [
+     "internal/rules/srd521/holy_ground_test.go:TestHolyGroundProblems",
+     "internal/rules/srd521/holy_ground_test.go:TestForbiddanceDamage",
+     "internal/rules/srd521/holy_ground_test.go:TestForbiddanceLastsAfterThirtyDays",
+     "internal/rules/srd521/holy_ground_test.go:TestHallowSaysItsExtraEffect",
+     "internal/combat/holy_ground_test.go:TestGroundFindsItsMiddle",
+     "internal/combat/holy_ground_test.go:TestForbiddanceHurtsWhoComesIn",
+     "internal/combat/holy_ground_test.go:TestHallowKeepsCreaturesOut",
+     "internal/combat/holy_ground_test.go:TestGroundStopsTeleports",
+     "internal/combat/holy_ground_test.go:TestHallowDaylightOutshinesDarkness"
+    ],
+    "integration": [
+     "internal/handlers/holy_ground_integration_test.go:TestIntegrationHallowKeepsCreaturesOut",
+     "internal/handlers/holy_ground_integration_test.go:TestIntegrationHallowExtraEffects",
+     "internal/handlers/holy_ground_integration_test.go:TestIntegrationHallowDarkness"
+    ]
+   },
+   "status": "supported",
    "source_page": 138
   },
   {
@@ -12208,13 +12259,11 @@
    "owners": []
   },
   "area.hallow": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hallow"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "area.heavily-obscured": {
    "status": "supported",
@@ -12732,7 +12781,6 @@
    "owners": [
     1037,
     1038,
-    "F07",
     1614,
     1894,
     1931,
@@ -12756,7 +12804,6 @@
     "private-sanctum"
    ],
    "owners": [
-    "F07",
     1605,
     1606,
     1917
@@ -13427,7 +13474,6 @@
     "F02",
     "F03",
     944,
-    "F07",
     1343,
     1344,
     1880,
@@ -13513,7 +13559,6 @@
    ],
    "owners": [
     "F03",
-    "F07",
     1343,
     1344
    ]
@@ -15021,13 +15066,11 @@
    "owners": []
   },
   "damage.forbiddance-5d10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forbiddance"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "damage.freezing-sphere": {
    "status": "supported",
@@ -16149,13 +16192,11 @@
    "owners": []
   },
   "duration.forbiddance-daily-30-day-permanence": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forbiddance"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "duration.planar-binding-extends-source-spell": {
    "status": "supported",
@@ -16329,13 +16370,11 @@
    "owners": []
   },
   "effect.hallow-extra": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hallow"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "effect.separate-body-and-astral-form": {
    "status": "unavailable",
@@ -16738,13 +16777,11 @@
    "owners": []
   },
   "exemption.forbiddance-password": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forbiddance"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "expulsion.magnificent-mansion": {
    "status": "supported",
@@ -17392,13 +17429,11 @@
    "owners": []
   },
   "limit.forbiddance-no-overlap": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forbiddance"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "limit.move-earth-materials-and-extent": {
    "status": "supported",
@@ -18061,22 +18096,18 @@
    "owners": []
   },
   "protection.forbiddance-planar-travel-proofing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forbiddance"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "protection.forbiddance-teleport-portal-ward": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "forbiddance"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "protection.freedom-of-movement-terrain-and-magic": {
    "status": "supported",
@@ -21022,13 +21053,11 @@
    "owners": []
   },
   "ward.hallow-hallowed-ward": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hallow"
    ],
-   "owners": [
-    "F07"
-   ]
+   "owners": []
   },
   "ward.private-sanctum": {
    "status": "supported",
