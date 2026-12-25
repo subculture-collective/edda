@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// Shapechange and Animal Shapes (srd521/shape_spells.go; docs/spell-cohort.md). The form
-// asks which creature takes which shape. A shape is the marker that Polymorph saves on a
-// creature, too. The storyteller says whether the caster of Shapechange has seen such a
-// creature, and a yes is remembered.
+// Shapechange and Animal Shapes (srd521/shape_spells.go; docs/spell-cohort.md; True
+// Polymorph is in true_polymorph.go). The form asks which creature takes which shape. A
+// shape is the marker that Polymorph saves on a creature, too. The storyteller says
+// whether the caster of Shapechange has seen such a creature, and a yes is remembered.
 
 const (
 	// shapesSeenKey holds the creatures the storyteller said the character has seen, by
@@ -76,6 +76,8 @@ type shapeRuling struct {
 	Ones []shapeWish `json:"ones"`
 	// Falls says that the caster's gear drops instead of changing with it.
 	Falls bool `json:"falls,omitempty"`
+	// Thing is the object of a True Polymorph.
+	Thing *shapeThing `json:"thing,omitempty"`
 }
 
 type shapeWish struct {
@@ -87,6 +89,8 @@ type shapeWish struct {
 type ShapePlan struct {
 	Falls bool
 	Ones  []ShapeGift
+	// Thing is the object of a True Polymorph (true_polymorph.go).
+	Thing *shapeThing
 }
 
 // ShapeGift is the shape that one creature gets.

@@ -15,10 +15,10 @@ import (
 )
 
 const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
-	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn. When a charm or a suggestion holds everyone left: /fight stop.\n" +
+	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn. When a charm or a suggestion holds everyone left, or they are objects: /fight stop.\n" +
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
-	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge.\n" +
+	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge. An object that True Polymorph made a creature: /fight true-polymorph attack|dodge, with no action.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
 	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
 	"Then /confirm-fight or /cancel-fight."
@@ -59,6 +59,8 @@ var fightMoves = map[string]game.ActionIntent{
 	"create-undead dodge":    {Kind: combat.EncounterCommandUndead, EntryID: srd521.CreateUndeadSpell + ":" + srd521.SummonCommandDodge},
 	"finger-of-death attack": {Kind: combat.EncounterCommandUndead, EntryID: srd521.FingerOfDeathSpell + ":" + srd521.SummonCommandAttack},
 	"finger-of-death dodge":  {Kind: combat.EncounterCommandUndead, EntryID: srd521.FingerOfDeathSpell + ":" + srd521.SummonCommandDodge},
+	"true-polymorph attack":  {Kind: combat.EncounterCommandUndead, EntryID: srd521.TruePolymorphSpell + ":" + srd521.SummonCommandAttack},
+	"true-polymorph dodge":   {Kind: combat.EncounterCommandUndead, EntryID: srd521.TruePolymorphSpell + ":" + srd521.SummonCommandDodge},
 	"animate-objects attack": {Kind: combat.EncounterCommandUndead, EntryID: srd521.AnimateObjectsSpell + ":" + srd521.SummonCommandAttack},
 	"animate-objects dodge":  {Kind: combat.EncounterCommandUndead, EntryID: srd521.AnimateObjectsSpell + ":" + srd521.SummonCommandDodge},
 }

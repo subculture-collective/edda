@@ -1926,6 +1926,57 @@ Tests: `shape_spells_test.go` in `internal/rules/srd521` and `internal/game`,
 `shape_spells_integration_test.go`, `tui/fight_test.go`, `frontend/tests/SceneForm.test.tsx` and
 `frontend/tests/browser/animal-shapes.spec.ts`.
 
+### True Polymorph
+
+True Polymorph (9; Bard, Warlock, Wizard) turns a creature into another creature or an object,
+or an object into a creature, for up to an hour of Concentration
+([for players](srd-5.2.1-story-turns.md#another-shape)). Source: SRD 5.2.1 PDF pp. 169 and 170.
+Items: #1638 to #1642. Code: `true_polymorph.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, beside the files of [Polymorph](#polymorph), and `internal/db/polymorphs.go`.
+
+| Choice | What it does | Whose answer |
+|---|---|---|
+| `creature` | The target has another creature's stat block, of a Challenge Rating up to its own or its level. | The caster names the creature. |
+| `animate-object` | A nonmagical object that nobody wears or carries becomes a creature no larger than itself, of Challenge Rating 9 or lower. | The caster names both. The storyteller says how large and how far away the object is, or what is wrong with it. |
+| `object` | The target becomes a nonmagical object no larger than itself, with its gear. | The caster names the object and its size. The storyteller says which Armor Class and Hit Points it has. |
+
+- **The target** is a creature the caster can see within 30 feet. The caster, the owner's other
+  characters and a creature that the storyteller ruled willing don't resist. Anybody else makes a
+  Wisdom save, and keeps its shape if it succeeds.
+- **Another creature** works like Polymorph, but any kind of creature is a choice. The target
+  keeps its Hit Points and Hit Point Dice and has the form's Hit Points as Temporary Hit Points.
+  It can't speak or cast, its gear melds, and the spell doesn't end when the Temporary Hit Points
+  are gone. A character in the shape can rest.
+- **A creature made of an object** is a [summon](summons.md#true-polymorph-1641): it obeys its
+  caster for an hour and is Friendly.
+- **A creature that is an object** takes no part in a fight, and no action can target it except
+  Dispel Magic. The storyteller reads which object it is and that it remembers nothing of the time
+  afterwards. When every foe left is an object, the fight can stop without a victory.
+- **The marker** is Polymorph's, with the object's name, size, Armor Class and Hit Points when
+  there is one. A marker without a form is a creature that is an object. One with both is an
+  object that became a creature.
+- **After an hour** of unbroken Concentration the shape stays until it is dispelled.
+  `SettlePolymorphs` compares the marker's `until` with the campaign clock. The caster can then
+  concentrate on something else.
+- **The ways out.** The caster ends its Concentration, Dispel Magic ends the spell on one
+  creature, and the storyteller's `end_magic` ends it. For a shape that has outlasted its
+  Concentration, `which` names the creature. An object that was a creature leaves nothing behind
+  except itself: its row loses its location, as an animated object's does.
+
+Limits:
+
+- A character can't become an object, because Edda can't play one.
+- Nobody can attack an object. The storyteller plays what happens to it, and ends the spell with
+  `end_magic` when it is destroyed.
+- An ally that a spell raised, animated or summoned can't be a target. Nor can a creature whose
+  stat block nobody has ruled, or one that another casting has already turned.
+- What Edda doesn't play of a stat block is the same as for [Shapechange](#shapechange-and-animal-shapes),
+  and the sheet names it.
+- Careful, Empowered and Heightened Spell are refused.
+
+Tests: `true_polymorph_test.go` in `internal/rules/srd521`, `internal/combat/shape_test.go`,
+`true_polymorph_integration_test.go`, `tui/fight_test.go` and `frontend/tests/ActionPreview.test.tsx`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

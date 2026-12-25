@@ -33,14 +33,27 @@ type ShapeTarget struct {
 	Live *srd521.Polymorphed
 }
 
-// CreatureShape is the live Polymorph written on a creature's properties, or nil.
+// CreatureShape is the live shape of a spell written on a creature's properties, or nil.
+// A creature that is an object has none, nor has an object that became a creature: that
+// one is nothing but the creature.
 func CreatureShape(properties []byte) *srd521.Polymorphed {
+	if p := shapeMarker(properties); p != nil && p.Object == nil {
+		return p
+	}
+	return nil
+}
+
+func shapeMarker(properties []byte) *srd521.Polymorphed {
 	var stored struct {
 		Shape *srd521.Polymorphed `json:"srd521_polymorph"`
 	}
 	_ = json.Unmarshal(properties, &stored)
 	return stored.Shape
 }
+
+// madeObject reports a creature that True Polymorph turned into an object. It takes part
+// in nothing until it is itself again.
+func madeObject(properties []byte) bool { return shapeMarker(properties).IsObject() }
 
 // CharacterShape is the live Polymorph in a character's stats, or nil.
 func CharacterShape(stats []byte) *srd521.Polymorphed {
@@ -79,36 +92,60 @@ UNION ALL SELECT id,name,false,properties->'`+srd521.PolymorphKey+`' FROM npcs W
 	})
 }
 
-// shapeLines tell the storyteller who is in a Beast's shape.
+// left says how much longer the shape lasts at campaign second now.
+func (s Shifted) left(now int) string {
+	if s.Shape.Lasting(now) {
+		return "until it is dispelled"
+	}
+	return "for another " + srd521.TimeLeft(s.Shape.Until-now) + " at most"
+}
+
+// shapeLines tell the storyteller who is in the shape that a spell gave them.
 func shapeLines(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, now int) ([]string, error) {
 	all, err := ReadShifted(ctx, db, campaign)
 	if err != nil {
 		return nil, err
 	}
+	const objects, creatures = "objects", "creatures"
 	lasts := map[string]string{
-		srd521.PolymorphSpell:    "keeps its personality and has the beast's body, senses and wits, can't speak or cast spells, and its gear is part of the shape",
-		srd521.ShapechangeSpell:  "keeps its mind and its speech, casts its spells, and has that creature's body and senses; its gear has changed to fit or lies on the ground",
-		srd521.AnimalShapesSpell: "keeps its mind and its languages and has the beast's body and senses, can't cast spells, and its gear is part of the shape",
+		srd521.PolymorphSpell:     "keeps its personality and has the beast's body, senses and wits, can't speak or cast spells, and its gear is part of the shape",
+		srd521.TruePolymorphSpell: "keeps its personality and has that creature's body, senses and wits, can't speak or cast spells, and its gear is part of the shape",
+		srd521.ShapechangeSpell:   "keeps its mind and its speech, casts its spells, and has that creature's body and senses; its gear has changed to fit or lies on the ground",
+		srd521.AnimalShapesSpell:  "keeps its mind and its languages and has the beast's body and senses, can't cast spells, and its gear is part of the shape",
 	}
 	var out []string
 	others := map[string][]string{}
 	for _, s := range all {
+		if o := s.Shape.Object; o != nil {
+			if s.Shape.IsObject() {
+				others[objects] = append(others[objects], fmt.Sprintf("%s, now %s (%s), %s", s.Name, o.Is(), o.Facts(), s.left(now)))
+			} else {
+				others[creatures] = append(others[creatures], fmt.Sprintf("%s, once %s, %s", s.Name, o.Is(), s.left(now)))
+			}
+			continue
+		}
 		form, err := s.Shape.Shape()
-		if err != nil || s.Shape.Until <= now {
+		if err != nil || s.Shape.Until <= now && !s.Shape.Lasting(now) {
 			continue
 		}
 		what, spell := strings.ToLower(form.WithArticle()), s.Shape.SpellID()
 		if s.ID == actor {
-			out = append(out, fmt.Sprintf("is %s (%s, for another %s at most): it %s", what, s.Shape.Label(), srd521.TimeLeft(s.Shape.Until-now), lasts[spell]))
+			out = append(out, fmt.Sprintf("is %s (%s, %s): it %s", what, s.Shape.Label(), s.left(now), lasts[spell]))
 			continue
 		}
-		others[spell] = append(others[spell], fmt.Sprintf("%s, now %s, for another %s at most", s.Name, what, srd521.TimeLeft(s.Shape.Until-now)))
+		others[spell] = append(others[spell], fmt.Sprintf("%s, now %s, %s", s.Name, what, s.left(now)))
 	}
-	for _, spell := range []string{srd521.PolymorphSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell} {
+	for _, spell := range []string{srd521.PolymorphSpell, srd521.TruePolymorphSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell} {
 		if len(others[spell]) > 0 {
 			label := (&srd521.Polymorphed{Spell: spell}).Label()
 			out = append(out, "creatures in the shape that "+label+" gave them: "+strings.Join(others[spell], "; ")+". Each "+lasts[spell])
 		}
+	}
+	if len(others[objects]) > 0 {
+		out = append(out, "creatures that True Polymorph made objects of: "+strings.Join(others[objects], "; ")+". Each is that object with everything it carried, does and notices nothing, and will remember nothing of this time. What breaks the object ends the spell on it: say so with end_magic")
+	}
+	if len(others[creatures]) > 0 {
+		out = append(out, "objects that True Polymorph made creatures of: "+strings.Join(others[creatures], "; ")+". Each is Friendly to its caster and their allies. After the first hour it no longer obeys, and how it was treated decides what it does")
 	}
 	return out, nil
 }
@@ -236,12 +273,15 @@ func shapeReason(pc domain.PlayerCharacter, intent ActionIntent) string {
 	if isFormAttack(intent) {
 		return ""
 	}
-	name, spell, animal := form.WithArticle(), "the Polymorph", live.Spell == srd521.AnimalShapesSpell
+	name, spell, acts, animal := form.WithArticle(), "the Polymorph", "the Beast", live.Spell == srd521.AnimalShapesSpell
 	if live.Spell != "" {
 		spell = live.Label()
 	}
+	if live.Outlasts() {
+		acts = "that creature"
+	}
 	switch rests := intent.Kind == srd521.ShortRest || intent.Kind == srd521.LongRest || intent.Kind == srd521.TravelHour; {
-	case live.Shapechanged() && slices.Contains(shapechangeKinds, intent.Kind), animal && (rests || intent.Kind == srd521.EndAnimalShape || ownShapes(intent)):
+	case live.Shapechanged() && slices.Contains(shapechangeKinds, intent.Kind), animal && (intent.Kind == srd521.EndAnimalShape || ownShapes(intent)), rests && (animal || live.Outlasts()):
 		return ""
 	case rests:
 		return fmt.Sprintf("You are %s until %s ends, within the hour. Wait for your own shape first.", name, spell)
@@ -252,7 +292,7 @@ func shapeReason(pc domain.PlayerCharacter, intent ActionIntent) string {
 	case live.Shapechanged() && !slices.Contains(shapeKinds, intent.Kind):
 		return fmt.Sprintf("You are %s until %s ends: you can cast your spells and act as that creature can, and your other abilities wait.", name, spell)
 	case !slices.Contains(shapeKinds, intent.Kind) || intent.ItemID != uuid.Nil:
-		return fmt.Sprintf("You are %s until %s ends: your gear and your own abilities wait, and you act as the Beast can.", name, spell)
+		return fmt.Sprintf("You are %s until %s ends: your gear and your own abilities wait, and you act as %s can.", name, spell, acts)
 	}
 	_, sight := SightPerceptionTarget(intent.EntryID)
 	nimble := intent.EntryID == combat.CunningActionEntry && form.NimbleEscape() && (intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)

@@ -102,8 +102,18 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 			used = append(used, id)
 		}
 	}
+	objects, err := objectCreatures(ctx, s.db, campaign)
+	if err != nil {
+		return nil, err
+	}
+	for id := range objects {
+		used = append(used, id)
+	}
 	var xp int64
 	for i, foe := range plan.Foes {
+		if objects[foe.NPCID] {
+			return nil, fmt.Errorf("the creature with the npc_id %s is an object now, by True Polymorph, and can't fight", foe.NPCID)
+		}
 		if slices.Contains(used, foe.NPCID) {
 			return nil, fmt.Errorf("the creature with the npc_id %s is imprisoned by Imprisonment and can't fight", foe.NPCID)
 		}

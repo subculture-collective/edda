@@ -50,6 +50,31 @@ func TestShapeTakesTheStatBlockAndGivesItBack(t *testing.T) {
 	}
 }
 
+// A creature that is an object takes no part: nobody can target it, and a fight in which
+// every foe is one can end.
+func TestObjectTakesNoPart(t *testing.T) {
+	e, _, ids := newPack(t)
+	own := e.RosterOf(ids[1])
+	e.TakeShape(ids[1], beast(t, "wolf"))
+	e.TakeShape(ids[1], ShapeFacts{Cast: "cast", Object: true})
+	if !e.ShapeOf(ids[1]).IsObject() || !e.Away(ids[1]) || e.Living(ids[1]) || e.RosterOf(ids[1]) != own || e.AtPeace() {
+		t.Fatalf("%+v", e.actor(ids[1]))
+	}
+	if e.Refocus(); e.npc().ID == ids[1] {
+		t.Error("an object keeps the focus while others fight")
+	}
+	for _, id := range ids {
+		e.TakeShape(id, ShapeFacts{Cast: "cast", Object: true})
+	}
+	if !e.AtPeace() {
+		t.Error("objects still fight")
+	}
+	e.LoseShape(ids[1])
+	if e.ShapeOf(ids[1]) != nil || e.Away(ids[1]) || e.AtPeace() || e.RosterOf(ids[1]) != own {
+		t.Errorf("%+v", e.actor(ids[1]))
+	}
+}
+
 // A foe that isn't the focus keeps its facts in its actor.
 func TestShapeOfAFoeOutOfFocus(t *testing.T) {
 	e, _, ids := newPack(t)

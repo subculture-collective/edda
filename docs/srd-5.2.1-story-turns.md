@@ -322,8 +322,9 @@ creature accordingly. Tell a dominated creature what to do in the story. In a fi
 command it from the sheet.
 
 - The hold goes along into a fight and out of it again.
-- When a charm or a suggestion holds everyone left in a fight, choose **End the fight**
-  (TUI: `/fight stop`). Nobody counts as defeated.
+- When a charm or a suggestion holds everyone left in a fight, or True Polymorph made
+  objects of them, choose **End the fight** (TUI: `/fight stop`). Nobody counts as
+  defeated.
 - Damage from you or your allies ends a charm or a suggestion. A dominated creature saves
   again each time it takes damage.
 - Once Charm Person or Charm Monster is over, the creature knows that you charmed it.
@@ -495,8 +496,23 @@ are.
   terminal that is `/fight shape end`, in a fight or not.
 - Neither spell ends when the Temporary Hit Points are gone.
 
-The rules are in the spell notes for [Polymorph](spell-cohort.md#polymorph) and for
-[Shapechange and Animal Shapes](spell-cohort.md#shapechange-and-animal-shapes).
+**True Polymorph** turns a creature into any other creature or into an object, or an object into a
+creature, for an hour of Concentration.
+
+1. Choose True Polymorph and what turns into what. Name the creature or the object it becomes.
+2. When an object is involved, **ask the storyteller** what it is like. Then cast the spell.
+3. A creature you made of an object obeys you for an hour. In a fight it acts right after you.
+   Give it orders from the action list.
+
+- A creature can become one of a Challenge Rating no higher than its own, or than its level. An
+  object can become one of Challenge Rating 9 at most and no larger than the object.
+- A creature that is an object is out of the fight. It remembers nothing of that time afterwards.
+- If you concentrate for the whole hour, the change stays until somebody dispels it. You can tell
+  the storyteller that you end it.
+
+The rules are in the spell notes for [Polymorph](spell-cohort.md#polymorph), for
+[Shapechange and Animal Shapes](spell-cohort.md#shapechange-and-animal-shapes) and for
+[True Polymorph](spell-cohort.md#true-polymorph).
 
 ## Areas that you move, and a globe that you keep
 

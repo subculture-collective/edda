@@ -31,6 +31,9 @@ func TestShapeReason(t *testing.T) {
 		"Animal Shapes: transform again":  {srd521.AnimalShapesSpell, "wolf", ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.AnimalShapesSpell + ":" + srd521.StoryShift}, ""},
 		"Animal Shapes: rest":             {srd521.AnimalShapesSpell, "wolf", ActionIntent{Kind: srd521.LongRest}, ""},
 		"Animal Shapes: end it":           {srd521.AnimalShapesSpell, "wolf", ActionIntent{Kind: srd521.EndAnimalShape}, ""},
+		"True Polymorph: cast":            {srd521.TruePolymorphSpell, "wyvern", cast, "You are a Wyvern: you can't speak or cast spells until True Polymorph ends."},
+		"True Polymorph: rest":            {srd521.TruePolymorphSpell, "wyvern", ActionIntent{Kind: srd521.LongRest}, ""},
+		"True Polymorph: weapon":          {srd521.TruePolymorphSpell, "wyvern", ActionIntent{Kind: srd521.MartialAttack}, "your gear and your own abilities wait, and you act as that creature can."},
 		"Shapechange: end Animal Shapes":  {srd521.ShapechangeSpell, "wyvern", ActionIntent{Kind: srd521.EndAnimalShape}, "your other abilities wait"},
 		"Animal Shapes: drink from a cup": {srd521.AnimalShapesSpell, "wolf", ActionIntent{Kind: srd521.ConsumableUse}, "your gear and your own abilities wait"},
 	} {

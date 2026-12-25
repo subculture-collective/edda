@@ -178,6 +178,26 @@ carrying something, belong to the story.
 Tests: `animate_objects_test.go` in `internal/rules/srd521` and `internal/engine`,
 `join_test.go` in `internal/combat` and `animate_objects_integration_test.go`.
 
+## True Polymorph (#1641)
+
+- An object that [True Polymorph](spell-cohort.md#true-polymorph) turns into a creature gets an
+  NPC row with the marker of the spell and a summon record. Its stat block is any creature of
+  Challenge Rating 9 or lower that is no larger than the object.
+- **Turns.** It joins a fight right after its caster. Without an order it takes the Dodge action.
+- **Orders.** `combat-command-undead` with entry `true-polymorph:attack` or
+  `true-polymorph:dodge` is a spoken order within 60 feet. It costs no action.
+- **Control** ends after an hour. The creature then loses its summon record and is an ordinary
+  creature of the scene, which Dispel Magic still turns back into the object. How it feels about
+  the caster is the storyteller's to say.
+- **How it ends.** At 0 Hit Points, and when the spell ends, it is the object again. Its row stays
+  without a location, marked `srd521_reverted_object`.
+
+Limits: the SRD names no distance for an order, so 60 feet is Edda's choice. The creature makes the
+attacks that an ally of its stat block can make, which leaves out ranged attacks.
+
+Tests: `true_polymorph_test.go` in `internal/rules/srd521` and
+`true_polymorph_integration_test.go`.
+
 ## Small creatures (#1648-#1673, #1675-#1677)
 
 `internal/rules/srd521/small_creatures.go` pins 28 stat blocks: the 24
@@ -332,8 +352,8 @@ uses it: no offered form forces a saving throw.
 - The Skeleton's Shortbow is a rule function only: allies make no ranged attack.
 - The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
   the invocation. Both command raised undead and animated objects: the web's action list,
-  and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge` and
-  `/fight animate-objects attack|dodge`.
+  and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge`,
+  `/fight animate-objects attack|dodge` and `/fight true-polymorph attack|dodge`.
 
 ## Offline spell-created creature catalogue (#184)
 

@@ -488,8 +488,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, ErrActionRefresh
 			}
 			ally.Actor.Ally = true
-			// A steed or an animated object shares your Initiative instead of
-			// rolling its own.
+			// A steed, an animated object or a creature made of one shares your
+			// Initiative instead of rolling its own.
 			if t.Summon != nil && t.Summon.SharesInitiative() {
 				companions = append(companions, companionActor(ally))
 				continue
@@ -938,7 +938,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool, label = "srd_encounter", "Draconic Spirit command"
 		narrative = "You command your Draconic Spirit to " + request.Intent.EntryID + " on its next turn. This costs no action."
 	} else if request.Intent.Kind == combat.EncounterCommandUndead {
-		// The Bonus Action was spent above; an order to Finger of Death's Zombies has none.
+		// The Bonus Action was spent above; a spoken order has none.
 		source, command, ok := srd521.UndeadCommand(request.Intent.EntryID)
 		spell, _ := srd521.CohortSpellByID(source)
 		commanded := game.CommandableSummons(encounter, pc.ID, source)
@@ -956,7 +956,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			what = "takes the Dodge action on each of its turns"
 		}
 		how := "With a Bonus Action you command"
-		if source == srd521.FingerOfDeathSpell {
+		if srd521.SpokenOrder(source) {
 			how = "You order"
 		}
 		narrative = fmt.Sprintf("%s %s: until the task is done, each %s.", how, strings.Join(names, ", "), what)

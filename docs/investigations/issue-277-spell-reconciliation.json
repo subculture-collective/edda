@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 259,
-   "unavailable": 19,
+   "supported": 260,
+   "unavailable": 18,
    "partial": 61
   },
   "mechanic_keys": {
-   "unavailable": 90,
-   "supported": 806,
+   "unavailable": 87,
+   "supported": 809,
    "partial": 224
   }
  },
@@ -11008,29 +11008,48 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1638,
-     "tracker": 2154
-    },
-    {
-     "issue": 1639,
-     "tracker": 2154
-    },
-    {
-     "issue": 1640,
-     "tracker": 2154
-    },
-    {
-     "issue": 1641,
-     "tracker": 2154
-    },
-    {
-     "issue": 1642,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/true_polymorph.go:truePolymorphChoices",
+     "internal/rules/srd521/true_polymorph.go:truePolymorphEffect",
+     "internal/rules/srd521/true_polymorph.go:TrueShapeReason",
+     "internal/rules/srd521/true_polymorph.go:TrueAnimateSize",
+     "internal/rules/srd521/true_polymorph.go:NewTransformedObject",
+     "internal/rules/srd521/true_polymorph.go:Polymorphed.Lasting",
+     "internal/rules/srd521/polymorph.go:applyPolymorph",
+     "internal/rules/srd521/polymorph.go:applyShapeStatistics",
+     "internal/rules/srd521/polymorph.go:ShapeFormRecord",
+     "internal/game/true_polymorph.go:sceneBuilder.truePolymorph",
+     "internal/game/true_polymorph.go:prepareTruePolymorph",
+     "internal/game/true_polymorph.go:trueTargets",
+     "internal/game/true_polymorph.go:objectGate",
+     "internal/game/true_polymorph.go:StoryService.endLastingShape",
+     "internal/game/shape_spells.go:StoryPlan.shapeRules",
+     "internal/engine/true_polymorph.go:castTruePolymorph",
+     "internal/engine/true_polymorph.go:bringToLife",
+     "internal/engine/true_polymorph.go:breaksOff",
+     "internal/engine/polymorph.go:polymorphTakes",
+     "internal/engine/polymorph.go:syncShapes",
+     "internal/combat/shape.go:Encounter.TakeShape",
+     "internal/db/polymorphs.go:SettlePolymorphs"
+    ],
+    "tests": [
+     "internal/rules/srd521/true_polymorph_test.go:TestTruePolymorphLimits",
+     "internal/rules/srd521/true_polymorph_test.go:TestTransformedObject",
+     "internal/rules/srd521/true_polymorph_test.go:TestTruePolymorphLasts",
+     "internal/combat/shape_test.go:TestObjectTakesNoPart",
+     "internal/game/shape_spells_test.go:TestShapeReason"
+    ],
+    "integration": [
+     "internal/handlers/true_polymorph_integration_test.go:TestIntegrationTruePolymorphOnACreature",
+     "internal/handlers/true_polymorph_integration_test.go:TestIntegrationTruePolymorphOnTheCaster",
+     "internal/handlers/true_polymorph_integration_test.go:TestIntegrationTruePolymorphOnAnObject",
+     "internal/handlers/true_polymorph_integration_test.go:TestIntegrationTruePolymorphIntoAnObject",
+     "internal/handlers/true_polymorph_integration_test.go:TestIntegrationTruePolymorphInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 170
   },
   {
@@ -13404,11 +13423,6 @@
     1442,
     1443,
     1422,
-    1638,
-    1639,
-    1640,
-    1641,
-    1642,
     1429,
     1430,
     "F11"
@@ -13648,12 +13662,7 @@
     1440,
     1441,
     1442,
-    1443,
-    1638,
-    1639,
-    1640,
-    1641,
-    1642
+    1443
    ]
   },
   "condition.antipathy-frightened-flee": {
@@ -16210,17 +16219,11 @@
    "owners": []
   },
   "duration.true-polymorph-becomes-until-dispelled": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "true-polymorph"
    ],
-   "owners": [
-    1638,
-    1639,
-    1640,
-    1641,
-    1642
-   ]
+   "owners": []
   },
   "duration.until-dispelled": {
    "status": "partial",
@@ -16938,17 +16941,11 @@
    "owners": []
   },
   "healing.true-polymorph-temporary-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "true-polymorph"
    ],
-   "owners": [
-    1638,
-    1639,
-    1640,
-    1641,
-    1642
-   ]
+   "owners": []
   },
   "healing.vampiric-touch": {
    "status": "supported",
@@ -19304,12 +19301,7 @@
     "vicious-mockery"
    ],
    "owners": [
-    "F10",
-    1638,
-    1639,
-    1640,
-    1641,
-    1642
+    "F10"
    ]
   },
   "save.wisdom-on-target-damage-sympathy": {
@@ -20829,17 +20821,11 @@
    "owners": []
   },
   "transformation.true-polymorph": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "true-polymorph"
    ],
-   "owners": [
-    1638,
-    1639,
-    1640,
-    1641,
-    1642
-   ]
+   "owners": []
   },
   "transformation.wind-walk-cloud-form": {
    "status": "unavailable",

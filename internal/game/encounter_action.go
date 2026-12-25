@@ -105,19 +105,21 @@ func ReadEncounter(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 const hurledReason = "This creature is away in the Lower Planes until the end of the Warlock's next turn."
 
 // awayGate takes the creatures that are away on another plane out of a spell's
-// targets, and holds a spell left with no one to aim at.
+// targets, and holds a spell left with no one to aim at. One that is an object is still
+// here for a Dispel Magic (objectGate).
 func awayGate(encounter *combat.Encounter, result *StoredAction) string {
 	if encounter == nil || encounter.Status != "active" || result.Cohort == nil {
 		return ""
 	}
 	reason := ""
+	away := func(id uuid.UUID) bool { return encounter.Away(id) && !encounter.ShapeOf(id).IsObject() }
 	for _, t := range result.Cohort.Targets {
-		if encounter.Away(t.ID) {
+		if away(t.ID) {
 			reason = awayReason(encounter, t.ID)
 		}
 	}
-	result.Cohort.Targets = slices.DeleteFunc(result.Cohort.Targets, func(t CohortTarget) bool { return encounter.Away(t.ID) })
-	result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool { return encounter.Away(t.ID) })
+	result.Cohort.Targets = slices.DeleteFunc(result.Cohort.Targets, func(t CohortTarget) bool { return away(t.ID) })
+	result.Preview.Targets = slices.DeleteFunc(result.Preview.Targets, func(t ActionTarget) bool { return away(t.ID) })
 	if len(result.Cohort.Targets) > 0 {
 		return ""
 	}
@@ -203,6 +205,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if held == "" {
 		if held, err = prisonGate(ctx, database, campaign.ID, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
+		if held, err = objectGate(ctx, database, campaign.ID, intent, result); err != nil {
 			return nil, err
 		}
 	}
@@ -1142,6 +1149,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			}
 			if ally.Summon != nil && ally.Summon.Animated() {
 				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name))
+				continue
+			}
+			if ally.Summon != nil && ally.Summon.Transformed() {
+				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last spoken order (no action, on your turn) or, with none, takes the Dodge action.", ally.Name))
 				continue
 			}
 			if ally.Summon != nil && ally.Summon.Familiar() {

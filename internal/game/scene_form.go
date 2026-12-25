@@ -539,6 +539,8 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 			return b.spring(s)
 		case srd521.LiftRaises(s.Choice) && b.fighting():
 			return b.headroom(), nil
+		case spell.ID == srd521.TruePolymorphSpell:
+			return b.truePolymorph(s)
 		case srd521.GivesShape(spell.ID):
 			return b.shapes(s)
 		}

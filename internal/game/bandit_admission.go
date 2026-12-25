@@ -197,7 +197,7 @@ func banditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
 		if err := rows.Scan(&q.ID, &q.Name, &q.hp, &npcRev, &raw, &stats, &locRev); err != nil {
 			return nil, err
 		}
-		if !eligibleBanditCandidate(raw) || !ordinaryBanditNPCData(stats) {
+		if !eligibleBanditCandidate(raw) || !ordinaryBanditNPCData(stats) || madeObject(raw) {
 			continue
 		}
 		q.shape = CreatureShape(raw)

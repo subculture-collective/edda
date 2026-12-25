@@ -19,16 +19,22 @@ type EndedShape struct {
 // A shape is over for a creature that has died or outlived the spell. A Polymorph also
 // ends with its Temporary Hit Points, and it and a Shapechange with the last Hit Point or
 // the caster's Concentration. Animal Shapes has no Concentration and lasts while its
-// caster's record of the spell does. What is left of the shape's Hit Points goes with it.
-// The saved shapes are srd521.Polymorphed: in a character's build, or on another
-// creature's row; one that names no spell is a Polymorph.
+// caster's record of the spell does. A True Polymorph needs its caster's Concentration
+// until its time is up, and lasts from then on until something ends it (ReleasePolymorph).
+// What is left of the shape's Hit Points goes with it. The saved shapes are
+// srd521.Polymorphed: in a character's build, or on another creature's row; one that names
+// no spell is a Polymorph.
 const (
 	endCharacterShapesSQL = `
 WITH due AS (
   SELECT p.id FROM player_characters p
   WHERE p.campaign_id = $1 AND p.stats#>'{srd521,polymorph}' IS NOT NULL AND (
-    p.status <> 'active' OR (p.stats#>>'{srd521,polymorph,until}')::bigint <= $2
+    p.status <> 'active' OR (p.stats#>>'{srd521,polymorph,until}')::bigint <= CASE WHEN p.stats#>>'{srd521,polymorph,spell}' = 'true-polymorph' THEN 0 ELSE $2 END
     OR CASE COALESCE(p.stats#>>'{srd521,polymorph,spell}', 'polymorph')
+      WHEN 'true-polymorph' THEN (p.stats#>>'{srd521,polymorph,until}')::bigint > $2 AND NOT EXISTS (
+        SELECT 1 FROM player_characters c
+        WHERE c.campaign_id = p.campaign_id AND c.status = 'active' AND c.hp > 0
+          AND c.stats#>>'{srd521,casting,concentration,id}' = p.stats#>>'{srd521,polymorph,cast}')
       WHEN 'animal-shapes' THEN NOT EXISTS (
         SELECT 1 FROM player_characters c
         WHERE c.campaign_id = p.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', p.stats#>'{srd521,polymorph,cast}')))
@@ -57,8 +63,12 @@ RETURNING p.id, p.name`
 WITH due AS (
   SELECT n.id FROM npcs n
   WHERE n.campaign_id = $1 AND n.properties ? 'srd521_polymorph' AND (
-    NOT n.alive OR (n.properties#>>'{srd521_polymorph,until}')::bigint <= $2
+    NOT n.alive OR (n.properties#>>'{srd521_polymorph,until}')::bigint <= CASE WHEN n.properties#>>'{srd521_polymorph,spell}' = 'true-polymorph' THEN 0 ELSE $2 END
     OR CASE COALESCE(n.properties#>>'{srd521_polymorph,spell}', 'polymorph')
+      WHEN 'true-polymorph' THEN COALESCE(n.hp, 1) <= 0 OR (n.properties#>>'{srd521_polymorph,until}')::bigint > $2 AND NOT EXISTS (
+        SELECT 1 FROM player_characters c
+        WHERE c.campaign_id = n.campaign_id AND c.status = 'active' AND c.hp > 0
+          AND c.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_polymorph,cast}')
       WHEN 'animal-shapes' THEN NOT EXISTS (
         SELECT 1 FROM player_characters c
         WHERE c.campaign_id = n.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', n.properties#>'{srd521_polymorph,cast}')))
@@ -70,16 +80,30 @@ WITH due AS (
       END)
   ORDER BY n.id FOR UPDATE
 )
-UPDATE npcs n SET properties = n.properties - 'srd521_polymorph', updated_at = clock_timestamp()
+UPDATE npcs n SET
+  properties = CASE WHEN ` + wasObject + ` THEN '{"srd521_reverted_object":{}}'::jsonb || (n.properties - 'srd521_polymorph' - 'srd521_summon' - 'srd521_target' - 'srd521_death' - 'srd521_conditions') ELSE n.properties - 'srd521_polymorph' END,
+  alive = n.alive AND NOT ` + wasObject + `, hp = CASE WHEN ` + wasObject + ` THEN 0 ELSE n.hp END,
+  location_id = CASE WHEN ` + wasObject + ` THEN NULL ELSE n.location_id END, updated_at = clock_timestamp()
 FROM due d
 WHERE n.id = d.id AND n.campaign_id = $1
 RETURNING n.id, n.name`
+
+	// wasObject is a creature that True Polymorph made of an object. It is that object
+	// again, out of every scene, like the ones Animate Objects animated.
+	wasObject = `COALESCE(n.properties#>'{srd521_polymorph,object}' IS NOT NULL AND n.properties#>>'{srd521_polymorph,form}' <> '', false)`
+
+	// A creature that True Polymorph made of an object is nobody's ally once it no longer
+	// obeys: a creature like any other, for as long as the spell holds it.
+	freeObjectCreaturesSQL = `
+UPDATE npcs n SET properties = n.properties - 'srd521_summon' - 'srd521_target', updated_at = clock_timestamp()
+WHERE n.campaign_id = $1 AND n.alive AND n.properties#>>'{srd521_summon,source}' = 'true-polymorph'
+  AND (n.properties#>>'{srd521_summon,controlled_until}')::bigint <= $2`
 
 	// Nothing is left to concentrate on once the one creature has its own shape.
 	endShapelessConcentrationSQL = `
 UPDATE player_characters c
 SET stats = c.stats #- '{srd521,casting,concentration}', updated_at = clock_timestamp()
-WHERE c.campaign_id = $1 AND c.stats#>>'{srd521,casting,concentration,spell}' = 'polymorph'
+WHERE c.campaign_id = $1 AND c.stats#>>'{srd521,casting,concentration,spell}' IN ('polymorph', 'true-polymorph')
   AND NOT EXISTS (SELECT 1 FROM player_characters p WHERE p.campaign_id = c.campaign_id AND p.stats#>>'{srd521,polymorph,cast}' = c.stats#>>'{srd521,casting,concentration,id}')
   AND NOT EXISTS (SELECT 1 FROM npcs n WHERE n.campaign_id = c.campaign_id AND n.properties#>>'{srd521_polymorph,cast}' = c.stats#>>'{srd521,casting,concentration,id}')`
 
@@ -127,8 +151,8 @@ func ReleasePolymorph(ctx context.Context, database DBTX, campaignID, id uuid.UU
 }
 
 // SettlePolymorphs gives every creature that its spell no longer holds at campaign
-// second now its own shape back, and returns them by name. A Polymorph or an Animal
-// Shapes that holds nobody any longer is over for its caster.
+// second now its own shape back, and returns them by name. A spell that holds nobody any
+// longer is over for its caster.
 func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]EndedShape, error) {
 	var ended []EndedShape
 	for _, q := range []struct {
@@ -148,6 +172,9 @@ func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, 
 	slices.SortFunc(ended, func(a, b EndedShape) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
 	})
+	if _, err := database.Exec(ctx, freeObjectCreaturesSQL, ToPgUUID(campaignID), now); err != nil {
+		return ended, err
+	}
 	for _, sql := range []string{endShapelessConcentrationSQL, endShapelessMagicSQL} {
 		if _, err := database.Exec(ctx, sql, ToPgUUID(campaignID)); err != nil {
 			return ended, err
