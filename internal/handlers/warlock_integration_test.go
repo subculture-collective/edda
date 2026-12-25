@@ -288,6 +288,12 @@ func TestIntegrationEldritchBlastBeams(t *testing.T) {
 	if e.hp(a) != "140" || e.hp(b) != "180" || len(split.Results) != 4 {
 		t.Fatalf("split: %+v a=%s b=%s", split, e.hp(a), e.hp(b))
 	}
+	// A beam can strike an object, which has no Hit Points here.
+	crate := e.object("Crate", 30, true, false)
+	mixed := e.cast("eldritch-blast", 0, a, crate, crate, a)
+	if e.hp(a) != "120" || !strings.Contains(mixed.Results[1].Outcome, ": takes 10 force damage") || !strings.HasPrefix(mixed.Results[2].Outcome, "beam 3: hit") {
+		t.Fatalf("mixed: %+v a=%s", mixed, e.hp(a))
+	}
 
 	// Warlock 4 makes one beam; with Agonizing Blast it adds Charisma +3.
 	low := newWarlockEnv(t, "One beam", warlockOptions{level: 4, charisma: 16, invocations: []string{"agonizing-blast:eldritch-blast"}}, "eldritch-blast")

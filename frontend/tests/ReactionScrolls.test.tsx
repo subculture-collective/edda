@@ -47,6 +47,29 @@ it.each([
   expect(asked).toEqual([{ actor_id: 'a', kind, item_id: item.id }]);
 });
 
+it('says that a hit which met the player’s own step comes before the step', async () => {
+  serve([]);
+  const { unmount } = show(<ReactionChoice campaignId="c" actorId="a" sheet={sheet} encounter={fight({ leaving: true, shield: { attack, armor_class: 12 } })} />);
+  expect(await screen.findByText(/haven’t moved yet/)).toBeInTheDocument();
+  unmount();
+  show(<ReactionChoice campaignId="c" actorId="a" sheet={sheet} encounter={fight({ shield: { attack, armor_class: 12 } })} />);
+  expect(await screen.findByText(/which is waiting/)).not.toHaveTextContent('moved yet');
+});
+
+it('answers Magic Missile with Shield, and with Counterspell when that can be cast', async () => {
+  serve([]);
+  const slots = { ...sheet, resources: [{ id: 'spell-slot-1', current: 1 }, { id: 'spell-slot-3', current: 1 }] } as unknown as CharacterSheetProjection;
+  const { unmount } = show(<ReactionChoice campaignId="c" actorId="a" sheet={slots} encounter={fight({ foe_spell: { spell: 'magic-missile', shield: true } })} />);
+  expect(await screen.findByText(/casting Magic Missile at you.*Shield.*no damage.*Counterspell/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Preview Shield' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Preview Counterspell' })).toBeInTheDocument();
+  unmount();
+  show(<ReactionChoice campaignId="c" actorId="a" sheet={slots} encounter={fight({ foe_spell: { spell: 'magic-missile', shield: true, uncountered: true } })} />);
+  expect(await screen.findByText(/casting Magic Missile at you/)).not.toHaveTextContent('Counterspell');
+  expect(screen.getByRole('button', { name: 'Preview Shield' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Preview Counterspell' })).not.toBeInTheDocument();
+});
+
 it('casts True Strike from a scroll, or with the cantrip when both are there', async () => {
   const strike = scroll('true-strike', 'True Strike', 0);
   const asked = serve([staff, strike]);

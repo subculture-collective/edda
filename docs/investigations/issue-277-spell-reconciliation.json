@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 298,
+   "supported": 307,
    "unavailable": 5,
-   "partial": 36
+   "partial": 27
   },
   "mechanic_keys": {
    "unavailable": 30,
-   "supported": 956,
-   "partial": 134
+   "supported": 993,
+   "partial": 97
   }
  },
  "deduplication": {
@@ -445,10 +445,7 @@
    1998,
    2051
   ],
-  "blocked_by_items": [
-   "F03",
-   "F04"
-  ],
+  "blocked_by_items": [],
   "note": "Gate #279 cannot qualify a spell until every owner below is done. Closing #277 establishes no playable support.",
   "blocked_by_tracker": 2349,
   "native_blocked_by": [
@@ -555,44 +552,7 @@
   ],
   "native_note": "Read back 2026-12-02: #279 already has 100 native blocked-by relations, the GitHub limit, so #2349 and the other owners could not be added natively. This file is the mapping of record; the native list is kept as read."
  },
- "followups": [
-  {
-   "item": "F03",
-   "title": "Resolve the targeting gaps of attack and area spells",
-   "scope": "Chain Lightning targets beyond the caster's own sight, Chromatic Orb leap targets by source rule and its single-target cast, Blight and Sleep on non-creatures where the source allows, Ice Storm on the caster’s own characters, and Magic Missile against a creature with Shield.",
-   "records": [
-    "srd-5.2.1:content/spells/chain-lightning",
-    "srd-5.2.1:content/spells/chromatic-orb",
-    "srd-5.2.1:content/spells/blight",
-    "srd-5.2.1:content/spells/ice-storm",
-    "srd-5.2.1:content/spells/magic-missile",
-    "srd-5.2.1:content/spells/conjure-minor-elementals",
-    "srd-5.2.1:content/spells/shield-of-faith"
-   ],
-   "pages": [
-    113,
-    114,
-    115,
-    118,
-    141,
-    146,
-    162
-   ]
-  },
-  {
-   "item": "F04",
-   "title": "Resolve the Shield window for an Opportunity Attack",
-   "scope": "Shield against an Opportunity Attack hit.",
-   "records": [
-    "srd-5.2.1:content/spells/shield",
-    "srd-5.2.1:content/spells/counterspell"
-   ],
-   "pages": [
-    120,
-    161
-   ]
-  }
- ],
+ "followups": [],
  "records": [
   {
    "id": "srd-5.2.1:content/spells/acid-arrow",
@@ -1709,7 +1669,8 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:BlightSpell"
+     "internal/rules/srd521/area_spells.go:BlightSpell",
+     "internal/game/area_spells.go:readCohortPlants"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_test.go:TestAreaDamageScalesBySourceRules",
@@ -1720,16 +1681,7 @@
      "internal/handlers/druid_casting_integration_test.go:TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Blight and the attack cantrips target creatures only."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 113
   },
   {
@@ -1951,27 +1903,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells.go:ChainLightningSpell"
+     "internal/rules/srd521/arcane_spells.go:ChainLightningSpell",
+     "internal/game/leaps.go:prepareLeaps",
+     "internal/game/leaps.go:sureLinks"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_test.go:TestChainLightningTargetsAndDamage",
-     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
+     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts",
+     "internal/game/leaps_test.go:TestSureLinks",
+     "internal/game/leaps_test.go:TestALeapTargetCannotComeFirst"
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChainLightning",
      "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChainLightningObjects"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Chain Lightning's other targets are offered from the caster's own sight and range, which is stricter than the source (they need only be within 30 feet of the first target)."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 114
   },
   {
@@ -2096,27 +2043,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells.go:ChromaticOrbSpell"
+     "internal/rules/srd521/arcane_spells.go:ChromaticOrbSpell",
+     "internal/game/leaps.go:prepareLeaps",
+     "internal/game/leaps.go:sureLinks"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_test.go:TestChromaticOrbDamageTypeAndDice",
-     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
+     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts",
+     "internal/game/leaps_test.go:TestSureLinks",
+     "internal/game/leaps_test.go:TestALeapTargetCannotComeFirst"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChromaticOrb"
+     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChromaticOrb",
+     "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChromaticOrbLeapsBeyondItsRange"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Chromatic Orb's leap targets are offered from the caster's own sight and range, which is stricter than the source.",
-    "Chromatic Orb's cast without a ruling (one target) does not leap."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 115
   },
   {
@@ -2656,29 +2598,23 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage6.go:ConjureMinorElementalsSpell"
+     "internal/rules/srd521/spell_coverage6.go:ConjureMinorElementalsSpell",
+     "internal/engine/minor_elementals.go:minorElementals"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage6_test.go:TestConjureMinorElementalsContract",
      "internal/rules/srd521/spell_coverage6_test.go:TestApplyMinorElementals",
-     "internal/combat/minor_elementals_ground_test.go:TestMinorElementalsGroundSegment"
+     "internal/combat/minor_elementals_ground_test.go:TestMinorElementalsGroundSegment",
+     "internal/rules/srd521/spell_coverage6_test.go:TestStrikeWithAnElementalType"
     ],
     "integration": [
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsAddsChosenDamage",
      "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsUpcast",
-     "internal/handlers/minor_elementals_ground_integration_test.go:TestIntegrationConjureMinorElementalsGroundMovement"
+     "internal/handlers/minor_elementals_ground_integration_test.go:TestIntegrationConjureMinorElementalsGroundMovement",
+     "internal/handlers/wizard_spells_integration_test.go:TestIntegrationConjureMinorElementalsEveryAttack"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A spell attack roll or an Unarmed Strike adds no extra damage; only a weapon attack that names a type does."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 118
   },
   {
@@ -2938,27 +2874,21 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/counterspell.go:ResolvePendingCast",
-     "internal/game/foe_roster.go:CounterspellSlot"
+     "internal/game/foe_roster.go:CounterspellSlot",
+     "internal/engine/foe_roster.go:emanationRun.confirmCounterspell"
     ],
     "tests": [
-     "internal/rules/srd521/counterspell_test.go:TestResolvePendingCast"
+     "internal/rules/srd521/counterspell_test.go:TestResolvePendingCast",
+     "internal/combat/foe_traits_test.go:TestFoeSpellAnswers"
     ],
     "integration": [
      "internal/handlers/foe_roster_integration_test.go:TestIntegrationCounterspellAgainstAFoe",
      "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationCounterspellAgainstFoeHoldPerson",
-     "internal/handlers/counterspell_integration_test.go:TestIntegrationCounterspellWindow"
+     "internal/handlers/counterspell_integration_test.go:TestIntegrationCounterspellWindow",
+     "internal/handlers/foe_missiles_integration_test.go:TestIntegrationCounterspellAgainstMagicMissile"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only a roster foe's Healing Word and Hold Person open a Reaction window; no other casting can be countered."
-   ],
-   "owners": [
-    {
-     "item": "F04",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 120
   },
   {
@@ -4063,7 +3993,8 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:EldritchBlastSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:EldritchBlastSpell",
+     "internal/engine/arcane_spells_wave2.go:confirmRays"
     ],
     "tests": [
      "internal/rules/srd521/warlock_test.go:TestEldritchBlastBeams",
@@ -6442,7 +6373,8 @@
     "code": [
      "internal/rules/srd521/area_spells.go:IceStormSpell",
      "internal/engine/aftereffects.go:hails",
-     "internal/engine/aftereffects.go:materializeHail"
+     "internal/engine/aftereffects.go:materializeHail",
+     "internal/engine/area_spells.go:damageAreaCharacter"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_test.go:TestAreaSizesAndShapes",
@@ -6455,16 +6387,7 @@
      "internal/handlers/after_effects_integration_test.go:TestIntegrationIceStormOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The damage areas reach creatures, the caster and the caster's own characters, except Ice Storm, whose two damage types need one damage instance and so reach creatures only."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 141
   },
   {
@@ -7236,28 +7159,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:MagicMissileSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:MagicMissileSpell",
+     "internal/rules/srd521/foe_missiles.go:ResolveFoeMissiles",
+     "internal/engine/foe_roster.go:emanationRun.missiles",
+     "internal/engine/foe_roster.go:emanationRun.confirmSpellShield"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestMagicMissileAndScorchingRayStrikes",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells"
+     "internal/rules/srd521/arcane_spells_wave2_test.go:TestSorcererPreparesAndCastsTheArcaneWaveTwoSpells",
+     "internal/rules/srd521/foe_missiles_test.go:TestMissileLevel",
+     "internal/rules/srd521/foe_missiles_test.go:TestFoeMissiles",
+     "internal/combat/foe_traits_test.go:TestFoeMissilesNow"
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationMagicMissile",
-     "internal/handlers/arcane_casting_integration_test.go:TestIntegrationWizardSignatureAndMasteryCastWithoutASlot"
+     "internal/handlers/arcane_casting_integration_test.go:TestIntegrationWizardSignatureAndMasteryCastWithoutASlot",
+     "internal/handlers/foe_missiles_integration_test.go:TestIntegrationShieldAgainstMagicMissile",
+     "internal/handlers/foe_missiles_integration_test.go:TestIntegrationCounterspellAgainstMagicMissile",
+     "internal/handlers/foe_missiles_integration_test.go:TestIntegrationMagicMissileWithoutAnAnswer",
+     "internal/handlers/foe_missiles_integration_test.go:TestIntegrationHellishRebukeAfterMagicMissile"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Sunburst ending magical Darkness and Magic Missile's Shield immunity have no model.",
-    "Not played. Magic Missile: no foe casts it at the player, so Shield's immunity to it has nothing to apply to."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 146
   },
   {
@@ -7628,7 +7551,8 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage4.go:MeteorSwarmSpell"
+     "internal/rules/srd521/spell_coverage4.go:MeteorSwarmSpell",
+     "internal/engine/area_spells.go:damageAreaCharacter"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage4_test.go:TestMeteorSwarmAndFireStormAreDexteritySaveBursts"
@@ -9688,28 +9612,23 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/shield_spell.go:ShieldSpell"
+     "internal/rules/srd521/shield_spell.go:ShieldSpell",
+     "internal/engine/foe_roster.go:emanationRun.confirmSpellShield"
     ],
     "tests": [
      "internal/rules/srd521/shield_spell_test.go:TestShieldIsAReactionCohortSpell",
-     "internal/rules/srd521/items_251_test.go:TestItems251JoinRuntimeChainMailAndShield"
+     "internal/rules/srd521/items_251_test.go:TestItems251JoinRuntimeChainMailAndShield",
+     "internal/combat/foe_traits_test.go:TestFoeSpellAnswers",
+     "internal/combat/whispers_test.go:TestAHitOnTheOwnStepIsAnsweredOnTheOwnTurn"
     ],
     "integration": [
      "internal/handlers/shield_integration_test.go:TestIntegrationShield",
-     "internal/handlers/unconscious_shield_integration_test.go:TestIntegrationMultiattackUsesACAfterShieldDrops"
+     "internal/handlers/unconscious_shield_integration_test.go:TestIntegrationMultiattackUsesACAfterShieldDrops",
+     "internal/handlers/foe_missiles_integration_test.go:TestIntegrationShieldAgainstMagicMissile",
+     "internal/handlers/opportunity_answers_integration_test.go:TestIntegrationShieldAnswersAnOpportunityAttack"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played. Magic Missile: no foe casts it at the player, so Shield's immunity to it has nothing to apply to.",
-    "A foe's Opportunity Attack hit opens no Shield window (see [opportunity attacks](opportunity-attacks.md))."
-   ],
-   "owners": [
-    {
-     "item": "F04",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 161
   },
   {
@@ -9726,7 +9645,8 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/lifecycle.go:Lifecycle",
-     "internal/rules/srd521/lifecycle.go:FaithACTerm"
+     "internal/rules/srd521/lifecycle.go:FaithACTerm",
+     "internal/game/faith_effects.go:faithTargets"
     ],
     "tests": [
      "internal/rules/srd521/lifecycle_test.go:TestCasterLifecycleReplacementExpiryAndRest"
@@ -9734,19 +9654,12 @@
     "integration": [
      "internal/handlers/lifecycle_integration_test.go:TestIntegrationCasterLifecycle",
      "internal/handlers/faith_integration_test.go:TestIntegrationFaithRecipients",
-     "internal/handlers/bless_integration_test.go:TestIntegrationClassClericBlessAndShieldOfFaith"
+     "internal/handlers/bless_integration_test.go:TestIntegrationClassClericBlessAndShieldOfFaith",
+     "internal/handlers/faith_others_integration_test.go:TestIntegrationShieldOfFaithOnOthers",
+     "internal/handlers/faith_others_integration_test.go:TestIntegrationShieldOfFaithOnAnAlly"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A Cleric or Paladin class record casts it on itself only; another creature can be the target only for the isolated level 1 Cleric, through a GM recipient ruling."
-   ],
-   "owners": [
-    {
-     "item": "F03",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 162
   },
   {
@@ -12189,13 +12102,11 @@
    ]
   },
   "area.emanation-15": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "conjure-minor-elementals"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "area.emanation-30": {
    "status": "supported",
@@ -12409,7 +12320,7 @@
    "owners": []
   },
   "attack.ranged-spell": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "acid-arrow",
     "chromatic-orb",
@@ -12422,9 +12333,7 @@
     "sorcerous-burst",
     "starry-wisp"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "attack.ranged-spell-per-ray": {
    "status": "supported",
@@ -12705,14 +12614,12 @@
    ]
   },
   "cast.reaction-trigger": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "counterspell",
     "feather-fall"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "cast.ritual": {
    "status": "partial",
@@ -13431,7 +13338,6 @@
     1579,
     1580,
     1583,
-    "F03",
     944,
     1343,
     1344,
@@ -13515,7 +13421,6 @@
     "gate"
    ],
    "owners": [
-    "F03",
     1343,
     1344
    ]
@@ -13679,7 +13584,6 @@
     1826,
     1827,
     949,
-    "F03",
     944,
     1594,
     1343,
@@ -14394,22 +14298,18 @@
    "owners": []
   },
   "cost.wasted-on-failed-save": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "counterspell"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "counter.counterspell-interrupt": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "counterspell"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "cover.arcane-hand-interposing": {
    "status": "supported",
@@ -14632,13 +14532,11 @@
    ]
   },
   "damage.blight": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blight"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.burning-hands": {
    "status": "supported",
@@ -14662,13 +14560,11 @@
    "owners": []
   },
   "damage.chain-lightning": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-lightning"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.chill-touch": {
    "status": "supported",
@@ -14678,23 +14574,19 @@
    "owners": []
   },
   "damage.chosen-type": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chromatic-orb",
     "conjure-minor-elementals"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.chromatic-orb": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chromatic-orb"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.circle-of-death": {
    "status": "supported",
@@ -14753,13 +14645,11 @@
    "owners": []
   },
   "damage.conjure-minor-elementals-extra": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "conjure-minor-elementals"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.conjure-woodland-beings": {
    "status": "supported",
@@ -15101,22 +14991,18 @@
    "owners": []
   },
   "damage.ice-storm-bludgeoning": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ice-storm"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.ice-storm-cold": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ice-storm"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.incendiary-cloud": {
    "status": "supported",
@@ -15147,13 +15033,11 @@
    "owners": []
   },
   "damage.magic-missile-dart": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "magic-missile"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "damage.meld-into-stone-destroyed-expulsion": {
    "status": "supported",
@@ -15754,40 +15638,32 @@
    "owners": []
   },
   "defense.retroactive-triggering-attack": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "defense.shield-ac": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "defense.shield-magic-missile": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "defense.shield-of-faith-creature": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield-of-faith"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "defense.silence-thunder-immunity": {
    "status": "partial",
@@ -17902,13 +17778,11 @@
    ]
   },
   "plant.blight-withering": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blight"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "portal.demiplane-door": {
    "status": "supported",
@@ -18069,13 +17943,11 @@
    "owners": []
   },
   "reaction.hit-or-magic-missile": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shield"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "reaction.power-word-heal-stand": {
    "status": "supported",
@@ -18424,13 +18296,11 @@
    "owners": []
   },
   "roll.matching-damage-dice": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chromatic-orb"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "roll.prismatic-spray-two-rays": {
    "status": "supported",
@@ -18523,15 +18393,13 @@
    "owners": []
   },
   "save.constitution": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "color-spray",
     "contagion",
     "counterspell"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "save.constitution-end-on-success": {
    "status": "supported",
@@ -18542,7 +18410,7 @@
    "owners": []
   },
   "save.constitution-half": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blight",
     "circle-of-death",
@@ -18559,9 +18427,7 @@
     "thunderwave",
     "wall-of-ice"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "save.constitution-half-once-per-turn": {
    "status": "supported",
@@ -18646,7 +18512,7 @@
    "owners": []
   },
   "save.dexterity-half": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "burning-hands",
     "call-lightning",
@@ -18669,9 +18535,7 @@
     "wall-of-ice",
     "wall-of-thorns"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "save.dexterity-half-once-per-turn": {
    "status": "supported",
@@ -18906,13 +18770,11 @@
    "owners": []
   },
   "save.plant-automatic-failure": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blight"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "save.ray-of-enfeeblement-repeat": {
    "status": "supported",
@@ -19264,13 +19126,11 @@
    ]
   },
   "scaling.leaps-equal-slot-level": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chromatic-orb"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "scaling.memory-window-by-slot": {
    "status": "supported",
@@ -19337,18 +19197,15 @@
     "wall-of-thorns"
    ],
    "owners": [
-    "F03",
     1880
    ]
   },
   "scaling.per-slot-bolt": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-lightning"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "scaling.per-slot-by-effect": {
    "status": "supported",
@@ -19366,13 +19223,11 @@
    "owners": []
   },
   "scaling.per-slot-dart": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "magic-missile"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "scaling.per-slot-increment": {
    "status": "supported",
@@ -19640,13 +19495,11 @@
    "owners": []
   },
   "slot.counterspell-not-expended": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "counterspell"
    ],
-   "owners": [
-    "F04"
-   ]
+   "owners": []
   },
   "social.zone-of-truth-no-deliberate-lies": {
    "status": "supported",
@@ -19858,13 +19711,11 @@
    "owners": []
   },
   "summon.elemental-spirits": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "conjure-minor-elementals"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "summon.faithful-hound": {
    "status": "supported",
@@ -20073,22 +19924,18 @@
    "owners": []
   },
   "target.chain-lightning-secondary-bolt": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-lightning"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "target.chromatic-orb-leap": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chromatic-orb"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "target.closed-object-touch": {
    "status": "supported",
@@ -20105,13 +19952,11 @@
    "owners": []
   },
   "target.creature-or-object": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-lightning"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "target.creature-or-object-huge-or-smaller": {
    "status": "supported",
@@ -20150,31 +19995,25 @@
    "owners": []
   },
   "target.nonmagical-noncreature-plant": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "blight"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "target.once-per-casting": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chromatic-orb"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "target.one-bolt-per-target": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chain-lightning"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "target.self-and-up-to-eight-willing": {
    "status": "unavailable",
@@ -20340,13 +20179,11 @@
    "owners": []
   },
   "terrain.conjure-minor-elementals-difficult": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "conjure-minor-elementals"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "terrain.difficult": {
    "status": "supported",
@@ -20371,13 +20208,11 @@
    "owners": []
   },
   "terrain.ice-storm-difficult": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ice-storm"
    ],
-   "owners": [
-    "F03"
-   ]
+   "owners": []
   },
   "terrain.insect-plague-obscured-difficult": {
    "status": "supported",

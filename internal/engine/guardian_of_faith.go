@@ -95,7 +95,7 @@ func (r *emanationRun) guardianStrike(ctx context.Context, encounter *combat.Enc
 	if err != nil {
 		return err
 	}
-	facts, err := game.ReadCreatureFacts(ctx, r.tx, r.campaignID, id, caster.ID, caster.Location, true)
+	facts, err := game.FightFacts(ctx, r.tx, r.campaignID, id, caster.ID, caster.Location, true, encounter)
 	if err != nil {
 		return err
 	}

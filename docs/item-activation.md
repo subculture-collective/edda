@@ -74,7 +74,8 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Periapt of Health | yes | 2d4 + 2 Hit Points [once a day](#actions), and Advantage on saves to avoid or end the Poisoned condition |
 | Periapt of Wound Closure | yes | a 9 or lower on your Death Saving Throw counts as a 10, and a Hit Point Die gives back twice as much |
 | Pearl of Power | yes, by a spellcaster | a spell slot of level 3 or lower [once a day](#actions) |
-| Brooch of Shielding, Boots of the Winterlands | yes | Resistance to Force, or to Cold damage |
+| Brooch of Shielding | yes | Resistance to Force damage, and Immunity to damage from Magic Missile |
+| Boots of the Winterlands | yes | Resistance to Cold damage |
 | Ioun Stone of Agility, Fortitude, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
 | Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
 | Ioun Stone of Protection | yes | +1 to Armor Class |

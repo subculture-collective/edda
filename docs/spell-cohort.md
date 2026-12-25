@@ -128,7 +128,7 @@ of a character and the `srd521_remains` of a creature, by answering
 | NPC row | `srd521_senses` | `profile` (`attacker-senses-v1`), `actor_id`, `location_id`, `blindsight_feet`, `truesight_feet`; added to the senses of its pinned stat block |
 | The caster | `srd521_teleport` | `profile` (`teleport-v1`), `location_id`, `hidden`, `distance_feet` (at most 30), `seen`, `occupied`, `foe_distance_feet` (the destination's distance from the encounter's focused foe, or `null`) and, with more than one creature in the encounter, `from_feet` (its distance from each, by ID). An answer given in an encounter also has `pose`, which ends it when a creature moves |
 | The caster | `srd521_strong_wind` | `profile` (`strong-wind-v1`), `location_id`, `cast_id` (the fog or cloud it reaches) |
-| The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Chain Lightning's links and first target may name objects (`srd521_object` NPC rows) as well. Without it neither can name a second creature |
+| The caster | `srd521_spell_chain` | `profile` (`spell-chain-v1`), `location_id`, `links`: for each creature ID, the IDs of the other creatures within 30 feet of it (never itself, no repeats). Chain Lightning reads the links of its first target, Chromatic Orb those of the prior target. Chain Lightning's links and first target may name objects (`srd521_object` NPC rows) as well. Without it only creatures whose distances from the caster add up to 30 feet or less count, since they stand within 30 feet of each other wherever they stand |
 | Item | `srd521_id: black-pearl-powder`, `value_gp` | At least 500, carried by the caster; Circle of Death needs one and keeps it |
 | Item | `srd521_magical: false` | Required for Magic Weapon; an unstated weapon is not offered |
 | Item | `srd521_damage` | `profile` (`mending-v1`), `damage` (`break` or `tear`), `count` (1), `dimensions_inches` (three, each at most 12) |
@@ -280,18 +280,15 @@ through this path. The Cleric fixture can be entitled to them too.
 | Color Spray (1) | A 15-foot Cone from the caster. Each creature ruled inside makes a Constitution save or has a Blinded instance from the spell until the end of the caster's next turn, through the shared condition adapter. It deals no damage. Outside an encounter no turn order ends it, so the receipt says so and nothing is saved, as for Ray of Sickness. |
 | Acid Arrow (2, Wizard only) | Encounter only. A ranged spell attack within 90 feet: 4d4 Acid now (a Critical Hit doubles it) and 2d4 Acid at the end of the target's next turn, saved as one pending event that records the slot. Each slot level above 2 adds 1d4 to both. A miss splashes for half of the initial damage and schedules nothing. Needs powdered rhubarb leaf (a focus covers it). The level 3 [Acid Arrow fixture](acid-arrow.md) is separate and still takes a level 2 slot only. |
 | Chill Touch | A melee spell attack against a creature within 5 feet: 1d10 Necrotic (2, 3 and 4 dice at total levels 5, 11 and 17). A hit also stops the target regaining Hit Points until the end of the caster's next turn; a healing spell cast on it in that time heals nothing. [Outside a fight](#riders-and-areas-outside-a-fight) the block lasts 6 seconds. |
-| Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. With a `srd521_spell_chain` ruling the cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be in the prior creature's links, with a new attack and damage roll. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
-| Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's). One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. A target can also be a known object (`srd521_object`) the caster sees within 150 feet, or one in the first target's links: it has no Dexterity score, so it fails the save without a roll and takes the whole roll, as receipt text like Shatter's objects. |
+| Chromatic Orb (1) | A ranged spell attack within 90 feet: 3d8 of a chosen type (`acid`, `cold`, `fire`, `lightning`, `poison`, `thunder`; the choice is required), +1d8 for each slot level above 1. Needs a diamond worth 50+ GP; it is not consumed. The cast takes `target_ids` in order, up to 1 + L creatures for a level L slot. After a hit whose damage dice show the same number twice the orb leaps to the next named creature, which must be within 30 feet of the prior one (`srd521_spell_chain`, or certain from their distances), with a new attack and damage roll. A creature that only a leap reaches needn't be within the caster's own range or sight. A miss or no pair ends the chain and later creatures are untouched. Each creature appears once. |
+| Chain Lightning (6) | A visible creature within 150 feet and up to three others within 30 feet of the first (the first's links, not the last's), even beyond the caster's own range and sight. One 10d8 Lightning roll for all; each makes a Dexterity save, half on a success. A slot above 6 adds one more creature, not damage. A target can also be a known object (`srd521_object`) the caster sees within 150 feet, or one in the first target's links: it has no Dexterity score, so it fails the save without a roll and takes the whole roll, as receipt text like Shatter's objects. |
 | Blindness/Deafness (2) | In a fight, and [outside one](#held-spells). A creature the caster sees within 120 feet makes a Constitution save or has the chosen Blinded or Deafened instance for 1 minute (10 rounds), with no Concentration. At the end of each of its turns it saves again; a success ends only the spell's own instance. `targets = slot - 1`. |
 | Charm Person (1), Charm Monster (4) | In a fight, and [outside one](#held-spells). A Humanoid (Charm Person: the defense ruling must say `humanoid`, as for Hold Person) or any creature (Charm Monster) the caster sees within 30 feet makes a Wisdom save, with Advantage because the caster is fighting it, or has a Charmed instance tied to the caster for 1 hour. It can't attack the caster. Damage to it ends the spell. Once the spell is over the creature knows who charmed it: `srd521_charm_aware` on its row, never in a receipt. The storyteller is told. Charm Person charms L creatures with a level L slot; Charm Monster one, plus one for each level above 4. |
 
 **Not modelled.** Edda has no attitude system, so "friendly" appears only in the
 receipt. Only damage dealt through the shared creature damage path ends a charm,
-and only the cohort spells word that ending. Chain Lightning's other targets and
-Chromatic Orb's leap targets are offered from the caster's own sight and range,
-which is stricter than the source. Chromatic Orb's cast without a ruling (one
-target) does not leap. The pinned Chill Touch (PDF p. 115) has no Undead rider;
-its no-healing block is tracked only in an encounter.
+and only the cohort spells word that ending. The pinned Chill Touch (PDF p. 115)
+has no Undead rider.
 
 Sleep's states are `source-bound` Incapacitated and Unconscious instances
 (see [source-bound conditions](source-bound-conditions.md)), so ending Sleep
@@ -336,7 +333,7 @@ can be entitled to them too.
 | Power Word Stun (8) | One creature the caster sees within 60 feet, with no save at first. At 150 Hit Points or fewer it gains a Stunned instance from the spell and saves Constitution at the end of each of its turns, a success ending only that instance; with more, its Speed is 0 until the start of the caster's next turn. The Hit Points are read from the saved creature and never appear in a receipt, though the two outcomes differ. In a fight, and [outside one](#held-spells). |
 | Magic Missile (1) | Three darts (+1 for each slot level above 1), each 1d4 + 1 Force, never missing and allowing no save, at creatures the caster sees within 120 feet. See [strikes](#darts-and-rays) below. |
 | Scorching Ray (2) | Three rays (+1 for each slot level above 2), each its own ranged spell attack within 120 feet for 2d6 Fire; a Critical Hit doubles that ray's dice. A higher slot adds rays, not damage. A ray at a creature an earlier ray brought to 0 Hit Points is spent with no effect. See [strikes](#darts-and-rays) below. |
-| Eldritch Blast (cantrip, Warlock) | One beam, two at character level 5, three at 11 and four at 17 (#1593). Each beam is its own ranged spell attack against a creature the caster sees within 120 feet for 1d10 Force; a Critical Hit doubles that beam's die, and the level adds beams, not dice. A beam at a creature an earlier beam brought to 0 Hit Points is spent with no effect. Objects are not offered. See [strikes](#darts-and-rays) below. |
+| Eldritch Blast (cantrip, Warlock) | One beam, two at character level 5, three at 11 and four at 17 (#1593). Each beam is its own ranged spell attack against a creature or object the caster sees within 120 feet for 1d10 Force; a Critical Hit doubles that beam's die, and the level adds beams, not dice. A beam at a creature an earlier beam brought to 0 Hit Points is spent with no effect. An object takes the damage as receipt text, since objects have no Hit Points here. See [strikes](#darts-and-rays) below. |
 | Sorcerous Burst (cantrip, Sorcerer) | A ranged spell attack against a creature or object within 120 feet: 1d8 (2, 3 and 4 dice at total levels 5, 11 and 17) of a chosen type: `acid`, `cold`, `fire`, `lightning`, `poison`, `psychic` or `thunder`; the choice is required. Each d8 that shows an 8, including an extra one, lets the caster roll one more d8 and add it, up to the spellcasting modifier in extra dice for the whole cast; a Critical Hit rolls the dice twice first. An object takes the damage as receipt text only, as with Fire Bolt, and nothing ignites. |
 | Black Tentacles (4, Wizard) | A 20-foot square at a ruled point within 90 feet, Difficult Terrain; Concentration up to 1 minute. Its turns [outside a fight](#riders-and-areas-outside-a-fight). Each creature ruled inside makes a Strength save (its modifier must be ruled) or takes 3d6 Bludgeoning and gains a Restrained instance from the spell. A creature saves once per turn when it enters the area or ends its turn there; on a failure it takes the damage again and, if not already held, is Restrained. The restraint ends with the spell or when the creature breaks free with a Strength (Athletics) check against the caster's save DC, as for Web and Entangle; the DC stays hidden. |
 
@@ -353,7 +350,9 @@ Shatter's Construct Disadvantage and its damage to unworn,
 unattended nonmagical objects come from the [third wave](#third-wave-of-sorcerer-and-wizard-spells)'s
 `construct` and `magical` rulings.
 
-**Not modelled.** Magic Missile's Shield immunity.
+A creature that casts Magic Missile at the player opens a window for
+[Shield](#shield-1399), which keeps the player from all of its damage. A worn Brooch
+of Shielding does the same without an answer.
 
 ## Phantasmal Killer
 
@@ -498,7 +497,7 @@ fixture casts them. Source: SRD 5.2.1 PDF pp. 112-175, adapted.
 
 | Spell | Resolves as |
 |---|---|
-| Flame Strike (#953) | Area spell: a 10-foot-radius Cylinder at a ruled point within 60 feet. Dexterity save, 5d6 Fire and 5d6 Radiant, half of each on a success; +1d6 of each for every slot level above 5. Each type meets its own Resistance. Creatures only, as for Ice Storm. |
+| Flame Strike (#953) | Area spell: a 10-foot-radius Cylinder at a ruled point within 60 feet. Dexterity save, 5d6 Fire and 5d6 Radiant, half of each on a success; +1d6 of each for every slot level above 5. Each type meets its own Resistance. A character it catches takes both types as one instance of damage. |
 | Thaumaturgy (#959) | Cantrip, Verbal. One option per cast: `eyes`, `voice`, `fire`, `tremors` (1 minute) or `hand`, `sound` (instant). At most three one-minute effects live across casts; a fourth is refused, never swapped for an older one. A live `voice` gives Advantage on Charisma (Intimidation) checks and on no other check. Outside encounters only. |
 | Commune (#952) | 1 minute or Ritual, incense (no price). The GM's `srd521_commune` ruling holds one to three answers of at most 80 plain characters; the receipt shows them in order. Each casting after the first since a Long Rest risks no answer, 25 percent more each time, as for Divination. Outside encounters only. |
 | Protection from Poison (#927) | Magic action, touch, 1 hour. Ends the Poisoned condition from every source through the shared ending adapter and leaves other conditions. For the hour the target has Poison Resistance on its sheet. The Advantage on saves to avoid or end Poisoned is listed on the sheet and kept in `ProtectionFromPoisonSaveAdvantage`; no Edda path asks a character for a saving throw against Poisoned yet. |
@@ -537,7 +536,7 @@ always has it [prepared](paladin-features.md#oath-of-devotion-spells-877).
 
 | Spell | Resolves as |
 |---|---|
-| Shield of Faith (#877) | Bonus Action, V S M (a prayer scroll), level 1, Concentration up to 10 minutes. +2 Armor Class on the Paladin only; the printed spell may also name another creature. |
+| Shield of Faith (#877) | Bonus Action, V S M (a prayer scroll), level 1, Concentration up to 10 minutes. +2 Armor Class on one creature within 60 feet: the caster, one of its owner's characters or a known creature, and in a fight the caster or an ally. |
 | Beacon of Hope (#949) | Magic action, V S, level 3, Concentration up to 1 minute. Any number of creatures within 30 feet: the caster, its owner's characters that are not dead, and ruled creatures; in an encounter, the caster and the allies on its side. Each has Advantage on Wisdom saving throws and Death Saving Throws, and every healing die it regains Hit Points from shows its largest face, with the healer's own modifier. The maximum covers Cure Wounds, Healing Word and their Mass forms, Potions of Healing, Second Wind, Wholeness of Body, Uncanny Metabolism, Divine Spark, Land's Aid, Lifedrinker and a foe's Healing Word. A recipient's sheet lists it, and previews of the rolls it changes say so. Damage, Temporary Hit Points and fixed healing are unchanged. **Not covered:** the older isolated Spirit Guardians save takes no Advantage, and healing worked out from damage dealt (Vampiric Touch) is not a roll. |
 | Geas (#945) | 1 minute, Verbal, level 5, no Concentration, outside encounters only. The GM's `srd521_geas_ruling` (`geas-v1`) names the creature (`target_id`), the `command` (one line, up to 200 characters) and whether it `understands` and whether the command is `suicidal`; without a full ruling the spell is unavailable, so neither a language nor an intent is guessed. The creature must be seen within 60 feet and have a ruled Wisdom save. One that can't understand succeeds, a suicidal command ends the spell, and a stat block that can't be Charmed takes no Geas, all without dice. A failed save saves `srd521_geas` on the creature: 30 days with a level 5 or 6 slot, 365 days with level 7 or 8, no end with level 9. While it holds, the creature joins an encounter Charmed by the caster, so it does not attack them, and a second Geas is not offered. Greater Restoration (`charmed`) ends it by touch between encounters, and Remove Curse ends it at any time. **Damage (#946):** Edda never decides whether a creature obeys. The GM [declares](gm-rulings.md#an-act-against-a-geas) one act that was directly counter to the command, and the caster resolves it with `geas:disobeyed`, which costs no action or slot: 5d10 Psychic damage, at most once each campaign day (midnight to midnight). The act counts only while the Geas lasts and, in an encounter, while the creature still has its Charmed condition. **Not played:** Wish, and a Geas on a character. |
 | Remove Curse (#937, #938) | Magic action, V S, level 3, touch. It ends every [curse](curses.md) on one creature: all of those recorded on one of the owner's characters, or a creature's Geas, Hexes and, in an encounter, Bestow Curses. Ending a Hex or a Bestow Curse ends the Concentration that held it. A character is offered only when it is cursed. Every creature the caster can touch is offered, so the list never says which one is cursed, and touching one that isn't spends the slot. A cursed magic item that one of the characters is attuned to is offered too: the item keeps its curse, and only its owner's Attunement ends. |
@@ -566,9 +565,8 @@ as for every zone.
 
 **Not modelled.** A ranged spell attack outside an
 encounter has no close-combat Disadvantage, since no foe is known. The damage
-areas reach creatures, the caster and the caster's own characters, except Ice
-Storm, whose two damage types need one damage instance and so reach creatures
-only. Blight and the attack cantrips target creatures only. A
+areas reach creatures, the caster and the caster's own characters; two damage
+types on a character are one instance of damage. A
 creature's movement into an area is a ruling change, not a step: Edda has no
 coordinates. An attack on an unseen creature is not offered.
 
@@ -762,13 +760,14 @@ It also ends [lasting spells and a spell's hold on a creature](#dispel-magic-on-
 
 **Not done.** Dispel Magic can't end an area such as a Wall of Fire in a fight.
 Enlarge/Reduce has [its own section](#enlargereduce); Counterspell's player trigger
-(#1277, #1278) is its own window.
+(#1277, #1278) is [its own window](foe-roster.md#spells-you-can-answer), which every
+spell with components that a foe casts in Edda opens.
 
 ### Shield (#1399)
 
 Part of #2151. Source: SRD 5.2.1 PDF p. 161. A level 1 Reaction for the Sorcerer
-and the Wizard, Verbal and Somatic. It is cast only from the window a foe's hit
-opens, never with `spell-cast` (the refusal says so).
+and the Wizard, Verbal and Somatic. It is cast only from the window that a foe's
+hit or its Magic Missile opens, never with `spell-cast` (the refusal says so).
 
 When a foe's attack roll hits the player (not a miss, and not a hit sent to a
 Mirror Image duplicate) and the player has its Reaction, is not Incapacitated,
@@ -797,9 +796,13 @@ carries `shield` (Armor Class before and after, outcome before and after). The
 web action menu and the reaction panel offer Shield with the lowest slot level
 left; the TUI has no encounter Reaction command.
 
-**Not played.** Magic Missile: no foe casts it at the player, so Shield's
-immunity to it has nothing to apply to. A foe's Opportunity Attack hit
-opens no Shield window (see [opportunity attacks](opportunity-attacks.md)).
+A foe's Opportunity Attack hit opens the same window, on the player's own turn (see
+[opportunity attacks](opportunity-attacks.md#answering-the-hit)).
+
+**Magic Missile.** While a foe's [Magic Missile](foe-roster.md#the-night-hags-magic-missile)
+waits, `combat-shield` answers it: the player takes no damage from it, and has the
+Armor Class for as long as after a hit. A foe casts no Magic Missile at a player whose
+Shield is live.
 
 Tests: `spell_coverage3_test.go`, `shield_spell_test.go`, `shield_integration_test.go`, `haste_utilize_integration_test.go`, `combat/spell_buffs_test.go`, `combat/shield_test.go`, `engine/spell_coverage3_test.go` and
 `spell_coverage3_integration_test.go`.
@@ -820,7 +823,7 @@ effect and a soft landing for declared falls.
 | Ice Knife (1, Druid, Sorcerer and Wizard) | A ranged spell attack within 60 feet for 1d10 Piercing whatever the slot, then, hit or miss, a burst on the target. The cast needs the ruled attack target and a `srd521_spell_areas` ruling for `ice-knife`: a 5-foot-radius Sphere that names the target and everyone within 5 feet of it. Each makes a Dexterity save and takes 2d6 Cold on a failure and none on a success, 1d6 more for each slot level above 1. No Verbal component. |
 | Flame Blade (2, Druid and Sorcerer) | **Encounter only.** A Bonus Action, Concentration up to 10 minutes: a blade fills the free hand and sheds Bright Light 10 feet and Dim Light 10 feet more (`TurnEffectFlameBlade`, `Amount` the slot). `flame-blade:repeat` is the Magic action strike: a melee spell attack within 5 feet for 3d6 Fire plus the spellcasting modifier (not doubled on a Critical Hit), 1d6 more for each slot level above 2, with no slot. `flame-blade:release` lets go of the blade with no action and the spell goes on; `flame-blade:reinvoke` calls it back with a Bonus Action. The effect ends with the Concentration. |
 | Fire Storm (7, Cleric, Druid and Sorcerer) | A `srd521_spell_areas` ruling for up to ten contiguous 10-foot cubes within 150 feet; its size is the cubes' edges laid end to end, 10 to 100 feet. Dexterity save, 7d10 Fire, half on a success, nothing for a higher slot. Unworn, uncarried nonmagical objects the ruling names take the damage as receipt text, and flammable ones burn; an object must state `magical`. |
-| Meteor Swarm (9, Sorcerer and Wizard) | One ruling names everyone in any of the four 40-foot-radius Spheres within 1 mile, each once. Dexterity save, 20d6 Fire and 20d6 Bludgeoning, half of each on a success. Objects as for Fire Storm. A ruling that names a character is not offered, since one instance of two damage types can't go through the character damage path (as for Ice Storm). |
+| Meteor Swarm (9, Sorcerer and Wizard) | One ruling names everyone in any of the four 40-foot-radius Spheres within 1 mile, each once. Dexterity save, 20d6 Fire and 20d6 Bludgeoning, half of each on a success. Objects as for Fire Storm. A character it catches takes both types as one instance of damage. |
 | Weird (9, Warlock and Wizard) | A 30-foot-radius Sphere within 120 feet, Concentration up to 1 minute. Wisdom save: 10d10 Psychic on a failure, half on a success. A creature that fails and survives also has a Frightened instance from the spell, and at the end of each of its turns saves again (`TurnEffectWeird`): a failure takes 5d10 Psychic, a success ends the spell on it and removes only its own Frightened instance. A creature outside the encounter has no turn to repeat it on, and the receipt says so. |
 | Grease (1, Sorcerer and Wizard) | A ruled 10-foot square within 60 feet for 1 minute, no Concentration, Difficult Terrain. Each standing creature makes a Dexterity save when it appears and falls Prone on a failure. A creature that enters first on a turn or ends its turn there saves the same way. The spell ending doesn't stand a creature up. |
 | Zone of Truth (2, Bard, Cleric and Paladin) | A ruled 15-foot-radius Sphere within 60 feet for 10 minutes, no Concentration. A creature in it when it appears, that enters first on a turn or that starts its turn there makes a Charisma save (its ruled `charisma_save_modifier` must be stated, or the area is not offered). A failure can't speak a deliberate lie inside; the caster's receipt says who failed. Edda reads no mind: the GM judges what a lie is. |

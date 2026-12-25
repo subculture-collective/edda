@@ -74,12 +74,21 @@ type ruledSpellFacts struct {
 // they are the creatures in the company of caster, or of any character when
 // caster is uuid.Nil. A ruling written on a creature wins over these.
 func readRuledSpellFacts(ctx context.Context, database statedb.DBTX, campaignID, caster uuid.UUID) (map[uuid.UUID]ruledSpellFacts, error) {
+	return ruledSpellFactsIn(ctx, database, campaignID, caster, nil)
+}
+
+// ruledSpellFactsIn is readRuledSpellFacts for a fight that may be starting: until
+// its start is confirmed no encounter is stored, and fight stands in for it.
+func ruledSpellFactsIn(ctx context.Context, database statedb.DBTX, campaignID, caster uuid.UUID, fight *combat.Encounter) (map[uuid.UUID]ruledSpellFacts, error) {
 	enc, err := ReadEncounter(ctx, database, campaignID)
 	if err != nil {
 		return nil, err
 	}
 	if enc == nil || enc.Status != "active" {
-		return companyFacts(ctx, database, campaignID, caster, enc)
+		if fight == nil || fight.Status != "active" {
+			return companyFacts(ctx, database, campaignID, caster, enc)
+		}
+		enc = fight
 	}
 	player := slices.IndexFunc(enc.Actors, func(a combat.EncounterActor) bool { return a.Player })
 	if player < 0 {

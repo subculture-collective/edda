@@ -38,8 +38,8 @@ besides its saves, damage and conditions, and for where a
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 298 | 36 | 5 | 339 |
-| Mechanic keys | 956 | 134 | 30 | 1,120 |
+| Spell records | 307 | 27 | 5 | 339 |
+| Mechanic keys | 993 | 97 | 30 | 1,120 |
 
 Of the records that resolve, 333 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
@@ -57,13 +57,9 @@ tracker items come first; their numbers are in the JSON.
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359
   and #2051.
-- 9 records, which no open item owned, are owned by two
-  one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
-
-| Item | Scope |
-| --- | --- |
-| F03 | Targeting gaps: Chain Lightning, Chromatic Orb, Blight, Ice Storm, Magic Missile, Shield of Faith, Conjure Minor Elementals |
-| F04 | Shield against an Opportunity Attack hit, Counterspell against a foe's other spells |
+- Records that no tracker item owned went to the one-PR items F01 to F11 of tracker
+  [#2349](https://github.com/subculture-collective/edda/issues/2349). All of them are
+  done, so none owns a record any more.
 
 ## Deduplication
 
@@ -76,7 +72,7 @@ tracker items come first; their numbers are in the JSON.
 ## Qualification gate
 
 `qualification_gate` in the JSON lists every owner as a blocker of #279: 414
-tracker items, follow-up items F03 and F04, and tracker #2349. Read back on
+tracker items. Read back on
 2026-12-02, #279 already has 100 native blocked-by relations, which is GitHub's
 limit, so no new native edge could be added. The JSON keeps the 100 native
 relations as read and is the mapping of record. Unknown: whether the class

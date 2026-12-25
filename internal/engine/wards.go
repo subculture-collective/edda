@@ -190,7 +190,7 @@ func holyAuraRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	if err != nil {
 		return err
 	}
-	facts, err := game.ReadCreatureFacts(ctx, tx, campaignID, attacker.ID, caster.ID, caster.Location, true)
+	facts, err := game.FightFacts(ctx, tx, campaignID, attacker.ID, caster.ID, caster.Location, true, encounter)
 	if err != nil {
 		return err
 	}

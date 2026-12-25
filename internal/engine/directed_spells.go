@@ -61,7 +61,7 @@ func (r *emanationRun) directedTurn(ctx context.Context, encounter *combat.Encou
 			continue
 		}
 		name := actorName(encounter, bite.Foe)
-		facts, err := game.ReadCreatureFacts(ctx, r.tx, r.campaignID, bite.Foe, w.caster, &w.location, true)
+		facts, err := game.FightFacts(ctx, r.tx, r.campaignID, bite.Foe, w.caster, &w.location, true, encounter)
 		if err != nil {
 			return err
 		}

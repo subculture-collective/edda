@@ -136,6 +136,9 @@ func TestWornEffects(t *testing.T) {
 			t.Errorf("immune to %s by %q", to, got)
 		}
 	}
+	if got, _ := WornImmunity(f.wearingStats(magicRecord(t, BroochOfShieldingID, "standard", "", true)), MagicMissileSpell, 0); got != "Brooch of Shielding" {
+		t.Errorf("immune to Magic Missile by %q", got)
+	}
 	for family, damage := range map[string]string{BroochOfShieldingID: "force", BootsOfWinterlandsID: "cold"} {
 		if s := f.wornSheet(magicRecord(t, family, "standard", "", true)); len(s.Resistances) != 1 || s.Resistances[0].DamageType != damage || strings.Contains(s.Resistances[0].Ends, "put it away") {
 			t.Errorf("%s resists %+v", family, s.Resistances)

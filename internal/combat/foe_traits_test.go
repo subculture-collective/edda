@@ -84,6 +84,68 @@ func TestFoeHoldPersonNow(t *testing.T) {
 	}
 }
 
+// A Night Hag casts Magic Missile at a player it sees within 120 feet when it has no
+// attack to make from where it stands.
+func TestFoeMissilesNow(t *testing.T) {
+	e, _, foe := rosterStart(t, "night-hag", 30)
+	at := func(feet int) *int { return &feet }
+	for name, change := range map[string]struct {
+		set, back func()
+		casts     bool
+	}{
+		"30 feet away":     {func() {}, func() {}, true},
+		"120 feet away":    {func() { e.Space.DistanceFeet = at(120) }, func() { e.Space.DistanceFeet = at(30) }, true},
+		"121 feet away":    {func() { e.Space.DistanceFeet = at(121) }, func() { e.Space.DistanceFeet = at(30) }, false},
+		"in reach":         {func() { e.Space.DistanceFeet = at(5) }, func() { e.Space.DistanceFeet = at(30) }, false},
+		"no Action":        {func() { e.Budget.Action = false }, func() { e.Budget.Action = true }, false},
+		"in a Silence":     {func() { e.Zone = &SpellZone{Spell: srd521.SilenceSpell, Members: []uuid.UUID{foe}} }, func() { e.Zone = nil }, false},
+		"saw them blocked": {func() { e.Active().SpentUses = []string{srd521.FoeMissiles} }, func() { e.Active().SpentUses = nil }, false},
+		"player at 0 HP":   {func() { e.player().HP = 0 }, func() { e.player().HP = 40 }, false},
+	} {
+		change.set()
+		if got := e.FoeMissilesNow(); got != change.casts {
+			t.Errorf("%s: casts %v", name, got)
+		}
+		change.back()
+	}
+	if !e.FoeMissilesNow() {
+		t.Fatal("the hag no longer casts")
+	}
+	g, _, _ := rosterStart(t, srd521.FoeGhoul, 30)
+	if g.FoeMissilesNow() {
+		t.Fatal("a Ghoul casts nothing")
+	}
+}
+
+// What a foe is casting decides which spells can answer it.
+func TestFoeSpellAnswers(t *testing.T) {
+	for want, s := range map[string]FoeSpellTrigger{
+		"casting Magic Missile at you: Shield or Counterspell": {Spell: srd521.MagicMissileSpell, Shield: true},
+		"casting Magic Missile at you: Shield":                 {Spell: srd521.MagicMissileSpell, Shield: true, Uncountered: true},
+		"casting Hold Person on you: Counterspell":             {Spell: srd521.HoldPersonSpell},
+		"casting Healing Word on itself: Counterspell":         {Spell: srd521.HealingWordSpell},
+	} {
+		if got := s.Casting() + ": " + s.Answers(); got != want {
+			t.Errorf("%q, not %q", got, want)
+		}
+	}
+	e, _, foe := rosterStart(t, "night-hag", 30)
+	wait := func(s FoeSpellTrigger) {
+		e.Reaction = &ReactionState{Available: true, Pending: &ReactionTrigger{ID: uuid.New(), TargetID: foe, SpaceRevision: e.Space.Revision, FoeSpell: &s}}
+	}
+	wait(FoeSpellTrigger{Spell: srd521.MagicMissileSpell, Shield: true, Uncountered: true})
+	if e.SpendCounterspell() == nil || !e.Reaction.Available {
+		t.Error("Counterspell answers what can't be countered")
+	}
+	if err := e.SpendShield(); err != nil || e.Reaction.Available {
+		t.Error("Shield doesn't answer Magic Missile:", err)
+	}
+	wait(FoeSpellTrigger{Spell: srd521.HoldPersonSpell})
+	if e.SpendShield() == nil || e.SpendCounterspell() != nil {
+		t.Error("only Counterspell answers Hold Person")
+	}
+}
+
 func TestFoeSpellEndsWhenItsCasterFalls(t *testing.T) {
 	e, p, foe := rosterStart(t, srd521.FoeCultistFanatic, 30)
 	held, err := e.player().Conditions.WithInstance(srd521.ConditionInstance{ID: "hold-person:c", Condition: srd521.ConditionParalyzed, Source: "srd-5.2.1:spells/hold-person"})

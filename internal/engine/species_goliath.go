@@ -40,7 +40,7 @@ func offerGiantHit(encounter *combat.Encounter, stats []byte, sheet *srd521.Char
 	if target != nil {
 		reason = game.GiantBoonReason(id, encounter, *target)
 	}
-	if reason != "" && (!encounter.Active().Player || encounter.WhispersPending()) {
+	if reason != "" && encounter.AsReaction() {
 		return ""
 	}
 	encounter.OpenGiantHit(actionID, targetID, critical)
@@ -135,7 +135,7 @@ func (r *emanationRun) resumePausedHit(ctx context.Context, encounter *combat.En
 	if encounter.Reaction != nil && encounter.Reaction.Pending != nil && encounter.Reaction.Pending.Damaged != nil {
 		next := &npcResume{index: encounter.Reaction.Pending.Damaged.Index}
 		encounter.Reaction.Pending = nil
-		return next, " The creature's turn resumes.", nil
+		return next, map[bool]string{true: " Your turn goes on.", false: " The creature's turn resumes."}[encounter.Active().Player], nil
 	}
 	return nil, " The foe's withdrawal resumes.", r.finishWithdrawal(ctx, encounter)
 }
@@ -211,9 +211,9 @@ func confirmStonesEndurance(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 }
 
 // stormsThunderReady reports a Goliath that can answer the hit it just took
-// from the foe whose turn it is.
-func stormsThunderReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, stats []byte, sheet *srd521.CharacterSheet) (bool, error) {
-	if !srd521.HasSpeciesTrait(sheet, srd521.TraitStormsThunder) || game.StormsThunderReason(encounter) != "" {
+// from attacker.
+func stormsThunderReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, stats []byte, sheet *srd521.CharacterSheet) (bool, error) {
+	if !srd521.HasSpeciesTrait(sheet, srd521.TraitStormsThunder) || game.StormsThunderReason(encounter, attacker) != "" {
 		return false, nil
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaignID)
@@ -223,7 +223,11 @@ func stormsThunderReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, en
 // confirmStormsThunder deals the Thunder damage to the creature that hurt the
 // Goliath. It returns the attack the creature's action resumes from.
 func confirmStormsThunder(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, now int, dice srd521.Dice) (*srd521.GiantReceipt, string, int, error) {
-	if !activeEncounter(encounter) || !srd521.GiantTraitReady(pc.Stats, sheet, srd521.TraitStormsThunder, now) || game.StormsThunderReason(encounter) != "" || encounter.SpendStormsThunder() != nil {
+	if !activeEncounter(encounter) || encounter.Striker() == nil {
+		return nil, "", 0, ErrActionRefresh
+	}
+	attacker := encounter.Striker()
+	if !srd521.GiantTraitReady(pc.Stats, sheet, srd521.TraitStormsThunder, now) || game.StormsThunderReason(encounter, attacker.ID) != "" || encounter.SpendStormsThunder() != nil {
 		return nil, "", 0, ErrActionRefresh
 	}
 	build, err := speciesBuild(pc.Stats)
@@ -237,7 +241,6 @@ func confirmStormsThunder(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err := saveSpecies(ctx, tx, campaignID, pc.ID, build); err != nil {
 		return nil, "", 0, err
 	}
-	attacker := encounter.Active()
 	r.TargetID, r.Target, r.DamageType = attacker.ID.String(), attacker.Name, "thunder"
 	if r.Dice, r.Damage, err = srd521.RollCohortDice(1, 8, dice); err != nil {
 		return nil, "", 0, err

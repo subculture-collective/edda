@@ -46,7 +46,7 @@ type GiantHit struct {
 // OpenGiantHit records a hit by actionID that dealt damage. Every hit of one
 // action can take its own use.
 func (e *Encounter) OpenGiantHit(actionID, target uuid.UUID, critical bool) {
-	next := &GiantHitWindow{ActionID: actionID, Paused: !e.Active().Player || e.WhispersPending()}
+	next := &GiantHitWindow{ActionID: actionID, Paused: e.AsReaction()}
 	// A new value, never a change through the pointer: previews copy encounters.
 	if e.GiantHits != nil && e.GiantHits.ActionID == actionID {
 		next.Hits = slices.Clone(e.GiantHits.Hits)
@@ -196,7 +196,7 @@ func (e *Encounter) SpendStormsThunder() error {
 }
 
 func (e *Encounter) spendGiantReaction(waiting bool) error {
-	if !waiting || e.Status != "active" || e.Active().Player || !e.Reaction.Available {
+	if !waiting || !e.answerable() {
 		return fmt.Errorf("no eligible reaction is pending")
 	}
 	e.Reaction.Available = false

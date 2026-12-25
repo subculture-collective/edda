@@ -17,6 +17,14 @@ func ShieldSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int, stri
 	return reactionSpellSlot(stats, sheet, srd521.ShieldSpell, "", slot)
 }
 
+// goesOn is what follows the player's answer to a creature's hit.
+func goesOn(encounter *combat.Encounter) string {
+	if encounter.LeavingPending() {
+		return "your turn goes on, before your step."
+	}
+	return "the creature's turn resumes."
+}
+
 // applyShield previews the caster's decision on a hit waiting for it: cast
 // Shield with a slot or a scroll, or decline. Nothing is rolled or spent by the
 // preview.
@@ -28,7 +36,7 @@ func applyShield(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return refuse("Choose or decline the pending reaction before continuing.")
 	}
 	hit := trigger.Shield
-	if hit == nil || hit.Attack == nil || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if hit == nil || hit.Attack == nil || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Striker() == nil {
 		return refuse("This reaction trigger is unavailable.")
 	}
 	p.Modifier = nil
@@ -37,9 +45,9 @@ func applyShield(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{srd521.SourceID(srd521.ShieldSpell), "srd-5.2.1:content/combat/reactions"}
 	attack := hit.Attack
-	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
+	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
-		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; you take it and the creature's turn resumes."}
+		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; you take it and " + goesOn(encounter)}
 		return nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -55,6 +63,9 @@ func applyShield(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	copy.Reaction = &state
 	if err := copy.SpendShield(); err != nil {
 		return refuse(err.Error())
+	}
+	if reason := encounter.ReactionCastReason(result.Scroll == nil); reason != "" {
+		return refuse(reason)
 	}
 	trial := *attack
 	srd521.ApplyShield(&trial, hit.ArmorClass)

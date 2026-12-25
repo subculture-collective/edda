@@ -106,7 +106,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return attacks, effects, emanation.endTurn(ctx, encounter)
 	}
 	// A settled spell leaves the rest of the turn to run as usual.
-	cast := resume != nil && resume.cast
+	cast := resume != nil && (resume.cast || resume.index == spellSettled)
 	if cast {
 		resume = nil
 	}
@@ -261,11 +261,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return receipts, effects, emanation.endTurn(ctx, encounter)
 	}
 	// A Priest Acolyte missing Hit Points casts Healing Word on itself first,
-	// and a Cultist Fanatic casts Hold Person on the player; the player may
-	// answer the casting with Counterspell.
+	// a Cultist Fanatic casts Hold Person on the player and a Night Hag Magic
+	// Missile; the player may answer the casting with Counterspell or Shield.
 	if resume == nil && !cast {
 		emanation.globed(encounter)
-		if offered, err := foeCasts(ctx, tx, campaignID, encounter, dice); err != nil || offered {
+		if offered, err := emanation.foeCasts(ctx, encounter); err != nil || offered {
 			return receipts, effects, err
 		}
 	}
@@ -564,67 +564,16 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			if attack, ac, err = rollFoeAttack(ctx, tx, campaignID, encounter, dice, npc, player, bandit, id, false); err != nil {
 				return nil, nil, err
 			}
-			// Boon of Fate's Improve Fate answers the roll before any Reaction.
-			if !attackRedirected(attack) {
-				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
-				if err != nil {
-					return nil, nil, err
-				}
-				if srd521.CanFateAttack(sheet, attack, encounter.Space.DistanceFeet) {
-					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Fate: &combat.FateTrigger{Attack: attack, Index: i, ArmorClass: ac}}
-					emanation.recordSpeed(encounter)
-					return receipts, effects, nil
-				}
-			}
 		}
+		// The player's answer to the hit comes before its damage.
 		if !resumed || resume.fated {
-			// Wind Walk leaves a cloud no Reaction.
-			if encounter.Reaction.Available && !player.IsIncapacitated() && player.Wards.Cloud == "" && !attackRedirected(attack) {
-				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
-				if err != nil {
-					return nil, nil, err
-				}
-				// A cloud of mist has no hands to deflect with and no voice.
-				mist := player.Wards.Mist != ""
-				if !mist && srd521.CanDeflect(sheet, attack) {
-					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i}}
-					emanation.recordSpeed(encounter)
-					return receipts, effects, nil
-				}
-				// The Rogue must see the attacker.
-				if srd521.CanUncannyDodge(sheet, attack, encounter.PlayerSeesFoe()) {
-					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i, Feature: srd521.FeatureUncannyDodge}}
-					emanation.recordSpeed(encounter)
-					return receipts, effects, nil
-				}
-				// The Bard must see the attacker within 60 feet.
-				if !mist && srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
-					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, CuttingWords: &combat.CuttingWordsTrigger{Attack: attack, Index: i, ArmorClass: ac}}
-					emanation.recordSpeed(encounter)
-					return receipts, effects, nil
-				}
-				// A Sorcerer or Wizard may cast Shield against any hit while it
-				// has no Shield.
-				if attack.Outcome != "miss" && !encounter.Shielded(player.ID) {
-					ready, err := shieldReady(ctx, tx, campaignID, player.ID)
-					if err != nil {
-						return nil, nil, err
-					}
-					if ready {
-						encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Shield: &combat.ShieldTrigger{Attack: attack, Index: i, ArmorClass: ac}}
-						emanation.recordSpeed(encounter)
-						return receipts, effects, nil
-					}
-				}
-				// A Goliath's Stone's Endurance lowers any hit's damage. The
-				// windows above take it as another answer.
-				if ready, err := stonesEnduranceReady(ctx, tx, campaignID, player.ID, sheet, attack); err != nil {
-					return nil, nil, err
-				} else if ready {
-					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: npc.ID, SpaceRevision: encounter.Space.Revision, Deflect: &combat.DeflectTrigger{Attack: attack, Index: i, Feature: srd521.TraitStonesEndurance}}
-					emanation.recordSpeed(encounter)
-					return receipts, effects, nil
-				}
+			waits, err := offerHit(ctx, tx, campaignID, encounter, npc, player, attack, ac, i, resumed)
+			if err != nil {
+				return nil, nil, err
+			}
+			if waits {
+				emanation.recordSpeed(encounter)
+				return receipts, effects, nil
 			}
 		}
 		// Each NPC attack is one damage source, so Multiattack saves per attack
@@ -948,49 +897,129 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	return attack, ac, nil
 }
 
-// opportunityAttack resolves the Opportunity Attack the player's retreat
-// provokes from the focus foe, before the step: the foe spends its Reaction
-// and makes one melee attack from its stat block (the Bandit's Scimitar, a
-// Beast's first listed attack, the fixture's Unarmed Strike), and its damage
-// is applied. It returns the attack and the Concentration saves the damage
-// caused. The player's own Reactions to the hit are not offered.
-func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, foe *combat.EncounterActor) (*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
-	var player *combat.EncounterActor
-	for i := range encounter.Actors {
-		if encounter.Actors[i].Player {
-			player = &encounter.Actors[i]
+// offerHit suspends a foe's hit, before its damage, for the player's answer:
+// Boon of Fate's Improve Fate first, which fated says is settled, then one
+// Reaction that changes the hit. index is the hit's place in the foe's action. On
+// the player's own turn the hit is the Opportunity Attack its step provoked. It
+// reports whether the hit waits; nothing is spent until the player answers.
+func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, npc, player *combat.EncounterActor, attack *srd521.AttackReceipt, ac, index int, fated bool) (bool, error) {
+	if attackRedirected(attack) || encounter.Reaction == nil {
+		return false, nil
+	}
+	wait := func(trigger combat.ReactionTrigger) (bool, error) {
+		trigger.ID, trigger.TargetID, trigger.SpaceRevision, trigger.Leaving = uuid.New(), npc.ID, encounter.Space.Revision, encounter.Active().Player
+		encounter.Reaction.Pending = &trigger
+		return true, nil
+	}
+	sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
+	if err != nil {
+		return false, err
+	}
+	if !fated && srd521.CanFateAttack(sheet, attack, encounter.Space.DistanceFeet) {
+		return wait(combat.ReactionTrigger{Fate: &combat.FateTrigger{Attack: attack, Index: index, ArmorClass: ac}})
+	}
+	// Wind Walk leaves a cloud no Reaction.
+	if !encounter.Reaction.Available || player.IsIncapacitated() || player.Wards.Cloud != "" {
+		return false, nil
+	}
+	// A cloud of mist has no hands to deflect with and no voice.
+	mist := player.Wards.Mist != ""
+	if !mist && srd521.CanDeflect(sheet, attack) {
+		return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index}})
+	}
+	// The Rogue must see the attacker.
+	if srd521.CanUncannyDodge(sheet, attack, encounter.PlayerSeesFoe()) {
+		return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index, Feature: srd521.FeatureUncannyDodge}})
+	}
+	// The Bard must see the attacker within 60 feet.
+	if !mist && srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
+		return wait(combat.ReactionTrigger{CuttingWords: &combat.CuttingWordsTrigger{Attack: attack, Index: index, ArmorClass: ac}})
+	}
+	// A Sorcerer or Wizard may cast Shield against any hit while it has no Shield.
+	if attack.Outcome != "miss" && !encounter.Shielded(player.ID) {
+		if ready, err := shieldReady(ctx, tx, campaignID, encounter, player.ID); err != nil {
+			return false, err
+		} else if ready {
+			return wait(combat.ReactionTrigger{Shield: &combat.ShieldTrigger{Attack: attack, Index: index, ArmorClass: ac}})
 		}
 	}
+	// A Goliath's Stone's Endurance lowers any hit's damage. The windows above
+	// take it as another answer.
+	if ready, err := stonesEnduranceReady(ctx, tx, campaignID, player.ID, sheet, attack); err != nil || !ready {
+		return false, err
+	}
+	return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index, Feature: srd521.TraitStonesEndurance}})
+}
+
+// opportunityAttack makes the Opportunity Attack the player's retreat provokes
+// from the focus foe, before the step: the foe spends its Reaction and makes one
+// melee attack from its stat block (the Bandit's Scimitar, a Beast's first listed
+// attack, the fixture's Unarmed Strike). It returns the attack and the
+// Concentration saves its damage caused, or no attack while the hit waits for the
+// player's answer.
+func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, foe *combat.EncounterActor) (*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+	player := playerActor(encounter)
 	if player == nil {
 		return nil, nil, ErrActionRefresh
 	}
-	var bandit *srd521.BanditProfile
-	id := ""
+	bandit, id, err := opportunityStrike(encounter)
+	if err != nil {
+		return nil, nil, err
+	}
+	encounter.SpendFoeReaction(foe.ID)
+	attack, ac, err := rollFoeAttack(ctx, tx, campaignID, encounter, dice, foe, player, bandit, id, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	attack.SourceIDs = append(attack.SourceIDs, combat.OpportunitySource)
+	return opportunityHit(ctx, tx, campaignID, encounter, dice, foe, &npcResume{attack: attack, ac: ac}, true)
+}
+
+// opportunityStrike is the melee attack of the focus foe's Opportunity Attack:
+// its action, and the Bandit's profile with that action.
+func opportunityStrike(encounter *combat.Encounter) (*srd521.BanditProfile, string, error) {
 	switch {
 	case encounter.Bandit != nil:
 		melee := *encounter.Bandit
 		melee.ActionID = "scimitar"
 		if combat.BanditAttack(&melee, encounter.Space) != nil {
-			return nil, nil, ErrActionRefresh
+			return nil, "", ErrActionRefresh
 		}
-		bandit = &melee
+		return &melee, "", nil
 	case encounter.Beast != nil:
 		_, actions, err := encounter.Beast.Record()
 		if err != nil || len(actions) == 0 {
-			return nil, nil, ErrActionRefresh
+			return nil, "", ErrActionRefresh
 		}
-		id = actions[0].ID
+		return nil, actions[0].ID, nil
 	case encounter.Foe != nil:
-		if id = combat.MeleeAttack(encounter.Foe); id == "" {
-			return nil, nil, ErrActionRefresh
+		id := combat.MeleeAttack(encounter.Foe)
+		if id == "" {
+			return nil, "", ErrActionRefresh
 		}
+		return nil, id, nil
 	}
-	encounter.SpendFoeReaction(foe.ID)
-	attack, _, err := rollFoeAttack(ctx, tx, campaignID, encounter, dice, foe, player, bandit, id, true)
+	return nil, "", nil
+}
+
+// opportunityHit goes on with the foe's rolled Opportunity Attack: while rolled
+// or fated, the player may still answer the hit; else its damage is applied. It
+// returns the settled attack and the Concentration saves the damage caused, or no
+// attack while the hit waits.
+func opportunityHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, foe *combat.EncounterActor, hit *npcResume, rolled bool) (*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+	attack, player := hit.attack, playerActor(encounter)
+	if foe == nil || player == nil {
+		return nil, nil, ErrActionRefresh
+	}
+	_, id, err := opportunityStrike(encounter)
 	if err != nil {
 		return nil, nil, err
 	}
-	attack.SourceIDs = append(attack.SourceIDs, combat.OpportunitySource)
+	if rolled || hit.fated {
+		if waits, err := offerHit(ctx, tx, campaignID, encounter, foe, player, attack, hit.ac, 0, hit.fated); err != nil || waits {
+			return nil, nil, err
+		}
+	}
 	if attackRedirected(attack) {
 		return attack, nil, nil
 	}
@@ -1027,7 +1056,8 @@ func opportunityAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
 		return nil, nil, err
 	}
-	return attack, damage.Concentration, nil
+	_, err = offerDamaged(ctx, tx, campaignID, encounter, player, foe, attack, damage, 0)
+	return attack, damage.Concentration, err
 }
 
 // offerOpportunity suspends the active NPC before a voluntary step from 5 to
@@ -1131,13 +1161,13 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		return false, nil
 	}
 	trigger := &combat.DamagedTrigger{Attack: attack, Index: next, Taken: taken}
-	rebuke := game.RebukeReady(pc.Stats, sheet)
+	rebuke := game.RebukeReady(pc.Stats, sheet, encounter.ReactionCastReason(true) == "")
 	if !rebuke {
 		if rebuke, err = game.HoldsScroll(ctx, tx, pc, srd521.HellishRebukeSpell); err != nil {
 			return false, err
 		}
 	}
-	if rebuke {
+	if rebuke && encounter.ReactionCastReason(false) == "" {
 		reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker.ID, true)
 		if err != nil {
 			return false, err
@@ -1156,12 +1186,12 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if trigger.Defense = srd521.HuntersDefenseReason(sheet, attack, taken) == ""; trigger.Defense {
 		trigger.HPLost, trigger.Absorbed = max(0, damage.HPBefore-damage.HP), damage.TempHPAbsorbed
 	}
-	if trigger.Thunder, err = stormsThunderReady(ctx, tx, campaignID, encounter, pc.Stats, sheet); err != nil {
+	if trigger.Thunder, err = stormsThunderReady(ctx, tx, campaignID, encounter, attacker.ID, pc.Stats, sheet); err != nil {
 		return false, err
 	}
 	if !trigger.Rebuke && !trigger.Retaliate && !trigger.Defense && !trigger.Thunder {
 		return false, nil
 	}
-	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker.ID, SpaceRevision: encounter.Space.Revision, Damaged: trigger}
+	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker.ID, SpaceRevision: encounter.Space.Revision, Leaving: encounter.Active().Player, Damaged: trigger}
 	return true, nil
 }

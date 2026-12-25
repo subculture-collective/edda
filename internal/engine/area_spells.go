@@ -99,7 +99,7 @@ func (s *areaSaver) from() string {
 // rulings, a character from its sheet with Bless and Warding Bond, and either
 // one's conditions. cover is the cover from the area's origin.
 func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, location *uuid.UUID, id uuid.UUID, ability, cover string, dc int, encounter *combat.Encounter) (*areaSaver, error) {
-	facts, err := game.ReadCreatureFacts(ctx, tx, campaignID, id, caster, location, true)
+	facts, err := game.FightFacts(ctx, tx, campaignID, id, caster, location, true, encounter)
 	if err != nil {
 		return nil, err
 	}

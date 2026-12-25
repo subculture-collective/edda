@@ -655,7 +655,7 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 	}
 	attack := trigger.Deflect.Attack
 	redirect := intent.Kind == combat.EncounterDeflect && intent.EntryID == srd521.RedirectEntry
-	if intent.EntryID != "" && !redirect || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if intent.EntryID != "" && !redirect || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Striker() == nil {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -669,9 +669,9 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 	p.Costs = []ActionCost{}
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{"srd-5.2.1:content/monk/deflect-attacks", "srd-5.2.1:content/combat/reactions"}
-	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Damage, attack.DamageType)
+	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
-		p.Options = []string{hit + " Declining spends no Reaction; you take it and the creature's turn resumes."}
+		p.Options = []string{hit + " Declining spends no Reaction; you take it and " + goesOn(encounter)}
 		return
 	}
 	copy := *encounter

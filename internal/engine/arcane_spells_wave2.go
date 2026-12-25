@@ -24,8 +24,9 @@ func creatureDown(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID) bool
 }
 
 // confirmRays resolves Scorching Ray and Eldritch Blast: one spell attack for
-// each ray or beam, in order, each at its own creature. One at a creature an
-// earlier one already downed is spent with no effect; none is aimed again.
+// each ray or beam, in order, each at its own creature, or for a beam also at an object.
+// One at a creature an earlier one already downed is spent with no effect; none is aimed
+// again.
 func confirmRays(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	count, word := srd521.StrikeCount(srd521.ScorchingRaySpell, r.SlotLevel), "ray"
 	if plan.Spell.ID == srd521.EldritchBlastSpell {
@@ -36,7 +37,7 @@ func confirmRays(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	down := map[uuid.UUID]bool{}
 	for i, t := range targets {
-		if t.Kind != "creature" {
+		if t.Kind != "creature" && (t.Kind != "object" || plan.Spell.ID != srd521.EldritchBlastSpell) {
 			return ErrActionRefresh
 		}
 		if down[t.ID] {
@@ -48,7 +49,7 @@ func confirmRays(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		last := &r.Results[len(r.Results)-1]
 		last.Outcome = fmt.Sprintf("%s %d: %s", word, i+1, last.Outcome)
-		down[t.ID] = creatureDown(ctx, tx, campaignID, t.ID)
+		down[t.ID] = t.Kind == "creature" && creatureDown(ctx, tx, campaignID, t.ID)
 	}
 	return nil
 }

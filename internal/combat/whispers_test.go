@@ -62,3 +62,47 @@ func TestIndifferenceOfTheOwnSideEndsWhenTheCasterIsHurt(t *testing.T) {
 		t.Fatalf("outside a fight: %+v", ended)
 	}
 }
+
+func TestAHitOnTheOwnStepIsAnsweredOnTheOwnTurn(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	waits := func(leaving bool) {
+		e.Reaction = &ReactionState{Available: true, Pending: &ReactionTrigger{ID: uuid.New(), TargetID: n, SpaceRevision: e.Space.Revision, Leaving: leaving, Shield: &ShieldTrigger{Attack: &srd521.AttackReceipt{Outcome: "hit"}}}}
+	}
+	if e.Striker() != nil || e.AsReaction() {
+		t.Fatal("a hit with no trigger")
+	}
+	waits(false)
+	if e.Striker() != nil || e.SpendShield() == nil {
+		t.Fatal("Shield on the own turn against a hit that isn't there")
+	}
+	waits(true)
+	if e.Striker() == nil || e.Striker().ID != n || !e.AsReaction() || !e.LeavingPending() || e.SpendShield() != nil || e.Reaction.Available {
+		t.Fatalf("own turn: %+v", e.Reaction)
+	}
+	// A slot spent on it is the turn's one; Quickened Spell leaves no spell of
+	// level 1 or higher.
+	if e.SpendReactionCast(false) != nil || !e.Budget.LeveledCast || e.Budget.SpellSlotSpent || e.SpendReactionCast(true) != nil || !e.Budget.SpellSlotSpent || e.SpendReactionCast(true) == nil || e.ReactionCastReason(false) != "" {
+		t.Fatalf("slots: %+v", e.Budget)
+	}
+	e.Budget.Quickened = true
+	if e.ReactionCastReason(false) == "" {
+		t.Fatal("a scroll beside Quickened Spell")
+	}
+
+	// On the foe's turn only the foe whose turn it is strikes, and what the
+	// player casts there counts nothing against its own turn.
+	for i := range e.Actors {
+		if e.Actors[i].ID == n {
+			e.Turn = i
+		}
+	}
+	e.Budget = TurnBudget{SpellSlotSpent: true}
+	waits(false)
+	if e.Striker() == nil || e.SpendReactionCast(true) != nil || e.SpendShield() != nil {
+		t.Fatalf("the foe's turn: %+v", e.Reaction)
+	}
+	e.Reaction.Pending.TargetID = p
+	if e.Striker() != nil {
+		t.Fatal("the player struck itself")
+	}
+}

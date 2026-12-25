@@ -48,6 +48,9 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 	if body := target.Foe.Body(); body != nil && len(body.Unplayed()) > 0 {
 		options = append(options, "Edda does not play: "+strings.Join(body.Unplayed(), ", ")+".")
 	}
+	if level := target.Foe.MissileLevel(); level > 0 {
+		options = append(options, fmt.Sprintf("Spellcasting (Magic Missile, level %d, at will): where none of its attacks reaches you, it casts %d darts at you as its Action if it sees you within %d feet. You may answer the casting with Shield or Counterspell.", level, srd521.StrikeCount(srd521.MagicMissileSpell, level), srd521.MissileRangeFeet))
+	}
 	options = append(options, foeTraitOptions(target.Foe.Slug)...)
 	return options
 }
@@ -100,6 +103,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	}
 	if turn.FoeHoldPersonNow() {
 		return []string{fmt.Sprintf("The %s casts Hold Person on %s as its Action (1/Day). You may answer the casting with Counterspell; otherwise you make a Wisdom saving throw against DC 12 or have the Paralyzed condition. It does not attack this turn.", m.Name, pc.Name)}, nil
+	}
+	if turn.FoeMissilesNow() {
+		return []string{fmt.Sprintf("The %s casts Magic Missile at %s as its Action, from where it stands: %d darts, each of which deals 1d4 + 1 Force damage without an attack roll or a saving throw. You may answer the casting with Shield, which keeps you from all of it, or with Counterspell. It does not attack this turn.", m.Name, pc.Name, srd521.StrikeCount(srd521.MagicMissileSpell, turn.Foe.MissileLevel()))}, nil
 	}
 	approached, special, err := turn.FoeSpecial()
 	if err != nil {
@@ -205,13 +211,14 @@ func CounterspellSlot(stats []byte, sheet *srd521.CharacterSheet, slot int) (int
 const CounterspellWindowReason = "Counterspell is a Reaction to a creature you see casting a spell within 60 feet: cast it from the reaction window while the spell waits."
 
 // applyCounterspell previews the caster's decision on a foe's spell waiting
-// for it: cast Counterspell with a slot or a scroll, or decline. Nothing is
+// for it: cast Counterspell, or Shield against Magic Missile, with a slot or a
+// scroll, or decline. Nothing is
 // rolled or spent by the preview, and the foe's save modifier is not shown.
 func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, encounter *combat.Encounter, intent ActionIntent, lock bool) error {
 	p := result.Preview
 	refuse := func(reason string) error { p.Available, p.Reason = false, reason; return nil }
 	trigger := encounter.Reaction.Pending
-	if intent.Kind != combat.EncounterCounterspell && intent.Kind != combat.EncounterDecline {
+	if intent.Kind != combat.EncounterCounterspell && intent.Kind != combat.EncounterShield && intent.Kind != combat.EncounterDecline {
 		return refuse("Choose or decline the pending reaction before continuing.")
 	}
 	if intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
@@ -225,36 +232,54 @@ func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign doma
 	if spell == nil {
 		return refuse("This reaction trigger is unavailable.")
 	}
-	p.SourceIDs = []string{srd521.SourceID(srd521.CounterspellSpell), srd521.SourceID(spell.Spell), "srd-5.2.1:content/combat/reactions"}
-	waiting := encounter.Active().Name + " is casting Healing Word on itself, which is waiting."
-	if spell.Spell == srd521.HoldPersonSpell {
-		waiting = encounter.Active().Name + " is casting Hold Person on you, which is waiting."
+	shields := intent.Kind == combat.EncounterShield
+	answer := srd521.CounterspellSpell
+	if shields {
+		answer = srd521.ShieldSpell
+	}
+	p.SourceIDs = []string{srd521.SourceID(answer), srd521.SourceID(spell.Spell), "srd-5.2.1:content/combat/reactions"}
+	waiting := encounter.Active().Name + " is " + spell.Casting() + ", which is waiting."
+	if spell.Spell == srd521.MagicMissileSpell {
+		waiting += fmt.Sprintf(" It makes %d darts, each of which deals 1d4 + 1 Force damage to you.", srd521.StrikeCount(srd521.MagicMissileSpell, encounter.Foe.MissileLevel()))
 	}
 	if intent.Kind == combat.EncounterDecline {
 		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; the spell takes effect and the creature's turn goes on."}
 		return nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || sheet.Spellcasting == nil {
+	if err != nil || sheet.Spellcasting == nil && !shields {
 		return refuse("Action previews are unavailable for this character build.")
 	}
 	if reason, err := readReactionSpell(ctx, database, campaign, pc, result, sheet, intent, lock); err != nil || reason != "" {
 		p.Available, p.Reason = false, reason
 		return err
 	}
-	if !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) {
-		return refuse("You must see the caster within 60 feet.")
-	}
 	copy := *encounter
 	state := *encounter.Reaction
 	copy.Reaction = &state
+	if shields {
+		if err := copy.SpendShield(); err != nil {
+			return refuse(err.Error())
+		}
+		casting, costs := result.reactionCasting()
+		p.Costs = costs
+		p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Shield (%s, Reaction): you take no damage from Magic Missile and have +%d Armor Class until the start of your next turn.", waiting, casting, srd521.ShieldArmorBonus))
+		return nil
+	}
+	if !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) {
+		return refuse("You must see the caster within 60 feet.")
+	}
 	if err := copy.SpendCounterspell(); err != nil {
 		return refuse(err.Error())
+	}
+	wasted := "Action"
+	if spell.Spell == srd521.HealingWordSpell {
+		wasted = "Bonus Action"
 	}
 	dc := srd521.SpellSaveDC(sheet)
 	casting, costs := result.reactionCasting()
 	p.Costs = costs
-	p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Counterspell (%s, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its Bonus Action is wasted; on a success it takes effect. Your Reaction and %s are spent either way.", waiting, casting, dc, map[bool]string{false: "slot", true: "scroll"}[result.Scroll != nil]))
+	p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Counterspell (%s, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its %s is wasted; on a success it takes effect. Your Reaction and %s are spent either way.", waiting, casting, dc, wasted, map[bool]string{false: "slot", true: "scroll"}[result.Scroll != nil]))
 	return nil
 }
 

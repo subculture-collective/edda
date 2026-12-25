@@ -191,7 +191,8 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if reason, err := game.RebukeTargetReason(ctx, tx, campaignID, pc, encounter, attacker, true); err != nil || reason != "" {
 		return nil, "", 0, cmpErr(err)
 	}
-	if encounter.SpendRebuke() != nil {
+	slot := scroll == nil && choice == ""
+	if encounter.ReactionCastReason(slot) != "" || encounter.SpendRebuke() != nil {
 		return nil, "", 0, ErrActionRefresh
 	}
 	next := pending.Damaged.Index
@@ -207,6 +208,9 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
 	if !cast {
 		return r, r.Reason + " Your Reaction is spent.", next, nil
+	}
+	if err := encounter.SpendReactionCast(slot); err != nil {
+		return nil, "", 0, ErrActionRefresh
 	}
 	if choice != "" {
 		with = "no slot"

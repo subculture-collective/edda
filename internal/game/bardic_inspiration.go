@@ -226,7 +226,7 @@ func applyCuttingWords(pc domain.PlayerCharacter, result *StoredAction, encounte
 	if intent.Kind == combat.EncounterDecline {
 		choice = ""
 	}
-	if hit == nil || hit.Attack == nil || (choice != "" && choice != srd521.CuttingWordsAttack && choice != srd521.CuttingWordsDamage) || (intent.Kind == combat.EncounterCuttingWords && choice == "") || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if hit == nil || hit.Attack == nil || (choice != "" && choice != srd521.CuttingWordsAttack && choice != srd521.CuttingWordsDamage) || (intent.Kind == combat.EncounterCuttingWords && choice == "") || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || encounter.Striker() == nil {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -244,9 +244,9 @@ func applyCuttingWords(pc domain.PlayerCharacter, result *StoredAction, encounte
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{"srd-5.2.1:content/bard/college-of-lore/cutting-words", "srd-5.2.1:content/combat/reactions"}
 	attack := hit.Attack
-	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
+	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
-		p.Options = []string{waiting + " Declining spends no Reaction or Bardic Inspiration use; you take it and the creature's turn resumes."}
+		p.Options = []string{waiting + " Declining spends no Reaction or Bardic Inspiration use; you take it and " + goesOn(encounter)}
 		return
 	}
 	copy := *encounter

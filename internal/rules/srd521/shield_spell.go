@@ -7,8 +7,8 @@ import "fmt"
 // hits the caster or Magic Missile targets it: until the start of the caster's
 // next turn it has +5 Armor Class, including against the triggering attack,
 // and takes no damage from Magic Missile. Edda offers it in the encounter's
-// pending-hit window, where a foe's hit waits before any damage. No foe casts
-// Magic Missile, so only the Armor Class is played.
+// pending-hit window, where a foe's hit waits before any damage, and while a foe is
+// casting Magic Missile at the caster (foe_missiles.go).
 const (
 	ShieldSpell = "shield"
 	// ShieldArmorBonus is the Armor Class Shield adds.

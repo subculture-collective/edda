@@ -24,7 +24,7 @@ func applyFate(pc domain.PlayerCharacter, result *StoredAction, encounter *comba
 	if intent.Kind == combat.EncounterDecline {
 		entry = ""
 	}
-	if hit == nil || hit.Attack == nil || intent.EntryID != entry || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if hit == nil || hit.Attack == nil || intent.EntryID != entry || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || encounter.Striker() == nil {
 		refuse("This Improve Fate trigger is unavailable.")
 		return
 	}
@@ -34,7 +34,7 @@ func applyFate(pc domain.PlayerCharacter, result *StoredAction, encounter *comba
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{"srd-5.2.1:content/feats/boon-of-fate"}
 	attack := hit.Attack
-	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
+	waiting := fmt.Sprintf("%s's %s %s (total %d against your Armor Class %d) for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Outcome, attack.Total, hit.ArmorClass, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
 		p.Options = []string{waiting + " Declining keeps your Improve Fate use; the hit stands, and a Reaction to it may still be offered."}
 		return

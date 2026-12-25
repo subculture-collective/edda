@@ -24,11 +24,12 @@ func RebukeSlot(stats []byte, sheet *srd521.CharacterSheet, choice string, slot 
 	return reactionSpellSlot(stats, sheet, srd521.HellishRebukeSpell, choice, slot)
 }
 
-// RebukeReady reports a cast of Hellish Rebuke with a slot or without one.
-func RebukeReady(stats []byte, sheet *srd521.CharacterSheet) bool {
+// RebukeReady reports a cast of Hellish Rebuke with a slot, if slots says that the
+// turn still allows one, or without one.
+func RebukeReady(stats []byte, sheet *srd521.CharacterSheet, slots bool) bool {
 	slot, _ := RebukeSlot(stats, sheet, "", 0)
 	free, _ := RebukeSlot(stats, sheet, srd521.CohortSpecies, 0)
-	return slot > 0 || free > 0
+	return slots && slot > 0 || free > 0
 }
 
 // reactionSpellSlot is RebukeSlot for any Reaction cohort spell.
@@ -166,10 +167,10 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if intent.Kind != combat.EncounterHellishRebuke && intent.Kind != combat.EncounterHuntersDefense && intent.Kind != combat.EncounterStormsThunder && intent.Kind != combat.EncounterReact && intent.Kind != combat.EncounterDecline {
 		return refuse("Choose or decline the pending reaction before continuing.")
 	}
-	if d.Attack == nil || intent.Ability != "" || intent.Skill != "" || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if d.Attack == nil || intent.Ability != "" || intent.Skill != "" || encounter.Striker() == nil {
 		return refuse("This reaction trigger is unavailable.")
 	}
-	attacker := encounter.Active()
+	attacker := encounter.Striker()
 	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which you have taken.", attacker.Name, d.Attack.Weapon, d.Taken, d.Attack.DamageType)
 	p.CostStatus = "encounter"
 	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/combat/reactions")
@@ -181,7 +182,7 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Modifier = nil
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{}
-		p.Options = []string{hit + " Declining spends no Reaction; the creature's turn resumes."}
+		p.Options = []string{hit + " Declining spends no Reaction; " + goesOn(encounter)}
 		return result, nil
 	case combat.EncounterHellishRebuke:
 		p.Modifier = nil
@@ -208,6 +209,9 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		copy.Reaction = &state
 		if err := copy.SpendRebuke(); err != nil {
 			return refuse(err.Error())
+		}
+		if reason := encounter.ReactionCastReason(result.Scroll == nil && intent.EntryID == ""); reason != "" {
+			return refuse(reason)
 		}
 		_, p.Costs = result.reactionCasting()
 		if intent.EntryID != "" {

@@ -1104,7 +1104,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if spell.ID == srd521.ChromaticOrbSpell {
 			err = prepareLeaps(ctx, database, campaign, pc, plan, slot, lock)
 		}
-		if spell.ID == srd521.FireBoltSpell || spell.ID == srd521.SorcerousBurstSpell || spell.ID == srd521.StarryWispSpell {
+		if slices.Contains([]string{srd521.FireBoltSpell, srd521.SorcerousBurstSpell, srd521.StarryWispSpell, srd521.EldritchBlastSpell}, spell.ID) {
 			var objects []CohortTarget
 			if objects, err = readCohortObjects(ctx, database, campaign, pc, nil, ranged, lock); err == nil {
 				plan.Targets = append(plan.Targets, objects...)
@@ -1429,6 +1429,12 @@ type CreatureFacts struct {
 // It returns nil for one that is missing, not ruled for this caster or dead.
 // Defense is nil when its ruling is missing or invalid.
 func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, id, caster uuid.UUID, location *uuid.UUID, lock bool) (*CreatureFacts, error) {
+	return FightFacts(ctx, database, campaignID, id, caster, location, lock, nil)
+}
+
+// FightFacts is ReadCreatureFacts during an action in fight, which isn't stored yet
+// when the action starts it.
+func FightFacts(ctx context.Context, database statedb.DBTX, campaignID, id, caster uuid.UUID, location *uuid.UUID, lock bool, fight *combat.Encounter) (*CreatureFacts, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
@@ -1445,7 +1451,7 @@ func ReadCreatureFacts(ctx context.Context, database statedb.DBTX, campaignID, i
 	}
 	var ruled *ruledSpellFacts
 	if len(ruling) == 0 || len(defense) == 0 {
-		all, err := readRuledSpellFacts(ctx, database, campaignID, caster)
+		all, err := ruledSpellFactsIn(ctx, database, campaignID, caster, fight)
 		if err != nil {
 			return nil, err
 		}
