@@ -32,10 +32,14 @@ var shapeSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: AnimalShapesSpell, Label: "Animal Shapes", Level: 8, Casting: CastingAction, RangeFeet: 30, Somatic: true}, Seconds: storyDay, Once: true, Shape: true,
 		Asks:   "Which willing creatures become which Beasts",
 		Effect: "Willing creatures have the shapes and the statistics of Beasts, Large or smaller and of Challenge Rating 4 or lower, and the caster can give them others with a Magic action. They keep their creature type, Intelligence, Wisdom, Charisma, Hit Points and speech, but can't cast spells, and their gear melds into the Beast. Each of them can end the shape on itself with a Bonus Action."},
+	{CohortSpell: CohortSpell{ID: TruePolymorphSpell, Label: "True Polymorph", Level: 9, Casting: CastingAction, Concentration: storyHour, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury, gum arabic and a wisp of smoke"}, Once: true, Shape: true,
+		Asks: "What becomes what"},
 }
 
 // GivesShape reports a story spell that gives creatures other shapes.
-func GivesShape(spell string) bool { return spell == ShapechangeSpell || spell == AnimalShapesSpell }
+func GivesShape(spell string) bool {
+	return spell == ShapechangeSpell || spell == AnimalShapesSpell || spell == TruePolymorphSpell
+}
 
 // ShapeReason names why a caster of this level can't give the shape with the spell, or "".
 func ShapeReason(spell string, f CreatureForm, level int) string {
@@ -79,13 +83,18 @@ func ShapeNamed(spell, name string, level int) (CreatureForm, error) {
 // ShapeNames are the shapes that a caster of this level can give with the spell, by
 // name.
 func ShapeNames(spell string, level int) []string {
+	return shapeNames(func(f CreatureForm) bool { return ShapeReason(spell, f, level) == "" })
+}
+
+// shapeNames are the names of the shapes that fit.
+func shapeNames(fits func(CreatureForm) bool) []string {
 	blocks, err := StatBlocks()
 	if err != nil {
 		return nil
 	}
 	var out []string
 	for _, b := range blocks {
-		if f, err := ShapeFormRecord(b.Slug); err == nil && ShapeReason(spell, f, level) == "" {
+		if f, err := ShapeFormRecord(b.Slug); err == nil && fits(f) {
 			out = append(out, f.Monster.Name)
 		}
 	}

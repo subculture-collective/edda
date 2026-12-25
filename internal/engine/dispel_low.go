@@ -111,8 +111,8 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 		}
 	}
 	outcome := "the spell ends"
-	if o.Spell == srd521.AnimalShapesSpell {
-		// It goes on for the others.
+	if o.Spell == srd521.AnimalShapesSpell || o.Spell == srd521.TruePolymorphSpell {
+		// The one goes on for the others, and the other may have outlasted its casting.
 		if err := db.ReleasePolymorph(ctx, tx, campaign, target.ID); err != nil {
 			return err
 		}

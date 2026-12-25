@@ -713,8 +713,8 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == srd521.OilDouse {
 		return combat.EncounterForgoAttack
 	}
-	// A spoken order to Finger of Death's Zombies is as free as one to a dragon spirit.
-	if spell, _, _ := srd521.UndeadCommand(intent.EntryID); intent.Kind == combat.EncounterCommandUndead && spell == srd521.FingerOfDeathSpell {
+	// A spoken order, such as to Finger of Death's Zombies, is as free as one to a dragon spirit.
+	if spell, _, _ := srd521.UndeadCommand(intent.EntryID); intent.Kind == combat.EncounterCommandUndead && srd521.SpokenOrder(spell) {
 		return combat.EncounterCommandDragon
 	}
 	// Dismantling a clockwork device is a Utilize action; the other species

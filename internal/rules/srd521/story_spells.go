@@ -239,7 +239,7 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id), cloneChoices(id))
+	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id), cloneChoices(id), truePolymorphChoices(id))
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
@@ -330,6 +330,8 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		return resizeEffect(choice)
 	case CloneSpell:
 		return cloneEffect(choice)
+	case TruePolymorphSpell:
+		return truePolymorphEffect(choice)
 	case TeleportSpell:
 		if choice == TeleportObject {
 			return "One object of Large size or smaller, within 10 feet and in sight, is at once in a place the caster knows on the same plane. An unwilling creature can't be holding or carrying it. How well the caster knows the place decides whether it arrives there."

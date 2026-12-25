@@ -197,10 +197,11 @@ func prepareRaising(ctx context.Context, database statedb.DBTX, campaign domain.
 	return "", err
 }
 
-// undeadSources is the condition on an NPC row n that a raising spell made it.
-const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `')`
+// undeadSources is the condition on an NPC row n that a raising spell made it, or True
+// Polymorph out of an object: it obeys its caster for a time and stays afterwards.
+const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `','` + srd521.TruePolymorphSpell + `')`
 
-// raisedUndead is an undead a character raised, with the campaign second its
+// raisedUndead is such a creature of a character, with the campaign second its
 // control ends or ended, or 0 for control without an end.
 type raisedUndead struct {
 	Name, Spell string
@@ -209,7 +210,8 @@ type raisedUndead struct {
 
 func (u raisedUndead) obeys(now int) bool { return u.Until == 0 || u.Until > now }
 
-// readRaised reads the undead at a character's place that it raised.
+// readRaised reads the undead at a character's place that it raised, and the creatures it
+// made of objects.
 func readRaised(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) ([]raisedUndead, error) {
 	rows, err := database.Query(ctx, `SELECT n.name,n.properties->'`+srd521.SummonKey+`'->>'source',(n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int FROM npcs n
  JOIN player_characters c ON c.id=$2 AND c.campaign_id=n.campaign_id AND c.current_location_id=n.location_id
@@ -227,9 +229,14 @@ func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uui
 	if err != nil {
 		return nil, err
 	}
-	var obey, loose, out []string
+	var obey, loose, made, out []string
 	for _, u := range raised {
 		switch {
+		case u.Spell == srd521.TruePolymorphSpell:
+			// shapeLines tell of the ones that no longer obey.
+			if u.obeys(now) {
+				made = append(made, fmt.Sprintf("%s (for another %s)", u.Name, srd521.TimeLeft(u.Until-now)))
+			}
 		case u.Until == 0:
 			obey = append(obey, u.Name+" (for good)")
 		case u.obeys(now):
@@ -240,6 +247,9 @@ func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uui
 	}
 	if len(obey) > 0 {
 		out = append(out, "raised undead that obey it and fight on its side: "+strings.Join(obey, ", "))
+	}
+	if len(made) > 0 {
+		out = append(out, "creatures it made of objects, which obey it and fight on its side: "+strings.Join(made, ", "))
 	}
 	if len(loose) > 0 {
 		out = append(out, "raised undead that no longer obey it and act as such creatures do: "+strings.Join(loose, ", ")+". They stay until something destroys them, and can be the foes of a fight")
@@ -273,13 +283,18 @@ func projectUndead(ctx context.Context, database statedb.DBTX, campaign, actor u
 	}
 	for _, id := range order {
 		spell, _ := srd521.CohortSpellByID(id)
-		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(id), Label: fmt.Sprintf("Your undead from %s: %s", spell.Label, strings.Join(names[id], ", ")), SourceID: srd521.SourceID(id)})
+		what := "undead"
+		if id == srd521.TruePolymorphSpell {
+			what = "creatures"
+		}
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(id), Label: fmt.Sprintf("Your %s from %s: %s", what, spell.Label, strings.Join(names[id], ", ")), SourceID: srd521.SourceID(id)})
 	}
 	return nil
 }
 
-// releaseUndead makes the undead at a place whose control has ended creatures like
-// any other, so that they can join a fight against whoever raised them.
+// releaseUndead makes the undead at a place whose control has ended, and the creatures made
+// of objects, creatures like any other, so that they can join a fight against whoever
+// raised them.
 func releaseUndead(ctx context.Context, database statedb.DBTX, campaign, location uuid.UUID) error {
 	now, err := ReadSpellClock(ctx, database, campaign)
 	if err != nil {
@@ -308,7 +323,8 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string)
 
 // prepareSummonCommand previews a command to the undead the player raised, or the
 // objects it animated, with one spell. It is a Bonus Action, except that Finger of
-// Death's Zombies follow a spoken order, which costs nothing. Every one within the spell's
+// Death's Zombies and True Polymorph's creatures follow a spoken order, which costs
+// nothing. Every one within the spell's
 // reach follows the same command: "attack" (go to the nearest foe and attack it, on
 // its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
@@ -323,7 +339,7 @@ func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *comb
 	spell, _ := srd521.CohortSpellByID(source)
 	p.SourceIDs = []string{srd521.SourceID(source)}
 	undead := CommandableSummons(encounter, pc.ID, source)
-	spoken := source == srd521.FingerOfDeathSpell
+	spoken := srd521.SpokenOrder(source)
 	switch {
 	case len(undead) == 0:
 		p.Reason = fmt.Sprintf("No creature you made with %s is in this encounter within %d feet of you.", spell.Label, srd521.CommandFeet(source))

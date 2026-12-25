@@ -67,13 +67,13 @@ func NewAnimatedObject(size, caster, cast string, slot, attackBonus, modifier, n
 // Animated reports an object Animate Objects turned into a Construct.
 func (s Summon) Animated() bool { return s.Source == AnimateObjectsSpell }
 
-// Commanded reports a creature its caster commands with a Bonus Action, and
+// Commanded reports a creature its caster commands, with a Bonus Action or a word, and
 // that takes the Dodge action without a command.
-func (s Summon) Commanded() bool { return s.Raised() || s.Animated() }
+func (s Summon) Commanded() bool { return s.Raised() || s.Animated() || s.Transformed() }
 
 // SharesInitiative reports a creature that acts on its caster's Initiative
 // count, right after the caster.
-func (s Summon) SharesInitiative() bool { return s.Steed() || s.Animated() }
+func (s Summon) SharesInitiative() bool { return s.Steed() || s.Animated() || s.Transformed() }
 
 // animatedObjectRecord is the Animated Object at the bond's size.
 func animatedObjectRecord(s Summon) (Monster, error) {

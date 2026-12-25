@@ -41,7 +41,7 @@ func (s sceneTable) shifts(entry string, slot int, values game.SceneAnswers) str
 	}
 	s.must(s.answer(form, values))
 	p := s.previewIntent(castIntent(entry, slot))
-	if !p.Available || len(p.Targets) == 0 {
+	if !p.Available || len(p.Targets) == 0 || strings.Contains(strings.Join(p.Options, " "), "own rules don't use") {
 		s.t.Fatalf("%s: %q %+v", entry, p.Reason, p)
 	}
 	return outcomes(receiptAs[srd521.CohortCastReceipt](s.t, s.confirm(s.request(p, p.Targets[0].ID), 3)))

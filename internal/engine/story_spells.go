@@ -40,6 +40,9 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		return saveSpellEnvelope(ctx, tx, campaign, pc.ID, game.RecallKey, game.TripPlace{ID: *pc.CurrentLocationID, Name: story.Place})
 	}
 	spell, live := story.Spell, story.Live
+	if spell.ID == srd521.TruePolymorphSpell && r.After == nil {
+		return nil // Its target saved.
+	}
 	if plan.Material != nil && plan.Spell.ComponentNeed().Consumed {
 		if err := consumeMaterial(ctx, tx, campaign, pc.ID, plan.Material); err != nil {
 			return err
@@ -134,7 +137,13 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 		cast.Barrier, cast.DC = story.Barrier, dc
 	}
-	if spell.Shape {
+	if spell.ID == srd521.TruePolymorphSpell {
+		one, err := castTruePolymorph(ctx, tx, campaign, pc, build, story.Shapes, first, &cast, encounter, r.TimeAfter)
+		if err != nil {
+			return err
+		}
+		raised = append(raised, one)
+	} else if spell.Shape {
 		var err error
 		if live, raised, err = castShapes(ctx, tx, campaign, pc, build, story, live, &cast, encounter, r.TimeAfter); err != nil {
 			return err

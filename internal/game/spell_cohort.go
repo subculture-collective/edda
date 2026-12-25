@@ -1344,11 +1344,11 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		}
 		return
 	}
-	if plan.Story != nil {
+	if plan.Story != nil && plan.Spell.ID != srd521.TruePolymorphSpell {
 		// The caster is the only target, and the storyteller plays the rest.
 		if said := etherealFightLine(plan); said != "" {
 			p.Options = append(p.Options, said)
-		} else {
+		} else if !srd521.GivesShape(plan.Spell.ID) {
 			p.Options = append(p.Options, "The fight's own rules don't use what this spell makes. The storyteller takes it up in the story.")
 		}
 		return
@@ -1441,7 +1441,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.ResilientSphereSpell:
 			s := encounter.SpaceOf(t.ID)
 			return t.ID != pc.ID && t.Kind != "object" && (!other || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
-		case srd521.PolymorphSpell:
+		case srd521.PolymorphSpell, srd521.TruePolymorphSpell:
+			// The object that comes to life has the caster's own ID.
 			s := encounter.SpaceOf(t.ID)
 			return t.ID != pc.ID && (!other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > plan.Spell.RangeFeet)
 		case srd521.EnlargeReduceSpell:

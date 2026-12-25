@@ -1057,6 +1057,11 @@ it('offers the command of each spell whose creatures obey the caster', async () 
   const slayer = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:finger-of-death', label: 'Your zombie', source_id: 's' }] } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="morgue" actorId="hero" sheet={slayer} /></QueryClientProvider>);
   expect(options()).toEqual(['combat-command-undead:finger-of-death:attack', 'combat-command-undead:finger-of-death:dodge']);
+  // So does a creature that True Polymorph made of an object, for an hour.
+  cleanup();
+  const maker = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:true-polymorph', label: 'Your creatures from True Polymorph: Owl (glass bottle)', source_id: 's' }] } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="shelf" actorId="hero" sheet={maker} /></QueryClientProvider>);
+  expect(options()).toEqual(['combat-command-undead:true-polymorph:attack', 'combat-command-undead:true-polymorph:dodge']);
 });
 
 it('offers Draconic Spirit orders only with Summon Dragon and sends no target', async () => {

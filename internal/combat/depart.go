@@ -26,7 +26,7 @@ func (e *Encounter) Depart() {
 }
 
 // AtPeace reports a fight in which every foe left standing is held by a charm or
-// a suggestion of the player's, and so doesn't fight.
+// a suggestion of the player's, or is an object, and so doesn't fight.
 func (e *Encounter) AtPeace() bool {
 	foes := 0
 	for _, a := range e.Actors {
@@ -34,6 +34,9 @@ func (e *Encounter) AtPeace() bool {
 			continue
 		}
 		foes++
+		if a.Shape.IsObject() {
+			continue
+		}
 		if !slices.ContainsFunc(e.Afflictions, func(x Affliction) bool {
 			// A creature in the chains of Imprisonment can still fight.
 			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && x.Choice != srd521.PrisonChains && srd521.IsHeldSpell(x.Spell)

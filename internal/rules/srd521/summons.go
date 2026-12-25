@@ -72,7 +72,8 @@ type Summon struct {
 	// Druid completes a Long Rest.
 	WildCompanion bool `json:"wild_companion,omitempty"`
 	// Size is a Mummy's, Medium or Small, or an animated object's, on which its
-	// stat block depends: ObjectMedium, ObjectLarge or ObjectHuge.
+	// stat block depends: ObjectMedium, ObjectLarge or ObjectHuge. It is also the one a
+	// creature that True Polymorph made of an object has.
 	Size string `json:"size,omitempty"`
 	// Investment is the Speed Investment of the Chain Master gave the
 	// familiar, "fly" or "swim"; empty for a familiar it did not infuse.
@@ -113,7 +114,7 @@ func (s Summon) Validate() error {
 	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || !s.commandAllowed() || (s.Investment != "" && (s.Source != FindFamiliarSpell || !slices.Contains(investmentMovements, s.Investment))) {
 		return fmt.Errorf("unsupported summon")
 	}
-	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
+	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
 		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 || s.BonusSpent) {
 		return fmt.Errorf("unsupported summon")
 	}
@@ -126,7 +127,7 @@ func (s Summon) Validate() error {
 		if s.Kind != SummonZombie || s.ControlledUntil != 0 || s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
-	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell:
+	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
@@ -181,6 +182,9 @@ func (s Summon) Record() (Monster, error) {
 			m.Speeds = investedSpeeds(m.Speeds, s.Investment)
 		}
 		return m, nil
+	}
+	if s.Transformed() {
+		return transformedRecord(s)
 	}
 	if foe := s.Roster(); foe != nil {
 		if _, ok := undeadRaised[s.Kind]; !ok {

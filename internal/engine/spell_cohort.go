@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -172,6 +173,22 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// caster's last Long Rest, before this casting.
 	resizeResisted, resizeFrom := false, ""
 	priorCasts := 0
+	// A casting that takes longer than an action broke the caster's Concentration as it
+	// began, not when it ended.
+	if broke := r.Before; !follow && broke != nil && broke.ExpiresAt > prepared.Clock && r.TimeAfter != prepared.Clock && (casting.Concentration == nil || casting.Concentration.ID != broke.ID) {
+		if err := breaksOff(ctx, tx, campaignID, pc.ID, &envelope.Build, broke); err != nil {
+			return nil, err
+		}
+		if _, err := db.SettlePolymorphs(ctx, tx, campaignID, prepared.Clock); err != nil {
+			return nil, err
+		}
+		if err := game.DropStone(ctx, tx, campaignID, pc.ID, broke, prepared.Clock); err != nil {
+			return nil, err
+		}
+		if plan.Story != nil {
+			plan.Story.Live = slices.DeleteFunc(slices.Clone(plan.Story.Live), func(m game.StoryMagic) bool { return m.Cast.String() == broke.ID })
+		}
+	}
 	// Moving Hunter's Mark keeps its cast, duration and concentration.
 	if plan.Choice == srd521.CohortMove {
 		casting.Concentration.RecipientIDs = []string{first.ID.String()}
@@ -349,16 +366,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				casting.Concentration = nil
 			}
 			r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, TargetID: first.ID.String(), Outcome: outcome})
-		case srd521.PolymorphSpell:
-			turned, err := polymorphTakes(ctx, tx, campaignID, pc, first, encounter, sheet, dice)
+		case srd521.PolymorphSpell, srd521.TruePolymorphSpell:
+			turned, err := polymorphTakes(ctx, tx, campaignID, pc, &envelope.Build, r.Before, first, encounter, sheet, dice)
 			if err != nil {
 				return nil, err
 			}
-			if turned {
-				casting.Concentration.RecipientIDs = []string{first.ID.String()}
-			} else {
+			switch {
+			case !turned:
 				casting.Concentration = nil
 				r.Results = append(r.Results, srd521.CohortResult{Target: first.Name, TargetID: first.ID.String(), Outcome: "succeeds on its Wisdom save and keeps its shape"})
+			case spell.ID == srd521.PolymorphSpell:
+				casting.Concentration.RecipientIDs = []string{first.ID.String()}
 			}
 		case srd521.LocateCreatureSpell:
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {

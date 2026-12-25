@@ -15,7 +15,13 @@ type Shape struct {
 	Cast string    `json:"cast"`
 	Form string    `json:"form"`
 	Own  *OwnFacts `json:"own,omitempty"`
+	// Object says that True Polymorph made an object of the creature. It takes no part in
+	// the fight (Away) and has no Form.
+	Object bool `json:"object,omitempty"`
 }
+
+// IsObject reports a creature that is an object for now.
+func (s *Shape) IsObject() bool { return s != nil && s.Object }
 
 // OwnFacts are a creature's facts in its own shape.
 type OwnFacts struct {
@@ -35,6 +41,8 @@ type ShapeFacts struct {
 	Size  string
 	// Initiative is the bonus it rolls with when it joins a fight.
 	Initiative int
+	// Object says that it is an object, with no stat block.
+	Object bool
 }
 
 // ShapeOf is the Beast that a Polymorph made of creature id, or nil.
@@ -75,11 +83,17 @@ func (e *Encounter) OwnBlocks(id uuid.UUID) (FoeFacts, bool) {
 	return facts, ok
 }
 
-// TakeShape turns creature id into a Beast. Any other shape ends first.
+// TakeShape turns creature id into a Beast, another creature or an object. Any other
+// shape ends first.
 func (e *Encounter) TakeShape(id uuid.UUID, b ShapeFacts) {
 	e.LoseShape(id)
 	a := e.actor(id)
 	facts, ok := e.FactsOf(id)
+	if ok && b.Object {
+		a.Shape = &Shape{Cast: b.Cast, Object: true}
+		e.EndGrapples()
+		return
+	}
 	if !ok || b.Foe == nil {
 		return
 	}
@@ -90,6 +104,9 @@ func (e *Encounter) TakeShape(id uuid.UUID, b ShapeFacts) {
 // LoseShape gives creature id its own shape back.
 func (e *Encounter) LoseShape(id uuid.UUID) {
 	a := e.actor(id)
+	if a != nil && a.Shape.IsObject() {
+		a.Shape = nil
+	}
 	if a == nil || a.Shape == nil || a.Shape.Own == nil {
 		return
 	}

@@ -15,7 +15,8 @@ import (
 // Temporary Hit Points. The spell ends early once it has none left.
 //
 // Shapechange and Animal Shapes (shape_spells.go) turn creatures the same way and
-// leave them more of their own.
+// leave them more of their own. True Polymorph (true_polymorph.go) also turns creatures
+// into objects and objects into creatures.
 //
 // The marker is saved on the creature: in a character's build, or under
 // PolymorphKey in another creature's properties. It is there as long as the
@@ -70,7 +71,7 @@ func withMind(m Monster, mind [3]int) Monster {
 	return m
 }
 
-// Polymorphed is a live Polymorph, Shapechange or Animal Shapes on a creature.
+// Polymorphed is a live Polymorph or another shape spell on a creature.
 type Polymorphed struct {
 	// Spell is the spell that gave the shape; none is Polymorph.
 	Spell string `json:"spell,omitempty"`
@@ -86,6 +87,9 @@ type Polymorphed struct {
 	// TempHP is what is left of the Beast's Hit Points on a creature that has no
 	// character sheet; a character's are its own Temporary Hit Points.
 	TempHP int `json:"temp_hp,omitempty"`
+	// Object is what True Polymorph turned the creature into, which then has no Form, or
+	// the object that it made the creature of.
+	Object *ShapedObject `json:"object,omitempty"`
 }
 
 // SpellID is the spell that gave the shape.
@@ -110,6 +114,8 @@ func shapeLabel(spell string) string {
 		return "Shapechange"
 	case AnimalShapesSpell:
 		return "Animal Shapes"
+	case TruePolymorphSpell:
+		return "True Polymorph"
 	}
 	return "Polymorph"
 }
@@ -146,10 +152,13 @@ func (p *Polymorphed) Block(own Monster) (*FoeStatBlock, error) {
 		return nil, err
 	}
 	kept := KeptStatistics{Type: own.Type, HP: own.HP}
-	if p.Spell == AnimalShapesSpell {
+	switch p.Spell {
+	case AnimalShapesSpell:
 		for i, name := range mentalAbilities {
 			kept.Mind[i] = own.Abilities[abilityKey(name)].Score
 		}
+	case TruePolymorphSpell:
+		kept.Type = f.Monster.Type
 	}
 	return &FoeStatBlock{Slug: f.Slug, Version: f.Revision, Kept: kept}, nil
 }
@@ -207,7 +216,7 @@ func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
 	for _, t := range m.Resistances {
 		sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "polymorph:" + t, DamageType: t, Name: m.Name + " Resistance", Origin: m.ID, Ends: "never"})
 	}
-	if p.Spell != "" {
+	if p.Spell == ShapechangeSpell || p.Spell == AnimalShapesSpell {
 		var mind [3]int
 		for i, name := range mentalAbilities {
 			mind[i] = sheet.Abilities[name].Score
@@ -318,6 +327,8 @@ func (p *Polymorphed) capability(f CreatureForm) string {
 		return text + "the spell ends. You keep your spells, your gear and your Intelligence, Wisdom and Charisma"
 	case AnimalShapesSpell:
 		return text + "the spell ends or you end it on yourself. You keep your Intelligence, Wisdom and Charisma"
+	case TruePolymorphSpell:
+		return text + "the spell ends. You keep your Hit Points and your personality. You can't speak or cast spells, and your gear is part of the shape"
 	}
 	return text + "the spell ends or your Temporary Hit Points are gone"
 }
@@ -418,6 +429,12 @@ func PolymorphReason(form, name, limit string) string {
 	if err != nil {
 		return err.Error()
 	}
+	return shapeLimitReason(f, name, limit)
+}
+
+// shapeLimitReason names why a creature with this Challenge Rating or level can't become
+// f, or "".
+func shapeLimitReason(f CreatureForm, name, limit string) string {
 	most, ok := challengeEighths(limit)
 	if rating, _ := challengeEighths(f.Monster.CR); !ok || rating > most {
 		return fmt.Sprintf("%s can't become %s, which has Challenge Rating %s: %s is the highest for it.", name, f.WithArticle(), f.Monster.CR, limit)

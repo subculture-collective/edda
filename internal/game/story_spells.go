@@ -778,6 +778,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return "", nil
 	}
 	story.Ruling = readStoryRuling(pc.Stats, pc.CurrentLocationID, spell, plan.Choice, slot)
+	if spell.ID == srd521.TruePolymorphSpell {
+		return prepareTruePolymorph(ctx, database, campaign, pc, plan, self, now, lock)
+	}
 	if spell.Shape {
 		return prepareShapes(ctx, database, campaign, pc, plan, self, lock)
 	}
@@ -941,7 +944,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1121,6 +1124,9 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	live, _, _, err := readStoryMagic(ctx, s.db, campaign, actor, now, true)
 	if err != nil {
 		return nil, err
+	}
+	if out, err := s.endLastingShape(ctx, campaign, actor, end, live, now); out != nil || err != nil {
+		return out, err
 	}
 	if len(live) == 0 {
 		return nil, errors.New("the character has no lasting spell for the story to end")

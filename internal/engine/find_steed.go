@@ -22,11 +22,12 @@ const (
 )
 
 // companionActor is the place in an encounter of a creature that shares your
-// Initiative: a steed, which is Large, or an animated object.
+// Initiative: a steed, which is Large, an animated object, or a creature that True
+// Polymorph made of one.
 func companionActor(start combat.FoeStart) combat.EncounterActor {
 	a, facts := start.Actor, start.Facts
 	a.Ally, a.Size, a.Foe = true, "large", &facts
-	if facts.Summon.Animated() {
+	if facts.Summon.Size != "" {
 		a.Size = facts.Summon.Size
 	}
 	return a

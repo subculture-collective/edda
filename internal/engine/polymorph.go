@@ -16,8 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Polymorph, Shapechange and Animal Shapes in play (srd521/polymorph.go and
-// shape_spells.go; docs/spell-cohort.md). The shape is saved on the creature, and an
+// Polymorph, True Polymorph, Shapechange and Animal Shapes in play (srd521/polymorph.go,
+// true_polymorph.go and shape_spells.go; docs/spell-cohort.md). The shape is saved on the creature, and an
 // encounter follows what is saved: settleShapes ends every shape that no longer holds,
 // and syncShapes changes the encounter's facts with it.
 
@@ -69,6 +69,14 @@ func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		if at := slices.IndexFunc(saved, func(s game.Shifted) bool { return s.ID == a.ID }); at >= 0 {
 			live = &saved[at].Shape
 		}
+		if a.Ally && a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Transformed() {
+			// A creature made of an object is nothing but the creature, until it is the
+			// object again.
+			if live == nil && a.HP > 0 {
+				encounter.SetHP(a.ID, 0)
+			}
+			continue
+		}
 		if live == nil && a.Shape == nil || live != nil && a.Shape != nil && a.Shape.Cast == live.Cast && a.Shape.Form == live.Form {
 			continue
 		}
@@ -77,6 +85,8 @@ func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 			err = refit(ctx, tx, campaignID, encounter, a.ID, now)
 		case live == nil:
 			encounter.LoseShape(a.ID)
+		case live.IsObject():
+			encounter.TakeShape(a.ID, combat.ShapeFacts{Cast: live.Cast, Object: true})
 		default:
 			var facts *combat.ShapeFacts
 			if facts, err = creatureShape(encounter, a.ID, live); err == nil {
@@ -140,9 +150,15 @@ func shapesOver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, before []g
 		if slices.ContainsFunc(after, func(o game.Shifted) bool { return o.ID == s.ID }) {
 			continue
 		}
+		if s.Shape.WasObject() {
+			note += fmt.Sprintf(" %s on %s ends: it is %s again.", s.Shape.Label(), s.Name, s.Shape.Object.Is())
+			continue
+		}
 		name := s.Shape.Form
 		if f, err := s.Shape.Shape(); err == nil {
 			name = f.WithArticle()
+		} else if s.Shape.IsObject() {
+			name = s.Shape.Object.Is()
 		}
 		spell := "The Polymorph"
 		if s.Shape.Spell != "" {
@@ -153,15 +169,18 @@ func shapesOver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, before []g
 	return note, nil
 }
 
-// polymorphTakes ends the caster's earlier Polymorph and says whether the new one turns
-// the target: a willing one, or one that fails its Wisdom saving throw.
-func polymorphTakes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, target game.CohortTarget, encounter *combat.Encounter, sheet *srd521.CharacterSheet, dice srd521.Dice) (bool, error) {
-	// The new cast already took the caster's Concentration, in memory only so far.
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,casting,concentration}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,casting,concentration,spell}'=$3`, pc.ID, campaignID, srd521.PolymorphSpell); err != nil {
+// polymorphTakes ends what the caster concentrated on before a Polymorph or True
+// Polymorph and says whether the new one turns the target: an object, a willing creature,
+// or one that fails its Wisdom saving throw.
+func polymorphTakes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, before *srd521.Concentration, target game.CohortTarget, encounter *combat.Encounter, sheet *srd521.CharacterSheet, dice srd521.Dice) (bool, error) {
+	if err := breaksOff(ctx, tx, campaignID, pc.ID, build, before); err != nil {
 		return false, err
 	}
 	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
 		return false, err
+	}
+	if target.Kind == "objects" {
+		return true, nil
 	}
 	if target.Shape == nil {
 		return false, ErrActionRefresh
@@ -209,16 +228,15 @@ func takeShape(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, bui
 	if !character && first {
 		shape.TempHP = hp
 	}
-	raw, err := json.Marshal(shape)
-	if err != nil {
-		return "", err
-	}
 	if !character {
-		err := guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.PolymorphKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive`, id, campaignID, raw)
-		if err != nil || !first {
+		if err := saveCreatureShape(ctx, tx, campaignID, id, shape); err != nil || !first {
 			return "", err
 		}
 		return fmt.Sprintf(" and has %d Temporary Hit Points", hp), nil
+	}
+	raw, err := json.Marshal(shape)
+	if err != nil {
+		return "", err
 	}
 	if id == caster {
 		build.Polymorph = shape

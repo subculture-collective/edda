@@ -1276,8 +1276,9 @@ objects. Shatter now damages this exact object persistently and a bottle at
 zero HP no longer appears among spell targets. A second ruling cannot
 replace the profile or reset HP. The damage receipt does not publish GM-only
 object properties. Ordinary Shatter spell confirmation is unchanged; no general
-object action, filling, spilled-liquid effects, alternate
-rolled HP selector, or True Polymorph mode is supplied. #1731 remains open.
+object action, filling, spilled-liquid effects or alternate rolled HP selector is
+supplied. [True Polymorph](spell-cohort.md#true-polymorph) doesn't use this ruling: its own
+form asks for the object's Armor Class and Hit Points. #1731 remains open.
 
 The same profile now accepts actual Fire Bolt damage and Oil target
 dousing. It has no ability scores, so Oil uses the pinned automatic

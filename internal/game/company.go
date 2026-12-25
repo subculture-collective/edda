@@ -121,7 +121,7 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 		}
 		m := members[id]
 		block := blockRuled(m.StatBlock, m.Version)
-		if block == nil || location != m.location {
+		if block == nil || location != m.location || madeObject(properties) {
 			continue
 		}
 		// Nobody asks about size, so a creature that may be of several is Medium.
@@ -209,7 +209,7 @@ func (b *sceneBuilder) knownHere(alive bool) ([]sceneCreature, error) {
 		if err := rows.Scan(&c.ID, &c.Name, &c.HP, &c.Raw, &slug, &version); err != nil {
 			return nil, err
 		}
-		if len(out) == companyLimit || !faithDisclosedCreature(c.Raw) || alive && hasOwnFacts(c.Raw) || b.apart(c.ID) {
+		if len(out) == companyLimit || !faithDisclosedCreature(c.Raw) || alive && (hasOwnFacts(c.Raw) || madeObject(c.Raw)) || b.apart(c.ID) {
 			continue
 		}
 		c.block = blockRuled(slug, version)

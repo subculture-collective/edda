@@ -60,6 +60,11 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			plan.Targets = append(plan.Targets, t)
 		}
 	}
+	objects, err := objectsHere(ctx, db, campaign.ID, pc.CurrentLocationID)
+	if err != nil {
+		return "", err
+	}
+	plan.Targets = append(plan.Targets, objects...)
 	now, err := ReadSpellClock(ctx, db, campaign.ID)
 	if err != nil {
 		return "", err

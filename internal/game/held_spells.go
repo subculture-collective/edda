@@ -423,9 +423,9 @@ func prepareStandDown(intent ActionIntent, encounter *combat.Encounter, p *Actio
 		return
 	}
 	if !encounter.AtPeace() {
-		p.Available, p.Reason = false, "Somebody still fights you. You can end the fight once a charm or a suggestion of yours holds everyone left standing."
+		p.Available, p.Reason = false, "Somebody still fights you. You can end the fight once everyone left standing is held by a charm or a suggestion of yours, or is an object."
 		return
 	}
 	p.Modifier, p.Targets, p.Costs = nil, []ActionTarget{}, []ActionCost{}
-	p.Options = []string{"End the fight. It takes no action. Whoever you charmed stays charmed for as long as the spell lasts."}
+	p.Options = []string{"End the fight. It takes no action. Whoever you charmed stays charmed, and whoever you made an object stays one, for as long as the spell lasts."}
 }

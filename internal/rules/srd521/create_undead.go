@@ -103,13 +103,17 @@ func NewCreateUndeadSummon(r AnimateRemains, kind, caster, cast string, now int)
 	return s, m, err
 }
 
-// Roster is the foe roster's stat block of a creature Create Undead made, or nil
-// for any other summon.
+// Roster is the foe roster's stat block of a creature that Create Undead made, or True
+// Polymorph of an object. It is nil for any other summon.
 func (s Summon) Roster() *FoeStatBlock {
-	if s.Source != CreateUndeadSpell {
+	if s.Source != CreateUndeadSpell && !s.Transformed() {
 		return nil
 	}
-	return &FoeStatBlock{Slug: s.Kind, Version: s.Version, Size: s.Size}
+	p := &FoeStatBlock{Slug: s.Kind, Version: s.Version}
+	if s.Kind == FoeMummy {
+		p.Size = s.Size
+	}
+	return p
 }
 
 // Raised reports an undead its caster raised from remains and commands: with a Bonus
@@ -130,12 +134,19 @@ func CommandFeet(spell string) int {
 		return AnimateObjectsCommandFeet
 	case FingerOfDeathSpell:
 		return FingerOfDeathCommandFeet
+	case TruePolymorphSpell:
+		return TrueCommandFeet
 	}
 	return 0
 }
 
+// SpokenOrder reports a spell whose creatures follow a spoken order, which costs no action.
+func SpokenOrder(spell string) bool {
+	return spell == FingerOfDeathSpell || spell == TruePolymorphSpell
+}
+
 // UndeadCommand reads the entry of the command to the creatures of one spell: "attack" for Animate Dead's, "create-undead:attack" for Create
-// Undead's, "animate-objects:attack" for Animate Objects'.
+// Undead's, "animate-objects:attack" for Animate Objects', and so on.
 func UndeadCommand(entry string) (spell, command string, ok bool) {
 	spell, command, named := strings.Cut(entry, ":")
 	if !named {
