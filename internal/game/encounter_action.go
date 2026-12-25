@@ -174,6 +174,10 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		result.Preview.Available = false
 		result.Preview.Reason = reason
 	}
+	if intent.Kind == srd521.SpellCast && intent.EntryID == wakesClone {
+		// Nothing that holds back a living caster holds back a soul.
+		return result, nil
+	}
 	held, err := pendingCastGate(ctx, database, campaign.ID, pc.ID, intent.Kind)
 	if err != nil {
 		return nil, err
@@ -367,7 +371,10 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", err
 	}
 	if saves.Dead {
-		return deadReason, nil
+		if intent.Kind == srd521.SpellCast && intent.EntryID == wakesClone {
+			return "", nil
+		}
+		return whyDead(stats), nil
 	}
 	conditions, err := srd521.DecodeConditions(stats)
 	if encounter != nil && encounter.Status == "active" {
@@ -390,7 +397,7 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", nil
 	case srd521.SpellCast:
 		// Being thrown from stone is no action, whatever the caster's state.
-		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled || leavesDream(intent) || intent.EntryID == setsOffHeld {
+		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled || leavesDream(intent) || ofItself(intent.EntryID) {
 			return "", nil
 		}
 	case srd521.DismissLight, DismissJump:

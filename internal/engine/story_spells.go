@@ -93,6 +93,12 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			cast.Chest = plan.Material.ID
 		}
 	}
+	if spell.Stays {
+		var err error
+		if cast.Clone, err = growClone(ctx, tx, campaign, pc.ID, story, r.TimeAfter); err != nil {
+			return err
+		}
+	}
 	if spell.Ward {
 		var err error
 		if live, err = game.SetWard(ctx, tx, campaign, pc, story, &cast, r.TimeAfter); err != nil {
@@ -129,6 +135,9 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		cast.Barrier, cast.DC = story.Barrier, dc
 	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
+	if cast.Clone != nil {
+		outcome = "a clone of " + cast.Clone.Name + ". " + outcome
+	}
 	if spell.ID == srd521.EtherealnessSpell {
 		var gone string
 		if cast.Ethereal, gone = stepEthereal(pc, story.Trip, encounter); gone != "" {
@@ -286,6 +295,8 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		if outcome, live, err = moveChest(ctx, tx, campaign, pc.ID, live, i, plan.Choice == srd521.StoryRecall, r.TimeAfter); err != nil {
 			return err
 		}
+	case srd521.StoryWake, srd521.StoryGather:
+		return useClone(ctx, tx, campaign, pc, plan.Choice, live, i, encounter, r)
 	case srd521.StoryHound, srd521.StoryImage:
 		outcome = directs(plan, target, encounter)
 	default:

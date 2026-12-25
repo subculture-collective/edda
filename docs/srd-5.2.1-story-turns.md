@@ -425,6 +425,32 @@ you the moment something you named happens.
 
 The rules are in [the spell notes](spell-cohort.md#contingency).
 
+## A second body
+
+Clone grows a copy of a living creature. If that creature dies later, its soul goes to the
+copy and it lives on.
+
+1. Get a diamond worth 1,000 GP or more and a sealable vessel worth 2,000 GP or more, such as
+   an urn or a coffin.
+2. Choose Clone, and whether the copy is as old as the creature or younger. Choose whom you
+   clone: yourself, one of your other characters with you, or somebody you met in the story.
+   For somebody elsewhere you need a small piece of their flesh.
+3. Say where the vessel stands and **ask the storyteller**, then cast it. The diamond is
+   used up, and the vessel stays there.
+4. The clone is finished after 120 days. Your sheet counts them down.
+5. When the creature dies after that, and no fight is going on, choose Clone and **The soul
+   of the dead goes to the clone**. You can do this when the dead one is you. Ask the
+   storyteller, then confirm.
+
+- They wake where the vessel stands, with all their Hit Points and none of their equipment.
+- What they carried lies with the old body. Go there with them and choose **Take back what the
+  old body carried**, unless somebody was there first.
+- Nothing brings the old body back to life.
+- Someone who dies before the clone is finished gains nothing from it.
+- The clone is lost if somebody disturbs the vessel.
+
+The rules are in [the spell notes](spell-cohort.md#clone).
+
 ## Walls
 
 Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall

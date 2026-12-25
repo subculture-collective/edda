@@ -100,12 +100,14 @@ type StorySpell struct {
 	Wall, Barrier bool
 	// Lift marks a spell that holds a creature or an object by magic (lift_spells.go).
 	Lift bool
+	// Stays marks an instantaneous spell whose product Edda keeps track of (clone.go).
+	Stays bool
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
-// the spells that the caster directs, the ones that lift and Contingency.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells)
+// the spells that the caster directs, the ones that lift, Contingency and Clone.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -234,14 +236,14 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id))
+	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id), cloneChoices(id))
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
 
 // Lasts reports a spell whose effect goes on after the casting.
 func (s StorySpell) Lasts() bool {
-	return s.Seconds > 0 || s.Dispelled || s.Concentration > 0 || s.ID == CreationSpell
+	return s.Seconds > 0 || s.Dispelled || s.Concentration > 0 || s.ID == CreationSpell || s.Stays
 }
 
 // Span is how long a casting with choice at slot lasts in seconds, extended by
@@ -269,6 +271,14 @@ func (s StorySpell) Scales() bool {
 	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell || s.ID == WallOfIceSpell
 }
 
+// AsksFor is what the player says of a casting or use with choice.
+func (s StorySpell) AsksFor(choice string) string {
+	if s.ID == CloneSpell && cloneUse(choice) {
+		return cloneAsks(choice)
+	}
+	return s.Asks
+}
+
 // CheckFor is the question that decides a casting with choice at slot.
 func (s StorySpell) CheckFor(choice string, slot int) string {
 	switch s.ID {
@@ -278,6 +288,10 @@ func (s StorySpell) CheckFor(choice string, slot int) string {
 		return fmt.Sprintf(s.Check, sanctumSide(slot))
 	case ControlWaterSpell:
 		return waterCheck(choice)
+	case CloneSpell:
+		if cloneUse(choice) {
+			return cloneCheck(choice)
+		}
 	}
 	if s.Lift {
 		return liftCheck(s.ID, choice)
@@ -309,6 +323,8 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		}
 	case ImprisonmentSpell:
 		return prisonEffect(choice)
+	case CloneSpell:
+		return cloneEffect(choice)
 	case TeleportSpell:
 		if choice == TeleportObject {
 			return "One object of Large size or smaller, within 10 feet and in sight, is at once in a place the caster knows on the same plane. An unwilling creature can't be holding or carrying it. How well the caster knows the place decides whether it arrives there."
@@ -378,6 +394,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StorySpring, "What sets off your Contingency happens (no action)")
 	case TelekinesisSpell, LevitateSpell:
 		out = append(out, liftUses(s.ID)...)
+	case CloneSpell:
+		out = append(out, cloneUses()...)
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -393,7 +411,7 @@ func StoryUse(choice string) bool {
 	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage:
 		return true
 	}
-	return WaterAgain(choice) != "" || liftLater(choice)
+	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice)
 }
 
 // StoryAgain reports a use that changes what a live concentration spell does.
@@ -416,7 +434,7 @@ func (s StorySpell) StoryAsks(choice string) bool {
 	if s.Lift {
 		return LiftTells(choice)
 	}
-	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice))
+	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice) || cloneUse(choice))
 }
 
 // WeatherDelay rolls the 1d4 x 10 minutes Control Weather's change takes.

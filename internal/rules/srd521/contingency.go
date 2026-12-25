@@ -141,9 +141,10 @@ func Holdable(sheet *CharacterSheet) []HeldSpell {
 // contingencyEffect is what a casting of Contingency does.
 const contingencyEffect = "The caster casts a second spell of level 5 or lower as part of this one, and it doesn't take effect yet. The moment what the caster named happens for the first time, that spell takes effect on them, whether or not they want it to, and Contingency ends. Contingency also ends when the statuette is no longer on the caster, and when they cast it again."
 
-// contingent reports what a Contingency does by itself, whatever has become of its
-// caster: something sets it off, and the spell it held takes effect.
+// contingent reports what happens by itself, whatever has become of the caster:
+// something sets off a Contingency, the spell it held takes effect, or a soul goes to
+// its clone.
 func contingent(b *Build, spell, choice string) bool {
 	item := itemCastingOf(b, spell)
-	return spell == ContingencySpell && choice == StorySpring || item != nil && item.Contingent
+	return spell == ContingencySpell && choice == StorySpring || spell == CloneSpell && choice == StoryWake || item != nil && item.Contingent
 }

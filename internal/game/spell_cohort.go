@@ -1656,7 +1656,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	preview.Intent = intent
 	result := &StoredAction{Preview: preview, SelfName: pc.Name}
-	if !preview.Available && held == nil && intent.EntryID != setsOffHeld {
+	if !preview.Available && held == nil && !ofItself(intent.EntryID) {
 		return result, nil
 	}
 	preview.Available, preview.Modifier = false, nil
@@ -3422,7 +3422,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
-	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell:
+	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell, srd521.CloneSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: storyMaterials[spell.ID].id, Amount: 1})
 	}
 	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {

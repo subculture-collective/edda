@@ -1679,6 +1679,52 @@ Limits:
 Tests: `contingency_test.go` in `internal/rules/srd521` and
 `contingency_integration_test.go`.
 
+### Clone
+
+Clone is over once it is cast, but Edda keeps the duplicate on the caster's sheet like a
+lasting spell ([for players](srd-5.2.1-story-turns.md#a-second-body)). Source: SRD 5.2.1 PDF
+p. 115. Items: #1848 and #1849. Code: `clone.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`.
+
+- **The casting** takes an hour, a diamond worth 1,000+ GP and a sealable vessel worth 2,000+
+  GP. The diamond is consumed. The vessel leaves the caster's things and stays where the
+  clone grows. A scroll needs neither. The player names the creature and where the vessel
+  stands, and chooses the age. The storyteller answers whether the creature is alive and
+  touched, or a cubic inch of its flesh, and whether it fits in the vessel.
+- **What it keeps.** The live casting has a `clone` record: the creature (`of`, `name`,
+  `character`, `own`), the second at which the clone is finished (`grown_at`, 120 days
+  later) and the vessel (`vessel_id`).
+- **Whom.** The caster, the owner's other characters here, and every creature the story has
+  shown the caster on this plane. One that isn't here says that a piece of its flesh is
+  needed.
+- **The death.** `settleClones` offers `clone:wake` when the creature died after the clone was
+  finished and no fight is going on. It takes no action, and works for a dead caster. The
+  storyteller answers whether the soul is free and willing and the vessel undisturbed.
+- **The new body.** A character wakes at the vessel with all their Hit Points. Death,
+  conditions, Exhaustion, suffocation, and lowered ability scores and Hit Point maximum stay
+  with the old body. Another creature wakes with the Hit Points it had at the casting, or its
+  stat block's average if that is more.
+- **The belongings** stay with the old body (`LeaveBelongings`): the character's items and coins
+  belong to nobody, and the record lists them under `left`. `clone:gather` gives them back
+  once the caster and the character are there and the storyteller agrees.
+- **The vessel** goes back to the caster if they are where it stands.
+- **The end.** The storyteller calls `end_magic` when somebody disturbs the vessel, or takes
+  the belongings. Dispel Magic doesn't reach a clone.
+
+Limits:
+
+- An owner's other character has to be with the caster. Edda offers no piece of their flesh.
+- A Wizard's spellbook is part of the character's record, so it stays with them.
+- Lasting spells on the old body stay listed until they end, and curses go with the soul.
+- What is loaded on an animal, a vehicle or a vessel stays there, as does a Secret Chest on
+  the Ethereal Plane.
+- Edda doesn't track what a creature that isn't a character carries.
+- Somebody who takes only some of the belongings is told in the story. The storyteller then
+  hands out what is left, instead of `clone:gather`.
+- Edda keeps no age, so a younger clone is only a word on the sheet and to the storyteller.
+
+Tests: `clone_test.go` in `internal/rules/srd521` and `clone_integration_test.go`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

@@ -26,6 +26,14 @@ func ZeroHPState(stats []byte, hp int) *srd521.DeathSaves {
 // deadReason is shown for every choice once the character is dead.
 const deadReason = "Your character is dead. Only a supported revival, such as another character's Revivify, brings them back."
 
+// whyDead is deadReason, or what a character does whose clone waits.
+func whyDead(stats []byte) string {
+	if cloneWaits(stats) {
+		return "Your character is dead, and their clone is finished. Choose Clone among your spells (TUI: /spell " + wakesClone + ") to let the soul go to it."
+	}
+	return deadReason
+}
+
 // missingUnconsciousReason names a character an older build left at 0 HP
 // without the Unconscious condition. The death-save action repairs it.
 const missingUnconsciousReason = "Your character is at 0 HP without the Unconscious condition, which earlier versions of Edda did not apply. Use the death-save action (web action menu, TUI /death-save) to apply it, then make Death Saving Throws."
@@ -45,7 +53,7 @@ func ZeroHPTurnReason(stats []byte, hp int, encounter *combat.Encounter) string 
 		return err.Error()
 	}
 	if saves.Dead {
-		return deadReason
+		return whyDead(stats)
 	}
 	conditions, err := srd521.DecodeConditions(stats)
 	active := encounter != nil && encounter.Status == "active"
