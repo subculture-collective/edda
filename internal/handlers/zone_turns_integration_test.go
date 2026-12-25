@@ -84,6 +84,14 @@ func TestIntegrationWebOutsideAFight(t *testing.T) {
 	_, got = s.waits(web, game.SceneAnswers{"inside": {}})
 	has(t, got, "Bram: is no longer in the webs and is no longer Restrained by them", "nobody is in it")
 	s.mustHold("")
+	// The story can free whoever is caught, and the webs stay.
+	s.waits(web, game.SceneAnswers{"inside": {"me"}}, fails(1+20, 20)...)
+	s.mustHold("web " + s.name())
+	s.storyEnds("Web", s.name(), "A friend cuts it out")
+	s.mustHold("")
+	if c := s.concentrationOf(); c == nil || c.Spell != web || s.under("me", srd521.ConditionRestrained) {
+		t.Fatalf("the webs are gone: %+v", c)
+	}
 }
 
 // Nothing holds these webs, so they collapse on the caster's next turn.

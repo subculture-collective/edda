@@ -1251,6 +1251,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 		if err := RecordCharmOver(ctx, s.db, campaign, actor, ended, []HeldOne{*one}, 0); err != nil {
 			return nil, err
 		}
+		if err := EndHolds(ctx, s.db, campaign, ended, []HeldOne{*one}); err != nil {
+			return nil, err
+		}
+		if len(live[found].Held) == 0 {
+			live = slices.Delete(live, found, found+1)
+		}
 		if err := SaveStoryMagic(ctx, s.db, campaign, actor, live); err != nil {
 			return nil, err
 		}
