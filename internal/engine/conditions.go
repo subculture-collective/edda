@@ -67,8 +67,10 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	if !receipt.Changed {
 		return receipt, nil
 	}
-	// The gear of a character in a Beast's shape is part of the Beast.
-	if receipt.After.Unconscious && !before.Unconscious && !game.InBeastShape(stats) {
+	// The gear of a character in a Beast's shape is part of the Beast. Shapechange
+	// leaves it in use.
+	shape := game.CharacterShape(stats)
+	if receipt.After.Unconscious && !before.Unconscious && (shape == nil || shape.Shapechanged()) {
 		if err = dropHeldObjects(ctx, tx, campaignID, actorID, receipt); err != nil {
 			return nil, err
 		}
@@ -231,7 +233,7 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	}
 	// A worn magic item, such as a Periapt of Proof against Poison.
 	if player {
-		item, err := wornImmunity(ctx, tx, campaignID, creatureID, instance.Condition)
+		item, _, err := wornImmunity(ctx, tx, campaignID, creatureID, instance.Condition)
 		if err != nil {
 			return nil, err
 		}

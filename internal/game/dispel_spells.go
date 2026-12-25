@@ -29,14 +29,17 @@ type OngoingSpell struct {
 	Level  int
 	// Fight says the encounter keeps it.
 	Fight bool
+	// Shape says that it gives the target another shape.
+	Shape bool
 	// Refuses is why this slot can't end it, or "".
 	Refuses string
 }
 
 // undispelled are the lasting spells Dispel Magic can't reach here: those whose
-// caster or chest is on another plane, and the ones that have happened already. A wall
-// says so itself.
-var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell}
+// caster or chest is on another plane, the ones that have happened already, and the ones
+// that give a creature another shape, which it targets on the creature. A wall says so
+// itself.
+var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell}
 
 // ongoingLevel is the level a spell was cast at: the slot, or its own level when
 // nothing recorded one.
@@ -79,6 +82,15 @@ func magicCasters(ctx context.Context, database statedb.DBTX, campaign uuid.UUID
 // targets, and outside a fight adds the lasting spells that work here.
 func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, now int, lock bool) error {
 	plan.Ongoing = map[uuid.UUID][]OngoingSpell{}
+	shapes, err := ReadShifted(ctx, database, campaign.ID)
+	if err != nil {
+		return err
+	}
+	for _, s := range shapes {
+		if caster, err := uuid.Parse(s.Shape.Caster); err == nil && s.Shape.Spell != "" {
+			plan.Ongoing[s.ID] = append(plan.Ongoing[s.ID], OngoingSpell{Caster: caster, Cast: s.Shape.Cast, Spell: s.Shape.Spell, Level: ongoingLevel(s.Shape.Spell, s.Shape.Level), Shape: true})
+		}
+	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return err

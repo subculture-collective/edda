@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 235,
-   "supported": 202,
+   "unavailable": 234,
+   "supported": 203,
    "partial": 76
   },
   "mechanic_keys": {
-   "unavailable": 709,
-   "partial": 330,
-   "supported": 296
+   "unavailable": 708,
+   "partial": 329,
+   "supported": 298
   }
  },
  "deduplication": {
@@ -57,7 +57,6 @@
    "I20",
    "I21",
    "I22",
-   "I23",
    "I24",
    "I25",
    "I26",
@@ -480,17 +479,6 @@
     229,
     237,
     250
-   ]
-  },
-  {
-   "item": "I23",
-   "title": "Wands that cast spells from charges",
-   "scope": "Cast Fireball, Lightning Bolt, Web, Hold Monster, Polymorph, Fear and the paralysis ray from a held wand's charges through the spell cohort, with dawn recharge and last-charge destruction.",
-   "records": [
-    "srd-5.2.1:content/items/wand-of-polymorph/variant/standard"
-   ],
-   "pages": [
-    251
    ]
   },
   {
@@ -10431,13 +10419,28 @@
     "spell.save-dc-15",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I23",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/rules/srd521/spell_items.go:CanAttuneTo"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemSpells",
+     "internal/rules/srd521/spell_items_test.go:TestUseSpellItem",
+     "internal/rules/srd521/spell_items_test.go:TestRechargeItems",
+     "internal/rules/srd521/spell_items_test.go:TestChargedItemAttunement"
+    ],
+    "integration": [
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandOfPolymorph",
+     "internal/handlers/charged_wands_integration_test.go:TestIntegrationWandsRegainChargesAtDawn"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-secrets/variant/standard",
@@ -18882,7 +18885,7 @@
    ]
   },
   "attunement.spellcaster": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wand-of-fireballs/variant/standard",
     "wand-of-lightning-bolts/variant/standard",
@@ -18893,9 +18896,7 @@
     "wand-of-the-war-mage-1-2-or-3/variant/plus-2",
     "wand-of-the-war-mage-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "attunement.wizard": {
    "status": "unavailable",
@@ -23411,7 +23412,6 @@
     "I26",
     "I27",
     "I25",
-    "I23",
     "I24"
    ]
   },
@@ -23706,7 +23706,6 @@
     "I26",
     "I44",
     "I22",
-    "I23",
     "I24"
    ]
   },
@@ -24128,7 +24127,6 @@
    ],
    "owners": [
     "I25",
-    "I23",
     "I24"
    ]
   },
@@ -24517,7 +24515,6 @@
     "I27",
     "I18",
     "I25",
-    "I23",
     "I24",
     "I42"
    ]
@@ -28212,13 +28209,11 @@
    ]
   },
   "spell.cast-polymorph": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-polymorph/variant/standard"
    ],
-   "owners": [
-    "I23"
-   ]
+   "owners": []
   },
   "spell.cast-polymorph-self-bat": {
    "status": "unavailable",
@@ -28670,7 +28665,6 @@
    ],
    "owners": [
     "I22",
-    "I23",
     "I24"
    ]
   },

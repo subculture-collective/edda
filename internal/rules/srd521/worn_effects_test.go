@@ -132,7 +132,7 @@ func TestWornEffects(t *testing.T) {
 
 	periapt := f.wearingStats(magicRecord(t, PeriaptAgainstPoison, "standard", "", true))
 	for to, want := range map[string]string{"poison": "Periapt of Proof against Poison", ConditionPoisoned: "Periapt of Proof against Poison", "fire": "", ConditionProne: ""} {
-		if got := WornImmunity(periapt, to, 0); got != want {
+		if got, _ := WornImmunity(periapt, to, 0); got != want {
 			t.Errorf("immune to %s by %q", to, got)
 		}
 	}

@@ -338,7 +338,7 @@ func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
 	speed := derived(term(m.Name+" Speed (Wild Shape)", m.Speeds["walk"], source))
 	sheet.Speed = &speed
 	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
-	applyBeastStatistics(sheet, m, source)
+	applyBeastStatistics(sheet, m, source, "Wild Shape")
 	setAsideSpecies(sheet)
 	castNote := "you can't cast spells"
 	if DruidLevel(sheet) >= BeastSpellsLevel {

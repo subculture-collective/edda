@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -84,7 +85,7 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 // confirmDispelOngoing ends a lasting spell, or the hold a spell has on the
 // target, unless it was cast at a higher level and the check fails.
 func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	if o.Refuses != "" || o.Level < 1 || o.Level > 9 || o.Fight != activeEncounter(encounter) {
+	if o.Refuses != "" || o.Level < 1 || o.Level > 9 || !o.Shape && o.Fight != activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
 	label := o.Spell
@@ -110,7 +111,13 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 		}
 	}
 	outcome := "the spell ends"
-	if o.Fight {
+	if o.Spell == srd521.AnimalShapesSpell {
+		// It goes on for the others.
+		if err := db.ReleasePolymorph(ctx, tx, campaign, target.ID); err != nil {
+			return err
+		}
+		outcome = "ends on " + target.Name
+	} else if o.Fight {
 		ended, err := game.EndOngoing(ctx, tx, campaign, encounter, o, target.ID)
 		if err != nil {
 			return err

@@ -29,9 +29,14 @@ export function SceneFormControl({ campaignId, form, onSaved }: { readonly campa
   const busy = save.isPending || ask.isPending;
   const failed = save.error ?? ask.error;
   // A question about creatures in the area lists only those chosen for it, and
-  // one about a single creature is asked only when that creature is chosen.
+  // one about a single creature is asked only when that creature is chosen. What
+  // hangs on a question that isn't asked isn't asked either.
+  const asked = (f: SceneForm['fields'][number]): boolean => {
+    const { when } = f;
+    return !when || (!!answers[when.field]?.includes(when.option) && form.fields.every(other => other.id !== when.field || asked(other)));
+  };
   const fields = form.fields.map(f => f.within ? { ...f, options: f.options?.filter(o => answers[f.within ?? '']?.includes(o.id)) } : f)
-    .filter(f => (!f.within || f.options?.length) && (!f.when || answers[f.when.field]?.includes(f.when.option)));
+    .filter(f => (!f.within || f.options?.length) && asked(f));
   const values = Object.fromEntries(fields.map(f => [f.id, (answers[f.id] ?? []).filter(v => v !== '' && (!f.options || f.options.some(o => o.id === v)))]));
   const reset = () => { save.reset(); ask.reset(); };
   const set = (id: string, value: string[]) => { reset(); setAnswers(a => ({ ...a, [id]: value })); };

@@ -55,8 +55,8 @@ func mistEnded(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, en
 
 // leaveMist ends Gaseous Form on a character that spent the action to end it: the
 // potion's when it has one, which takes a Bonus Action, and the spell's otherwise.
-func leaveMist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, actionID uuid.UUID) (*srd521.GaseousFormReceipt, error) {
-	r := &srd521.GaseousFormReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.EndGaseousForm, Potion: prepared.EndsPotionMist, SourceIDs: prepared.Preview.SourceIDs}
+func leaveMist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, actionID uuid.UUID) (*srd521.OwnShapeReceipt, error) {
+	r := &srd521.OwnShapeReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.EndGaseousForm, Potion: prepared.EndsPotionMist, SourceIDs: prepared.Preview.SourceIDs}
 	var err error
 	action := "a Magic action"
 	if r.Potion {

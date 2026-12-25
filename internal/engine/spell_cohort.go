@@ -660,7 +660,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 	case plan.Story != nil:
-		if err := confirmStory(ctx, tx, campaignID, pc, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
+		if err := confirmStory(ctx, tx, campaignID, pc, &envelope.Build, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
 			return nil, err
 		}
 	case srd521.IsArcaneUtility(spell.ID):

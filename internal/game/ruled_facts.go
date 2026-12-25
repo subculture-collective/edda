@@ -62,10 +62,8 @@ type ruledSpellFacts struct {
 	target, profile []byte
 	defense         SpellDefense
 	block           ruledFoe
-	// own is its stat block in its own shape, and shape the Cast of the Polymorph
-	// that gives it another, or "".
-	own   srd521.Monster
-	shape string
+	// own is its stat block in its own shape.
+	own srd521.Monster
 }
 
 // readRuledSpellFacts returns the facts of each living creature the owner ruled
@@ -97,9 +95,6 @@ func readRuledSpellFacts(ctx context.Context, database statedb.DBTX, campaignID,
 			return nil, err
 		}
 		facts.own = f.own.monster
-		if f.actor.Shape != nil {
-			facts.shape = f.actor.Shape.Cast
-		}
 		out[f.actor.ID] = facts
 	}
 	return out, nil

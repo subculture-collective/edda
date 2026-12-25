@@ -1252,6 +1252,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = ended, "srd_encounter", "End Gaseous Form", ended.Reason
+	} else if request.Intent.Kind == srd521.EndAnimalShape {
+		ended, err := leaveAnimalShape(ctx, tx, campaignID, pc, prepared)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = ended, "srd_encounter", "End Animal Shapes", ended.Reason
 	} else if request.Intent.Kind == srd521.TirelessKind {
 		tireless, err := confirmTireless(ctx, tx, campaignID, pc, sheet, prepared.Clock, dice)
 		if err != nil {

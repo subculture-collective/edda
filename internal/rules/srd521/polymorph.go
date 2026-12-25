@@ -1,7 +1,9 @@
 package srd521
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -11,6 +13,9 @@ import (
 // replaces its game statistics; it keeps its alignment, personality, creature
 // type, Hit Points and Hit Point Dice, and gains the Beast's Hit Points as
 // Temporary Hit Points. The spell ends early once it has none left.
+//
+// Shapechange and Animal Shapes (shape_spells.go) turn creatures the same way and
+// leave them more of their own.
 //
 // The marker is saved on the creature: in a character's build, or under
 // PolymorphKey in another creature's properties. It is there as long as the
@@ -34,27 +39,96 @@ var polymorphSpells = []CohortSpell{
 type KeptStatistics struct {
 	Type string    `json:"type"`
 	HP   MonsterHP `json:"hp"`
+	// Mind is its Intelligence, Wisdom and Charisma scores, which Polymorph replaces
+	// and Animal Shapes doesn't.
+	Mind [3]int `json:"mind,omitzero"`
 }
 
-// Polymorphed is a live Polymorph on a creature.
+// mentalAbilities are the abilities of KeptStatistics.Mind.
+var mentalAbilities = [3]string{"intelligence", "wisdom", "charisma"}
+
+// withMind is the stat block with these Intelligence, Wisdom and Charisma scores, or
+// its own for none. Its saves, its skills and its Passive Perception follow them.
+func withMind(m Monster, mind [3]int) Monster {
+	if mind == [3]int{} {
+		return m
+	}
+	m.Abilities, m.Skills = maps.Clone(m.Abilities), maps.Clone(m.Skills)
+	for i, name := range mentalAbilities {
+		a := m.Abilities[abilityKey(name)]
+		shift := abilityModifier(mind[i]) - a.Modifier
+		m.Abilities[abilityKey(name)] = MonsterAbility{Score: mind[i], Modifier: a.Modifier + shift, Save: a.Save + shift}
+		for skill := range m.Skills {
+			if skillAbilities[skill] == name {
+				m.Skills[skill] += shift
+			}
+		}
+		if name == "wisdom" {
+			m.Senses.PassivePerception += shift
+		}
+	}
+	return m
+}
+
+// Polymorphed is a live Polymorph, Shapechange or Animal Shapes on a creature.
 type Polymorphed struct {
-	// Cast is the caster's Concentration, Caster its caster.
+	// Spell is the spell that gave the shape; none is Polymorph.
+	Spell string `json:"spell,omitempty"`
+	// Cast is the caster's Concentration, or the cast of a spell without it. Caster
+	// is its caster.
 	Cast     string `json:"cast"`
 	Caster   string `json:"caster"`
 	Form     string `json:"form"`
 	Revision string `json:"revision"`
 	Until    int    `json:"until"`
+	// Level is the slot level of a shape spell, or 0 for a Polymorph.
+	Level int `json:"level,omitempty"`
 	// TempHP is what is left of the Beast's Hit Points on a creature that has no
 	// character sheet; a character's are its own Temporary Hit Points.
 	TempHP int `json:"temp_hp,omitempty"`
 }
 
-// Shape is the Beast the creature is, or an error once its record has changed.
+// SpellID is the spell that gave the shape.
+func (p *Polymorphed) SpellID() string { return cmp.Or(p.Spell, PolymorphSpell) }
+
+// Label is that spell's name.
+func (p *Polymorphed) Label() string { return shapeLabel(p.SpellID()) }
+
+// Source is that spell's source.
+func (p *Polymorphed) Source() string { return prefix + "spells/" + p.SpellID() }
+
+// Breaks reports a shape that ends once its Temporary Hit Points are gone.
+func (p *Polymorphed) Breaks() bool { return p.SpellID() == PolymorphSpell }
+
+// Shapechanged reports Shapechange: the caster goes on casting its spells, and its
+// gear stays in use.
+func (p *Polymorphed) Shapechanged() bool { return p != nil && p.Spell == ShapechangeSpell }
+
+func shapeLabel(spell string) string {
+	switch spell {
+	case ShapechangeSpell:
+		return "Shapechange"
+	case AnimalShapesSpell:
+		return "Animal Shapes"
+	}
+	return "Polymorph"
+}
+
+// ShapeFormRecord is the shape with this slug: a Beast's form, or another stat block
+// for a spell that isn't limited to Beasts.
+func ShapeFormRecord(slug string) (CreatureForm, error) {
+	if f, err := BeastFormRecord(slug); err == nil {
+		return f, nil
+	}
+	return CreatureFormRecord(slug)
+}
+
+// Shape is the creature it has become, or an error once its record has changed.
 func (p *Polymorphed) Shape() (CreatureForm, error) {
 	if p == nil {
 		return CreatureForm{}, fmt.Errorf("no Polymorph is live")
 	}
-	f, err := BeastFormRecord(p.Form)
+	f, err := ShapeFormRecord(p.Form)
 	if err != nil {
 		return CreatureForm{}, err
 	}
@@ -71,10 +145,16 @@ func (p *Polymorphed) Block(own Monster) (*FoeStatBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &FoeStatBlock{Slug: f.Slug, Version: f.Revision, Kept: KeptStatistics{Type: own.Type, HP: own.HP}}, nil
+	kept := KeptStatistics{Type: own.Type, HP: own.HP}
+	if p.Spell == AnimalShapesSpell {
+		for i, name := range mentalAbilities {
+			kept.Mind[i] = own.Abilities[abilityKey(name)].Score
+		}
+	}
+	return &FoeStatBlock{Slug: f.Slug, Version: f.Revision, Kept: kept}, nil
 }
 
-// PolymorphShape is the Beast a character has been turned into, or nil.
+// PolymorphShape is the creature a character has been turned into, or nil.
 func PolymorphShape(b *Build) *CreatureForm {
 	if b == nil || b.Polymorph == nil {
 		return nil
@@ -87,25 +167,34 @@ func PolymorphShape(b *Build) *CreatureForm {
 }
 
 // Shifted reports a character in a shape that isn't its own at campaign second
-// now, through Wild Shape or Polymorph: its gear has merged into the shape and its
-// species' traits wait.
+// now, through Wild Shape or a spell such as Polymorph: its species' traits wait, and
+// it can't change what it wears.
 func Shifted(b *Build, now int) bool {
 	return b != nil && b.Polymorph != nil || ActiveWildShape(b, now) != nil
+}
+
+// GearAway reports a character whose gear has merged into its shape at campaign second
+// now. Shapechange leaves it in use.
+func GearAway(b *Build, now int) bool {
+	return Shifted(b, now) && !b.Polymorph.Shapechanged()
 }
 
 // PolymorphLimit is the highest Challenge Rating a character of level can be
 // turned into: its level.
 func PolymorphLimit(level int) string { return fmt.Sprint(max(level, 0)) }
 
-// applyPolymorph replaces the sheet's game statistics by the Beast's. Hit Points,
+// applyPolymorph replaces the sheet's game statistics by the shape's. Hit Points,
 // Hit Point Dice, Temporary Hit Points and what a spell or a condition does to the
 // creature stay. Its resources and its Concentration stay listed, because they come
-// back with its own shape; a Beast casts no spells, so none is offered.
-func applyPolymorph(sheet *CharacterSheet, b *Build) error {
+// back with its own shape. Animal Shapes also leaves its Intelligence, Wisdom and
+// Charisma, and Shapechange those, its proficiencies, its spells and its gear.
+func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
+	b := readBuild(stats)
 	if b == nil || b.Polymorph == nil {
 		return nil
 	}
-	f, err := b.Polymorph.Shape()
+	p := b.Polymorph
+	f, err := p.Shape()
 	if err != nil {
 		return err
 	}
@@ -118,6 +207,69 @@ func applyPolymorph(sheet *CharacterSheet, b *Build) error {
 	for _, t := range m.Resistances {
 		sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "polymorph:" + t, DamageType: t, Name: m.Name + " Resistance", Origin: m.ID, Ends: "never"})
 	}
+	if p.Spell != "" {
+		var mind [3]int
+		for i, name := range mentalAbilities {
+			mind[i] = sheet.Abilities[name].Score
+		}
+		m = withMind(m, mind)
+	}
+	if p.Shapechanged() {
+		applyBeastStatistics(sheet, m, source, p.Label())
+	} else {
+		applyShapeStatistics(sheet, m, source)
+	}
+	sheet.Defenses["armor-class"] = derived(term(m.Name+" Armor Class", m.AC, source))
+	sheet.Defenses["initiative"] = derived(term(m.Name+" Initiative", m.Initiative.Modifier, source))
+	speed := derived(term(m.Name+" Speed", m.Speeds["walk"], source))
+	sheet.Speed = &speed
+	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
+	sheet.Size, sheet.species = m.Sizes[0], nil
+	sheet.Senses = nil
+	for _, name := range []string{"darkvision", BlindsightSense, TremorsenseSense, TruesightSense} {
+		if feet := m.Senses.Special[name]; feet > 0 {
+			sheet.Senses = append(sheet.Senses, SheetSense{ID: name, Label: strings.ToUpper(name[:1]) + name[1:], Feet: feet, Source: m.ID})
+		}
+	}
+	// No class feature, feat or trait of its own is left to use, except the
+	// Spellcasting feature under Shapechange.
+	own := sheet.Capabilities
+	sheet.Capabilities = []Capability{{p.SpellID(), p.capability(f), p.Source(), false}}
+	if p.Shapechanged() {
+		for _, c := range own {
+			if slices.Contains(spellcastingFeatures, c.ID) {
+				sheet.Capabilities = append(sheet.Capabilities, c)
+			}
+		}
+	}
+	keepSpells(sheet, p.Shapechanged())
+	for _, a := range f.Actions() {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FormAttackPrefix + a.ID, m.Name + ": " + a.Name, m.ID, true})
+	}
+	if f.NimbleEscape() {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{FormAttackPrefix + FormNimbleEscape, m.Name + ": Nimble Escape", m.ID, true})
+	}
+	if p.Spell == AnimalShapesSpell {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{OwnShape, "Return to your own shape (Bonus Action)", p.Source(), true})
+	}
+	for _, t := range m.Traits {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"beast-form:" + strings.TrimPrefix(t.Key, "trait/"), t.Text, m.ID, false})
+	}
+	if left := f.unplayedShape(); len(left) > 0 {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"beast-form:retained", "Edda does not play this form's " + strings.Join(left, ", ") + ".", m.ID, false})
+	}
+	if p.Shapechanged() {
+		if err := applyWornItems(sheet, stats, true); err != nil {
+			return err
+		}
+		applyArmorPenalties(sheet, stats)
+	}
+	return nil
+}
+
+// applyShapeStatistics replaces the sheet's abilities, saves, skills, Proficiency Bonus
+// and Passive Perception by the shape's.
+func applyShapeStatistics(sheet *CharacterSheet, m Monster, source string) {
 	for _, name := range abilityNames {
 		a := m.Abilities[abilityKey(name)]
 		modifier := derived(term(m.Name+" "+name+" modifier", a.Modifier, source))
@@ -133,39 +285,97 @@ func applyPolymorph(sheet *CharacterSheet, b *Build) error {
 	}
 	sheet.Proficiency = derived(term(m.Name+" proficiency", m.ProficiencyBonus, source))
 	sheet.PassivePerception.Value = derived(term(m.Name+" Passive Perception", m.Senses.PassivePerception, source))
-	sheet.Defenses["armor-class"] = derived(term(m.Name+" Armor Class", m.AC, source))
-	sheet.Defenses["initiative"] = derived(term(m.Name+" Initiative", m.Initiative.Modifier, source))
-	speed := derived(term(m.Name+" Speed", m.Speeds["walk"], source))
-	sheet.Speed = &speed
-	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
-	sheet.Size, sheet.species = m.Sizes[0], nil
-	sheet.Senses = nil
-	for _, name := range []string{"darkvision", "blindsight"} {
-		if feet := m.Senses.Special[name]; feet > 0 {
-			sheet.Senses = append(sheet.Senses, SheetSense{ID: name, Label: strings.ToUpper(name[:1]) + name[1:], Feet: feet, Source: m.ID})
+}
+
+// spellcastingFeatures are the Spellcasting features of the classes, which
+// Shapechange leaves its caster.
+var spellcastingFeatures = []string{FeatureBardSpellcasting, FeatureClericSpellcasting, FeatureDruidSpellcasting, FeaturePaladinSpellcasting, FeatureRangerSpellcasting, FeatureSorcererSpellcasting, FeatureWizardSpellcasting}
+
+// keepSpells leaves the sheet the spells the character can cast in its shape: none, or
+// for Shapechange those of its Spellcasting feature. A cast that another feature gives
+// goes with the feature.
+func keepSpells(sheet *CharacterSheet, some bool) {
+	if sheet.Spellcasting == nil {
+		return
+	}
+	casting := *sheet.Spellcasting
+	spells := casting.Spells
+	casting.Spells = []Spell{}
+	if some {
+		for _, s := range spells {
+			s.Choices = slices.DeleteFunc(slices.Clone(s.Choices), func(c SpellChoice) bool { return FreeCast(c.ID) })
+			casting.Spells = append(casting.Spells, s)
 		}
 	}
-	if sheet.Spellcasting != nil {
-		casting := *sheet.Spellcasting
-		casting.Spells = []Spell{}
-		sheet.Spellcasting = &casting
-	}
-	// No class feature, feat or trait of its own is left to use.
-	sheet.Capabilities = []Capability{{"polymorph", fmt.Sprintf("Polymorph: you are %s (Challenge Rating %s) until the spell ends or your Temporary Hit Points are gone", f.WithArticle(), m.CR), PolymorphSource, false}}
-	for _, a := range f.Actions() {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{FormAttackPrefix + a.ID, m.Name + ": " + a.Name, m.ID, true})
-	}
-	if f.NimbleEscape() {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{FormAttackPrefix + FormNimbleEscape, m.Name + ": Nimble Escape", m.ID, true})
-	}
-	for _, t := range m.Traits {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"beast-form:" + strings.TrimPrefix(t.Key, "trait/"), t.Text, m.ID, false})
-	}
-	if left := f.Retained(); len(left) > 0 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"beast-form:retained", "Edda does not play this form's " + strings.Join(left, ", ") + ".", m.ID, false})
-	}
-	return nil
+	sheet.Spellcasting = &casting
 }
+
+// capability says on the sheet what the character is and how that ends.
+func (p *Polymorphed) capability(f CreatureForm) string {
+	text := fmt.Sprintf("%s: you are %s (Challenge Rating %s) until ", p.Label(), f.WithArticle(), f.Monster.CR)
+	switch p.SpellID() {
+	case ShapechangeSpell:
+		return text + "the spell ends. You keep your spells, your gear and your Intelligence, Wisdom and Charisma"
+	case AnimalShapesSpell:
+		return text + "the spell ends or you end it on yourself. You keep your Intelligence, Wisdom and Charisma"
+	}
+	return text + "the spell ends or your Temporary Hit Points are gone"
+}
+
+// unplayedShape names what Edda leaves out of the form a character has.
+func (f CreatureForm) unplayedShape() []string {
+	if f.Monster.Type == "beast" {
+		return f.Retained()
+	}
+	out := f.Unplayed()
+	if f.NimbleEscape() {
+		out = slices.DeleteFunc(out, func(name string) bool { return name == "Nimble Escape" })
+	}
+	for _, t := range f.Monster.Traits {
+		if key := strings.TrimPrefix(t.Key, "trait/"); key == "magic-resistance" || key == "sunlight-sensitivity" {
+			out = append(out, t.Name)
+		}
+	}
+	return out
+}
+
+// ShapeVulnerability doubles the damage of each type that a creature in this shape has
+// Vulnerability to, after any Resistance has halved it.
+func ShapeVulnerability(p *Polymorphed, damage int, resisted *ResistanceReceipt, parts []DamagePart) (int, *ResistanceReceipt) {
+	f, err := p.Shape()
+	if err != nil {
+		return damage, resisted
+	}
+	for _, kind := range f.Monster.Vulnerabilities {
+		amount := 0
+		for _, p := range parts {
+			if p.Type == kind {
+				amount += p.Amount
+			}
+		}
+		if amount == 0 {
+			continue
+		}
+		if resisted == nil {
+			resisted = &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: damage, Applied: []ResistedDamage{}}
+		}
+		if at := slices.IndexFunc(resisted.Applied, func(d ResistedDamage) bool { return d.DamageType == kind }); at >= 0 {
+			amount = resisted.Applied[at].After
+		}
+		damage += amount
+		resisted.After = damage
+		resisted.Reason = strings.TrimSpace(resisted.Reason + fmt.Sprintf(" Vulnerability to %s damage (%s) doubles %d to %d.", titleWord(kind), f.Monster.Name, amount, 2*amount))
+		resisted.SourceIDs = append(slices.Clone(resisted.SourceIDs), f.Monster.ID)
+	}
+	return damage, resisted
+}
+
+const (
+	// OwnShape is the capability of a character that can end Animal Shapes on itself.
+	OwnShape = "own-shape"
+	// EndAnimalShape does so: a Bonus Action.
+	EndAnimalShape = "end-animal-shape"
+)
 
 // classFeature reports a Resistance that a class feature gives for good, which a
 // Beast doesn't have.

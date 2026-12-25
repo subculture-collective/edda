@@ -10,35 +10,46 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// EndedShape is a creature that a Polymorph no longer holds.
+// EndedShape is a creature that a Polymorph or another shape spell no longer holds.
 type EndedShape struct {
 	ID   uuid.UUID
 	Name string
 }
 
-// A Polymorph is over for a creature that has died, has no Temporary Hit Points left or
-// outlived the hour, and for every creature whose caster's Concentration on it is over.
-// What is left of the Beast's Hit Points goes with it. The saved shapes are
-// srd521.Polymorphed: in a character's build, or on another creature's row.
+// A shape is over for a creature that has died or outlived the spell. A Polymorph also
+// ends with its Temporary Hit Points, and it and a Shapechange with the last Hit Point or
+// the caster's Concentration. Animal Shapes has no Concentration and lasts while its
+// caster's record of the spell does. What is left of the shape's Hit Points goes with it.
+// The saved shapes are srd521.Polymorphed: in a character's build, or on another
+// creature's row; one that names no spell is a Polymorph.
 const (
 	endCharacterShapesSQL = `
 WITH due AS (
   SELECT p.id FROM player_characters p
   WHERE p.campaign_id = $1 AND p.stats#>'{srd521,polymorph}' IS NOT NULL AND (
-    p.status <> 'active' OR p.hp <= 0 OR COALESCE((p.stats#>>'{srd521_temp_hp,amount}')::int, 0) <= 0
-    OR (p.stats#>>'{srd521,polymorph,until}')::bigint <= $2
-    OR NOT EXISTS (
-      SELECT 1 FROM player_characters c
-      WHERE c.campaign_id = p.campaign_id AND c.status = 'active' AND c.hp > 0
-        AND c.stats#>>'{srd521,casting,concentration,id}' = p.stats#>>'{srd521,polymorph,cast}'))
+    p.status <> 'active' OR (p.stats#>>'{srd521,polymorph,until}')::bigint <= $2
+    OR CASE COALESCE(p.stats#>>'{srd521,polymorph,spell}', 'polymorph')
+      WHEN 'animal-shapes' THEN NOT EXISTS (
+        SELECT 1 FROM player_characters c
+        WHERE c.campaign_id = p.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', p.stats#>'{srd521,polymorph,cast}')))
+      ELSE p.hp <= 0
+        OR NOT p.stats->'srd521'->'polymorph' ? 'spell' AND COALESCE((p.stats#>>'{srd521_temp_hp,amount}')::int, 0) <= 0
+        OR NOT EXISTS (
+          SELECT 1 FROM player_characters c
+          WHERE c.campaign_id = p.campaign_id AND c.status = 'active' AND c.hp > 0
+            AND c.stats#>>'{srd521,casting,concentration,id}' = p.stats#>>'{srd521,polymorph,cast}')
+      END)
   ORDER BY p.id FOR UPDATE
+), source AS (
+  SELECT p.id, $3 || COALESCE(p.stats#>>'{srd521,polymorph,spell}', 'polymorph') AS spell
+  FROM player_characters p JOIN due USING (id)
 )
 UPDATE player_characters p
 SET stats = (p.stats #- '{srd521,polymorph}')
-      - CASE WHEN p.stats#>>'{srd521_temp_hp,source}' = $3 THEN 'srd521_temp_hp' ELSE '' END
-      - CASE WHEN p.stats#>>'{srd521_temp_hp_offer,source}' = $3 THEN 'srd521_temp_hp_offer' ELSE '' END,
+      - CASE WHEN p.stats#>>'{srd521_temp_hp,source}' = d.spell THEN 'srd521_temp_hp' ELSE '' END
+      - CASE WHEN p.stats#>>'{srd521_temp_hp_offer,source}' = d.spell THEN 'srd521_temp_hp_offer' ELSE '' END,
     updated_at = clock_timestamp()
-FROM due d
+FROM source d
 WHERE p.id = d.id AND p.campaign_id = $1
 RETURNING p.id, p.name`
 
@@ -46,12 +57,17 @@ RETURNING p.id, p.name`
 WITH due AS (
   SELECT n.id FROM npcs n
   WHERE n.campaign_id = $1 AND n.properties ? 'srd521_polymorph' AND (
-    NOT n.alive OR COALESCE(n.hp, 1) <= 0 OR COALESCE((n.properties#>>'{srd521_polymorph,temp_hp}')::int, 0) <= 0
-    OR (n.properties#>>'{srd521_polymorph,until}')::bigint <= $2
-    OR NOT EXISTS (
-      SELECT 1 FROM player_characters c
-      WHERE c.campaign_id = n.campaign_id AND c.status = 'active' AND c.hp > 0
-        AND c.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_polymorph,cast}'))
+    NOT n.alive OR (n.properties#>>'{srd521_polymorph,until}')::bigint <= $2
+    OR CASE COALESCE(n.properties#>>'{srd521_polymorph,spell}', 'polymorph')
+      WHEN 'animal-shapes' THEN NOT EXISTS (
+        SELECT 1 FROM player_characters c
+        WHERE c.campaign_id = n.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', n.properties#>'{srd521_polymorph,cast}')))
+      ELSE COALESCE(n.hp, 1) <= 0 OR COALESCE((n.properties#>>'{srd521_polymorph,temp_hp}')::int, 0) <= 0
+        OR NOT EXISTS (
+          SELECT 1 FROM player_characters c
+          WHERE c.campaign_id = n.campaign_id AND c.status = 'active' AND c.hp > 0
+            AND c.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_polymorph,cast}')
+      END)
   ORDER BY n.id FOR UPDATE
 )
 UPDATE npcs n SET properties = n.properties - 'srd521_polymorph', updated_at = clock_timestamp()
@@ -67,12 +83,36 @@ WHERE c.campaign_id = $1 AND c.stats#>>'{srd521,casting,concentration,spell}' = 
   AND NOT EXISTS (SELECT 1 FROM player_characters p WHERE p.campaign_id = c.campaign_id AND p.stats#>>'{srd521,polymorph,cast}' = c.stats#>>'{srd521,casting,concentration,id}')
   AND NOT EXISTS (SELECT 1 FROM npcs n WHERE n.campaign_id = c.campaign_id AND n.properties#>>'{srd521_polymorph,cast}' = c.stats#>>'{srd521,casting,concentration,id}')`
 
-	// polymorphSource is srd521.PolymorphSource, the source of the Beast's Hit Points in a
-	// character's pool.
-	polymorphSource = "srd-5.2.1:content/spells/polymorph"
+	// Animal Shapes goes on for the creatures that still have the shape it gave them, and
+	// is over with the last one.
+	endShapelessMagicSQL = `
+WITH held AS (
+  SELECT id::text, stats#>>'{srd521,polymorph,cast}' AS cast_id FROM player_characters WHERE campaign_id = $1 AND stats#>'{srd521,polymorph}' IS NOT NULL
+  UNION ALL
+  SELECT id::text, properties#>>'{srd521_polymorph,cast}' FROM npcs WHERE campaign_id = $1 AND properties ? 'srd521_polymorph'
+), kept AS (
+  SELECT c.id, (
+    SELECT jsonb_agg(CASE WHEN m->>'spell' = 'animal-shapes' THEN jsonb_set(m, '{shape,ones}', o.ones) ELSE m END ORDER BY n)
+    FROM jsonb_array_elements(c.stats->'srd521_story_magic') WITH ORDINALITY AS e(m, n)
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(one ORDER BY i) AS ones FROM jsonb_array_elements(m#>'{shape,ones}') WITH ORDINALITY AS x(one, i)
+      WHERE EXISTS (SELECT 1 FROM held h WHERE h.id = one->>'id' AND h.cast_id = m->>'cast_id')) o ON true
+    WHERE m->>'spell' <> 'animal-shapes' OR o.ones IS NOT NULL) AS magic
+  FROM player_characters c
+  WHERE c.campaign_id = $1 AND c.stats->'srd521_story_magic' @> '[{"spell": "animal-shapes"}]'
+)
+UPDATE player_characters c
+SET stats = CASE WHEN k.magic IS NULL THEN c.stats - 'srd521_story_magic' ELSE jsonb_set(c.stats, '{srd521_story_magic}', k.magic) END,
+    updated_at = clock_timestamp()
+FROM kept k
+WHERE c.id = k.id AND k.magic IS DISTINCT FROM c.stats->'srd521_story_magic'`
+
+	// shapeSource and the spell's slug are the source of the shape's Hit Points in a
+	// character's pool (srd521.Polymorphed.Source).
+	shapeSource = "srd-5.2.1:content/spells/"
 )
 
-// ReleasePolymorph makes the Polymorph on one creature run out at once. SettlePolymorphs
+// ReleasePolymorph makes the shape of one creature run out at once. SettlePolymorphs
 // then ends it.
 func ReleasePolymorph(ctx context.Context, database DBTX, campaignID, id uuid.UUID) error {
 	for _, q := range []string{
@@ -86,15 +126,15 @@ func ReleasePolymorph(ctx context.Context, database DBTX, campaignID, id uuid.UU
 	return nil
 }
 
-// SettlePolymorphs gives every creature that a Polymorph no longer holds at campaign
-// second now its own shape back, and returns them by name. A caster whose Polymorph
-// holds nobody stops concentrating on it.
+// SettlePolymorphs gives every creature that its spell no longer holds at campaign
+// second now its own shape back, and returns them by name. A Polymorph or an Animal
+// Shapes that holds nobody any longer is over for its caster.
 func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]EndedShape, error) {
 	var ended []EndedShape
 	for _, q := range []struct {
 		sql  string
 		args []any
-	}{{endCharacterShapesSQL, []any{ToPgUUID(campaignID), now, polymorphSource}}, {endCreatureShapesSQL, []any{ToPgUUID(campaignID), now}}} {
+	}{{endCharacterShapesSQL, []any{ToPgUUID(campaignID), now, shapeSource}}, {endCreatureShapesSQL, []any{ToPgUUID(campaignID), now}}} {
 		rows, err := database.Query(ctx, q.sql, q.args...)
 		if err != nil {
 			return nil, err
@@ -108,6 +148,10 @@ func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, 
 	slices.SortFunc(ended, func(a, b EndedShape) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
 	})
-	_, err := database.Exec(ctx, endShapelessConcentrationSQL, ToPgUUID(campaignID))
-	return ended, err
+	for _, sql := range []string{endShapelessConcentrationSQL, endShapelessMagicSQL} {
+		if _, err := database.Exec(ctx, sql, ToPgUUID(campaignID)); err != nil {
+			return ended, err
+		}
+	}
+	return ended, nil
 }

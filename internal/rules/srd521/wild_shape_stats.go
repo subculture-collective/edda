@@ -13,15 +13,17 @@ import "slices"
 var beastAbilities = []string{"strength", "dexterity", "constitution"}
 
 // applyBeastStatistics projects the form's ability scores, saving throws,
-// skills, Initiative and Passive Perception onto sheet.
-func applyBeastStatistics(sheet *CharacterSheet, m Monster, source string) {
+// skills, Initiative and Passive Perception onto sheet. spell names what gives the
+// form: Wild Shape, or Shapechange, which works the same way.
+func applyBeastStatistics(sheet *CharacterSheet, m Monster, source, spell string) {
+	note := " (" + spell + ")"
 	old := map[string]int{}
 	for _, name := range abilityNames {
 		old[name] = sheet.Abilities[name].Modifier.Value
 	}
 	for _, name := range beastAbilities {
 		a := m.Abilities[abilityKey(name)]
-		sheet.Abilities[name] = Ability{a.Score, derived(term(m.Name+" "+name+" modifier (Wild Shape)", a.Modifier, source))}
+		sheet.Abilities[name] = Ability{a.Score, derived(term(m.Name+" "+name+" modifier"+note, a.Modifier, source))}
 	}
 	// own keeps every term after the ability modifier (proficiency, expertise
 	// and other bonuses) on top of the modifier now in force.
@@ -30,14 +32,14 @@ func applyBeastStatistics(sheet *CharacterSheet, m Monster, source string) {
 		if shift == 0 || len(v.Derivation) == 0 {
 			return v
 		}
-		return derived(append([]Term{term(m.Name+" "+ability+" modifier (Wild Shape)", sheet.Abilities[ability].Modifier.Value, source)}, slices.Clone(v.Derivation[1:])...)...)
+		return derived(append([]Term{term(m.Name+" "+ability+" modifier"+note, sheet.Abilities[ability].Modifier.Value, source)}, slices.Clone(v.Derivation[1:])...)...)
 	}
 	// higher replaces v by the Beast's printed modifier when that is higher.
 	higher := func(v Value, printed int, label string) Value {
 		if printed <= v.Value {
 			return v
 		}
-		return derived(term(m.Name+" "+label+" (Wild Shape)", printed, source))
+		return derived(term(m.Name+" "+label+note, printed, source))
 	}
 	for _, name := range abilityNames {
 		save := own(sheet.Saves[name], name)
@@ -56,12 +58,12 @@ func applyBeastStatistics(sheet *CharacterSheet, m Monster, source string) {
 	}
 	if shift := sheet.Skills["perception"].Value - perception.Value; shift != 0 {
 		pp := sheet.PassivePerception
-		pp.Value = derived(append(slices.Clone(pp.Derivation), term(m.Name+" Wisdom (Perception) modifier change (Wild Shape)", shift, source))...)
+		pp.Value = derived(append(slices.Clone(pp.Derivation), term(m.Name+" Wisdom (Perception) modifier change"+note, shift, source))...)
 		sheet.PassivePerception = pp
 	}
 	if shift := sheet.Abilities["dexterity"].Modifier.Value - old["dexterity"]; shift != 0 {
 		init := sheet.Defenses["initiative"]
-		sheet.Defenses["initiative"] = derived(append(slices.Clone(init.Derivation), term(m.Name+" Dexterity modifier change (Wild Shape)", shift, source))...)
+		sheet.Defenses["initiative"] = derived(append(slices.Clone(init.Derivation), term(m.Name+" Dexterity modifier change"+note, shift, source))...)
 	}
 }
 

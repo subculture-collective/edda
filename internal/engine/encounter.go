@@ -42,18 +42,19 @@ func defendingSheet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	return sheet, game.ApplyFaithAC(ctx, tx, campaignID, actorID, now, sheet)
 }
 
-// wornImmunity names the worn item that makes a player character immune to a
-// damage type or a condition, or "".
-func wornImmunity(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, to string) (string, error) {
+// wornImmunity names the worn item or the shape that makes a player character immune
+// to a damage type or a condition, and its source, or "".
+func wornImmunity(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, to string) (name, source string, err error) {
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&stats); err != nil {
-		return "", err
+		return "", "", err
 	}
 	now, err := game.ReadSpellClock(ctx, tx, campaignID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return srd521.WornImmunity(stats, to, now), nil
+	name, source = srd521.WornImmunity(stats, to, now)
+	return name, source, nil
 }
 
 // playerSheet projects the player character from what the transaction has saved.
@@ -1004,7 +1005,7 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	}
 	weapon, form := uuid.Nil, ""
 	if player.Shape != nil {
-		// A Beast answers with its own attack.
+		// A creature in another shape answers with that shape's attack.
 		var stats []byte
 		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats); err != nil {
 			return false, err
@@ -1060,7 +1061,7 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
 		return false, nil
 	}
-	// A Beast has none of these Reactions.
+	// A creature in another shape has none of these Reactions.
 	if player.Shape != nil {
 		return false, nil
 	}

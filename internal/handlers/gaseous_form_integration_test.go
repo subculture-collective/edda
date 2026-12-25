@@ -92,7 +92,7 @@ func TestIntegrationGaseousForm(t *testing.T) {
 	f.rollsBack(req, nil, actionStages...)
 	req, result := f.races(req)
 	f.replays(req, result)
-	if r := receiptAs[srd521.GaseousFormReceipt](t, result); r.Potion || !strings.Contains(r.Reason, "takes its own shape again") {
+	if r := receiptAs[srd521.OwnShapeReceipt](t, result); r.Potion || !strings.Contains(r.Reason, "takes its own shape again") {
 		t.Fatalf("left: %+v", r)
 	}
 	if s := e.sheetOf(e.bram); !falling() || s.FlySpeed != 0 || s.SpeedFeet() != speed || hasCapability(s, srd521.GaseousFormSpell) {
@@ -173,7 +173,7 @@ func TestIntegrationPotionOfGaseousForm(t *testing.T) {
 	if !p.Available || p.Costs[0].ResourceID != "bonus-action" {
 		t.Fatalf("leaving: %+v", p)
 	}
-	left := receiptAs[srd521.GaseousFormReceipt](t, f.roll(f.request(p, uuid.Nil)))
+	left := receiptAs[srd521.OwnShapeReceipt](t, f.roll(f.request(p, uuid.Nil)))
 	if e := f.encounter(); !left.Potion || f.livePotions() != 0 || e.Budget.BonusAction || !e.Budget.Action || e.Budget.Movement != 30 {
 		t.Fatalf("left: %+v, %d live, %+v", left, f.livePotions(), e.Budget)
 	}

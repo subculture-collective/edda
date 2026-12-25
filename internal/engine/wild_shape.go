@@ -54,22 +54,8 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 			return nil, err
 		}
 		if r.Equipment == srd521.EquipmentFall {
-			// Each equipped item falls in the Druid's space: unequipped, still
-			// the Druid's. A weapon let go of loses its Shillelagh and its Sacred Weapon.
-			rows, err := tx.Query(ctx, `UPDATE items SET equipped=false,properties=properties-'`+srd521.ShillelaghKey+`'-'`+srd521.SacredWeaponKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND equipped RETURNING id::text`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID))
-			if err != nil {
-				return nil, err
-			}
-			for rows.Next() {
-				var id string
-				if err := rows.Scan(&id); err != nil {
-					rows.Close()
-					return nil, err
-				}
-				r.Fallen = append(r.Fallen, id)
-			}
-			rows.Close()
-			if err := rows.Err(); err != nil {
+			var err error
+			if r.Fallen, err = dropGear(ctx, tx, campaignID, pc.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -86,12 +72,23 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, features, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
 		return nil, err
 	}
-	if r.Equipment == srd521.EquipmentFall {
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,armor}','"none"'::jsonb),'{srd521,shield}','false'::jsonb) WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
-			return nil, err
-		}
-	}
 	return r, nil
+}
+
+// dropGear makes everything a character has equipped fall in its space: unequipped, and
+// still the character's. A weapon let go of loses its Shillelagh and its Sacred Weapon.
+// It returns the items.
+func dropGear(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID) ([]string, error) {
+	rows, err := tx.Query(ctx, `UPDATE items SET equipped=false,properties=properties-'`+srd521.ShillelaghKey+`'-'`+srd521.SacredWeaponKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND equipped RETURNING id::text`, db.ToPgUUID(campaignID), db.ToPgUUID(id))
+	if err != nil {
+		return nil, err
+	}
+	fallen, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,armor}','"none"'::jsonb),'{srd521,shield}','false'::jsonb) WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(id), db.ToPgUUID(campaignID))
+	return fallen, err
 }
 
 // wildShapeNarrative describes a confirmed form change.

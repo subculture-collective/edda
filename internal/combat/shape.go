@@ -59,7 +59,7 @@ func (e *Encounter) BodyOf(id uuid.UUID) *srd521.CreatureForm {
 	if a.Shape == nil {
 		return nil
 	}
-	f, err := srd521.BeastFormRecord(a.Shape.Form)
+	f, err := srd521.ShapeFormRecord(a.Shape.Form)
 	if err != nil {
 		return nil
 	}
@@ -247,6 +247,6 @@ func (a *EncounterActor) agile() bool {
 	if a.Shape == nil {
 		return false
 	}
-	f, err := srd521.BeastFormRecord(a.Shape.Form)
+	f, err := srd521.ShapeFormRecord(a.Shape.Form)
 	return err == nil && f.Elusive(a.WalkBeforeFlight > 0)
 }

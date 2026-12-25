@@ -208,13 +208,19 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if wards.MindBlank != "" && hasType("psychic") {
 		immune = append(immune, srd521.PsychicImmunity(dropType("psychic")))
 	}
-	if hasType("poison") {
-		item, err := wornImmunity(ctx, tx, campaignID, actorID, "poison")
+	for _, p := range append([]srd521.DamagePart{part}, extra...) {
+		if p.Amount == 0 || !hasType(p.Type) {
+			continue
+		}
+		name, source, err := wornImmunity(ctx, tx, campaignID, actorID, p.Type)
 		if err != nil {
 			return nil, err
 		}
-		if item != "" {
-			immune = append(immune, srd521.ItemImmunity(item, "poison", dropType("poison")))
+		if name == "" {
+			continue
+		}
+		if lost := dropType(p.Type); lost > 0 {
+			immune = append(immune, srd521.ItemImmunity(name, source, p.Type, lost))
 		}
 	}
 	if hasType("thunder") {
@@ -357,6 +363,9 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if err != nil {
 		return nil, err
 	}
+	if !shared {
+		damage, resisted = srd521.ShapeVulnerability(game.CharacterShape(stats), damage, resisted, parts)
+	}
 	resisted = srd521.WithReduction(srd521.WithWarmth(resisted, warmed, damage), reduction, damage)
 	for _, i := range immune {
 		if resisted == nil {
@@ -375,7 +384,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		if err := saveTempHP(ctx, tx, campaignID, actorID, pool); err != nil {
 			return nil, err
 		}
-		// With the last of them a Beast's shape ends, before the rest of the damage.
+		// With the last of them a Polymorph ends, before the rest of the damage.
 		if (pool == nil || pool.Amount == 0) && game.InBeastShape(stats) {
 			if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
 				return nil, err

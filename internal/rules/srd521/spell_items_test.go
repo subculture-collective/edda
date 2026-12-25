@@ -64,6 +64,9 @@ func TestChargedItemsMatchTheCatalogue(t *testing.T) {
 			if power.RangeFeet != p.RangeFeet || afflictions[WandOfParalysisID].Seconds != 60*p.DurationMinutes || afflictions[WandOfParalysisID].Ability != p.SaveAbility {
 				t.Errorf("paralysis: %+v %+v", power, p)
 			}
+		case d.Polymorph != nil:
+			p := d.Polymorph
+			records[f.ID] = source{p.MaxCharges, p.SaveDC, p.Recharge.Dice.Sides, p.Recharge.Bonus, p.LastCharge.DieSides, p.LastCharge.DestroyedOn, len(p.AttunementByAnyOf) > 0, single(p.Spell, p.ChargeCost), 0}
 		case d.Web != nil:
 			p := d.Web
 			records[f.ID] = source{p.MaxCharges, p.SaveDC, p.Recharge.Dice.Sides, p.Recharge.Bonus, p.LastCharge.DieSides, p.LastCharge.DestroyedOn, len(p.AttunementByAnyOf) > 0, single(p.Spell, p.ChargeCost), 0}
@@ -513,6 +516,7 @@ func TestSpellItemSpells(t *testing.T) {
 		{chargedWand(WandOfBindingID, 4), "hold-person:2"},
 		{chargedWand(WandOfFearID, 2), "command:1"},
 		{chargedWand(WandOfParalysisID, 1), "wand-of-paralysis:"},
+		{chargedWand(WandOfPolymorphID, 3), "polymorph:4"},
 	} {
 		if got := list(tc.item); got != tc.want {
 			t.Errorf("%s with %d: %q, want %q", tc.item.ID, *tc.item.Charges, got, tc.want)

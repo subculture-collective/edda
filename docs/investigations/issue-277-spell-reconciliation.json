@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 257,
-   "unavailable": 21,
+   "supported": 259,
+   "unavailable": 19,
    "partial": 61
   },
   "mechanic_keys": {
-   "unavailable": 102,
-   "supported": 794,
+   "unavailable": 90,
+   "supported": 806,
    "partial": 224
   }
  },
@@ -690,11 +690,9 @@
     "srd-5.2.1:content/spells/conjure-celestial",
     "srd-5.2.1:content/spells/conjure-fey",
     "srd-5.2.1:content/spells/planar-ally",
-    "srd-5.2.1:content/spells/giant-insect",
-    "srd-5.2.1:content/spells/animal-shapes"
+    "srd-5.2.1:content/spells/giant-insect"
    ],
    "pages": [
-    108,
     118,
     135,
     152
@@ -985,13 +983,39 @@
     "action.bonus-end-transformation",
     "equipment.melds-into-form"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F08",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/shape_spells.go:ShapeReason",
+     "internal/rules/srd521/shape_spells.go:ShapeNamed",
+     "internal/rules/srd521/shape_spells.go:shapeUses",
+     "internal/rules/srd521/polymorph.go:applyPolymorph",
+     "internal/rules/srd521/polymorph.go:applyShapeStatistics",
+     "internal/rules/srd521/polymorph.go:ShapeFormRecord",
+     "internal/game/shape_spells.go:prepareShapes",
+     "internal/game/shape_spells.go:StoryPlan.shapeRules",
+     "internal/engine/shape_spells.go:castShapes",
+     "internal/engine/shape_spells.go:giveShapes",
+     "internal/engine/shape_spells.go:shiftShapes",
+     "internal/combat/shape.go:Encounter.TakeShape",
+     "internal/db/polymorphs.go:SettlePolymorphs",
+     "internal/game/shape_spells.go:animalShapeTargets",
+     "internal/game/shape_spells.go:sceneBuilder.animalShapes",
+     "internal/game/shape_spells.go:prepareEndAnimalShape",
+     "internal/engine/shape_spells.go:leaveAnimalShape"
+    ],
+    "tests": [
+     "internal/rules/srd521/shape_spells_test.go:TestShapeSpellLimits",
+     "internal/rules/srd521/shape_spells_test.go:TestShapeSpellSheets",
+     "internal/rules/srd521/shape_spells_test.go:TestAnimalShapesKeepsACreaturesMind",
+     "internal/game/shape_spells_test.go:TestShapeReason"
+    ],
+    "integration": [
+     "internal/handlers/shape_spells_integration_test.go:TestIntegrationAnimalShapes",
+     "internal/handlers/shape_spells_integration_test.go:TestIntegrationAnimalShapesInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 108
   },
   {
@@ -9558,25 +9582,39 @@
     "transformation.retained-statistics",
     "transformation.equipment-choice"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1968,
-     "tracker": 2153
-    },
-    {
-     "issue": 1969,
-     "tracker": 2153
-    },
-    {
-     "issue": 1970,
-     "tracker": 2153
-    },
-    {
-     "issue": 1971,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/shape_spells.go:ShapeReason",
+     "internal/rules/srd521/shape_spells.go:ShapeNamed",
+     "internal/rules/srd521/shape_spells.go:shapeUses",
+     "internal/rules/srd521/polymorph.go:applyPolymorph",
+     "internal/rules/srd521/polymorph.go:applyShapeStatistics",
+     "internal/rules/srd521/polymorph.go:ShapeFormRecord",
+     "internal/game/shape_spells.go:prepareShapes",
+     "internal/game/shape_spells.go:StoryPlan.shapeRules",
+     "internal/engine/shape_spells.go:castShapes",
+     "internal/engine/shape_spells.go:giveShapes",
+     "internal/engine/shape_spells.go:shiftShapes",
+     "internal/combat/shape.go:Encounter.TakeShape",
+     "internal/db/polymorphs.go:SettlePolymorphs",
+     "internal/rules/srd521/polymorph.go:keepSpells",
+     "internal/rules/srd521/polymorph.go:GearAway",
+     "internal/game/shape_spells.go:shapesSeen",
+     "internal/game/shape_spells.go:sceneBuilder.shapechange"
+    ],
+    "tests": [
+     "internal/rules/srd521/shape_spells_test.go:TestShapeSpellLimits",
+     "internal/rules/srd521/shape_spells_test.go:TestShapeSpellSheets",
+     "internal/rules/srd521/shape_spells_test.go:TestShapechangedCasterNeedsASlot",
+     "internal/game/shape_spells_test.go:TestShapeReason"
+    ],
+    "integration": [
+     "internal/handlers/shape_spells_integration_test.go:TestIntegrationShapechangeInAFight",
+     "internal/handlers/shape_spells_integration_test.go:TestIntegrationShapechangeAgain"
+    ]
+   },
+   "status": "supported",
    "source_page": 161
   },
   {
@@ -11768,13 +11806,11 @@
    ]
   },
   "action.bonus-end-transformation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "action.bonus-switch-sense": {
    "status": "supported",
@@ -11842,13 +11878,11 @@
    "owners": []
   },
   "action.magic-retransform": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "action.sunbeam-new-line": {
    "status": "supported",
@@ -13357,10 +13391,6 @@
     1949,
     "F06",
     1959,
-    1968,
-    1969,
-    1970,
-    1971,
     1400,
     1972,
     1973,
@@ -13610,10 +13640,6 @@
     1369,
     1370,
     1371,
-    1968,
-    1969,
-    1970,
-    1971,
     1080,
     1400,
     1437,
@@ -16696,13 +16722,11 @@
    "owners": []
   },
   "equipment.melds-into-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "equipment.none-transferred": {
    "status": "supported",
@@ -16770,22 +16794,18 @@
    "owners": []
   },
   "form.animal-shapes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "form.beast-statistics-replacement": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "growth.plant-growth-enrichment": {
    "status": "partial",
@@ -16952,13 +16972,11 @@
    "owners": []
   },
   "hit-points.temporary-first-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "ignite.flammable-objects": {
    "status": "supported",
@@ -20468,13 +20486,11 @@
    ]
   },
   "target.visible-willing-creatures": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "animal-shapes"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "target.willing-creature-or-unattended-object": {
    "status": "supported",
@@ -20570,16 +20586,11 @@
    "owners": []
   },
   "temporary-hp.first-shapechange-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shapechange"
    ],
-   "owners": [
-    1968,
-    1969,
-    1970,
-    1971
-   ]
+   "owners": []
   },
   "terrain.conjure-minor-elementals-difficult": {
    "status": "partial",
@@ -20762,28 +20773,18 @@
    "owners": []
   },
   "transformation.eligible-seen-cr-excluding-construct-undead": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shapechange"
    ],
-   "owners": [
-    1968,
-    1969,
-    1970,
-    1971
-   ]
+   "owners": []
   },
   "transformation.equipment-choice": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shapechange"
    ],
-   "owners": [
-    1968,
-    1969,
-    1970,
-    1971
-   ]
+   "owners": []
   },
   "transformation.gaseous-form": {
    "status": "supported",
@@ -20814,28 +20815,18 @@
    "owners": []
   },
   "transformation.retained-statistics": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shapechange"
    ],
-   "owners": [
-    1968,
-    1969,
-    1970,
-    1971
-   ]
+   "owners": []
   },
   "transformation.shapechange": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shapechange"
    ],
-   "owners": [
-    1968,
-    1969,
-    1970,
-    1971
-   ]
+   "owners": []
   },
   "transformation.true-polymorph": {
    "status": "unavailable",

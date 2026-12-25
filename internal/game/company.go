@@ -138,9 +138,6 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 			return nil, err
 		}
 		facts.own = own
-		if shape != nil {
-			facts.shape = shape.Cast
-		}
 		out[id] = facts
 	}
 	return out, living.Err()
