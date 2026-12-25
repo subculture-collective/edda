@@ -394,7 +394,7 @@ func TestIntegrationListSpellsByClass(t *testing.T) {
 			{entry: "spiritual-weapon", slot: 2},
 		}},
 		{"druid", 8, []sceneCase{
-			{entry: "call-lightning", slot: 3, values: game.SceneAnswers{"inside": {"Bones"}}},
+			{entry: "call-lightning", slot: 3, values: game.SceneAnswers{"inside": {"Bones"}, "storm": {"no"}}},
 			{entry: "wall-of-fire", slot: 4, values: game.SceneAnswers{"inside": {"Bones"}, "size_feet": {"60"}, "near": {"Rattle"}}},
 			{entry: "wall-of-thorns", slot: 6, values: game.SceneAnswers{"inside": {"Bones"}, "size_feet": {"60"}}},
 			{entry: "incendiary-cloud", slot: 8, values: game.SceneAnswers{"inside": {"Bones"}}},
