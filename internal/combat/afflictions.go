@@ -321,9 +321,9 @@ func (e *Encounter) TakeOrder(id uuid.UUID) (string, uuid.UUID) {
 const healBlock = "chill-touch-no-healing"
 
 // BlockHealing stops target regaining Hit Points until the end of caster's next
-// turn.
-func (e *Encounter) BlockHealing(target, caster uuid.UUID) {
-	e.AddTimed(TimedCondition{HolderID: target, InstanceID: healBlock, Source: srd521.ChillTouchSource, EndsOn: caster, SkipApplied: true})
+// turn. hit says that the current turn is the one that the spell was cast on.
+func (e *Encounter) BlockHealing(target, caster uuid.UUID, hit bool) {
+	e.AddTimed(TimedCondition{HolderID: target, InstanceID: healBlock, Source: srd521.ChillTouchSource, EndsOn: caster, SkipApplied: hit})
 }
 
 // HealingBlocked reports a creature a Chill Touch, a Sword of Wounding or a Mummy

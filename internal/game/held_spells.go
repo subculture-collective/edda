@@ -467,10 +467,10 @@ func InFight(encounter *combat.Encounter, cast uuid.UUID) bool {
 		slices.ContainsFunc(encounter.TurnEffects, func(t combat.TurnEffect) bool { return t.ID == cast.String() }))
 }
 
-// releaseHeld lets one creature go from a spell that holds several, when which
-// names only that one. It reports whether it did.
+// releaseHeld lets one creature go from a spell that holds several, or that goes on
+// without it, when which names only that one. It reports whether it did.
 func (m *StoryMagic) releaseHeld(which string) *HeldOne {
-	if len(m.Held) < 2 || which == "" {
+	if which == "" || len(m.Held) < 2 && !srd521.HoldsInZone(m.Spell) {
 		return nil
 	}
 	for i, one := range m.Held {

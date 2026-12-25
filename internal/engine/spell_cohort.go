@@ -1495,8 +1495,12 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 			entry.Outcome = onlyRepaired
 			return entry, err
 		}
-		if encounter.HealingBlocked(t.ID) {
-			entry.Outcome = "can't regain Hit Points until the end of the caster's next turn"
+		blocked, err := cannotHeal(ctx, tx, campaignID, t.ID, encounter)
+		if err != nil {
+			return entry, err
+		}
+		if blocked {
+			entry.Outcome = stillHurt
 			return entry, nil
 		}
 		tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=LEAST($1,hp+$2),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND alive`, t.MaxHP, total, t.ID, campaignID)
@@ -1609,7 +1613,7 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		}
 		restored := entry.HPAfter != nil && entry.HPBefore != nil && *entry.HPAfter > *entry.HPBefore
 		if t.Kind == "creature" {
-			restored = t.HP < t.MaxHP && !encounter.HealingBlocked(t.ID) && entry.Outcome != onlyRepaired
+			restored = t.HP < t.MaxHP && entry.Outcome != stillHurt && entry.Outcome != onlyRepaired
 		}
 		if extra > 0 && restored {
 			entry.Outcome += fmt.Sprintf("; Disciple of Life adds %d", extra)

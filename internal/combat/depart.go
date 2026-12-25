@@ -40,7 +40,7 @@ func (a Affliction) calms() bool {
 		// It has failed the second save.
 		return a.Ability == ""
 	}
-	return a.Choice != srd521.PrisonChains && srd521.IsHeldSpell(a.Spell)
+	return a.Choice != srd521.PrisonChains && srd521.IsHeldSpell(a.Spell) && !srd521.IsAfterEffect(a.Spell)
 }
 
 // AtPeace reports a fight in which every foe left standing is calmed by a spell of

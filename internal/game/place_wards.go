@@ -254,6 +254,36 @@ func EndWardHolds(ctx context.Context, database statedb.DBTX, campaign, cast uui
 	return nil
 }
 
+// EndHolds takes away the conditions that a lasting spell gave the characters in held.
+func EndHolds(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, m StoryMagic, held []HeldOne) error {
+	if m.Ward != nil {
+		return EndWardHolds(ctx, database, campaign, m.Cast, held)
+	}
+	instance, ok := srd521.HeldInstance(m.Spell, m.Choice, m.Cast.String(), "")
+	for _, one := range held {
+		if !ok || !one.Character {
+			continue
+		}
+		if err := endInstance(ctx, database, campaign, one.ID, instance.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// EndLooseHolds frees the characters outside a fight whom the area of a Web, an Entangle
+// or a Black Tentacles still holds although nobody concentrates on that casting any more.
+func EndLooseHolds(ctx context.Context, database statedb.DBTX, campaign uuid.UUID) error {
+	if _, err := database.Exec(ctx, `UPDATE player_characters p SET stats=jsonb_set(p.stats,'{srd521_conditions,instances}',(
+		SELECT COALESCE(jsonb_agg(i.value ORDER BY i.n),'[]'::jsonb) FROM jsonb_array_elements(p.stats#>'{srd521_conditions,instances}') WITH ORDINALITY i(value,n)
+		WHERE NOT i.value->>'source'=ANY($2) OR EXISTS(SELECT 1 FROM player_characters c WHERE c.campaign_id=$1 AND c.stats#>>'{srd521,casting,concentration,id}'=split_part(i.value->>'id',':',2)))),updated_at=clock_timestamp()
+		WHERE p.campaign_id=$1 AND EXISTS(SELECT 1 FROM jsonb_path_query(p.stats,'$.srd521_conditions.instances[*]') i WHERE i->>'source'=ANY($2)
+		AND NOT EXISTS(SELECT 1 FROM player_characters c WHERE c.campaign_id=$1 AND c.stats#>>'{srd521,casting,concentration,id}'=split_part(i->>'id',':',2)))`, campaign, srd521.ZoneHoldSources()); err != nil {
+		return fmt.Errorf("free the characters an area held: %w", err)
+	}
+	return nil
+}
+
 // endInstance takes one condition away from a character.
 func endInstance(ctx context.Context, database statedb.DBTX, campaign, character uuid.UUID, instance string) error {
 	if _, err := database.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions,instances}',(SELECT COALESCE(jsonb_agg(i.value ORDER BY i.n),'[]'::jsonb) FROM jsonb_array_elements(stats#>'{srd521_conditions,instances}') WITH ORDINALITY i(value,n) WHERE i.value->>'id'<>$3)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND jsonb_typeof(stats#>'{srd521_conditions,instances}')='array'`, character, campaign, instance); err != nil {

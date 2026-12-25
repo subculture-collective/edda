@@ -918,18 +918,23 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if attack.SpellBonus != 0 {
 		outcome += fmt.Sprintf(" (%+d is added to this damage roll)", attack.SpellBonus)
 	}
-	switch spell.ID {
+	rides := spell.ID
+	if srd521.IsAfterEffect(spell.ID) && !activeEncounter(encounter) {
+		rides = ""
+		if !h.Killed {
+			after, err := leaves(ctx, tx, campaignID, pc, spell.ID, t, r, request.ActionID, 0, dice)
+			if err != nil {
+				return nil, err
+			}
+			outcome += "; " + after
+		}
+	}
+	switch rides {
 	case srd521.RayOfFrostSpell:
-		if actor != nil {
-			encounter.Slow(t.ID, pc.ID, srd521.RayOfFrostSlowFeet)
-			outcome += "; its Speed is reduced by 10 feet until the start of your next turn"
-		} else {
-			outcome += "; its Speed is reduced by 10 feet until the start of your next turn (no turn order is tracked outside encounters)"
-		}
+		encounter.Slow(t.ID, pc.ID, srd521.RayOfFrostSlowFeet)
+		outcome += "; its Speed is reduced by 10 feet until the start of your next turn"
 	case srd521.ShockingGraspSpell:
-		if actor != nil {
-			encounter.DenyOpportunity(t.ID)
-		}
+		encounter.DenyOpportunity(t.ID)
 		outcome += "; it can't make Opportunity Attacks until the start of its next turn"
 	case srd521.GuidingBoltSpell:
 		outcome += guidingBoltRider(encounter, pc, t, request)
@@ -951,12 +956,8 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		}
 		outcome += fmt.Sprintf("; %s %s", pc.Name, heal.Outcome)
 	case srd521.ChillTouchSpell:
-		if actor != nil && activeEncounter(encounter) {
-			encounter.BlockHealing(t.ID, pc.ID)
-			outcome += "; " + srd521.ChillTouchBlocksHealing
-		} else {
-			outcome += "; " + srd521.ChillTouchBlocksHealing + " (no turn order is tracked outside encounters)"
-		}
+		encounter.BlockHealing(t.ID, pc.ID, true)
+		outcome += "; " + srd521.ChillTouchBlocksHealing
 	case srd521.ConjureFeySpell:
 		if h.Killed {
 			break
@@ -967,21 +968,16 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		}
 		outcome += fear
 	case srd521.RayOfSicknessSpell:
-		switch {
-		case actor == nil || !activeEncounter(encounter):
-			outcome += "; it has the Poisoned condition until the end of your next turn (no turn order is tracked outside encounters)"
-		default:
-			instance := srd521.ConditionInstance{ID: "ray-of-sickness:" + request.ActionID.String(), Condition: srd521.ConditionPoisoned, Source: srd521.RayOfSicknessSource}
-			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
-			if err != nil {
-				return nil, err
-			}
-			if applied.Applied {
-				encounter.AddTimed(combat.TimedCondition{HolderID: t.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: pc.ID, SkipApplied: true})
-				outcome += "; it has the Poisoned condition until the end of your next turn"
-			} else {
-				outcome += "; it is immune to the Poisoned condition"
-			}
+		instance, _ := srd521.HeldInstance(spell.ID, "", request.ActionID.String(), "")
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+		if err != nil {
+			return nil, err
+		}
+		if applied.Applied {
+			encounter.AddTimed(combat.TimedCondition{HolderID: t.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: pc.ID, SkipApplied: true})
+			outcome += "; it has the Poisoned condition until the end of your next turn"
+		} else {
+			outcome += "; it is immune to the Poisoned condition"
 		}
 	}
 	if attack.Outcome != "miss" && h.Taken > 0 && spared == nil {
@@ -1187,15 +1183,22 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 			}
 			outcome += later
-			if !ok && area.Effect == srd521.EffectWeird && !h.Killed {
-				outcome += applyWeird(ctx, tx, campaignID, pc, t, encounter, request, dc, dice)
-			}
-			if !ok && area.Lasting {
-				note, err := applyTentacles(ctx, tx, campaignID, t, encounter, request.ActionID.String(), dice)
+			if !ok && area.Later != nil && later == "" && !h.Killed {
+				note, err := laterAtOnce(ctx, tx, campaignID, t.ID, saver.Character, area.Later, h, source, encounter, dice)
 				if err != nil {
 					return err
 				}
 				outcome += note
+			}
+			if !ok && area.Effect == srd521.EffectWeird && !h.Killed {
+				outcome += applyWeird(ctx, tx, campaignID, pc, t, encounter, request, dc, dice)
+			}
+			if !ok && area.Lasting && !h.Killed {
+				note, err := restrain(ctx, tx, campaignID, pc, spell.ID, t, encounter, r, dc, dice)
+				if err != nil {
+					return err
+				}
+				outcome += "; " + note
 			}
 			if !ok && area.PushFeet > 0 && !h.Killed {
 				outcome += "; it " + blownBack(encounter, t.ID, area.PushFeet)
@@ -1207,8 +1210,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 				outcome += note
 			}
-			if !ok && area.ConditionSeconds > 0 {
-				note, err := applyLastingAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, dc, dice)
+			if !ok && area.ConditionSeconds > 0 && !h.Killed {
+				note, err := applyLastingAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, r, dc, dice)
 				if err != nil {
 					return err
 				}
@@ -1246,6 +1249,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		if !lasts {
 			broke, r.After = r.After.Spell == spell.ID, nil
+			// Nothing holds whom the area caught before that.
+			if broke && area.Lasting && activeEncounter(encounter) {
+				encounter.EndSource(area.Source)
+			}
 		}
 	}
 	for i := range r.Results {
@@ -1472,6 +1479,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
 	}
 	if !activeEncounter(encounter) {
+		if spell.ID == srd521.IceStormSpell {
+			return hails(ctx, tx, campaignID, pc, request.ActionID, r)
+		}
 		return nil
 	}
 	members := ruledMembers(encounter, ruled.Ruling)
@@ -1607,16 +1617,10 @@ func endConcentrationEffects(e *combat.Encounter) {
 // ends or the creature frees itself. The ground is Difficult Terrain through the
 // zone the cast starts.
 func confirmEntangle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, ruled *game.CohortArea, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
-	if !activeEncounter(encounter) {
-		return ErrActionRefresh
-	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Entangle", Outcome: fmt.Sprintf("grasping plants turn the ruled 20-foot square into Difficult Terrain for up to 1 minute; a creature in it, other than you, saves or is Restrained; ruled in it: %s", ruled.Names())})
 	for _, t := range ruled.Creatures {
 		if t.ID == pc.ID {
 			continue
-		}
-		if encounterActor(encounter, t.ID) == nil {
-			return ErrActionRefresh
 		}
 		saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "strength", "none", dc, encounter)
 		if err != nil {
@@ -1630,20 +1634,11 @@ func confirmEntangle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(true, "strength") + ": it is not restrained"})
 			continue
 		}
-		instance := srd521.ConditionInstance{ID: "entangle:" + request.ActionID.String(), Condition: srd521.ConditionRestrained, Source: srd521.EntangleSource}
-		applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
+		note, err := restrain(ctx, tx, campaignID, pc, srd521.EntangleSpell, t, encounter, r, dc, dice)
 		if err != nil {
 			return err
 		}
-		outcome := saveWord(false, "strength")
-		if applied.Applied {
-			if encounter.Active().ID == t.ID {
-				encounter.StopIfPinned()
-			}
-			outcome += ": it has the Restrained condition until the spell ends or it frees itself with a Strength (Athletics) check"
-		} else {
-			outcome += ": it is immune to the Restrained condition"
-		}
+		outcome := saveWord(false, "strength") + ": " + note
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
 	return nil

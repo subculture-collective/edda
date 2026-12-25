@@ -97,7 +97,7 @@ func (q *quake) shakes(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	broken, err := q.distracts(ctx, id, player)
+	broken, err := q.distracts(ctx, id, player, srd521.ConcentrationEarthquake)
 	if err != nil {
 		return err
 	}
@@ -129,9 +129,9 @@ func (q *quake) fells(ctx context.Context, id uuid.UUID, player bool) (string, e
 	return "falls Prone", nil
 }
 
-// distracts breaks the Concentration of a creature, with no saving throw. It returns the
-// words that follow.
-func (q *quake) distracts(ctx context.Context, id uuid.UUID, player bool) (string, error) {
+// distracts breaks the Concentration of a creature, with no saving throw, through this
+// event. It returns the words that follow.
+func (q *quake) distracts(ctx context.Context, id uuid.UUID, player bool, event string) (string, error) {
 	if !player {
 		if !activeEncounter(q.encounter) {
 			return "", nil
@@ -146,7 +146,7 @@ func (q *quake) distracts(ctx context.Context, id uuid.UUID, player bool) (strin
 	if err := q.tx.QueryRow(ctx, `SELECT hp FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, q.campaign).Scan(&hp); err != nil {
 		return "", err
 	}
-	effects, err := applyConcentrationEvents(ctx, q.tx, q.campaign, id, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationEarthquake}}, q.encounter, q.dice)
+	effects, err := applyConcentrationEvents(ctx, q.tx, q.campaign, id, hp, []srd521.ConcentrationEvent{{Kind: event}}, q.encounter, q.dice)
 	if err != nil || len(effects) == 0 {
 		return "", err
 	}
@@ -424,11 +424,24 @@ func (r *emanationRun) climbsOut(ctx context.Context, encounter *combat.Encounte
 // check to get free. It reports that the creature took it. One that can't succeed does
 // something else.
 func (r *emanationRun) digsOut(ctx context.Context, encounter *combat.Encounter) (bool, error) {
-	held, creature := encounter.Trapped(), encounter.Active()
-	if held == nil || !encounter.Budget.Action {
+	held := encounter.Trapped()
+	if held == nil {
 		return false, nil
 	}
-	dc := srd521.TrappedDC(*held)
+	if held.Source == srd521.IceSource {
+		return r.breaksFree(ctx, encounter, *held, srd521.TrappedDC(*held), srd521.FreezingSphereSpell, "break out of the ice", "breaks out of the ice")
+	}
+	return r.breaksFree(ctx, encounter, *held, srd521.TrappedDC(*held), srd521.EarthquakeSpell, "dig itself out of the rubble", "digs itself out of the rubble")
+}
+
+// breaksFree is the active creature's action to get out of what holds it with a Strength
+// (Athletics) check: it tries to do something, and does it. It reports that the creature
+// took the action. One that can't succeed does something else.
+func (r *emanationRun) breaksFree(ctx context.Context, encounter *combat.Encounter, held srd521.ConditionInstance, dc int, spell, tries, does string) (bool, error) {
+	creature := encounter.Active()
+	if !encounter.Budget.Action {
+		return false, nil
+	}
 	modifier, known := game.FoeCheckModifier(encounter, creature.ID, "athletics", "str")
 	if !known || modifier+20 < dc {
 		return false, nil
@@ -441,10 +454,6 @@ func (r *emanationRun) digsOut(ctx context.Context, encounter *combat.Encounter)
 	free, err := srd521.AreaSave{DC: dc, Modifier: modifier, Advantage: encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return false, err
-	}
-	spell, tries, does := srd521.EarthquakeSpell, "dig itself out of the rubble", "digs itself out of the rubble"
-	if held.Source == srd521.IceSource {
-		spell, tries, does = srd521.FreezingSphereSpell, "break out of the ice", "breaks out of the ice"
 	}
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: strings.TrimPrefix(held.ID, srd521.EscapableInstancePrefix(held.Source)), Spell: spell, CreatureID: creature.ID.String(), Creature: creature.Name, Trigger: "action", Success: free, SourceIDs: []string{srd521.SourceID(spell)}}
 	receipt.Reason = creature.Name + " takes its action to " + tries + " with a Strength (Athletics) check and fails."

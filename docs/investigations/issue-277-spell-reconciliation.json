@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 288,
+   "supported": 298,
    "unavailable": 5,
-   "partial": 46
+   "partial": 36
   },
   "mechanic_keys": {
    "unavailable": 30,
-   "supported": 924,
-   "partial": 166
+   "supported": 956,
+   "partial": 134
   }
  },
  "deduplication": {
@@ -446,7 +446,6 @@
    2051
   ],
   "blocked_by_items": [
-   "F02",
    "F03",
    "F04"
   ],
@@ -557,37 +556,6 @@
   "native_note": "Read back 2026-12-02: #279 already has 100 native blocked-by relations, the GitHub limit, so #2349 and the other owners could not be added natively. This file is the mapping of record; the native list is kept as read."
  },
  "followups": [
-  {
-   "item": "F02",
-   "title": "Play spell riders and zone saves outside encounters",
-   "scope": "Chill Touch no-healing block, Ray of Frost slow, Shocking Grasp rider, Ray of Sickness poison, Ice Storm terrain, Stinking Cloud and Black Tentacles later saves, and Vitriolic Sphere delayed damage need turn order. Resolve them on the campaign clock outside encounters.",
-   "records": [
-    "srd-5.2.1:content/spells/ray-of-frost",
-    "srd-5.2.1:content/spells/shocking-grasp",
-    "srd-5.2.1:content/spells/ray-of-sickness",
-    "srd-5.2.1:content/spells/ice-storm",
-    "srd-5.2.1:content/spells/stinking-cloud",
-    "srd-5.2.1:content/spells/black-tentacles",
-    "srd-5.2.1:content/spells/vitriolic-sphere",
-    "srd-5.2.1:content/spells/chill-touch",
-    "srd-5.2.1:content/spells/spike-growth",
-    "srd-5.2.1:content/spells/sunburst",
-    "srd-5.2.1:content/spells/web"
-   ],
-   "pages": [
-    113,
-    115,
-    141,
-    157,
-    158,
-    162,
-    164,
-    165,
-    167,
-    172,
-    174
-   ]
-  },
   {
    "item": "F03",
    "title": "Resolve the targeting gaps of attack and area spells",
@@ -1635,27 +1603,32 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:BlackTentaclesSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:BlackTentaclesSpell",
+     "internal/rules/srd521/zone_holds.go:HoldsInZone",
+     "internal/rules/srd521/zone_holds.go:ZoneHold",
+     "internal/engine/zone_holds.go:grip.escapes",
+     "internal/engine/zone_holds.go:emanationRun.struggles",
+     "internal/engine/zone_holds.go:carryZoneHolds",
+     "internal/rules/srd521/zone_turns.go:ZoneTurns",
+     "internal/game/storm_spells.go:prepareNextTurn",
+     "internal/engine/zone_turns.go:confirmZoneTurn",
+     "internal/engine/zone_turns.go:zoneTurn.meets"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestBlackTentaclesIsARestrainingZone",
-     "internal/rules/srd521/arcane_spells_wave2_test.go:TestArcaneWaveTwoSpellContracts"
+     "internal/rules/srd521/arcane_spells_wave2_test.go:TestArcaneWaveTwoSpellContracts",
+     "internal/rules/srd521/aftereffects_test.go:TestZoneHolds",
+     "internal/rules/srd521/zone_turns_test.go:TestZoneTurns"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationBlackTentacles"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationBlackTentacles",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationBlackTentaclesOutsideAFight",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationTentaclesHoldTheirCaster",
+     "internal/handlers/zone_turns_integration_test.go:TestIntegrationWizardAreasGoOnOutsideAFight",
+     "internal/handlers/zone_escape_integration_test.go:TestIntegrationFoesBreakFreeOfBlackTentacles"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns.",
-    "A creature's escape from Black Tentacles is the player's own `escape` action;"
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 113
   },
   {
@@ -2083,27 +2056,24 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells.go:ChillTouchSpell"
+     "internal/rules/srd521/arcane_spells.go:ChillTouchSpell",
+     "internal/rules/srd521/aftereffects.go:AfterEffectOf",
+     "internal/engine/aftereffects.go:leaves",
+     "internal/engine/aftereffects.go:bringAfterEffect",
+     "internal/engine/aftereffects.go:cannotHeal"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_test.go:TestChillTouchIsAMeleeNecroticAttackCantrip",
-     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts"
+     "internal/rules/srd521/arcane_spells_test.go:TestArcaneWaveSpellContracts",
+     "internal/rules/srd521/aftereffects_test.go:TestAfterEffects"
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave1_integration_test.go:TestIntegrationChillTouchBlocksHealing",
-     "internal/handlers/arcane_casting_integration_test.go:TestIntegrationWizardSignatureAndMasteryCastWithoutASlot"
+     "internal/handlers/arcane_casting_integration_test.go:TestIntegrationWizardSignatureAndMasteryCastWithoutASlot",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationChillTouchBlocksHealingOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Outside encounters no turn order ends the no-healing block, so a hit there does not track it."
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 115
   },
   {
@@ -4261,14 +4231,22 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/ranger_spells.go:EntangleSpell"
+     "internal/rules/srd521/ranger_spells.go:EntangleSpell",
+     "internal/rules/srd521/zone_holds.go:HoldsInZone",
+     "internal/rules/srd521/zone_holds.go:ZoneHold",
+     "internal/engine/zone_holds.go:grip.escapes",
+     "internal/engine/zone_holds.go:emanationRun.struggles",
+     "internal/engine/zone_holds.go:carryZoneHolds"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestBlackTentaclesIsARestrainingZone",
-     "internal/rules/srd521/bard_casting_test.go:TestMagicalDiscoveries"
+     "internal/rules/srd521/bard_casting_test.go:TestMagicalDiscoveries",
+     "internal/rules/srd521/aftereffects_test.go:TestZoneHolds"
     ],
     "integration": [
-     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerEntangle"
+     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerEntangle",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationEntangleOutsideAFight",
+     "internal/handlers/zone_escape_integration_test.go:TestIntegrationFoesBreakFreeOfAnEntangle"
     ]
    },
    "status": "supported",
@@ -6462,27 +6440,26 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:IceStormSpell"
+     "internal/rules/srd521/area_spells.go:IceStormSpell",
+     "internal/engine/aftereffects.go:hails",
+     "internal/engine/aftereffects.go:materializeHail"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_test.go:TestAreaSizesAndShapes",
-     "internal/rules/srd521/area_spells_test.go:TestAreaDamageScalesBySourceRules"
+     "internal/rules/srd521/area_spells_test.go:TestAreaDamageScalesBySourceRules",
+     "internal/rules/srd521/aftereffects_test.go:TestAfterEffects"
     ],
     "integration": [
      "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleAreaDamage",
-     "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleZones"
+     "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleZones",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationIceStormOutsideAFight"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;",
     "The damage areas reach creatures, the caster and the caster's own characters, except Ice Storm, whose two damage types need one damage instance and so reach creatures only."
    ],
    "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    },
     {
      "item": "F03",
      "tracker": 2349
@@ -8958,27 +8935,23 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:RayOfFrostSpell"
+     "internal/rules/srd521/area_spells.go:RayOfFrostSpell",
+     "internal/rules/srd521/aftereffects.go:AfterEffectOf",
+     "internal/engine/aftereffects.go:leaves",
+     "internal/engine/aftereffects.go:bringAfterEffect"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_test.go:TestSpellAttackCantrips",
-     "internal/rules/srd521/area_spells_test.go:TestCircleSpellsAreEntitledCohortSpells"
+     "internal/rules/srd521/area_spells_test.go:TestCircleSpellsAreEntitledCohortSpells",
+     "internal/rules/srd521/aftereffects_test.go:TestAfterEffects"
     ],
     "integration": [
      "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleEncounter",
-     "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleSingleTargets"
+     "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleSingleTargets",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationAfterEffectsOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 157
   },
   {
@@ -8995,27 +8968,23 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:RayOfSicknessSpell"
+     "internal/rules/srd521/area_spells.go:RayOfSicknessSpell",
+     "internal/rules/srd521/aftereffects.go:AfterEffectOf",
+     "internal/engine/aftereffects.go:leaves",
+     "internal/engine/aftereffects.go:bringAfterEffect"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_wave2_test.go:TestRayOfSicknessAttack",
-     "internal/rules/srd521/area_spells_wave2_test.go:TestWaveTwoSpellContracts"
+     "internal/rules/srd521/area_spells_wave2_test.go:TestWaveTwoSpellContracts",
+     "internal/rules/srd521/aftereffects_test.go:TestAfterEffects"
     ],
     "integration": [
      "internal/handlers/circle_wave2_integration_test.go:TestIntegrationRayOfSickness",
-     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationFogCloudObscuresInEncounter"
+     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationFogCloudObscuresInEncounter",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationAfterEffectsOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 158
   },
   {
@@ -9852,27 +9821,23 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:ShockingGraspSpell"
+     "internal/rules/srd521/area_spells.go:ShockingGraspSpell",
+     "internal/rules/srd521/aftereffects.go:AfterEffectOf",
+     "internal/engine/aftereffects.go:leaves",
+     "internal/engine/aftereffects.go:bringAfterEffect"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_test.go:TestSpellAttackCantrips",
-     "internal/rules/srd521/area_spells_test.go:TestCircleSpellsAreEntitledCohortSpells"
+     "internal/rules/srd521/area_spells_test.go:TestCircleSpellsAreEntitledCohortSpells",
+     "internal/rules/srd521/aftereffects_test.go:TestAfterEffects"
     ],
     "integration": [
      "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleEncounter",
-     "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleSingleTargets"
+     "internal/handlers/circle_spells_integration_test.go:TestIntegrationCircleSingleTargets",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationAfterEffectsOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 162
   },
   {
@@ -10273,28 +10238,29 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/ranger_spells.go:SpikeGrowthSpell"
+     "internal/rules/srd521/ranger_spells.go:SpikeGrowthSpell",
+     "internal/rules/srd521/zone_turns.go:ZoneTurns",
+     "internal/game/storm_spells.go:prepareNextTurn",
+     "internal/engine/zone_turns.go:confirmZoneTurn",
+     "internal/engine/zone_turns.go:zoneTurn.meets",
+     "internal/rules/srd521/zone_turns.go:ThornDamage",
+     "internal/game/zone_turns.go:NoticeCheck",
+     "internal/engine/zone_turns.go:zoneTurn.pricks"
     ],
     "tests": [
      "internal/combat/travel_test.go:TestTravelRecordsOnlyGroundMovement",
-     "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount"
+     "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount",
+     "internal/rules/srd521/zone_turns_test.go:TestZoneTurns",
+     "internal/game/zone_turns_test.go:TestSpikeGrowthRuling",
+     "internal/game/zone_turns_test.go:TestZoneTurnOption"
     ],
     "integration": [
-     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerSpikeGrowth"
+     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerSpikeGrowth",
+     "internal/handlers/zone_turns_integration_test.go:TestIntegrationSpikeGrowthOutsideAFight",
+     "internal/handlers/zone_turns_integration_test.go:TestIntegrationSpikeGrowthHurtsWhoeverIsPushed"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Damage to a creature that is jumped, pushed or carried through the area is not played.",
-    "Outside an encounter no movement is tracked, so no damage is dealt.",
-    "The Search action and Wisdom check to recognize the camouflaged ground are not played."
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 164
   },
   {
@@ -10403,27 +10369,25 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:StinkingCloudSpell"
+     "internal/rules/srd521/area_spells.go:StinkingCloudSpell",
+     "internal/rules/srd521/zone_turns.go:ZoneTurns",
+     "internal/game/storm_spells.go:prepareNextTurn",
+     "internal/engine/zone_turns.go:confirmZoneTurn",
+     "internal/engine/zone_turns.go:zoneTurn.meets"
     ],
     "tests": [
      "internal/rules/srd521/area_spells_wave2_test.go:TestWaveTwoSpellContracts",
-     "internal/rules/srd521/area_spells_wave2_test.go:TestZoneRules"
+     "internal/rules/srd521/area_spells_wave2_test.go:TestZoneRules",
+     "internal/rules/srd521/zone_turns_test.go:TestZoneTurns",
+     "internal/game/zone_turns_test.go:TestZoneTurnOption"
     ],
     "integration": [
      "internal/handlers/circle_wave2_integration_test.go:TestIntegrationStinkingCloud",
-     "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationLongRestReplacesAFormAndChoosesALand"
+     "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationLongRestReplacesAFormAndChoosesALand",
+     "internal/handlers/zone_turns_integration_test.go:TestIntegrationWizardAreasGoOnOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Outside encounters no turn order exists, so Ray of Frost's slow, Shocking Grasp's rider, Ray of Sickness's poison, Ice Storm's terrain, and every zone's later saves, Stinking Cloud's and Web's included, are not tracked there;"
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 165
   },
   {
@@ -10679,27 +10643,23 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/arcane_spells_wave2.go:SunburstSpell"
+     "internal/rules/srd521/arcane_spells_wave2.go:SunburstSpell",
+     "internal/rules/srd521/aftereffects.go:AfterEffectOf",
+     "internal/engine/aftereffects.go:leaves",
+     "internal/engine/aftereffects.go:bringAfterEffect"
     ],
     "tests": [
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestArcaneWaveTwoAreaSpells",
-     "internal/rules/srd521/sunburst_darkness_test.go:TestSunburstDarknessRelation"
+     "internal/rules/srd521/sunburst_darkness_test.go:TestSunburstDarknessRelation",
+     "internal/rules/srd521/aftereffects_test.go:TestAfterEffects"
     ],
     "integration": [
      "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationSunburst",
-     "internal/handlers/sunburst_darkness_integration_test.go:TestIntegrationSunburstEndsOnlyContainedActualDarkness"
+     "internal/handlers/sunburst_darkness_integration_test.go:TestIntegrationSunburstEndsOnlyContainedActualDarkness",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationSunburstBlindsOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Outside an encounter no turn order exists, so the Constitution save at the end of each turn that ends Blinded is not played."
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 167
   },
   {
@@ -11416,19 +11376,11 @@
      "internal/rules/srd521/arcane_spells_wave2_test.go:TestArcaneWaveTwoAreaSpells"
     ],
     "integration": [
-     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationVitriolicSphere"
+     "internal/handlers/arcane_spells_wave2_integration_test.go:TestIntegrationVitriolicSphere",
+     "internal/handlers/after_effects_integration_test.go:TestIntegrationVitriolicSphereOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not modelled. Black Tentacles and the encounter part of Sunburst and Vitriolic Sphere exist only while an encounter tracks turns."
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 172
   },
   {
@@ -11716,28 +11668,34 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/area_spells.go:WebSpell"
+     "internal/rules/srd521/area_spells.go:WebSpell",
+     "internal/rules/srd521/zone_holds.go:HoldsInZone",
+     "internal/rules/srd521/zone_holds.go:ZoneHold",
+     "internal/engine/zone_holds.go:grip.escapes",
+     "internal/engine/zone_holds.go:emanationRun.struggles",
+     "internal/engine/zone_holds.go:carryZoneHolds",
+     "internal/rules/srd521/zone_turns.go:ZoneTurns",
+     "internal/game/storm_spells.go:prepareNextTurn",
+     "internal/engine/zone_turns.go:confirmZoneTurn",
+     "internal/engine/zone_turns.go:zoneTurn.meets"
     ],
     "tests": [
      "internal/game/area_spells_test.go:TestWebRulingStatesItsAnchor",
-     "internal/combat/spell_zones_test.go:TestUnanchoredWebCollapsesAtTheStartOfTheCastersNextTurn"
+     "internal/combat/spell_zones_test.go:TestUnanchoredWebCollapsesAtTheStartOfTheCastersNextTurn",
+     "internal/rules/srd521/aftereffects_test.go:TestZoneHolds",
+     "internal/rules/srd521/zone_turns_test.go:TestZoneTurns",
+     "internal/game/zone_turns_test.go:TestZoneTurnOption"
     ],
     "integration": [
      "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWeb",
      "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWebEscapeAndCollapse",
-     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWebFire"
+     "internal/handlers/circle_wave2_integration_test.go:TestIntegrationWebFire",
+     "internal/handlers/zone_turns_integration_test.go:TestIntegrationWebOutsideAFight",
+     "internal/handlers/zone_turns_integration_test.go:TestIntegrationUnanchoredWebOutsideAFight",
+     "internal/handlers/zone_escape_integration_test.go:TestIntegrationFoesBreakFreeOfAWeb"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Outside an encounter no turn order exists, so the Dexterity save for entering or starting a turn in the webs, and the escape, are not played."
-   ],
-   "owners": [
-    {
-     "item": "F02",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 174
   },
   {
@@ -12130,13 +12088,11 @@
    ]
   },
   "area.black-tentacles": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "black-tentacles"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "area.blade-barrier": {
    "status": "supported",
@@ -12372,13 +12328,11 @@
    "owners": []
   },
   "area.square-20-visible-ground": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "black-tentacles"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "area.sunlight-emanation-60": {
    "status": "partial",
@@ -12441,7 +12395,7 @@
    "owners": []
   },
   "attack.melee-spell": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "arcane-hand",
     "arcane-sword",
@@ -12452,9 +12406,7 @@
     "spiritual-weapon",
     "vampiric-touch"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "attack.ranged-spell": {
    "status": "partial",
@@ -12471,8 +12423,7 @@
     "starry-wisp"
    ],
    "owners": [
-    "F03",
-    "F02"
+    "F03"
    ]
   },
   "attack.ranged-spell-per-ray": {
@@ -12851,13 +12802,11 @@
    ]
   },
   "check.action-strength-athletics-spell-dc": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "black-tentacles"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "check.arcana-ends-probe": {
    "status": "supported",
@@ -12984,13 +12933,11 @@
    ]
   },
   "check.spike-growth-recognition": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spike-growth"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "check.strength-athletics-escape": {
    "status": "supported",
@@ -13024,13 +12971,11 @@
    "owners": []
   },
   "check.web-escape": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "web"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "choice.antipathy-or-sympathy": {
    "status": "supported",
@@ -13486,7 +13431,6 @@
     1579,
     1580,
     1583,
-    "F02",
     "F03",
     944,
     1343,
@@ -13735,7 +13679,6 @@
     1826,
     1827,
     949,
-    "F02",
     "F03",
     944,
     1594,
@@ -14110,22 +14053,18 @@
    "owners": []
   },
   "condition.ray-of-sickness-poisoned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ray-of-sickness"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "condition.restrained": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "black-tentacles"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "condition.sequester-creature": {
    "status": "supported",
@@ -14172,13 +14111,11 @@
    "owners": []
   },
   "condition.stinking-cloud-poisoned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "stinking-cloud"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "condition.storm-of-vengeance-deafened": {
    "status": "supported",
@@ -14202,13 +14139,11 @@
    "owners": []
   },
   "condition.sunburst-blinded": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sunburst"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "condition.symbol-frightened": {
    "status": "supported",
@@ -14264,13 +14199,11 @@
    "owners": []
   },
   "condition.web-restrained": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "web"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "condition.weird-frightened": {
    "status": "supported",
@@ -14738,13 +14671,11 @@
    ]
   },
   "damage.chill-touch": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chill-touch"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.chosen-type": {
    "status": "partial",
@@ -15175,7 +15106,6 @@
     "ice-storm"
    ],
    "owners": [
-    "F02",
     "F03"
    ]
   },
@@ -15185,7 +15115,6 @@
     "ice-storm"
    ],
    "owners": [
-    "F02",
     "F03"
    ]
   },
@@ -15388,22 +15317,18 @@
    "owners": []
   },
   "damage.ray-of-frost": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ray-of-frost"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.ray-of-sickness": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ray-of-sickness"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.sacred-flame": {
    "status": "supported",
@@ -15448,13 +15373,11 @@
    "owners": []
   },
   "damage.shocking-grasp": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shocking-grasp"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.sorcerous-burst": {
    "status": "supported",
@@ -15471,13 +15394,11 @@
    "owners": []
   },
   "damage.spike-growth": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spike-growth"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.spirit-guardians-necrotic": {
    "status": "supported",
@@ -15550,13 +15471,11 @@
    "owners": []
   },
   "damage.sunburst": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sunburst"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.symbol-death": {
    "status": "supported",
@@ -15618,22 +15537,18 @@
    "owners": []
   },
   "damage.vitriolic-sphere": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "vitriolic-sphere"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.vitriolic-sphere-delayed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "vitriolic-sphere"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.wall-of-fire-appear": {
    "status": "supported",
@@ -15685,13 +15600,11 @@
    "owners": []
   },
   "damage.web-fire": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "web"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "damage.weird": {
    "status": "supported",
@@ -16643,13 +16556,11 @@
    "owners": []
   },
   "ending.sunburst-dispels-darkness": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sunburst"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "ending.time-stop-affects-others-or-leaves-area": {
    "status": "supported",
@@ -17701,13 +17612,11 @@
    "owners": []
   },
   "movement.ray-of-frost-speed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ray-of-frost"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "movement.resilient-sphere-roll": {
    "status": "supported",
@@ -18320,13 +18229,11 @@
    ]
   },
   "restriction.chill-touch-no-hit-point-regain": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "chill-touch"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "restriction.creation-material-component": {
    "status": "supported",
@@ -18374,13 +18281,11 @@
    "owners": []
   },
   "restriction.shocking-grasp-opportunity-attacks": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "shocking-grasp"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "restriction.silence-verbal-spells": {
    "status": "partial",
@@ -18655,8 +18560,7 @@
     "wall-of-ice"
    ],
    "owners": [
-    "F03",
-    "F02"
+    "F03"
    ]
   },
   "save.constitution-half-once-per-turn": {
@@ -18667,15 +18571,13 @@
    "owners": []
   },
   "save.constitution-negates": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-aura",
     "levitate",
     "stinking-cloud"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "save.constitution-prismatic-wall-blindness": {
    "status": "supported",
@@ -18768,8 +18670,7 @@
     "wall-of-thorns"
    ],
    "owners": [
-    "F03",
-    "F02"
+    "F03"
    ]
   },
   "save.dexterity-half-once-per-turn": {
@@ -18780,7 +18681,7 @@
    "owners": []
   },
   "save.dexterity-negates": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "acid-splash",
     "conjure-elemental",
@@ -18789,9 +18690,7 @@
     "sacred-flame",
     "web"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "save.dexterity-no-damage": {
    "status": "supported",
@@ -19084,13 +18983,11 @@
    "owners": []
   },
   "save.strength-once-per-turn": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "black-tentacles"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "save.strength-telekinesis": {
    "status": "supported",
@@ -19107,13 +19004,11 @@
    "owners": []
   },
   "save.sunburst-repeat": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "sunburst"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "save.wall-of-stone-escape": {
    "status": "supported",
@@ -19296,7 +19191,6 @@
     "vicious-mockery"
    ],
    "owners": [
-    "F02",
     1429,
     1430
    ]
@@ -19444,8 +19338,7 @@
    ],
    "owners": [
     "F03",
-    1880,
-    "F02"
+    1880
    ]
   },
   "scaling.per-slot-bolt": {
@@ -20456,14 +20349,12 @@
    ]
   },
   "terrain.difficult": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "black-tentacles",
     "blade-barrier"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "terrain.difficult-for-enemies": {
    "status": "supported",
@@ -20485,7 +20376,6 @@
     "ice-storm"
    ],
    "owners": [
-    "F02",
     "F03"
    ]
   },
@@ -20535,22 +20425,18 @@
    "owners": []
   },
   "terrain.spike-growth": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "spike-growth"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "terrain.stinking-cloud": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "stinking-cloud"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "terrain.storm-of-vengeance-gusts": {
    "status": "supported",
@@ -20560,13 +20446,11 @@
    "owners": []
   },
   "terrain.web": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "web"
    ],
-   "owners": [
-    "F02"
-   ]
+   "owners": []
   },
   "time.control-weather-delay": {
    "status": "supported",

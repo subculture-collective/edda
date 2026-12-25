@@ -229,7 +229,7 @@ func (m StoryMagic) line(now int, here bool) string {
 		out += ", which leads to " + m.To.Name
 	}
 	if on := cmp.Or(m.heldNames(), m.shapedNames()); on != "" && m.Ward == nil {
-		out += ". It holds " + on
+		out += ". It " + map[bool]string{true: "still affects ", false: "holds "}[srd521.IsAfterEffect(m.Spell)] + on
 	}
 	if m.Tells != "" {
 		out += ". " + spell.Tells + ": “" + m.Tells + "”"
@@ -1128,7 +1128,7 @@ func endStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor u
 	if err := EndTrance(ctx, database, campaign, ended); err != nil {
 		return err
 	}
-	if err := EndWardHolds(ctx, database, campaign, ended.Cast, ended.Held); err != nil {
+	if err := EndHolds(ctx, database, campaign, ended, ended.Held); err != nil {
 		return err
 	}
 	if err := SendHome(ctx, database, campaign, ended); err != nil {
@@ -1250,6 +1250,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	if one := live[found].releaseHeld(end.Which); one != nil {
 		if err := RecordCharmOver(ctx, s.db, campaign, actor, ended, []HeldOne{*one}, 0); err != nil {
 			return nil, err
+		}
+		if err := EndHolds(ctx, s.db, campaign, ended, []HeldOne{*one}); err != nil {
+			return nil, err
+		}
+		if len(live[found].Held) == 0 {
+			live = slices.Delete(live, found, found+1)
 		}
 		if err := SaveStoryMagic(ctx, s.db, campaign, actor, live); err != nil {
 			return nil, err

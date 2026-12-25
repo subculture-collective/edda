@@ -363,6 +363,31 @@ command it from the sheet.
 
 The rules are in [the spell notes](spell-cohort.md#held-spells).
 
+## Areas that last
+
+Web, Entangle, Black Tentacles, Spike Growth, Stinking Cloud, Cloudkill, Incendiary Cloud,
+Sleet Storm, Insect Plague, Moonbeam, Flaming Sphere, Gust of Wind, Blade Barrier, Wall of Fire
+and Wall of Thorns go on working in the story while you concentrate on them.
+
+1. Cast the spell. The storyteller says who is in its area.
+2. To see what it does to whoever stays in it or walks into it, choose **Let 6 seconds pass for
+   whoever is there**. It costs nothing.
+3. The storyteller says who is there then. The game rolls the saves and the damage.
+
+- **Entangle** catches only who is there when you cast it, so it has no later turns.
+- Whoever webs, plants or tentacles hold tries to break free about every 6 seconds of game
+  time. The game tells you when it gets free. In a fight a foe that has nobody to attack takes
+  its action for it.
+- **Spike Growth** hurts whoever moves over it, 2d4 for every 5 feet. The thorns look like
+  natural ground. Someone who didn't see you cast the spell can search the ground first and
+  stay off it.
+- **Ice Storm** leaves hailstones on the ground for 6 seconds.
+
+A hit with Ray of Frost, Shocking Grasp, Chill Touch or Ray of Sickness also counts in the story
+for the next 6 seconds, and Sunburst blinds for up to a minute.
+
+The rules are in [the spell notes](spell-cohort.md#riders-and-areas-outside-a-fight).
+
 ## A phantasm in one mind
 
 Phantasmal Force makes one creature perceive something that isn't there, in the story or

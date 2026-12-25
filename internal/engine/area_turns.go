@@ -385,8 +385,8 @@ func (r *emanationRun) deafen(ctx context.Context, encounter *combat.Encounter, 
 }
 
 // thorns makes each creature ruled inside Spike Growth take 2d4 Piercing
-// damage for every 5 feet it has just traveled. Standing there, or being ruled
-// inside, takes nothing.
+// damage for every 5 feet it has just traveled along the ground, pushed and dragged
+// too. Standing there, being ruled inside, jumping and flying take nothing.
 func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) error {
 	if err := r.crossWalls(ctx, encounter); err != nil {
 		return err
@@ -398,7 +398,7 @@ func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) 
 				break
 			}
 			actor := encounterActor(encounter, step.ID)
-			if actor == nil || actor.HP <= 0 {
+			if actor == nil || actor.HP <= 0 || actor.Height > 0 {
 				break
 			}
 			// Damage to the caster can end the Concentration on the way.
@@ -453,7 +453,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		return nil
 	}
 	// A creature the webs already hold needs no second save.
-	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == "web:"+zone.CastID }) {
+	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == srd521.ZoneHold(zone.Spell, zone.CastID).ID }) {
 		return nil
 	}
 	switch zone.Spell {
@@ -586,8 +586,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		}
 	case zone.Spell == srd521.WebSpell:
 		if !ok {
-			instance := srd521.ConditionInstance{ID: "web:" + zone.CastID, Condition: srd521.ConditionRestrained, Source: srd521.WebSource}
-			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
+			applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, srd521.ZoneHold(zone.Spell, zone.CastID), r.dice)
 			if err != nil {
 				return err
 			}
@@ -614,7 +613,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 			receipt.Reason += fmt.Sprintf(" It takes %d bludgeoning damage.", h.Taken) + h.Note
 			// A creature the tentacles already hold stays Restrained by this one
 			// instance; a new one is not stacked.
-			if instance := tentacleInstance(zone.CastID); !slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == instance.ID }) && activeEncounter(encounter) {
+			if instance := srd521.ZoneHold(zone.Spell, zone.CastID); !slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == instance.ID }) && activeEncounter(encounter) {
 				applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, id, encounter, instance, r.dice)
 				if err != nil {
 					return err

@@ -585,8 +585,9 @@ func (s *heldSettling) ward(m game.StoryMagic) ([]game.HeldOne, error) {
 		case encounterActor(s.encounter, one.ID) != nil:
 			holds = s.encounter.WardOn(one.ID, id) != nil
 		case one.Character:
-			if err := s.tx.QueryRow(s.ctx, `SELECT COALESCE((SELECT jsonb_path_exists(stats->'srd521_conditions','$.instances[*] ? (@.id==$id)',jsonb_build_object('id',$3::text)) FROM player_characters WHERE id=$1 AND campaign_id=$2),false)`, one.ID, s.campaign, id).Scan(&holds); err != nil {
-				return nil, fmt.Errorf("read what the ward holds: %w", err)
+			var err error
+			if holds, err = s.has(one.ID, id); err != nil {
+				return nil, err
 			}
 		default:
 			if err := s.tx.QueryRow(s.ctx, `SELECT COALESCE((SELECT alive AND COALESCE(hp,1)>0 FROM npcs WHERE id=$1 AND campaign_id=$2),false)`, one.ID, s.campaign).Scan(&holds); err != nil {

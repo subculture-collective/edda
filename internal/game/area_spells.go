@@ -1152,15 +1152,6 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				return calmNeedsEncounter, err
 			}
 		}
-		if restrains(spell.ID) {
-			encounter, err := ReadEncounter(ctx, database, campaign.ID)
-			if err != nil {
-				return "", err
-			}
-			if encounter == nil || encounter.Status != "active" {
-				return spell.Label + " needs an active encounter: a restrained creature's escape is tracked only there.", nil
-			}
-		}
 		if spell.ID == srd521.SlowSpell {
 			encounter, err := ReadEncounter(ctx, database, campaign.ID)
 			if err != nil {

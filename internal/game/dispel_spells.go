@@ -40,7 +40,7 @@ type OngoingSpell struct {
 // caster or chest is on another plane, the ones that have happened already, and the ones
 // that give a creature another shape, which it targets on the creature. A wall says so
 // itself.
-var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.WindWalkSpell, srd521.PowerWordStunSpell}
+var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.WindWalkSpell, srd521.PowerWordStunSpell, srd521.IceStormSpell}
 
 // ongoingLevel is the level a spell was cast at: the slot, or its own level when
 // nothing recorded one.
@@ -119,7 +119,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	if encounter != nil && encounter.Status == "active" {
 		for _, a := range encounter.Afflictions {
-			if spell, ok := srd521.CohortSpellByID(a.Spell); !ok || spell.Level == 0 || a.Persistent || a.Source == srd521.IceSource || a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell || a.Spell == srd521.PowerWordStunSpell || a.Spell == srd521.DivineWordSpell {
+			if spell, ok := srd521.CohortSpellByID(a.Spell); !ok || spell.Level == 0 || a.Persistent || srd521.IsAfterEffect(a.Spell) || a.Source == srd521.IceSource || a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell || a.Spell == srd521.PowerWordStunSpell || a.Spell == srd521.DivineWordSpell {
 				continue
 			}
 			cast, _, _ := strings.Cut(a.CastID, ":")
@@ -139,7 +139,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 			one := OngoingSpell{Caster: c.id, Cast: m.Cast.String(), Spell: m.Spell, Level: ongoingLevel(m.Spell, m.Slot)}
 			name := m.label(now)
 			switch {
-			case slices.Contains(undispelled, m.Spell) || m.Servant != nil || m.Wall != nil && m.lastingWall():
+			case slices.Contains(undispelled, m.Spell) || srd521.IsAfterEffect(m.Spell) || srd521.HoldsInZone(m.Spell) || m.Servant != nil || m.Wall != nil && m.lastingWall():
 				continue
 			case m.Spell == srd521.ImprisonmentSpell:
 				// Only the prison or the statuette will do.

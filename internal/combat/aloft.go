@@ -258,6 +258,7 @@ func (e *Encounter) Shove(kind string, feet int) int {
 	}
 	e.Space = &space
 	if moved > 0 {
+		e.travel(e.other().ID, moved)
 		e.noteGhastStenchMove(e.other().ID, true)
 		if kind == EncounterApproach {
 			e.cross(e.other().ID, e.Active().ID)

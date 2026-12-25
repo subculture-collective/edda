@@ -343,6 +343,15 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			}
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
+		// Breaking free of what holds it is the one thing it does.
+		if !freed && encounter.Budget.Action {
+			if _, err := emanation.struggles(ctx, encounter); err != nil {
+				return nil, nil, err
+			}
+			if !encounter.Budget.Action {
+				return receipts, effects, emanation.endTurn(ctx, encounter)
+			}
+		}
 		emanation.noteSpeed(encounter)
 		var stepErr error
 		encounter.OnApproachStep(func() error {
@@ -366,6 +375,31 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		return stepErr
 	})
 	defer encounter.OnApproachStep(nil)
+	// One that can't attack tries to break free of what holds it. Free, it still has its
+	// movement.
+	waits := func() error {
+		free, err := emanation.struggles(ctx, encounter)
+		if err != nil {
+			return err
+		}
+		if free {
+			switch {
+			case encounter.Foe != nil:
+				_, _, err = encounter.FoeTurn()
+			case encounter.Bandit != nil:
+				_, _, err = encounter.BanditTurn()
+			default:
+				_, _, err = encounter.Approach(5)
+			}
+			if err != nil {
+				return cmp.Or(stepErr, ErrActionRefresh)
+			}
+			if encounter.Status != "active" {
+				return nil
+			}
+		}
+		return emanation.endTurn(ctx, encounter)
+	}
 	// A familiar creature's special action takes the place of its attack.
 	if resume == nil && encounter.Foe != nil {
 		acted, err := emanation.foeSpecial(ctx, encounter)
@@ -404,7 +438,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					return nil, nil, err
 				}
 			}
-			return receipts, effects, emanation.endTurn(ctx, encounter)
+			return receipts, effects, waits()
 		}
 		encounter.Budget.FoeAttack = foeAttack
 	} else if encounter.Bandit != nil {
@@ -416,7 +450,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		} else if encounter.Status != "active" {
 			return receipts, effects, nil
 		} else if bandit == nil {
-			return receipts, effects, emanation.endTurn(ctx, encounter)
+			return receipts, effects, waits()
 		}
 	} else if encounter.Beast != nil {
 		// Out of reach, the Beast first uses its movement to approach. If it
@@ -433,7 +467,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, nil
 		}
 		if encounter.Space.Melee() != nil {
-			return receipts, effects, emanation.endTurn(ctx, encounter)
+			return receipts, effects, waits()
 		}
 		if err := encounter.BeastAttackNow(); err != nil {
 			return nil, nil, ErrActionRefresh

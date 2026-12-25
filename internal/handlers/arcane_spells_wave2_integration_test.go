@@ -179,13 +179,12 @@ func TestIntegrationSunburst(t *testing.T) {
 	e := newCircleEnv(t, "Sunburst")
 	e.entitle("sunburst")
 	e.promoteTo(15)
-	// A creature no encounter tracks is hurt and Blinded with no turn order to
-	// end it: the receipt says so and nothing is saved.
+	// Outside a fight it is Blinded too, and saves as time passes.
 	stray := e.creature("Stray", 200, 100, "none")
 	e.area("sunburst", areaOptions{distance: 150, size: 60, creatures: []uuid.UUID{stray}})
 	e.unavailable("sunburst", 7, "level 8")
 	loose := e.cast("sunburst", 8, e.mira)
-	if loose.Total != 36 || len(loose.Dice) != 12 || e.hp(stray) != "164" || !strings.Contains(loose.Results[0].Outcome, "radiant") || !strings.Contains(loose.Results[0].Outcome, "no turn order is tracked") {
+	if loose.Total != 36 || len(loose.Dice) != 12 || e.hp(stray) != "164" || !strings.Contains(loose.Results[0].Outcome, "radiant") || !strings.Contains(loose.Results[0].Outcome, "it has the Blinded condition for up to 1 minute and saves again about every 6 seconds of game time") {
 		t.Fatalf("outside an encounter: %+v hp=%s", loose, e.hp(stray))
 	}
 
@@ -433,8 +432,8 @@ func TestIntegrationBlackTentacles(t *testing.T) {
 	rival := e.creature("Rival", 200, 5, "none")
 	e.exec(`UPDATE npcs SET properties=properties||jsonb_build_object('srd521_target',jsonb_build_object('profile','unarmored-fixture-v1','actor_id',$2::text,'distance_feet',5)) WHERE id=$1`, rival, e.mira.String())
 	e.area("black-tentacles", areaOptions{distance: 90, size: 20, creatures: []uuid.UUID{rival}})
-	// The restraint's escape is tracked only in an encounter.
-	e.unavailable("black-tentacles", 4, "active encounter")
+	// The creature's Strength saving throw must be ruled outside an encounter too.
+	e.unavailable("black-tentacles", 4, "can't resolve")
 	e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, rival))
 	if !e.encounter().Active().Player {
 		e.action(combat.EncounterEndTurn)
@@ -472,7 +471,7 @@ func TestIntegrationBlackTentacles(t *testing.T) {
 	e.dice.face = 3
 	held := e.cast("black-tentacles", 4, e.mira)
 	instances := e.actorOf(rival).Instances
-	if e.hp(rival) != "191" || len(instances) != 1 || instances[0].Condition != srd521.ConditionRestrained || instances[0].Source != srd521.BlackTentaclesSource || !strings.Contains(held.Results[0].Outcome, "takes 9 bludgeoning damage") || !strings.Contains(held.Results[0].Outcome, "restrained condition until the spell ends") {
+	if e.hp(rival) != "191" || len(instances) != 1 || instances[0].Condition != srd521.ConditionRestrained || instances[0].Source != srd521.BlackTentaclesSource || !strings.Contains(held.Results[0].Outcome, "takes 9 bludgeoning damage") || !strings.Contains(held.Results[0].Outcome, "Restrained condition until the spell ends") {
 		t.Fatalf("held: %+v hp=%s instances=%+v", held, e.hp(rival), instances)
 	}
 	// It saves again at the end of its turn, once, and takes the damage again

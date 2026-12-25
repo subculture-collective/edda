@@ -179,9 +179,9 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 		}
 		for i := range h.Magic {
 			m := &h.Magic[i]
-			a, ok := srd521.AfflictionByID(m.Spell)
-			instance, valid := srd521.AfflictionInstance(m.Spell, m.Choice, m.Cast.String(), h.Caster.String())
-			if !ok || !valid && m.Spell != srd521.PhantasmalForceSpell || len(m.Held) == 0 || !m.Live(h.Concentration, now) {
+			a, ok := srd521.HeldAffliction(m.Spell)
+			instance, valid := srd521.HeldInstance(m.Spell, m.Choice, m.Cast.String(), h.Caster.String())
+			if !ok || !valid && m.Spell != srd521.PhantasmalForceSpell && !srd521.IsAfterEffect(m.Spell) || len(m.Held) == 0 || !m.Live(h.Concentration, now) {
 				continue
 			}
 			until := m.Until
@@ -196,9 +196,18 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 					away = append(away, one)
 					continue
 				}
+				if brought, err := bringAfterEffect(ctx, tx, campaign, encounter, *m, h.Caster, one.ID, dice); err != nil {
+					return err
+				} else if brought {
+					continue
+				}
 				instance, ability := instance, ""
 				if a.Repeat {
 					ability = a.Ability
+				}
+				// A character brought the condition along, with the time of its end.
+				if one.Character {
+					actor.Conditions, _ = actor.Without(func(i srd521.ConditionInstance) bool { return i.ID == instance.ID })
 				}
 				if m.Spell == srd521.SleepSpell && one.Until == 0 {
 					instance, ability = srd521.SleepUnconscious(m.Cast.String()), ""
@@ -213,6 +222,10 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 					if !applied.Applied {
 						continue
 					}
+				}
+				// The encounter's zone frees whom its area holds.
+				if srd521.HoldsInZone(m.Spell) {
+					continue
 				}
 				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DC: m.DC, Heightened: one.Heightened, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled, Slot: m.Slot}
 				if a.DamageSave {
@@ -242,12 +255,13 @@ func withoutEmpty(magic []game.StoryMagic) []game.StoryMagic {
 
 // carryHeld hands the creatures that spells still hold at the end of a fight to
 // their casters. The fight was at location. It runs before the encounter forgets
-// its afflictions.
-func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, location *uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) error {
+// its afflictions, and returns the conditions that the player's character keeps.
+func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, location *uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) ([]srd521.ConditionInstance, error) {
 	now, err := damageClock(ctx, tx, campaign, encounter)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var kept []srd521.ConditionInstance
 	// The encounter is over, so encounterActor finds nobody in it any more.
 	in := func(id uuid.UUID) *combat.EncounterActor {
 		if i := slices.IndexFunc(encounter.Actors, func(actor combat.EncounterActor) bool { return actor.ID == id }); i >= 0 {
@@ -283,30 +297,44 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, location *uui
 			}
 			i, grips = len(grips), append(grips, g)
 		}
-		one := game.HeldOne{ID: a.TargetID, Name: actor.Name, Save: a.SaveModifier, Heightened: a.Heightened}
+		one := game.HeldOne{ID: a.TargetID, Name: actor.Name, Save: a.SaveModifier, Heightened: a.Heightened, Character: actor.Player}
 		if a.Ability != "" {
 			seconds := srd521.SaveSeconds * max(1, a.EndsRound-encounter.Round)
 			if a.Spell == srd521.SleepSpell {
 				seconds = srd521.SaveSeconds
 			}
 			if one.Until, err = grips[i].repeats(ctx, tx, campaign, location, one, a.Ability, seconds, dice); err != nil {
-				return err
+				return nil, err
 			}
+		}
+		if instance, ok := srd521.HeldInstance(a.Spell, a.Choice, a.CastID, a.CasterID.String()); ok && one.Character {
+			instance.Until = grips[i].Until
+			kept = append(kept, instance)
 		}
 		grips[i].Held = append(grips[i].Held, one)
 	}
+	area, stuck, err := carryZoneHolds(ctx, tx, campaign, location, encounter, now, dice)
+	if err != nil {
+		return nil, err
+	}
+	if area != nil {
+		grips = append(grips, area)
+	}
 	for _, g := range grips {
 		if err := g.keep(ctx, tx, campaign); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return append(kept, stuck...), nil
 }
 
 // settleHeld answers the damage that creatures under a held spell took outside
 // the fight they are in, ends the spells that are over, and lets a modified
 // memory take hold. targeted reports a creature this action cast another spell on.
 func settleHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter, targeted func(uuid.UUID) bool, dice srd521.Dice) (string, error) {
+	if err := game.EndLooseHolds(ctx, tx, campaign); err != nil {
+		return "", err
+	}
 	casters, err := game.ReadHeldMagic(ctx, tx, campaign)
 	if err != nil || len(casters) == 0 {
 		return "", err
@@ -325,13 +353,16 @@ func settleHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *c
 				continue
 			}
 			if m.Spell != srd521.ModifyMemorySpell && !m.Live(h.Concentration, now) {
+				if err := game.EndHolds(ctx, tx, campaign, *m, m.Held); err != nil {
+					return "", err
+				}
 				m.Held = nil
 				continue
 			}
 			if m.Held, err = s.settle(*m); err != nil {
 				return "", err
 			}
-			if len(m.Held) == 0 && m.Contract().Concentration > 0 && !game.InFight(encounter, m.Cast) {
+			if len(m.Held) == 0 && m.Contract().Concentration > 0 && !srd521.HoldsInZone(m.Spell) && !game.InFight(encounter, m.Cast) {
 				over = append(over, m.Cast)
 			}
 		}
@@ -367,9 +398,19 @@ func (s *heldSettling) settle(m game.StoryMagic) ([]game.HeldOne, error) {
 	if m.Ward != nil {
 		return s.ward(m)
 	}
-	a, _ := srd521.AfflictionByID(m.Spell)
+	a, _ := srd521.HeldAffliction(m.Spell)
 	label, left := m.Contract().Label, []game.HeldOne{}
 	for _, one := range m.Held {
+		if one.Character {
+			holds, err := s.character(m, one, a)
+			if err != nil {
+				return nil, err
+			}
+			if holds {
+				left = append(left, one)
+			}
+			continue
+		}
 		var alive bool
 		if err := s.tx.QueryRow(s.ctx, `SELECT COALESCE((SELECT alive AND COALESCE(hp,1)>0 FROM npcs WHERE id=$1 AND campaign_id=$2),false)`, one.ID, s.campaign).Scan(&alive); err != nil {
 			return nil, err
@@ -388,7 +429,7 @@ func (s *heldSettling) settle(m game.StoryMagic) ([]game.HeldOne, error) {
 		case !alive:
 			continue
 		case m.Freed(one, s.now):
-			s.notes += fmt.Sprintf(" %s succeeds on a repeated %s save: %s ends on it.", one.Name, abilityLabel(a.Ability), label)
+			s.notes += freedNote(m, one, a)
 			continue
 		case one.Hurt && a.DamageSave:
 			save, err := srd521.AreaSave{DC: m.DC, Modifier: one.Save, Advantage: true}.Resolve(s.dice)
@@ -411,6 +452,36 @@ func (s *heldSettling) settle(m game.StoryMagic) ([]game.HeldOne, error) {
 		left = append(left, one)
 	}
 	return left, nil
+}
+
+// freedNote tells that a creature got free of a held spell.
+func freedNote(m game.StoryMagic, one game.HeldOne, a srd521.Affliction) string {
+	if srd521.HoldsInZone(m.Spell) {
+		return fmt.Sprintf(" %s breaks free of the %s with a Strength (Athletics) check.", one.Name, srd521.ZoneHoldName(m.Spell))
+	}
+	return fmt.Sprintf(" %s succeeds on a repeated %s save: %s ends on it.", one.Name, abilityLabel(a.Ability), m.Contract().Label)
+}
+
+// character settles a held spell on a character. It reports whether the spell still
+// holds them: something else may have ended the condition.
+func (s *heldSettling) character(m game.StoryMagic, one game.HeldOne, a srd521.Affliction) (bool, error) {
+	if m.Freed(one, s.now) {
+		s.notes += freedNote(m, one, a)
+		return false, game.EndHolds(s.ctx, s.tx, s.campaign, m, []game.HeldOne{one})
+	}
+	instance, ok := srd521.HeldInstance(m.Spell, m.Choice, m.Cast.String(), s.caster.String())
+	if !ok {
+		return true, nil
+	}
+	return s.has(one.ID, instance.ID)
+}
+
+// has reports a character outside a fight that has a condition instance.
+func (s *heldSettling) has(character uuid.UUID, instance string) (holds bool, err error) {
+	if err := s.tx.QueryRow(s.ctx, `SELECT COALESCE((SELECT jsonb_path_exists(stats->'srd521_conditions','$.instances[*] ? (@.id==$id)',jsonb_build_object('id',$3::text)) FROM player_characters WHERE id=$1 AND campaign_id=$2),false)`, character, s.campaign, instance).Scan(&holds); err != nil {
+		return false, fmt.Errorf("read what holds the character: %w", err)
+	}
+	return holds, nil
 }
 
 // memory settles a Modify Memory cast in a fight. It reports whether the spell

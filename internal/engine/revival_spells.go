@@ -47,7 +47,11 @@ func confirmMassHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		if err != nil {
 			return err
 		}
-		blocked := copied || t.Kind == "creature" && encounter.HealingBlocked(t.ID)
+		blocked, err := cannotHeal(ctx, tx, campaignID, t.ID, encounter)
+		if err != nil {
+			return err
+		}
+		blocked = copied || t.Kind == "creature" && blocked
 		share := min(missing, pool)
 		if blocked {
 			share = 0

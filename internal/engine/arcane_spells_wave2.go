@@ -107,11 +107,12 @@ func confirmMissiles(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 
 // scheduleAreaLater schedules the damage a creature that failed an area spell's
 // save takes at the end of its next turn (Vitriolic Sphere). It returns the
-// receipt text. Only a creature the encounter tracks has a known turn.
+// receipt text. Only a creature the encounter tracks has a known turn; outside a fight
+// the damage follows at once (laterAtOnce).
 func scheduleAreaLater(encounter *combat.Encounter, area srd521.AreaSpell, spellID string, pc domain.PlayerCharacter, t game.CohortTarget, request PreparedAction, slot int) (string, error) {
 	later := area.Later
-	if encounterActor(encounter, t.ID) == nil {
-		return fmt.Sprintf("; its later %dd%d %s damage needs the creature's turns, which no encounter tracks here, so it does not apply", later.Count, later.Sides, later.Type), nil
+	if !activeEncounter(encounter) {
+		return "", nil
 	}
 	event := srd521.DelayedDamage{CastID: request.ActionID.String(), Spell: spellID, CasterID: pc.ID.String(), TargetID: t.ID.String(), Target: t.Name, DamageType: later.Type, Slot: slot}
 	if _, err := encounter.ScheduleTargetTurnEnd(event); err != nil {
@@ -120,13 +121,33 @@ func scheduleAreaLater(encounter *combat.Encounter, area srd521.AreaSpell, spell
 	return fmt.Sprintf("; %dd%d more %s damage waits for the end of its next turn", later.Count, later.Sides, later.Type), nil
 }
 
+// laterAtOnce deals the later damage of an area spell outside a fight, where nobody has
+// turns: a creature is out of the acid before it can do anything else. It adds to what
+// the area did to the creature.
+func laterAtOnce(ctx context.Context, tx pgx.Tx, campaignID, target uuid.UUID, character bool, later *srd521.DamageDice, h *hurt, source string, encounter *combat.Encounter, dice srd521.Dice) (string, error) {
+	_, total, err := srd521.RollCohortDice(later.Count, later.Sides, dice)
+	if err != nil {
+		return "", err
+	}
+	more, err := damageAreaTarget(ctx, tx, campaignID, target, character, []srd521.DamagePart{{Type: later.Type, Amount: total}}, source+"-later", encounter, dice)
+	if err != nil {
+		return "", err
+	}
+	h.HPAfter, h.Killed = more.HPAfter, more.Killed
+	return fmt.Sprintf("; 6 seconds later it takes %d more %s damage (%dd%d)", more.Taken, later.Type, later.Count, later.Sides) + more.Note, nil
+}
+
 // applyLastingAreaCondition gives a creature that failed an area spell's save
 // the spell's condition for its span, with the same save repeated at the end of
-// each of its turns (Sunburst's Blinded). A creature the encounter doesn't track
-// has no turns to end it, so the receipt says so and nothing is saved.
-func applyLastingAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, spellID string, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, dc int, dice srd521.Dice) (string, error) {
-	if encounterActor(encounter, t.ID) == nil {
-		return fmt.Sprintf("; it has the %s condition for up to 1 minute (no turn order is tracked for it here)", area.Condition), nil
+// each of its turns (Sunburst's Blinded). Outside a fight the caster's record keeps it
+// (leaves).
+func applyLastingAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, spellID string, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) (string, error) {
+	if !activeEncounter(encounter) {
+		after, err := leaves(ctx, tx, campaignID, pc, spellID, t, r, request.ActionID, dc, dice)
+		if err != nil {
+			return "", err
+		}
+		return "; " + after, nil
 	}
 	instance := srd521.ConditionInstance{ID: spellID + ":" + request.ActionID.String(), Condition: area.Condition, Source: area.Source}
 	applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
@@ -138,30 +159,4 @@ func applyLastingAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	}
 	encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spellID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: area.Ability, DC: dc}, area.ConditionSeconds/6)
 	return fmt.Sprintf("; it has the %s condition for up to 1 minute and saves again at the end of each of its turns", area.Condition), nil
-}
-
-// tentacleInstance is the Restrained instance a failed Black Tentacles save
-// gives: its ID carries the cast, which the escape check reads from the zone.
-func tentacleInstance(castID string) srd521.ConditionInstance {
-	return srd521.ConditionInstance{ID: srd521.BlackTentaclesSpell + ":" + castID, Condition: srd521.ConditionRestrained, Source: srd521.BlackTentaclesSource}
-}
-
-// applyTentacles Restrains a creature that failed Black Tentacles' save, until
-// the spell ends or it frees itself with a Strength (Athletics) check. The spell
-// needs an active encounter, which prepares every creature as an actor.
-func applyTentacles(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, encounter *combat.Encounter, castID string, dice srd521.Dice) (string, error) {
-	if encounterActor(encounter, t.ID) == nil {
-		return "", ErrActionRefresh
-	}
-	applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, tentacleInstance(castID), dice)
-	if err != nil {
-		return "", err
-	}
-	if !applied.Applied {
-		return "; it is immune to the restrained condition", nil
-	}
-	if encounter.Active().ID == t.ID {
-		encounter.StopIfPinned()
-	}
-	return "; it has the restrained condition until the spell ends or it frees itself with a Strength (Athletics) check", nil
 }

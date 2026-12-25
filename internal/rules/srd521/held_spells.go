@@ -127,7 +127,8 @@ func HeldSpellByID(id string) (StorySpell, bool) {
 	}
 	held := StorySpell{CohortSpell: spell, Effect: heldEffects[id]}
 	if spell.Concentration == 0 {
-		held.Seconds = afflictions[id].Seconds
+		a, _ := HeldAffliction(id)
+		held.Seconds = a.Seconds
 	}
 	if id == PowerWordStunSpell {
 		held.Seconds = StunSpan
@@ -185,6 +186,9 @@ func LastingSpellByID(id string) (StorySpell, bool) {
 	}
 	if id == ArcaneHandSpell {
 		return arcaneHand()
+	}
+	if id == IceStormSpell {
+		return hailstones()
 	}
 	if id == EnlargeReduceSpell {
 		return resizeStory()
