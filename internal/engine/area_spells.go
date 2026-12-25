@@ -243,9 +243,7 @@ type hurt struct {
 }
 
 // damageAreaTarget applies one instance of damage, possibly of two types, to a
-// creature or a character. A character takes one type only, since its damage
-// path rolls the Concentration save and the Death Saving Throw failure once
-// per instance.
+// creature or a character.
 func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, character bool, parts []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*hurt, error) {
 	h := &hurt{}
 	if len(parts) == 0 {
@@ -266,12 +264,12 @@ func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, 
 		}
 		return h, nil
 	}
-	if len(parts) != 1 {
-		return nil, ErrActionRefresh
-	}
 	return damageAreaCharacter(ctx, tx, campaignID, id, parts, source, encounter, dice)
 }
 
+// damageAreaCharacter is damageAreaTarget on a character: however many types the damage
+// has, it is one instance, with one Concentration save and one Death Saving Throw
+// failure.
 func damageAreaCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, parts []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*hurt, error) {
 	h := &hurt{}
 	var follows *combat.Encounter
@@ -1159,13 +1157,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 					return err
 				}
 			}
-			var h *hurt
 			source := "area-" + request.ActionID.String()
-			if (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell) && saver.Character && len(parts) > 1 {
-				h, err = damageAreaCharacter(ctx, tx, campaignID, t.ID, parts, source, encounter, dice)
-			} else {
-				h, err = damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, source, encounter, dice)
-			}
+			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, source, encounter, dice)
 			if err != nil {
 				return err
 			}
