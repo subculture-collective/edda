@@ -633,7 +633,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/weapons/properties/heavy")
 	}
 	armored := srd521.IncomingAttack{PactWeapon: result.PactWeapon, SpellAbility: result.attackSpell(sheet, intent.EntryID)}
-	if sources := sheet.ArmorWeaponAttack(&armored, weapon); len(sources) > 0 {
+	if sources := sheet.HinderWeaponAttack(&armored, weapon); len(sources) > 0 {
 		preview.Options = append(preview.Options, "Disadvantage: "+strings.Join(armored.Disadvantage, "; ")+".")
 		preview.SourceIDs = append(preview.SourceIDs, sources...)
 	}

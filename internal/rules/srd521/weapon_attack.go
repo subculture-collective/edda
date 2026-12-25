@@ -477,7 +477,7 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if err != nil {
 		return nil, err
 	}
-	armor := sheet.ArmorWeaponAttack(&facts, w)
+	armor := sheet.HinderWeaponAttack(&facts, w)
 	if facts.MagicWeapon > 0 {
 		bonus := MagicWeaponTerm(facts.MagicWeapon, facts.MagicItem)
 		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value

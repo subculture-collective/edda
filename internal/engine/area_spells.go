@@ -203,7 +203,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	s.Save.Advantage = ability == "dexterity" && encounter.Hasted(id)
 	s.hindered(conditions, ability)
 	s.against("")
-	for _, reason := range sheet.ArmorDisadvantage(ability, "") {
+	for _, reason := range sheet.Hindered(ability, "") {
 		s.Save.Disadvantage = true
 		s.Notes = append(s.Notes, strings.ToUpper(reason[:1])+reason[1:]+" gives Disadvantage")
 	}

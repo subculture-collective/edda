@@ -152,8 +152,14 @@ A spell on the dead needs remains within 5 feet. The form offers the owner's
 dead characters and the dead creatures the caster knows in the same place, with
 how long ago each died. It asks only what the spell reads: whether only bones
 are left, whether the spirit is free and willing to return, whether the body
-lacks a part it needs to live, and what the creature was. Edda refuses bodies
-that turned to dust and deaths it has no time for, whatever the answers say.
+lacks a part it needs to live, and what the creature was. Edda has the limits of
+each spell: a body that turned to dust, or a death it has no time for, stays out
+of reach whatever the answers say.
+
+True Resurrection also asks about the dead at other places, the owner's and the
+known ones: whose body no longer exists. Reincarnate asks which species the new
+body has, or leaves it to the d10. When one of the dead is a character, its
+player chooses beforehand what each species leaves open, such as a lineage.
 
 ## Consulting a book
 

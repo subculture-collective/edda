@@ -1308,7 +1308,7 @@ Limits:
 Tests: `quake_spell_test.go` in `internal/rules/srd521` and `internal/game`, `quake_test.go`
 in `internal/combat`, and `quake_spell_integration_test.go`.
 
-## Mass Heal, Regenerate and the Resurrections
+## Mass Heal, Regenerate, the Resurrections and Reincarnate
 
 - **Mass Heal** shares 700 Hit Points in the order the creatures are chosen:
   each regains what it's missing until the pool is spent. Whoever regains any
@@ -1316,14 +1316,42 @@ in `internal/combat`, and `quake_spell_integration_test.go`.
   the caster.
 - **Regenerate** gives 4d8 + 15, then 1 Hit Point at the start of each of the
   target's turns in a fight, or per 6 seconds of campaign time outside one
-  (`db.SettleRegeneration`), for an hour. Edda tracks no severed parts, and
-  Dispel Magic doesn't end it.
+  (`db.SettleRegeneration`), for an hour. Edda keeps no record of severed parts:
+  while the spell lasts, the storyteller is told on whom it works and that a
+  severed part grows back after 2 minutes. Dispel Magic doesn't end it.
 - **Resurrection** and **True Resurrection** use Raise Dead's death record and
-  GM ruling, with limits of 100 and 200 years. Resurrection refuses a death a
-  year or more old, because the strain on the caster isn't played. True
-  Resurrection also takes an Undead or dust death and ends the curses on a
-  character. Both need a body to touch (a dead character or remains); remains
-  need a recorded maximum in their spell target ruling.
+  GM ruling, with limits of 100 and 200 years. True Resurrection also takes an
+  Undead or dust death and ends the curses on a character. Remains need a
+  recorded maximum in their spell target ruling.
+- Raising a creature dead 365 days or longer with **Resurrection** strains the
+  caster (`srd521_resurrection_strain`): no spells and Disadvantage on every D20
+  Test until they finish a Long Rest. Both sheets say so.
+- **True Resurrection** also reaches somebody who died elsewhere and of whose body
+  nothing is left. The scene form lists the dead at other places whom the caster
+  knows, and the storyteller says who has no body any more
+  (`srd521_lost_body`, which holds while the caster stays where that was ruled).
+  The creature gets its new body beside the caster. What a character carried
+  comes with it.
+- **Reincarnate** (5, Druid) takes an hour and consumes `rare-oils` recorded at
+  1,000 GP or more. It reaches a Humanoid that died no more than 10 days ago and
+  whose soul is willing, also one that died of old age or whose body lacks parts.
+  The storyteller names the species of the new body or leaves it to the d10,
+  which rolls a 1 again. The player makes the choices of every species before
+  the die falls. The new character has all its Hit Points, without a penalty on
+  D20 Tests. It loses its old species' traits, skills, spells and Hit Points,
+  and gains those of the new one. The conditions of the old body end, but curses
+  stay.
+
+Limits of Reincarnate: a creature that turned to dust can't be reincarnated. A
+creature that isn't a character keeps its stat block; its description says what
+species it is now. One answer about the species covers all remains the caster
+touches. A character made before Edda recorded what comes from its species can't
+get a new one, and the spell says why. If the character already has the skill the
+player chose for an Elf, it gets another of the Elf's three. A Human gets the
+first four skills on its list that the character lacks.
+
+Tests: `reincarnate_test.go` and `revival_spells_test.go` in `internal/rules/srd521`,
+`reincarnate_integration_test.go` and `revival_spells_integration_test.go`.
 
 ## Foresight, Mind Blank, Heroes' Feast, Holy Aura and Spider Climb
 

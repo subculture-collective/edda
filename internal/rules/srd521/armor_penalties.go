@@ -91,13 +91,13 @@ func setAsideArmor(sheet *CharacterSheet) {
 	sheet.armor, sheet.ArmorPenalties = wornArmor{}, nil
 }
 
-// ArmorDisadvantage lists why the worn armor gives a D20 Test with ability
-// Disadvantage; skill is an ability check's, or "".
-func (s *CharacterSheet) ArmorDisadvantage(ability, skill string) []string {
+// Hindered lists why the worn armor, or the strain of a Resurrection, gives a D20
+// Test with ability Disadvantage; skill is an ability check's, or "".
+func (s *CharacterSheet) Hindered(ability, skill string) []string {
 	if s == nil {
 		return nil
 	}
-	var reasons []string
+	reasons := s.strained()
 	if s.armor.loud && ability == "dexterity" && skill == "stealth" {
 		reasons = append(reasons, s.armor.name)
 	}
@@ -107,17 +107,30 @@ func (s *CharacterSheet) ArmorDisadvantage(ability, skill string) []string {
 	return reasons
 }
 
-// ArmorSource is the rule of the worn armor's penalties, or "".
-func (s *CharacterSheet) ArmorSource() string {
-	if s == nil {
-		return ""
+// HinderedBy are the rules behind Hindered's reasons.
+func (s *CharacterSheet) HinderedBy(ability, skill string) (sources []string) {
+	reasons := s.Hindered(ability, skill)
+	if len(reasons) == 0 {
+		return nil
 	}
-	return s.armor.source
+	if s.Strain != "" {
+		sources = append(sources, SourceID(ResurrectionSpell))
+	}
+	if len(reasons) > len(sources) {
+		sources = append(sources, s.armor.source)
+	}
+	return sources
 }
 
-// ArmorCastReason is why the worn armor stops every spell cast, or "".
-func (s *CharacterSheet) ArmorCastReason() string {
-	if s == nil || !s.armor.untrained {
+// CastReason is why the worn armor or the strain of a Resurrection stops every spell
+// cast, or "".
+func (s *CharacterSheet) CastReason() string {
+	switch {
+	case s == nil:
+		return ""
+	case s.Strain != "":
+		return "You can't cast spells until you finish a Long Rest: raising a creature dead a year or longer strained you."
+	case !s.armor.untrained:
 		return ""
 	}
 	return "You can't cast spells while you wear " + s.armor.name + ": you have no training with it."
@@ -131,21 +144,20 @@ func SetAsideArmorInForm(stats []byte, sheet *CharacterSheet, now int) {
 	}
 }
 
-// ArmorAttack adds the worn armor's Disadvantage to an attack roll with
-// ability and returns the rule it added, if any. A reason already there is not
-// added again.
-func (s *CharacterSheet) ArmorAttack(facts *IncomingAttack, ability string) (sources []string) {
-	for _, reason := range s.ArmorDisadvantage(ability, "") {
+// HinderAttack adds Hindered's Disadvantage to an attack roll with ability and returns
+// the rules it added, if any. A reason already there is not added again.
+func (s *CharacterSheet) HinderAttack(facts *IncomingAttack, ability string) (sources []string) {
+	for _, reason := range s.Hindered(ability, "") {
 		if !slices.Contains(facts.Disadvantage, reason) {
 			facts.Disadvantage = append(slices.Clip(facts.Disadvantage), reason)
-			sources = []string{s.ArmorSource()}
+			sources = s.HinderedBy(ability, "")
 		}
 	}
 	return sources
 }
 
-// ArmorWeaponAttack is ArmorAttack for an attack with w. facts must already
+// HinderWeaponAttack is HinderAttack for an attack with w. facts must already
 // name a spellcasting ability or a pact weapon the attack uses.
-func (s *CharacterSheet) ArmorWeaponAttack(facts *IncomingAttack, w Weapon) []string {
-	return s.ArmorAttack(facts, attackAbility(s, w, *facts))
+func (s *CharacterSheet) HinderWeaponAttack(facts *IncomingAttack, w Weapon) []string {
+	return s.HinderAttack(facts, attackAbility(s, w, *facts))
 }

@@ -39,7 +39,7 @@ func (s *StoredAction) casts(intent ActionIntent) bool {
 }
 
 // armorCastGate refuses a cast in armor the caster isn't trained in
-// (SRD 5.2.1 p. 92).
+// (SRD 5.2.1 p. 92), and one while a Resurrection strains it.
 func armorCastGate(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) (string, error) {
 	if !result.casts(intent) {
 		return "", nil
@@ -48,11 +48,11 @@ func armorCastGate(ctx context.Context, database statedb.DBTX, campaign domain.C
 	if err != nil {
 		return "", err
 	}
-	return armoredSheet(pc, now).ArmorCastReason(), nil
+	return armoredSheet(pc, now).CastReason(), nil
 }
 
-// armorCheckNote adds to a preview the Disadvantage the worn armor gives the
-// check, saving throw or Initiative the action rolls, and the Advantage a worn
+// armorCheckNote adds to a preview the Disadvantage the worn armor, or the strain of a
+// Resurrection, gives the check, saving throw or Initiative the action rolls, and the Advantage a worn
 // item gives it. An attack roll's preview names it with the roll's other circumstances.
 func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) error {
 	ability, skill, roll := intent.Ability, intent.Skill, "this roll"
@@ -80,9 +80,9 @@ func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.
 		return err
 	}
 	sheet := armoredSheet(pc, now)
-	if reasons := sheet.ArmorDisadvantage(ability, skill); len(reasons) > 0 {
+	if reasons := sheet.Hindered(ability, skill); len(reasons) > 0 {
 		result.Preview.Options = append(result.Preview.Options, "Disadvantage on "+roll+" ("+strings.Join(reasons, "; ")+"): roll two d20s and keep the lower.")
-		result.Preview.SourceIDs = append(result.Preview.SourceIDs, sheet.ArmorSource())
+		result.Preview.SourceIDs = append(result.Preview.SourceIDs, sheet.HinderedBy(ability, skill)...)
 	}
 	for _, helps := range itemRolls(intent, skill) {
 		if item, has := sheet.ItemAdvantage(helps); has {

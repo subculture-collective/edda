@@ -354,7 +354,7 @@ func TestDefenseAddsToArmorClassOnlyWhileArmored(t *testing.T) {
 	}
 	// Armor the class is untrained in still gives its Armor Class.
 	wizard := featBuild(t, "wizard", func(b *Build) { b.FeatSelection.Armor = "chain-mail" })
-	if sheet, err := featSheet(t, wizard, 4); err != nil || sheet.Defenses["armor-class"].Value != 16 || sheet.ArmorCastReason() == "" {
+	if sheet, err := featSheet(t, wizard, 4); err != nil || sheet.Defenses["armor-class"].Value != 16 || sheet.CastReason() == "" {
 		t.Fatalf("untrained armor: %v", err)
 	}
 	unknown := featBuild(t, "fighter", func(b *Build) { b.FeatSelection.Armor = "shield" })

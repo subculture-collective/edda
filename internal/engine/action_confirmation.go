@@ -520,8 +520,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil && len(sheet.ArmorDisadvantage("dexterity", "")) > 0 {
-			a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, sheet.ArmorSource())
+		if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil {
+			a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, sheet.HinderedBy("dexterity", "")...)
 		}
 		if item, has := sheet.ItemAdvantage(srd521.AdvantageInitiative); has {
 			if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil {

@@ -3,6 +3,7 @@ package srd521
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -70,5 +71,39 @@ func TestRegenerateRoll(t *testing.T) {
 	rolls, total, err := RegenerateRoll(maximizedDice{})
 	if err != nil || len(rolls) != 4 || total != 47 {
 		t.Fatalf("%v %d %v", rolls, total, err)
+	}
+}
+
+// Raising the long dead stops the caster's spells and gives every D20 Test
+// Disadvantage, whatever armor it wears.
+func TestResurrectionStrain(t *testing.T) {
+	b := wornRecord(t, "wizard", 1)
+	b.Armor = "chain-mail"
+	project := func(strain string) (*CharacterSheet, error) {
+		raw, err := json.Marshal(map[string]any{"srd521": b, ResurrectionStrainKey: json.RawMessage(strain)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Project(raw, 1, 8, 8, 0)
+	}
+	if _, err := project(`{"cast_id":""}`); err == nil {
+		t.Error("a strain without its casting is accepted")
+	}
+	sheet, err := project(`{"cast_id":"one"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sheet.Strain == "" || !strings.Contains(sheet.CastReason(), "until you finish a Long Rest") {
+		t.Errorf("the sheet says %q and %q", sheet.Strain, sheet.CastReason())
+	}
+	if got := sheet.HinderedBy("wisdom", ""); !slices.Equal(got, []string{SourceID(ResurrectionSpell)}) {
+		t.Errorf("a Wisdom save is hindered by %v", got)
+	}
+	if got := sheet.Hindered("dexterity", "stealth"); len(got) != 3 || len(sheet.HinderedBy("dexterity", "stealth")) != 2 {
+		t.Errorf("sneaking in Chain Mail is hindered by %v", got)
+	}
+	save, err := ResolveChampionDeathSave(sheet, DeathSaves{}, 8, "", &faceDice{faces: []int{14, 3}})
+	if err != nil || save.Die != 3 || save.DeathSaveMode != "disadvantage" || save.Outcome != "failure" {
+		t.Errorf("death save: %+v %v", save, err)
 	}
 }

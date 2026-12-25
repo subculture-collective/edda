@@ -358,10 +358,10 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		check.Disadvantage = true
 		receipt.DisadvantageFrom = append(slices.Clone(receipt.DisadvantageFrom), check.Ruling.Disadvantage...)
 	}
-	if reasons := sheet.ArmorDisadvantage(check.Ability, check.Skill); len(reasons) > 0 {
+	if reasons := sheet.Hindered(check.Ability, check.Skill); len(reasons) > 0 {
 		check.Disadvantage = true
 		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, reasons...)
-		receipt.SourceIDs = append(receipt.SourceIDs, sheet.ArmorSource())
+		receipt.SourceIDs = append(receipt.SourceIDs, sheet.HinderedBy(check.Ability, check.Skill)...)
 	}
 	if check.Precipitation != "" {
 		if check.Kind != AbilityCheck || check.Ability != "wisdom" || check.Skill != "perception" || !HeavyPrecipitation(check.Precipitation) {

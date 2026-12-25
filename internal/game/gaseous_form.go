@@ -230,6 +230,13 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		return nil, err
 	}
 	out = append(out, fleeting...)
+	regrowth, err := regrowthLine(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	if regrowth != "" {
+		out = append(out, regrowth)
+	}
 	story, err := storyMagicLines(ctx, database, campaign, actor, now)
 	return slices.Concat(out, undead, story), err
 }
