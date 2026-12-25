@@ -629,7 +629,7 @@ func validCohortConcentration(c *Concentration) bool {
 		return duration%2 == 0 && validCohortConcentration(&plain)
 	}
 	spell, ok := CohortSpellByID(c.Spell)
-	if !ok || spell.Concentration == 0 || c.RecipientID != "" {
+	if !ok || spell.Concentration == 0 || c.RecipientID != "" && c.Spell != ShieldOfFaithSpell {
 		return false
 	}
 	if c.Spell == HexSpell {
@@ -1270,7 +1270,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
-		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell {
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell {
 			c.Concentration.CastSlotLevel = r.SlotLevel
 		}
 		if HasMetamagic(picks, "extended-spell") {

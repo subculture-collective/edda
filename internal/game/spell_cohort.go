@@ -1474,7 +1474,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.ID != pc.ID && (!other && !encounter.IsAlly(t.ID) || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
 		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
 			return false // Read from the encounter: the caster and its allies.
-		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
+		case srd521.ShieldOfFaithSpell:
+			return t.ID != pc.ID && !encounter.IsAlly(t.ID)
+		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -1540,7 +1542,7 @@ var cohortRules = map[string]string{
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
-	srd521.ShieldOfFaithSpell:             "On yourself: Bonus Action, +2 Armor Class, Concentration up to 10 minutes. A higher slot adds nothing.",
+	srd521.ShieldOfFaithSpell:             "A creature of your choice within 60 feet, yourself included: Bonus Action, +2 Armor Class, Concentration up to 10 minutes. A higher slot adds nothing. In a fight you choose yourself or a creature on your side.",
 	srd521.DivineFavorSpell:               "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
 	srd521.SacredFlameSpell:               "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:             "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Edda’s limit: your own characters only.",
@@ -2261,8 +2263,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			break
 		}
 		plan.Targets, blocked, err = dispelBreakTargets(ctx, database, campaign, append([]CohortTarget{self}, found...))
-	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.ShieldOfFaithSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
+	case spell.ID == srd521.ShieldOfFaithSpell:
+		plan.Targets, err = faithTargets(ctx, database, campaign, pc, self, rangeFeet, lock)
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
 		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
 	case spell.ID == srd521.CureWoundsSpell:

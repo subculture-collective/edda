@@ -78,7 +78,7 @@ type npcAlly struct {
 
 // npcDefence is what a creature has against another one's attack now, and its Armor
 // Class.
-func npcDefence(encounter *combat.Encounter, target uuid.UUID) (*combat.FoeFacts, int, error) {
+func npcDefence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, target uuid.UUID) (*combat.FoeFacts, int, error) {
 	facts := encounter.AllyFacts(target)
 	if facts == nil {
 		bandit, beast := encounter.FoeProfile(target)
@@ -88,7 +88,29 @@ func npcDefence(encounter *combat.Encounter, target uuid.UUID) (*combat.FoeFacts
 	if err != nil {
 		return nil, 0, ErrActionRefresh
 	}
-	return facts, ac + combat.Space{Cover: encounter.CoverOf(target, "none")}.CoverBonus(), nil
+	change, err := spellArmor(ctx, tx, campaignID, encounter, target)
+	if err != nil {
+		return nil, 0, err
+	}
+	return facts, ac + change + combat.Space{Cover: encounter.CoverOf(target, "none")}.CoverBonus(), nil
+}
+
+// spellArmor is what spells add to a creature's Armor Class now: 2 for Shield of
+// Faith, and 2 less for Slow.
+func spellArmor(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, target uuid.UUID) (int, error) {
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return 0, err
+	}
+	faith, err := game.ReadFaithEffect(ctx, tx, campaignID, target, now)
+	if err != nil {
+		return 0, err
+	}
+	change := -encounter.ArmorPenalty(target)
+	if faith != nil {
+		change += srd521.FaithACTerm().Value
+	}
+	return change, nil
 }
 
 func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, ally npcAlly, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
@@ -144,7 +166,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" || encounter.ShapeOf(attacker) != shape || acting && encounter.Budget.Reshaped {
 			break
 		}
-		targetFacts, ac, err := npcDefence(encounter, target)
+		targetFacts, ac, err := npcDefence(ctx, tx, campaignID, encounter, target)
 		if err != nil {
 			return nil, err
 		}

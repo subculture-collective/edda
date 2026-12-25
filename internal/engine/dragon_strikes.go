@@ -38,6 +38,11 @@ func resolveDragonStrikes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	if err != nil {
 		return nil, nil, "", ErrActionRefresh
 	}
+	change, err := spellArmor(ctx, tx, campaignID, encounter, order.Target)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	ac += change
 	target := encounterActor(encounter, order.Target)
 	if target == nil {
 		return nil, nil, "", ErrActionRefresh
