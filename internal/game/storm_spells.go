@@ -59,7 +59,7 @@ func (s *StormRuling) valid(spell string, creatures []uuid.UUID) bool {
 	case srd521.TsunamiSpell:
 		return !sky && !bolts && s.Height > 0 && s.Height <= srd521.TsunamiHeight && s.Height%srd521.TsunamiShrink == 0
 	}
-	return false
+	return srd521.ZoneTurns(spell) && !sky && !bolts && !wave
 }
 
 // spent reports a ruling on a spell that was live already, which says nothing about a new
@@ -133,12 +133,18 @@ func prepareNextTurn(ctx context.Context, database statedb.DBTX, campaign domain
 	}
 	ruling, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, cast.SlotLevel)
 	switch {
-	case !ok || !ruling.Stands(pc.CurrentLocationID, enc), spell.ID == srd521.TsunamiSpell && ruling.Storm.Turn != turn-1:
+	case !ok || !ruling.Stands(pc.CurrentLocationID, enc), spell.ID != srd521.StormOfVengeanceSpell && (ruling.Storm == nil || ruling.Storm.Turn != turn-1):
 		return "The GM has to say who is in your " + spell.Label + " now.", nil
 	case spell.ID == srd521.StormOfVengeanceSpell && turn == srd521.StormBoltTurn && ruling.Storm == nil:
 		return "Choose first whom the lightning strikes.", nil
 	}
-	area, reason, err := resolveArea(ctx, database, campaign, pc, spell, ruling, enc, spell.ID == srd521.TsunamiSpell, lock)
+	for _, id := range ruling.Near {
+		// The hot side of a Wall of Fire burns whoever is close to it.
+		if spell.ID == srd521.WallOfFireSpell && !slices.Contains(ruling.Creatures, id) {
+			ruling.Creatures = append(slices.Clip(ruling.Creatures), id)
+		}
+	}
+	area, reason, err := resolveArea(ctx, database, campaign, pc, spell, ruling, enc, spell.ID != srd521.StormOfVengeanceSpell && spell.ID != srd521.WallOfFireSpell, lock)
 	if err != nil || area == nil {
 		return reason, err
 	}
@@ -149,17 +155,11 @@ func prepareNextTurn(ctx context.Context, database statedb.DBTX, campaign domain
 
 // turnOption tells the player what the next turn of the spell does.
 func (p *CohortPlan) turnOption(dc int) string {
+	if srd521.ZoneTurns(p.Spell.ID) {
+		return p.zoneTurnOption(dc)
+	}
 	names := func(ids []uuid.UUID) string {
-		out := []string{}
-		for _, t := range p.Area.Creatures {
-			if slices.Contains(ids, t.ID) {
-				out = append(out, t.Name)
-			}
-		}
-		if len(out) == 0 {
-			return "nobody"
-		}
-		return joinNames(out)
+		return nobodyOr(slices.DeleteFunc(slices.Clone(p.Area.Creatures), func(t CohortTarget) bool { return !slices.Contains(ids, t.ID) }))
 	}
 	if p.Spell.ID == srd521.TsunamiSpell {
 		d := srd521.WaveDamage(p.Turn)
@@ -266,6 +266,13 @@ func (b *sceneBuilder) stormArea(form *SceneForm, spell srd521.CohortSpell, know
 		}
 		return func(_ SceneAnswers, r *AreaRuling) error {
 			r.Storm = &StormRuling{Height: height, Turn: turn}
+			return nil
+		}, nil
+	}
+	if srd521.ZoneTurns(spell.ID) && turn > 0 && !b.fighting() {
+		b.zoneTurnForm(form, spell.ID, was.Turn != turn)
+		return func(_ SceneAnswers, r *AreaRuling) error {
+			r.Storm = &StormRuling{Turn: turn}
 			return nil
 		}, nil
 	}

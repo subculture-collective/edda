@@ -217,14 +217,16 @@ func stormOutcome(ruled *game.CohortArea, spell string) string {
 	return "a churning storm cloud with a 300-foot radius hangs above the ruled point for up to 1 minute; at the start of each of your later turns it does something else to whoever is under it; ruled under it: " + ruled.Names()
 }
 
-// confirmNextTurn lets the next turn of the caster's Storm of Vengeance or Tsunami come
-// outside a fight.
+// confirmNextTurn lets the next turn of the caster's lasting area come outside a fight.
 func confirmNextTurn(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, plan *game.CohortPlan, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if activeEncounter(encounter) || plan.Area == nil || r.After == nil || plan.Turn != srd521.SpellTurn(r.After, r.TimeAfter) {
 		return ErrActionRefresh
 	}
 	cast, ruling := *r.After, plan.Area.Ruling
 	s := &storm{quake: quake{tx: tx, campaign: campaign, caster: pc.ID, location: pc.CurrentLocationID, cast: cast.ID, dc: cast.SaveDCFor(plan.Spell.ID, srd521.SpellSaveDC(sheet)), encounter: encounter, dice: dice}, spell: plan.Spell, turn: plan.Turn}
+	if srd521.ZoneTurns(plan.Spell.ID) {
+		return confirmZoneTurn(ctx, &zoneTurn{storm: s, slot: plan.RepeatSlot, now: r.TimeAfter}, plan.Area, r)
+	}
 	if err := s.comes(ctx, ruling, nil); err != nil {
 		return err
 	}
@@ -239,7 +241,7 @@ func confirmNextTurn(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		if height := srd521.WaveHeight(ruling.Storm.Height, plan.Turn); height > 0 {
 			s.tell(uuid.Nil, plan.Spell.Label, fmt.Sprintf("the wave is %d feet high now", height))
 		} else {
-			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,casting,concentration}' #- '{srd521,casting,spell_cohort,area}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3`, pc.ID, campaign, cast.ID); err != nil {
+			if err := s.ends(ctx); err != nil {
 				return err
 			}
 			lasts = false
@@ -250,6 +252,14 @@ func confirmNextTurn(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		r.After = nil
 	}
 	r.Results = append(r.Results, s.results...)
+	return nil
+}
+
+// ends ends the caster's lasting area outside a fight, with the Concentration on it.
+func (s *storm) ends(ctx context.Context) error {
+	if _, err := s.tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,casting,concentration}' #- '{srd521,casting,spell_cohort,area}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,casting,concentration,id}'=$3`, s.caster, s.campaign, s.cast); err != nil {
+		return fmt.Errorf("end the area: %w", err)
+	}
 	return nil
 }
 

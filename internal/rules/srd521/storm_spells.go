@@ -119,7 +119,7 @@ func Thunderstruck(cast string, until int) ConditionInstance {
 	return ConditionInstance{ID: StormOfVengeanceSpell + ":" + cast, Condition: ConditionDeafened, Source: StormSource, Until: until}
 }
 
-// stormChoices are the later uses of this file's spells.
+// stormChoices are the uses that let the next turn of a spell come.
 func stormChoices(id string) []SpellChoice {
 	switch id {
 	case StormOfVengeanceSpell:
@@ -127,12 +127,15 @@ func stormChoices(id string) []SpellChoice {
 	case TsunamiSpell:
 		return []SpellChoice{{NextTurn, "Let 6 seconds pass while the wave rolls on (outside a fight; no action)", true}}
 	}
+	if ZoneTurns(id) {
+		return []SpellChoice{{NextTurn, "Let 6 seconds pass for whoever is there (outside a fight; no action)", true}}
+	}
 	return nil
 }
 
 // passTurn is the next turn of the spell that the caster concentrates on.
 func passTurn(spell CohortSpell, c *Concentration, now int) (int, error) {
-	if !HasTurns(spell.ID) || c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
+	if !HasTurns(spell.ID) && !ZoneTurns(spell.ID) || c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 		return 0, fmt.Errorf("a live %s is required", spell.Label)
 	}
 	if now+NextTurnSeconds >= c.ExpiresAt {

@@ -97,7 +97,7 @@ func (q *quake) shakes(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	broken, err := q.distracts(ctx, id, player)
+	broken, err := q.distracts(ctx, id, player, srd521.ConcentrationEarthquake)
 	if err != nil {
 		return err
 	}
@@ -129,9 +129,9 @@ func (q *quake) fells(ctx context.Context, id uuid.UUID, player bool) (string, e
 	return "falls Prone", nil
 }
 
-// distracts breaks the Concentration of a creature, with no saving throw. It returns the
-// words that follow.
-func (q *quake) distracts(ctx context.Context, id uuid.UUID, player bool) (string, error) {
+// distracts breaks the Concentration of a creature, with no saving throw, through this
+// event. It returns the words that follow.
+func (q *quake) distracts(ctx context.Context, id uuid.UUID, player bool, event string) (string, error) {
 	if !player {
 		if !activeEncounter(q.encounter) {
 			return "", nil
@@ -146,7 +146,7 @@ func (q *quake) distracts(ctx context.Context, id uuid.UUID, player bool) (strin
 	if err := q.tx.QueryRow(ctx, `SELECT hp FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, q.campaign).Scan(&hp); err != nil {
 		return "", err
 	}
-	effects, err := applyConcentrationEvents(ctx, q.tx, q.campaign, id, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationEarthquake}}, q.encounter, q.dice)
+	effects, err := applyConcentrationEvents(ctx, q.tx, q.campaign, id, hp, []srd521.ConcentrationEvent{{Kind: event}}, q.encounter, q.dice)
 	if err != nil || len(effects) == 0 {
 		return "", err
 	}

@@ -346,6 +346,8 @@ type sceneBuilder struct {
 	ethereal map[uuid.UUID]bool
 	// imprisoned are the creatures under Imprisonment, each with its prison.
 	imprisoned map[uuid.UUID]string
+	// passing says that the player wants the next turn of a lasting area to come.
+	passing bool
 }
 
 func (b *sceneBuilder) fighting() bool { return b.enc != nil && b.enc.Status == "active" }
@@ -569,6 +571,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		if live, ok := b.liveAreas()[spell.ID]; ok && slot == 0 {
 			slot = live
 		}
+		b.passing = s.Choice == srd521.NextTurn
 		return b.area(spell, slot)
 	}
 	if srd521.DeadFollowUp(s.Choice) {
