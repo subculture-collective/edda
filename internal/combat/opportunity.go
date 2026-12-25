@@ -109,6 +109,7 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 	if moved > 0 {
 		e.SetFoeSpace(id, space)
 		e.travel(id, moved)
+		e.LeavesPhantasm(id, moved)
 		e.noteGhastStenchMove(id, true)
 		e.EndGrapples()
 	}

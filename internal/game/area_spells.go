@@ -979,7 +979,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if plan.Held != nil {
 			found = slices.DeleteFunc(found, func(t CohortTarget) bool { return !slices.Contains(plan.Held.Who, t.ID) })
 		}
-		// These need the creature's ruled Charisma save.
+		// These need the creature's ruled Charisma save, and Phantasmal Force its
+		// Intelligence save.
 		charisma := spell.ID == srd521.BaneSpell || spell.ID == srd521.BanishmentSpell || spell.ID == srd521.DivineWordSpell
 		plan.Targets = slices.DeleteFunc(found, func(t CohortTarget) bool {
 			if spell.ID == srd521.IrresistibleDanceSpell {
@@ -991,7 +992,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 					return true
 				}
 			}
-			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (beasts && srd521.StatedValidity(t.Defense.Beast) == srd521.TargetUnverified) || (charisma && t.Defense.Charisma == nil)
+			return t.Defense == nil || (humanoids && srd521.StatedValidity(t.Defense.Humanoid) == srd521.TargetUnverified) || (constructs && t.Defense.Construct == nil) || (beasts && srd521.StatedValidity(t.Defense.Beast) == srd521.TargetUnverified) || (charisma && t.Defense.Charisma == nil) || (spell.ID == srd521.PhantasmalForceSpell && t.Defense.Intelligence == nil)
 		})
 		if srd521.ManyTargets(spell.ID) {
 			// MaxTargets above one selects a list, even when only one is offered.

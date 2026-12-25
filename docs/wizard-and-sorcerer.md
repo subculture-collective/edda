@@ -39,10 +39,10 @@ repaired.
 
 **Spell list and membership (#1764).** The 217 printed Wizard entries (PDF pp.
 79-82) are in `internal/rules/srd521/testdata/wizard_spell_list.json`, with
-level, school and the Ritual, Concentration and Material flags. A spell is a
-member only if the printed list names it. Fireball and Mind Spike are members.
-Phantasmal Force (its header names the Wizard, the list does not) and Sorcerous
-Burst are not. Membership grants no casting.
+level, school and the Ritual, Concentration and Material flags. Fireball and Mind
+Spike are members, Sorcerous Burst is not. Phantasmal Force is a member too: the list
+leaves it out, but its own entry names the Wizard and the Sorcerer
+([why](spell-cohort.md#phantasmal-force)). Membership grants no casting.
 
 **Cantrips (#1766).** A Wizard knows exactly 3 cantrips, 4 from level 4 and 5
 from level 10, all from the list at level 0. A finished Long Rest may replace one
@@ -361,7 +361,7 @@ adapters (`arcane_casting.go`, `spell_cohort.go`).
   is spent first.
 - **Sorcerer spells.** `spell_cohort.spells` lists the prepared cohort spells.
   Each must be on the printed Sorcerer list (138 entries, PDF pp. 67-69,
-  `testdata/sorcerer_spell_list.json`), of a level the Sorcerer has slots for,
+  `testdata/sorcerer_spell_list.json`) or be Phantasmal Force, and of a level the Sorcerer has slots for,
   within the table's Cantrips and Prepared Spells counts. Detect Magic is
   castable as a Ritual because it is prepared.
 - **Wizard spells.** The spellbook is the list: `spell_cohort.spells` must be

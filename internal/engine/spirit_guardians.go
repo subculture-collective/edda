@@ -287,6 +287,9 @@ func (r *emanationRun) stepped(ctx context.Context, encounter *combat.Encounter,
 // advances. A save that would share this moment with another effect on the
 // same creature has no supported order, so the whole action is refused.
 func (r *emanationRun) endTurn(ctx context.Context, encounter *combat.Encounter) error {
+	if err := r.leavesPhantasm(ctx, encounter); err != nil {
+		return err
+	}
 	if label := encounter.TakeBarred(); label != "" {
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s holds %s back.", label, encounter.Active().Name))
 	}

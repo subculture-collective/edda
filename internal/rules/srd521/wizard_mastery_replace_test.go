@@ -101,7 +101,7 @@ func TestSpellMasteryReplacementNegatives(t *testing.T) {
 		"the same spell":                      {MasteryDrop: one, MasteryAdd: one},
 		"a spell not in the book":             {MasteryDrop: one, MasteryAdd: outsider},
 		"a Bonus Action spell":                {MasteryDrop: one, MasteryAdd: bonus},
-		"a foreign list spell":                {MasteryDrop: one, MasteryAdd: "phantasmal-force"},
+		"a foreign list spell":                {MasteryDrop: one, MasteryAdd: "aid"},
 	} {
 		g, _, _, _, _ := masteryWizard(t)
 		b := g.build.Features.Spellbook

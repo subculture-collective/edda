@@ -8,8 +8,8 @@ import (
 )
 
 // Held spells put creatures under the caster's influence for longer than a
-// fight takes: the charms, the Dominate spells, the suggestions, Modify Memory
-// and Imprisonment (SRD 5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166;
+// fight takes: the charms, the Dominate spells, the suggestions, Modify Memory,
+// Imprisonment and Phantasmal Force (SRD 5.2.1 PDF pp. 112, 125-126, 141-142, 149-150 and 166;
 // adapted, see Attribution). Edda keeps whom each casting holds, in a fight and outside it,
 // ends it as its rules say, and tells the storyteller how the creature behaves.
 const (
@@ -49,6 +49,7 @@ const (
 
 var heldContracts = []CohortSpell{
 	{ID: ModifyMemorySpell, Label: "Modify Memory", Level: 5, Casting: CastingAction, Concentration: 60, RangeFeet: 30, Somatic: true},
+	{ID: PhantasmalForceSpell, Label: "Phantasmal Force", Level: 2, Casting: CastingAction, Concentration: 60, RangeFeet: 60, Somatic: true, MaterialText: "a bit of fleece"},
 	{ID: ImprisonmentSpell, Label: "Imprisonment", Level: 9, Casting: CastingMinute, RangeFeet: 30, Somatic: true, MaterialText: "a statuette of the target worth 5,000+ GP", Costly: true},
 }
 
@@ -184,10 +185,10 @@ func heldChoices(id string) []SpellChoice {
 }
 
 // HeldAsks reports a casting that needs the player's words and the
-// storyteller's answer: a suggestion in the player's own words, a memory and
-// what ends an Imprisonment.
+// storyteller's answer: a suggestion in the player's own words, a memory, what
+// ends an Imprisonment and a phantasm.
 func HeldAsks(spell, choice string) bool {
-	return choice == SuggestWords && IsSuggestionSpell(spell) || slices.ContainsFunc(heldChoices(spell), func(c SpellChoice) bool { return c.ID == choice })
+	return spell == PhantasmalForceSpell || choice == SuggestWords && IsSuggestionSpell(spell) || slices.ContainsFunc(heldChoices(spell), func(c SpellChoice) bool { return c.ID == choice })
 }
 
 // SuggestionValid reports a suggestion of no more than 25 words.
@@ -266,6 +267,8 @@ func DecodeCharmAwareness(properties []byte, now int) (CharmAwareness, bool) {
 // words the player chose.
 func heldLine(spell, choice string) string {
 	switch {
+	case spell == PhantasmalForceSpell:
+		return phantasmLine(choice)
 	case spell == ModifyMemorySpell:
 		return "is Charmed and Incapacitated while you concentrate, up to 1 minute, and hears nothing but you. From your next turn on, end your concentration and the memory takes hold. Damage to it, or another spell cast on it, ends the spell and changes nothing"
 	case spell == ImprisonmentSpell:

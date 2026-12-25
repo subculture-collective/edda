@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 267,
-   "unavailable": 11,
-   "partial": 61
+   "supported": 272,
+   "unavailable": 10,
+   "partial": 57
   },
   "mechanic_keys": {
-   "unavailable": 59,
-   "supported": 840,
-   "partial": 221
+   "unavailable": 55,
+   "supported": 864,
+   "partial": 201
   }
  },
  "deduplication": {
@@ -452,8 +452,7 @@
    "F04",
    "F06",
    "F07",
-   "F09",
-   "F10"
+   "F09"
   ],
   "note": "Gate #279 cannot qualify a spell until every owner below is done. Closing #277 establishes no playable support.",
   "blocked_by_tracker": 2349,
@@ -695,25 +694,6 @@
     139,
     165,
     171
-   ]
-  },
-  {
-   "item": "F10",
-   "title": "Resolve the mind-affecting spells",
-   "scope": "Calm Emotions, Compulsion, Dissonant Whispers, Phantasmal Force and Contagion need forced movement, suppressed effects, illusions judged by Investigation and a disease timeline.",
-   "records": [
-    "srd-5.2.1:content/spells/calm-emotions",
-    "srd-5.2.1:content/spells/compulsion",
-    "srd-5.2.1:content/spells/dissonant-whispers",
-    "srd-5.2.1:content/spells/phantasmal-force",
-    "srd-5.2.1:content/spells/contagion"
-   ],
-   "pages": [
-    114,
-    117,
-    119,
-    124,
-    151
    ]
   }
  ],
@@ -2035,28 +2015,25 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/save_spells.go:CalmEmotionsSpell"
+     "internal/rules/srd521/save_spells.go:CalmEmotionsSpell",
+     "internal/game/save_spells.go:AreaRuling.Calms",
+     "internal/combat/save_spells.go:Encounter.Witnessed"
     ],
     "tests": [
      "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices",
      "internal/combat/save_spells_test.go:TestCalmSuppressesCharmedAndFrightened",
-     "internal/combat/save_spells_test.go:TestIndifferenceEndsWhenAnAllyIsHurt"
+     "internal/combat/save_spells_test.go:TestIndifferenceEndsWhenAnAllyIsHurt",
+     "internal/game/save_spells_test.go:TestCalmEmotionsRuling",
+     "internal/combat/whispers_test.go:TestIndifferenceOfTheOwnSideEndsWhenTheCasterIsHurt"
     ],
     "integration": [
      "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotions",
-     "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotionsAroundTheCaster"
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotionsAroundTheCaster",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotionsForEach",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCalmEmotionsAsksWhomItCalms"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A foe always becomes Indifferent and the caster's side is always suppressed; the caster does not choose the effect for each creature."
-   ],
-   "owners": [
-    {
-     "item": "F10",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 114
   },
   {
@@ -2548,25 +2525,20 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/save_spells.go:CompulsionSpell"
+     "internal/rules/srd521/save_spells.go:CompulsionSpell",
+     "internal/rules/srd521/save_spells.go:AsideFeet",
+     "internal/engine/save_spells.go:emanationRun.aside"
     ],
     "tests": [
-     "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices"
+     "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices",
+     "internal/rules/srd521/save_spells_test.go:TestAsideFeet"
     ],
     "integration": [
-     "internal/handlers/save_spells_integration_test.go:TestIntegrationCompulsion"
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCompulsion",
+     "internal/handlers/save_spells_integration_test.go:TestIntegrationCompulsionToOneSide"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only two directions are played, toward the caster and away from it."
-   ],
-   "owners": [
-    {
-     "item": "F10",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 117
   },
   {
@@ -2889,7 +2861,8 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/save_spells.go:ContagionSpell"
+     "internal/rules/srd521/save_spells.go:ContagionSpell",
+     "internal/engine/conditions.go:EndConditionsByEffect"
     ],
     "tests": [
      "internal/rules/srd521/save_spells_test.go:TestSaveSpellChoices",
@@ -2899,16 +2872,7 @@
      "internal/handlers/save_spells_integration_test.go:TestIntegrationContagion"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The Constitution save against an effect that would end the Poisoned condition is not played."
-   ],
-   "owners": [
-    {
-     "item": "F10",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 119
   },
   {
@@ -3799,25 +3763,23 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/list_spells.go:DissonantWhispersSpell",
-     "internal/engine/list_spells.go:whispersFlight"
+     "internal/engine/list_spells.go:whispersFlight",
+     "internal/combat/opportunity.go:Encounter.WouldFlee",
+     "internal/combat/opportunity.go:Encounter.FleeByReaction",
+     "internal/combat/reaction.go:Encounter.WhispersPending"
     ],
     "tests": [
-     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage"
+     "internal/rules/srd521/list_spells_test.go:TestListSpellDamage",
+     "internal/combat/whispers_test.go:TestWouldFleeChangesNothing",
+     "internal/combat/whispers_test.go:TestWhispersOfferAnOpportunityAttackOnTheOwnTurn"
     ],
     "integration": [
-     "internal/handlers/list_spells_integration_test.go:TestIntegrationDissonantWhispers"
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationDissonantWhispers",
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationDissonantWhispersOpportunityAttack",
+     "internal/handlers/list_spells_integration_test.go:TestIntegrationDissonantWhispersAmongSeveral"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The caster's Opportunity Attack on the fleeing creature is not offered."
-   ],
-   "owners": [
-    {
-     "item": "F10",
-     "tracker": 2349
-    }
-   ],
+   "status": "supported",
    "source_page": 124
   },
   {
@@ -7578,7 +7540,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/save_spells.go:MazeSpell",
-     "internal/engine/save_spells.go:mazeEscape"
+     "internal/engine/save_spells.go:emanationRun.mazeEscape"
     ],
     "tests": [
      "internal/rules/srd521/ethereal_spells_test.go:TestMazeHoldsWithoutASave"
@@ -8110,13 +8072,32 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F10",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/phantasm.go:PhantasmalForceSpell",
+     "internal/rules/srd521/phantasm.go:PhantasmHurts",
+     "internal/rules/srd521/phantasm.go:RollPhantasm",
+     "internal/game/held_spells.go:heldRuling.Order",
+     "internal/combat/afflictions.go:Encounter.Phantasm",
+     "internal/combat/afflictions.go:Encounter.LeavesPhantasm",
+     "internal/engine/phantasm.go:phantasmStrikes",
+     "internal/engine/phantasm.go:emanationRun.phantasmTurn",
+     "internal/engine/phantasm.go:emanationRun.leavesPhantasm",
+     "internal/engine/phantasm.go:emanationRun.phantasmStudied"
+    ],
+    "tests": [
+     "internal/rules/srd521/phantasm_test.go:TestPhantasmalForce",
+     "internal/combat/phantasm_test.go:TestPhantasm",
+     "internal/game/held_spells_test.go:TestPhantasmRuling"
+    ],
+    "integration": [
+     "internal/handlers/phantasm_integration_test.go:TestIntegrationPhantasmalForce",
+     "internal/handlers/phantasm_integration_test.go:TestIntegrationPhantasmalForceSeenThrough",
+     "internal/handlers/phantasm_integration_test.go:TestIntegrationPhantasmalForceLeftBehind"
+    ]
+   },
+   "status": "supported",
    "source_page": 151
   },
   {
@@ -12313,16 +12294,14 @@
    "owners": []
   },
   "area.sphere-20-radius": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "calm-emotions",
     "cloudkill",
     "delayed-blast-fireball",
     "fireball"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "area.sphere-5": {
    "status": "supported",
@@ -12468,13 +12447,11 @@
    "owners": []
   },
   "attitude.indifferent-until-damage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "calm-emotions"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "banish.divine-word-planar": {
    "status": "supported",
@@ -12924,13 +12901,11 @@
    ]
   },
   "check.phantasmal-force-investigation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "phantasmal-force"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "check.programmed-illusion-investigation": {
    "status": "partial",
@@ -13033,13 +13008,11 @@
    "owners": []
   },
   "choice.contagion-ability": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "contagion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "choice.create-or-destroy": {
    "status": "supported",
@@ -13115,13 +13088,11 @@
    ]
   },
   "choice.per-creature-effect": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "calm-emotions"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "choice.spirit-guardians-alignment": {
    "status": "supported",
@@ -13492,7 +13463,6 @@
     1371,
     1375,
     1376,
-    "F10",
     1946,
     1947,
     1948,
@@ -13726,7 +13696,6 @@
     949,
     "F02",
     "F09",
-    "F10",
     "F03",
     944,
     1594,
@@ -13778,13 +13747,11 @@
    ]
   },
   "condition.calm-emotions-chosen-effect": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "calm-emotions"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "condition.charm-monster": {
    "status": "supported",
@@ -13834,13 +13801,11 @@
    "owners": []
   },
   "condition.compulsion-charmed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "compulsion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "condition.confusion-random-behavior": {
    "status": "supported",
@@ -13871,13 +13836,11 @@
    "owners": []
   },
   "condition.contagion-poisoned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "contagion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "condition.dominate-person-charmed": {
    "status": "supported",
@@ -14389,13 +14352,11 @@
    "owners": []
   },
   "control.compulsion-direction": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "compulsion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "control.create-undead-24-hours-reassert": {
    "status": "supported",
@@ -14869,13 +14830,11 @@
    "owners": []
   },
   "damage.contagion": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "contagion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "damage.control-water-whirlpool": {
    "status": "supported",
@@ -14920,13 +14879,11 @@
    "owners": []
   },
   "damage.dissonant-whispers": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dissonant-whispers"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "damage.divine-favor-weapon-hit": {
    "status": "supported",
@@ -15315,13 +15272,11 @@
    "owners": []
   },
   "damage.phantasmal-force": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "phantasmal-force"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "damage.phantasmal-killer": {
    "status": "supported",
@@ -17127,13 +17082,11 @@
    "owners": []
   },
   "illusion.phantasmal-force": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "phantasmal-force"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "illusion.physical-inspection": {
    "status": "partial",
@@ -17184,13 +17137,11 @@
    ]
   },
   "immunity.charmed-frightened-suppression": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "calm-emotions"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "immunity.forcecage-dispel-magic": {
    "status": "supported",
@@ -17661,13 +17612,11 @@
    "owners": []
   },
   "movement.dissonant-whispers-reaction-flee": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dissonant-whispers"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "movement.faithful-hound-magic-action": {
    "status": "supported",
@@ -18648,13 +18597,11 @@
    ]
   },
   "save-penalty.contagion-chosen-ability": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "contagion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.advantage-when-fighting": {
    "status": "supported",
@@ -18684,7 +18631,6 @@
     "divine-word"
    ],
    "owners": [
-    "F10",
     944
    ]
   },
@@ -18724,7 +18670,6 @@
     "counterspell"
    ],
    "owners": [
-    "F10",
     "F04"
    ]
   },
@@ -18826,22 +18771,18 @@
    "owners": []
   },
   "save.contagion-resist-ending-poisoned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "contagion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.contagion-three-successes-or-failures": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "contagion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.dexterity": {
    "status": "supported",
@@ -19078,13 +19019,11 @@
    ]
   },
   "save.intelligence-negates": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "phantasmal-force"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.irresistible-dance-action-repeat": {
    "status": "partial",
@@ -19155,13 +19094,11 @@
    ]
   },
   "save.repeat-after-forced-move": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "compulsion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.repeat-end-of-turn": {
    "status": "supported",
@@ -19285,7 +19222,7 @@
    "owners": []
   },
   "save.wisdom-half": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dissonant-whispers",
     "mind-spike",
@@ -19293,9 +19230,7 @@
     "spirit-guardians",
     "weird"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.wisdom-half-once-per-turn": {
    "status": "supported",
@@ -19312,7 +19247,7 @@
    "owners": []
   },
   "save.wisdom-negates": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-friendship",
     "command",
@@ -19325,9 +19260,7 @@
     "true-polymorph",
     "vicious-mockery"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "save.wisdom-on-target-damage-sympathy": {
    "status": "supported",
@@ -19581,7 +19514,6 @@
    "owners": [
     "F03",
     "F09",
-    "F10",
     1880,
     "F02"
    ]
@@ -20391,14 +20323,12 @@
    "owners": []
   },
   "target.humanoid-only": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "calm-emotions",
     "charm-person"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "target.nonmagical-noncreature-plant": {
    "status": "partial",
@@ -20467,13 +20397,11 @@
    "owners": []
   },
   "target.visible-creatures-of-choice": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "compulsion"
    ],
-   "owners": [
-    "F10"
-   ]
+   "owners": []
   },
   "target.visible-tiny-beast": {
    "status": "partial",

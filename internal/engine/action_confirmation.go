@@ -2754,6 +2754,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := emanation.zoneTurnStart(ctx, encounter); err != nil {
 				return nil, err
 			}
+			if err := emanation.phantasmTurn(ctx, encounter); err != nil {
+				return nil, err
+			}
 		}
 		// The player's action may have broken a foe's Invisibility.
 		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {

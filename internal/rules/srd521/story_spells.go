@@ -340,6 +340,8 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		}
 	case ImprisonmentSpell:
 		return prisonEffect(choice)
+	case PhantasmalForceSpell:
+		return phantasmStory(choice)
 	case EnlargeReduceSpell:
 		return resizeEffect(choice)
 	case CloneSpell:

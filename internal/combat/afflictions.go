@@ -60,6 +60,9 @@ type Affliction struct {
 	SaveModifier int    `json:"save_modifier,omitempty"`
 	// Slot is the level the spell was cast at, or 0 for its own level.
 	Slot int `json:"slot,omitempty"`
+	// Gone is how many feet the creature has moved since a phantasm that stands in
+	// its place took hold.
+	Gone int `json:"gone,omitempty"`
 	// Exile marks an extraplanar creature under Banishment: it doesn't return
 	// when the spell lasts its whole span.
 	Exile bool `json:"exile,omitempty"`
@@ -286,7 +289,7 @@ const OrderSelfDefense = "protect"
 // creature protects itself until it is commanded again.
 func (e *Encounter) TakeOrder(id uuid.UUID) (string, uuid.UUID) {
 	for i := range e.Afflictions {
-		if a := &e.Afflictions[i]; a.TargetID == id && a.Order != "" {
+		if a := &e.Afflictions[i]; a.TargetID == id && a.Order != "" && a.Order != srd521.PhantasmStudied {
 			order, target := a.Order, a.OrderTarget
 			// A Suggestion, Indifference and a ward's fear are followed on every
 			// turn while the spell lasts.
@@ -360,4 +363,29 @@ func (e *Encounter) EyebiteSleeper(cast string, target uuid.UUID) *Affliction {
 		}
 	}
 	return nil
+}
+
+// Phantasm is the Phantasmal Force that creature id is under, or nil.
+func (e *Encounter) Phantasm(id uuid.UUID) *Affliction {
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == id && a.Spell == srd521.PhantasmalForceSpell {
+			return a
+		}
+	}
+	return nil
+}
+
+// LeavesPhantasm notes that creature id moved feet by itself. It reports whether
+// that took it out of the reach of a phantasm that stands in its place, which
+// then hurts it no longer.
+func (e *Encounter) LeavesPhantasm(id uuid.UUID, feet int) bool {
+	a := e.Phantasm(id)
+	if a == nil || a.Choice != srd521.PhantasmStands || feet <= 0 {
+		return false
+	}
+	if a.Gone += feet; a.Gone <= srd521.PhantasmReach {
+		return false
+	}
+	a.Choice, a.Gone = "", 0
+	return true
 }

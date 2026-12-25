@@ -9,8 +9,8 @@ import (
 
 // The Sorcerer spell list (SRD 5.2.1 PDF pp. 67-69; adapted, see Attribution).
 // It holds the 138 printed Sorcerer entries with their level, school and
-// Ritual, Concentration and Material flags. Membership is list metadata only:
-// it grants no casting, and a spell's header listing a class does not add it.
+// Ritual, Concentration and Material flags, and Phantasmal Force
+// (phantasmalForceEntry). Membership is list metadata only: it grants no casting.
 
 //go:embed testdata/sorcerer_spell_list.json
 var sorcererSpellListJSON []byte
@@ -27,10 +27,11 @@ var sorcererSpells = sync.OnceValues(func() (map[string]WizardSpell, error) {
 		}
 		byID[s.ID] = s
 	}
+	byID[phantasmalForceEntry.ID] = phantasmalForceEntry
 	return byID, nil
 })
 
-// SorcererListSpell returns the printed Sorcerer entry for a spell ID. The
+// SorcererListSpell returns the Sorcerer entry for a spell ID. The
 // entry has the Wizard list's columns except the casting time.
 func SorcererListSpell(id string) (WizardSpell, bool) {
 	byID, err := sorcererSpells()
@@ -41,7 +42,7 @@ func SorcererListSpell(id string) (WizardSpell, bool) {
 	return s, ok
 }
 
-// SorcererSpellCount is the number of printed Sorcerer entries.
+// SorcererSpellCount is the number of spells on the Sorcerer list.
 func SorcererSpellCount() int {
 	byID, _ := sorcererSpells()
 	return len(byID)

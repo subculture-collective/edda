@@ -989,7 +989,7 @@ Code: `list_spells.go` in `internal/rules/srd521`, `internal/game` and `internal
 | Wall of Fire (4, Druid, Sorcerer, Wizard) | Creatures in it save as it appears. Later damage allows no save: when a creature enters the wall, and when it ends its turn in the wall or within 10 feet of the hot side. Both can happen on one turn. The owner names the creatures by the hot side (`near_ids`). |
 | Blade Barrier (6, Cleric) | Difficult Terrain. A creature saves as it appears, when it enters and when it ends its turn there, once per turn. A higher slot adds nothing. |
 | Wall of Thorns (6, Druid) | As Blade Barrier, but each foot through it costs 4 feet of movement, the first damage is Piercing and later damage is Slashing. |
-| Dissonant Whispers (1, Bard) | On a failed save the creature also spends its Reaction to move away from the caster, up to its Speed. |
+| Dissonant Whispers (1, Bard) | On a failed save the creature also spends its Reaction to move away from the caster, up to its Speed. When that takes a creature 5 feet away out of the caster's reach, the caster is asked about an Opportunity Attack first. |
 | Suggestion (2, Bard, Sorcerer, Warlock, Wizard), Mass Suggestion (6, Bard, Sorcerer, Wizard) | In a fight the cast takes `:suggest-leave` (the creature goes away on each of its turns), `:suggest-wait` (it stays put and does nothing) or `:suggest-words`, a suggestion in the player's own words. [Outside a fight](#held-spells) it takes only the last. Damage from the caster ends it on that creature, with no new save. A fight gives no Advantage on the save. |
 | Spiritual Weapon (2, Cleric) | A Bonus Action. The weapon attacks a creature up to 65 feet from the caster, and cover from the caster doesn't count. `spiritual-weapon:repeat` moves it and attacks again with a Bonus Action and no slot. While nobody has moved it can attack the same creature. After that the owner says whom it can reach. |
 
@@ -1006,7 +1006,6 @@ Two answers of the owner are new, both on the caster:
 - Call Lightning's extra 1d10 under a storm that is already in the sky.
 - Any other suggestion, one that is completed before the spell ends, and whether the creature hears
   and understands the caster.
-- The caster's Opportunity Attack as a creature flees Dissonant Whispers.
 - The sight and cover that the walls block. The owner rules both for each creature.
 
 Tests: `list_spells_test.go` and `list_spells_integration_test.go`.
@@ -1373,7 +1372,7 @@ Tests: `barrier_spells_test.go` in `internal/rules/srd521` and
 ## Banishment, Maze, Divine Word, Contagion, Compulsion, Heat Metal and Calm Emotions
 
 Seven spells that decide where a creature is or what it does
-(#2153 and #2156; #2349 F07, F09 and F10). Source: SRD 5.2.1 PDF pp. 112, 114,
+(#2153 and #2156; #2349 F07 and F09). Source: SRD 5.2.1 PDF pp. 112, 114,
 117, 119, 125, 139 and 148, CC-BY-4.0; the restrictions are Edda adaptations. All
 seven are
 **encounter only** and take the creatures of the active encounter. Code:
@@ -1386,24 +1385,24 @@ and `internal/engine`.
 | Maze (8, Wizard) | Concentration up to 10 minutes, one creature within 60 feet, no saving throw. The creature is away as with Banishment, but not Incapacitated. On each of its turns it takes a Study action: a DC 20 Intelligence (Investigation) check gets it out and ends the spell. |
 | Divine Word (7, Cleric) | A Bonus Action, any number of creatures. A creature that fails suffers the row of the SRD's table for its current Hit Points. A Celestial, an Elemental, a Fey or a Fiend that fails also leaves the encounter. |
 | Contagion (5, Cleric, Druid) | The option is the ability whose saves have Disadvantage while the creature is Poisoned: `contagion:wisdom`. It saves again at the end of each of its turns until it has three successes or three failures. |
-| Compulsion (4, Bard) | Any number of creatures. `compulsion:compel-away` and `compulsion:compel-toward` are the Bonus Action that names the direction. Each Charmed creature moves that way on its next turn, saves again and takes the rest of its turn; it can't attack the caster. |
+| Compulsion (4, Bard) | Any number of creatures. `compulsion:compel-away` and `compulsion:compel-toward` are the Bonus Action that names the direction. `compulsion:compel-aside` sends them to one side, which takes a creature farther off as it goes, by the Pythagorean theorem to the nearest 5 feet. Each Charmed creature moves that way on its next turn, saves again and takes the rest of its turn; it can't attack the caster. |
 | Heat Metal (2, Bard, Druid) | `heat-metal:heat-weapon` or `heat-metal:heat-armor`; `heat-metal:repeat` deals the damage again for a Bonus Action and no slot. A creature that takes the damage saves or drops the weapon. One that keeps the metal has Disadvantage on attack rolls and ability checks until the caster's next turn starts. |
-| Calm Emotions (2, Bard, Cleric) | A ruled area (`srd521_spell_areas`). A foe that fails is Indifferent and stands down until it takes damage or sees an ally take damage. The caster and the Humanoid allies in the area are Immune to Charmed and Frightened, and ones they have are suppressed. `calm-emotions:calm-ward` is the same cast around the caster, for its own side only, and needs no area. |
+| Calm Emotions (2, Bard, Cleric) | A ruled area (`srd521_spell_areas`). A foe that fails is Indifferent and stands down until it takes damage or sees an ally take damage. The caster and the Humanoid allies in the area are Immune to Charmed and Frightened, and ones they have are suppressed. The form of the area asks which creatures get the other effect of the two. An ally that is Indifferent stands down too; how an Indifferent caster shows it is up to the player. `calm-emotions:calm-ward` is the same cast around the caster, for its own side only, and needs no area. |
 
 A creature that leaves for its own plane is not defeated: it gives no
 Experience Points and drops nothing. Its record loses its location, and nothing
 tracks a return.
 
+Contagion also has its target save when an effect would end the Poisoned condition
+early. Only a character casts it, on a foe, and nothing in Edda ends a foe's Poisoned
+condition early, so the save never comes up.
+
 **Not modelled.**
 
-- Contagion: the Constitution save that an effect must overcome to end the
-  Poisoned condition.
-- Compulsion: any direction other than toward or away from the caster.
 - Heat Metal: an object that isn't a metal weapon or armor in the creature's
   stat block. A Shield, and a weapon with a wooden shaft or stock, are left
   out. A creature picks a dropped weapon up again as its turn starts.
-- Calm Emotions: calming a creature that isn't in the encounter, and a chosen
-  effect for each creature. A foe always becomes Indifferent.
+- Calm Emotions: calming a creature that isn't in the encounter.
 - Banishment: a Sorcerer's Heightened, Extended and Twinned Spell. The preview
   refuses them.
 
@@ -1660,6 +1659,34 @@ Limits:
 
 Tests: `held_spells_test.go`, `internal/combat/depart_test.go`,
 `held_spells_integration_test.go` and `imprisonment_integration_test.go`.
+
+### Phantasmal Force
+
+Phantasmal Force (2, Bard, Sorcerer, Wizard; #2349 F10) is a held spell that also hurts
+([for players](srd-5.2.1-story-turns.md#a-phantasm-in-one-mind)). Source: SRD 5.2.1 PDF
+pp. 151-152. Code: `phantasm.go` in `internal/rules/srd521` and `internal/engine`,
+`held_spells.go` in `internal/game` and `afflictions.go` in `internal/combat`.
+
+- **The lists.** The SRD's class lists leave the spell out, but its own entry names all
+  three classes, and PDF p. 105 says that the entry tells whose list a spell is on. Edda
+  follows the entry. It is the only spell on which the two disagree about these classes.
+- **The answer.** `stats.srd521_held_ruling` holds the creature, what it perceives,
+  whether that can work, `harm` (harmless, dangerous and standing in its place, or
+  dangerous and following the creature) and whether the creature `studies` the phantasm
+  in a fight or fights on.
+- **The save** is Intelligence, and the spell needs concentration for 1 minute. A
+  creature of the company or of the fight whose stat block isn't known can't be named.
+- **Damage.** A dangerous phantasm deals 2d8 Psychic at the casting and as each of the
+  caster's later turns starts. Outside a fight only the casting rolls; the storyteller
+  reads that the phantasm goes on hurting.
+- **Getting away.** A phantasm that stands in its place stops hurting once the creature
+  has moved more than 10 feet on its own. A creature that can move does so before its
+  turn ends. Being pushed or carried doesn't count.
+- **Studying it** takes the creature's action: an Intelligence (Investigation) check
+  against the caster's spell save DC. A success ends the spell and the concentration.
+
+Tests: `phantasm_test.go` in `internal/rules/srd521` and `internal/combat`,
+`held_spells_test.go` in `internal/game` and `phantasm_integration_test.go`.
 
 ### Dream
 

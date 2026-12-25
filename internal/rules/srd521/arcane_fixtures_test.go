@@ -27,14 +27,14 @@ func wizardBook(level int) *WizardSpellbook {
 
 func TestWizardListIsTheSeventeenAndTwoHundredPrintedEntries(t *testing.T) {
 	list := WizardSpellList()
-	if len(list) != 217 {
+	if len(list) != 217+1 {
 		t.Fatalf("%d entries", len(list))
 	}
 	perLevel := map[int]int{}
 	for _, s := range list {
 		perLevel[s.Level]++
 	}
-	if fmt.Sprint(perLevel) != "map[0:15 1:30 2:35 3:29 4:26 5:24 6:19 7:15 8:12 9:12]" {
+	if fmt.Sprint(perLevel) != "map[0:15 1:30 2:36 3:29 4:26 5:24 6:19 7:15 8:12 9:12]" {
 		t.Fatalf("per level %v", perLevel)
 	}
 	// The embedded list is the investigation's list, entry for entry.
@@ -46,7 +46,7 @@ func TestWizardListIsTheSeventeenAndTwoHundredPrintedEntries(t *testing.T) {
 		Name, School, Special string
 		Level, Page           int
 	}
-	if err := json.Unmarshal(raw, &source); err != nil || len(source) != len(list) {
+	if err := json.Unmarshal(raw, &source); err != nil || len(source) != len(list)-1 {
 		t.Fatalf("%v %d", err, len(source))
 	}
 	names := map[string]WizardSpell{}
@@ -59,13 +59,13 @@ func TestWizardListIsTheSeventeenAndTwoHundredPrintedEntries(t *testing.T) {
 			t.Errorf("%s: %+v differs from %+v", want.Name, got, want)
 		}
 	}
-	// Listed spells are members; header-only and other-class spells are not.
-	for id, level := range map[string]int{"fireball": 3, "mind-spike": 2, "acid-splash": 0, "wish": 9, "detect-magic": 1} {
+	// Listed spells are members; other-class spells are not.
+	for id, level := range map[string]int{"fireball": 3, "mind-spike": 2, "acid-splash": 0, "wish": 9, "detect-magic": 1, "phantasmal-force": 2} {
 		if s, ok := WizardListSpell(id); !ok || s.Level != level {
 			t.Errorf("%s: %+v %v", id, s, ok)
 		}
 	}
-	for _, id := range []string{"phantasmal-force", "sorcerous-burst", "cure-wounds", "", "Fireball"} {
+	for _, id := range []string{"sorcerous-burst", "cure-wounds", "", "Fireball"} {
 		if _, ok := WizardListSpell(id); ok {
 			t.Errorf("%q is on the Wizard list", id)
 		}
@@ -115,7 +115,7 @@ func TestWizardSpellbookIsValidated(t *testing.T) {
 		"a cantrip in the book":        {1, func(b *WizardSpellbook) { b.Book[0] = "acid-splash" }},
 		"a cantrip-only book":          {1, func(b *WizardSpellbook) { b.Book, b.Prepared = []string{"acid-splash"}, nil }},
 		"an empty book":                {1, func(b *WizardSpellbook) { b.Book, b.Prepared = nil, nil }},
-		"a non-list book spell":        {1, func(b *WizardSpellbook) { b.Book[0] = "phantasmal-force" }},
+		"a non-list book spell":        {1, func(b *WizardSpellbook) { b.Book[0] = "aid" }},
 		"a duplicate book spell":       {1, func(b *WizardSpellbook) { b.Book[1] = b.Book[0] }},
 		"five prepared at level one":   {1, func(b *WizardSpellbook) { b.Prepared = b.Book[:5] }},
 		"a prepared spell off book":    {1, func(b *WizardSpellbook) { b.Prepared[0] = "shield" }},

@@ -43,7 +43,7 @@ func TestInitialSpellbookHoldsSixLevelOneSpells(t *testing.T) {
 		"a level 2 spell":  append(slices.Clone(book[:5]), spellsOf(&WizardSpellbook{}, 2, "", 1)...),
 		"a cantrip":        append(slices.Clone(book[:5]), "acid-splash"),
 		"a duplicate":      append(slices.Clone(book[:5]), book[0]),
-		"a non-list spell": append(slices.Clone(book[:5]), "phantasmal-force"),
+		"a non-list spell": append(slices.Clone(book[:5]), "aid"),
 	} {
 		if _, err := InitialSpellbook(cantrips, c); err == nil {
 			t.Errorf("%s was accepted", reason)
@@ -78,7 +78,7 @@ func TestCopyOwnSpellCostsOneHourAndTenGoldPerLevel(t *testing.T) {
 		"one hour for level 2": {two, 1, 20},
 		"19 GP for level 2":    {two, 2, 19},
 		"found foreign text":   {spellsOf(g.build.Features.Spellbook, 1, "", 1)[0], 9, 999},
-		"a non-list spell":     {"phantasmal-force", 9, 999},
+		"a non-list spell":     {"aid", 9, 999},
 		"a cantrip":            {"acid-splash", 9, 999},
 	} {
 		if _, err := CopyOwnSpell(&g.build, 5, c.spell, c.hours, c.gold); err == nil {

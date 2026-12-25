@@ -129,7 +129,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A creature on another plane takes no part in the fight.
 	if encounter.Away(encounter.Active().ID) {
-		if err := mazeEscape(ctx, tx, campaignID, encounter, emanation); err != nil {
+		if err := emanation.mazeEscape(ctx, encounter); err != nil {
 			return nil, nil, err
 		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -225,6 +225,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, err
 		}
 		if spent {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
+	// One that perceives a phantasm may spend its action on examining it.
+	if resume == nil && !cast {
+		if spent, err := emanation.phantasmStudied(ctx, encounter); err != nil {
+			return nil, nil, err
+		} else if spent {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}

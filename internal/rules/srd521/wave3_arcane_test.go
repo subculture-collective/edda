@@ -256,7 +256,7 @@ func TestCopyFoundSpellCostsTwoHoursAndFiftyGoldPerLevel(t *testing.T) {
 		"3 hours for level 2":     {other[0], 3, 100},
 		"99 GP for level 2":       {other[0], 4, 99},
 		"a cantrip":               {"acid-splash", 9, 999},
-		"a foreign list spell":    {"phantasmal-force", 9, 999},
+		"a foreign list spell":    {"aid", 9, 999},
 		"an unknown spell":        {"made-up", 9, 999},
 		"nothing offered":         {other[1], 0, 0},
 		"a level 3 for level 2's": {three, 4, 100},
@@ -414,7 +414,7 @@ func TestSpellMasteryChoosesOneLevelOneAndOneLevelTwoActionSpell(t *testing.T) {
 		"two level 1 spells":      {oneAction, oneAction},
 		"the pair reversed":       {twoAction, oneAction},
 		"a spell not in the book": {oneAction, "wall-of-force"},
-		"a foreign list spell":    {oneAction, "phantasmal-force"},
+		"a foreign list spell":    {oneAction, "aid"},
 	} {
 		if err := ChooseSpellMastery(&h.build, 18, c[0], c[1]); err == nil || len(hb.Mastery) != 0 {
 			t.Errorf("%s was accepted: %v", reason, err)
@@ -500,7 +500,7 @@ func TestWizardPreparesAndReplacesACantripAsALongRestFinishes(t *testing.T) {
 		"a spell not in the book":    LongRestEntry("", LongRestChoices{Prepare: []string{b.Book[0], "wall-of-force"}}),
 		"too many spells":            LongRestEntry("", LongRestChoices{Prepare: b.Book[:5]}),
 		"a duplicate":                LongRestEntry("", LongRestChoices{Prepare: []string{b.Book[0], b.Book[0]}}),
-		"a cantrip not on the list":  LongRestEntry("", LongRestChoices{Drop: b.Cantrips[0], Add: "phantasmal-force"}),
+		"a cantrip not on the list":  LongRestEntry("", LongRestChoices{Drop: b.Cantrips[0], Add: "aid"}),
 		"a cantrip already known":    LongRestEntry("", LongRestChoices{Drop: b.Cantrips[0], Add: b.Cantrips[1]}),
 		"a cantrip not known":        LongRestEntry("", LongRestChoices{Drop: "fire-bolt", Add: b.Cantrips[1]}),
 		"a leveled spell as cantrip": LongRestEntry("", LongRestChoices{Drop: b.Cantrips[0], Add: b.Book[0]}),
