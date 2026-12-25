@@ -471,6 +471,8 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	switch {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
+	case encounter.Budget.Commanded == srd521.ConfusionIdle:
+		// Calm Emotions made it Indifferent, which its turn's start told.
 	case encounter.WakeByAlly(ally.ID):
 		note = " " + ally.Name + " takes an action to wake you."
 	case ally.IsDragonSpirit():

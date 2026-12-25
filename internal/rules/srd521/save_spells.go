@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -31,10 +32,12 @@ const (
 
 	// CompulsionSpell is a level 4 Action, range 30 feet, Concentration up to 1
 	// minute. A Bonus Action names the direction every Charmed creature moves
-	// in on its next turn. Edda plays two directions.
+	// in on its next turn. A fight tracks distances rather than a map, so the
+	// directions are the three that change a distance each in their own way.
 	CompulsionSpell = "compulsion"
 	CompelToward    = "compel-toward"
 	CompelAway      = "compel-away"
+	CompelAside     = "compel-aside"
 
 	// HeatMetalSpell is a level 2 Action, range 60 feet, Concentration up to 1
 	// minute. On later turns a Bonus Action deals its damage again.
@@ -88,6 +91,7 @@ func saveChoices(id string) []SpellChoice {
 		return []SpellChoice{
 			{ID: CompelAway, Label: "Direction: away from you (Bonus Action; no slot)", Slotless: true},
 			{ID: CompelToward, Label: "Direction: toward you (Bonus Action; no slot)", Slotless: true},
+			{ID: CompelAside, Label: "Direction: to one side of you (Bonus Action; no slot)", Slotless: true},
 		}
 	case CalmEmotionsSpell:
 		return []SpellChoice{{ID: CalmWard, Label: "Around you: you and your allies are immune to Charmed and Frightened"}}
@@ -106,7 +110,15 @@ func saveChoices(id string) []SpellChoice {
 func saveChoiceRequired(id string) bool { return id == ContagionSpell || id == HeatMetalSpell }
 
 // Compels reports a direction Compulsion gives.
-func Compels(choice string) bool { return choice == CompelToward || choice == CompelAway }
+func Compels(choice string) bool {
+	return choice == CompelToward || choice == CompelAway || choice == CompelAside
+}
+
+// AsideFeet is how far away a creature is, to the nearest 5 feet, that was from
+// feet away and has moved moved feet to one side.
+func AsideFeet(from, moved int) int {
+	return int(math.Round(math.Hypot(float64(from), float64(moved))/5)) * 5
+}
 
 // ManyTargets reports an affliction with no limit on how many creatures in
 // range it takes.

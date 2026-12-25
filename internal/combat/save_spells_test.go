@@ -96,10 +96,10 @@ func TestIndifferenceEndsWhenAnAllyIsHurt(t *testing.T) {
 	for _, id := range []uuid.UUID{n, other} {
 		e.StartAffliction(Affliction{CastID: "cast-1", Spell: srd521.CalmEmotionsSpell, CasterID: p, TargetID: id, DamageEnds: true, Concentration: true, Order: srd521.CalmIndifferent}, srd521.EncounterRoundsPerMinute)
 	}
-	if ended := e.witnessed(p); len(ended) != 0 {
+	if ended := e.Witnessed(p); len(ended) != 0 {
 		t.Fatalf("the caster is no ally of theirs: %+v", ended)
 	}
-	ended := e.witnessed(n)
+	ended := e.Witnessed(n)
 	if len(ended) != 1 || ended[0].TargetID != other || !slices.ContainsFunc(e.Afflictions, func(a Affliction) bool { return a.TargetID == n }) {
 		t.Fatalf("ended: %+v, left %+v", ended, e.Afflictions)
 	}

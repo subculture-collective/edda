@@ -248,7 +248,7 @@ func (e *Encounter) EndOnDamage(target uuid.UUID) []Affliction {
 			}
 		}
 	}
-	return append(ended, e.witnessed(target)...)
+	return append(ended, e.Witnessed(target)...)
 }
 
 // MarkDamageSave owes the repeated save of every spell that damage to target

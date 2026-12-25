@@ -484,6 +484,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		if result.Woke, err = wakeStung(ctx, tx, campaignID, actorID, encounter); err != nil {
 			return nil, err
 		}
+		encounter.Witnessed(actorID)
 	}
 	if encounter != nil && encounter.Status == "active" {
 		encounter.SetHP(actorID, after)

@@ -203,10 +203,7 @@ func (r *emanationRun) contagionRepeat(encounter *combat.Encounter, a combat.Aff
 // confirmCompulsion names the direction every creature the live cast charms
 // moves in on its next turn.
 func confirmCompulsion(encounter *combat.Encounter, caster uuid.UUID, choice, cast string, r *srd521.CohortCastReceipt) error {
-	where := "away from you"
-	if choice == srd521.CompelToward {
-		where = "toward you"
-	}
+	where := map[string]string{srd521.CompelAway: "away from you", srd521.CompelToward: "toward you", srd521.CompelAside: "to one side of you"}[choice]
 	for i := range encounter.Afflictions {
 		a := &encounter.Afflictions[i]
 		if a.CastID != cast || a.CasterID != caster || !encounter.Living(a.TargetID) {
@@ -217,6 +214,36 @@ func confirmCompulsion(encounter *combat.Encounter, caster uuid.UUID, choice, ca
 	}
 	if len(r.Results) == 0 {
 		return ErrActionRefresh
+	}
+	return nil
+}
+
+// aside moves the active creature to one side of the player as far as its
+// movement and the declared path allow. The distance between them grows as the
+// way across makes it. The step that takes it out of the player's reach waits
+// for the player's Opportunity Attack decision; resumed says it was made.
+func (r *emanationRun) aside(ctx context.Context, tx pgx.Tx, encounter *combat.Encounter, resumed bool) error {
+	npc := encounter.Active().ID
+	r.noteSpeed(encounter)
+	// Up to the decision the creature is still where its way across began, to the
+	// nearest 5 feet, so the way can be taken up from the feet moved.
+	from := encounter.GroundTo(npc)
+	for activeEncounter(encounter) && encounter.Active().ID == npc {
+		kind := combat.EncounterMove
+		if srd521.AsideFeet(from, encounter.Budget.Moved+5) > encounter.GroundTo(npc) {
+			kind = combat.EncounterRetreat
+			if !resumed {
+				if offered, err := offerOpportunity(ctx, tx, r.campaignID, encounter, r, true); err != nil || offered {
+					return err
+				}
+			}
+		}
+		if encounter.Spend(npc, kind) != nil {
+			break
+		}
+		if err := r.stepped(ctx, encounter, srd521.TriggerCreatureEnters); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -308,18 +335,29 @@ func (r *emanationRun) pickUp(encounter *combat.Encounter, id uuid.UUID) {
 }
 
 // confirmCalm resolves Calm Emotions. A creature on the caster's side chooses to
-// fail and is immune to Charmed and Frightened; each Humanoid foe in the ruled
-// sphere saves or stands down.
+// fail, and each Humanoid foe in the ruled sphere saves. The caster chose for
+// each creature whether it is immune to Charmed and Frightened or stands down.
 func confirmCalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	if !activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
-	cast := request.ActionID.String()
+	cast, ruling := request.ActionID.String(), game.AreaRuling{}
 	if plan.Choice != srd521.CalmWard {
 		if plan.Area == nil {
 			return ErrActionRefresh
 		}
-		targets = plan.Area.Creatures
+		targets, ruling = plan.Area.Creatures, plan.Area.Ruling
+	}
+	calm := func(t game.CohortTarget, ours bool) string {
+		if ruling.Calms(t.ID, ours) {
+			encounter.AddTurnEffect(combat.TurnEffect{ID: cast, Kind: combat.TurnEffectCalm, Spell: srd521.CalmEmotionsSpell, CasterID: pc.ID, TargetID: t.ID, Concentration: true}, srd521.EncounterRoundsPerMinute)
+			return "immune to the Charmed and Frightened conditions while you concentrate, for up to 1 minute; ones already held are suppressed"
+		}
+		if t.ID == pc.ID {
+			return "Indifferent while you concentrate, for up to 1 minute: how you show it is yours to decide"
+		}
+		encounter.StartAffliction(combat.Affliction{CastID: cast, Spell: srd521.CalmEmotionsSpell, CasterID: pc.ID, TargetID: t.ID, Source: srd521.SourceID(srd521.CalmEmotionsSpell), DC: dc, DamageEnds: true, Concentration: true, Order: srd521.CalmIndifferent}, srd521.EncounterRoundsPerMinute)
+		return "Indifferent and stands down while you concentrate, for up to 1 minute, until it takes damage or sees an ally take damage"
 	}
 	for _, t := range targets {
 		actor := encounterActor(encounter, t.ID)
@@ -331,8 +369,7 @@ func confirmCalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		case actor.Ally && creatureKind(encounter, t) != "humanoid":
 			outcome = "is not a Humanoid: the spell doesn't reach it"
 		case actor.Player || actor.Ally:
-			encounter.AddTurnEffect(combat.TurnEffect{ID: cast, Kind: combat.TurnEffectCalm, Spell: srd521.CalmEmotionsSpell, CasterID: pc.ID, TargetID: t.ID, Concentration: true}, srd521.EncounterRoundsPerMinute)
-			outcome = "chooses to fail the Charisma save: immune to the Charmed and Frightened conditions while you concentrate, for up to 1 minute; ones already held are suppressed"
+			outcome = "chooses to fail the Charisma save: " + calm(t, true)
 		case t.Defense == nil || t.Defense.Humanoid == nil:
 			return ErrActionRefresh
 		case !*t.Defense.Humanoid:
@@ -348,8 +385,7 @@ func confirmCalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			outcome = saveWord(saved, "charisma") + ": no effect"
 			if !saved {
-				encounter.StartAffliction(combat.Affliction{CastID: cast, Spell: srd521.CalmEmotionsSpell, CasterID: pc.ID, TargetID: t.ID, Source: srd521.SourceID(srd521.CalmEmotionsSpell), DC: dc, DamageEnds: true, Concentration: true, Order: srd521.CalmIndifferent}, srd521.EncounterRoundsPerMinute)
-				outcome = saveWord(false, "charisma") + ": it is Indifferent and stands down while you concentrate, for up to 1 minute, until it takes damage or sees an ally take damage"
+				outcome = saveWord(false, "charisma") + ": it is " + calm(t, false)
 			}
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})

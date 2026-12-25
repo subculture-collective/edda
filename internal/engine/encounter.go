@@ -997,6 +997,12 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Effects().SpeedZero || encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Cover != "none" || *encounter.Space.DistanceFeet != 5 {
 		return false, nil
 	}
+	return openOpportunity(ctx, tx, campaignID, encounter, emanation, &combat.ReactionTrigger{TargetID: encounter.Active().ID, Flee: flee})
+}
+
+// openOpportunity suspends the focus's step out of the player's reach, as
+// trigger describes it, when the player can answer it with an Opportunity Attack.
+func openOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun, trigger *combat.ReactionTrigger) (bool, error) {
 	var player *combat.EncounterActor
 	for i := range encounter.Actors {
 		if encounter.Actors[i].Player {
@@ -1024,8 +1030,11 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	if weapon == uuid.Nil && form == "" || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
 		return false, nil
 	}
-	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, Form: form, SpaceRevision: encounter.Space.Revision, Flee: flee}
-	emanation.recordSpeed(encounter)
+	trigger.ID, trigger.WeaponID, trigger.Form, trigger.SpaceRevision = uuid.New(), weapon, form, encounter.Space.Revision
+	encounter.Reaction.Pending = trigger
+	if emanation != nil {
+		emanation.recordSpeed(encounter)
+	}
 	return true, nil
 }
 

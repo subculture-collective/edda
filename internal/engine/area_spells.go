@@ -526,7 +526,11 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		}
 	}
 	if spell.ID == srd521.DissonantWhispersSpell && !ok && !h.Killed {
-		outcome += whispersFlight(encounter, id)
+		flight, err := whispersFlight(ctx, tx, campaignID, encounter, id)
+		if err != nil {
+			return err
+		}
+		outcome += flight
 	}
 	if spell.ID == srd521.HarmSpell && !ok && h.Taken > 0 && !h.Killed {
 		note, err := reduceCreatureHitPointMaximum(ctx, tx, campaignID, t, encounter, request.ActionID.String(), h.Taken)

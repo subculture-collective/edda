@@ -53,19 +53,31 @@ func listAreaOutcome(encounter *combat.Encounter, plan *game.CohortPlan) string 
 }
 
 // whispersFlight makes a creature that failed Dissonant Whispers' save spend
-// its Reaction to move away from the caster.
-func whispersFlight(encounter *combat.Encounter, id uuid.UUID) string {
+// its Reaction to move away from the caster. One that leaves the caster's reach
+// waits for the caster's Opportunity Attack decision.
+func whispersFlight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, id uuid.UUID) (string, error) {
 	if !activeEncounter(encounter) || encounterActor(encounter, id) == nil {
-		return "; it uses its Reaction, if it has one, to move as far from you as it can (no positions are tracked for it here)"
+		return "; it uses its Reaction, if it has one, to move as far from you as it can (no positions are tracked for it here)", nil
 	}
+	if encounter.Living(id) && encounter.Aim(id) == nil && encounter.DistanceTo(id) == 5 && encounter.Space.Cover == "none" && encounter.WouldFlee() {
+		waits, err := openOpportunity(ctx, tx, campaignID, encounter, nil, &combat.ReactionTrigger{TargetID: id, Whispers: true})
+		if err != nil || waits {
+			return "; it uses its Reaction to flee from you", err
+		}
+	}
+	return "; it " + fleeWords(encounter, id), nil
+}
+
+// fleeWords has a creature flee from Dissonant Whispers and says how it went.
+func fleeWords(encounter *combat.Encounter, id uuid.UUID) string {
 	feet, reacts := encounter.FleeByReaction(id)
 	switch {
 	case !reacts:
-		return "; it has no Reaction to flee with"
+		return "has no Reaction to flee with"
 	case feet == 0:
-		return "; it uses its Reaction to flee and finds no way to go"
+		return "uses its Reaction to flee and finds no way to go"
 	}
-	return fmt.Sprintf("; it uses its Reaction to move %d feet away from you", feet)
+	return fmt.Sprintf("uses its Reaction to move %d feet away from you", feet)
 }
 
 // placeStriker saves where a Spiritual Weapon or a Fey spirit is after its attack:

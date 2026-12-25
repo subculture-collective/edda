@@ -21,8 +21,9 @@ const (
 	// of a creature that kept the red-hot object, until the start of the
 	// caster's next turn. It doesn't need the caster's Concentration.
 	TurnEffectSeared = "heat-metal-seared"
-	// TurnEffectCalm is Calm Emotions on the caster or an ally: immunity to
-	// Charmed and Frightened, and the ones it already had suppressed.
+	// TurnEffectCalm is Calm Emotions on a creature its caster keeps from being
+	// Charmed or Frightened: immunity to both, and the ones it already had
+	// suppressed.
 	TurnEffectCalm = "calm-emotions"
 )
 
@@ -93,15 +94,20 @@ func (e *Encounter) contagious(id uuid.UUID, ability string) bool {
 // after three failures Contagion lasts its whole span.
 func (e *Encounter) Settle(target uuid.UUID, castID string) { e.Petrify(target, castID, "") }
 
-// witnessed ends Calm Emotions on the creatures that see target, their ally,
-// take damage.
-func (e *Encounter) witnessed(target uuid.UUID) []Affliction {
-	if hurt := e.actor(target); hurt == nil || hurt.Player || hurt.Ally {
+// Witnessed ends Calm Emotions' indifference on the creatures that see target,
+// who is on their side of the fight, take damage.
+func (e *Encounter) Witnessed(target uuid.UUID) []Affliction {
+	if e == nil || e.Status != "active" || e.actor(target) == nil {
 		return nil
 	}
+	hurt := e.actor(target)
+	ours := func(a *EncounterActor) bool { return a.Player || a.Ally }
 	var ended []Affliction
 	for _, a := range slices.Clone(e.Afflictions) {
-		if a.Order == srd521.CalmIndifferent && a.TargetID != target {
+		if a.Order != srd521.CalmIndifferent || a.TargetID == target {
+			continue
+		}
+		if seer := e.actor(a.TargetID); seer == nil || ours(seer) == ours(hurt) {
 			if gone := e.EndAffliction(a.TargetID, a.CastID); gone != nil {
 				ended = append(ended, *gone)
 			}

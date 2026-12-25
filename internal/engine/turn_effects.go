@@ -154,6 +154,8 @@ func (r *emanationRun) dominateOrder(encounter *combat.Encounter) {
 		encounter.Budget.Commanded, said = order, "is compelled toward you"
 	case srd521.CompelAway:
 		encounter.Budget.Commanded, said = order, "is compelled away from you"
+	case srd521.CompelAside:
+		encounter.Budget.Commanded, said = order, "is compelled to one side of you"
 	case srd521.WardAway:
 		encounter.Budget.Commanded, said = srd521.CompelAway, "runs away in fear of your ward"
 	case srd521.CalmIndifferent:
@@ -207,6 +209,8 @@ func commandedTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 				return true, err
 			}
 		}
+	case srd521.CompelAside:
+		return false, emanation.aside(ctx, tx, encounter, false)
 	case srd521.CommandApproach, srd521.DominateApproach, srd521.CompelToward:
 		if encounter.Space == nil || encounter.Space.Validate() != nil {
 			return true, ErrActionRefresh

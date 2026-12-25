@@ -182,6 +182,10 @@ type AreaRuling struct {
 	// Healed are the creatures of a Conjure Celestial's Cylinder on which the Healing
 	// Light shines. The Searing Light shines on the others. No other spell states them.
 	Healed []uuid.UUID `json:"healed_ids,omitempty"`
+	// Calmed are the creatures of a Calm Emotions that its caster keeps from being
+	// Charmed or Frightened; it makes the others Indifferent. nil, the caster
+	// didn't say: then it is whoever fights on the caster's side.
+	Calmed []uuid.UUID `json:"calmed_ids,omitzero"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -222,7 +226,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.EarthquakeSpell {
 		keys = append(keys, "quake")
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids", "calmed_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -268,6 +272,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 		return r, false
 	}
 	if len(r.Healed) > 0 && (spell.ID != srd521.ConjureCelestialSpell || slices.ContainsFunc(r.Healed, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
+		return r, false
+	}
+	if r.Calmed != nil && (spell.ID != srd521.CalmEmotionsSpell || slices.ContainsFunc(r.Calmed, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
 		return r, false
 	}
 	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {

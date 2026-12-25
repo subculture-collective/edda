@@ -82,6 +82,17 @@ func (e *Encounter) Provoker() *EncounterActor {
 	return foe
 }
 
+// WouldFlee reports whether FleeByReaction would move the focus. It changes nothing.
+func (e *Encounter) WouldFlee() bool {
+	a := e.npc()
+	if !e.Living(a.ID) || a.ReactionSpent || a.IsIncapacitated() || e.SpaceOf(a.ID) == nil {
+		return false
+	}
+	trial := *e
+	_, feet := trial.fleeWay(a)
+	return feet > 0
+}
+
 // FleeByReaction makes foe id spend its Reaction, if it has one, to move as far
 // from the player as its Speed and the declared path allow (Dissonant Whispers).
 // It returns the feet moved and whether it had a Reaction to use.
@@ -91,7 +102,24 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 		return 0, false
 	}
 	a.ReactionSpent = true
-	feet := actorSpeed(*a)
+	if e.SpaceOf(id) == nil {
+		return 0, true
+	}
+	space, moved := e.fleeWay(a)
+	if moved > 0 {
+		e.SetFoeSpace(id, space)
+		e.travel(id, moved)
+		e.noteGhastStenchMove(id, true)
+		e.EndGrapples()
+	}
+	return moved, true
+}
+
+// fleeWay is where a creature with a declared space gets to when it moves as far
+// from the player as it can, and how many feet that is. The barriers and walls
+// follow its steps.
+func (e *Encounter) fleeWay(a *EncounterActor) (Space, int) {
+	id, feet := a.ID, actorSpeed(*a)
 	if e.adrift(a) != "" {
 		feet = 0
 	}
@@ -112,11 +140,7 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 	if a.IsProne() {
 		cost++
 	}
-	declared := e.SpaceOf(id)
-	if declared == nil {
-		return 0, true
-	}
-	space, moved := *declared, 0
+	space, moved := *e.SpaceOf(id), 0
 	for ; ; moved += 5 {
 		if feet -= 5 * cost; open {
 			feet -= e.handGround(a, e.GroundTo(id)+moved+5)
@@ -133,13 +157,7 @@ func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
 			break
 		}
 	}
-	if moved > 0 {
-		e.SetFoeSpace(id, space)
-		e.travel(id, moved)
-		e.noteGhastStenchMove(id, true)
-		e.EndGrapples()
-	}
-	return moved, true
+	return space, moved
 }
 
 // SpendFoeReaction spends the foe's Reaction until the start of its next turn.

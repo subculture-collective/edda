@@ -312,6 +312,29 @@ func TestIntegrationCompulsion(t *testing.T) {
 	e.unavailable("compulsion:compel-away", 0, "holds no creature")
 }
 
+func TestIntegrationCompulsionToOneSide(t *testing.T) {
+	e, rival := newListSpellEnv(t, "Compulsion aside", srd521.CompulsionSpell)
+	e.rangerWeapon("shortsword", "Shortsword")
+	e.cast(srd521.CompulsionSpell, 4, rival)
+	e.cast("compulsion:compel-aside", 0, e.mira)
+	// Its first 5 feet keep it within reach. The next 5 don't, and wait for the
+	// caster's Opportunity Attack.
+	turn := e.action(combat.EncounterEndTurn)
+	if e.encounter().Active().Player || e.encounter().DistanceTo(rival) != 5 || !strings.Contains(turn.Narrative, "is compelled to one side of you") {
+		t.Fatalf("at %d: %s", e.encounter().DistanceTo(rival), turn.Narrative)
+	}
+	turn = e.action(combat.EncounterDecline)
+	// 30 feet across, from 5 feet away.
+	if at := e.encounter().DistanceTo(rival); at != 30 || !e.encounter().Active().Player || len(payloadOf(t, turn).Saves) != 1 {
+		t.Fatalf("at %d: %s", at, turn.Narrative)
+	}
+	// From there the way across hardly takes it farther, and nothing waits.
+	e.cast("compulsion:compel-aside", 0, e.mira)
+	if e.endTurnWith(3); e.encounter().DistanceTo(rival) != 40 {
+		t.Fatalf("at %d", e.encounter().DistanceTo(rival))
+	}
+}
+
 func TestIntegrationHeatMetal(t *testing.T) {
 	e, skeleton := startSaveSpell(t, "Heat Metal", srd521.FoeSkeleton, 5, srd521.HeatMetalSpell)
 	e.unavailable(srd521.HeatMetalSpell, 2, "")
@@ -406,4 +429,41 @@ func TestIntegrationCalmEmotionsAroundTheCaster(t *testing.T) {
 	if !e.frighten(e.mira, foe) {
 		t.Fatal("the immunity outlived Concentration")
 	}
+}
+
+func TestIntegrationCalmEmotionsForEach(t *testing.T) {
+	e, pair := startSavePair(t, "Calm Emotions for each", srd521.FoePriestAcolyte, 30, srd521.CalmEmotionsSpell)
+	e.area(srd521.CalmEmotionsSpell, areaOptions{distance: 30, size: 20, creatures: []uuid.UUID{pair[0], pair[1], e.mira}, calmed: []uuid.UUID{pair[0]}})
+	cast := e.cast(srd521.CalmEmotionsSpell, 2, e.mira)
+	said := map[string]string{}
+	for _, r := range cast.Results {
+		said[r.TargetID] = r.Outcome
+	}
+	if !strings.Contains(said[pair[0].String()], "it is immune to the Charmed and Frightened conditions") || !strings.Contains(said[pair[1].String()], "it is Indifferent and stands down") || !strings.Contains(said[e.mira.String()], "how you show it is yours to decide") {
+		t.Fatalf("cast: %+v", said)
+	}
+	if !e.encounter().Calmed(pair[0]) || e.encounter().Calmed(pair[1]) || e.encounter().Calmed(e.mira) {
+		t.Fatalf("calmed: %+v", e.encounter().TurnEffects)
+	}
+	// Only the one that stands down doesn't attack.
+	e.dice.face = 1
+	if turn := e.action(combat.EncounterEndTurn); len(payloadOf(t, turn).NPC) != 1 || !strings.Contains(turn.Narrative, e.actorOf(pair[1]).Name+" is Indifferent and stands down") {
+		t.Fatalf("attacks: %s", turn.Narrative)
+	}
+}
+
+// The caster says in the form which effect each creature gets. Until then the
+// spell protects the caster's side.
+func TestIntegrationCalmEmotionsAsksWhomItCalms(t *testing.T) {
+	s := travelTable(t, "cleric", srd521.CalmEmotionsSpell)
+	s.meets("Rex")
+	s.against(30, map[string]string{"Bram": srd521.FoePriestAcolyte, "Rex": srd521.FoePriestAcolyte})
+	form := s.shown(castIntent(srd521.CalmEmotionsSpell, 2)).SceneForm
+	if form == nil || form.Fields[0].ID != "calmed" || !form.Fields[0].Player || len(form.Fields[0].Value) != 1 || form.Fields[0].Value[0] != s.actor.String() {
+		t.Fatalf("%+v", form)
+	}
+	s.must(s.answer(form, game.SceneAnswers{"inside": {"Bram", "Rex"}, "calmed": {"Rex"}}))
+	p := s.previewIntent(castIntent(srd521.CalmEmotionsSpell, 2))
+	told := outcomes(receiptAs[srd521.CohortCastReceipt](t, s.roll(s.request(p, p.Targets[0].ID), 1, 1)))
+	has(t, told, "Bram: fails the Charisma save: it is Indifferent and stands down", "Rex: fails the Charisma save: it is immune to the Charmed and Frightened conditions")
 }
