@@ -34,6 +34,7 @@ func TestMountedTurn(t *testing.T) {
 		func(e *Encounter) { e.Actors[1].Foe.Horse.Anatomy = false },
 		func(e *Encounter) { e.Actors[1].Foe.Space.DistanceFeet = nil },
 		func(e *Encounter) { e.Actors[1].Ally = false }, func(e *Encounter) { e.Actors[0].Size = "large" },
+		func(e *Encounter) { e.Actors[0].Resized = srd521.EnlargeChoice }, func(e *Encounter) { e.Actors[1].Resized = srd521.ReduceChoice },
 	} {
 		e := encounter()
 		edit(e)
@@ -45,6 +46,7 @@ func TestMountedTurn(t *testing.T) {
 	if err := e.Spend(rider, EncounterMount); err != nil {
 		t.Fatal(err)
 	}
+	e.Actors[0].Resized = srd521.EnlargeChoice // The ride goes on.
 	if e.Budget.Movement != 13 || e.Actors[1].Initiative != 18 || e.Spend(rider, "horse-attack") == nil {
 		t.Fatal("control")
 	}

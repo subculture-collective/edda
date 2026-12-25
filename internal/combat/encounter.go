@@ -226,6 +226,9 @@ type EncounterActor struct {
 	// Wards are the live ward spells on the player or an ally, read again each
 	// time the encounter is read, like SpellInvisible.
 	Wards srd521.Wards `json:"-"`
+	// Resized is the live Enlarge or Reduce on this creature (srd521.EnlargeChoice or
+	// ReduceChoice), read again each time the encounter is read, like SpellInvisible.
+	Resized string `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
 	// FoeInvisibility is the Invisibility a roster foe cast on itself and
@@ -2039,7 +2042,7 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		if e.Active().Grappler {
 			drag = srd521.GrapplerDragExtra
 		}
-		extra, err := drag(e.Active().Size, e.other().Size)
+		extra, err := drag(e.SizeNow(e.Active().ID, e.Active().Size), e.SizeNow(e.other().ID, e.other().Size))
 		if err != nil {
 			return cost, err
 		}

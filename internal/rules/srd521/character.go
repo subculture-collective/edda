@@ -165,6 +165,8 @@ type CharacterSheet struct {
 	// Enlarge cast, empty without one.
 	Size       string `json:"size,omitempty"`
 	EnlargedBy string `json:"enlarged_by,omitempty"`
+	// ResizedBy names the live Enlarge or Reduce, for HasResized.
+	ResizedBy string `json:"-"`
 	// BoomingVoice marks a live Thaumaturgy voice: Advantage on Charisma
 	// (Intimidation) checks.
 	BoomingVoice bool `json:"booming_voice,omitempty"`

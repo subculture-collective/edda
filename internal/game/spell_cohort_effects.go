@@ -368,16 +368,27 @@ func applyCohortNote(ctx context.Context, database statedb.DBTX, campaign, actor
 			return err
 		}
 		if len(enlarged) > 0 {
-			seen = append(seen, enlarged[0].Concentration.ID)
-			if enlarged[0].Concentration.Choice == srd521.ReduceChoice {
-				if strengthTest {
-					preview.Options = append(preview.Options, "Reduce: Disadvantage on this Strength check or saving throw.")
-				} else {
-					preview.Options = append(preview.Options, "Reduce: a weapon or Unarmed Strike hit deals 1d4 less damage, minimum 1.")
-				}
-			} else if strengthTest {
-				preview.Options = append(preview.Options, "Enlarge: Advantage on this Strength check or saving throw.")
+			cast := enlarged[0].Concentration
+			seen = append(seen, cast.ID)
+			var stats []byte
+			if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
 			}
+			item, _, armed := srd521.ParseWeaponEntry(preview.Intent.EntryID)
+			reduced, note := cast.Choice == srd521.ReduceChoice, ""
+			switch {
+			case strengthTest && reduced:
+				note = "Reduce: Disadvantage on this Strength check or saving throw."
+			case strengthTest:
+				note = "Enlarge: Advantage on this Strength check or saving throw."
+			case preview.Intent.Kind == srd521.MartialAttack && armed && !srd521.HasResized(stats, cast.ID, item):
+				note = "This weapon didn't change size with you, so Enlarge/Reduce leaves its damage alone."
+			case reduced:
+				note = "Reduce: a weapon or Unarmed Strike hit deals 1d4 less damage, minimum 1."
+			default:
+				note = "Enlarge: a weapon or Unarmed Strike hit deals an extra 1d4 damage."
+			}
+			preview.Options = append(preview.Options, note)
 		}
 	}
 	if beaconChangesRoll(preview.Intent) {

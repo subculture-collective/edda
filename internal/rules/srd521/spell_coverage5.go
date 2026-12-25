@@ -20,9 +20,12 @@ const (
 	CohortProbeThoughts     = "probe"
 	EnlargeReduceSpell      = "enlarge-reduce"
 
-	// Isolated size modifications for the supported willing creature.
+	// Enlarge/Reduce changes a creature, which Edda plays by its rules, or an object
+	// that nobody wears or carries, which the storyteller plays.
 	EnlargeChoice = "enlarge"
 	ReduceChoice  = "reduce"
+	EnlargeObject = "enlarge-object"
+	ReduceObject  = "reduce-object"
 	// EnlargeSeconds is the spell's duration, 1 minute of Concentration.
 	EnlargeSeconds = 60
 	// EnlargeSides is the die of the extra damage an enlarged weapon or Unarmed
@@ -52,8 +55,8 @@ var coverage5Spells = []CohortSpell{
 	// Detect Thoughts: Sense Thoughts on the cast, again with a Magic action
 	// while concentrating. Read Thoughts needs free text and stays unavailable.
 	{ID: DetectThoughtsSpell, Label: "Detect Thoughts", Level: 2, Casting: CastingAction, Concentration: 60, Somatic: true, MaterialText: "1 Copper Piece", Costly: true},
-	// Enlarge/Reduce: one willing creature the caster sees within 30 feet,
-	// Concentration up to 1 minute. Only the Enlarge option is played.
+	// Enlarge/Reduce: one creature or loose object the caster sees within 30 feet,
+	// Concentration up to 1 minute. An unwilling creature makes a Constitution save.
 	{ID: EnlargeReduceSpell, Label: "Enlarge/Reduce", Level: 2, Casting: CastingAction, Concentration: EnlargeSeconds, RangeFeet: 30, Somatic: true, MaterialText: "a pinch of powdered iron"},
 }
 
@@ -70,6 +73,8 @@ func coverage5Choices(id string) []SpellChoice {
 		return []SpellChoice{
 			{ID: EnlargeChoice, Label: "Enlarge: one size larger (Strength Advantage, +1d4 weapon and Unarmed Strike damage)"},
 			{ID: ReduceChoice, Label: "Reduce: one size smaller (Strength Disadvantage, −1d4 weapon and Unarmed Strike damage, minimum 1)"},
+			{ID: EnlargeObject, Label: "Enlarge an object that nobody wears or carries"},
+			{ID: ReduceObject, Label: "Reduce an object that nobody wears or carries"},
 		}
 	}
 	return nil
@@ -135,6 +140,93 @@ func ResizedCreature(size, choice string) (string, bool) {
 
 const LiveReduce = "spell-reduce"
 
+// Resize is size with a live Enlarge or Reduce on it. An empty choice, an unknown size
+// and one that has no next size stay as they are.
+func Resize(size, choice string) string {
+	if resized, ok := ResizedCreature(size, choice); ok {
+		return resized
+	}
+	return size
+}
+
+// ResizesObject reports a casting of Enlarge/Reduce on an object.
+func ResizesObject(choice string) bool { return choice == EnlargeObject || choice == ReduceObject }
+
+// resizeStory is Enlarge/Reduce on an object: the storyteller says whether it can be
+// done and plays what it does.
+func resizeStory() (StorySpell, bool) {
+	spell, ok := CohortSpellByID(EnlargeReduceSpell)
+	return StorySpell{CohortSpell: spell, Asks: "The object that changes size",
+		Check: "Is it within 30 feet, where the caster sees it, and is nobody wearing or carrying it?",
+		Tells: "How big it is now"}, ok
+}
+
+func resizeEffect(choice string) string {
+	if choice == ReduceObject {
+		return "The object is one size smaller, from Medium to Small for example: half as long, wide and high."
+	}
+	return "The object is one size larger, from Medium to Large for example: twice as long, wide and high."
+}
+
+// ResizedDamage is the d4 that Enlarge adds to, or Reduce takes from, the hit of a
+// creature that isn't the player's character. It is included in the hit's damage.
+type ResizedDamage struct {
+	Choice string `json:"choice"`
+	Dice   []int  `json:"dice"`
+	Before int    `json:"before"`
+	After  int    `json:"after"`
+}
+
+// ApplyResize changes the damage of a hit by a creature that Enlarge or Reduce (choice)
+// has a hold on. Edda counts what a stat block does with Bludgeoning, Piercing or
+// Slashing damage as an attack with the creature's weapons.
+func ApplyResize(r *AttackReceipt, choice string, dice Dice) error {
+	physical := r != nil && slices.Contains([]string{"bludgeoning", "piercing", "slashing"}, strings.ToLower(r.DamageType))
+	if !physical || r.Outcome != "hit" && r.Outcome != "critical-hit" || choice != EnlargeChoice && choice != ReduceChoice {
+		return nil
+	}
+	change := &ResizedDamage{Choice: choice, Before: r.Damage}
+	if choice == EnlargeChoice {
+		extra, err := rollExtra(r, EnlargeSides, 1, dice)
+		if err != nil {
+			return err
+		}
+		change.Dice = extra.Dice
+	} else {
+		rolls, total, err := RollCohortDice(1, EnlargeSides, dice)
+		if err != nil {
+			return err
+		}
+		change.Dice, r.Damage = rolls, max(1, r.Damage-total)
+	}
+	change.After, r.Resized = r.Damage, change
+	r.SourceIDs = append(r.SourceIDs, EnlargeSource)
+	return nil
+}
+
+// ResizedGear is what a character wore and carried when Enlarge or Reduce took hold of
+// it: those things changed size with it, and nothing it picks up later does. Items
+// counts the pieces of each stack that still have the other size.
+type ResizedGear struct {
+	Cast  string         `json:"cast"`
+	Items map[string]int `json:"items"`
+}
+
+// ResizedGearKey holds a character's ResizedGear.
+const ResizedGearKey = "srd521_resized_gear"
+
+// HasResized reports whether the item changed size with the character whose stats these
+// are. Without a record of cast, everything did.
+func HasResized(stats []byte, cast, item string) bool {
+	var stored struct {
+		Gear *ResizedGear `json:"srd521_resized_gear"`
+	}
+	if json.Unmarshal(stats, &stored) != nil || stored.Gear == nil || stored.Gear.Cast != cast {
+		return true
+	}
+	return stored.Gear.Items[item] > 0
+}
+
 type ReduceDamageReceipt struct {
 	Die    int `json:"die"`
 	Before int `json:"before"`
@@ -184,6 +276,9 @@ func CharacterSize(stats []byte) string {
 
 // ValidSize reports one of the six creature sizes.
 func ValidSize(size string) bool { return slices.Contains(creatureSizes, size) }
+
+// SizeRank orders the creature sizes from Tiny (0), or is -1 for an unknown size.
+func SizeRank(size string) int { return slices.Index(creatureSizes, size) }
 
 // EnlargeStrengthAdvantage reports a Strength check or Strength saving throw of
 // a sheet that lists a live Enlarge. Attack rolls and the other abilities get

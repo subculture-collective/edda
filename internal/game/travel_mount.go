@@ -143,6 +143,10 @@ func PrepareTravelMountPlan(ctx context.Context, db statedb.DBTX, c domain.Campa
 	if srd521.CurrentSize(pc.Stats, now) != size {
 		return nil, nil
 	}
+	rider, err := resizedNow(ctx, db, c.ID, pc.ID, size, now)
+	if err != nil {
+		return nil, err
+	}
 	party, err := ReadTravelParty(ctx, db, c.ID, lock)
 	if err != nil {
 		return nil, err
@@ -188,6 +192,11 @@ func PrepareTravelMountPlan(ctx context.Context, db statedb.DBTX, c domain.Campa
 		}
 		eligibility := srd521.MountEligibility{RiderSize: size, MountSize: h.Horse.Form.Size, Willing: h.Horse.Willing, AppropriateAnatomy: h.Horse.Anatomy, DistanceFeet: h.Space.DistanceFeet}
 		if _, err := eligibility.RidingHorse(h.Horse.Form); err != nil {
+			continue
+		}
+		if horse, err := resizedNow(ctx, db, c.ID, h.ID, h.Horse.Form.Size, now); err != nil {
+			return nil, err
+		} else if srd521.SizeRank(horse) <= srd521.SizeRank(rider) {
 			continue
 		}
 		var taken bool

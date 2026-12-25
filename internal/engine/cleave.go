@@ -19,9 +19,10 @@ import (
 // still in the fight, within 5 feet of the first by a declared ruling and
 // legal for this weapon from where the player stands. It happens once per
 // turn and costs no attack. A hit deals the weapon's damage without a
-// positive ability modifier. A choice to knock out covers this attack too. The
+// positive ability modifier; if the weapon changed size with its owner
+// (resized), Enlarge or Reduce changes it as it changes any hit. A choice to knock out covers this attack too. The
 // extra attack goes on the mastery receipt.
-func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, m *srd521.MasteryReceipt, encounter *combat.Encounter, first *game.MartialTarget, options srd521.WeaponOptions, actionID uuid.UUID, dice srd521.Dice) error {
+func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, sheet *srd521.CharacterSheet, weapon srd521.Weapon, m *srd521.MasteryReceipt, encounter *combat.Encounter, first *game.MartialTarget, options srd521.WeaponOptions, resized bool, actionID uuid.UUID, dice srd521.Dice) error {
 	id, err := uuid.Parse(options.Cleave)
 	if err != nil {
 		return ErrActionRefresh
@@ -90,6 +91,11 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	if encounter.PlayerRage() != nil && srd521.WeaponAbility(sheet, weapon) == "strength" {
 		srd521.ApplyRageDamage(sheet, attack)
+	}
+	if resized {
+		if err := srd521.ApplyResize(attack, encounter.ResizedBy(pc.ID), dice); err != nil {
+			return ErrActionRefresh
+		}
 	}
 	magic, err := rollWeaponItem(ctx, tx, campaignID, weapon.ID, second, attack, encounter, dice)
 	if err != nil {

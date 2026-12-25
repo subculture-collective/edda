@@ -320,7 +320,7 @@ func strikeObject(encounter *combat.Encounter, npc *combat.EncounterActor, id, o
 	}
 	encounter.RevealFoe(npc.ID)
 	attack.SaveRider, attack.FormHit = nil, nil
-	return attack, enfeebleDamage(encounter, npc.ID, attack, dice)
+	return attack, alterDamage(encounter, npc.ID, attack, dice)
 }
 
 // caged rolls the Charisma saving throw that a Forcecage asks of a character who

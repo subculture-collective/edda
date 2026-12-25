@@ -65,6 +65,27 @@ func (s *areaSaver) hindered(c srd521.Conditions, ability string) {
 	}
 }
 
+// resized gives a Strength saving throw what a live Enlarge or Reduce does to it.
+func (s *areaSaver) resized(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, ability string, encounter *combat.Encounter) error {
+	if ability != "strength" {
+		return nil
+	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return err
+	}
+	choice, err := game.ResizeOn(ctx, tx, campaignID, id, now)
+	switch choice {
+	case srd521.ReduceChoice:
+		s.Save.Disadvantage = true
+		s.Notes = append(s.Notes, "Reduce gives Disadvantage")
+	case srd521.EnlargeChoice:
+		s.Save.Advantage = true
+		s.Notes = append(s.Notes, "Enlarge gives Advantage")
+	}
+	return err
+}
+
 // from names what gave the save Advantage or Disadvantage, as " (Brave)", or
 // is "".
 func (s *areaSaver) from() string {
@@ -131,6 +152,9 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Advantage = true
 			s.Notes = append(s.Notes, srd521.MagicResistanceAdvantage)
 		}
+		if err := s.resized(ctx, tx, campaignID, id, ability, encounter); err != nil {
+			return nil, err
+		}
 		return s, wardSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}
 	var level, hp, maxHP, xp int
@@ -184,19 +208,8 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 		s.Notes = append(s.Notes, strings.ToUpper(reason[:1])+reason[1:]+" gives Disadvantage")
 	}
 	if ability == "strength" {
-		effects, err := game.ReadCohortEffects(ctx, tx, campaignID, id, srd521.EnlargeReduceSpell, now)
-		if err != nil {
+		if err := s.resized(ctx, tx, campaignID, id, ability, encounter); err != nil {
 			return nil, err
-		}
-		if len(effects) > 0 {
-			switch effects[0].Concentration.Choice {
-			case srd521.ReduceChoice:
-				s.Save.Disadvantage = true
-				s.Notes = append(s.Notes, "Reduce gives Disadvantage")
-			case srd521.EnlargeChoice:
-				s.Save.Advantage = true
-				s.Notes = append(s.Notes, "Enlarge gives Advantage")
-			}
 		}
 		cast, err := game.PackStrengthCast(ctx, tx, campaignID, id, now, encounter)
 		if err != nil {

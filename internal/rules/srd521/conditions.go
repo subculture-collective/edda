@@ -31,6 +31,8 @@ type Conditions struct {
 	// as Staggering Blow's. It is set on a copy just before the roll and never
 	// saved.
 	saveRider string
+	// resized is a live Enlarge or Reduce, which a Strength saving throw feels.
+	resized string
 }
 
 // StaggeringBlowSave is the reason a Staggering Blow gives for Disadvantage on
@@ -42,6 +44,21 @@ const StaggeringBlowSave = "Staggering Blow"
 func (c Conditions) WithSaveRider(reason string) Conditions {
 	c.saveRider = reason
 	return c
+}
+
+// WithResize returns c with what Enlarge or Reduce (choice, or "") does to a Strength
+// saving throw. The copy is meant for one roll.
+func (c Conditions) WithResize(choice string) Conditions {
+	c.resized = choice
+	return c
+}
+
+// SaveAdvantage names why a target's saving throw with ability has Advantage, or "".
+func (c Conditions) SaveAdvantage(ability string) string {
+	if ability == "strength" && c.resized == EnlargeChoice {
+		return "Enlarge"
+	}
+	return ""
 }
 
 // IsIncapacitated reports the Incapacitated condition from any supported
@@ -181,6 +198,9 @@ func (c Conditions) SaveDisadvantage(ability string) string {
 	}
 	if ability == "dexterity" && c.HasFromSource(ConditionCharmed, SourceID(IrresistibleDanceSpell)) {
 		return "Irresistible Dance"
+	}
+	if ability == "strength" && c.resized == ReduceChoice && c.saveRider == "" {
+		return "Reduce"
 	}
 	return c.saveRider
 }

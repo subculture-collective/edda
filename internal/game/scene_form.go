@@ -519,7 +519,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	if spell.ID == srd521.MistyStepSpell {
 		return b.teleport(), nil
 	}
-	if spell.ID == srd521.DisintegrateSpell {
+	if spell.ID == srd521.DisintegrateSpell || srd521.ResizesObject(s.Choice) {
 		return b.story(s)
 	}
 	if srd521.IsStorySpell(spell.ID) {

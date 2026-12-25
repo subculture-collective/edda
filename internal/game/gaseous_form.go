@@ -172,16 +172,19 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, "can fly")
 		}
 	}
-	resized, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnlargeReduceSpell, now)
+	resized, err := ResizeOn(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err
 	}
-	if len(resized) > 0 {
-		grown := "enlarged to twice its height"
-		if resized[0].Concentration.Choice == srd521.ReduceChoice {
-			grown = "reduced to half its height"
-		}
-		out = append(out, "is "+grown)
+	if resized != "" {
+		out = append(out, "is "+resizedWords(resized))
+	}
+	others, err := resizedLine(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	if others != "" {
+		out = append(out, others)
 	}
 	var build []byte
 	if err := database.QueryRow(ctx, `SELECT COALESCE(stats->'srd521','null'::jsonb) FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&build); err != nil {

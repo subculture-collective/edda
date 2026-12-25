@@ -20,26 +20,32 @@ func TestIntegrationReduceWillingCreature(t *testing.T) {
 	f.openFoe()
 	f.spellRuled(f.target)
 	const entry = "enlarge-reduce:reduce"
-	f.refused(castIntent(entry, 2), "No eligible")
+	// The unwilling foe can be reduced. The Druid can't without a known size, or when it
+	// is Tiny already.
+	offered := func() []uuid.UUID { return f.targetIDs(f.cast(entry, 2)) }
+	if got := offered(); !slices.Equal(got, []uuid.UUID{f.target}) {
+		t.Fatalf("without a size: %v", got)
+	}
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"tiny"') WHERE id=$1`, f.actor)
-	f.refused(castIntent(entry, 2), "No eligible")
+	if got := offered(); !slices.Equal(got, []uuid.UUID{f.target}) {
+		t.Fatalf("Tiny: %v", got)
+	}
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"medium"') WHERE id=$1`, f.actor)
 	before := campaignSnapshot(t, f.campaign)
 	p := f.cast(entry, 2)
-	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.actor ||
+	if !p.Available || !slices.Equal(f.targetIDs(p), []uuid.UUID{f.actor, f.target}) ||
 		!slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-2", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("willing-target preview: %+v", p)
 	}
-	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, f.request(p, f.target)); err == nil {
-		t.Fatal("unqualified foe was accepted")
-	}
+	dagger := f.equip("dagger", "Dagger") // It shrinks with the Druid.
+	p = f.cast(entry, 2)
 	request := f.request(p, f.actor)
 	f.rollsBack(request, nil, actionStages...)
 	request, result := f.races(request)
 	f.replays(request, result)
 	c := receiptAs[srd521.CohortCastReceipt](t, result)
 	if c.SlotLevel != 2 || c.After == nil || c.After.Choice != "reduce" || c.After.ExpiresAt-c.After.StartedAt != 60 ||
-		len(c.Results) != 1 || !strings.Contains(c.Results[0].Outcome, "shrinks to small") ||
+		len(c.Results) != 1 || !strings.Contains(c.Results[0].Outcome, "shrinks to Small") ||
 		f.sheet().Size != "small" || !srd521.ReduceActive(f.sheet()) || f.sheet().EnlargedBy != "" {
 		t.Fatalf("receipt %+v", c)
 	}
@@ -58,7 +64,6 @@ func TestIntegrationReduceWillingCreature(t *testing.T) {
 			t.Fatalf("wrong roll mode: %+v", r)
 		}
 	}
-	dagger := f.equip("dagger", "Dagger")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	hp := f.foeHP()
 	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, dagger.String(), f.target, 15, 1, 4))

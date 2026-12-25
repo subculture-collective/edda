@@ -204,7 +204,7 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 	if err != nil {
 		return nil, false, err
 	}
-	free, err := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: modifier, Disadvantage: hampered}.Resolve(r.dice)
+	free, err := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: modifier, Advantage: encounter.Strengthened(foe.ID, ability), Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return nil, false, err
 	}
@@ -229,7 +229,7 @@ func (r *emanationRun) hampered(ctx context.Context, encounter *combat.Encounter
 	if err != nil {
 		return false, ErrActionRefresh
 	}
-	return hexed || len(hindered) > 0 || encounter.Cursed(a.ID) == ability || ability == "strength" && encounter.Enfeebled(a.ID) || encounter.SunlightSensitive(a.ID) || encounter.Seared(a.ID), nil
+	return hexed || len(hindered) > 0 || encounter.Cursed(a.ID) == ability || ability == "strength" && encounter.Enfeebled(a.ID) || encounter.Weakened(a.ID, ability) || encounter.SunlightSensitive(a.ID) || encounter.Seared(a.ID), nil
 }
 
 // strikeHand has the active foe attack the hand that holds it.

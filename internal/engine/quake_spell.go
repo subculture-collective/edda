@@ -438,7 +438,7 @@ func (r *emanationRun) digsOut(ctx context.Context, encounter *combat.Encounter)
 	if err != nil {
 		return false, err
 	}
-	free, err := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hampered}.Resolve(r.dice)
+	free, err := srd521.AreaSave{DC: dc, Modifier: modifier, Advantage: encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return false, err
 	}

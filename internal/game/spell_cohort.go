@@ -81,6 +81,9 @@ type CohortTarget struct {
 	Instance string
 	// Summon is the kind of undead a cast that reasserts control would keep.
 	Summon string
+	// Size is the creature's own size, which Enlarge/Reduce changes, or "" when Edda
+	// doesn't know it.
+	Size string `json:",omitempty"`
 }
 
 // CohortFinding is one sensed or located fact, disclosed only on confirmation.
@@ -1433,7 +1436,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.SpiderClimbSpell, srd521.EnlargeReduceSpell, srd521.MindBlankSpell, srd521.SanctuarySpell:
+		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.SpiderClimbSpell, srd521.MindBlankSpell, srd521.SanctuarySpell:
 			return t.ID != pc.ID
 		case srd521.ResilientSphereSpell:
 			s := encounter.SpaceOf(t.ID)
@@ -1441,6 +1444,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.PolymorphSpell:
 			s := encounter.SpaceOf(t.ID)
 			return t.ID != pc.ID && (!other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > plan.Spell.RangeFeet)
+		case srd521.EnlargeReduceSpell:
+			s := encounter.SpaceOf(t.ID)
+			return t.ID != pc.ID && (!other && !encounter.IsAlly(t.ID) || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
 		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
 			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
@@ -1967,6 +1973,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		blocked, err = prepareBeaconOfHope(ctx, database, campaign, pc, plan, self, rangeFeet, lock)
 	case spell.ID == srd521.AlterSelfSpell:
 		blocked = prepareAlterSelf(pc, plan, now, self)
+	case srd521.ResizesObject(choice):
+		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
+	case spell.ID == srd521.EnlargeReduceSpell:
+		blocked, err = resizeTargets(ctx, database, campaign, pc, plan, self, rangeFeet, now, lock)
 	case srd521.IsBuffSpell(spell.ID):
 		blocked, err = prepareBuff(ctx, database, campaign, pc, plan, intent.SlotLevel, rangeFeet, lock)
 	case spell.ID == srd521.DimensionDoorSpell:

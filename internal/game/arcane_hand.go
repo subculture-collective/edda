@@ -182,7 +182,7 @@ func handFits(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 				reason = "Edda doesn't know the saving throw of " + t.Name + "."
 				continue
 			}
-			size, err := CreatureSize(facts.Properties, nil, nil)
+			size, err := creatureSizeNow(ctx, database, campaign, t.ID, facts.Properties)
 			if err != nil {
 				reason = "Edda doesn't know the size of " + t.Name + "."
 				continue

@@ -462,7 +462,7 @@ func liftFits(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 	if spell != srd521.TelekinesisSpell {
 		return "", nil
 	}
-	size, err := CreatureSize(facts.Properties, nil, nil)
+	size, err := creatureSizeNow(ctx, database, campaign, id, facts.Properties)
 	if err != nil {
 		return "Edda doesn't know the size of " + name + ".", nil
 	}

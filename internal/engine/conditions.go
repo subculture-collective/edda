@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -111,6 +112,9 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	}
 	for _, item := range held.Drop {
 		receipt.Dropped = append(receipt.Dropped, item.ID.String())
+		if err := game.LetGo(ctx, tx, campaignID, actorID, item.ID.String(), math.MaxInt32); err != nil {
+			return err
+		}
 	}
 	for _, item := range held.Unclassified {
 		receipt.Unclassified = append(receipt.Unclassified, item.ID.String())

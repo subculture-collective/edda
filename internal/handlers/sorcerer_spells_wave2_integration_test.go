@@ -179,9 +179,14 @@ func TestIntegrationEnlargeAdvantageAndDamage(t *testing.T) {
 
 	// A character with no stated size, or one that cannot grow, is not offered:
 	// size is never inferred. Reduce uses a separate option.
-	f.refused(enlarge, "No eligible")
+	offered := func() []uuid.UUID { return f.targetIDs(f.previewIntent(enlarge)) }
+	if got := offered(); !slices.Equal(got, []uuid.UUID{f.target}) {
+		t.Fatalf("without a size: %v", got)
+	}
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"gargantuan"') WHERE id=$1`, f.actor)
-	f.refused(enlarge, "No eligible")
+	if got := offered(); !slices.Equal(got, []uuid.UUID{f.target}) {
+		t.Fatalf("Gargantuan: %v", got)
+	}
 	f.refused(castIntent("enlarge-reduce", 2), "Choose one of your spells")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_size}','"medium"') WHERE id=$1`, f.actor)
 	if s := f.sheet(); s.Size != "medium" || s.EnlargedBy != "" {
@@ -205,27 +210,21 @@ func TestIntegrationEnlargeAdvantageAndDamage(t *testing.T) {
 		t.Fatal("a plain Strength check has Advantage")
 	}
 
-	// The cast: only the character is offered; a foe is refused.
+	// The cast offers the character and the unwilling foe.
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(enlarge)
 	if !p.Available || p.MaxTargets > 1 || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "spell-slot-2", Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
-	for _, target := range p.Targets {
-		if target.ID != f.actor {
-			t.Fatalf("a creature other than a willing character is offered: %+v", target)
-		}
-	}
-	foe := f.request(p, f.target)
-	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, foe); err == nil {
-		t.Fatal("Enlarge was confirmed on a foe")
+	if got := f.targetIDs(p); !slices.Equal(got, []uuid.UUID{f.actor, f.target}) {
+		t.Fatalf("targets: %v", got)
 	}
 	strengthBefore := f.sheet().Abilities["strength"]
 	request := f.request(p, f.actor)
 	f.rollsBack(request, nil, actionStages...)
 	request, result := f.races(request)
 	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
-	if receipt.SlotLevel != 2 || len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "grows to large") {
+	if receipt.SlotLevel != 2 || len(receipt.Results) != 1 || !strings.Contains(receipt.Results[0].Outcome, "grows to Large") {
 		t.Fatalf("receipt: %+v", receipt)
 	}
 	f.replays(request, result)

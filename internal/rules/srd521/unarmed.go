@@ -210,13 +210,14 @@ type TargetSave struct {
 	// AutomaticFailure names the condition that failed it without a roll.
 	AutomaticFailure string     `json:"automatic_failure,omitempty"`
 	DisadvantageFrom []string   `json:"disadvantage_from,omitempty"`
+	AdvantageFrom    []string   `json:"advantage_from,omitempty"`
 	Bless            *BlessRoll `json:"bless,omitempty"`
 }
 
 // ResolveTargetSave chooses the target's save and rolls it. modifiers holds its
 // trusted "strength" and "dexterity" saving throw modifiers. Edda's ruling for
-// the target's choice: the higher modifier, counting Disadvantage as -5 and an
-// automatic failure as lowest; Strength wins a tie.
+// the target's choice: the higher modifier, counting Disadvantage as -5, Advantage as +5
+// and an automatic failure as lowest; Strength wins a tie.
 func ResolveTargetSave(modifiers map[string]int, conditions Conditions, bless string, dc int, dice Dice) (*TargetSave, error) {
 	if err := conditions.Validate(); err != nil {
 		return nil, err
@@ -225,6 +226,9 @@ func ResolveTargetSave(modifiers map[string]int, conditions Conditions, bless st
 		n := modifiers[ability]
 		if conditions.SaveDisadvantage(ability) != "" {
 			n -= 5
+		}
+		if conditions.SaveAdvantage(ability) != "" {
+			n += 5
 		}
 		if conditions.AutoFailsSave(ability) {
 			n -= 100
@@ -262,14 +266,24 @@ func rollTargetSave(ability string, modifier int, conditions Conditions, bless s
 	if reason := conditions.SaveDisadvantage(save.Ability); reason != "" {
 		count, save.Mode, save.DisadvantageFrom = 2, "disadvantage", []string{reason}
 	}
-	kept := 21
+	if reason := conditions.SaveAdvantage(save.Ability); reason != "" {
+		save.AdvantageFrom = []string{reason}
+		if count == 2 {
+			count, save.Mode = 1, "ordinary" // They cancel.
+		} else {
+			count, save.Mode = 2, "advantage"
+		}
+	}
 	for range count {
 		roll := dice.Intn(20)
 		if roll < 0 || roll >= 20 {
 			return nil, fmt.Errorf("invalid d20")
 		}
 		save.Dice = append(save.Dice, roll+1)
-		kept = min(kept, roll+1)
+	}
+	kept := slices.Min(save.Dice)
+	if save.Mode == "advantage" {
+		kept = slices.Max(save.Dice)
 	}
 	var err error
 	if save.Bless, err = rollBless(bless, dice); err != nil {

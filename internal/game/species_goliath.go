@@ -65,7 +65,7 @@ func GiantBoonReason(id string, encounter *combat.Encounter, target MartialTarge
 	if err != nil {
 		return "Hill's Tumble needs this creature's size: " + err.Error()
 	}
-	if ok, _ := srd521.PushSizeAllows(size); !ok {
+	if ok, _ := srd521.PushSizeAllows(encounter.SizeNow(target.ID, size)); !ok {
 		return "Hill's Tumble knocks down only a Large or smaller creature."
 	}
 	if slices.ContainsFunc(target.ConditionImmunities(), func(c string) bool { return strings.EqualFold(c, "prone") }) {

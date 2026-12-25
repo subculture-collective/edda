@@ -182,6 +182,11 @@ func storePotion(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, 
 	if err != nil {
 		return err
 	}
+	if effect.Spell == srd521.EnlargeReduceSpell {
+		if err := game.ResizeGear(ctx, tx, campaignID, actorID, effect.ID); err != nil {
+			return err
+		}
+	}
 	return setStat(ctx, tx, campaignID, actorID, srd521.PotionsKey, encoded)
 }
 

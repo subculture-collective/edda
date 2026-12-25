@@ -173,9 +173,12 @@ var arcaneWave2Spells = []CohortSpell{
 const DisintegrateObject = "object"
 
 // AskedSpellByID returns the contract of a casting that asks the storyteller first,
-// or of a spell with a lasting record: LastingSpellByID, or the ray of Disintegrate
-// at an object.
+// or of a spell with a lasting record: LastingSpellByID, the ray of Disintegrate at an
+// object, or Enlarge/Reduce on one.
 func AskedSpellByID(id, choice string) (StorySpell, bool) {
+	if id == EnlargeReduceSpell && !ResizesObject(choice) {
+		return StorySpell{}, false
+	}
 	if id != DisintegrateSpell {
 		return LastingSpellByID(id)
 	}

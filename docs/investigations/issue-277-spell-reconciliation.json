@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 256,
+   "supported": 257,
    "unavailable": 21,
-   "partial": 62
+   "partial": 61
   },
   "mechanic_keys": {
    "unavailable": 102,
-   "supported": 791,
-   "partial": 227
+   "supported": 794,
+   "partial": 224
   }
  },
  "deduplication": {
@@ -4269,29 +4269,43 @@
     "code": [
      "internal/rules/srd521/spell_coverage5.go:EnlargedSize",
      "internal/rules/srd521/spell_coverage5.go:ApplyEnlargeDamage",
-     "internal/rules/srd521/spell_coverage5.go:ApplyReduceDamage"
+     "internal/rules/srd521/spell_coverage5.go:ApplyReduceDamage",
+     "internal/rules/srd521/spell_coverage5.go:Resize",
+     "internal/rules/srd521/spell_coverage5.go:resizeStory",
+     "internal/rules/srd521/spell_coverage5.go:ApplyResize",
+     "internal/rules/srd521/spell_coverage5.go:HasResized",
+     "internal/combat/resized.go:Encounter.ResizedBy",
+     "internal/combat/resized.go:Encounter.SizeNow",
+     "internal/game/resize_spell.go:resizeTargets",
+     "internal/game/resize_spell.go:ResizeOn",
+     "internal/game/resize_spell.go:ResizeGear",
+     "internal/game/resize_spell.go:LetGo",
+     "internal/game/resize_spell.go:resizedLine"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeGrowsOneSizeCategory",
-     "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeAddsOneD4OnlyToAHit"
+     "internal/rules/srd521/spell_coverage5_test.go:TestEnlargeAddsOneD4OnlyToAHit",
+     "internal/rules/srd521/resize_test.go:TestResizeMovesOneCategory",
+     "internal/rules/srd521/resize_test.go:TestApplyResize",
+     "internal/rules/srd521/resize_test.go:TestHasResized",
+     "internal/rules/srd521/resize_test.go:TestTargetSaveOfAResizedCreature",
+     "internal/rules/srd521/resize_test.go:TestEnlargeReduceOnAnObject"
     ],
     "integration": [
      "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationEnlargeAdvantageAndDamage",
      "internal/handlers/reduce_creature_integration_test.go:TestIntegrationReduceWillingCreature",
-     "internal/handlers/reduce_unwilling_integration_test.go:TestIntegrationReduceUnwillingCharacter"
+     "internal/handlers/reduce_unwilling_integration_test.go:TestIntegrationReduceUnwillingCharacter",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationEnlargeReduceOnAFoe",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationEnlargedFoeStandsFirm",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationShoveAndGrappleARuledFoe",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationEnlargeAndTheCastersGear",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationEnlargeReduceOutsideAFight",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationEnlargeReduceOnAnObject",
+     "internal/handlers/resize_spell_integration_test.go:TestIntegrationEnlargeOnAnAlly",
+     "internal/handlers/weapon_items_integration_test.go:TestIntegrationEnlargedCleave"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A creature that is not one of the owner's characters, and an object, cannot be the target.",
-    "Gear the target wears or carries does not change size with it."
-   ],
-   "owners": [
-    {
-     "issue": 1309,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 127
   },
   {
@@ -13313,7 +13327,6 @@
     "F02",
     "F03",
     944,
-    1309,
     "F07",
     1343,
     1344,
@@ -13589,7 +13602,6 @@
     "F08",
     "F03",
     944,
-    1309,
     1594,
     1343,
     1344,
@@ -18918,13 +18930,11 @@
    "owners": []
   },
   "save.enlarge-reduce-constitution-unwilling": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "enlarge-reduce"
    ],
-   "owners": [
-    1309
-   ]
+   "owners": []
   },
   "save.entangle-strength-restrained": {
    "status": "supported",
@@ -19836,22 +19846,18 @@
    "owners": []
   },
   "size.enlarge": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "enlarge-reduce"
    ],
-   "owners": [
-    1309
-   ]
+   "owners": []
   },
   "size.reduce": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "enlarge-reduce"
    ],
-   "owners": [
-    1309
-   ]
+   "owners": []
   },
   "slot.counterspell-not-expended": {
    "status": "partial",

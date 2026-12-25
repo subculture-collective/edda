@@ -35,9 +35,10 @@ var contingentSpells = map[string]bool{
 }
 
 // contingentChoices are the options of a spell that Contingency can hold. A new
-// appearance would need its description when the spell takes effect.
+// appearance would need its description when the spell takes effect, and an object isn't
+// the caster.
 func contingentChoices(id string) []SpellChoice {
-	return slices.DeleteFunc(ItemCastChoices(id), func(c SpellChoice) bool { return id == AlterSelfSpell && c.ID == "appearance" })
+	return slices.DeleteFunc(ItemCastChoices(id), func(c SpellChoice) bool { return id == AlterSelfSpell && c.ID == "appearance" || ResizesObject(c.ID) })
 }
 
 // ContingencyHolds reports a spell that Contingency can hold.

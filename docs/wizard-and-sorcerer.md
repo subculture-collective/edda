@@ -389,7 +389,7 @@ the Wizard. The [second wave](spell-cohort.md#second-wave-of-sorcerer-and-wizard
 adds Disintegrate, Finger of Death, Freezing Sphere, Hold Monster, Magic Missile,
 Power Word Stun, Scorching Ray, Shatter, Sunburst and Vitriolic Sphere for both,
 Sorcerous Burst for the Sorcerer and Black Tentacles for the Wizard. The [buff spells](spell-cohort.md#buff-spells) add False Life, The
-Mage Armor, Invisibility, Fly and Greater Invisibility for both. The [fifth wave](spell-cohort.md#fifth-wave-sorcerer-spell-items-2151) adds Detect Thoughts and Enlarge/Reduce (Enlarge only) for both. The fixture also supports [Knock](operations/knock.md). The [seventh wave](spell-cohort.md#seventh-wave-sorcerer-spell-items-2151) adds Dominate Person, Dominate Monster, [Prismatic Spray](operations/prismatic-spray.md) and Dragon's Breath for the Sorcerer; the Wizard's printed list names them too, but only the Sorcerer fixture is tested.
+Mage Armor, Invisibility, Fly and Greater Invisibility for both. The [fifth wave](spell-cohort.md#fifth-wave-sorcerer-spell-items-2151) adds Detect Thoughts and [Enlarge/Reduce](spell-cohort.md#enlargereduce) for both. The fixture also supports [Knock](operations/knock.md). The [seventh wave](spell-cohort.md#seventh-wave-sorcerer-spell-items-2151) adds Dominate Person, Dominate Monster, [Prismatic Spray](operations/prismatic-spray.md) and Dragon's Breath for the Sorcerer; the Wizard's printed list names them too, but only the Sorcerer fixture is tested.
 [third wave](spell-cohort.md#third-wave-of-sorcerer-and-wizard-spells) adds
 Thunderwave, Sunbeam, Vampiric Touch, Flesh to Stone and Prestidigitation for
 both, finishes Shatter, and adds Augury, Divination and Continual Flame for the

@@ -657,6 +657,9 @@ func validCohortConcentration(c *Concentration) bool {
 	case EnhanceAbilitySpell:
 		return slices.Contains(EnhanceAbilities, c.Choice) && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= EnhanceAbilityTargets(9)
 	case EnlargeReduceSpell:
+		if ResizesObject(c.Choice) {
+			return len(c.RecipientIDs) == 0
+		}
 		return (c.Choice == EnlargeChoice || c.Choice == ReduceChoice) && len(c.RecipientIDs) == 1
 	case DragonsBreathSpell:
 		return slices.Contains(DragonsBreathTypes, c.Choice) && len(c.RecipientIDs) == 1

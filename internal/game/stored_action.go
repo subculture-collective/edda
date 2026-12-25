@@ -57,6 +57,8 @@ type MartialTarget struct {
 	PhysicalRevision string `json:",omitempty"`
 
 	targetFacts, wisdomRuling, physicalRuling, summoned []byte
+	// actorSize is the player character's own size, or "" when none is recorded.
+	actorSize string
 }
 
 // StoredAction adds persisted equipment and legal fixture targets to preparation.
@@ -906,6 +908,9 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if err := applyDoors(ctx, database, campaign, pc, result, lock); err != nil {
 		return nil, err
+	}
+	for i := range result {
+		result[i].actorSize = srd521.CharacterSize(pc.Stats)
 	}
 	return result, nil
 }

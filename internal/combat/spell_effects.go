@@ -451,14 +451,16 @@ func (a *EncounterActor) TakeStaggered() bool {
 }
 
 // SaveConditions are the actor's conditions for the saving throw it is about to
-// roll, with a pending Staggering Blow's Disadvantage, which this spends. Every
+// roll, with a pending Staggering Blow's Disadvantage, which this spends, and what a
+// live Enlarge or Reduce does to a Strength save. Every
 // foe save that reads Conditions reads them through this method; spell saves
 // use TakeStaggered in saverFor.
 func (a *EncounterActor) SaveConditions() srd521.Conditions {
+	conditions := a.Conditions.WithResize(a.Resized)
 	if a.TakeStaggered() {
-		return a.Conditions.WithSaveRider(srd521.StaggeringBlowSave)
+		return conditions.WithSaveRider(srd521.StaggeringBlowSave)
 	}
-	return a.Conditions
+	return conditions
 }
 
 // clearTurnStart ends the effects that last until the start of the active

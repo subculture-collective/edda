@@ -216,15 +216,28 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	case srd521.EnlargeReduceSpell:
 		for _, t := range targets {
-			grown, ok := srd521.ResizedCreature(srd521.CharacterSize(t.Raw), plan.Choice)
-			if !ok {
+			does, grown := "grows", "one size larger"
+			if plan.Choice == srd521.ReduceChoice {
+				does, grown = "shrinks", "one size smaller"
+			}
+			if size, ok := srd521.ResizedCreature(t.Size, plan.Choice); ok {
+				grown = capitalWord(size)
+			} else if t.Size != "" {
 				return ErrActionRefresh
 			}
-			if plan.Choice == srd521.ReduceChoice {
-				result(t, fmt.Sprintf("shrinks to %s for up to 1 minute while you concentrate: Disadvantage on Strength checks and Strength saving throws, and 1d4 less weapon and Unarmed Strike damage on a hit, minimum 1", grown))
-				continue
+			if t.ResizeUnwilling {
+				does = saveWord(false, "constitution") + " and " + does
 			}
-			result(t, fmt.Sprintf("grows to %s for up to 1 minute while you concentrate: Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit", grown))
+			gets := "Advantage on Strength checks and Strength saving throws, and its weapons and Unarmed Strikes deal an extra 1d4 damage on a hit"
+			if plan.Choice == srd521.ReduceChoice {
+				gets = "Disadvantage on Strength checks and Strength saving throws, and 1d4 less weapon and Unarmed Strike damage on a hit, minimum 1"
+			}
+			result(t, fmt.Sprintf("%s to %s, with everything it wears and carries, for up to 1 minute while you concentrate: %s", does, grown, gets))
+			if t.Kind == "self" || t.Kind == "character" {
+				if err := game.ResizeGear(ctx, tx, campaignID, t.ID, request.ActionID.String()); err != nil {
+					return err
+				}
+			}
 		}
 	case srd521.AlterSelfSpell:
 		choice := plan.Choice

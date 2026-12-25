@@ -33,7 +33,7 @@ func fighter(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Pla
 		a.Size = "large"
 	}
 	if p := game.CharacterShape(pc.Stats); p != nil {
-		a.Shape, a.Size = &combat.Shape{Cast: p.Cast, Form: p.Form}, sheet.Size
+		a.Shape, a.Size = &combat.Shape{Cast: p.Cast, Form: p.Form}, srd521.CurrentSize(pc.Stats, now)
 	}
 	return a, nil
 }
@@ -328,6 +328,9 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
+		if err := srd521.ApplyResize(attack, encounter.ResizedBy(pc.ID), dice); err != nil {
+			return nil, err
+		}
 		encounter.EndRun()
 		encounter.SpendAdvantageAgainst(target.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)
@@ -431,7 +434,7 @@ func sizeInFight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		return "", ErrActionRefresh
 	}
 	if a.Size != "" {
-		return a.Size, nil
+		return encounter.SizeNow(id, a.Size), nil
 	}
 	if a.Player {
 		var stats []byte
@@ -439,17 +442,18 @@ func sizeInFight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			return "", err
 		}
 		now, err := damageClock(ctx, tx, campaignID, encounter)
-		if size := srd521.CurrentSize(stats, now); size != "" {
-			return size, err
+		size := srd521.CurrentSize(stats, now)
+		if size == "" {
+			size = "medium"
 		}
-		return "medium", err
+		return encounter.SizeNow(id, size), err
 	}
 	facts, _ := encounter.FactsOf(id)
 	m, err := npcRecord(facts)
 	if err != nil || m == nil {
 		return "", err
 	}
-	return srd521.LargestSize(m.Sizes), nil
+	return encounter.SizeNow(id, srd521.LargestSize(m.Sizes)), nil
 }
 
 // struck is what a Beast's stat block asks about the creature it attacks.

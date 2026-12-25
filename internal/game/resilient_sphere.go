@@ -27,7 +27,17 @@ func sphereFits(size string) bool {
 func sphereTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc domain.PlayerCharacter, self CohortTarget, lock bool) ([]CohortTarget, error) {
 	needs := cohortNeeds{rangeFeet: 30}
 	out := []CohortTarget{}
-	if sphereFits(srd521.CharacterSize(pc.Stats)) {
+	now, err := ReadSpellClock(ctx, db, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	fits := func(id uuid.UUID, stats []byte) (bool, error) {
+		size, err := resizedNow(ctx, db, c.ID, id, srd521.CurrentSize(stats, now), now)
+		return sphereFits(size), err
+	}
+	if ok, err := fits(pc.ID, pc.Stats); err != nil {
+		return nil, err
+	} else if ok {
 		self.SphereWilling = true
 		out = append(out, self)
 	}
@@ -37,7 +47,9 @@ func sphereTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc d
 	}
 	for _, t := range players {
 		var stored map[string]json.RawMessage
-		if !sphereFits(srd521.CharacterSize(t.Raw)) || json.Unmarshal(t.Raw, &stored) != nil {
+		if ok, err := fits(t.ID, t.Raw); err != nil {
+			return nil, err
+		} else if !ok || json.Unmarshal(t.Raw, &stored) != nil {
 			continue
 		}
 		f, ok := parseSpellTarget(stored[spellTargetKey], pc.ID, pc.CurrentLocationID, false)
@@ -62,7 +74,7 @@ func sphereTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc d
 		if facts == nil {
 			continue
 		}
-		size, err := CreatureSize(facts.Properties, nil, nil)
+		size, err := creatureSizeNow(ctx, db, c.ID, t.ID, facts.Properties)
 		if err == nil && sphereFits(size) {
 			t.SphereWilling = *f.Willing
 			out = append(out, t)
