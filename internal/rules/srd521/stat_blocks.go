@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -82,11 +83,33 @@ func StatBlockNamed(name string) (StatBlock, error) {
 	if err != nil {
 		return StatBlock{}, err
 	}
+	name = strings.ReplaceAll(name, "'", "’")
 	i := slices.IndexFunc(blocks, func(b StatBlock) bool {
 		return strings.EqualFold(b.Monster.Name, name) || strings.EqualFold(b.Slug, name)
 	})
 	if i < 0 {
-		return StatBlock{}, fmt.Errorf("Edda has no stat block called %s.", name)
+		return StatBlock{}, errors.New(UnknownStatBlock(name))
 	}
 	return blocks[i], nil
+}
+
+// UnknownStatBlock says that Edda has no stat block with this name, and which ones share a
+// word with it.
+func UnknownStatBlock(name string) string {
+	said := fmt.Sprintf("Edda has no stat block called %s.", name)
+	blocks, err := StatBlocks()
+	if err != nil {
+		return said
+	}
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r == ' ' || r == '-' || r == ',' })
+	var like []string
+	for _, b := range blocks {
+		if slices.ContainsFunc(strings.Split(b.Slug, "-"), func(w string) bool { return len(w) > 2 && slices.Contains(words, w) }) {
+			like = append(like, b.Monster.Name)
+		}
+	}
+	if len(like) == 0 {
+		return said
+	}
+	return said + " It has these: " + strings.Join(like[:min(len(like), 12)], ", ") + "."
 }

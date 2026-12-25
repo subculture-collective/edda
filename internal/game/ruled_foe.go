@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"sync"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
@@ -15,16 +16,27 @@ type RuledStatBlock struct {
 	Name string `json:"name"`
 	CR   string `json:"challenge_rating"`
 	XP   int    `json:"xp"`
+	// NotPlayed names what the creature can do in a fight that Edda leaves out.
+	NotPlayed []string `json:"not_played,omitempty"`
 }
 
-// RuledFoeSlugs are the stat blocks the ruling offers: the Bandit, the two
-// beasts and every roster foe (docs/foe-roster.md).
-func RuledFoeSlugs() []string {
-	return append([]string{BanditStatBlock, "wolf", "brown-bear"}, srd521.FoeRosterSlugs()...)
-}
+// RuledFoeSlugs are the stat blocks the ruling offers, by name: every one of the source
+// (docs/foe-roster.md).
+var RuledFoeSlugs = sync.OnceValue(func() []string {
+	blocks, err := srd521.StatBlocks()
+	if err != nil {
+		return []string{BanditStatBlock}
+	}
+	slugs := make([]string, len(blocks))
+	for i, b := range blocks {
+		slugs[i] = b.Slug
+	}
+	return slugs
+})
 
 // ruledFoe is one offered stat block with the profile a ruled creature joins
-// an encounter with. Exactly one of bandit, beast and foe is set.
+// an encounter with. Exactly one of bandit, beast and foe is set: the Bandit, the Wolf and
+// the Brown Bear have rules of their own.
 type ruledFoe struct {
 	monster srd521.Monster
 	version string
@@ -66,26 +78,35 @@ func readRuledFoe(slug, targetSize string) (ruledFoe, error) {
 	return r, nil
 }
 
-// ruledStatBlocks lists the offered stat blocks and the highest average Hit
-// Points among them.
-func ruledStatBlocks() ([]RuledStatBlock, int, error) {
-	blocks, hp := []RuledStatBlock{}, 0
+// ruledStatBlocks lists the offered stat blocks.
+var ruledStatBlocks = sync.OnceValues(func() ([]RuledStatBlock, error) {
+	blocks := []RuledStatBlock{}
 	for _, slug := range RuledFoeSlugs() {
 		r, err := readRuledFoe(slug, "")
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
-		blocks = append(blocks, RuledStatBlock{Slug: slug, Name: r.monster.Name, CR: r.monster.CR, XP: r.monster.XP})
-		hp = max(hp, r.monster.HP.Average)
+		block := RuledStatBlock{Slug: slug, Name: r.monster.Name, CR: r.monster.CR, XP: r.monster.XP}
+		if body := r.foe.Body(); body != nil {
+			block.NotPlayed = body.Unplayed()
+		}
+		blocks = append(blocks, block)
 	}
-	return blocks, hp, nil
-}
+	return blocks, nil
+})
 
 // MaxRuledFoeHP is the highest average Hit Points of any offered stat block.
-func MaxRuledFoeHP() (int, error) {
-	_, hp, err := ruledStatBlocks()
-	return hp, err
-}
+var MaxRuledFoeHP = sync.OnceValues(func() (int, error) {
+	hp := 0
+	for _, slug := range RuledFoeSlugs() {
+		average, err := RuledFoeHP(slug)
+		if err != nil {
+			return 0, err
+		}
+		hp = max(hp, average)
+	}
+	return hp, nil
+})
 
 // RuledFoeHP is the average Hit Points of one offered stat block.
 func RuledFoeHP(slug string) (int, error) {

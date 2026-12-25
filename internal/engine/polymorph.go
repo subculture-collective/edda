@@ -380,7 +380,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 
 // constrict is a snake's squeeze: a Strength saving throw, and on a failure damage and
 // its coils.
-func constrict(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, form srd521.BeastForm, encounter *combat.Encounter, r *srd521.FormActionReceipt, dice srd521.Dice) (string, error) {
+func constrict(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, form srd521.CreatureForm, encounter *combat.Encounter, r *srd521.FormActionReceipt, dice srd521.Dice) (string, error) {
 	squeeze, err := form.Squeeze()
 	if err != nil {
 		return "", ErrActionRefresh
@@ -456,42 +456,37 @@ func sizeInFight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 	return encounter.SizeNow(id, srd521.LargestSize(m.Sizes)), nil
 }
 
-// struck is what a Beast's stat block asks about the creature it attacks.
+// struck is what an attacker's stat block asks about the creature it attacks.
 func struck(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID) (srd521.StruckCreature, error) {
 	a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
 	if a == nil || t == nil {
 		return srd521.StruckCreature{}, ErrActionRefresh
 	}
 	size, err := sizeInFight(ctx, tx, campaignID, encounter, target)
-	s := srd521.StruckCreature{Size: size, Bloodied: 2*t.HP <= t.MaxHP}
+	s := srd521.StruckCreature{Size: size, Hurt: t.HP < t.MaxHP, Bloodied: 2*t.HP <= t.MaxHP, Held: encounter.Grips(attacker, target),
+		Beset: encounter.Beset(attacker, target), Waned: 2*a.HP <= a.MaxHP, Opening: encounter.Round == 1,
+		// No attack roll has Advantage against an Elusive creature that can act.
+		Guarded: t.Elusive && !t.IsIncapacitated()}
 	if encounter.Active().ID == attacker {
 		s.Run = encounter.RunAgainst(target)
-	}
-	// No attack roll has Advantage against an Elusive creature that can act.
-	if !t.Elusive || t.IsIncapacitated() {
-		s.Hurt, s.Beset, s.Fury = t.HP < t.MaxHP, encounter.Beset(attacker, target), 2*a.HP <= a.MaxHP
 	}
 	return s, err
 }
 
-// formSkips reports an attack of a Beast's action that its creature doesn't make at
+// formSkips reports an attack of a Multiattack that its creature doesn't make at
 // target, feet away: out of its reach, or a tail at the creature its bite holds.
 func formSkips(encounter *combat.Encounter, foe *srd521.FoeStatBlock, attacker, target uuid.UUID, id string, feet int) bool {
-	form := foe.Shape()
+	form := foe.Body()
 	return form != nil && (form.Reach(id) < feet || form.SparesHeld(id) && encounter.Grips(attacker, target))
 }
 
-// applyFormHit gives the target what a Beast's hit does beyond damage, and says so on
-// the attack's receipt. It returns the attacks that the hit adds to the action.
+// applyFormHit gives the target what the attacker's stat block says a hit does beyond
+// damage, and says so on the attack's receipt. It returns the attacks that the hit adds to the action.
 func applyFormHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID, action string, attack *srd521.AttackReceipt, dice srd521.Dice) ([]string, error) {
-	hit, t, shape := attack.FormHit, encounterActor(encounter, target), encounter.ShapeOf(attacker)
-	if hit == nil || t == nil || shape == nil || attackRedirected(attack) || !activeEncounter(encounter) || !t.Player && t.HP <= 0 {
+	hit, t, form := attack.FormHit, encounterActor(encounter, target), encounter.BodyOf(attacker)
+	if hit == nil || t == nil || form == nil || attackRedirected(attack) || !activeEncounter(encounter) || !t.Player && t.HP <= 0 {
 		attack.FormHit = nil
 		return nil, nil
-	}
-	form, err := srd521.BeastFormRecord(shape.Form)
-	if err != nil {
-		return nil, ErrActionRefresh
 	}
 	name := t.Name
 	facts, _ := encounter.FactsOf(target)
@@ -500,6 +495,9 @@ func applyFormHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	}
 	if hit.Charge && len(hit.ChargeDice) > 0 {
 		hit.Effect += " Its charge adds " + joinFaces(hit.ChargeDice) + "."
+	}
+	if len(hit.EdgeDice) > 0 {
+		hit.Effect += " Its Advantage adds " + joinFaces(hit.EdgeDice) + "."
 	}
 	if hit.Prone {
 		switch {
@@ -511,25 +509,58 @@ func applyFormHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 			hit.Effect += fmt.Sprintf(" %s has the Prone condition.", name)
 		}
 	}
-	if hit.Poisoned {
-		instance := srd521.ConditionInstance{ID: "form-poison:" + uuid.NewString(), Condition: srd521.ConditionPoisoned, Source: form.Monster.ID}
+	for _, condition := range hit.Conditions {
+		if condition == srd521.ConditionCharmed || condition == srd521.ConditionFrightened {
+			ward, err := mindWard(ctx, tx, campaignID, encounter, attacker, target, condition)
+			if err != nil {
+				return nil, err
+			}
+			if ward != "" {
+				hit.Effect += fmt.Sprintf(" %s can't be %s: %s.", name, capitalWord(condition), ward)
+				continue
+			}
+		}
+		instance := srd521.ConditionInstance{ID: "form-" + condition + ":" + uuid.NewString(), Condition: condition, Source: form.Monster.ID}
+		if condition == srd521.ConditionCharmed || condition == srd521.ConditionFrightened {
+			instance.Creator = attacker.String()
+		}
 		applied, err := ApplyConditionInstance(ctx, tx, campaignID, target, encounter, instance, dice)
 		if err != nil {
 			return nil, err
 		}
-		if applied.Applied {
-			encounter.AddTimed(combat.TimedCondition{HolderID: target, InstanceID: instance.ID, Source: instance.Source, EndsOn: attacker, AtStart: true})
-			hit.Effect += fmt.Sprintf(" %s is Poisoned until the start of the %s's next turn.", name, form.Monster.Name)
-		} else {
-			hit.Effect += fmt.Sprintf(" %s is immune to Poisoned.", name)
+		if !applied.Applied {
+			hit.Effect += fmt.Sprintf(" %s is immune to %s.", name, capitalWord(condition))
+			continue
 		}
+		until := combat.TimedCondition{HolderID: target, InstanceID: instance.ID, Source: instance.Source, EndsOn: attacker, AtStart: hit.AtStart, SkipApplied: true}
+		moment, whose := "end", "the "+form.Monster.Name+"'s"
+		if hit.AtStart {
+			moment = "start"
+		}
+		if hit.OnTarget {
+			until.EndsOn, whose = target, "its"
+		}
+		encounter.AddTimed(until)
+		hit.Effect += fmt.Sprintf(" %s is %s until the %s of %s next turn.", name, capitalWord(condition), moment, whose)
+	}
+	if hit.Exposed {
+		round, turn := encounter.UntilTurnStartOf(attacker)
+		encounter.AddAdvantageRider(combat.TurnEffect{ID: "form-exposed:" + attacker.String(), TargetID: target, Amount: 1, Spell: form.Monster.ID, Choice: "the " + form.Monster.Name + "'s hit"}, round, turn)
+		hit.Effect += fmt.Sprintf(" The next attack roll against %s before the start of the %s's next turn has Advantage.", name, form.Monster.Name)
+	}
+	if hit.Drain && t.Player {
+		note, err := formDrain(ctx, tx, campaignID, encounter, t, form.Monster.ID, attack)
+		if err != nil {
+			return nil, err
+		}
+		hit.Effect += note
 	}
 	if hit.Grapple > 0 {
 		size, err := sizeInFight(ctx, tx, campaignID, encounter, target)
 		if err != nil {
 			return nil, err
 		}
-		note, err := formHold(encounter, attacker, target, form, action, size, *hit)
+		note, err := formHold(encounter, attacker, target, *form, action, size, *hit)
 		if err != nil {
 			return nil, err
 		}
@@ -547,9 +578,39 @@ func applyFormHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	return []string{hit.Follow}, nil
 }
 
-// formHold is a Beast's hold on the target: Grappled, and Restrained for as long when
+// formDrain lowers a character's Hit Point maximum by the damage the hit did. A maximum
+// that only Aid or Heroes' Feast would hold above 0 is left at 1.
+func formDrain(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, t *combat.EncounterActor, source string, attack *srd521.AttackReceipt) (string, error) {
+	_, maxHP, stats, saves, err := lockedCharacter(ctx, tx, campaignID, t.ID)
+	if err != nil {
+		return "", err
+	}
+	bonus, err := srd521.MaximumBonus(stats)
+	if err != nil {
+		return "", err
+	}
+	amount := min(attack.Damage, maxHP)
+	if bonus > 0 {
+		amount = min(amount, maxHP-bonus-1)
+	}
+	if amount <= 0 || saves.Dead {
+		return "", nil
+	}
+	lowered, err := ReduceHitPointMaximum(ctx, tx, campaignID, t.ID, encounter, srd521.HPMaxReduction{ID: uuid.NewString(), Source: source, Amount: amount})
+	switch {
+	case err != nil:
+		return "", err
+	case lowered.Prevented:
+		return " Aura of Life keeps the Hit Point maximum.", nil
+	case lowered.MaxHPAfter == 0:
+		return " The Hit Point maximum reaches 0: " + t.Name + " dies.", nil
+	}
+	return fmt.Sprintf(" Hit Point maximum reduced by %d, from %d to %d.", amount, lowered.MaxHPBefore, lowered.MaxHPAfter), nil
+}
+
+// formHold is a creature's hold on the target: Grappled, and Restrained for as long when
 // the attack says so. One that holds the target already keeps the hold it has.
-func formHold(encounter *combat.Encounter, attacker, target uuid.UUID, form srd521.BeastForm, action, size string, hit srd521.FormHit) (string, error) {
+func formHold(encounter *combat.Encounter, attacker, target uuid.UUID, form srd521.CreatureForm, action, size string, hit srd521.FormHit) (string, error) {
 	t := encounterActor(encounter, target)
 	facts, _ := encounter.FactsOf(target)
 	if !t.Player && slices.Contains(game.MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}.ConditionImmunities(), srd521.ConditionGrappled) {

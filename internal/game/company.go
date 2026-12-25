@@ -274,15 +274,8 @@ func hasOwnFacts(raw []byte) bool {
 	return slices.ContainsFunc([]string{spellTargetKey, "srd521_target", srd521.SummonKey, "srd521_draconic_spirit"}, func(key string) bool { return len(props[key]) > 0 })
 }
 
-// sceneBlock is the stat block with this slug: one a fight can play, or the
-// record alone of any other.
-func sceneBlock(slug string) (ruledFoe, error) {
-	if slices.Contains(RuledFoeSlugs(), slug) {
-		return readRuledFoe(slug, "")
-	}
-	b, err := srd521.StatBlockNamed(slug)
-	return ruledFoe{monster: b.Monster, version: b.Version}, err
-}
+// sceneBlock is the stat block with this slug.
+func sceneBlock(slug string) (ruledFoe, error) { return readRuledFoe(slug, "") }
 
 // blockRuled is the pinned stat block a ruling names, or nil when it has
 // changed.

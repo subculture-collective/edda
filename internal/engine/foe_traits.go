@@ -45,7 +45,11 @@ func undeadFortitude(ctx context.Context, foe srd521.FoeStatBlock, hp, damage in
 	if f.dice == nil {
 		return 0, ErrActionRefresh
 	}
-	r, err := srd521.ResolveUndeadFortitude(srd521.ZombieProfile{Version: foe.Version, ActionID: "slam"}, hp, damage, damageType, f.critical, f.dice)
+	m, err := foe.Record()
+	if err != nil {
+		return 0, ErrActionRefresh
+	}
+	r, err := srd521.RollUndeadFortitude(m, hp, damage, damageType, f.critical, f.dice)
 	if err != nil {
 		return 0, ErrActionRefresh
 	}

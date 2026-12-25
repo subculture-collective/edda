@@ -50,16 +50,16 @@ type Polymorphed struct {
 }
 
 // Shape is the Beast the creature is, or an error once its record has changed.
-func (p *Polymorphed) Shape() (BeastForm, error) {
+func (p *Polymorphed) Shape() (CreatureForm, error) {
 	if p == nil {
-		return BeastForm{}, fmt.Errorf("no Polymorph is live")
+		return CreatureForm{}, fmt.Errorf("no Polymorph is live")
 	}
 	f, err := BeastFormRecord(p.Form)
 	if err != nil {
-		return BeastForm{}, err
+		return CreatureForm{}, err
 	}
 	if f.Revision != p.Revision {
-		return BeastForm{}, fmt.Errorf("The %s record changed since the spell was cast.", f.Monster.Name)
+		return CreatureForm{}, fmt.Errorf("The %s record changed since the spell was cast.", f.Monster.Name)
 	}
 	return f, nil
 }
@@ -75,7 +75,7 @@ func (p *Polymorphed) Block(own Monster) (*FoeStatBlock, error) {
 }
 
 // PolymorphShape is the Beast a character has been turned into, or nil.
-func PolymorphShape(b *Build) *BeastForm {
+func PolymorphShape(b *Build) *CreatureForm {
 	if b == nil || b.Polymorph == nil {
 		return nil
 	}

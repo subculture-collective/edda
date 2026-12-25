@@ -94,9 +94,10 @@ each, a distance from 5 to 80 feet and the light (`internal/tools/stage_fight.go
 
 What the server checks (`internal/game/story_fight.go`):
 
-- A creature uses one of the stat blocks that
-  [an owner can add to a fight](gm-rulings.md#add-foes-to-a-fight). The
-  storyteller can give it any name and look.
+- A creature uses any of the 330 stat blocks of SRD 5.2.1. The storyteller can
+  give it any name and look, and is told what the fight
+  [leaves out](foe-roster.md#every-other-stat-block) of the stat block, such as a
+  dragon's breath.
 - Together the creatures are worth no more XP than the high
   [budget](encounter-budgets.md) of one character of your level, because you
   fight alone. A Mummy always stands alone.

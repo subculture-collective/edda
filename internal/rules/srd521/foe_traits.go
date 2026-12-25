@@ -45,6 +45,9 @@ func (p FoeStatBlock) FoeExtraDamage(id string) ([]FoeDamageSpec, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f := p.Body(); f != nil {
+		return f.Rider(id).Plus, nil
+	}
 	var out []FoeDamageSpec
 	for i, e := range a.Effects {
 		kind, ok := strings.CutPrefix(e.Key, "effect/")
@@ -63,13 +66,13 @@ type FoeDamageSpec struct {
 	Dice MonsterHP
 }
 
-// Rider is the save rider of a played attack, or nil.
+// Rider is the save rider of a roster foe's attack, or nil.
 func (p FoeStatBlock) Rider(id string) (*FoeSaveRider, error) {
 	_, a, err := p.FoeAttack(id)
 	if err != nil {
 		return nil, err
 	}
-	if a.Save == nil {
+	if a.Save == nil || p.Body() != nil {
 		return nil, nil
 	}
 	for _, e := range a.Effects {

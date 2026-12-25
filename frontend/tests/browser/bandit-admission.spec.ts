@@ -13,6 +13,7 @@ const secret = 'private backend message';
 const statBlocks = [
   { slug: 'bandit', name: 'Bandit', challenge_rating: '1/8', xp: 25 },
   { slug: 'skeleton', name: 'Skeleton', challenge_rating: '1/4', xp: 50 },
+  { slug: 'troll', name: 'Troll', challenge_rating: '5', xp: 1800, not_played: ['Charge', 'Regeneration'] },
 ];
 
 for (const width of [390, 1440]) {
@@ -48,7 +49,7 @@ for (const width of [390, 1440]) {
       auth(r.request());
       const query = Object.fromEntries(new URL(r.request().url()).searchParams);
       expect(query.actor_id).toBe(actor);
-      expect(['bandit', 'skeleton']).toContain(query.stat_block);
+      expect(['bandit', 'skeleton', 'troll']).toContain(query.stat_block);
       if (flipRevision) { revision = revisionAt('b'); flipRevision = false; }
       return r.fulfill({ json: { actor_id: actor, location_id: location, stat_blocks: statBlocks, level: 5,
         budget: { low: 500, moderate: 750, high: 1100 }, admitted_xp: admitted ? 50 : 0,
@@ -105,7 +106,10 @@ for (const width of [390, 1440]) {
     await panel.getByRole('button', { name: 'Refresh the list' }).click();
     await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (not added)');
     await expect(panel.getByText('Added: 0 of 6 foes, 0 XP. Budget for one level 5 character: low 500, moderate 750, high 1100 XP.')).toBeVisible();
+    await panel.getByLabel('Stat block').selectOption('troll');
+    await expect(panel.getByText('Edda does not play: Charge, Regeneration.')).toBeVisible();
     await panel.getByLabel('Stat block').selectOption('skeleton');
+    await expect(panel.getByText('Edda does not play')).toHaveCount(0);
     await expect(panel.getByLabel('Stat block').locator('option:checked')).toHaveText('Skeleton (CR 1/4, 50 XP)');
     async function review() {
       await select.selectOption(npc);

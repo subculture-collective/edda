@@ -164,6 +164,11 @@ func ResolveUndeadFortitude(p ZombieProfile, hp, damage int, damageType string, 
 	if err != nil {
 		return nil, err
 	}
+	return RollUndeadFortitude(m, hp, damage, damageType, critical, dice)
+}
+
+// RollUndeadFortitude is ResolveUndeadFortitude for any stat block with the trait.
+func RollUndeadFortitude(m Monster, hp, damage int, damageType string, critical bool, dice Dice) (*UndeadFortitudeReceipt, error) {
 	if hp < 1 || hp > m.HP.Dice*m.HP.Sides+m.HP.Modifier || damage < 0 || dice == nil {
 		return nil, fmt.Errorf("unsupported damage event")
 	}

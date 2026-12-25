@@ -11,10 +11,9 @@ import (
 )
 
 func TestParseFightPlan(t *testing.T) {
-	blocks := []FightStatBlock{{Slug: "wolf", Name: "Wolf", ChallengeRating: "1/4", XP: 50}}
 	id := uuid.New()
 	here := map[string]any{"npc_id": id.String(), "stat_block": "wolf"}
-	fresh := map[string]any{"name": " Reed Wolf ", "description": "Thin and quick.", "stat_block": "wolf"}
+	fresh := map[string]any{"name": " Reed Wolf ", "description": "Thin and quick.", "stat_block": "Giant Wolf Spider"}
 	plan := func(distance any, light string, foes ...any) map[string]any {
 		return map[string]any{"foes": foes, "distance_feet": distance, "light": light}
 	}
@@ -29,23 +28,32 @@ func TestParseFightPlan(t *testing.T) {
 		"twice the same creature":      {plan(30.0, "dim", here, here), "foes[1] names the same creature twice"},
 		"bad npc_id":                   {plan(30.0, "dim", map[string]any{"npc_id": "wolf", "stat_block": "wolf"}), "valid UUID"},
 		"no description":               {plan(30.0, "dim", map[string]any{"name": "Wolf", "stat_block": "wolf"}), "a name and a description"},
-		"unknown stat block":           {plan(30.0, "dim", map[string]any{"name": "Wyrm", "description": "Vast.", "stat_block": "wyrm"}), "listed stat blocks"},
+		"unknown stat block":           {plan(30.0, "dim", map[string]any{"name": "Wyrm", "description": "Vast.", "stat_block": "wyrm"}), "no stat block called wyrm"},
+		"a kind of creature":           {plan(30.0, "dim", map[string]any{"name": "Snik", "description": "Small.", "stat_block": "Goblin"}), "It has these: Goblin Boss, Goblin Minion, Goblin Warrior."},
 		"too near":                     {plan(0.0, "dim", fresh), "from 5 to 80"},
 		"too far":                      {plan(200.0, "dim", fresh), "from 5 to 80"},
 		"darkness":                     {plan(30.0, "dark", fresh), "bright or dim"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := parseFightPlan(tc.args, blocks, 2)
+			got, err := parseFightPlan(tc.args, 2)
 			if tc.fail != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.fail) {
 					t.Fatalf("err = %v", err)
 				}
 				return
 			}
-			if err != nil || got.DistanceFeet != 30 || got.Light != "dim" || got.Foes[0].NPCID != id || got.Foes[1].Name != "Reed Wolf" {
+			if err != nil || got.DistanceFeet != 30 || got.Light != "dim" || got.Foes[0].NPCID != id || got.Foes[0].StatBlock != "wolf" ||
+				got.Foes[1].Name != "Reed Wolf" || got.Foes[1].StatBlock != "giant-wolf-spider" {
 				t.Fatalf("plan = %+v, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestStatBlockList(t *testing.T) {
+	got := statBlockList([]FightStatBlock{{"Adult Red Dragon", "17", 18000}, {"Bandit", "1/8", 25}, {"Guard", "1/8", 25}, {"Bat", "0", 10}})
+	if want := "\nCR 0 (10 XP): Bat\nCR 1/8 (25 XP): Bandit, Guard\nCR 17 (18000 XP): Adult Red Dragon"; got != want {
+		t.Fatalf("list = %q", got)
 	}
 }
 

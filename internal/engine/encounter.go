@@ -474,7 +474,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	if (encounter.Slowed(npc.ID) || encounter.Budget.OneAttack) && len(attacks) > 1 {
 		attacks = attacks[:1]
 	}
-	// What a Beast's hits added to its action comes last.
+	// What a hit added to its action comes last.
 	attacks = encounter.WithFollow(attacks)
 	// A creature Charmed by the player can't attack it.
 	if encounter.NPCCharmed() {
@@ -491,7 +491,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			break
 		}
 		// Life Drain is a saving throw, not an attack roll.
-		if id == srd521.WightLifeDrain {
+		if id == srd521.WightLifeDrain && encounter.Foe.Slug == srd521.FoeWight {
 			if err := emanation.lifeDrain(ctx, encounter, npc, player, fmt.Sprintf("npc-attack-%d", i)); err != nil {
 				return nil, nil, err
 			}
@@ -848,7 +848,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		beast.TargetSize = encounter.SizeNow(player.ID, beast.TargetSize)
 		attack, err = srd521.ResolveBeastAttack(beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: advantage, Disadvantage: target.Disadvantage, TargetProne: player.IsProne(), CriticalOnHit: target.CriticalOnHit, AttackerBless: target.AttackerBless, AttackerBane: target.AttackerBane, NoCritical: target.NoCritical}, dice)
 	case encounter.Foe != nil:
-		if encounter.Foe.Shape() != nil {
+		if encounter.Foe.Body() != nil {
 			if target.Struck, err = struck(ctx, tx, campaignID, encounter, npc.ID, player.ID); err != nil {
 				return nil, 0, err
 			}

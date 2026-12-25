@@ -33,8 +33,8 @@ func TestFoeRosterRecordsArePinned(t *testing.T) {
 			t.Fatalf("%s accepted a stale revision", slug)
 		}
 	}
-	if _, _, err := FoeRecord("octopus"); err == nil {
-		t.Fatal("an unlisted record is refused")
+	if _, _, err := FoeRecord("goblin"); err == nil {
+		t.Fatal("an unknown stat block was found")
 	}
 }
 
