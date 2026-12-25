@@ -32,7 +32,7 @@ func (e *circleEnv) conditionsOf(table string, id uuid.UUID) string {
 	return e.scalar(`SELECT COALESCE(string_agg(i->>'condition',',' ORDER BY i->>'condition'),'') FROM `+table+`,jsonb_array_elements(COALESCE(`+column+`#>'{srd521_conditions,instances}','[]')) i WHERE id=$1`, id)
 }
 
-const threeConditions = `{"instances":[{"id":"p1","condition":"poisoned","source":"srd-5.2.1:content/spells/ray-of-sickness"},{"id":"b1","condition":"blinded","source":"srd-5.2.1:content/spells/color-spray"},{"id":"r1","condition":"restrained","source":"srd-5.2.1:content/spells/web"}]}`
+const threeConditions = `{"instances":[{"id":"p1","condition":"poisoned","source":"srd-5.2.1:content/spells/ray-of-sickness"},{"id":"b1","condition":"blinded","source":"srd-5.2.1:content/spells/color-spray"},{"id":"r1","condition":"restrained","source":"srd-5.2.1:content/spells/ensnaring-strike"}]}`
 
 func TestIntegrationMassHeal(t *testing.T) {
 	e := newRestorationEnv(t, "Mass Heal", srd521.MassHealSpell)

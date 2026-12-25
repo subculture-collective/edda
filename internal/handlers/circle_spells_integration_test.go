@@ -520,7 +520,7 @@ func TestIntegrationCircleSingleTargets(t *testing.T) {
 
 	// Ray of Frost and Shocking Grasp: range 60 and touch.
 	e.dice.face = 12
-	if ray := e.cast("ray-of-frost", 0, near); len(ray.Dice) != 3 || !strings.Contains(ray.Results[0].Outcome, "Speed is reduced by 10 feet") {
+	if ray := e.cast("ray-of-frost", 0, near); len(ray.Dice) != 3 || !strings.Contains(ray.Results[0].Outcome, "Speed is 10 feet lower") {
 		t.Fatalf("Ray of Frost: %+v", ray)
 	}
 	if offered := got(e.prepare(e.spell("shocking-grasp", 0))); slices.Contains(offered, near) || slices.Contains(offered, far) {
