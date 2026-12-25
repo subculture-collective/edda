@@ -128,6 +128,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	FindThePathSpell:        {{DivinationToolsID, FindPathToolsMinGP, 1}},
 	PlaneShiftSpell:         {{ForkedRodID, ForkedRodMinGP, 1}},
 	ProjectImageSpell:       {{SelfStatuetteID, ProjectImageStatuette, 1}},
+	ContingencySpell:        {{SelfStatuetteID, ContingencyStatuette, 1}},
 	ImprisonmentSpell:       {{StatuetteID, StatuetteMinGP, 1}},
 	CreateUndeadSpell:       {{BlackOnyxID, BlackOnyxMinGP, 1}},
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},

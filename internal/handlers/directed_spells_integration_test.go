@@ -76,7 +76,7 @@ func TestIntegrationControlWater(t *testing.T) {
 
 	// A trench does nothing to anybody by itself.
 	s.trip(srd521.ControlWaterSpell+":again-"+srd521.WaterPart, 0, lake)
-	s.wontSpring(tools.WardSpring{Spell: pool, Creatures: bram}, "no ward that a creature can set off")
+	s.wontSpring(tools.WardSpring{Spell: pool, Creatures: bram}, "no ward or Contingency that something can set off")
 	if _, err := game.NewStoryService(testPool).EndMagic(t.Context(), s.campaign, s.actor, tools.MagicEnd{Spell: pool, Reason: "Dispel Magic"}); err != nil {
 		t.Fatal(err)
 	}

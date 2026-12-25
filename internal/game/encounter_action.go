@@ -390,7 +390,7 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", nil
 	case srd521.SpellCast:
 		// Being thrown from stone is no action, whatever the caster's state.
-		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled || leavesDream(intent) {
+		if intent.EntryID == srd521.MeldStoneSpell+":"+srd521.MeldExpelled || leavesDream(intent) || intent.EntryID == setsOffHeld {
 			return "", nil
 		}
 	case srd521.DismissLight, DismissJump:

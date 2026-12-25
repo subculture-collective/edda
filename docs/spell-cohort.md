@@ -1632,6 +1632,53 @@ Tests: `directed_spells_test.go` in `internal/rules/srd521`, `hound_test.go` in
 `internal/combat`, `spring_ward_test.go` in `internal/tools` and
 `directed_spells_integration_test.go`.
 
+### Contingency
+
+Contingency is kept like a ward, but it is on its caster and goes where they go
+([for players](srd-5.2.1-story-turns.md#a-spell-that-waits-for-you)). Source: SRD 5.2.1 PDF
+p. 119. Items: #1856, #1857 and #1858. Code: `contingency.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`.
+
+- **The casting** takes 10 minutes and a statuette worth 1,500+ GP, which the caster keeps.
+  The player says what sets it off and picks one of the prepared spells it can hold, with
+  its option and its slot. That slot, and Holy Water or diamond dust that the spell
+  consumes, are spent with the casting. A scroll of Contingency still spends the slot of
+  the second spell, and needs no statuette.
+- **What it keeps.** The live casting has a `ward` record with the spell (`stored`,
+  `stored_choice` and `stored_slot`) and the statuette (`statuette_id`).
+- **Setting it off.** Outside a fight the storyteller calls `spring_ward` with `character`
+  true and no creatures. In a fight the player chooses `contingency:set-off` on their own
+  turn, and the storyteller answers whether it happened. It takes no action, and works for
+  a caster who is at 0 Hit Points or Incapacitated.
+- **The spell** resolves as a casting of its own (`releaseHeld`), on the caster alone. It
+  spends nothing, needs no components and doesn't count as casting a spell, so
+  Invisibility stays. A spell that needs Concentration takes the place of the one the
+  caster concentrates on, and ends at once when they are Incapacitated.
+- **The end.** Contingency ends once its spell has taken effect, after 10 days, with a new
+  casting, and with Dispel Magic. `SettleContingency` ends it after every action and story
+  tool that leaves the statuette with somebody else or on a cart.
+
+It can hold Comprehend Languages, Cure Wounds, False Life, Heroism, Longstrider, Mage
+Armor, Protection from Evil and Good, Aid, Alter Self, Blur, Darkvision, Enhance Ability,
+Enlarge/Reduce, Invisibility, Mirror Image, Pass without Trace, Protection from Poison, See
+Invisibility, Spider Climb, Beacon of Hope, Blink, Fly, Gaseous Form, Haste, Nondetection,
+Protection from Energy, Tongues, Water Breathing, Water Walk, Death Ward, Fire Shield,
+Freedom of Movement, Greater Invisibility and Stoneskin.
+
+Limits:
+
+- It can't hold the other spells with a range of Self or a target the caster could be, such
+  as cantrips, Dimension Door, Levitate, Detect Magic, Lesser Restoration, Remove Curse and
+  Mass Cure Wounds. They need an answer about the scene when they take effect.
+  Alter Self comes without Change Appearance.
+- Heroism, Mirror Image, Haste and Fire Shield work only in a fight, so a Contingency that
+  holds one goes off only there.
+- In a fight it goes off on the caster's turn, not at the moment itself.
+- Outside a fight the storyteller has to notice that the trigger happened.
+
+Tests: `contingency_test.go` in `internal/rules/srd521` and
+`contingency_integration_test.go`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

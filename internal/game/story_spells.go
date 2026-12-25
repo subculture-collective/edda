@@ -532,9 +532,10 @@ type StoryPlan struct {
 	// Live are the caster's live story spells, and Place where they are now.
 	Live         []StoryMagic
 	Place, Plane string
-	// Replica is Secret Chest's second component.
-	Replica *CohortMaterial
-	Rooms   []string
+	// Replica is Secret Chest's second component, and HeldMaterial what the spell that
+	// a Contingency holds consumes.
+	Replica, HeldMaterial *CohortMaterial
+	Rooms                 []string
 	// Trip is where a travel spell goes, and Landing where a Tree Stride ends in
 	// a fight.
 	Trip    *TripPlan
@@ -639,6 +640,7 @@ var storyMaterials = map[string]struct {
 	srd521.ForcecageSpell:     {srd521.RubyDustID, "ruby dust", srd521.ForcecageDustMinGP},
 	srd521.MagicCircleSpell:   {srd521.SilverPowderID, "powdered silver", srd521.SilverPowderMinGP},
 	srd521.ProjectImageSpell:  {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ProjectImageStatuette},
+	srd521.ContingencySpell:   {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ContingencyStatuette},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -661,7 +663,7 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err != nil {
 			return "", err
 		}
-		if conditions.IsIncapacitated() && spell.ID != srd521.DreamSpell {
+		if conditions.IsIncapacitated() && spell.ID != srd521.DreamSpell && spell.ID+":"+plan.Choice != setsOffHeld {
 			return "You can't do that while Incapacitated.", nil
 		}
 		waits := 0
@@ -727,6 +729,11 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		}
 		if blocked := prepareWardCast(sheet, plan, slot); blocked != "" {
 			return blocked, nil
+		}
+		if spell.ID == srd521.ContingencySpell {
+			if blocked, err := prepareContingency(ctx, database, campaign, pc, plan, sheet, lock); blocked != "" || err != nil {
+				return blocked, err
+			}
 		}
 		if story.Ruling != nil && spell.ID == srd521.FaithfulHoundSpell {
 			enc, err := ReadEncounter(ctx, database, campaign.ID)
@@ -861,7 +868,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell}
+var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -880,7 +887,7 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 		for _, use := range m.uses(now) {
 			if use.ID == srd521.StorySpring {
 				// Outside a fight the storyteller says what sets it off.
-				if pc.CurrentLocationID == nil || m.Location != *pc.CurrentLocationID {
+				if !m.wardedAt(pc.CurrentLocationID) {
 					continue
 				}
 				if fighting, err := fight(); err != nil {

@@ -52,6 +52,10 @@ func springWordsFor(spell srd521.StorySpell) springWords {
 		return springWords{title: "Who is in your whirlpool", what: "What happens at the whirlpool", possible: "Do they enter it for the first time this turn, or end their turn in it?",
 			ask: "Say who gets into your whirlpool, and ask the storyteller whether it takes them in.", sets: "puts them in"}
 	}
+	if spell.ID == srd521.ContingencySpell {
+		return springWords{title: "What sets off your Contingency", what: "What happens", possible: "Is that what the character named when they cast it?",
+			ask: "Say what happens that sets off your Contingency, and ask the storyteller whether it does.", sets: "sets off"}
+	}
 	return springWords{title: "What sets off your " + spell.Label, what: "What sets it off", possible: "Does that set it off, by what the character said at the casting?",
 		ask: "Say what sets off your " + spell.Label + ", and ask the storyteller whether it does.", sets: "sets off"}
 }

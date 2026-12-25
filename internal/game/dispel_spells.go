@@ -128,7 +128,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 				if c.id != pc.ID {
 					name = c.name + "’s " + name
 				}
-				plan.dispelWard(m, one, name, m.Location == *pc.CurrentLocationID, now)
+				plan.dispelWard(m, one, name, m.Location == *pc.CurrentLocationID && m.Spell != srd521.ContingencySpell || with && m.Spell == srd521.ContingencySpell, now)
 				continue
 			case len(m.Held) > 0:
 				for _, held := range m.Held {

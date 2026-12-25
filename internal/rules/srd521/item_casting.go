@@ -44,6 +44,9 @@ type ItemCasting struct {
 	// Later marks a follow-up of a live spell the item already cast, which
 	// casts nothing again.
 	Later bool
+	// Contingent marks the spell that a Contingency held: its caster cast it
+	// earlier, and it takes effect now, even on a caster with 0 Hit Points.
+	Contingent bool
 }
 
 // ScrollCasting is a Spell Scroll's casting: the printed table's values, or its
@@ -380,6 +383,8 @@ func FailedScrollCast(b *Build, sheet *CharacterSheet, entry string, scroll *Scr
 // costLine tells the receipt how the item paid for the casting.
 func (c *ItemCasting) costLine() string {
 	switch {
+	case c.Contingent:
+		return fmt.Sprintf("; your Contingency held it, cast with a level %d slot", c.Level)
 	case IsItemPower(c.Spell):
 		return "; a power of the " + c.Label
 	case !c.Scroll && !c.Later:

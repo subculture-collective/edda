@@ -34,7 +34,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	var scroll *srd521.ScrollReceipt
 	var charges *srd521.SpellItemUse
 	var item *srd521.ItemCasting
-	if plan.Item.Charged() {
+	if plan.Item != nil && plan.Item.Casting.Contingent {
+		item = plan.Item.Casting
+	} else if plan.Item.Charged() {
 		var err error
 		if charges, err = useSpellItem(ctx, tx, campaignID, pc, sheet, plan.Item, dice); err != nil {
 			return nil, err

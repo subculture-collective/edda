@@ -100,6 +100,16 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 		cast.DC = dc
 	}
+	if spell.ID == srd521.ContingencySpell {
+		if story.HeldMaterial != nil {
+			if err := consumeMaterial(ctx, tx, campaign, pc.ID, story.HeldMaterial); err != nil {
+				return err
+			}
+		}
+		if plan.Material != nil && !plan.Material.Waived {
+			cast.Ward.Statuette = plan.Material.ID
+		}
+	}
 	posted, err := postHound(plan, cast, encounter)
 	if err != nil {
 		return err
@@ -211,6 +221,9 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 			}
 		}
 	case srd521.StorySpring:
+		if m.Spell == srd521.ContingencySpell {
+			return holdInFight(ctx, tx, campaign, pc.ID, *m, plan.Story.Spring, encounter, r, dice)
+		}
 		return springInFight(ctx, tx, campaign, pc.ID, *pc.CurrentLocationID, *m, plan.Story.Spring, encounter, r, dice)
 	case srd521.StoryEnd:
 		outcome = "is over" + about

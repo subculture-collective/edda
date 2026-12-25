@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 251,
-   "unavailable": 24,
+   "supported": 252,
+   "unavailable": 23,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 122,
-   "supported": 762,
+   "unavailable": 116,
+   "supported": 768,
    "partial": 236
   }
  },
@@ -2889,21 +2889,36 @@
     "components.priced-material",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1856,
-     "tracker": 2153
-    },
-    {
-     "issue": 1857,
-     "tracker": 2153
-    },
-    {
-     "issue": 1858,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/contingency.go:ContingencyHolds",
+     "internal/rules/srd521/contingency.go:HeldSpell.Valid",
+     "internal/rules/srd521/contingency.go:HeldSpell.Casting",
+     "internal/rules/srd521/contingency.go:Holdable",
+     "internal/game/contingency.go:prepareContingency",
+     "internal/game/contingency.go:PrepareHeld",
+     "internal/game/contingency.go:EndContingency",
+     "internal/game/contingency.go:SettleContingency",
+     "internal/game/contingency.go:StoryMagic.wardedAt",
+     "internal/engine/contingency.go:releaseHeld",
+     "internal/engine/contingency.go:holdInFight",
+     "internal/engine/contingency.go:holdInStory"
+    ],
+    "tests": [
+     "internal/rules/srd521/contingency_test.go:TestContingencyHolds",
+     "internal/rules/srd521/contingency_test.go:TestHeldSpellKeys",
+     "internal/rules/srd521/contingency_test.go:TestHoldable"
+    ],
+    "integration": [
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyHoldsEachSpell",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyInTheStory",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyInAFight",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyHoldsEachSpellInAFight",
+     "internal/handlers/contingency_integration_test.go:TestIntegrationContingencyEndsWithItsStatuette"
+    ]
+   },
+   "status": "supported",
    "source_page": 119
   },
   {
@@ -12520,9 +12535,6 @@
     "private-sanctum"
    ],
    "owners": [
-    1856,
-    1857,
-    1858,
     "F07",
     1605,
     1606,
@@ -13221,9 +13233,6 @@
     "F03",
     1848,
     1849,
-    1856,
-    1857,
-    1858,
     944,
     1309,
     1330,
@@ -13335,9 +13344,6 @@
    ],
    "owners": [
     "F03",
-    1856,
-    1857,
-    1858,
     "F07",
     1343,
     1344
@@ -14116,70 +14122,46 @@
    "owners": []
   },
   "contingency.contingent-spell-limits": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.ends-without-component-on-person": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.self-only": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.single-active": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.store-spell": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "contingency.trigger-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "contingency"
    ],
-   "owners": [
-    1856,
-    1857,
-    1858
-   ]
+   "owners": []
   },
   "control.24-hour-period": {
    "status": "supported",

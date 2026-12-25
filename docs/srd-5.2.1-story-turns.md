@@ -403,6 +403,28 @@ and you direct them with a Magic action.
 
 The rules are in [the spell notes](spell-cohort.md#directed-spells).
 
+## A spell that waits for you
+
+Contingency holds a second spell for you for up to 10 days, and that spell takes effect on
+you the moment something you named happens.
+
+1. Get a gem-encrusted statuette of yourself worth 1,500 GP or more.
+2. Choose Contingency. Say what sets it off, such as falling into deep water, and choose
+   the prepared spell it holds. **Ask the storyteller** whether that is one clear event,
+   then cast it. You spend the slots of both spells, and what the second one consumes.
+3. When it happens in the story, the storyteller sets it off, whether or not you want it
+   to. In a fight you set it off yourself, on your turn and without an action: choose
+   **What sets off your Contingency happens**, and ask the storyteller whether it did. That
+   works at 0 Hit Points too.
+
+- You have one at a time. A new one ends the old one.
+- It also ends when you lose the statuette, and when somebody dispels it.
+- The spell has level 5 or lower, takes an action to cast and works on you alone. The form
+  lists the ones you can choose.
+- If you can't concentrate, a spell that needs it ends at once.
+
+The rules are in [the spell notes](spell-cohort.md#contingency).
+
 ## Walls
 
 Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall

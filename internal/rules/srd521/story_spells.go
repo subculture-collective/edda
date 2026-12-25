@@ -104,8 +104,8 @@ type StorySpell struct {
 
 // storySpells are the spells that change the scene, the travel spells, those that
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
-// the spells that the caster directs and the ones that lift.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells)
+// the spells that the caster directs, the ones that lift and Contingency.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -374,6 +374,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryImage, "Direct your image (Magic action)")
 	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
 		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
+	case ContingencySpell:
+		use(StorySpring, "What sets off your Contingency happens (no action)")
 	case TelekinesisSpell, LevitateSpell:
 		out = append(out, liftUses(s.ID)...)
 	}
