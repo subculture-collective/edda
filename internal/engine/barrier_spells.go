@@ -24,6 +24,11 @@ func (r *emanationRun) syncBarriers(ctx context.Context, encounter *combat.Encou
 	if len(barriers) == 0 && len(encounter.Barriers) == 0 {
 		return nil
 	}
+	grounds, err := r.grounds(ctx, encounter, caster, live)
+	if err != nil {
+		return err
+	}
+	barriers = append(barriers, grounds...)
 	of := func(cast uuid.UUID) *game.StoryMagic {
 		return &live[slices.IndexFunc(live, func(m game.StoryMagic) bool { return m.Cast == cast })]
 	}
@@ -74,10 +79,14 @@ func (r *emanationRun) syncBarriers(ctx context.Context, encounter *combat.Encou
 }
 
 // mindWard names the spell that keeps creature source from charming or frightening a
-// character in the fight, or is "": a Magic Circle, or Protection from Evil and Good.
+// character in the fight, or is "": a Magic Circle, a Hallow, or Protection from Evil and
+// Good.
 func mindWard(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter, source, target uuid.UUID, condition string) (string, error) {
 	if encounter.CircleAgainst(source, target) {
 		return "Magic Circle", nil
+	}
+	if encounter.HallowAgainst(source, target) {
+		return "Hallow", nil
 	}
 	kind, err := game.MagicCreatureType(ctx, tx, campaign, source, game.ChannelCreatureType(encounter, source))
 	if err != nil || !srd521.ProtectionBlocksCondition(kind, condition) {

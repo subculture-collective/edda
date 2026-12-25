@@ -54,6 +54,8 @@ type WardRecord struct {
 	Safe []WardSafe `json:"safe,omitempty"`
 	// Saw names the creatures that saw through a projected image.
 	Saw []string `json:"saw,omitempty"`
+	// Ground is what the caster of a Forbiddance or a Hallow decided about it.
+	Ground *srd521.HolyGround `json:"ground,omitempty"`
 }
 
 // WardSafe is a creature that a ward can't affect before campaign second Until.
@@ -95,7 +97,7 @@ func (m StoryMagic) Waits(now int) bool {
 // permanent reports a renewed ward that lasts until something dispels it, and a
 // Wall of Stone that stands for good.
 func (m StoryMagic) permanent() bool {
-	return m.Wall != nil && m.Wall.Stays || m.Ward != nil && m.Until == 0 && srd521.WardDays{Days: m.Ward.Days}.Permanent()
+	return m.Wall != nil && m.Wall.Stays || m.Ward != nil && m.Until == 0 && srd521.WardDays{Spell: m.Spell, Days: m.Ward.Days}.Permanent()
 }
 
 // HoldsUntil is the campaign second at which a hold that strike takes now ends, or
@@ -143,6 +145,9 @@ func (m StoryMagic) wardNotes(now int) []string {
 	}
 	if m.Ward.Stored != "" {
 		notes = append(notes, "holds "+m.Ward.heldSpell().Name())
+	}
+	if note := m.groundNote(); note != "" {
+		notes = append(notes, note)
 	}
 	if m.Ward.Sprung > 0 {
 		note := "went off"
@@ -196,13 +201,15 @@ func (m StoryMagic) wardLine(now int) string {
 		out += " The moment that happens, and whether or not the player wants it, call " + domain.SpringWardTool + " with character true and no creatures. Edda puts the spell into effect."
 	case directed != "":
 		out += directed
+	case m.ground() != nil:
+		out += m.groundLine()
 	case len(parts) == 0:
 	case m.Ward.Sprung > 0:
 		out += fmt.Sprintf(" Something has set it off, and it works for %s more. Call %s for each creature that comes into it or ends its turn there.", srd521.TimeLeft(m.Ward.Sprung+m.Contract().WardWorksOn(m.Ward.Stored)-now), domain.SpringWardTool)
 	default:
 		out += " Call " + domain.SpringWardTool + " when a creature sets it off, and say then what Edda rolls."
 	}
-	if m.DC > 0 && m.Contract().Dispelled {
+	if m.DC > 0 && m.Contract().Dispelled && m.ground() == nil {
 		out += fmt.Sprintf(" The DC to notice it is %d.", m.DC)
 	}
 	return out
@@ -284,6 +291,8 @@ type wardRuling struct {
 	Area         uuid.UUID `json:"area_id"`
 	// Beside is whom a Faithful Hound stands beside, in a fight.
 	Beside uuid.UUID `json:"beside_id,omitzero"`
+	// Ground is what the caster of a Forbiddance or a Hallow decides about it.
+	Ground *srd521.HolyGround `json:"ground,omitempty"`
 }
 
 func (w wardRuling) valid(spell srd521.StorySpell, choice string, slot int) bool {
@@ -296,6 +305,9 @@ func (w wardRuling) valid(spell srd521.StorySpell, choice string, slot int) bool
 		if !ok || !srd521.GlyphStores(w.Stored) || w.StoredSlot < stored.Level || w.StoredSlot > slot {
 			return false
 		}
+	}
+	if spell.Ground != (w.Ground != nil) || spell.Ground && w.Ground.Problem(spell.ID, choice) != "" {
+		return false
 	}
 	return stores == (w.Stored != "") && (spell.ID == srd521.PrivateSanctumSpell) == (len(w.Secures) > 0)
 }
@@ -342,6 +354,8 @@ func (b *sceneBuilder) wardFields(spell srd521.StorySpell, choice string, slot i
 		fields = append(fields, secures)
 	case spell.ID == srd521.FaithfulHoundSpell && b.fighting():
 		fields = append(fields, b.houndField(now))
+	case spell.Ground:
+		fields = append(fields, groundFields(spell, choice, now)...)
 	}
 	if !spell.Renews {
 		return fields, nil
@@ -349,7 +363,7 @@ func (b *sceneBuilder) wardFields(spell srd521.StorySpell, choice string, slot i
 	area := SceneField{ID: "area", Player: true, Label: "Which area you ward", Kind: SceneOne, Value: []string{wardNewArea}, Options: []SceneOption{{ID: wardNewArea, Label: "A new area"}}}
 	for _, d := range WardDaysOn(b.pc.Stats, b.now) {
 		if d.Spell == spell.ID && d.Location == *b.pc.CurrentLocationID {
-			area.Options = append(area.Options, SceneOption{ID: d.Area.String(), Label: "The same area as before", Detail: fmt.Sprintf("%d of %d days in a row: %s", d.Days, srd521.WardPermanentDays, d.What)})
+			area.Options = append(area.Options, SceneOption{ID: d.Area.String(), Label: "The same area as before", Detail: fmt.Sprintf("%d of %d days in a row: %s", d.Days, d.Needs(), d.What)})
 		}
 	}
 	if len(area.Options) == 1 {
@@ -383,8 +397,11 @@ func storable(sheet *srd521.CharacterSheet, slot int) []SceneOption {
 }
 
 // wardAnswers reads the player's answers to wardFields.
-func wardAnswers(v SceneAnswers) wardRuling {
+func wardAnswers(spell srd521.StorySpell, v SceneAnswers) wardRuling {
 	ward := wardRuling{Secures: append([]string{}, v["secures"]...)}
+	if spell.Ground {
+		ward.Ground = groundAnswers(v)
+	}
 	if held, ok := srd521.HeldSpellNamed(v.one("spell")); ok {
 		ward.Stored, ward.StoredChoice, ward.StoredSlot = held.ID, held.Choice, held.Slot
 	} else if stored, slot, ok := strings.Cut(v.one("spell"), ":"); ok {
@@ -442,8 +459,12 @@ func (p *StoryPlan) wardRules() string {
 			out += " " + property.Label + "."
 		}
 	}
+	out += groundSays(p.Spell.ID, p.Ruling.Choice, p.Ruling.Ward.Ground)
 	if p.Spell.Renews {
-		out += fmt.Sprintf(" Cast on the same area every day for %d days, it lasts until dispelled.", srd521.WardPermanentDays)
+		out += fmt.Sprintf(" Cast on the same area every day for %d days, it lasts until dispelled.", srd521.WardDays{Spell: p.Spell.ID}.Needs())
+	}
+	if p.Spell.ID == srd521.ForbiddanceSpell {
+		out += " The casting that does that uses up the ruby dust."
 	}
 	return out
 }
@@ -685,28 +706,9 @@ func SecuredAgainst(ctx context.Context, database statedb.DBTX, campaign, locati
 // liveSanctums are the Private Sanctums of the campaign that secure their area in
 // one of ways.
 func liveSanctums(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, now int, lock bool, ways ...string) ([]StoryMagic, error) {
-	query := `SELECT stats FROM player_characters WHERE campaign_id=$1 AND stats ? $2 ORDER BY id`
-	if lock {
-		query += ` FOR UPDATE`
-	}
-	rows, err := database.Query(ctx, query, campaign, StoryMagicKey)
-	if err != nil {
-		return nil, fmt.Errorf("read the wards on places: %w", err)
-	}
-	defer rows.Close()
-	var out []StoryMagic
-	for rows.Next() {
-		var stats []byte
-		if err := rows.Scan(&stats); err != nil {
-			return nil, err
-		}
-		for _, m := range StoryMagicOn(stats, nil, now) {
-			if m.Spell == srd521.PrivateSanctumSpell && slices.ContainsFunc(m.Ward.Secures, func(way string) bool { return slices.Contains(ways, way) }) {
-				out = append(out, m)
-			}
-		}
-	}
-	return out, rows.Err()
+	return liveWards(ctx, database, campaign, now, lock, func(m StoryMagic) bool {
+		return m.Spell == srd521.PrivateSanctumSpell && slices.ContainsFunc(m.Ward.Secures, func(way string) bool { return slices.Contains(ways, way) })
+	})
 }
 
 // PartID names one effect of a live Guards and Wards as the target of Dispel
@@ -772,7 +774,7 @@ func (m StoryMagic) wardNamed(which string) string {
 // caster's other live spells.
 func SetWard(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, plan *StoryPlan, cast *StoryMagic, now int) ([]StoryMagic, error) {
 	ruling := plan.Ruling.Ward
-	cast.Ward = &WardRecord{Stored: ruling.Stored, StoredChoice: ruling.StoredChoice, StoredSlot: ruling.StoredSlot, Secures: ruling.Secures}
+	cast.Ward = &WardRecord{Stored: ruling.Stored, StoredChoice: ruling.StoredChoice, StoredSlot: ruling.StoredSlot, Secures: ruling.Secures, Ground: ruling.Ground}
 	if !plan.Spell.Renews {
 		return plan.Live, nil
 	}
@@ -814,12 +816,12 @@ func (m StoryMagic) CastNotes() string {
 	if m.Ward.Stored != "" {
 		out += fmt.Sprintf(" It holds %s, cast with a level %d slot.", m.Ward.heldSpell().Name(), m.Ward.StoredSlot)
 	}
-	out += m.secured()
+	out += m.secured() + groundSays(m.Spell, m.Choice, m.ground())
 	switch {
 	case m.permanent():
 		out += fmt.Sprintf(" You have cast it here for %d days in a row, so it lasts until dispelled.", m.Ward.Days)
 	case m.Ward.Days > 1:
-		out += fmt.Sprintf(" That is day %d in a row of %d.", m.Ward.Days, srd521.WardPermanentDays)
+		out += fmt.Sprintf(" That is day %d in a row of %d.", m.Ward.Days, srd521.WardDays{Spell: m.Spell}.Needs())
 	}
 	return out
 }

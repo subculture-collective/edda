@@ -39,7 +39,7 @@ func storyRecords(t *testing.T) map[string]SpellRecord {
 
 func TestStorySpellContractsMatchTheSource(t *testing.T) {
 	records := storyRecords(t)
-	casting := map[string]string{CastingAction: "action", CastingMinute: "1-minute", CastingTenMinutes: "10-minutes", CastingHour: "1-hour", CastingEightHours: "8-hours", CastingTwelveHours: "12-hours"}
+	casting := map[string]string{CastingAction: "action", CastingMinute: "1-minute", CastingTenMinutes: "10-minutes", CastingHour: "1-hour", CastingEightHours: "8-hours", CastingTwelveHours: "12-hours", CastingDay: "24-hours"}
 	for _, id := range StorySpellIDs() {
 		s, _ := StorySpellByID(id)
 		r, ok := records[id]

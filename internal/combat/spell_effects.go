@@ -618,6 +618,9 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 	if w := e.Enclosing(e.player().ID); w != nil && w.Facts().Rolls {
 		return fmt.Errorf("The %s lets nothing through, and no teleport either.", w.Label)
 	}
+	if err := e.closed(feet); err != nil {
+		return err
+	}
 	moved := map[uuid.UUID]Space{}
 	for id, d := range feet {
 		old := e.SpaceOf(id)

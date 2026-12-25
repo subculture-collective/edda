@@ -95,7 +95,9 @@ func (e *Encounter) obscurementSeenBy(target, observer uuid.UUID) string {
 	if feet := e.Light.truesightOf(observer); feet > 0 && distance <= feet {
 		devils = true
 	}
-	if devils && e.Zone != nil && e.Zone.Rule().MagicalDarkness {
+	// A Hallow's Daylight stays bright in magical Darkness of a lower level.
+	lit := e.HallowOn(target, srd521.HallowDaylight)
+	if e.Zone != nil && e.Zone.Rule().MagicalDarkness && (devils || lit != nil && e.Zone.Slot < lit.Slot) {
 		zone = ""
 		if srd521.HeavyPrecipitation(e.SceneWeather) {
 			zone = srd521.ObscurementLight

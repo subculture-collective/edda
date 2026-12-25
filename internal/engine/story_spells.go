@@ -109,6 +109,12 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 		cast.DC = dc
 	}
+	// The casting that makes a Forbiddance last uses up the ruby dust.
+	if spell.ID == srd521.ForbiddanceSpell && cast.Until == 0 && plan.Material != nil {
+		if err := consumeMaterial(ctx, tx, campaign, pc.ID, plan.Material); err != nil {
+			return err
+		}
+	}
 	if spell.ID == srd521.ContingencySpell {
 		if story.HeldMaterial != nil {
 			if err := consumeMaterial(ctx, tx, campaign, pc.ID, story.HeldMaterial); err != nil {
@@ -225,6 +231,9 @@ func storyDelay(spell string, dice srd521.Dice) (int, error) {
 
 // useStory ends, commands or changes the live story spell the target names.
 func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+	if plan.Choice == srd521.StoryGround {
+		return standOnGround(plan, encounter, r)
+	}
 	live, cast := slices.Clone(plan.Story.Live), target.ID
 	if post, ok := houndPost(plan, target.ID); ok {
 		if err := encounter.PostHound(post.Cast, post.Beside); err != nil {

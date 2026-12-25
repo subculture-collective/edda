@@ -3363,6 +3363,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case spell.Casting == srd521.CastingTwelveHours:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 12 * 60}}
 		preview.Options = append(preview.Options, "Confirm twelve uninterrupted hours of casting; it ends current concentration.")
+	case spell.Casting == srd521.CastingDay:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 24 * 60}}
+		preview.Options = append(preview.Options, "Confirm 24 uninterrupted hours of casting; it ends current concentration.")
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")
@@ -3495,7 +3498,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.HeroesFeastBowl, Amount: 1})
 	case srd521.TrueSeeingSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
-	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell, srd521.CloneSpell:
+	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell, srd521.CloneSpell, srd521.HallowSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: storyMaterials[spell.ID].id, Amount: 1})
 	}
 	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {

@@ -334,6 +334,11 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 	for _, m := range sanctums {
 		form.Help += " At " + m.Place + " a Private Sanctum secures “" + m.What + "”." + m.secured()
 	}
+	closed, err := b.closedGround(nil)
+	if err != nil {
+		return nil, err
+	}
+	form.Help += closed
 	other := &SceneWhen{Field: "to", Option: travelOther}
 	names := map[uuid.UUID]string{}
 	var mine, tellers []SceneField

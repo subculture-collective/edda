@@ -357,7 +357,13 @@ func ShapeVulnerability(p *Polymorphed, damage int, resisted *ResistanceReceipt,
 	if err != nil {
 		return damage, resisted
 	}
-	for _, kind := range f.Monster.Vulnerabilities {
+	return Vulnerability(f.Monster.Vulnerabilities, f.Monster.Name, f.Monster.ID, damage, resisted, parts)
+}
+
+// Vulnerability doubles the damage of each of kinds, which source gives under a name,
+// after any Resistance has halved it.
+func Vulnerability(kinds []string, name, source string, damage int, resisted *ResistanceReceipt, parts []DamagePart) (int, *ResistanceReceipt) {
+	for _, kind := range kinds {
 		amount := 0
 		for _, p := range parts {
 			if p.Type == kind {
@@ -375,8 +381,8 @@ func ShapeVulnerability(p *Polymorphed, damage int, resisted *ResistanceReceipt,
 		}
 		damage += amount
 		resisted.After = damage
-		resisted.Reason = strings.TrimSpace(resisted.Reason + fmt.Sprintf(" Vulnerability to %s damage (%s) doubles %d to %d.", titleWord(kind), f.Monster.Name, amount, 2*amount))
-		resisted.SourceIDs = append(slices.Clone(resisted.SourceIDs), f.Monster.ID)
+		resisted.Reason = strings.TrimSpace(resisted.Reason + fmt.Sprintf(" Vulnerability to %s damage (%s) doubles %d to %d.", titleWord(kind), name, amount, 2*amount))
+		resisted.SourceIDs = append(slices.Clone(resisted.SourceIDs), source)
 	}
 	return damage, resisted
 }

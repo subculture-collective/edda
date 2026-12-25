@@ -423,6 +423,30 @@ ask the storyteller whether that is enough.
 
 The rules are in [the spell notes](spell-cohort.md#wards-on-places).
 
+### Holy ground
+
+Clerics cast **Forbiddance** and **Hallow** on the ground itself.
+
+1. Choose the kind of damage, or Hallow's extra effect. Say where the area is, how far it
+   reaches and which types of creatures it works against. For Forbiddance, add a password if
+   you want one.
+2. **Ask the storyteller** whether it can be done there, then cast it. Hallow takes 24
+   hours.
+3. Outside a fight the storyteller plays it from then on. Creatures that Forbiddance hurts
+   take its damage when they come in or stay.
+
+In a fight, choose **Say who is on the ground of your Hallow** (or Forbiddance) and ask the
+storyteller. It takes no action. From then on Edda follows who enters and leaves: Forbiddance
+deals its damage, and Hallow keeps creatures out and does its extra effect. Say it again when
+somebody new joins the fight.
+
+- Forbiddance lasts a day. Cast it on the same area for 30 days in a row and it stays until
+  somebody dispels it.
+- Hallow stays until somebody dispels it.
+- Nobody teleports into a Forbiddance, and that includes you.
+
+The rules are in [the spell notes](spell-cohort.md#holy-ground).
+
 ## Spells you direct
 
 Control Water, Faithful Hound and Project Image go on doing something after you cast them,

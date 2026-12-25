@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -33,18 +34,15 @@ func (r *BarrierRecord) Has(id uuid.UUID) bool {
 func (r *BarrierRecord) names() string { return (&WallRecord{Shut: r.Inside}).shutNames() }
 
 // kinds name the types of creatures that a Magic Circle stops.
-func (r *BarrierRecord) kinds() string {
-	out := []string{}
-	for _, kind := range r.Kinds {
-		out = append(out, creatureKinds(kind))
-	}
-	return joinNames(out)
-}
+func (r *BarrierRecord) kinds() string { return kindNames(r.Kinds) }
 
 // creatureKinds names the creatures of a type.
 func creatureKinds(kind string) string {
 	if kind == "undead" || kind == "fey" {
 		return capitalized(kind)
+	}
+	if stem, ok := strings.CutSuffix(kind, "y"); ok {
+		return capitalized(stem) + "ies"
 	}
 	return capitalized(kind) + "s"
 }
